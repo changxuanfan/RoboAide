@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite this software and record the exact source revision and asset version used."
+title: "RoboCare: Benchmarking Robot-Use Agents for Everyday Care at Home"
+type: software
+authors:
+  - family-names: Fan
+    given-names: Changxuan
+version: "1.0.0"
+repository-code: "https://github.com/changxuanfan/RoboCare"

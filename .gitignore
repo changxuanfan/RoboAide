@@ -1,0 +1,35 @@
+# Python environments, bytecode and test caches.
+/.venv
+/.python/
+/.venv-*
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+# Packaging output.
+*.egg-info/
+/build/
+/dist/
+
+# Local configuration and credentials.
+.env
+.env.*
+/.vscode/
+/.idea/
+.DS_Store
+
+# What is fetched or made on each machine: robot models, the asset pack, a local tools folder, outputs, run records, the model tools.
+/third_party
+/assets
+/out
+/runs
+/.cache
+MUJOCO_LOG.TXT
+*.blend[0-9]*
+
+# Locks taken while a command rewrites published data.
+src/robocare/resident/data/*.lock
+/benchmark/*/data/*.lock
+/src/robocare/physics/_accelerated*.so
+/.rm/
