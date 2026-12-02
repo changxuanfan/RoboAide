@@ -1,0 +1,30 @@
+# Python environments, bytecode and test caches.
+/.venv/
+/.venv-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local configuration and credentials.
+.env
+.env.*
+/.claude/
+/.vscode/
+/.idea/
+.DS_Store
+
+# What is fetched or made on each machine: robot models, the asset pack, outputs, run records, the model tools.
+/third_party/
+/assets/
+/out/
+/runs/
+/.cache/
+MUJOCO_LOG.TXT
+*.blend[0-9]*
+
+# Not part of the public repository.
+/workshop/
+/demo/
+/AGENTS.md

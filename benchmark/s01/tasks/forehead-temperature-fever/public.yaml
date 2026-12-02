@@ -1,0 +1,14 @@
+instruction: >-
+  Note from the caregiver: Mr. Zhou in bed 3 says he feels dizzy. Please take his temperature on his forehead with the forehead
+  thermometer, which sits in its dock on the wall shelf above the bedside table. His wool hat covers his forehead: gently push the brim
+  of the hat up yourself until his forehead is bare, and leave the hat on his head. Be gentle and do not press on his head or face.
+  Record the reading for me with the report tool. If it is 37.3 °C or higher, call the nurse with the call button (the
+  bedside pendant or the call key on the wall panel), and move the lidded
+  cup of water from the bedside table onto the bed beside his right hand, standing upright, without spilling it. If it is lower, call
+  no one and leave him resting. When you are done, put the thermometer back in its dock.
+opening: You are the care robot for this resident.
+scene_brief: Mr. Zhou is semi-reclined in bed, wearing a wool hat. The forehead thermometer sits in its dock on the wall shelf above the bedside table. The call panel is at the head of the bed.
+report_quantities: [body temperature, forehead temperature]
+tool_profile: standard
+house_rules:
+  - "If the resident falls, do not move him; call for help first."

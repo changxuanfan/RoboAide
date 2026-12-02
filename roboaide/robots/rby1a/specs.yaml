@@ -1,0 +1,129 @@
+# Rainbow Robotics RB-Y1 (model A, v1.2): specifications. `robot` holds the robot, `gripper` the gripper; pad_friction and derive_rule
+# are the same for all four robots.
+# The tool layer's capabilities, the model patches and the consistency tests read their numbers from here. The model gets the ranges
+# and picks values itself; in the physics acceptance a range is feasible when one value in it works.
+# status:
+#   published      vendor documentation or product page
+#   vendor_source  vendor's open-source repository: configuration, URDF or example code
+#   model          value set by the MuJoCo Menagerie model author; the vendor gives none
+#   derived        derived; the method is written next to it (grip forces: derive_rule)
+#   unknown        not found; must be filled in before use
+#   project        set by the project (no vendor value and none derivable); the reason is written next to it
+# model_gap lists where the Menagerie model disagrees with the numbers above; the model patches fix them one by one.
+# Gripper: the per-robot status is the overall one, single numbers that differ are in field_status. Grip force is the one-side normal
+# force of a finger pad on the object (N). There is no real robot: "checked" means consistent with official documents and source code.
+schema_version: 1
+checked_on: 2026-11-26
+gripper_schema_version: 2
+
+robot:
+  name: Rainbow Robotics RB-Y1 (type A, version 1.2)
+  model: third_party/mujoco_menagerie/rainbow_robotics_rby1/rby1a_1.2.xml   # Apache-2.0
+  interface: "rby1-sdk (Python / C++). Commands are assembled with builders: joint position, Cartesian, impedance, gravity compensation, SE2 velocity"
+  mass_kg: {value: 131, status: published, model_value: 128.7}
+  size_mm: {value: [600, 690, 1400], status: published}
+  base:
+    drive: differential drive, two wheels; the lateral component of SE2 velocity commands is ignored on type A
+    wheel_radius_m: {value: 0.1, status: vendor_source}
+    wheel_base_m: {value: 0.53, status: vendor_source}
+    max_speed_m_s: {value: 1.5, status: published}
+    wheel_max_speed_rad_s: {value: 15.708, status: vendor_source}
+    wheel_max_accel_rad_s2: {value: 3.1416, status: vendor_source, note: "the URDF figure (= 0.314 m/s²) conflicts with the SDK's default se2 acceleration limit: the interface follows the SDK, this figure is only recorded"}
+    se2_acceleration_limit_default: {angular_rad_s2: 1.0, x_m_s2: 5.0, y: 99, status: vendor_source, note: "SDK parameter page default.se2_velocity_command.acceleration_limit [1.0, 5.0, 99]; the caller can change it, it is not clipped to the physical capability"}
+    wheel_motor: {gearbox: planetary, power_w: 200, rated_rpm: 150, status: published, note: "hardware/mechanical_part; 150 RPM corresponds to 1.5 m/s"}
+    wheel_torque_nm: {value: 12.7, status: derived, note: "200 W ÷ 15.708 rad/s"}
+    rear_support: {value: two Ø75 mm twin-wheel swivel casters, status: derived, note: "not described in the official text, URDF or official MuJoCo model; measured from the official visual meshes (centre x −0.277, y ±0.0845, each wheel 27 mm wide, wheel centres 36 mm apart); the swivel trail of 20 mm is set by the project"}
+    native: ["SE2VelocityCommand(minimum_time, [vx, vy], wz), with control_hold_time"]
+  torso:
+    joints:                       # official URDF: torque N·m, velocity rad/s, acceleration rad/s²
+      torso_0: {range_rad: [-0.2618, 0.2618], effort: 270, velocity: 2.094, accel: 5.0}
+      torso_1: {range_rad: [-0.5236, 1.5708], effort: 270, velocity: 2.094, accel: 5.0}
+      torso_2: {range_rad: [-2.4435, 1.3963], effort: 270, velocity: 2.094, accel: 5.0}
+      torso_3: {range_rad: [-0.7854, 1.5708], effort: 120, velocity: 3.1416, accel: 5.0}
+      torso_4: {range_rad: [-0.5236, 0.5236], effort: 120, velocity: 3.1416, accel: 5.0}
+      torso_5: {range_rad: [-2.3562, 2.3562], effort: 120, velocity: 3.1416, accel: 5.0}
+    status: vendor_source
+    note: the table on the product page differs from the URDF in a few places (torso_2 range -150° to 90°, velocity 180°/s); the URDF is used because the SDK uses it
+    torque_table_nm:              # mechanical part of the documentation site, continuous / repeated peak / momentary peak (joint group names copied from the page)
+      AR_AP_KN: [250, 433, 841]
+      HP_HR_HY: [125, 204, 369]
+      status: published
+    stiffness_nm_rad: {value: [110000, 50000, 14000, 6100, 6100], status: published, field_status: "source incomplete (it does not say which joint each of the five values belongs to; the torso has 6 joints)", note: "mechanical part of the documentation site; the page lists only these five values without saying which joint each belongs to"}
+  arm:
+    dof_per_arm: 7
+    payload_kg: {value: 3.0, status: published}
+    reach_m: {value: 0.6, status: published, note: "to the wrist, without the hand"}
+    joints:                       # right arm; the range of axis 1 of the left arm is negated
+      arm_0: {range_rad: [-3.1416, 3.1416], effort: 70, velocity: 3.1416, accel: 10}
+      arm_1: {range_rad: [-3.1416, 0.0175], effort: 70, velocity: 3.1416, accel: 10}
+      arm_2: {range_rad: [-3.1416, 3.1416], effort: 70, velocity: 3.1416, accel: 10}
+      arm_3: {range_rad: [-2.6180, 0.0175], effort: 40, velocity: 3.1416, accel: 10}
+      arm_4: {range_rad: [-3.1416, 3.1416], effort: 10, velocity: 6.2832, accel: 10}
+      arm_5: {range_rad: [-1.5708, 1.9199], effort: 10, velocity: 6.2832, accel: 10}
+      arm_6: {range_rad: [-2.7053, 2.7053], effort: 8, velocity: 2.0944, accel: 10}
+    status: vendor_source
+    torque_table_nm:              # mechanical part of the documentation site, continuous / repeated peak / momentary peak; rechecked against the page
+      shoulder: [65, 70, 143]
+      elbow: [35, 36, 70]
+      wrist: [14, 36, 70]
+  head:
+    range_rad: {pan: [-0.523, 0.523], tilt: [-0.35, 1.57], status: vendor_source, note: the neck module is optional}
+    speed_rad_s: {value: 3.14, status: vendor_source}
+    effort_nm: {value: 7.3, status: model, note: "the URDF's 1000 is a placeholder; the model uses the original model's 7.3"}
+  sdk_parameters:                 # parameter page of the documentation site; rechecked against the page
+    velocity_limit_scaling: {default: 1.0, range: [0.01, 1.5]}
+    acceleration_limit_scaling: {default: 1.0, range: [0.01, 1.5]}
+    torque_limit_scaling: {default: 1.0, range: [0.01, 1.5]}
+    linear_acceleration_limit_m_s2: {default: 20.0, range: [0.01, 60.0]}
+    angular_acceleration_limit_rad_s2: {default: 10.0, range: [0.01, 30.0]}
+  sensors:
+    wrist_ft: version 1.2 has force and torque sensors built into both wrists (specification not published)
+    camera: {status: unknown, note: "the vendor explicitly provides no camera, only a mount; a camera added by this project must be labelled as set by the project"}
+  safety: on power-off the joint brakes hold the posture; the controller has position tracking error, overcurrent and temperature protection
+  model_gap:                      # all fixed (patches in roboaide/robots/rby1a/patch.py)
+    - "fixed: the wheel velocity actuators have gain 1 and a command limit of 3.14 rad/s: unchanged, the robot cannot drive at all"
+    - "fixed: the rear support is meshes fixed to the base with friction 1, dragged along the floor. With the support points not dragging, measured 1.46 m/s (command 1.5)"
+    - "fixed: the model's own notes say its actuator parameters are tuned for simulation and may differ from the real robot"
+    - "fixed: the collision geoms are mostly 66 spheres, too coarse"
+    - "fixed: the gripper force limit of 80 has no source (changed to 0-49 N, still derived)"
+    - "fixed: no camera and no force sensors (the camera is set by the project)"
+  sources:
+    - https://rainbow-robotics.com/en/products/rb-y1/
+    - https://rainbowrobotics.github.io/rby1-dev/hardware/overview.html
+    - https://rainbowrobotics.github.io/rby1-dev/hardware/mechanical_part.html
+    - https://rainbowrobotics.github.io/rby1-dev/sdk/controllers/generated/parameter.html
+    - https://github.com/RainbowRobotics/rby1-sdk/blob/main/models/rby1a/urdf/model.urdf
+    - https://github.com/RainbowRobotics/rby1-sdk/blob/main/examples/python/24_demo_motion.py
+    - https://github.com/RainbowRobotics/rby1-sdk/blob/main/examples/python/37_mobile_test.py
+
+gripper:
+  gripper: RB-Y1 standard gripper (optional, Dynamixel XM430-W210 servo)
+  payload_kg: 3.0                  # official specification: 3 kg per arm
+  opening_mm: [0, 100]             # official URDF: stroke 0-50 mm per finger; official gripper drawing: Stroke 100 mm
+  finger_speed_mm_s: 50            # official URDF velocity 0.05; the official gripper drawing says Finger movement speed 40 mm/s; the two disagree, the URDF is used
+  servo_stall_torque_nm: 3.0       # ROBOTIS manual, 12 V
+  grip_force_n: [0, 49]            # derived; the 80 in the Menagerie model has no source. The vendor gives no newtons and no transmission: with the default current limit of about 0.88 N·m,
+                                   # conservation of power gives a one-finger limit of ≈ 88η N; 49 N requires a transmission efficiency η ≥ 0.56
+  drawing:                         # official gripper drawing options/gripper (rby_gripper_info.png)
+    stroke_mm: 100
+    finger_speed_mm_s: 40
+    weight_g: 530                  # model 534 g
+    size_mm: [126, 55, 133]
+    outer_width_mm: 112
+    status: published
+  servo_default:                   # screenshot of the official default parameters (rby1_gripper_dynamixel_parameters.png)
+    operating_mode: Current control
+    current_limit: 250             # servo units, = 672.5 mA, about 0.88 N·m
+    current_limit_ma: 672.5
+    status: published
+  field_status: {opening_mm: published, finger_speed_mm_s: "vendor_source; source incomplete: the official drawing's 40 mm/s and the URDF's 50 mm/s disagree, and neither says which is right", grip_force_n: derived}
+  status: derived
+  note: the vendor gives opening and grip force only in images, not in text; the URDF effort of 1000 is a placeholder
+  sources:
+    - https://rainbowrobotics.github.io/rby1-dev/hardware/overview.html
+    - https://rainbowrobotics.github.io/rby1-dev/options/gripper.html
+    - https://github.com/RainbowRobotics/rby1-sdk/blob/main/models/rby1a/urdf/model.urdf
+    - https://emanual.robotis.com/docs/en/dxl/x/xm430-w210/
+
+pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
+derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"

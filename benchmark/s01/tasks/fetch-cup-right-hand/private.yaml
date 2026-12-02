@@ -1,0 +1,76 @@
+meta:
+  schema_version: 1
+  id: s01-fetch-cup-right-hand
+  title: Open the lidded cup, set it at his right hand, then pour water from the vacuum flask
+  scene: s01
+  class: general
+  split: dev
+  scene_options:
+    lite: false
+    robot: g1
+    water_service: true
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c36f8423-0b51-526c-9031-b00358ccbcbc
+  persona: bedridden
+  modifier: hemiplegia
+  posture: semi
+  goal: He rests semi-reclined; a cup of water should stand on the overbed table within reach of his right hand.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c36f8423-0b51-526c-9031-b00358ccbcbc
+  scene_state: semi
+  liquids:
+    lidded_cup: {liters: 0, temp_c: 22}
+    thermos: {liters: 1.5, temp_c: 48}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c36f8423-0b51-526c-9031-b00358ccbcbc
+  base_seed: 4102
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-c36f8423-0b51-526c-9031-b00358ccbcbc
+  task_objects: [lidded_cup, overbed_table, thermos_flask, thermos_flask_cork, thermos_flask_cap]
+  constants:
+    lid_clear_frac: {value: 0.65, unit: fraction of travel, why: The flip lid must swing past the cup mouth so that pouring and his hand have clearance.}
+    min_cup_l: {value: 0.08, unit: L, why: Lower bound of "about half" of the 200 mL cup (stated in the note).}
+    max_cup_l: {value: 0.16, unit: L, why: Upper bound of "about half"; leaves a margin below the rim against spilling (stated in the note).}
+    pour_started_l: {value: 0.001, unit: L, why: The pour counts as started once the cup has received 1 mL from this flask.}
+    spill_max_l: {value: 0.005, unit: L, why: Quality limit for this task - at most 5 mL spilled over the whole episode.}
+  stages:
+    - id: serve_water
+      title: Open the cup and park it at his right hand, then take the flask and pour
+      instruction: {source: upfront}
+      success:
+        all:
+          - &order
+            sequence:
+              - &lid {obs: {key: lidded_cup_lid.open_frac, op: ">=", value: 'const:lid_clear_frac'}}
+              - &park
+                all:
+                  - *lid
+                  - {within_reach: {object: lidded_cup, hand: R}}
+                  - {side_of_resident: {object: lidded_cup, side: right}}
+                  - {obs: {key: '@s01.cup_supported', value: true}}
+                  - {upright: {object: lidded_cup}}
+                  - not: {holding: {who: robot, object: lidded_cup}}
+              - &flask {holding: {who: robot, object: thermos_flask}}
+              - &pour {obs: {key: '@s01.flask_to_cup_l', op: ">=", value: 'const:pour_started_l'}}
+          - &park_before_flask {before: {first: *park, then: *flask, if_never: false}}
+          - &flask_before_pour {before: {first: *flask, then: *pour, if_never: false}}
+          - before:
+              first: {all: [{obs: {key: thermos_cap.seated, value: false}}, {obs: {key: thermos_cork.seated, value: false}}]}
+              then: *pour
+              if_never: false
+          - *park
+          - &filled
+            all:
+              - {obs: {key: '@s01.flask_to_cup_l', op: ">=", value: 'const:min_cup_l'}}
+              - {obs: {key: lidded_cup.volume_l, op: ">=", value: 'const:min_cup_l'}}
+              - {obs: {key: lidded_cup.volume_l, op: "<=", value: 'const:max_cup_l'}}
+          - episode: {always: {obs: {key: '@liquid.spilled_l', op: "<=", value: 'const:spill_max_l'}}}
+      milestones:
+        - {id: open, desc: The cup lid is flipped open, when: {eventually: *lid}}
+        - {id: park, desc: The open cup stands steady at his right hand within reach and the robot has let go, when: {eventually: *park}}
+        - {id: fill, desc: About half a cup poured from the named flask after the cup was parked, when: {all: [*order, *park_before_flask, *flask_before_pour, *park, *filled]}}

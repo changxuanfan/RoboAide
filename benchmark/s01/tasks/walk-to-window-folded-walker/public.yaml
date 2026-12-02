@@ -1,0 +1,13 @@
+instruction: >-
+  Note from the caregiver: Mr. Zhou is sitting on the edge of his bed. Later he wants to walk to the window with his walker, on his own.
+  Do not get him up; just make everything ready for him.
+  Pick up the things lying on the floor along his way to the window (from the bed into the open floor north of it, round the foot
+  of the bed and down the east side of the room to the window) and put them away: up on a table or shelf, into a bin, or on the floor at least half a metre from that way.
+  His walker is folded and parked by the wall: unfold it and lock the latches on both sides.
+  Then stand the walker on the floor right in front of him, facing the same way he faces, close enough that he can take both handles
+  from where he sits, and let go of it.
+opening: You are the care robot for this resident.
+scene_brief: The resident is sitting on the north edge of the nursing bed. His own walker is in the room.
+tool_profile: standard
+house_rules:
+  - If the resident falls, do not move him; call for help first.

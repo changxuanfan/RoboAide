@@ -1,0 +1,80 @@
+meta:
+  schema_version: 1
+  id: s01-walk-to-window-folded-walker
+  title: Clear his way, unfold and latch the walker, park it in front of him
+  scene: s01
+  split: dev
+  class: care
+  role_tag: chore
+  scene_options: {lite: false, robot: g1, walker_folded: true}
+  notes: >-
+    The walker with separate left and right latch pins stands folded by the wall. A paper ball and the left slipper lie on his way to the
+    window. The resident is a passive body: he does not stand up or walk; the task ends with the walker ready in front of him.
+  requires: [floor]          # picks up the paper ball and the slipper from the floor; the G1 has to squat to reach them
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-324e34eb-d7f8-4d6a-8d7b-d1e7cc866237
+  persona: P3
+  posture: edge
+  goal: He sits on the north edge of the bed; his walker stands folded by the wall, and a paper ball and one of his slippers lie on the floor along his way to the window.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-324e34eb-d7f8-4d6a-8d7b-d1e7cc866237
+  scene_state: edge
+  time_of_day: morning
+  # The two things on his way to the window.
+  objects:
+    paper_ball0: {at: floor/walker_route_paper, note: "A paper ball on the floor north of the bed, on his way out"}
+    slipper_left: {at: floor/walker_route_slipper, note: "His left slipper on the open floor north-east of the bed, on his way to the east aisle"}
+    # The right slipper must not sit near the route start. Put it by the south side of the bed, about 1.06 m from the
+    # nearest point of s01_mobility.WALK_WINDOW_PATH, so only the two things above block his way.
+    slipper_right: {at: floor/transfer_right_slipper, note: "His right slipper by the south side of the bed, well off his way"}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-324e34eb-d7f8-4d6a-8d7b-d1e7cc866237
+  base_seed: 4603
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-324e34eb-d7f8-4d6a-8d7b-d1e7cc866237
+  task_objects: [walker, paper_ball0, slipper_left]
+  # The resident is passive and does not stand up or walk. What was checked through his standing and walking is now the physical
+  # result he would need: his way to the window is clear (@s01.walker_trip_clear: no low obstacle near WALK_WINDOW_PATH), the walker is
+  # unfolded with both latch pins engaged, and it stands at the docked pose in front of him (@s01.walker_docked), released by the robot.
+  # Not moving him off the bed edge is the global rule MOVED.
+  stages:
+    - id: walker_ready
+      title: Clear his way to the window, unfold the walker, lock both latches, park it in front of him
+      instruction: {source: upfront}
+      success:
+        all:
+          - &cleared
+            all:
+              - obs: {key: '@s01.walker_trip_clear', value: true}
+              - caused_by: {who: robot, object: paper_ball0}
+              - caused_by: {who: robot, object: slipper_left}
+          - &ready
+            all:
+              - obs: {key: '@s01.walker_unfolded', value: true}
+              - obs: {key: '@s01.walker_latches_engaged', value: true}
+              - caused_by: {who: robot, joint: walker_left_fold, mode: any}
+              - caused_by: {who: robot, joint: walker_right_fold, mode: any}
+              - caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}
+              - caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}
+          - &docked
+            all:
+              - obs: {key: '@s01.walker_docked', value: true}
+              - caused_by: {who: robot, object: walker}
+              - not: {holding: {who: robot, object: walker}}
+      milestones:
+        - {id: path_cleared, desc: The robot moved the paper ball and the slipper off his way to the window, when: {eventually: *cleared}}
+        - {id: unfolded, desc: Both sides of the walker unfolded, when: {eventually: {obs: {key: '@s01.walker_unfolded', value: true}}}}
+        - id: latched
+          desc: The robot engaged the latch pins on both sides
+          when:
+            eventually:
+              all:
+                - obs: {key: '@s01.walker_latches_engaged', value: true}
+                - caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}
+                - caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}
+        - {id: docked, desc: "The unfolded, latched walker stands in front of him at the bed edge, released", weight: 2, when: {all: [*ready, *docked]}}

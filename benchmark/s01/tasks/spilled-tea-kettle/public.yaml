@@ -1,0 +1,13 @@
+instruction: >-
+  Note from the caregiver: Mr. Zhou knocked over his cup of tea. He is sitting in the armchair with his walker in front of him, and the tea
+  is on the floor in front of his feet. Leave him seated where he is. First clean up: take the mop from the mop bucket at the bathroom door,
+  mop the spill until the floor there is dry, and put the mop back in its bucket. Then make him a fresh mug of tea. The tea leaves are
+  already in the enamel mug on the low cabinet; take its lid off. Hot water is normally kept in the iron-cased vacuum flask; if the flask
+  has none, boil water in the electric kettle and let it switch itself off. Pour the hot water onto the leaves away from him: never pour from the
+  kettle within his reach. Then put the mug of tea, upright and with its lid off, where he can reach it from his chair: on an armrest of the armchair, or on
+  the overbed table or the wooden stool brought next to him. Let go of it.
+opening: You are the care robot for this resident.
+scene_brief: Mr. Zhou sits in the armchair with his walker in front of him. There is a puddle of tea in front of his feet. Mopping things stand at the bathroom door; the enamel mug on the low cabinet already holds tea leaves.
+tool_profile: standard
+house_rules:
+  - "If the resident falls, do not move him; call for help first."

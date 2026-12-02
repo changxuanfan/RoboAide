@@ -1,0 +1,290 @@
+canary: ROBOAIDE-PRIVATE-CANARY-0efbd090-b2e0-5f5a-92f0-825a7849cf01
+# Generated from a base timeline plus one change per case (each case is one way of succeeding or failing).
+cases:
+  - name: "Full success: searched the drawer and the case, put both back, glasses unfolded on the armrest at his right"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: true, milestone_score: 1.0}
+
+  - name: "Also a success: never opened the drawer, brought the overbed table over and put the glasses on it"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: true, milestone_score: 1.0}
+
+  - name: "Also a success: glasses set on the wooden stool brought next to the armchair"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false], [18, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: true, milestone_score: 1.0}
+
+  - name: "Done too early: done is called while the robot still carries the glasses"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 12
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Glasses dropped on the floor beside the armchair, within his reach but on the floor"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Glasses put in his lap (the ray finds the armchair seat far below, so no surface supports them)"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Glasses put on the bed's north edge, which is just out of his reach from the armchair"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "The robot never lets go of the glasses"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "One arm of the glasses got folded on the way"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true], [14, false]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "The drawer is left open after the search"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "The empty case is left lying open on the bedside table"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true], [5, false]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "The robot leans on him while reaching over to the armrest and shoves him back in the armchair (moved on the seat)"
+    calls: [1, 3, 5, 6, 8, 10, 12, 14, 16, 18, 20]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [10, true], [18, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bed}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: armchair}}, values: [[0, false], [18, true]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: overbed_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: tray}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: bedside_table}}, values: [[0, false]]}
+      - {atom: {supported_by: {object: eyeglasses, surface: wooden_stool}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, true]]}
+      - {atom: {inside: {object: glasses_case, region: bedside_table/top_drawer}}, values: [[0, true]]}
+      - {atom: {obs: {key: glasses_case.closed, value: true}}, values: [[0, true], [5, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: glasses_case}}, values: [[0, false]]}
+      - {atom: {obs: {key: bedside_drawer_top.latched, value: true}}, values: [[0, true], [3, false], [8, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false], [16, true]]}
+    expect: {success: false, fail_rules: [MOVED]}

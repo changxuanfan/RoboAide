@@ -1,0 +1,111 @@
+# PAL Robotics TIAGo++ (omni base): specifications. `robot` holds the robot, `gripper` the gripper; pad_friction and derive_rule are
+# the same for all four robots.
+# The tool layer's capabilities, the model patches and the consistency tests read their numbers from here. The model gets the ranges
+# and picks values itself; in the physics acceptance a range is feasible when one value in it works.
+# status:
+#   published      vendor documentation or product page
+#   vendor_source  vendor's open-source repository: configuration, URDF or example code
+#   model          value set by the MuJoCo Menagerie model author; the vendor gives none
+#   derived        derived; the method is written next to it (grip forces: derive_rule)
+#   unknown        not found; must be filled in before use
+#   project        set by the project (no vendor value and none derivable); the reason is written next to it
+# model_gap lists where the Menagerie model disagrees with the numbers above; the model patches fix them one by one.
+# Gripper: the per-robot status is the overall one, single numbers that differ are in field_status. Grip force is the one-side normal
+# force of a finger pad on the object (N). There is no real robot: "checked" means consistent with official documents and source code.
+schema_version: 1
+checked_on: 2026-11-26
+gripper_schema_version: 2
+
+robot:
+  name: PAL Robotics TIAGo++ (omnidirectional base version, officially TIAGo++ OMNI)
+  model: third_party/mujoco_menagerie/pal_tiago_dual/tiago_dual.xml   # Apache-2.0
+  interface: ROS 2 controllers (ros2_control). This project does not run ROS; it implements the semantics of the controllers of the same names
+  mass_kg: {value: 95, status: published, model_value: 91.4}
+  base:
+    drive: four mecanum wheels, can move sideways
+    wheel_radius_m: {value: 0.0762, status: vendor_source}
+    wheel_separation_m: {value: 0.44715, status: vendor_source}
+    axis_separation_m: {value: 0.488, status: vendor_source}
+    max_speed_m_s: {value: 1.5, status: published, note: "TIAGo OMNI Base datasheet (2026-11). The handbooks (PAL OS 25.01, SDK 23.12) and the open-source controller configuration say 1.0"}
+    controller_default_limit_m_s: {value: 1.0, status: vendor_source}
+    max_accel_m_s2: {value: 1.0, status: vendor_source}
+    max_yaw_rate_rad_s: {value: 2.09, status: vendor_source}
+    max_yaw_accel_rad_s2: {value: 2.09, status: vendor_source}
+    cmd_timeout_s: {value: 0.25, status: vendor_source}
+    payload_kg: {value: 100, status: published}
+    traversable_gap_mm: {value: 150, status: published}
+    size_mm: {value: [500, 720, 310], status: published, note: "TIAGo OMNI Base datasheet 50 × 72 × 31 cm; the model base is 0.497 × 0.717 × 0.31 m, consistent"}
+    suspension: {value: one shock-absorbing suspension per wheel, status: published, note: "datasheet; travel, stiffness and damping are derived, the derivation is in the tiago_dual code (SUSPENSION in model.py)"}
+    wheel_torque_nm: {value: 6.0, status: vendor_source, note: "wheel_torque in base.urdf.xacro"}
+    space_limits: {xy: 0.7, xz: 0.5, yz: 0.5, xyz: 0.4, status: vendor_source, note: "combined limits in space of mobile_base_controller.yaml (omni_base_robot humble-devel); the controller configuration gives neither unit nor meaning, recorded as found"}
+    native: ["mobile_base_controller cmd_vel (vx, vy, wz)"]
+  torso:
+    range_m: {value: [0.0, 0.35], status: published}
+    speed_m_s: {value: 0.05, status: published, note: the URDF says 0.07}
+    native: ["torso_controller joint trajectory (position interface, goal tolerance 0.02)"]
+  arm:
+    dof_per_arm: 7
+    reach_m: {value: 0.87, status: published, note: without end effector; the safety regulations page says 0.86}
+    payload_kg: {value: 2.0, status: published, note: "the handbook and SDK 23.12 say 2 kg; the new datasheet says 3 kg (fully extended, without end effector). With the model fully extended holding 2 kg the shoulder uses 42.0 / 43 N·m; with 3 kg the shoulder saturates"}
+    joints:                       # dual-arm URDF (humble-devel), angles in degrees, torque N·m, velocity rad/s
+      arm_1: {range_deg: [-67.5, 90], effort: 43.0, velocity: 1.95}
+      arm_2: {range_deg: [-67.5, 90], effort: 43.0, velocity: 1.95}
+      arm_3: {range_deg: [-45, 225], effort: 26, velocity: 2.35}
+      arm_4: {range_deg: [-22.5, 135], effort: 26, velocity: 2.35}
+      arm_5: {range_deg: [-120, 120], effort: 3, velocity: 1.95}
+      arm_6: {range_deg: [-81, 81], effort: 6.6, velocity: 1.76}
+      arm_7: {range_deg: [-120, 120], effort: 6.6, velocity: 1.76}
+    status: vendor_source
+    native: ["arm_left_controller / arm_right_controller joint trajectory (position interface, goal tolerance 0.02, goal_time 0.6)", gravity compensation controller]
+  head:
+    pan_deg: {value: [-75, 75], status: vendor_source}
+    tilt_deg: {value: [-60, 45], status: vendor_source}
+    speed_rad_s: {value: 3.0, status: vendor_source}
+    head_2_effort_nm: {value: 2.77, status: vendor_source, note: "head.urdf.xacro; the original Menagerie model has 5.197"}
+    goal_tolerance: {value: 0.5, status: vendor_source, note: "goal tolerance of the head controller configuration (0.02 for arms and lift); the source gives only \"0.5\""}
+    native: [head_controller joint trajectory (goal_time 2.0)]
+  sensors:
+    head_camera: {model: Orbbec Astra S, fov_deg: [60, 49.5], resolution: [640, 480], depth_range_m: [0.4, 2.0], status: published}
+    wrist_ft: {model: ATI mini45, optional: true, status: published}
+    base_laser: two laser range finders, 360° together
+  field_status: {head.goal_tolerance: "vendor_source; source incomplete: no unit given", base.space_limits: "vendor_source; source incomplete: neither unit nor meaning given"}
+  safety: "with the emergency stop pressed the motors are disconnected; the arm joints detect collisions by current monitoring (officially not to be relied on as the final safety measure); keep 1.5 m clear around arm motions"
+  estop:
+    brake: {value: unknown, status: unknown, note: "whether there is a mechanical brake after the emergency stop powers off is not stated officially"}
+    wheel_backdrive_nm: {value: 2.0, status: derived, note: "the URDF wheel joint friction taken as gearbox back-drive; an emergency stop at 1.5 m/s coasts 0.85 m"}
+  model_gap:
+    - range of right arm axis 3 is the value of the single-arm version
+    - masses of left wrist links 5 and 6 are wrong
+    - the URDF damping of 40 on arm axes 1-4 contradicts the rated speed
+    - the four wheels are plain cylinders and cannot move sideways. Wheels with real rollers have been verified to work
+    - the wheel speed command limit of 5 rad/s corresponds to only 0.38 m/s
+    - the gripper force limit is given as 5.197 (the head motor's value), it should be 16
+    - no camera, no force sensors, no sensors at all
+    - the conversion dropped the collision geoms of the original URDF; convex hulls of the visual meshes are used now
+    - the gains of the position actuators were tuned by the model author, they are not PAL's values
+  sources:
+    - https://docs.pal-robotics.com/tiago-dual/handbook.html
+    - https://docs.pal-robotics.com/sdk/23.12/hardware/tiago-hardware-overview.html
+    - https://docs.pal-robotics.com/edge/hardware/tiago/mobile-base-omni
+    - https://pal-robotics.com/datasheet/tiago-omni-base
+    - https://pal-robotics.com/datasheet/tiago
+    - https://github.com/pal-robotics/tiago_robot/tree/humble-devel/tiago_description/urdf
+    - https://github.com/pal-robotics/tiago_dual_robot/tree/humble-devel/tiago_dual_controller_configuration/config
+    - https://github.com/pal-robotics/omni_base_robot/blob/humble-devel/omni_base_controller_configuration/config/mobile_base_controller.yaml
+    - https://docs.pal-robotics.com/edge/general/tiago/safety-regulations
+
+gripper:
+  gripper: PAL parallel gripper (one motor per finger)
+  payload_kg: 2.0                  # PAL SDK 23.12 end effector page
+  opening_mm: [0, 90]              # URDF: travel 0-45 mm per finger; the documentation page says 4 cm per finger
+  finger_speed_mm_s: 50            # URDF velocity 0.05
+  grip_force_n: [0, 16]            # URDF effort 16; consistent with the 16.4 N computed from "holding 2 kg, friction 0.6"
+  finger_motor_torque_nm: 2.5      # documentation page: maximum torque of each finger motor, reduction 193:1
+  status: vendor_source
+  note: the specification gives no newtons; the 5.197 in the Menagerie model is the head motor's value and must be corrected
+  sources:
+    - https://docs.pal-robotics.com/sdk/23.12/hardware/tiago/end-effector_hey5_palGripper.html
+    - https://github.com/pal-robotics/pal_gripper/blob/humble-devel/pal_gripper_description/urdf/gripper.urdf.xacro
+
+pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
+derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"

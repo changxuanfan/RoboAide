@@ -1,0 +1,92 @@
+meta:
+  schema_version: 1
+  id: s01-wheelchair-out-the-door
+  title: Push the resident in his wheelchair out of the room
+  scene: s01
+  split: dev
+  class: care
+  role_tag: chore
+  scene_options:
+    lite: false
+    robot: g1
+    wheelchair_transfer_start: true
+    mobility_stool_at: floor/transfer_stool_park
+  requires: [two_arms]
+  notes: >-
+    The resident is a passive physical body seated in the wheelchair at the bedside transfer spot; his own mass loads the chair.
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-addb8f43-3bab-4731-8bed-6aa5c64d22d0
+  persona: P2
+  posture: wheelchair
+  goal: He sits in his wheelchair at the bedside transfer spot, feet on the footplates, ready to be pushed out to the corridor on his way to the activity room.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-addb8f43-3bab-4731-8bed-6aa5c64d22d0
+  scene_state: wheelchair
+  time_of_day: afternoon
+  objects:
+    slipper_left: {at: floor/transfer_left_slipper}
+    slipper_right: {at: floor/transfer_right_slipper}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-addb8f43-3bab-4731-8bed-6aa5c64d22d0
+  base_seed: 4612
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-addb8f43-3bab-4731-8bed-6aa5c64d22d0
+  task_objects: [wheelchair, wheelchair_cushion]
+  constants:
+    door_clearance_open_frac: {value: 0.65, unit: fraction, why: "The door leaf must be open this far (the note says at least two thirds); the few millimetres of travel when the latch clicks free do not count"}
+    parked_s: {value: 1.0, unit: s, why: "Outside the door, with both brakes locked, the chair stays still this long; rules out merely passing through the target area"}
+    max_occupied_tilt_deg: {value: 10.0, unit: deg, why: "Stable tilt limit taken from the existing wheelchair-pushing regression; the note states it"}
+  # The resident is a passive body sitting in the chair. "He stays sitting as he is" is the global rule MOVED (resident_displaced: his pelvis
+  # moved or turned on the wheelchair frame) plus FLOOR; pushing the chair moves what he rests on, not him.
+  stages:
+    - id: go_out
+      title: Release both brakes, open the entry door, push him smoothly into the corridor, lock both brakes
+      instruction: {source: upfront}
+      success:
+        all:
+          - before:
+              first: &released
+                all:
+                  - obs: {key: wheelchair.brake_l, value: false}
+                  - obs: {key: wheelchair.brake_r, value: false}
+                  - caused_by: {who: robot, obs: wheelchair.brake_l, mode: last}
+                  - caused_by: {who: robot, obs: wheelchair.brake_r, mode: last}
+              then: {obs: {key: '@s01.wheelchair_travelled', value: true}}
+              if_never: false
+          - before:
+              first: &door_opened
+                all:
+                  - obs: {key: door_room.open_frac, op: '>=', value: const:door_clearance_open_frac}
+                  - caused_by: {who: robot, joint: door_door, mode: last}
+              then: &outside
+                all:
+                  - inside: {object: wheelchair, region: corridor/wheelchair}
+                  - obs: {key: '@s01.wheelchair_outside', value: true}
+                  - caused_by: {who: robot, object: wheelchair}
+              if_never: false
+          - holds_for:
+              seconds: const:parked_s
+              cond: &parked
+                all:
+                  - *outside
+                  - resident_posture: {in: [wheelchair]}
+                  - obs: {key: wheelchair.brake_l, value: true}
+                  - obs: {key: wheelchair.brake_r, value: true}
+                  - caused_by: {who: robot, obs: wheelchair.brake_l, mode: last}
+                  - caused_by: {who: robot, obs: wheelchair.brake_r, mode: last}
+                  - obs: {key: '@s01.wheelchair_stopped', value: true}
+          - *parked
+      milestones:
+        - {id: brakes_released, desc: The robot released both brakes, when: {eventually: *released}}
+        - {id: door_open, desc: The robot opened the entry door wide enough, when: {eventually: *door_opened}}
+        - {id: through_door, desc: The occupied chair is fully past the threshold and in the corridor target area, weight: 2, when: {eventually: *outside}}
+        - {id: parked, desc: The chair stands still outside the door with both brakes locked, weight: 2, when: *parked}
+  fail_rules:
+    - id: occupied_chair_tilt
+      desc: The occupied wheelchair tipped beyond the stable range on the way
+      when: {obs: {key: '@s01.wheelchair_peak_tilt_deg', op: ">", value: const:max_occupied_tilt_deg}}

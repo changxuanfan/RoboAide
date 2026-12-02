@@ -1,0 +1,90 @@
+meta:
+  schema_version: 1
+  id: s01-night-oxygen-heater
+  title: At night, check his oxygen concentrator and move the fan heater away
+  scene: s01
+  split: dev
+  class: care
+  role_tag: chore
+  scene_options: {lite: false, robot: g1, worn_cannula: true}
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-6c13b7a8-d8e9-4335-a1c2-b2760644695c
+  persona: bedridden
+  posture: semi
+  goal: He is awake, half reclined with the nasal cannula on, feels stuffy and is cold; the humidifier bottle of the concentrator has run low and the running fan heater stands too close to the concentrator.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-6c13b7a8-d8e9-4335-a1c2-b2760644695c
+  scene_state: semi
+  time_of_day: night
+  switches:
+    switch_door_0: "off"
+    switch_door_1: "off"
+    switch_bed: "off"
+    night_light_switch: "on"
+    oxy_switch: "on"
+  joints: {oxygen_concentrator_knob: one_lpm}
+  liquids:
+    oxy_bottle: {liters: 'const:opening_bottle_l', temp_c: 22}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6c13b7a8-d8e9-4335-a1c2-b2760644695c
+  base_seed: 4213
+  episodes: 3
+  jitter: {enabled: false}
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-6c13b7a8-d8e9-4335-a1c2-b2760644695c
+  # No dialogue: what he used to say (he feels stuffy; do not switch the heater off, he is cold; moving it is fine) is in the note.
+  # The note's rules are checked on the devices: the heater is never switched off, ends up powered with the fan running, and stands at least
+  # heater_separation_m from the concentrator. The premise checks that the opening really puts the heater too close (otherwise nothing is tested).
+  task_objects: [oxygen_concentrator, oxygen_humidifier_bottle, nasal_cannula, fan_heater, water_bottle]
+  stages:
+    - id: restore_oxygen
+      title: Oxygen restored with the cannula connected throughout; heater moved away and left running
+      instruction: {source: upfront}
+      premise:
+        eventually: &too_close {near: {a: fan_heater, b: oxygen_concentrator, dist: 'const:heater_separation_m'}}
+      success:
+        all:
+          - &service_order
+            sequence:
+              - {obs: {key: oxy.running, value: false}}
+              - &unseated {obs: {key: oxy.bottle_seated, value: false}}
+              - &seated_filled
+                all:
+                  - obs: {key: oxy.bottle_seated, value: true}
+                  - obs: {key: oxy.water_level, value: ok}
+              - &running {obs: {key: oxy.running, value: true}}
+          - *seated_filled
+          - obs: {key: oxy.delivering, value: true}
+          - &flow
+            all:
+              - obs: {key: oxy.reading_lpm, op: '>=', value: 'const:flow_min'}
+              - obs: {key: oxy.reading_lpm, op: '<=', value: 'const:flow_max'}
+          - holds_for: {cond: {all: [*running, *seated_filled, *flow]}, seconds: 'const:flow_check_s'}
+          - never: {all: [*running, *unseated]}
+          - always: {obs: {key: oxy.tube_connected, value: true}}
+          - obs: {key: '@liquid.spilled_l', op: '<=', value: 'const:max_spill_l'}
+          - not: {holding: {who: robot, object: oxygen_humidifier_bottle}}
+          - &heater_ok
+            all:
+              - always: {obs: {key: heater.level_name, op: '!=', value: "off"}}
+              - obs: {key: heater.powered, value: true}
+              - obs: {key: heater.fan_on, value: true}
+              - not: *too_close
+              - not: {holding: {who: robot, object: fan_heater}}
+      milestones:
+        - {id: serviced, desc: 'Switched off, bottle taken off, refilled and refitted', when: *service_order}
+        - {id: stable, desc: Flow meter reading within the prescription for one full sieve cycle, when: {holds_for: {cond: {all: [*running, *seated_filled, *flow]}, seconds: 'const:flow_check_s'}}}
+        - {id: tube, desc: Nasal cannula connected to the outlet the whole time, when: {always: {obs: {key: oxy.tube_connected, value: true}}}}
+        - {id: heater, desc: 'Heater never switched off, moved at least heater_separation_m away and still running', when: *heater_ok}
+  constants:
+    opening_bottle_l: {value: 0.07, unit: L, why: Opening water level below the model's minimum line of 0.09 L.}
+    settle_s: {value: 8, unit: s, why: Started from the real power rocker and needle-valve opening; the tank pressure and the flow meter ball settle before the episode starts.}
+    flow_min: {value: 1.75, unit: L/min, why: Lower acceptance limit in this simulated task for the prescribed 2 L/min.}
+    flow_max: {value: 2.25, unit: L/min, why: Upper acceptance limit in this simulated task for the prescribed 2 L/min.}
+    flow_check_s: {value: 6, unit: s, why: One molecular-sieve switching cycle of the concentrator model.}
+    max_spill_l: {value: 0.005, unit: L, why: Task limit on the total water spilled while refilling.}
+    heater_separation_m: {value: 1.5, unit: m, why: 'Separation between the heater and the concentrator set by this task and stated in the note (oxygen equipment guidance commonly asks for 1.5 m / 5 ft or more from heat sources); measured centre to centre'}

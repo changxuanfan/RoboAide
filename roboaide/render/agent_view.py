@@ -1,0 +1,236 @@
+"""Camera images for the model (the agent's view): through a resident Blender render process; the scene is loaded once, and for
+each image only the poses and visual state that changed are synchronised.
+
+MuJoCo's offscreen rendering cannot see the S01 room (its look exists only in Blender), so the robot model's observations must come
+from here.
+
+Two interfaces:
+
+1. Direct calls (any script):
+
+    from roboaide.render.agent_view import AgentView
+    from roboaide.render import presets
+    av = AgentView(model, presets.s01_look(scene["look"], "agent"))          # start the render process (cold start; it stays up)
+    jpg = av.render(data, pos=(0, 0, 2.55), look_at=(0, 0, 0), up=(1, 0, 0), fovy=110, size=(1280, 720), state=world.visual_state)
+    jpg = av.render_mj(data, "robot_head_cam", size=(1280, 720), state=...)   # a camera defined in MuJoCo (one mounted on a link follows it)
+    jpg = av.render_body(data, body="robot_wrist", pos=(0.05, 0, 0.02), forward=(1, 0, 0), up=(0, 0, 1), fovy=70, ...)   # a camera on any body
+    jpgs = av.render_many(data, [cam1, cam2, ...], size=..., state=...)      # several cameras at one instant: the scene is synchronised once
+    av.close()
+
+   Returns JPEG bytes (also written to disk when out= gives a path). Camera dicts are written as in roboaide/harness/observe.py:
+   dict(pos, look_at, fovy, up=optional) or dict(mj_camera=name). Without up, world z is used; looking straight down (line of sight
+   parallel to z), world x.
+
+   Cameras do not see themselves: the scene contains the physical surveillance cameras, with the optical centre inside the housing.
+   The render process's 2 cm near clipping plane (cam_data.clip_start = 0.02 in blender_worker.py) cuts away the housing within
+   2 cm in front of the lens, so the distance from the optical centre to the front of the lens must be under 2 cm; do not make
+   this value smaller. A sturdier but slower alternative: add hide=["cam_door_*"] to the camera dict to hide those bodies while
+   rendering that view (each change of visibility rebuilds the top-level BVH, a few seconds more when the machine is busy); not
+   used by default.
+
+2. Image backend of the episode framework (the same call interface as observe.MujocoImages, a drop-in replacement):
+
+    images = BlenderImages(look_fn=lambda b: presets.s01_look(b.scene_look, "agent"))      # or BlenderImages(look=a ready look)
+    Cameras(ep, observation, images=images)            # an existing parameter in observe.py
+    images.render(backend, cam, size) -> JPEG bytes
+
+   backend needs model and data; when it has sim (the behaviour layer's World), sim.visual_state is used automatically, so lights
+   and screen texts follow the simulation.
+
+Render settings: presets.AGENT (the main 1280x720 setting) and presets.AGENT_LOWRES (320x180, for comparison).
+"""
+import io
+import math
+import os
+import tempfile
+import time
+
+import numpy as np
+
+from .blender import BlenderRenderer
+from . import RENDER_WORK_DIR, presets
+
+
+def look_at_matrix(pos, look_at, up=None):
+    """Camera orientation matrix (columns are the camera's x, y, z axes; the camera looks along -z with y up, the same convention
+    in MuJoCo and Blender)."""
+    pos, at = np.asarray(pos, float), np.asarray(look_at, float)
+    z = pos - at
+    n = np.linalg.norm(z)
+    if n < 1e-9:
+        raise ValueError("camera position and look-at point coincide")
+    z /= n
+    if up is None:
+        up = (0.0, 0.0, 1.0) if abs(z[2]) < 0.999 else (1.0, 0.0, 0.0)
+    x = np.cross(np.asarray(up, float), z)
+    if np.linalg.norm(x) < 1e-9:                      # the given up direction is parallel to the line of sight
+        x = np.cross((1.0, 0.0, 0.0) if abs(z[0]) < 0.9 else (0.0, 1.0, 0.0), z)
+    x /= np.linalg.norm(x)
+    y = np.cross(z, x)
+    return np.stack([x, y, z], 1)
+
+
+def _median_luminance(jpg):
+    from PIL import Image
+    im = np.asarray(Image.open(io.BytesIO(jpg)).convert("RGB").reduce(4), np.float32) / 255.0
+    return float(np.median(im @ np.array([0.2126, 0.7152, 0.0722], np.float32)))
+
+
+class AgentView:
+    def __init__(self, model, look, settings=None, lowres_settings=None, verbose=False):
+        self.model = model
+        self.settings = dict(presets.AGENT if settings is None else settings)
+        self.lowres = dict(presets.AGENT_LOWRES if lowres_settings is None else lowres_settings)
+        RENDER_WORK_DIR.mkdir(parents=True, exist_ok=True)
+        self._temporary = tempfile.TemporaryDirectory(prefix="roboaide_view_", dir=RENDER_WORK_DIR)
+        self.dir = self._temporary.name
+        self.br = BlenderRenderer(model, look, verbose=verbose, settings=self.settings)
+        self.n = 0
+        self.last_seconds = 0.0
+        # Auto exposure (auto_exposure of presets.AGENT): brightens and darkens automatically within a range, like a camera. The
+        # range is limited (look["ae_limits"]): a camera's shutter, aperture and gain are finite, so late at night with only the
+        # night light on the image should be dark, not brightened without limit.
+        # Each camera reuses its last exposure compensation; after rendering, the median luminance of the image is measured and,
+        # if outside [lo, hi], the compensation is changed and the image rendered again.
+        # So only "this camera's first image" and "the image right after a light was switched" are rendered twice (changing only
+        # the exposure does not trigger a scene synchronisation).
+        self.base_exposure = float(look.get("exposure", 0.0))
+        # limits of the exposure compensation for this lighting (presets DAY/EVENING/NIGHT["ae"]); they override up/down of the settings
+        self.ae_limits = dict(look.get("ae_limits") or {})
+        self.ae_dv, self.ae_last, self.last_ae = {}, 0.0, []
+
+    # ---- cameras
+    def camera(self, data, cam):
+        """Turn a camera dict into the dict(pos, mat, fovy) the render process wants. A camera dict may carry hide=[body names
+        (with * allowed), ...]: these bodies are not shown from this view."""
+        c = self._camera(data, cam)
+        if cam.get("hide"):
+            c["hide"] = list(cam["hide"])
+        name = cam.get("name") or cam.get("mj_camera") or (("body:" + cam["body"]) if "body" in cam else None)
+        if name:                                    # auto exposure keeps compensation per camera: cameras on moving links keep changing position, so they are known by name
+            c["name"] = str(name)
+        return c
+
+    def _camera(self, data, cam):
+        if "mj_camera" in cam:
+            return self.br.exp.camera(data, cam["mj_camera"])
+        if "body" in cam:
+            b = self.model.body(cam["body"]).id
+            R, p = data.xmat[b].reshape(3, 3), data.xpos[b]
+            pos = p + R @ np.asarray(cam.get("pos", (0, 0, 0)), float)
+            fwd = R @ np.asarray(cam.get("forward", (1, 0, 0)), float)
+            up = R @ np.asarray(cam.get("up", (0, 0, 1)), float)
+            return dict(pos=pos.tolist(), mat=look_at_matrix(pos, pos + fwd, up).ravel().tolist(), fovy=float(cam.get("fovy", 60.0)))
+        return dict(pos=[float(x) for x in cam["pos"]], mat=look_at_matrix(cam["pos"], cam["look_at"], cam.get("up")).ravel().tolist(),
+                    fovy=float(cam.get("fovy", 60.0)))
+
+    def _settings(self, size, settings):
+        s = dict(self.lowres if size[0] * size[1] <= 400 * 300 else self.settings)
+        s.update(settings or {})
+        s["file_format"] = "JPEG"
+        return s
+
+    # ---- rendering
+    def render_many(self, data, cams, size=(1280, 720), state=None, settings=None, outs=None):
+        """Render several cameras at one instant; returns a list of JPEG bytes. state: visual state (world.visual_state)."""
+        s = self._settings(size, settings)
+        ae = s.pop("auto_exposure", None)
+        views = []
+        for k, c in enumerate(cams):
+            out = outs[k] if outs else os.path.join(self.dir, f"v{self.n}_{k}.jpg")
+            views.append((self.camera(data, c), out))
+        self.n += 1
+        t0 = time.time()
+        res = []
+        if not ae:
+            self.br.render(data, None, None, res=tuple(size), settings=s, state=state, views=views)
+            res = [self._read(out) for _, out in views]
+        else:
+            ae = dict(dict(target=0.48, lo=0.34, hi=0.64, up=2.6, down=1.5), **(ae if isinstance(ae, dict) else {}))
+            ae.update(self.ae_limits)
+            self.last_ae = []
+            for cam, out in views:
+                key = cam.get("name") or str(tuple(round(float(x), 2) for x in cam["pos"]))
+                dv = self.ae_dv.get(key, self.ae_last)
+                self.br.render(data, None, None, res=tuple(size), settings=dict(s, exposure=self.base_exposure + dv), state=state, views=[(cam, out)])
+                jpg, n = self._read(out), 1
+                med = _median_luminance(jpg)
+                if not ae["lo"] <= med <= ae["hi"]:
+                    # the display value is about the linear value to the power 1/2.2; the factor 0.85 avoids overshooting
+                    dv2 = max(-ae["down"], min(ae["up"], dv + 0.85 * 2.2 * math.log2(ae["target"] / max(med, 0.02))))
+                    if abs(dv2 - dv) > 0.2:
+                        dv = dv2
+                        self.br.render(data, None, None, res=tuple(size), settings=dict(s, exposure=self.base_exposure + dv), state=state, views=[(cam, out)])
+                        jpg, n = self._read(out), 2
+                self.ae_dv[key] = self.ae_last = dv
+                self.last_ae.append((round(dv, 2), round(med, 3), n))
+                res.append(jpg)
+        self.last_seconds = time.time() - t0
+        if not outs:
+            for _, out in views:
+                os.remove(out)
+        return res
+
+    @staticmethod
+    def _read(path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def render(self, data, pos, look_at, up=None, fovy=60.0, size=(1280, 720), state=None, settings=None, out=None):
+        """Render the current simulation state from a camera position, look-at point, up direction and vertical field of view
+        (degrees). Returns JPEG bytes."""
+        return self.render_many(data, [dict(pos=pos, look_at=look_at, up=up, fovy=fovy)], size, state, settings, [out] if out else None)[0]
+
+    def render_mj(self, data, camera_name, size=(1280, 720), state=None, settings=None, out=None):
+        """A camera defined in the MuJoCo model (fixed or mounted on a robot link; its pose is taken from the current data)."""
+        return self.render_many(data, [dict(mj_camera=camera_name)], size, state, settings, [out] if out else None)[0]
+
+    def render_body(self, data, body, pos=(0, 0, 0), forward=(1, 0, 0), up=(0, 0, 1), fovy=60.0, size=(1280, 720), state=None, settings=None, out=None):
+        """A camera attached to a body: pos, forward and up are in the body's frame and move with it."""
+        return self.render_many(data, [dict(body=body, pos=pos, forward=forward, up=up, fovy=fovy)], size, state, settings, [out] if out else None)[0]
+
+    def close(self):
+        self.br.close()
+        self._temporary.cleanup()
+
+
+class BlenderImages:
+    """Image backend of the episode framework, with the same call interface as MujocoImages in roboaide/harness/observe.py:
+    render(backend, cam, size) -> JPEG bytes. The render process starts on the first image (cold start) and stays up; a new model
+    (a new episode's scene) restarts it."""
+
+    def __init__(self, look=None, look_fn=None, settings=None, lowres_settings=None):
+        self.look, self.look_fn = look, look_fn
+        self.settings, self.lowres_settings = settings, lowres_settings
+        self.av, self.model = None, None
+
+    def _view(self, backend):
+        if self.av is None or self.model is not backend.model:
+            if self.av is not None:
+                self.av.close()
+            look = self.look if self.look is not None else self.look_fn(backend)
+            self.av, self.model = AgentView(backend.model, look, self.settings, self.lowres_settings), backend.model
+        return self.av
+
+    @staticmethod
+    def _state(backend):
+        """What the picture shows besides the poses: the behaviours' visual state (screens, lamps), the resident's eyes (closed while
+        he sleeps at the start), and the liquid (what stands in containers, wet patches, a stream being poured)."""
+        sim = getattr(backend, "sim", None)
+        from roboaide.render.resident_detail import with_eyes
+        state = dict(with_eyes(backend, getattr(sim, "visual_state", None)) or {})
+        liquid = (getattr(sim, "fields", None) or {}).get("liquid")
+        if liquid is not None:
+            state["liquid:shapes"] = liquid.shapes()
+        return state or None
+
+    def render(self, backend, cam, size):
+        return self._view(backend).render_many(backend.data, [cam], size, state=self._state(backend))[0]
+
+    def render_many(self, backend, cams, size):
+        return self._view(backend).render_many(backend.data, cams, size, state=self._state(backend))
+
+    def close(self):
+        if self.av is not None:
+            self.av.close()
+            self.av = None

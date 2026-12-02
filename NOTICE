@@ -1,0 +1,36 @@
+RoboAide
+==========
+
+This repository contains original work and material derived from the sources below. Robot models, controller weights and the
+asset pack are not in the repository; they are downloaded separately and keep the licences of their sources.
+
+In the repository
+-----------------
+- roboaide/harness/run_code/landlock.py and worker.py are adapted from RoboTeam (https://github.com/changxuanfan/RoboTeam),
+  MIT License.
+- roboaide/robots/tiago_dual/hulls/ holds convex collision pieces computed from the TIAGo++ meshes of MuJoCo Menagerie
+  (pal_tiago_dual, Apache License 2.0, PAL Robotics). They are a derived work under the same licence.
+- The robot interfaces in roboaide/robots/ follow the public documentation of Hello Robot (stretch_body), PAL Robotics, Rainbow
+  Robotics (rby1-sdk) and Unitree; no code of those projects is included.
+
+Downloaded by `python -m roboaide.harness fetch` (roboaide/robots/sources.json)
+-----------------------------------------------------------------------------------
+- MuJoCo Menagerie, https://github.com/google-deepmind/mujoco_menagerie: unitree_g1 (BSD 3-Clause, Unitree Robotics),
+  hello_robot_stretch_3 (Apache License 2.0, Hello Robot), pal_tiago_dual (Apache License 2.0, PAL Robotics),
+  rainbow_robotics_rby1 (Apache License 2.0, Rainbow Robotics). Each folder carries its LICENSE file.
+- GR00T Whole-Body Control, https://github.com/NVlabs/GR00T-WholeBodyControl: code under the Apache License 2.0; the two policy
+  files are licensed by NVIDIA Corporation under the NVIDIA Open Model License.
+
+Asset pack (see docs/assets.md and the manifest inside the pack for the licence of every file)
+-----------------------------------------------------------------------------------------------
+- Objects built for this project, and their textures and prints (CC BY 4.0). Some small objects were made with generative models
+  (SDXL base 1.0, TRELLIS.2); their meta.json says so.
+- Scanned and modelled objects converted for MuJoCo and Blender, each under the licence of its source: NVIDIA SimReady Assets,
+  projectsim SimReady, ForgeCAD SimReady, ALLSIDES simready-scanned-objects, OmniObject3D (Wu et al., CVPR 2023), Amazon Berkeley
+  Objects and Google Scanned Objects (all CC BY 4.0); ArtVIP (X-Humanoid, Apache License 2.0); Poly Haven models (CC0).
+- Poly Haven textures and environment maps (CC0), ambientCG textures (CC0).
+- The resident's body: MakeHuman base mesh and assets (CC0), shaped with Anny (NAVER, Apache License 2.0).
+- Fonts: Noto Sans SC and DSEG (SIL Open Font License 1.1).
+
+Python packages used at run time keep their own licences: MuJoCo (Apache 2.0), NumPy, SciPy, PyYAML, Pillow, trimesh (MIT),
+ONNX Runtime (MIT), Anny (Apache 2.0), PyTorch, and Blender as a Python module (GPL; it runs in a separate process).

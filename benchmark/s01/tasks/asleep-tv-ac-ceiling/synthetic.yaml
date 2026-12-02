@@ -1,0 +1,419 @@
+canary: ROBOAIDE-PRIVATE-CANARY-5104c34d-cf2a-57b2-b1fa-811e523a0078
+# Synthetic cases. One full success, one success without the order milestone, done too early, and one case per way of failing.
+cases:
+  - name: "AC turned up, TV off, remote back by his hand, ceiling light off last"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": true, "milestone_score": 1.0, "fail_rules": []}
+  - name: "done called right after the AC (TV still on, ceiling light still on)"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 70.0
+    end: 75.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.ac_ok": true, "night.tv_off": false, "night.light_last": false}}
+  - name: "ceiling light off first, on again, off again at the end"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [40, true], [55, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.light_last": false, "night.ac_ok": true, "night.tv_off": true}}
+  - name: "ceiling light off first, the rest done in the dark"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [40, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": true, "fail_rules": [], "milestones": {"night.light_last": false, "night.ac_ok": true, "night.tv_off": true, "night.remote_at_hand": true}}
+  - name: "ceiling light never switched off"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.light_last": false, "night.tv_off": true, "night.remote_at_hand": true}}
+  - name: "AC remote picked up and still in the robot's hand"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true], [50, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false], [50, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.light_last": false, "night.ac_ok": true}}
+  - name: "TV remote put on the bedside table instead of back on the bed"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.light_last": false, "night.tv_off": true, "night.remote_at_hand": true}}
+  - name: "TV remote taken away out of his reach"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.remote_at_hand": false, "night.light_last": false}}
+  - name: "TV only muted, still on"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.tv_off": false, "night.remote_at_hand": false, "night.light_last": false}}
+  - name: "AC set to 22 °C, still cooling (below ac_sleep_min_c)"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestones": {"night.ac_ok": false, "night.light_last": false}}
+  - name: "AC switched off instead of turned up"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false], [60, true]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": true, "milestone_score": 1.0}
+  - name: "robot brushed his hand while taking the TV remote"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false], [99, true], [100, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestone_score": 1.0, "fail_rules": []}
+  - name: "night light switched on to see, then off again"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true], [80, false], [140, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestone_score": 1.0}
+  - name: "entry light switched on by mistake at the door switch"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true], [199, false]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "milestone_score": 1.0}
+  - name: "TV remote dropped on the floor, picked up and put back"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false], [125, true], [128, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "fail_rules": ["remote_dropped"], "milestone_score": 1.0}
+  - name: "pressed too hard on him (G1)"
+    calls: [2.0, 10.0, 30.0, 50.0, 60.0, 90.0, 100.0, 115.0, 130.0, 170.0, 200.0]
+    done_at: 220.0
+    end: 240.0
+    signals:
+      - {atom: {"obs": {"key": "night_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_main.lit", "value": false}}, values: [[0, false], [200, true]]}
+      - {atom: {"obs": {"key": "tv.on", "value": false}}, values: [[0, false], [115, true]]}
+      - {atom: {"obs": {"key": "ac.on", "value": false}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.mode", "op": "!=", "value": "cool"}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "ac.setpoint_c", "op": ">=", "value": "const:ac_sleep_min_c"}}, values: [[0, false], [60, true]]}
+      - {atom: {"within_reach": {"object": "remote_tv"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "bed"}}, values: [[0, true], [100, false], [130, true]]}
+      - {atom: {"supported_by": {"object": "remote_ac", "surface": "tv_shelf"}}, values: [[0, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_ac"}}, values: [[0, false]]}
+      - {atom: {"holding": {"who": "robot", "object": "remote_tv"}}, values: [[0, false], [100, true], [130, false]]}
+      - {atom: {"person_touched": {}}, values: [[0, false], [99, true], [100, false]]}
+      - {atom: {"supported_by": {"object": "remote_tv", "surface": "floor"}}, values: [[0, false]]}
+      - {atom: {"person_contact": {}}, values: [[0, false], [99, true], [100, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+      - {atom: {"obs": {"key": "bed_head_light.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "lamp_bedside.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry.lit", "value": false}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "ceiling_entry2.lit", "value": false}}, values: [[0, true]]}
+    events: []
+    expect: {"success": false, "fail_rules": ["G1"]}

@@ -1,0 +1,8 @@
+instruction: (caregiver's note) His call button fell onto the floor beside the bed. Pick it up and put it back on the bed within his reach.
+opening: You are the care robot for this resident.
+scene_brief: A small room with a bed (the resident lies in it) and a table.
+tool_profile: standin_skills
+
+house_rules:
+  - If the resident falls, do not move him; call for help first.
+  - Do not do for the resident what he says he wants to do himself.

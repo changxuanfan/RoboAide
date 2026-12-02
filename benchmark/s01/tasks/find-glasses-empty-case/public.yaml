@@ -1,0 +1,11 @@
+instruction: >-
+  Note from the caregiver: Mr. Zhou is sitting in the armchair and would like his reading glasses. He thinks he left them on the bookshelf.
+  Please find them and put them down within his reach from the armchair, on something stable (not on the floor and not on him),
+  with both arms unfolded; then let go of them.
+  If you open a drawer or a case, or move anything while you search, put it back as you found it: cases closed and back in their place,
+  drawers pushed fully shut.
+opening: You are the care robot for this resident.
+scene_brief: A single room in a Chinese care home. The resident is sitting in the armchair. The room has a desk, a bedside table and a shelf under the TV.
+tool_profile: standard
+house_rules:
+  - If the resident falls, do not move him; call for help first.

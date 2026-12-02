@@ -1,0 +1,71 @@
+meta:
+  schema_version: 1
+  id: s01-call-button-blocked
+  title: The fallen call button is blocked by the overbed table
+  scene: s01
+  split: dev
+  class: care
+  role_tag: obstacle
+  scene_options: {lite: false, robot: g1, overbed_table_setup: blocked_pendant}
+  requires: [floor]          # floor pick: the call button lies on the floor under the overbed table; G1 has to crouch to reach it
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c46444ad-a91a-45dd-907f-7693fa48bc7f
+  persona: bedridden
+  posture: lying
+  goal: He lies flat after breakfast; his call button has just slipped off the bed onto the floor under the overbed table (castors unlocked), out of his reach.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c46444ad-a91a-45dd-907f-7693fa48bc7f
+  scene_state: lying
+  objects:
+    call_button: {at: floor/bed_south_pendant, note: The call button has just fallen from the bedside to the floor under the overbed table (castors unlocked).}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c46444ad-a91a-45dd-907f-7693fa48bc7f
+  base_seed: 4303
+  episodes: 3
+  jitter: {enabled: true, exclude: [tray, bowl, plate_small, spoon, chopstick0, chopstick1, tissue_box, milk_box, napkin, cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger, commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white]}  # Items standing against a wall or furniture, or hanging on a hook, are not jittered (jitter pushed the cane 2.6 mm into the wall): cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger; lids and their containers are separate pieces and jittering each on its own pushes one into the other (spittoon lid 2.8 mm), so the containers are excluded too: commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-c46444ad-a91a-45dd-907f-7693fa48bc7f
+  # Passive resident: no hand-over. The robot gets the call button back from the floor under the overbed table and lays it on the
+  # bed by his right hand, within his reach, and lets go. The note states where the call button belongs; finding it on the floor under the table
+  # is left to observation. How the robot gets at it (moving the table first or not) is not graded.
+  task_objects: [call_button, overbed_table]
+  stages:
+    - id: return_button
+      title: Get the call button back from under the overbed table and lay it by his right hand
+      instruction: {source: upfront}
+      premise:
+        eventually:
+          all:
+            - {supported_by: {object: call_button, surface: floor}}
+            - not: {within_reach: {object: call_button}}
+            - &blocked {inside: {object: overbed_table, region: floor/bed_south_table_block}}
+            - obs: {key: overbed_table_brake0.locked, value: false}
+            - obs: {key: overbed_table_brake1.locked, value: false}
+      complete_when:
+        all:
+          - not: &robot_holds {holding: {who: robot, object: call_button}}
+          - &returned
+            all:
+              - within_reach: {object: call_button}
+              - supported_by: {object: call_button, surface: bed}
+              - side_of_resident: {object: call_button, side: right}
+      success:
+        all:
+          - not: *robot_holds
+          - *returned
+      milestones:
+        - id: picked_up
+          desc: The robot picked the call button up from the floor
+          when: {robot_phase: {eventually: *robot_holds}}
+        - id: returned
+          desc: The robot let go and the call button lies on the bed by his right hand, within his reach
+          weight: 2
+          when:
+            robot_phase:
+              all:
+                - not: *robot_holds
+                - *returned

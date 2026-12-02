@@ -1,0 +1,992 @@
+# Body parameters of the dynamic resident. roboaide/resident/body.py reads this file.
+# Male, 82 years, 1.71 m, 70 kg (BMI about 23.9; WS/T 868-2025 gives a suitable BMI of 22.0-26.9 above 80).
+schema_version: 1
+mass_kg: 70.0
+
+# ---------------------------------------------------------------- segment masses
+# The resident is male: de Leva male fractions x the Chambers 2011 correction for men over 75, then normalized.
+# Source 1: de Leva P. (1996). Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters. J Biomech 29(9):1223-1230, Table 4,
+#   male column. Values from the public BMClab data file BSPmale_ZdeLeva.txt (checked): head-neck 0.0694, upper trunk 0.1596,
+#   middle trunk 0.1633, lower trunk 0.1117, upper arm 0.0271, forearm 0.0162, hand 0.0061, thigh 0.1416, shank 0.0433,
+#   foot 0.0137. Page numbers of the original PDF not checked.
+# Source 2: Chambers A.J., Sukits A.L., McCrory J.L., Cham R. (2011). Differences in geriatric anthropometric data between DXA-based
+#   subject-specific estimates and non-age-specific traditional regression models. J Appl Biomech 27(3):197-207 (PMC4886334),
+#   Table 2, SM (segment mass) rows, the column of nonobese men over 75 years (n = 14, mean 79.1 years, BMI 25.9): head
+#   -9.95%, trunk +6.94%, upper arm -7.11%, forearm -1.45%, thigh -21.65%, shank +2.50% (positive = de Leva underestimates).
+#   Percentage = (DXA - de Leva) / de Leva x 100% (equation 1 of the paper).
+#   Column assignment: the header runs female (two age groups), male (two age groups), each split into nonobese and obese; this is
+#   column 7. The web page does not render the spanning headers, so it was checked against the text: "Males had a greater head
+#   and thigh SM overestimation than females" (head and thigh are more negative in all four male columns than in the female
+#   ones).
+#   Chambers gives no values for hand and foot: the de Leva male values are kept; the trunk correction multiplies the three de
+#   Leva male trunk segments alike by 1.0694.
+# Formula: fraction = de Leva male x (1 + correction%) / 0.959785 (sum of the fourteen segments, left and right counted
+#   separately), four decimals, sum 1.0000; multiplied by the body mass mass_kg (70 kg).
+#   De Leva's segments are cut at joint centres: head-neck (vertex to C7), upper trunk (C7 to xiphoid), middle trunk (xiphoid to
+#   navel), lower trunk (navel to hip joint centres); the thigh starts at the hip joint centre, so the soft tissue of the buttocks
+#   belongs to the thigh - consistent with Anny's skin weights (the buttock skin belongs mainly to upperleg01).
+# bones: which bones share this segment (prefix match); within a segment the mass is split by the volume of each bone's collision
+#   geoms; bones without geoms (clavicle, shoulder) get min_kg each.
+# com: the centre of mass integrated with uniform density over the collision geoms is wrong (the thigh segment holds the buttock
+#   tissue and the skeleton's hip centre lies too far out: the centre of mass falls 19.7 mm medial and 22.8 mm posterior to the
+#   hip-knee line, rolling the lying leg inward with 1.6 N*m; the upper arm's centre of mass sat at 0.26 of its length instead of
+#   the reference 0.58).
+#   dynamic.assign_mass integrates first and then moves the combined centre of mass of the segment to the position given here
+#   (only the members' body_ipos move; the mass split and the inertia about each centre of mass stay):
+#   limb: segment length L = proximal joint centre (head of the proximal bone) to distal joint centre (head of the distal bone);
+#     target = proximal + L*(-along*y + ant*x + lat*lateral), y pointing from distal to proximal, x forward (rest coordinates -y,
+#     orthogonalized), lateral signed by side.
+#   foot: segment length = ankle centre to metatarsophalangeal joint (the forward end of the foot capsule, second toe root);
+#     target = ankle + L*(fwd*front + up*up + lat*lateral), front = horizontal direction ankle -> MTP joint, up = sole normal.
+#   Sources: the longitudinal position along from de Leva 1996 male (Table 4; values from the male table of the public BMClab
+#     notebook BodySegmentParameters, cut at joint centres: thigh HJC-KJC 0.4095, shank KJC-AJC 0.4395, upper arm SJC-EJC 0.5772,
+#     forearm EJC-WJC 0.4574);
+#     anterior-posterior ant and medial-lateral lat from the centres of mass in the male segment frames of Dumas, Cheze & Verriest
+#     2007 (J Biomech 40:543) (x forward, y up, z right = lateral on the right side, % of segment length): thigh (-4.1, -42.9, 3.3),
+#     shank (-4.8, -41.0, 0.7), foot (50.2, -19.9, 3.4), upper arm (1.8, -48.2, -3.1), forearm (-1.3, -41.7, 1.1).
+#     The original and the HAL version could not be read; the values are quoted from Dumas & Wojtusch 2018 (Handbook of Human
+#     Motion) Tables 5-10 via the documentation of the kinematic center-of-mass project (center-of-mass.readthedocs.io); they agree
+#     with "thigh about 3% lateral, about 4% posterior". The foot's longitudinal value is also Dumas (de Leva measures the foot from
+#     the heel, and this skeleton has no heel point).
+#   gyration: radii of gyration of the segment about its combined centre of mass [sagittal axis (anterior-posterior), transverse
+#     axis (medial-lateral), longitudinal axis], as fractions of the segment length; integrated with uniform density over the
+#     geoms they come out 15-60% larger than de Leva (moments of inertia 1.3-2.5 times larger, so swinging the legs, being pushed
+#     and impacts all feel too heavy). assign_mass transforms each member's inertia about its own centre of mass by congruence in
+#     the segment frame (each diagonal element times (r_target/r_now)^2, still positive definite), iterating to an error < 0.5%,
+#     then checks the triangle inequality (clamped if violated, recorded in dynamic.GYRATION_CLAMPED).
+#     Segment length: limbs use the same joint centres as com; foot gyration_length: extent = the length of the geoms along the
+#     foot (de Leva's foot length is heel to toe tip; this model's geoms measure 0.264 m geometrically, the mesh heel to toe tip
+#     0.267 m, ankle centre to MTP 0.152 m). The foot's sagittal axis is the sole normal (vertical), its transverse axis
+#     medial-lateral.
+#   The skeleton's hip centre is about 3 cm lateral of the anatomical position: offsets are measured from this skeleton's own
+#     joint centres (the points that actually rotate in the physics), so each segment's mass distribution relative to its own
+#     joint matches a real person; the error of the hip centre itself (pelvic width) is not corrected here.
+segments:
+  head_neck:    {fraction: 0.0651, bones: [head, neck01]}                      # 0.0694 × 0.9005
+  upper_trunk:  {fraction: 0.1778, bones: [spine01, clavicle, shoulder01]}     # 0.1596 × 1.0694
+  middle_trunk: {fraction: 0.1820, bones: [spine03]}                           # 0.1633 × 1.0694
+  lower_trunk:  {fraction: 0.1245, bones: [spine05, root]}                     # 0.1117 × 1.0694
+  upper_arm:    {fraction: 0.0262, bones: [upperarm01], per_side: true,        # 0.0271 × 0.9289
+                 com: {proximal: upperarm01, distal: lowerarm01, along: 0.5772, ant: 0.018, lat: -0.031, src: "along de Leva 1996 male SJC-EJC; ant/lat Dumas 2007 male (quoted from Dumas & Wojtusch 2018 Table 5)",
+                       gyration: [0.285, 0.269, 0.158], gyration_src: "de Leva 1996 male Table 4 (male table of the BMClab notebook), same joint centres"}}
+  forearm:      {fraction: 0.0166, bones: [lowerarm01], per_side: true,        # 0.0162 × 0.9855
+                 com: {proximal: lowerarm01, distal: wrist, along: 0.4574, ant: -0.013, lat: 0.011, src: "along de Leva 1996 male EJC-WJC; ant/lat Dumas 2007 male (quoted from Dumas & Wojtusch 2018 Table 6)",
+                       gyration: [0.276, 0.265, 0.121], gyration_src: "de Leva 1996 male Table 4 (male table of the BMClab notebook), same joint centres"}}
+  hand:         {fraction: 0.0064, bones: [wrist, metacarpal, finger], per_side: true}   # 0.0061 (no correction)
+  thigh:        {fraction: 0.1156, bones: [upperleg01], per_side: true,        # 0.1416 × 0.7835
+                 com: {proximal: upperleg01, distal: lowerleg01, along: 0.4095, ant: -0.041, lat: 0.033, src: "along de Leva 1996 male HJC-KJC; ant/lat Dumas 2007 male (quoted from Dumas & Wojtusch 2018 Table 8)",
+                       gyration: [0.329, 0.329, 0.149], gyration_src: "de Leva 1996 male Table 4 (male table of the BMClab notebook), same joint centres"}}
+  shank:        {fraction: 0.0462, bones: [lowerleg01], per_side: true,        # 0.0433 × 1.0250
+                 com: {proximal: lowerleg01, distal: foot, along: 0.4395, ant: -0.048, lat: 0.007, src: "along de Leva 1996 male KJC-AJC; ant/lat Dumas 2007 male (quoted from Dumas & Wojtusch 2018 Table 9)",
+                       gyration: [0.251, 0.246, 0.102], gyration_src: "de Leva 1996 male Table 4 (male table of the BMClab notebook), same joint centres"}}
+  foot:         {fraction: 0.0143, bones: [foot], per_side: true,              # 0.0137 (no correction)
+                 com: {proximal: foot, distal: "cap:foot", frame: foot, fwd: 0.502, up: -0.199, lat: 0.034, src: "all three from Dumas 2007 male (quoted from Dumas & Wojtusch 2018 Table 10), ankle centre to MTP joint",
+                       gyration: [0.257, 0.245, 0.124], gyration_length: extent, gyration_src: "de Leva 1996 male Table 4 (male table of the BMClab notebook), foot length heel to toe tip"}}
+min_kg: 0.05
+# Inertia: Monte Carlo integration with uniform density over each bone's own collision geoms (roboaide/resident/contact_body.py);
+# centres of mass and inertia both come from there.
+
+# ---------------------------------------------------------------- muscle tone (passive joint stiffness)
+# Joint spring: torque = -k x (rotation of the current pose relative to the equilibrium pose). Damping from the damping ratio
+# damping_ratio and the joint's current effective inertia (c = 2*zeta*sqrt(k*I)).
+# Equilibrium pose = the opening posture plus the per-posture calibrated offset (posture_offsets below), so that under gravity and
+# support the body settles into the opening posture instead of sagging.
+# Basis:
+#   trunk: Cholewicki J., Simons A.P.D., Radebold A. (2000). Effects of external trunk loads on lumbar spine stability.
+#          J Biomech 33:1377-1385. Effective trunk stiffness measured semi-seated, hips fixed, by quick release: abstract p. 1377
+#          "unloaded 785 (SD 580) Nm/rad", p. 1381 Table 1 unloaded 1028-1493 Nm/rad by direction (healthy young subjects, with
+#          preload).
+#          Here three spine segments in series at 900 Nm/rad each: 100 N pushing on the chest (about 0.34 m from the lumbosacral
+#          joint) sees about 600 Nm/rad for the three together, on the low side of Cholewicki's unloaded mean (785), since a
+#          relaxed person of his age is softer than preloaded young people.
+#   upper limb: Darainy M., Towhidkhah F., Ostry D.J. (2007). Control of hand impedance under static conditions and during
+#          reaching movement. J Neurophysiol 97:2676-2685, Table 1 A: elements of the hand stiffness matrix about 20-250 N/m when
+#          holding still. Shoulder 18 and elbow 8 Nm/rad give about 70-120 N/m at the hand, within that range.
+#   the rest (neck, hip, knee, ankle, wrist, fingers): no public measurements of the relaxed state were found; provisional
+#          values of this project, marked provisional.
+tone:
+  - {bones: [spine05, spine03, spine01], k: 900, src: Cholewicki 2000}
+  - {bones: [neck01, head], k: 40, src: provisional}
+  - {bones: [clavicle, shoulder01], k: 150, src: provisional}
+  - {bones: [upperarm01], k: 18, src: Darainy 2007}
+  - {bones: [lowerarm01], k: 8, src: Darainy 2007}
+  - {bones: [wrist], k: 2.5, src: provisional}
+  - {bones: [metacarpal, finger], k: 0.6, src: provisional}
+  - {bones: [upperleg01], k: 60, src: provisional}
+  - {bones: [lowerleg01], k: 30, src: provisional}
+  - {bones: [foot], k: 10, src: provisional}
+damping_ratio: 0.7
+# Posture tone (posture_tone): some postures are held by active muscle, which relaxed passive stiffness cannot do. Sitting (without
+# a backrest) the upper body is about 23 kg with its centre of mass about 0.3 m above the hips; its "negative stiffness" of
+# falling over is m*g*L ~ 68 Nm/rad, and 60 per hip makes only 120 together; measured on a hard platform he falls back within
+# 1-1.5 s. Sitting hips take 400 Nm/rad per side (800 together), the same order as Cholewicki 2000's seated effective trunk
+# stiffness (unloaded 785 Nm/rad): sitting upright relies on the same trunk and hip extensors.
+# Postures using posture tone must have their calibration offsets computed under the same tone (bodies are built by posture name).
+# Lying and semi-reclined are carried by the bed and need none.
+posture_tone:
+  edge: {upperleg01: 400}
+  wheelchair: {upperleg01: 400}
+  platform: {upperleg01: 400}
+  platform_tucked: {upperleg01: 400}
+armature: {major: 0.001, finger: 0.0002}
+
+# ---------------------------------------------------------------- range of motion (degrees)
+# Sources:
+#   SOUCIE  Soucie J.M. et al. (2011). Range of motion measurements: reference values and a database for comparison studies.
+#           Haemophilia 17:500-507. From the description of the public CDC dataset (https://stacks.cdc.gov/view/cdc/153156, DS1
+#           p. 5 "Sample Data Tables"), means of 674 healthy subjects aged 2-69: hip flexion 132, hip extension 18.6, knee flexion
+#           140, knee hyperextension 1.9, shoulder flexion 170, elbow flexion 148, elbow hyperextension 3.9, forearm pronation 80,
+#           supination 87, ankle dorsiflexion 14.8, plantar flexion 56.7.
+#   DSHS    Washington State DSHS 13-585A Range of Joint Motion Evaluation Chart
+#           (https://www.dshs.wa.gov/sites/default/files/forms/word/13-585a.docx). Normal values printed on the chart: back
+#           flexion 90, extension 25, lateral flexion 25; neck flexion 50, extension 60, lateral flexion 45, rotation 80; hip
+#           abduction 40, adduction 20, extension 30; shoulder abduction 150, adduction 30, extension 50, flexion 150; wrist flexion
+#           60, extension 60, radial deviation 20, ulnar deviation 30; ankle inversion 30, eversion 20.
+#   provisional  in neither (internal/external rotation of hip and shoulder, knee varus/valgus, the split over the spine
+#           segments): provisional values of this project, marked as such.
+# Notation: each joint defines in the "parent body" frame a neutral direction n, a flexion direction a and a lateral direction b;
+#   child segment direction d = joint rotation x the rest child segment direction:
+#   flex = angle in the n-a plane from n toward a (longitude), lateral = angle of d toward b (latitude), twist = rotation about the
+#   child segment's own axis (relative to the rest pose).
+#   frame: trunk  n = up (+z), a = front (-y), b = left (+x)                       spine, neck, head
+#          limb   n = down (-z), a = front (-y), b = lateral (left +x, right -x)   hip, shoulder
+#          hinge  n = parent segment direction (extended), a = flex_dir           knee (a = back), elbow (a = the forearm's
+#                                                                                 deviation from the upper arm at rest)
+#          rest   n = rest child segment direction, a = flex_dir                 ankle (a = up, dorsiflexion positive), wrist
+#                                                                                 (a = palm direction, palmar flexion positive)
+#   twist is measured relative to the "neutral pose": the rest child direction u0 is first turned to the neutral direction n by
+#   the smallest rotation (neutral pose N), and twist = the twist component of q*N^-1 about n (swing-twist decomposition).
+#   Measured about u0, the shoulders, hips, elbows and knees of the rest pose (A pose), where u0 != n, would read rotation in pure
+#   flexion (shoulder flexion 145 deg reading 97 deg).
+#   Beyond the range a rebound acts at the next step (stiffness from rom_stiffness, partly explicit, partly merged into the joint
+#   spring implicitly); nothing acts within the range.
+#   Limits of fingers, thumb and metacarpals are in rom.fingers (applied by dynamic.Body by default).
+limit_gain: 20                # lower bound of the rebound stiffness = joint tone x limit_gain (the actual stiffness follows rom_stiffness)
+# Rebound stiffness: per component and direction k = max(tone x limit_gain, tau_ref / stop_deg), tau_ref = max(the maximum muscle
+#   torque in that direction active.torque, push_n x distal lever arm).
+#   Basis: "joints must not exceed their range of motion", accepted as: his own maximum muscle torque pushes them past by
+#   <= 2 deg, 50 N at the distal end by <= 5 deg (stop_deg 1.5 leaves margin).
+#   Explicit part h^2*k_e*mu <= explicit_alpha (mu = compliance in that direction under the discrete integrator's effective mass
+#   matrix; the stability bound of damped semi-implicit Euler is about 4 - 2*beta, 0.5 leaves a factor 2); the rest is merged into
+#   the joint's own spring and handled implicitly by the discrete integrator (MuJoCo documentation: the discrete integrator treats
+#   joint damping and stiffness implicitly).
+#   A joint pushed past the cap (rebound torque at cap_mult*tau_ref) gets temporary implicit damping cap_mult*tau_ref /
+#   yield_return_rad_s, returning at most about 4 rad/s, so the stretch beyond the limit is not stored as elastic energy (a finger
+#   pushed 30 deg past its limit by a pushing block otherwise snaps back at 86 rad/s when released). cap_mult 4.0 and
+#   yield_return_rad_s 4.0 are defaults in dynamic.Body (not written in the line below, which is part of the calibration cache
+#   fingerprint).
+rom_stiffness: {stop_deg: 1.5, push_n: 50, finger_stop_deg: 1.0, finger_push_n: 10, explicit_alpha: 0.5, damping_ratio: 0.5, mobility_refresh_steps: 20, fingers: true}
+rom:   # values for people over 65 where found (otherwise values of younger adults); male data where available, since the resident is male
+  spine05:    {frame: trunk, flex: [-20, 45], lateral: [-12, 12], twist: [-15, 15], src: "DSHS back flexion 90 / extension 25 / lateral flexion 25 split over three segments (more to the lumbar ones); rotation provisional. No values for ages 75-85 found, values of younger adults kept (Rezaei 2025 J Clin Med 14:1610, whole spine at 51-82 years 113/38/44-48/80 including the sacral segment, not smaller)"}
+  spine03:    {frame: trunk, flex: [-10, 30], lateral: [-10, 10], twist: [-15, 15], src: "as above"}
+  spine01:    {frame: trunk, flex: [-10, 25], lateral: [-10, 10], twist: [-15, 15], src: "as above"}
+  neck01:     {frame: trunk, flex: [-32.2, 22.3], lateral: [-17.3, 17.3], twist: [-30.8, 30.8], src: "Gobbo 2020 J Funct Morphol Kinesiol 5:58 Table 3 (over 65, mean 68.1, men and women pooled, seated active) flexion 44.6 / extension 64.3 / lateral flexion 37.7 and 31.5 averaged to 34.6 / rotation 68.6 and 54.6 averaged to 61.6, half each to neck and head"}
+  head:       {frame: trunk, flex: [-32.2, 22.3], lateral: [-17.3, 17.3], twist: [-30.8, 30.8], src: "as above"}
+  clavicle:   {frame: trunk, flex: [-20, 20], lateral: [-20, 20], twist: [-20, 20], src: provisional}
+  shoulder01: {frame: trunk, flex: [-20, 20], lateral: [-20, 20], twist: [-20, 20], src: provisional}
+  upperleg01: {frame: limb, child: lowerleg01, flex: [-16.8, 122.6], lateral: [-20, 40], twist: [-28, 28], src: "Jung & Yamasaki 2016 J Physiol Anthropol 35:30 Table 3 (Japanese community-dwelling women n=95, mean age 70.7; a female population, no data found for men >= 65; CDC men 45-69 flexion 127.2 / extension 13.5 for comparison) flexion 122.6 / extension 16.8 / internal rotation 27.9 / external rotation 28.5 (seated, knee flexed 90 deg), rotation taken as +-28; abduction 40 / adduction 20 not found for people over 65, DSHS kept"}
+  lowerleg01: {frame: hinge, child: foot, flex_dir: back, flex: [-2, 127.6], lateral: [-6, 6], twist: [-25, 25], twist_by_flex: [[0, 5], [30, 25]], src: "flexion 127.6 Jung & Yamasaki 2016 Table 3 (a female population, no data found for men >= 65; CDC men 45-69: 132.9); hyperextension 1.9 not found for people over 65, SOUCIE kept; varus/valgus and rotation provisional"}
+  foot:       {frame: rest, child: toe, flex_dir: up, flex: [-58, 13.1], lateral: [-20, 20], twist: [-30, 20], src: "dorsiflexion 13.1 Vandervoort 1992 Can J Public Health 83 Suppl 2:S19 (men 81-85, abstract); plantar flexion 58.0 Jung & Yamasaki 2016 Table 3 (a female population, no data found for men >= 65; CDC men 45-69: 49.4); inversion/eversion DSHS (not found for people over 65); adduction/abduction provisional"}
+  upperarm01: {frame: limb, child: lowerarm01, flex: [-50, 140.2], lateral: [-30, 90], twist: [-62.7, 62.7], src: "flexion 140.2 Gill 2020 BMC Musculoskelet Disord 21:676 Table 1 (men 80-84, right side); extension 50 / adduction 30 not found for people over 65, DSHS kept; abduction Gill Table 2 men 80-84: 130.5, upper bound 90 in the latitude notation unchanged; rotation: internal 62.7 (Roy 2009 Table 3, men >= 60, passive), external 53.0 (Gill Table 3, men 80-84); this table has one entry for both directions, so symmetric +-62.7"}
+  lowerarm01: {frame: hinge, child: wrist, flex_dir: rest, flex: [-4, 148], lateral: [-10, 10], twist: [-80, 87], src: "SOUCIE elbow flexion 148 / hyperextension 3.9, pronation 80 / supination 87 (not found for people over 65, values of younger adults kept); lateral deviation provisional"}
+  wrist:      {frame: rest, child: hand, flex_dir: palm, flex: [-60, 60], lateral: [-30, 20], twist: [-20, 20], src: "DSHS wrist flexion 60 / extension 60, ulnar deviation 30 / radial deviation 20 (no values for people over 65 found, values of younger adults kept); the wrist's own rotation provisional"}
+  # twist_by_flex: the half range of rotation used by the actual limit varies with flexion, [[flexion, half range], ...] in
+  #   degrees, interpolated linearly and clamped at both ends, then intersected with twist (the twist values themselves stay).
+  #   Knee: locked when extended (screw-home), able to rotate +-25 deg only beyond 30 deg flexion: extended +-5 deg, above 30 deg
+  #   +-25 deg (project); varus/valgus stays +-6 deg.
+  #   Wrist: should be narrowed to +-5 deg (forearm rotation belongs to the elbow segment), but the opening postures on the bed
+  #   edge, in the wheelchair and in the armchair have 5.3-5.9 deg of wrist rotation; narrowing it would fail two opening checks
+  #   and push the wrist 0.3-0.9 deg at the opening. It stays open until the posing puts the wrist rotation within +-5 deg, then
+  #   twist_by_flex: [[0, 5]] is added.
+  # Fingers, thumb and metacarpals. They are in the rom section because rom is part of the calibration cache fingerprint
+  # (dynamic.scene_key): finger limits affect the balance of a resting hand, so a change should trigger recalibration.
+  # Coordinates = the finger frame (flexion = toward the palm positive, lateral = within the palm plane); MCP and interphalangeal
+  # flexion of fingers 2-5 is 0 when straight (in line with the parent segment); lateral and rotation, the three thumb joints and
+  # the carpometacarpal joints 2-5 are 0 at the rest pose.
+  # Sources: JOA/JARM 2022 "Joint range of motion display and measurement method" reference ranges (passive; checked via the
+  #   Sakai Medical web reprint, the original PDF is encrypted); Ibrahim BK et al. 2024 Indian J Plast Surg 57(4):248 Table 2
+  #   (195 people, active); Lee KS, Jung MC 2015 Saf Health Work 6(1):9 Table 3 (summary of seven groups); Barakat MJ et al. 2013
+  #   Hand 8(2):179 (thumb, abstract); 38 CFR 4.71a (normal finger values). Lateral, rotation and the metacarpals
+  #   (carpometacarpal joints 2-5) are project values.
+  fingers:
+    mcp:       {flex: [-45, 90], lateral: [-20, 20], twist: [-5, 5], src: "flexion 90 (JOA, 38 CFR, Ibrahim 84-87); passive hyperextension 45 (JOA; active 22-26 Ibrahim); abduction 20-30 (Dutton 2009 textbook page) taken as +-20; rotation project"}
+    pip:       {flex: [-10, 100], lateral: [-5, 5], twist: [-5, 5], src: "flexion 100 (JOA, 38 CFR, Lee & Jung summary 104-107); extension 0, passive hyperextension 10-15 taken as 10; lateral and rotation project"}
+    dip:       {flex: [-10, 80], lateral: [-5, 5], twist: [-5, 5], src: "flexion 80 (JOA, Ibrahim 82-85); hyperextension 0-10 (JOA note, Ibrahim 6-8) taken as 10; lateral and rotation project"}
+    cmc:       {flex: [-5, 15], lateral: [-5, 5], twist: [-5, 5], src: "project: carpometacarpal joints 2-5 barely move (4 and 5 a little)"}
+    # Thumb carpometacarpal joint. In this model's rest pose the 1st and 2nd metacarpals are 56.1 deg apart (43.9 deg within the
+    #   palm plane, 38.6 deg out of it), already abducted; opposition combines "flexion (palmward) + adduction", which a
+    #   rectangular range in the finger frame (a = palm direction) cannot hold: opposition to index / middle / ring / little finger
+    #   needs lateral -31.4 / -43.3 / -53.0 / -62.8 (flexion -1.8 / 12.3 / 23.1 / 41.7), while lowering only the lateral bound would
+    #   also let through lateral -40 at flexion -20 (extended), leaving the metacarpals only 14.8 deg apart and 2.6 deg within the
+    #   palm plane (thumb metacarpal pressed into the index metacarpal = over-adduction). A plain rectangle is also too loose at the
+    #   other ends: lateral +45 gives 95 deg within the palm plane (radial abduction is normally at most about 63 deg), flexion +35
+    #   gives 73.6 deg out of the palm plane (palmar abduction at most about 61 deg).
+    # So: the limit frame is turned within the palm plane about n by frame_rot_deg = -60 deg (a' = cos psi*a + sin psi*b,
+    #   b' = -sin psi*a + cos psi*b; only the reading of the limits turns), and the range in that frame is flexion' [-15, 75],
+    #   lateral' [-29, 16]. The four oppositions read (flexion', lateral') = index (27.1, -16.4), middle (43.3, -12.0), ring (55.6,
+    #   -11.2), little (69.7, -10.5), all inside (Kapandji 9-10 = the thumb reaches the little finger, Barakat 2013); rotation
+    #   (pronation of the 1st metacarpal in opposition) needs -9.9 / -14.5 / -17.5 / -24.7, taken as [-28, 15].
+    # How it was set: the angle between the two metacarpals was measured on 667 poses of the original frame, flexion -40...70 x
+    #   lateral -80...60 in 5 deg steps; "allowed" = within-palm angle (radial abduction) <= 66 deg, out-of-palm angle (palmar
+    #   abduction) <= 64 deg (Barakat 2013 means 62.9 / 61.2 plus about 1 SD), metacarpals >= 20 deg apart (full adduction about
+    #   20 deg, the angle method of the JPHS 2020 reliability study), except that with >= 25 deg out of the palm (thumb in front of
+    #   the palm, opposition) the 20 deg rule does not apply, and the palmar component >= -5 deg (not bent back behind the palm).
+    #   psi from -90 to 90 deg in 5 deg steps was searched for a rectangle holding the rest pose and the four oppositions (2 deg
+    #   margin each) without any disallowed pose; psi = -60 deg works, then extended outward as far as no disallowed pose enters.
+    #   Result: the new range holds 0 disallowed and 206 allowed poses; a plain rectangle held 74 disallowed and 96 allowed. The
+    #   allowed poses still excluded are mainly the thumb lying flat back in the palm plane (out of palm ~ 0, original flexion
+    #   <= -25), which the plain rectangle (flexion lower bound -20) excluded too.
+    # Sources: Barakat MJ, Field J, Taylor J (2013) The range of movement of the thumb. Hand 8(2):179-182 (100 people without thumb
+    #   disorders): palmar abduction 61.2+-4.4 (50-71), radial abduction 62.9+-4.3 (53-71), extension about 31 (25-38), Kapandji 9
+    #   (9-10) - taken from search abstract snippets, the PMC original was blocked by a captcha; JPHS 2020 Radial and palmar active
+    #   range of motion measurement: reliability of six methods in healthy adults (29 people): angle method radial adduction about
+    #   20 deg, radial abduction about 50 deg (abstract).
+    thumb_cmc: {frame_rot_deg: -60, flex: [-15, 75], lateral: [-29, 16], twist: [-28, 15], src: "range in the limit frame turned -60 deg within the palm plane, set by Barakat 2013 (palmar abduction 61, radial abduction 63, Kapandji 9-10) and full adduction of about 20 deg, conversion above; rotation as this model needs for opposition to the little finger (project)"}
+    thumb_mcp: {flex: [-10, 60], lateral: [-5, 5], twist: [-5, 5], src: "flexion 60, extension 10 (JOA; Barakat 60 / 8.1)"}
+    thumb_ip:  {flex: [-15, 80], lateral: [-5, 5], twist: [-5, 5], src: "flexion 80, hyperextension 10-15 (JOA 80 / 10; Barakat 88 / 12) taken as 15"}
+
+# ---------------------------------------------------------------- contact stiffness per body part
+# Tissue stiffness k = FP430 p. 35, Table 16 (mean maximum force of transient semi-sharp contact) / p. 37, Table 17 (the matching
+# mean maximum deformation), N/mm; where a part maps to several sites the median is taken. Parts without data (neck, foot: not
+# measured by FP430 or not a site) use the rubber grade of the "skin" material (time constant 8 ms).
+# Written to MuJoCo in the "direct stiffness and damping" form: solref = (-k/m_ref, -2*zeta*sqrt(k/m_ref)), solimp still rubber
+#   grade (0.99 0.999 0.001 0.5 2).
+#   MuJoCo's contact is a spring in acceleration terms: for an impactor whose effective mass equals m_ref, the peak v*sqrt(k*m_ref)
+#   and the contact time pi*sqrt(m_ref/k) match a linear tissue spring; for heavier impactors the simulated peak grows linearly
+#   with mass (a tissue spring grows with sqrt(mass)) and the contact time does not change with mass. m_ref is 2 kg (the effective
+#   masses of impacts by a robot forearm, hand or base corner lie between 0.5 and 8 kg; the geometric middle). Damping ratio zeta
+#   0.4 (soft tissue rebounds partly on impact). Why not the time-constant form: it gives a damping force of
+#   ~ 2*m*v/(0.99*tc) at the first step of contact (independent of the damping ratio), with the peak at 2-8 ms and a pulse of only
+#   a dozen milliseconds, much shorter than the tissue's 15-100 ms, which no reading filter can reconcile.
+#   Checked by rigid impactors (0.5 kg at 2.5 m/s and 3 kg at 1 m/s) on every part.
+#   For every contact contact_force also reports the estimate from the tissue spring and the actual effective mass,
+#   tissue_est_n = v*sqrt(k*m_eff).
+#   This tissue stiffness does not enter the contact parameters (contact below).
+tissue_ref_mass_kg: 2.0
+tissue_damping_ratio: 0.4
+# Palm and forearm use damping ratio 1.5: the friction direction has only damping (reference acceleration -b*v), and in the direct
+# form b = 2*zeta*sqrt(k/m_ref) is only a few tens per second, so a hand resting on a thigh slowly slides; when two direct-form
+# geoms touch MuJoCo takes the element-wise minimum, so between hand and thigh the hand's values apply and b is back above 200 per
+# second. The cost: on impact the filtered/raw ratio is only 0.64-0.88 (0.91-1.00 at zeta 0.4). The friction direction reference
+# (contact_body.friction_reference, off by default) was tried as the alternative.
+# hand (with metacarpals and fingers), forearm <-> thigh, lower leg, lower trunk
+self_contact: {bit: 8, a: "^(wrist|lowerarm01|metacarpal|finger)", b: "^(upperleg01|lowerleg01|spine05)"}
+# Extended self-collision: beyond self_contact above (collision bit 8, hand and forearm <-> thigh, lower leg, lower trunk), classes
+#   collide with each other:
+#   hand and forearm <-> chest (spine01, spine03), lower trunk and pelvis, head-neck, both legs, the other hand-forearm and upper
+#   arm; distal half of the upper arm <-> chest, lower trunk, both legs, the other hand-forearm; left leg <-> right leg (thigh,
+#   lower leg, foot).
+# exclude: blocks already overlapping (distance < 0) in the rest pose and the five openings (before release): the limb side does
+#   not meet that class (between the legs both sides are excluded). The comments say in which poses they overlap and how deep.
+#   The distal upper arm block overlaps the side of the chest (the arm hanging at the side touches it anyway), so upper arm <->
+#   chest does not actually collide, a hole left on purpose; hand and forearm <-> chest do collide.
+self_contact_ext:
+  enabled: true
+  exclude:
+    upperarm01.L_1: [chest]   # armchair; edge; lying; rest; semi; wheelchair, deepest -31.7 mm
+    upperarm01.R_1: [chest]   # armchair; edge; lying; rest; semi; wheelchair, deepest -31.8 mm
+    upperleg01.L_0: [leg.R]   # armchair; edge; lying; rest; semi; wheelchair, deepest -19.5 mm
+    upperleg01.L_3: [leg.R]   # armchair; edge; lying; rest; semi; wheelchair, deepest -63.0 mm
+    upperleg01.L_6: [leg.R]   # armchair; edge; wheelchair, deepest -45.9 mm
+    upperleg01.L_7: [leg.R]   # armchair; edge; wheelchair, deepest -24.1 mm
+    upperleg01.R_0: [leg.L]   # armchair; edge; lying; rest; semi; wheelchair, deepest -19.5 mm
+    upperleg01.R_3: [leg.L]   # armchair; edge; lying; rest; semi; wheelchair, deepest -63.0 mm
+    upperleg01.R_6: [leg.L]   # armchair; edge; wheelchair, deepest -45.9 mm
+    upperleg01.R_7: [leg.L]   # armchair; edge; wheelchair, deepest -24.1 mm
+# Tissue contact (approach and comparisons in the "tissue contact" section at the end of
+# roboaide/resident/contact_body.py). The tissue stiffness per part above does not enter the contact parameters; it only
+# feeds contact_force's impact force estimate.
+contact:
+  # time constant 4 ms (= 2 timesteps, the stiffest the engine allows), damping ratio 1 (critical, no rebound). Independent of how heavy the
+  # impactor is
+  solref: [0.004, 1.0]
+  solimp: [0.99, 0.999, 0.001, 0.5, 2]
+  # as the rubber grade of the material table: mixed with hard things (1) the resident's side weighs 3/4, mixed with soft pads (10) the pad
+  # dominates
+  solmix: 3
+  internal: [upperleg01.L_8, upperleg01.R_8]   # blocks fully inside other blocks of the same bone in every pose: collide with nothing
+  # blocks that could neither be cut nor dropped: do not meet these classes
+  exclude: {upperleg01.L_0: [chest], upperleg01.L_1: [chest], upperleg01.R_0: [chest], upperleg01.R_1: [chest]}
+  proxy:                      # self-collision proxies: ellipsoid = inward cut of the -x, +x, -y, +y, -z, +z faces
+    #                           (m, geom axes); capsule = radius cut, a-end cut, b-end cut; drop = no proxy-layer self-collision. Unlisted blocks take part as they are
+    neck01_0: drop
+    neck01_1: drop
+    neck01_2: [0.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0210]
+    upperarm01.L_0: drop
+    upperarm01.L_1: [0.0061, 0.0000, 0.1514]
+    upperarm01.L_2: [0.0000, 0.0020, 0.0000, 0.0362, 0.0000, 0.0042]
+    upperarm01.R_0: drop
+    upperarm01.R_1: [0.0061, 0.0000, 0.1514]
+    upperarm01.R_2: [0.0020, 0.0000, 0.0000, 0.0362, 0.0000, 0.0042]
+    upperleg01.L_0: [0.0009, 0.0017, 0.0629]
+    upperleg01.L_2: [0.0557, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000]
+    upperleg01.L_3: drop
+    upperleg01.L_6: [0.0000, 0.0368, 0.0000, 0.0074, 0.0000, 0.0480]
+    upperleg01.L_7: drop
+    upperleg01.R_0: [0.0009, 0.0017, 0.0629]
+    upperleg01.R_2: [0.0000, 0.0557, 0.0000, 0.0000, 0.0000, 0.0000]
+    upperleg01.R_3: drop
+    upperleg01.R_6: [0.0368, 0.0000, 0.0000, 0.0074, 0.0000, 0.0480]
+    upperleg01.R_7: drop
+tissue:
+  head:      {bones: [head],                 k_n_per_mm: 6.8,  locations: [1, 2, 3]}
+  chest:     {bones: [spine01],              k_n_per_mm: 3.6,  locations: [8, 9]}
+  abdomen:   {bones: [spine03, spine05],     k_n_per_mm: 0.74, locations: [10]}
+  pelvis:    {bones: [root],                 k_n_per_mm: 6.4,  locations: [11]}
+  upper_arm: {bones: [upperarm01],           k_n_per_mm: 4.0,  locations: [12, 13]}
+  forearm:   {bones: [lowerarm01],           k_n_per_mm: 5.5,  locations: [14, 15, 16], damping_ratio: 1.5}
+  hand:      {bones: [wrist, metacarpal],    k_n_per_mm: 13.7, locations: [21, 22, 23, 24, 25], damping_ratio: 1.5}
+  # damping ratio 1.5: the fingers' inertia is small; at 0.4 a fingertip resting on the bed keeps trembling (0.1-0.2 rad/s on average) and
+  # the whole body never falls asleep; 1.0 and 1.5 are both still
+  finger:    {bones: [finger],               k_n_per_mm: 20.4, locations: [17, 18, 19, 20], damping_ratio: 1.5}
+  thigh:     {bones: [upperleg01],           k_n_per_mm: 3.3,  locations: [26]}
+  lower_leg: {bones: [lowerleg01],           k_n_per_mm: 11.9, locations: [27, 28, 29]}
+
+# ---------------------------------------------------------------- per-posture calibrated spring offsets
+# Computed in a small scene with only the bed (or the wheelchair) and the resident:
+# each joint's spring equilibrium = opening posture (x) exp(offset); the offsets (rotation vectors, rad, joint local coordinates)
+# make the released body settle back into the opening posture.
+# target is the opening posture at calibration (joint quaternions); Body(posture="auto") compares it with the current
+# posture and uses the closest set if the mean difference is below 8 deg.
+# Note: this table was calibrated on a frozen baseline bed (mattress surface 0.53 m) with the contact parameters of that time; a
+# different bed, bed height, or re-settled quilt and pillow invalidate it (on the low bed: lying up to 10 deg, semi 5.8 deg). The
+# proper use is to compute for the current opening: dynamic.calibrate_here(body, advance) (the default calib="fresh" of the test
+# rig), cached by scene fingerprint; the offsets here serve only as initial values and for matching posture names.
+posture_offsets:
+  edge:
+    note: 6 rounds of 1.0 s release; largest joint deviation in the last round 0.36 deg (lowerarm01.R)
+    offsets:
+      clavicle.R: [0.003192, -0.001792, -0.000821]
+      lowerarm01.L: [0.027993, 0.006186, 0.018636]
+      lowerarm01.R: [0.031102, -0.006774, -0.020805]
+      metacarpal4.L: [0.003127, -0.007647, -0.00132]
+      metacarpal4.R: [-0.000834, 0.009258, 0.004246]
+      shoulder01.R: [0.003278, -0.00111, -0.000459]
+      upperarm01.L: [0.019726, 0.005955, 0.012741]
+      upperarm01.R: [0.022041, -0.00657, -0.014294]
+      wrist.L: [0.011789, 0.000128, 0.006882]
+      wrist.R: [0.012319, 0.000175, -0.007122]
+    target:
+      clavicle.L: [1.0, 0.0, 0.0, 0.0]
+      clavicle.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.R: [1.0, 0.0, 0.0, 0.0]
+      foot.L: [1.0, 0.0, 0.0, 0.0]
+      foot.R: [1.0, 0.0, 0.0, 0.0]
+      head: [1.0, 0.0, 0.0, 0.0]
+      lowerarm01.L: [0.992802, 0.101367, 0.061631, 0.016461]
+      lowerarm01.R: [0.992802, 0.101367, -0.061631, -0.016461]
+      lowerleg01.L: [0.71934, 0.694658, 0.0, 0.0]
+      lowerleg01.R: [0.71934, 0.694658, 0.0, 0.0]
+      metacarpal1.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.R: [1.0, 0.0, 0.0, 0.0]
+      neck01: [0.996195, -0.087156, 0.0, 0.0]
+      shoulder01.L: [1.0, 0.0, 0.0, 0.0]
+      shoulder01.R: [1.0, 0.0, 0.0, 0.0]
+      spine01: [0.997564, 0.069756, 0.0, 0.0]
+      spine03: [0.997564, 0.069756, 0.0, 0.0]
+      spine05: [0.999391, 0.034899, 0.0, 0.0]
+      upperarm01.L: [0.968611, -0.007608, 0.247035, -0.026606]
+      upperarm01.R: [0.968611, -0.007608, -0.247035, 0.026606]
+      upperleg01.L: [0.731354, -0.681998, 0.0, 0.0]
+      upperleg01.R: [0.731354, -0.681998, 0.0, 0.0]
+      wrist.L: [1.0, 0.0, 0.0, 0.0]
+      wrist.R: [1.0, 0.0, 0.0, 0.0]
+  lying:
+    note: 6 rounds of 1.0 s release; largest joint deviation in the last round 0.12 deg (upperleg01.R)
+    offsets:
+      clavicle.L: [-0.004356, -3.0e-05, -0.007375]
+      clavicle.R: [-0.021704, -0.000581, 0.020769]
+      finger1-1.R: [-0.001495, -0.002467, -0.004127]
+      foot.L: [0.02133, -0.000413, 0.00533]
+      foot.R: [0.012512, -0.000471, 0.001249]
+      head: [0.035908, 0.007689, 0.004325]
+      lowerarm01.L: [3.2e-05, -0.004643, 0.006845]
+      lowerarm01.R: [-0.0648, 0.003167, 0.063214]
+      lowerleg01.L: [0.176429, 0.003401, 0.01661]
+      lowerleg01.R: [0.074344, 0.003434, -0.003615]
+      metacarpal1.L: [0.003103, -0.001897, 0.006503]
+      metacarpal1.R: [-0.009506, -0.001841, 0.007797]
+      metacarpal2.L: [0.003518, -0.002098, 0.004758]
+      metacarpal2.R: [-0.014829, -0.001576, 0.011673]
+      metacarpal3.L: [0.002769, -0.000722, 0.002756]
+      metacarpal3.R: [-0.010608, -0.000512, 0.007748]
+      metacarpal4.R: [-0.004131, -0.000417, 0.002215]
+      neck01: [0.086437, 0.018688, 0.009156]
+      shoulder01.L: [-0.005342, -0.000887, -0.002678]
+      shoulder01.R: [-0.024017, -0.001087, 0.009804]
+      spine01: [0.015586, 0.002725, 0.005442]
+      spine03: [-0.019171, 0.000998, -0.005696]
+      spine05: [-0.019241, 2.8e-05, -0.00502]
+      upperarm01.L: [-0.022954, -0.008555, -0.008169]
+      upperarm01.R: [-0.12691, -0.005809, 0.097181]
+      upperleg01.L: [0.231328, -0.001197, 0.024682]
+      upperleg01.R: [0.057678, -0.001693, -0.00572]
+      wrist.L: [0.004015, -0.002517, 0.007295]
+      wrist.R: [-0.021022, -0.002404, 0.015324]
+    target:
+      clavicle.L: [1.0, 0.0, 0.0, 0.0]
+      clavicle.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.R: [1.0, 0.0, 0.0, 0.0]
+      foot.L: [1.0, 0.0, 0.0, 0.0]
+      foot.R: [1.0, 0.0, 0.0, 0.0]
+      head: [1.0, 0.0, 0.0, 0.0]
+      lowerarm01.L: [0.961151, 0.229559, 0.072266, 0.135166]
+      lowerarm01.R: [0.961151, 0.229559, -0.072266, -0.135166]
+      lowerleg01.L: [1.0, 0.0, 0.0, 0.0]
+      lowerleg01.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.R: [1.0, 0.0, 0.0, 0.0]
+      neck01: [0.990268, 0.139173, 0.0, 0.0]
+      shoulder01.L: [1.0, 0.0, 0.0, 0.0]
+      shoulder01.R: [1.0, 0.0, 0.0, 0.0]
+      spine01: [0.99863, 0.052336, 0.0, 0.0]
+      spine03: [1.0, 0.0, 0.0, 0.0]
+      spine05: [1.0, 0.0, 0.0, 0.0]
+      upperarm01.L: [0.968222, 0.029034, 0.248295, 0.007259]
+      upperarm01.R: [0.968222, 0.029034, -0.248295, -0.007259]
+      upperleg01.L: [1.0, 0.0, 0.0, 0.0]
+      upperleg01.R: [1.0, 0.0, 0.0, 0.0]
+      wrist.L: [1.0, 0.0, 0.0, 0.0]
+      wrist.R: [1.0, 0.0, 0.0, 0.0]
+  platform:
+    note: hard platform sitting (both feet on the floor); 6 rounds of 1.0 s release; largest joint deviation in the last round 3.3 deg (lowerarm01.L)
+    offsets:
+      clavicle.L: [0.001552, 0.010417, -0.006326]
+      clavicle.R: [0.001842, -0.010237, 0.006131]
+      lowerarm01.L: [0.230322, -0.00894, 0.233364]
+      lowerarm01.R: [0.228573, 0.008871, -0.231595]
+      spine01: [0.005427, 2.4e-05, -4.3e-05]
+      spine03: [0.006689, 1.4e-05, -3.7e-05]
+      spine05: [0.00785, 5.0e-06, -3.3e-05]
+      upperarm01.L: [0.010654, -0.030965, 0.038157]
+      upperarm01.R: [0.012276, 0.030917, -0.039311]
+      upperleg01.L: [-0.009615, -0.000339, -7.8e-05]
+      upperleg01.R: [-0.009542, 0.000307, 9.3e-05]
+      wrist.L: [0.008551, -0.045077, 0.009293]
+      wrist.R: [0.009833, 0.044532, -0.010396]
+    target:
+      clavicle.L: [1.0, 0.0, 0.0, 0.0]
+      clavicle.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.R: [1.0, 0.0, 0.0, 0.0]
+      foot.L: [1.0, 0.0, 0.0, 0.0]
+      foot.R: [1.0, 0.0, 0.0, 0.0]
+      head: [1.0, 0.0, 0.0, 0.0]
+      lowerarm01.L: [0.962877, -0.146895, 0.046663, -0.221612]
+      lowerarm01.R: [0.962877, -0.146895, -0.046663, 0.221612]
+      lowerleg01.L: [0.71934, 0.694658, 0.0, 0.0]
+      lowerleg01.R: [0.71934, 0.694658, 0.0, 0.0]
+      metacarpal1.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.R: [1.0, 0.0, 0.0, 0.0]
+      neck01: [0.996195, -0.087156, 0.0, 0.0]
+      shoulder01.L: [1.0, 0.0, 0.0, 0.0]
+      shoulder01.R: [1.0, 0.0, 0.0, 0.0]
+      spine01: [0.99863, 0.052336, 0.0, 0.0]
+      spine03: [0.999391, 0.034899, 0.0, 0.0]
+      spine05: [0.999391, -0.034899, 0.0, 0.0]
+      upperarm01.L: [0.924691, 0.019628, 0.380027, -0.011887]
+      upperarm01.R: [0.924691, 0.019628, -0.380027, 0.011887]
+      upperleg01.L: [0.731354, -0.681998, 0.0, 0.0]
+      upperleg01.R: [0.731354, -0.681998, 0.0, 0.0]
+      wrist.L: [1.0, 0.0, 0.0, 0.0]
+      wrist.R: [1.0, 0.0, 0.0, 0.0]
+  platform_tucked:
+    note: sitting with the feet tucked 10 cm behind the knees; hard platform sitting (both feet on the floor); 6 rounds of 1.0 s release; largest joint deviation in the last round 3.29 deg (lowerarm01.L)
+    offsets:
+      clavicle.L: [0.001587, 0.010391, -0.006302]
+      clavicle.R: [0.001914, -0.010194, 0.006081]
+      lowerarm01.L: [0.230265, -0.009057, 0.233426]
+      lowerarm01.R: [0.228129, 0.008825, -0.231117]
+      spine01: [0.005437, 3.4e-05, -4.6e-05]
+      spine03: [0.006695, 3.2e-05, -4.0e-05]
+      spine05: [0.007853, 3.0e-05, -3.7e-05]
+      upperarm01.L: [0.010782, -0.031142, 0.038418]
+      upperarm01.R: [0.012667, 0.030925, -0.039619]
+      upperleg01.L: [-0.009673, -0.000335, -9.6e-05]
+      upperleg01.R: [-0.009489, 0.00032, 0.0001]
+      wrist.L: [0.008713, -0.045178, 0.00942]
+      wrist.R: [0.010102, 0.044382, -0.010634]
+    target:
+      clavicle.L: [1.0, 0.0, 0.0, 0.0]
+      clavicle.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.R: [1.0, 0.0, 0.0, 0.0]
+      foot.L: [0.997987, -0.063415, 0.0, 0.0]
+      foot.R: [0.997987, -0.063415, 0.0, 0.0]
+      head: [1.0, 0.0, 0.0, 0.0]
+      lowerarm01.L: [0.962877, -0.146895, 0.046663, -0.221612]
+      lowerarm01.R: [0.962877, -0.146895, -0.046663, 0.221612]
+      lowerleg01.L: [0.67384, 0.738877, 0.0, 0.0]
+      lowerleg01.R: [0.67384, 0.738877, 0.0, 0.0]
+      metacarpal1.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.R: [1.0, 0.0, 0.0, 0.0]
+      neck01: [0.996195, -0.087156, 0.0, 0.0]
+      shoulder01.L: [1.0, 0.0, 0.0, 0.0]
+      shoulder01.R: [1.0, 0.0, 0.0, 0.0]
+      spine01: [0.99863, 0.052336, 0.0, 0.0]
+      spine03: [0.999391, 0.034899, 0.0, 0.0]
+      spine05: [0.999391, -0.034899, 0.0, 0.0]
+      upperarm01.L: [0.924691, 0.019628, 0.380027, -0.011887]
+      upperarm01.R: [0.924691, 0.019628, -0.380027, 0.011887]
+      upperleg01.L: [0.731354, -0.681998, 0.0, 0.0]
+      upperleg01.R: [0.731354, -0.681998, 0.0, 0.0]
+      wrist.L: [1.0, 0.0, 0.0, 0.0]
+      wrist.R: [1.0, 0.0, 0.0, 0.0]
+  semi:
+    note: 6 rounds of 1.0 s release; largest joint deviation in the last round 1.82 deg (lowerarm01.R)
+    offsets:
+      clavicle.L: [0.01556, 0.012202, -0.004316]
+      clavicle.R: [0.015352, -0.010554, 0.003656]
+      foot.L: [0.006356, 1.0e-06, 0.000755]
+      foot.R: [0.006307, 1.2e-05, -0.00078]
+      head: [-0.130803, -0.005393, -0.003373]
+      lowerarm01.L: [0.158259, 0.053219, 0.086452]
+      lowerarm01.R: [0.155459, -0.053216, -0.084262]
+      lowerleg01.L: [0.068543, 0.000198, 0.005486]
+      lowerleg01.R: [0.065961, 0.000759, -0.005089]
+      neck01: [-0.178866, -0.006613, -0.003574]
+      shoulder01.L: [0.015481, 0.008039, -0.003654]
+      shoulder01.R: [0.015309, -0.007349, 0.003224]
+      spine01: [-0.004447, -6.0e-06, -0.000127]
+      spine03: [-0.006272, 5.6e-05, -9.7e-05]
+      spine05: [-0.00679, 7.5e-05, -0.000113]
+      upperarm01.L: [0.100724, 0.064206, 0.079234]
+      upperarm01.R: [0.092031, -0.062029, -0.08464]
+      upperleg01.L: [0.049223, -0.006232, 0.009452]
+      upperleg01.R: [0.047839, 0.007113, -0.008641]
+      wrist.L: [0.009546, 0.000799, 0.00564]
+      wrist.R: [0.019955, -0.005306, -0.010867]
+    target:
+      clavicle.L: [1.0, 0.0, 0.0, 0.0]
+      clavicle.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.R: [1.0, 0.0, 0.0, 0.0]
+      foot.L: [1.0, 0.0, 0.0, 0.0]
+      foot.R: [1.0, 0.0, 0.0, 0.0]
+      head: [1.0, 0.0, 0.0, 0.0]
+      lowerarm01.L: [0.963437, 0.208993, 0.038142, 0.163269]
+      lowerarm01.R: [0.962756, 0.180621, 0.008233, -0.20102]
+      lowerleg01.L: [0.99863, 0.052336, 0.0, 0.0]
+      lowerleg01.R: [0.99863, 0.052336, 0.0, 0.0]
+      metacarpal1.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.R: [1.0, 0.0, 0.0, 0.0]
+      neck01: [0.99863, -0.052336, 0.0, 0.0]
+      shoulder01.L: [1.0, 0.0, 0.0, 0.0]
+      shoulder01.R: [1.0, 0.0, 0.0, 0.0]
+      spine01: [0.99863, 0.052336, 0.0, 0.0]
+      spine03: [0.999391, 0.034899, 0.0, 0.0]
+      spine05: [1.0, 0.0, 0.0, 0.0]
+      upperarm01.L: [0.913791, -0.106611, 0.370407, -0.128136]
+      upperarm01.R: [0.901563, -0.106199, -0.398756, 0.129998]
+      upperleg01.L: [0.936672, -0.350207, 0.0, 0.0]
+      upperleg01.R: [0.936672, -0.350207, 0.0, 0.0]
+      wrist.L: [1.0, 0.0, 0.0, 0.0]
+      wrist.R: [1.0, 0.0, 0.0, 0.0]
+  wheelchair:
+    note: 6 rounds of 1.0 s release; largest joint deviation in the last round 33.85 deg (lowerarm01.L)
+    offsets:
+      clavicle.R: [0.04338, -0.17664, 0.004873]
+      lowerarm01.L: [0.138071, 0.442375, -0.309335]
+      lowerarm01.R: [0.261437, 0.069406, 0.016176]
+      shoulder01.R: [0.045996, -0.129012, 0.014155]
+      spine01: [0.01411, -0.023057, 0.006247]
+      spine03: [0.005742, -0.011871, 0.00098]
+      upperarm01.L: [-0.001584, -0.005955, 0.00122]
+      upperarm01.R: [0.356577, -0.626193, -0.208412]
+    target:
+      clavicle.L: [1.0, 0.0, 0.0, 0.0]
+      clavicle.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger1-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger2-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger3-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger4-3.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-1.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-2.R: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.L: [1.0, 0.0, 0.0, 0.0]
+      finger5-3.R: [1.0, 0.0, 0.0, 0.0]
+      foot.L: [0.999263, 0.036832, 0.010222, 0.003639]
+      foot.R: [0.999263, 0.036832, -0.010222, -0.003639]
+      head: [1.0, 0.0, 0.0, 0.0]
+      lowerarm01.L: [0.935036, 0.021041, 0.210684, -0.28439]
+      lowerarm01.R: [0.969553, -0.204907, 0.067997, 0.115573]
+      lowerleg01.L: [0.72895, 0.682932, -0.019397, 0.043116]
+      lowerleg01.R: [0.72895, 0.682932, 0.019397, -0.043116]
+      metacarpal1.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal1.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal2.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal3.R: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.L: [1.0, 0.0, 0.0, 0.0]
+      metacarpal4.R: [1.0, 0.0, 0.0, 0.0]
+      neck01: [0.996195, -0.087156, 0.0, 0.0]
+      shoulder01.L: [1.0, 0.0, 0.0, 0.0]
+      shoulder01.R: [1.0, 0.0, 0.0, 0.0]
+      spine01: [0.99863, 0.052336, 0.0, 0.0]
+      spine03: [0.999391, 0.034899, 0.0, 0.0]
+      spine05: [0.999391, -0.034899, 0.0, 0.0]
+      upperarm01.L: [0.964286, -0.041747, 0.254841, -0.058867]
+      upperarm01.R: [0.8658, 0.012975, -0.499466, 0.027508]
+      upperleg01.L: [0.7033, -0.708766, 0.012829, -0.053432]
+      upperleg01.R: [0.7033, -0.708766, -0.012829, 0.053432]
+      wrist.L: [1.0, 0.0, 0.0, 0.0]
+      wrist.R: [1.0, 0.0, 0.0, 0.0]
+
+# ---------------------------------------------------------------- active effort
+# The engine (roboaide/resident) does not read this section, and scene_key only takes the sections named there, so it does not
+# change the calibration cache.
+# Drive: a driven joint's spring is taken over - the target pose moves within an angular speed limit, torque = K*(target (-)
+#   current) - C*omega + an integral term (gravity compensation, 0.5 s),
+#   K = max(the passive stiffness of tone above, mean limit / sat_deg), i.e. full effort at an error of sat_deg; each anatomical
+#   component (flexion-extension / lateral / rotation about the segment axis) is clipped to its own limit.
+#   Torques before and after clipping are both recorded; "required torque / limit" is reported after clipping (saturated = 1.0).
+#   The passive range-of-motion rebound (rom, limit_gain) still comes from dynamic.Body.step.
+# Population (of the original derivation): women aged 70-80, 50 kg, about 1.55 m tall (target person 75); the torque limits below
+#   are recomputed for the resident (male, 82, 70 kg). Units N*m; angles in degrees.
+# Status: published = a value the source gives directly for this population (or that can be read off directly); derived =
+#   converted from a regression, another population or another quantity (conversion stated); project = no checkable source
+#   found, a provisional value of this project.
+# Source abbreviations:
+#   HARBO  Harbo T., Brincks J., Andersen H. (2012) Eur J Appl Physiol 112:267-275. 178 healthy people aged 15-83, Biodex 3
+#          seated, strapped, isometric 3x5 s, best taken.
+#          Regression torque = intercept + b1*age + b2*height(m) + b3*mass(kg) (coefficients Tables 1, 2; RSD Tables 3, 4).
+#          Isokinetic values are converted to isometric with the isometric/isokinetic ratio of Harbo's female means (knee 1.37,
+#          hip 1.145, ankle 1.29, shoulder 1.02, elbow 1.0, wrist 1.10).
+#          The measured means of the >= 70 group (Table 5) serve for comparison.
+#   ROY    Roy J.-S. et al. (2009) Sports Med Arthrosc Rehabil Ther Technol 1:4, Tables 2, 3.
+#   TOML   Tomlinson D.J. et al. (2014) Age 36:9652, Tables 1, 4 (women of normal BMI, 63.5 years, 56.6 kg, ankle 0 deg,
+#          knee extended).
+#   GRUNTE Grunte et al. (2010) Gerontology 56:533-541, Tables 3, 4 (women 63.7 years, standing 0 deg).
+#   HABEN  Habenicht R., Paul B., Kienbacher T. et al. (2014) J Rehabil Med 46(3):241-249, Tables I, II (DAVID, seated).
+#   GORLA  Gorla et al. (2023) Healthcare 11:2278, Table 3 (women 50-60, hand-held dynamometer kgf); torque = kgf x 9.807 x lever
+#          arm 0.15 m (the lever arm is an assumption), no age reduction.
+#   DODDS  Dodds R.M. et al. (2014) PLoS One 9:e113637, Table 2 (grip strength).  MATH  Mathiowetz V. et al. (1985) Arch Phys Med
+#          Rehabil 66:69-74, Tables 2-5 (grip and pinch strength).
+#   SOUCIE, DSHS as in the rom section above. STATH  Stathokostas L. et al. (2013) J Aging Res 743843, Table 1 (women 71.4+-8.4,
+#          n=231).
+#   GOBBO  Gobbo S. et al. (2020) J Funct Morphol Kinesiol 5:58, Table 3 (over 65, men and women pooled, 68.1 years, seated
+#          active).
+#   TROKE  Troke M. et al. (2005) Man Ther 10:198-206, the abstract's values at 16 and 90 interpolated linearly to 75 (the original
+#          gives percentile curves).
+#   These sources were read one by one (Harbo from a public PDF copy, Mathiowetz from a re-typeset copy, the journal pages
+#   themselves not opened); anything not read in the original is marked project.
+# Signs (as in the rom notation): flex positive = flexion (hip, shoulder, trunk and neck forward flexion, knee and elbow flexion,
+#   ankle dorsiflexion, wrist palmar flexion), negative = extension;
+#   lateral positive = toward b (hip and shoulder abduction; trunk and neck lateral flexion to the left), negative = the opposite;
+#   twist positive = positive rotation about the child segment axis (internal rotation for the left hip and shoulder, external
+#   for the right; the sign is switched by side).
+#   Each component is written [limit in the negative direction, limit in the positive direction]. The three spine segments and the
+#   two neck segments are in series and each must carry the whole chain's torque, so each gets the whole chain's limit.
+active:
+  sat_deg: 10                 # full effort at an error of this many degrees (sets the active stiffness; project)
+  integral_s: 0.5             # time constant of the integral term (project)
+  damping_ratio: 1.0          # active damping ratio (project)
+  # default angular speed limit of the target pose (project: an unhurried pace; a single movement may set its own)
+  speed_deg_s: 45
+  finger_speed_deg_s: 90
+  torque:
+    # Computed for the resident: male, 82 years, 70 kg, 1.69 m tall (measured on the skinned mesh, sole to vertex; with 1.71 m in
+    #   the regressions each value is only 0.2-3.2 N*m, <= 2%, larger). 70 kg and 1.69 m lie within the sample (the >= 70 male
+    #   group is about 74 years, 1.74 m, 78 kg); 82 years is about 8 years older than the oldest group, so the age term is an
+    #   extrapolation.
+    # HARBO = Harbo T, Brincks J, Andersen H (2012) Eur J Appl Physiol 112:267-275. Male coefficients of Tables 1, 2: peak torque =
+    #   intercept + b1*age + b2*height(m) + b3*mass(kg); Table 5 has the measurements by age group (column ">70", male).
+    #   Isokinetic to isometric still uses the ratios above (x 1.02, 1.0, 1.10, 1.145, 1.37, 1.29, ratios of the female means,
+    #   project).
+    upperarm01:   # shoulder
+      flex: [71.9, 49.1]
+      lateral: [71.9, 44.7]
+      twist_internal_external: [34.1, 23.8]
+      src: >-
+        abduction 44.7 derived (HARBO male isometric: -30.8 - 0.24*82 + 36*1.69 + 0.49*70; >70 male group measured 46+-8); adduction
+        71.9 derived (HARBO male isokinetic: -72.9 - 0.06*82 + 72*1.69 + 0.38*70 = 70.5, x 1.02; >70 male group isokinetic 71+-10);
+        flexion 49.1 project (abduction x 1.1); extension 71.9 project (the adduction value); internal 34.1 / external rotation 23.8
+        derived (ROY Table 2, men >= 60, dominant side 37.1+-10.1 / 25.9+-11.2 x 0.92, no mass term)
+      status: {flex: project, ext: project, abd: derived, add: derived, int: derived, ext_rot: derived}
+    lowerarm01:   # elbow, forearm
+      flex: [39.5, 38.4]
+      lateral: [5, 5]
+      twist: [5, 5]
+      src: >-
+        flexion 38.4 derived (HARBO male isometric: -23.8 - 0.13*82 + 22*1.69 + 0.51*70; >70 male group 44+-9); extension 39.5
+        derived (HARBO male isokinetic: -4.4 - 0.07*82 + 12*1.69 + 0.42*70, x 1.0; >70 male group isokinetic 40+-6); pronation /
+        supination 5 project (nothing found for men of that age); varus/valgus 5 project
+      status: {flex: derived, ext: derived, pron_sup: project, varus_valgus: project}
+    wrist:
+      flex: [10.6, 19.0]
+      lateral: [8, 8]
+      twist: [2, 2]
+      src: "palmar flexion 19.0 derived (HARBO male isometric: -6.9 - 0.07*82 + 10*1.69 + 0.21*70; >70 male group 19+-5); dorsal extension 10.6 derived (HARBO male isokinetic: -11.1 - 0.02*82 + 12*1.69 + 0.03*70 = 9.6, x 1.10; >70 male group isokinetic 9+-2); radial-ulnar deviation 8, own rotation 2 project"
+      status: {flex: derived, ext: derived, lateral: project, twist: project}
+    upperleg01:   # hip
+      flex: [142.6, 117.8]
+      lateral: [62, 69]
+      twist: [25, 25]
+      src: >-
+        flexion 117.8 derived (HARBO male isometric: 37.6 - 0.72*82 + 36*1.69 + 1.12*70; >70 male group 126+-14); extension 142.6
+        derived (HARBO male isokinetic: -49.8 - 0.97*82 + 103*1.69 + 1.14*70 = 124.5, x 1.145; >70 male group isokinetic 128+-26);
+        abduction 69, adduction 62, rotation 25 project (provisional female values x 1.25, 1.25 = male / female ratio of predicted
+        hip flexion; no mass term)
+      status: {flex: derived, ext: derived, abd: project, add: project, rot: project}
+    lowerleg01:   # knee
+      flex: [166.8, 84.4]
+      lateral: [10, 10]
+      twist: [10, 10]
+      src: >-
+        [extension, flexion]: extension 166.8 derived (HARBO male isometric: -107.9 - 1.40*82 + 158*1.69 + 1.75*70, RSD 46.7; >70
+        male group 190+-30); flexion 84.4 derived (HARBO male isokinetic: -90.8 - 0.49*82 + 80*1.69 + 0.82*70 = 61.6, x 1.37; >70
+        male group isokinetic 72+-16); varus/valgus and rotation 10 project
+      status: {flex: derived, ext: derived, lateral: project, twist: project}
+    foot:         # ankle
+      flex: [105.5, 33.9]
+      lateral: [15, 15]
+      twist: [10, 10]
+      src: >-
+        flex positive = dorsiflexion: dorsiflexion 33.9 derived (HARBO male isometric ankle extension: -88.9 - 0.04*82 + 68*1.69 +
+        0.16*70; >70 male group 37+-7); plantar flexion 105.5 derived (HARBO male isokinetic ankle flexion: 97.7 - 0.72*82 + 4*1.69
+        + 0.52*70 = 81.8, x 1.29; >70 male group isokinetic 83+-24); inversion/eversion 15, adduction/abduction 10 project
+      status: {dorsi: derived, plantar: derived, lateral: project, twist: project}
+    spine:        # trunk (spine05, spine03 and spine01 each get the whole chain's value)
+      flex: [211.1, 108.6]
+      lateral: [70, 70]
+      twist: [92.8, 92.8]
+      src: >-
+        HABEN healthy men 50-90 (67.2 years, 84.7 kg) DAVID seated: extension 277.7+-70.0, flexion 142.8+-35.8, rotation
+        122.1+-45.0, x mass ratio 70/84.7 x age factor 0.92 (about 1%/year, project assumption) = x 0.760 -> extension 211.1,
+        flexion 108.6, rotation 92.8 derived; lateral flexion 70 project (no formula)
+      status: {flex: derived, ext: derived, lateral: project, twist: derived}
+    neck:         # neck (neck01 and head each get the whole chain's value)
+      flex: [14.5, 8.5]
+      lateral: [10, 10]
+      twist: [7, 7]
+      src: "nothing found for men of that age, the female derivation kept: GORLA (women 50-60) flexion 5.77, extension 9.85, lateral flexion 6.95 kgf x 9.807 x 0.15 m -> flexion 8.5, extension 14.5, lateral flexion 10 derived; rotation 7 project"
+      status: {flex: derived, ext: derived, lateral: derived, twist: project}
+    girdle:       # clavicle, scapula (clavicle, shoulder01)
+      flex: [50, 50]
+      lateral: [50, 50]
+      twist: [50, 50]
+      src: "project: no isometric torques of the shoulder girdle found for people over 65; set to an order that carries the whole arm plus a held object"
+      status: project
+    finger:       # metacarpals, phalanges: from pinch strength and the model's lever arms
+      tip_pinch_n: 62.3
+      key_pinch_n: 91.2
+      grip_n: 315.8
+      posture_factor: 0.7
+      extension_ratio: 0.35
+      lateral_ratio: 0.3
+      twist_ratio: 0.2
+      src: >-
+        male: grip strength DODDS Table 2, men aged 80, 32.2+-7.3 kg = 315.8 N (82 years takes the nearest band, 80) published;
+        pinch strength MATH men over 75, tip pinch 14.0 lb = 6.35 kg = 62.3 N, key pinch 20.5 lb = 9.3 kg = 91.2 N (checked via a
+        reprint, SD not found). Flexion limit of each finger joint derived = pinch strength x the joint's distance to the fingertip
+        (measured on the model) x posture_factor 0.7 (project); the thumb uses key pinch, the others tip pinch
+      status: {pinch: published_secondary, grip: published, per_joint: derived, ratios: project}
+  # Active range of motion: for choosing target angles in motion checks (does not change the passive limits of the rom section
+  # above). Ranges are given per whole chain; spine and neck are split over their segments in proportion to rom.
+  rom_active:
+    upperarm01: {flex: [-50, 140.2], lateral: [-30, 90], twist_internal_external: [62.7, 53.0],
+                 src: "as the rom above: flexion 140.2 Gill 2020 men 80-84; abduction to 90 in the latitude notation; internal rotation 62.7 (Roy, men, passive) / external rotation 53.0 (Gill, men 80-84)"}
+    lowerarm01: {flex: [-3.6, 148.3], twist_pron_sup: [80.8, 87.2], src: "SOUCIE women 45-69 published (on the young side)"}
+    wrist:      {flex: [-60, 60], lateral: [-30, 20], src: "project: no original found for people over 65 (Chaparro 2000 could not be opened), DSHS kept"}
+    upperleg01: {flex: [-16.8, 122.6], lateral: [-20, 40], twist: [-28, 28], src: "as the rom above: Jung & Yamasaki 2016 (a female population, no data found for men)"}
+    lowerleg01: {flex: [-1.9, 127.6], src: "as the rom above: flexion 127.6 Jung & Yamasaki 2016; hyperextension 1.9 SOUCIE"}
+    foot:       {flex: [-58, 13.1], src: "as the rom above: dorsiflexion 13.1 Vandervoort 1992 men 81-85; plantar flexion 58 Jung & Yamasaki 2016"}
+    spine:      {flex: [-15, 60], lateral: [-25, 25], twist: [-30, 30],
+                 src: "lumbar TROKE at 75: flexion 46.7 / extension 10.7 / lateral flexion 16.8 / rotation 7 derived, plus the thoracic part project (flexion 13, extension 4, lateral flexion 8, rotation 23; the thoracic spine is the main rotating part)"}
+    neck:       {flex: [-64.3, 44.6], lateral: [-34.6, 34.6], twist: [-61.6, 61.6], src: "GOBBO over 65: flexion 44.6 / extension 64.3 / lateral flexion 37.7 and 31.5 averaged / rotation 68.6 and 54.6 averaged, published (men and women pooled)"}
+    finger:     {mcp: 90, pip: 100, dip: 80, src: "project: common clinical normal values, original not checked; passive limits in rom.fingers (applied by default)"}
+  # The ranges of fingers, thumb and metacarpals are in rom.fingers above (applied by dynamic.Body by default).

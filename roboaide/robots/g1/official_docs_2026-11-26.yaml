@@ -1,0 +1,95 @@
+# Facts from Unitree's official G1 developer documentation that concern this project's interface.
+# Source: the English text of five pages under G1 SDK Development Guide › Services Interface on support.unitree.com, as of 2026-11-26.
+#       Only facts and short quotations needed here are kept, not the full pages; the official pages are authoritative.
+# Page addresses:
+#   https://support.unitree.com/home/en/G1_developer/sport_services_interface
+#   the other four pages are in the same folder: Basic Services Interface, DDS Services Interface, Odometer Service Interface, Robot State Client Interface
+status_of_this_file: published        # published by the vendor; every entry below comes from the page text
+
+sport_services_interface:             # page marked Last Updated On 2026-11-04
+  scope: "high-level motion services = whole-body control (essentially what the remote control does) + upper-limb control (controlling the upper-limb motors separately while the built-in locomotion control runs). Both RPC and DDS interfaces are provided."
+  precondition: depends on the built-in locomotion control; after entering debug mode the built-in locomotion control exits completely and the high-level motion services stop working.
+  rpc_client: "unitree::robot::g1::LocoClient (headers unitree/robot/g1/loco/g1_loco_client.hpp, g1_loco_api.hpp)"
+  generic:                            # all return int32_t: 0 success, otherwise an error code; whether a state switch finally succeeds depends on the switching logic of the built-in locomotion control
+    Damp: enter damping mode
+    Start: switch mode, enter main locomotion control
+    Squat: switch to squat mode
+    Sit: switch to sit mode
+    StandUp: switch to stand-up mode
+    ZeroTorque: switch to zero-torque mode
+    Move(vx, vy, vyaw): send a velocity command (forward, sideways, turning). Valid for only 1 s by default; ContinuousGait changes this behaviour
+    Move(vx, vy, vyaw, continous_move): if continous_move is true the velocity command stays valid indefinitely, otherwise only for 1 s
+    StopMove: set the velocity command to zero
+    ContinuousGait(flag): "the page describes it in two places - the SwitchMoveMode entry: with true, Move() enters continuous response mode (always responds to the latest Move command), with false it stops automatically 1 s after the last command; off by default, enable with care for safety. The ContinuousGait entry: when on, it keeps stepping even at zero velocity"
+    BalanceStand: enter the balance stand mode of main locomotion control; with zero velocity command and a stable robot it stops stepping and steps only when needed
+  expert:
+    fsm_ids:
+      0: Zero Torque (no balance control)
+      1: Damping (no balance control)
+      2: Position Control Squat (no balance control)
+      3: Position Control Sit Down (no balance control)
+      4: Lock Standing (no balance control)
+      1000: User Control Mode (UserCtrl)
+      1001: Adaptive Stand-up Mode
+      706: Balance Squat, Squat Stand
+      702: Lie Down, Stand Up
+      500: Walk Motion
+      501: Walk Motion-3Dof-waist
+      801: Run (on the 29-DoF model, 802 from ai_sport 8.6.x.x on)
+    GetFsmId(fsm_id): get the current locomotion mode
+    SetFsmId(fsm_id): set the locomotion mode
+    GetFsmMode(fsm_mode): 0 standing, 1 moving
+    SetVelocity(vx, vy, omega, duration=1.0): "set the velocity; the page says \"The program will automatically set the cropping to the allowed range\" - out-of-range values are clipped automatically; the page gives no numbers for the allowed range"
+    SetSpeedMode(speed_mode): "maximum speed in running mode. 0: 1.0 m/s; 1: 2.0 m/s; 2: 2.7 m/s; 3: 3.0 m/s"
+  not_on_this_page:                   # functions in the unitree_sdk2 source that this page does not list; treated as "not published in the official documentation"
+    - SetStandHeight / GetStandHeight / HighStand / LowStand
+    - SetBalanceMode
+    - SetTaskId / WaveHand / ShakeHand (upper-limb actions are on another page, Arm Action Service Interface)
+    - SetTorsoRpy
+  speed_ranges: the page gives no allowed range of vx, vy, vyaw in walking mode, it only says values are clipped automatically; for the maximum running speed see SetSpeedMode
+  stand_height: the page has no standing height interface. Squatting is a mode switch (Squat, FSM 2 / 706), not a continuous standing height command
+  user_development_mode:
+    what: temporarily switch to debug mode so that a custom whole-body controller takes over, and leave it flexibly
+    topic: rt/user_lowcmd (control of all motors is handed to the user)
+    SwitchToUserCtrl: switch from the current mode to user development mode
+    SwitchToInternalCtrl(mode): "switch back to the built-in locomotion control. mode is LAST (the mode before entering) / PASSIVE (damping) / WALKRUN (walk and run)"
+    caution: when switching from walk/run mode to your own controller, the first and last action of your controller must both be the standard stance, otherwise the robot may lose control
+  dance_mode: GetMimicMotion gets the table of available motions; SetFsmId(550 followed by the motion number) runs one, and the robot must be stable (e.g. standing) before it runs
+  dds_upper_limb:
+    topic: rt/arm_sdk (message type LowCmd_)
+    usable_in: only in Locked Stance, Movement Control 1, Movement Control 2
+    motor_cmd_index_29: "q is the weight, range [0.0, 1.0]"
+    motor_cmd_index_12_28: control parameters of the waist and upper-limb motors; other indices have no effect
+  sport_mode_state:                   # firmware 1.5.1 and later
+    topic: rt/sportmodestate
+    fields: {fsm_id: mode id, fsm_mode: "0 static (switching to other modes allowed); 1 dynamic (switching to most modes not allowed)", task_id: id of the upper-limb interaction action, task_time: execution time of the upper-limb action (s)}
+    rule: mode switches are restricted while moving; damping mode is the final fallback and can be entered at any time
+
+basic_services_interface:             # Last Updated On 2025-10-21
+  topics: {state: "rt/lowstate (LowState_)", cmd: "rt/lowcmd (LowCmd_, controls the whole-body joint motors, not the dexterous hands)", hand_cmd: "rt/dex3/(left|right)/cmd (HandCmd_)", hand_state: "rt/dex3/(left|right)/state (HandState_)"}
+  LowCmd_: {mode_pr: "control mode of the parallel mechanisms (ankles, waist), default 0; 0 = PR, 1 = AB", mode_machine: "model: 4 = 23 DoF; 5 = 29 DoF; 6 = 27 DoF (29-DoF model with the waist locked)", motor_cmd: 35 of them, crc: checksum}
+  LowState_: {tick: incremented every 1 ms, imu_state: IMUState_, motor_state: 35 of them, wireless_remote: "raw remote control data, 40 bytes"}
+  MotorCmd_: {mode: "0 off, 1 on", q: target position, dq: target velocity, tau: feed-forward torque, kp: stiffness, kd: damping}
+  MotorState_: {q: rad, dq: rad/s, ddq: rad/s², tau_est: joint feedback torque, temperature: "two (surface, winding)", vol: terminal voltage}
+  IMUState_: {quaternion: "w x y z", gyroscope: angular velocity, accelerometer: acceleration, rpy: Euler angles}
+  HandState_: {motor_state: all hand motors, imu_state: the hand's IMU, press_sensor_state: sequence of PressSensorState_, power_v: voltage, power_a: current}
+  PressSensorState_: {pressure: 12 of them, temperature: 12 of them}
+
+odometer_service_interface:           # Last Updated On 2026-09-30
+  topics: {high: "rt/odommodestate, 500 Hz", low: "rt/lf/odommodestate, 20 Hz"}
+  requires: State Estimator >= 1.0.0.1
+  limit: odometry depends on the locomotion control system and is a high-level interface; it is not available in development (low-level) mode
+  frames: "the world frame origin is the ground projection of the base centre, x forward, y left, z up; the robot frame origin is the base centre, axes aligned with the world frame"
+  fields: {position: "m, 3D", velocity: "m/s, 3D", euler: rad, yaw_speed: rad/s, quaternion: "w x y z"}
+
+robot_state_client_interface:         # Last Updated On 2025-11-19
+  client: RobotStateClient (reuses the device state service interface of B2)
+  ServiceSwitch(name, swit, status): "swit: 1 on, 0 off"
+  services: {ai_sport: main locomotion control service, basic_service: basic service, g1_arm_example: upper-limb action service, vui_service: light and sound control service, unitree_slam: navigation service}
+  errors: {5201: error executing the service switch, 5202: the service is protected and cannot be switched}
+
+dds_services_interface:               # Last Updated On 2025-11-24
+  rpc_timeout_default_s: 1
+  common_errors: {3104: request timed out, 3203: interface not implemented by the server, 3204: interface parameter error, 3205: request rejected}
+  topics_listed: [rt/dex3/left/state, rt/lf/dex3/left/state, rt/dex3/left/cmd, rt/dex3/right/state, rt/lf/dex3/right/state, rt/dex3/right/cmd,
+                  rt/lf/mainboardstate, rt/lowstate, rt/lf/lowstate, rt/lowcmd, rt/lf/bmsstate, rt/odommodestate, rt/lf/odommodestate, rt/lf/secondary_imu, rt/secondary_imu]

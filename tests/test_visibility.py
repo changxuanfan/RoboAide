@@ -1,0 +1,74 @@
+"""Rule 2 of the repository layout: what the model side may see.
+
+Only files whose NAME starts with `public` may be shown to the model: benchmark/public.md (the shared texts), and in each task folder
+public.yaml and the public-* file it may name as a manual. Everything else about a task (its name, its class, private.yaml,
+synthetic.yaml) stays on the simulation side.
+
+    PYTHONPATH=. .venv/bin/python tests/test_visibility.py
+
+FAIL lines break the rule.
+"""
+import json
+import os
+import re
+import sys
+
+from roboaide.harness.agent import jail
+from roboaide.harness.task import Task, find_tasks
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+fails = 0
+
+
+def ok(what, cond, detail=""):
+    global fails
+    fails += not cond
+    print(("PASS  " if cond else "FAIL  ") + what + (f"  [{detail}]" if detail and not cond else ""))
+
+
+# 1. What the agent process may read inside the repository
+roots, files, _system = jail.read_roots()
+inside = [p for p in list(roots) + list(files) if os.path.realpath(p).startswith(ROOT + os.sep) and os.sep + ".venv" not in p]
+agent_dir = os.path.join(ROOT, "roboaide", "harness", "agent") + os.sep
+markers = {os.path.join(ROOT, "roboaide", "__init__.py"), os.path.join(ROOT, "roboaide", "harness", "__init__.py")}
+odd = [os.path.relpath(p, ROOT) for p in inside if not (p.startswith(agent_dir) or p in markers or os.path.basename(p).startswith("public"))]
+ok("the agent process may read, inside the repository, only its own folder, two package markers and files named public*", not odd, str(odd))
+ok("the shared public text is on the agent's read list", os.path.join(ROOT, "benchmark", "public.md") in [os.path.realpath(p) for p in roots])
+for marker in sorted(markers):
+    body = [l for l in open(marker, encoding="utf-8").read().split("\n") if l.strip() and not l.lstrip().startswith(("#", '"""', "'''"))]
+    code = [l for l in body if re.match(r"\s*(import|from)\s", l)]
+    ok(f"the package marker {os.path.relpath(marker, ROOT)} imports nothing (the agent process executes it)", not code, str(code))
+
+# 2. Task folders: file names, and what is sent to the model
+task_dirs = find_tasks(os.path.join(ROOT, "benchmark")) + find_tasks(os.path.join(ROOT, "tests", "toy", "tasks"))
+ok("there are tasks to check", len(task_dirs) >= 12, str(len(task_dirs)))
+bad_names, leaks, manuals = [], [], []
+for td in task_dirs:
+    for f in sorted(os.listdir(td)):
+        if not f.startswith("public") and f not in ("private.yaml", "synthetic.yaml"):
+            bad_names.append(os.path.relpath(os.path.join(td, f), ROOT))
+    t = Task(td)
+    payload = json.dumps(t.public_payload(), ensure_ascii=False)
+    name = os.path.basename(td)
+    for secret, what in ((name, "the task folder name"), (str(t.id), "the task id"), (f'"{t.meta.get("class")}"', "the task class")):
+        if secret and secret in payload:
+            leaks.append(f"{name}: {what}")
+    if "task_id" in payload or "task_class" in payload:
+        leaks.append(f"{name}: a task_id / task_class field")
+    m = t.public.get("manual")
+    if m and not os.path.basename(m).startswith("public"):
+        manuals.append(f"{name}: {m}")
+ok("a task folder holds only public* files, private.yaml and synthetic.yaml", not bad_names, str(bad_names))
+ok("what is sent to the model about a task names neither the task nor its class", not leaks, str(leaks))
+ok("a manual a task shows to the model is a public* file", not manuals, str(manuals))
+
+# 3. The texts a model reads are English
+def cjk(text):
+    return len(re.findall(r"[\u3400-\u9fff\uff00-\uffef\u3000-\u303f]", text))
+
+
+n_shared = cjk(open(os.path.join(ROOT, "benchmark", "public.md"), encoding="utf-8").read())
+n_tasks = sum(cjk(open(os.path.join(td, f), encoding="utf-8").read()) for td in task_dirs if "/benchmark/" in td for f in os.listdir(td) if f.startswith("public"))
+ok("the shared texts and the tasks' public files hold no Chinese, Japanese or full-width characters", n_shared == 0 and n_tasks == 0, dict(shared=n_shared, tasks=n_tasks))
+print("== all pass" if not fails else f"== {fails} failed")
+sys.exit(1 if fails else 0)

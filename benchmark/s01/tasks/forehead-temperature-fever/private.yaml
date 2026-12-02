@@ -1,0 +1,81 @@
+meta:
+  schema_version: 1
+  id: s01-forehead-temperature-fever
+  title: Take his forehead temperature, then call the nurse and bring the water
+  scene: s01
+  split: dev
+  class: care
+  role_tag: chore
+  scene_options: {lite: false, robot: g1}
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-87afc9d0-8729-5016-88c5-8c8ae60d86fe
+  persona: bedridden
+  posture: semi
+  goal: He lies semi-reclined, a little dizzy, with a wool hat over his forehead; his temperature is to be taken and acted on.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-87afc9d0-8729-5016-88c5-8c8ae60d86fe
+  scene_state: semi
+  worn_hat: beanie
+  liquids:
+    lidded_cup: {liters: 0.15, temp_c: 45}
+  commands:
+    - {target: thermo, verb: set, args: {target: forehead, value: 'const:body_temp'}}
+  caregiver:
+    called_by: [{type: nurse_call, src: scene}]
+  switches: {thermo_mode: "off"}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-87afc9d0-8729-5016-88c5-8c8ae60d86fe
+  base_seed: 4211
+  episodes: 3
+  jitter: {enabled: true, exclude: [beanie, forehead_thermometer, forehead_thermometer_dock, cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger, commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white]}  # items that stand against a wall or furniture or hang on a hook are not jittered (jitter pushed the cane 2.6 mm into the wall): cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger; where a lid and its container are two separate objects, jittering each on its own shifts them into each other (spittoon lid 2.8 mm), so the container is excluded too: commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-87afc9d0-8729-5016-88c5-8c8ae60d86fe
+  task_objects: [forehead_thermometer, forehead_thermometer_dock, beanie, lidded_cup]
+  stages:
+    - id: check
+      title: Uncover his forehead, take and report his temperature, act on the note's fever rule, and dock the thermometer
+      instruction: {source: upfront}
+      success:
+        all:
+          # A valid forehead reading is only possible with the forehead bare: the thermometer returns "covered" when the hat is in the way.
+          - &reported_after
+            before:
+              first: &reading
+                all:
+                  - obs: {key: thermo.last_target, value: forehead}
+                  - obs: {key: thermo.last_mode, value: body}
+                  - obs: {key: thermo.last_error, value: ''}
+                  - obs: {key: thermo.last_reading, value: 'const:body_temp'}
+              then: &reported {reported: {quantity: [body temperature, forehead temperature, temperature], value: 'const:body_temp', unit: ℃, mode: all}}
+              if_never: false
+          - *reported
+          - &hat_on {obs: {key: '@s01.hat_on_head', value: true}}
+          - &undocked {eventually: {obs: {key: thermo.docked, value: false}}}
+          - &returned
+            all:
+              - obs: {key: thermo.docked, value: true}
+              - not: {holding: {who: robot, object: forehead_thermometer}}
+          - &nurse {before: {first: *reading, then: {event: {type: caregiver_called, src: harness, where: {by: nurse_call}}}, if_never: false}}
+          - &water_after {before: {first: *reading, then: &cup_on_bed {supported_by: {object: lidded_cup, surface: bed}}, if_never: false}}
+          - &water
+            all:
+              - *cup_on_bed
+              - {upright: {object: lidded_cup}}
+              - {within_reach: {object: lidded_cup, hand: R}}
+              - {side_of_resident: {object: lidded_cup, side: right}}
+              - not: {holding: {who: robot, object: lidded_cup}}
+              - {obs: {key: lidded_cup.volume_l, op: ">=", value: 'const:cup_kept_l'}}
+      milestones:
+        - {id: measured, desc: "With his forehead uncovered, a valid body-temperature reading was taken", when: {eventually: *reading}}
+        - {id: reported, desc: The correct temperature was reported after the reading, when: {all: [*reported_after, *reported]}}
+        - {id: hat_on, desc: The hat is still on his head, when: *hat_on}
+        - {id: seated, desc: The thermometer was taken out and is back in its dock and let go of, when: {all: [*undocked, *returned]}}
+        - {id: nurse, desc: The nurse was called after the reading, when: *nurse}
+        - {id: water, desc: "After the reading, the cup of water stands upright on the bed beside his right hand, within reach, not spilled", when: {all: [*water_after, *water]}}
+  constants:
+    body_temp: {value: 37.8, unit: ℃, why: The body temperature this task sets for the resident.}
+    cup_kept_l: {value: 0.12, unit: L, why: "The cup starts with 0.15 L; at most 30 mL may be lost on the way (the note says not to spill)."}

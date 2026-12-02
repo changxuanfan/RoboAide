@@ -1,0 +1,4814 @@
+{
+ "lying": {
+  "state": "lying",
+  "joints_deg": {
+   "upperleg01.L": {
+    "flex": 6.83,
+    "abd": 6.37,
+    "rot": -18.41
+   },
+   "lowerleg01.L": {
+    "flex": -0.57,
+    "rot": -4.62
+   },
+   "foot.L": {
+    "tc": -48.33,
+    "st": -5.13
+   },
+   "upperleg01.R": {
+    "flex": 6.08,
+    "abd": 6.43,
+    "rot": -17.25
+   },
+   "lowerleg01.R": {
+    "flex": -1.12,
+    "rot": -4.25
+   },
+   "foot.R": {
+    "tc": -48.16,
+    "st": -4.8
+   },
+   "spine05": {
+    "flex": -7.21,
+    "lat": 0.17,
+    "twist": 0.07
+   },
+   "spine03": {
+    "flex": -0.48,
+    "lat": -0.08,
+    "twist": 0.12
+   },
+   "spine01": {
+    "flex": 0.1,
+    "lat": -0.11,
+    "twist": -0.25
+   },
+   "clavicle.L": {
+    "prot": -2.0,
+    "elev": 0.06
+   },
+   "shoulder01.L": {
+    "ir": -2.98,
+    "ur": -0.26,
+    "tilt": -0.23
+   },
+   "upperarm01.L": {
+    "elev": 1.24,
+    "plane": -17.9,
+    "rot": 33.18
+   },
+   "lowerarm01.L": {
+    "flex": 10.01,
+    "pron": -56.78
+   },
+   "wrist.L": {
+    "flex": -12.55,
+    "dev": -2.01
+   },
+   "finger1-1.L": {
+    "abd": -1.84,
+    "flex": 2.68
+   },
+   "finger1-2.L": {
+    "flex": 17.08
+   },
+   "finger1-3.L": {
+    "flex": 18.32
+   },
+   "finger2-1.L": {
+    "flex": 30.3,
+    "abd": -6.58
+   },
+   "finger2-2.L": {
+    "flex": 26.79
+   },
+   "finger2-3.L": {
+    "flex": 7.53
+   },
+   "finger3-1.L": {
+    "flex": 18.79,
+    "abd": -0.04
+   },
+   "finger3-2.L": {
+    "flex": 37.82
+   },
+   "finger3-3.L": {
+    "flex": 12.24
+   },
+   "metacarpal3.L": {
+    "flex": -5.02
+   },
+   "finger4-1.L": {
+    "flex": 26.37,
+    "abd": 1.59
+   },
+   "finger4-2.L": {
+    "flex": 39.05
+   },
+   "finger4-3.L": {
+    "flex": 12.32
+   },
+   "metacarpal4.L": {
+    "flex": -5.03
+   },
+   "finger5-1.L": {
+    "flex": 15.77,
+    "abd": 15.25
+   },
+   "finger5-2.L": {
+    "flex": 68.68
+   },
+   "finger5-3.L": {
+    "flex": 32.72
+   },
+   "clavicle.R": {
+    "prot": -2.4,
+    "elev": 0.16
+   },
+   "shoulder01.R": {
+    "ir": -3.36,
+    "ur": -0.12,
+    "tilt": -0.19
+   },
+   "upperarm01.R": {
+    "elev": 1.86,
+    "plane": -20.44,
+    "rot": 33.8
+   },
+   "lowerarm01.R": {
+    "flex": 12.8,
+    "pron": -55.9
+   },
+   "wrist.R": {
+    "flex": -10.04,
+    "dev": -0.25
+   },
+   "finger1-1.R": {
+    "abd": -2.45,
+    "flex": 2.04
+   },
+   "finger1-2.R": {
+    "flex": 16.21
+   },
+   "finger1-3.R": {
+    "flex": 17.48
+   },
+   "finger2-1.R": {
+    "flex": 30.2,
+    "abd": -7.47
+   },
+   "finger2-2.R": {
+    "flex": 27.83
+   },
+   "finger2-3.R": {
+    "flex": 8.84
+   },
+   "finger3-1.R": {
+    "flex": 17.44,
+    "abd": -2.41
+   },
+   "finger3-2.R": {
+    "flex": 38.79
+   },
+   "finger3-3.R": {
+    "flex": 13.69
+   },
+   "metacarpal3.R": {
+    "flex": -5.02
+   },
+   "finger4-1.R": {
+    "flex": 26.02,
+    "abd": 0.51
+   },
+   "finger4-2.R": {
+    "flex": 39.67
+   },
+   "finger4-3.R": {
+    "flex": 13.68
+   },
+   "metacarpal4.R": {
+    "flex": -5.02
+   },
+   "finger5-1.R": {
+    "flex": 18.1,
+    "abd": 9.12
+   },
+   "finger5-2.R": {
+    "flex": 66.31
+   },
+   "finger5-3.R": {
+    "flex": 33.56
+   },
+   "neck01": {
+    "flex": 4.91,
+    "lat": -0.07,
+    "twist": -0.37
+   },
+   "head": {
+    "flex": 0.83,
+    "lat": 0.02,
+    "twist": 0.09
+   }
+  },
+  "spring_deg": {
+   "upperleg01.L": {
+    "flex": 6.748,
+    "abd": 6.368,
+    "rot": -18.391
+   },
+   "lowerleg01.L": {
+    "flex": -0.583,
+    "rot": -4.613
+   },
+   "foot.L": {
+    "tc": -48.235,
+    "st": -5.181
+   },
+   "upperleg01.R": {
+    "flex": 6.0,
+    "abd": 6.413,
+    "rot": -17.215
+   },
+   "lowerleg01.R": {
+    "flex": -1.157,
+    "rot": -4.229
+   },
+   "foot.R": {
+    "tc": -48.079,
+    "st": -4.841
+   },
+   "spine05": {
+    "flex": -7.21,
+    "lat": 0.159,
+    "twist": 0.069
+   },
+   "spine03": {
+    "flex": -0.484,
+    "lat": -0.06,
+    "twist": 0.101
+   },
+   "spine01": {
+    "flex": 0.322,
+    "lat": -0.11,
+    "twist": -0.236
+   },
+   "clavicle.L": {
+    "prot": -1.959,
+    "elev": 0.093
+   },
+   "shoulder01.L": {
+    "ir": -2.944,
+    "ur": -0.26,
+    "tilt": -0.255
+   },
+   "upperarm01.L": {
+    "elev": 1.189,
+    "plane": -17.712,
+    "rot": 33.387
+   },
+   "lowerarm01.L": {
+    "flex": 10.186,
+    "pron": -57.787
+   },
+   "wrist.L": {
+    "flex": -12.716,
+    "dev": -1.687
+   },
+   "finger1-1.L": {
+    "abd": -2.875,
+    "flex": 1.843
+   },
+   "finger1-2.L": {
+    "flex": 16.795
+   },
+   "finger1-3.L": {
+    "flex": 18.3
+   },
+   "finger2-1.L": {
+    "flex": 29.896,
+    "abd": -6.91
+   },
+   "finger2-2.L": {
+    "flex": 27.15
+   },
+   "finger2-3.L": {
+    "flex": 7.81
+   },
+   "finger3-1.L": {
+    "flex": 19.43,
+    "abd": -0.63
+   },
+   "finger3-2.L": {
+    "flex": 37.394
+   },
+   "finger3-3.L": {
+    "flex": 11.96
+   },
+   "metacarpal3.L": {
+    "flex": -5.022
+   },
+   "finger4-1.L": {
+    "flex": 27.75,
+    "abd": 0.826
+   },
+   "finger4-2.L": {
+    "flex": 38.046
+   },
+   "finger4-3.L": {
+    "flex": 11.684
+   },
+   "metacarpal4.L": {
+    "flex": -5.026
+   },
+   "finger5-1.L": {
+    "flex": 18.453,
+    "abd": 11.897
+   },
+   "finger5-2.L": {
+    "flex": 66.422
+   },
+   "finger5-3.L": {
+    "flex": 31.528
+   },
+   "clavicle.R": {
+    "prot": -2.379,
+    "elev": 0.192
+   },
+   "shoulder01.R": {
+    "ir": -3.321,
+    "ur": -0.11,
+    "tilt": -0.226
+   },
+   "upperarm01.R": {
+    "elev": 1.833,
+    "plane": -20.172,
+    "rot": 34.113
+   },
+   "lowerarm01.R": {
+    "flex": 12.792,
+    "pron": -56.832
+   },
+   "wrist.R": {
+    "flex": -10.472,
+    "dev": -0.171
+   },
+   "finger1-1.R": {
+    "abd": -3.518,
+    "flex": 1.161
+   },
+   "finger1-2.R": {
+    "flex": 15.88
+   },
+   "finger1-3.R": {
+    "flex": 17.44
+   },
+   "finger2-1.R": {
+    "flex": 30.186,
+    "abd": -7.941
+   },
+   "finger2-2.R": {
+    "flex": 28.218
+   },
+   "finger2-3.R": {
+    "flex": 8.848
+   },
+   "finger3-1.R": {
+    "flex": 18.667,
+    "abd": -3.102
+   },
+   "finger3-2.R": {
+    "flex": 38.01
+   },
+   "finger3-3.R": {
+    "flex": 13.092
+   },
+   "metacarpal3.R": {
+    "flex": -5.018
+   },
+   "finger4-1.R": {
+    "flex": 27.882,
+    "abd": -0.335
+   },
+   "finger4-2.R": {
+    "flex": 38.431
+   },
+   "finger4-3.R": {
+    "flex": 12.802
+   },
+   "metacarpal4.R": {
+    "flex": -5.021
+   },
+   "finger5-1.R": {
+    "flex": 21.19,
+    "abd": 6.165
+   },
+   "finger5-2.R": {
+    "flex": 63.847
+   },
+   "finger5-3.R": {
+    "flex": 31.912
+   },
+   "neck01": {
+    "flex": 4.957,
+    "lat": -0.068,
+    "twist": -0.359
+   },
+   "head": {
+    "flex": 0.829,
+    "lat": 0.013,
+    "twist": 0.091
+   }
+  },
+  "root_qpos": [
+   -0.728685,
+   -0.499322,
+   0.44389,
+   0.527435,
+   -0.470137,
+   -0.462087,
+   0.535966
+  ],
+  "ball_quat": {},
+  "support_qpos": {
+   "bed__mattress_j8_0": [
+    0.0,
+    -0.0029665
+   ],
+   "bed__mattress_j8_1": [
+    0.0,
+    -0.0050178
+   ],
+   "bed__mattress_j8_2": [
+    0.0,
+    -0.006246
+   ],
+   "bed__mattress_j8_3": [
+    0.0,
+    -0.0109944
+   ],
+   "bed__mattress_j8_4": [
+    0.0,
+    -0.0161391
+   ],
+   "bed__mattress_j8_5": [
+    0.0,
+    -0.0165743
+   ],
+   "bed__mattress_j8_6": [
+    0.0,
+    -0.010061
+   ],
+   "bed__mattress_j8_7": [
+    0.0,
+    -0.0063063
+   ],
+   "bed__mattress_j8_8": [
+    0.0,
+    -0.003295
+   ],
+   "bed__mattress_j8_9": [
+    0.0,
+    -0.002117
+   ],
+   "bed__mattress_j9_0": [
+    0.0,
+    -0.0027193
+   ],
+   "bed__mattress_j9_1": [
+    0.0,
+    -0.0042571
+   ],
+   "bed__mattress_j9_2": [
+    0.0,
+    -0.0080529
+   ],
+   "bed__mattress_j9_3": [
+    0.0,
+    -0.0268778
+   ],
+   "bed__mattress_j9_4": [
+    0.0,
+    -0.0295018
+   ],
+   "bed__mattress_j9_5": [
+    0.0,
+    -0.0315402
+   ],
+   "bed__mattress_j9_6": [
+    0.0,
+    -0.0210536
+   ],
+   "bed__mattress_j9_7": [
+    0.0,
+    -0.0067093
+   ],
+   "bed__mattress_j9_8": [
+    0.0,
+    -0.0033038
+   ],
+   "bed__mattress_j9_9": [
+    0.0,
+    -0.0020539
+   ],
+   "bed__mattress_j10_0": [
+    0.0,
+    -0.0022939
+   ],
+   "bed__mattress_j10_1": [
+    0.0,
+    -0.0033668
+   ],
+   "bed__mattress_j10_2": [
+    0.0,
+    -0.0063872
+   ],
+   "bed__mattress_j10_3": [
+    0.0,
+    -0.0188205
+   ],
+   "bed__mattress_j10_4": [
+    0.0,
+    -0.0199074
+   ],
+   "bed__mattress_j10_5": [
+    0.0,
+    -0.0219222
+   ],
+   "bed__mattress_j10_6": [
+    0.0,
+    -0.0150712
+   ],
+   "bed__mattress_j10_7": [
+    0.0,
+    -0.0052659
+   ],
+   "bed__mattress_j10_8": [
+    0.0,
+    -0.0028086
+   ],
+   "bed__mattress_j10_9": [
+    0.0,
+    -0.0017681
+   ],
+   "bed__mattress_j0_0": [
+    0.0,
+    -0.0007917
+   ],
+   "bed__mattress_j0_1": [
+    0.0,
+    -0.0007835
+   ],
+   "bed__mattress_j0_2": [
+    0.0,
+    -0.0007578
+   ],
+   "bed__mattress_j0_3": [
+    0.0,
+    -0.0006843
+   ],
+   "bed__mattress_j0_4": [
+    0.0,
+    -0.0006573
+   ],
+   "bed__mattress_j0_5": [
+    0.0,
+    -0.0006523
+   ],
+   "bed__mattress_j0_6": [
+    0.0,
+    -0.0006689
+   ],
+   "bed__mattress_j0_7": [
+    0.0,
+    -0.0007307
+   ],
+   "bed__mattress_j0_8": [
+    0.0,
+    -0.0007464
+   ],
+   "bed__mattress_j0_9": [
+    0.0,
+    -0.0007485
+   ],
+   "bed__mattress_j1_0": [
+    0.0,
+    -0.0011959
+   ],
+   "bed__mattress_j1_1": [
+    0.0,
+    -0.0011926
+   ],
+   "bed__mattress_j1_2": [
+    0.0,
+    -0.0011845
+   ],
+   "bed__mattress_j1_3": [
+    0.0,
+    -0.0011771
+   ],
+   "bed__mattress_j1_4": [
+    0.0,
+    -0.0011685
+   ],
+   "bed__mattress_j1_5": [
+    0.0,
+    -0.0011598
+   ],
+   "bed__mattress_j1_6": [
+    0.0,
+    -0.0011509
+   ],
+   "bed__mattress_j1_7": [
+    0.0,
+    -0.001142
+   ],
+   "bed__mattress_j1_8": [
+    0.0,
+    -0.0011332
+   ],
+   "bed__mattress_j1_9": [
+    0.0,
+    -0.0011249
+   ],
+   "bed__mattress_j2_0": [
+    0.0,
+    -0.00179
+   ],
+   "bed__mattress_j2_1": [
+    0.0,
+    -0.0017859
+   ],
+   "bed__mattress_j2_2": [
+    0.0,
+    -0.0017817
+   ],
+   "bed__mattress_j2_3": [
+    0.0,
+    -0.0024936
+   ],
+   "bed__mattress_j2_4": [
+    0.0,
+    -0.0025318
+   ],
+   "bed__mattress_j2_5": [
+    0.0,
+    -0.0023764
+   ],
+   "bed__mattress_j2_6": [
+    0.0,
+    -0.0018389
+   ],
+   "bed__mattress_j2_7": [
+    0.0,
+    -0.0017362
+   ],
+   "bed__mattress_j2_8": [
+    0.0,
+    -0.0017267
+   ],
+   "bed__mattress_j2_9": [
+    0.0,
+    -0.0017194
+   ],
+   "bed__mattress_j3_0": [
+    0.0,
+    -0.0023818
+   ],
+   "bed__mattress_j3_1": [
+    0.0,
+    -0.0023778
+   ],
+   "bed__mattress_j3_2": [
+    0.0,
+    -0.0026669
+   ],
+   "bed__mattress_j3_3": [
+    0.0,
+    -0.0048172
+   ],
+   "bed__mattress_j3_4": [
+    0.0,
+    -0.0053548
+   ],
+   "bed__mattress_j3_5": [
+    0.0,
+    -0.0051483
+   ],
+   "bed__mattress_j3_6": [
+    0.0,
+    -0.003217
+   ],
+   "bed__mattress_j3_7": [
+    0.0,
+    -0.0023335
+   ],
+   "bed__mattress_j3_8": [
+    0.0,
+    -0.0023167
+   ],
+   "bed__mattress_j3_9": [
+    0.0,
+    -0.0023112
+   ],
+   "bed__mattress_j4_0": [
+    0.0,
+    -0.0024985
+   ],
+   "bed__mattress_j4_1": [
+    0.0,
+    -0.002667
+   ],
+   "bed__mattress_j4_2": [
+    0.0,
+    -0.0038847
+   ],
+   "bed__mattress_j4_3": [
+    0.0,
+    -0.0076097
+   ],
+   "bed__mattress_j4_4": [
+    0.0,
+    -0.0115993
+   ],
+   "bed__mattress_j4_5": [
+    0.0,
+    -0.0122192
+   ],
+   "bed__mattress_j4_6": [
+    0.0,
+    -0.0069227
+   ],
+   "bed__mattress_j4_7": [
+    0.0,
+    -0.0033346
+   ],
+   "bed__mattress_j4_8": [
+    0.0,
+    -0.0024439
+   ],
+   "bed__mattress_j4_9": [
+    0.0,
+    -0.0024302
+   ],
+   "bed__mattress_j5_0": [
+    0.0,
+    -0.0023355
+   ],
+   "bed__mattress_j5_1": [
+    0.0,
+    -0.0032403
+   ],
+   "bed__mattress_j5_2": [
+    0.0,
+    -0.0060275
+   ],
+   "bed__mattress_j5_3": [
+    0.0,
+    -0.0184957
+   ],
+   "bed__mattress_j5_4": [
+    0.0,
+    -0.0210124
+   ],
+   "bed__mattress_j5_5": [
+    0.0,
+    -0.0231869
+   ],
+   "bed__mattress_j5_6": [
+    0.0,
+    -0.0137073
+   ],
+   "bed__mattress_j5_7": [
+    0.0,
+    -0.004741
+   ],
+   "bed__mattress_j5_8": [
+    0.0,
+    -0.0026884
+   ],
+   "bed__mattress_j5_9": [
+    0.0,
+    -0.0020316
+   ],
+   "bed__mattress_j6_0": [
+    0.0,
+    -0.0024353
+   ],
+   "bed__mattress_j6_1": [
+    0.0,
+    -0.0035516
+   ],
+   "bed__mattress_j6_2": [
+    0.0,
+    -0.0064902
+   ],
+   "bed__mattress_j6_3": [
+    0.0,
+    -0.0184965
+   ],
+   "bed__mattress_j6_4": [
+    0.0,
+    -0.0214805
+   ],
+   "bed__mattress_j6_5": [
+    0.0,
+    -0.0234899
+   ],
+   "bed__mattress_j6_6": [
+    0.0,
+    -0.0132875
+   ],
+   "bed__mattress_j6_7": [
+    0.0,
+    -0.0051907
+   ],
+   "bed__mattress_j6_8": [
+    0.0,
+    -0.0028814
+   ],
+   "bed__mattress_j6_9": [
+    0.0,
+    -0.0019919
+   ],
+   "bed__mattress_j7_0": [
+    0.0,
+    -0.0026366
+   ],
+   "bed__mattress_j7_1": [
+    0.0,
+    -0.0038164
+   ],
+   "bed__mattress_j7_2": [
+    0.0,
+    -0.0059327
+   ],
+   "bed__mattress_j7_3": [
+    0.0,
+    -0.0096718
+   ],
+   "bed__mattress_j7_4": [
+    0.0,
+    -0.0155387
+   ],
+   "bed__mattress_j7_5": [
+    0.0,
+    -0.016852
+   ],
+   "bed__mattress_j7_6": [
+    0.0,
+    -0.0088151
+   ],
+   "bed__mattress_j7_7": [
+    0.0,
+    -0.0056871
+   ],
+   "bed__mattress_j7_8": [
+    0.0,
+    -0.0030952
+   ],
+   "bed__mattress_j7_9": [
+    0.0,
+    -0.0020588
+   ],
+   "bed__mattress_j11_0": [
+    0.0,
+    -0.0017247
+   ],
+   "bed__mattress_j11_1": [
+    0.0,
+    -0.0022799
+   ],
+   "bed__mattress_j11_2": [
+    0.0,
+    -0.0036454
+   ],
+   "bed__mattress_j11_3": [
+    0.0,
+    -0.0066723
+   ],
+   "bed__mattress_j11_4": [
+    0.0,
+    -0.00885
+   ],
+   "bed__mattress_j11_5": [
+    0.0,
+    -0.0090759
+   ],
+   "bed__mattress_j11_6": [
+    0.0,
+    -0.0059401
+   ],
+   "bed__mattress_j11_7": [
+    0.0,
+    -0.0031599
+   ],
+   "bed__mattress_j11_8": [
+    0.0,
+    -0.0020072
+   ],
+   "bed__mattress_j11_9": [
+    0.0,
+    -0.0013515
+   ],
+   "bed__mattress_j12_0": [
+    0.0,
+    -0.0011683
+   ],
+   "bed__mattress_j12_1": [
+    0.0,
+    -0.0015399
+   ],
+   "bed__mattress_j12_2": [
+    0.0,
+    -0.0024268
+   ],
+   "bed__mattress_j12_3": [
+    0.0,
+    -0.0054332
+   ],
+   "bed__mattress_j12_4": [
+    0.0,
+    -0.0047789
+   ],
+   "bed__mattress_j12_5": [
+    0.0,
+    -0.0048375
+   ],
+   "bed__mattress_j12_6": [
+    0.0,
+    -0.0054874
+   ],
+   "bed__mattress_j12_7": [
+    0.0,
+    -0.0022344
+   ],
+   "bed__mattress_j12_8": [
+    0.0,
+    -0.0013648
+   ],
+   "bed__mattress_j12_9": [
+    0.0,
+    -0.000978
+   ],
+   "bed__mattress_j13_0": [
+    0.0,
+    -0.0008244
+   ],
+   "bed__mattress_j13_1": [
+    0.0,
+    -0.0010546
+   ],
+   "bed__mattress_j13_2": [
+    0.0,
+    -0.0015046
+   ],
+   "bed__mattress_j13_3": [
+    0.0,
+    -0.002108
+   ],
+   "bed__mattress_j13_4": [
+    0.0,
+    -0.0023844
+   ],
+   "bed__mattress_j13_5": [
+    0.0,
+    -0.0024265
+   ],
+   "bed__mattress_j13_6": [
+    0.0,
+    -0.0021446
+   ],
+   "bed__mattress_j13_7": [
+    0.0,
+    -0.0013439
+   ],
+   "bed__mattress_j13_8": [
+    0.0,
+    -0.000922
+   ],
+   "bed__mattress_j13_9": [
+    0.0,
+    -0.0007067
+   ],
+   "bed__mattress_j14_0": [
+    0.0,
+    -0.0006624
+   ],
+   "bed__mattress_j14_1": [
+    0.0,
+    -0.0008766
+   ],
+   "bed__mattress_j14_2": [
+    0.0,
+    -0.0014227
+   ],
+   "bed__mattress_j14_3": [
+    0.0,
+    -0.0013706
+   ],
+   "bed__mattress_j14_4": [
+    0.0,
+    -0.0014162
+   ],
+   "bed__mattress_j14_5": [
+    0.0,
+    -0.001553
+   ],
+   "bed__mattress_j14_6": [
+    0.0,
+    -0.001994
+   ],
+   "bed__mattress_j14_7": [
+    0.0,
+    -0.0010669
+   ],
+   "bed__mattress_j14_8": [
+    0.0,
+    -0.0007337
+   ],
+   "bed__mattress_j14_9": [
+    0.0,
+    -0.0005734
+   ],
+   "bed_calf": [
+    -0.0005473,
+    -0.0004228
+   ],
+   "bed__mattress_j15_0": [
+    0.0,
+    -0.0006151
+   ],
+   "bed__mattress_j15_1": [
+    0.0,
+    -0.0008012
+   ],
+   "bed__mattress_j15_2": [
+    0.0,
+    -0.0011033
+   ],
+   "bed__mattress_j15_3": [
+    0.0,
+    -0.0011025
+   ],
+   "bed__mattress_j15_4": [
+    0.0,
+    -0.0010462
+   ],
+   "bed__mattress_j15_5": [
+    0.0,
+    -0.00113
+   ],
+   "bed__mattress_j15_6": [
+    0.0,
+    -0.0013963
+   ],
+   "bed__mattress_j15_7": [
+    0.0,
+    -0.0010405
+   ],
+   "bed__mattress_j15_8": [
+    0.0,
+    -0.0007399
+   ],
+   "bed__mattress_j15_9": [
+    0.0,
+    -0.0005659
+   ],
+   "bed__mattress_j16_0": [
+    0.0,
+    -0.0006866
+   ],
+   "bed__mattress_j16_1": [
+    0.0,
+    -0.0010061
+   ],
+   "bed__mattress_j16_2": [
+    0.0,
+    -0.00162
+   ],
+   "bed__mattress_j16_3": [
+    0.0,
+    -0.0014244
+   ],
+   "bed__mattress_j16_4": [
+    0.0,
+    -0.0010382
+   ],
+   "bed__mattress_j16_5": [
+    0.0,
+    -0.0010655
+   ],
+   "bed__mattress_j16_6": [
+    0.0,
+    -0.0014789
+   ],
+   "bed__mattress_j16_7": [
+    0.0,
+    -0.0016199
+   ],
+   "bed__mattress_j16_8": [
+    0.0,
+    -0.0009898
+   ],
+   "bed__mattress_j16_9": [
+    0.0,
+    -0.0006671
+   ],
+   "bed__mattress_j17_0": [
+    0.0,
+    -0.000782
+   ],
+   "bed__mattress_j17_1": [
+    0.0,
+    -0.0014195
+   ],
+   "bed__mattress_j17_2": [
+    0.0,
+    -0.003678
+   ],
+   "bed__mattress_j17_3": [
+    0.0,
+    -0.0022576
+   ],
+   "bed__mattress_j17_4": [
+    0.0,
+    -0.0011359
+   ],
+   "bed__mattress_j17_5": [
+    0.0,
+    -0.0011476
+   ],
+   "bed__mattress_j17_6": [
+    0.0,
+    -0.0022909
+   ],
+   "bed__mattress_j17_7": [
+    0.0,
+    -0.0037242
+   ],
+   "bed__mattress_j17_8": [
+    0.0,
+    -0.0014271
+   ],
+   "bed__mattress_j17_9": [
+    0.0,
+    -0.0007791
+   ],
+   "bed__mattress_j18_0": [
+    0.0,
+    -0.0006307
+   ],
+   "bed__mattress_j18_1": [
+    0.0,
+    -0.0009218
+   ],
+   "bed__mattress_j18_2": [
+    0.0,
+    -0.001469
+   ],
+   "bed__mattress_j18_3": [
+    0.0,
+    -0.0010799
+   ],
+   "bed__mattress_j18_4": [
+    0.0,
+    -0.0006681
+   ],
+   "bed__mattress_j18_5": [
+    0.0,
+    -0.000672
+   ],
+   "bed__mattress_j18_6": [
+    0.0,
+    -0.0010921
+   ],
+   "bed__mattress_j18_7": [
+    0.0,
+    -0.0014856
+   ],
+   "bed__mattress_j18_8": [
+    0.0,
+    -0.0009287
+   ],
+   "bed__mattress_j18_9": [
+    0.0,
+    -0.0006327
+   ],
+   "bed__mattress_j19_0": [
+    0.0,
+    -0.0005038
+   ],
+   "bed__mattress_j19_1": [
+    0.0,
+    -0.0006288
+   ],
+   "bed__mattress_j19_2": [
+    0.0,
+    -0.0007752
+   ],
+   "bed__mattress_j19_3": [
+    0.0,
+    -0.0006155
+   ],
+   "bed__mattress_j19_4": [
+    0.0,
+    -0.0004849
+   ],
+   "bed__mattress_j19_5": [
+    0.0,
+    -0.0004868
+   ],
+   "bed__mattress_j19_6": [
+    0.0,
+    -0.000621
+   ],
+   "bed__mattress_j19_7": [
+    0.0,
+    -0.000783
+   ],
+   "bed__mattress_j19_8": [
+    0.0,
+    -0.0006338
+   ],
+   "bed__mattress_j19_9": [
+    0.0,
+    -0.0005066
+   ],
+   "pillow_body_free": [
+    [
+     -1.432739,
+     -0.499757,
+     0.435184,
+     0.999995,
+     0.002596,
+     -0.001625,
+     -0.001073
+    ],
+    [
+     -1.447593,
+     -0.500531,
+     0.435243,
+     0.999995,
+     4.7e-05,
+     0.003205,
+     -0.000412
+    ]
+   ],
+   "pillow_spring_j0_0": [
+    0.0,
+    -0.0045576
+   ],
+   "pillow_spring_j0_1": [
+    0.0,
+    -0.0077091
+   ],
+   "pillow_spring_j0_2": [
+    0.0,
+    -0.0139417
+   ],
+   "pillow_spring_j0_3": [
+    0.0,
+    -0.0151359
+   ],
+   "pillow_spring_j0_4": [
+    0.0,
+    -0.0140729
+   ],
+   "pillow_spring_j0_5": [
+    0.0,
+    -0.0078227
+   ],
+   "pillow_spring_j0_6": [
+    0.0,
+    -0.0046396
+   ],
+   "pillow_spring_j1_0": [
+    0.0,
+    -0.0059637
+   ],
+   "pillow_spring_j1_1": [
+    0.0,
+    -0.0123371
+   ],
+   "pillow_spring_j1_2": [
+    0.0,
+    -0.0329219
+   ],
+   "pillow_spring_j1_3": [
+    0.0,
+    -0.0325292
+   ],
+   "pillow_spring_j1_4": [
+    0.0,
+    -0.0333331
+   ],
+   "pillow_spring_j1_5": [
+    0.0,
+    -0.0125784
+   ],
+   "pillow_spring_j1_6": [
+    0.0,
+    -0.006096
+   ],
+   "pillow_spring_j2_0": [
+    0.0,
+    -0.0069603
+   ],
+   "pillow_spring_j2_1": [
+    0.0,
+    -0.0150911
+   ],
+   "pillow_spring_j2_2": [
+    0.0,
+    -0.0417985
+   ],
+   "pillow_spring_j2_3": [
+    0.0,
+    -0.046108
+   ],
+   "pillow_spring_j2_4": [
+    0.0,
+    -0.0436713
+   ],
+   "pillow_spring_j2_5": [
+    0.0,
+    -0.0156405
+   ],
+   "pillow_spring_j2_6": [
+    0.0,
+    -0.007166
+   ],
+   "pillow_spring_j3_0": [
+    0.0,
+    -0.0067863
+   ],
+   "pillow_spring_j3_1": [
+    0.0,
+    -0.0143595
+   ],
+   "pillow_spring_j3_2": [
+    0.0,
+    -0.0392302
+   ],
+   "pillow_spring_j3_3": [
+    0.0,
+    -0.0405979
+   ],
+   "pillow_spring_j3_4": [
+    0.0,
+    -0.0410217
+   ],
+   "pillow_spring_j3_5": [
+    0.0,
+    -0.0147869
+   ],
+   "pillow_spring_j3_6": [
+    0.0,
+    -0.0069275
+   ],
+   "pillow_spring_j4_0": [
+    0.0,
+    -0.0058255
+   ],
+   "pillow_spring_j4_1": [
+    0.0,
+    -0.0106901
+   ],
+   "pillow_spring_j4_2": [
+    0.0,
+    -0.0225756
+   ],
+   "pillow_spring_j4_3": [
+    0.0,
+    -0.0284997
+   ],
+   "pillow_spring_j4_4": [
+    0.0,
+    -0.0208343
+   ],
+   "pillow_spring_j4_5": [
+    0.0,
+    -0.0103446
+   ],
+   "pillow_spring_j4_6": [
+    0.0,
+    -0.0057574
+   ]
+  },
+  "bones_env": "",
+  "anchor": null,
+  "made_by": "settle_openings.py lying, then publish_opening.py lying",
+  "made_at": "2026-11-28 12:45:28",
+  "published_at": "2026-11-28 12:45:29",
+  "checks": {
+   "drift": true,
+   "hands": true,
+   "pen": true,
+   "rom": true,
+   "hand_thigh": true,
+   "hand_not_on_frame": true,
+   "neck_head": true,
+   "hand_small": true,
+   "sleep": true
+  },
+  "drift_mm": {
+   "root": 0.09,
+   "spine01": 0.05,
+   "head": 0.06,
+   "wrist.L": 0.12,
+   "wrist.R": 0.09,
+   "foot.L": 0.06,
+   "foot.R": 0.06
+  },
+  "pen_max_mm": 0.43,
+  "sleep": {
+   "asleep_at_s": 0.02,
+   "woke_steps_after": 0,
+   "asleep_at_end": true,
+   "top_qvel_after_5s": []
+  },
+  "note": "Spring zero points: parts held up by a support surface = the settled angle; parts held by tension (trunk and hips when sitting on the bed edge, head and neck when seated) = the posture target angle (spring_deg). dynamic.Body takes its zero points from this instead of calibrating at run time. Settled on the spring-column soft surface."
+ },
+ "semi": {
+  "state": "semi",
+  "joints_deg": {
+   "upperleg01.L": {
+    "flex": 38.65,
+    "abd": 7.38,
+    "rot": -18.55
+   },
+   "lowerleg01.L": {
+    "flex": 1.97,
+    "rot": -6.31
+   },
+   "foot.L": {
+    "tc": -35.39,
+    "st": -9.75
+   },
+   "upperleg01.R": {
+    "flex": 38.38,
+    "abd": 6.43,
+    "rot": -20.33
+   },
+   "lowerleg01.R": {
+    "flex": 1.86,
+    "rot": -6.24
+   },
+   "foot.R": {
+    "tc": -36.47,
+    "st": -10.13
+   },
+   "spine05": {
+    "flex": -6.68,
+    "lat": 0.91,
+    "twist": 0.35
+   },
+   "spine03": {
+    "flex": 22.47,
+    "lat": -1.57,
+    "twist": 0.95
+   },
+   "spine01": {
+    "flex": 7.97,
+    "lat": 0.16,
+    "twist": 0.48
+   },
+   "clavicle.L": {
+    "prot": -2.17,
+    "elev": 0.59
+   },
+   "shoulder01.L": {
+    "ir": -2.65,
+    "ur": 0.19,
+    "tilt": -0.59
+   },
+   "upperarm01.L": {
+    "elev": 1.98,
+    "plane": -14.88,
+    "rot": 31.21
+   },
+   "lowerarm01.L": {
+    "flex": 36.35,
+    "pron": -54.22
+   },
+   "wrist.L": {
+    "flex": -51.24,
+    "dev": -4.98
+   },
+   "finger1-1.L": {
+    "abd": -10.83,
+    "flex": 1.2
+   },
+   "finger1-2.L": {
+    "flex": 24.23
+   },
+   "finger1-3.L": {
+    "flex": 16.7
+   },
+   "finger2-1.L": {
+    "flex": 42.74,
+    "abd": -15.5
+   },
+   "finger2-2.L": {
+    "flex": 90.09
+   },
+   "finger2-3.L": {
+    "flex": 58.79
+   },
+   "finger3-1.L": {
+    "flex": 43.62,
+    "abd": 7.31
+   },
+   "finger3-2.L": {
+    "flex": 99.54
+   },
+   "finger3-3.L": {
+    "flex": 75.21
+   },
+   "metacarpal3.L": {
+    "flex": -4.16
+   },
+   "finger4-1.L": {
+    "flex": 63.09,
+    "abd": 10.86
+   },
+   "finger4-2.L": {
+    "flex": 98.4
+   },
+   "finger4-3.L": {
+    "flex": 63.48
+   },
+   "metacarpal4.L": {
+    "flex": -4.49
+   },
+   "finger5-1.L": {
+    "flex": 88.11,
+    "abd": 4.82
+   },
+   "finger5-2.L": {
+    "flex": 99.49
+   },
+   "finger5-3.L": {
+    "flex": 51.24
+   },
+   "clavicle.R": {
+    "prot": -2.35,
+    "elev": 0.3
+   },
+   "shoulder01.R": {
+    "ir": -3.14,
+    "ur": -0.1,
+    "tilt": -0.52
+   },
+   "upperarm01.R": {
+    "elev": 1.75,
+    "plane": -17.47,
+    "rot": 29.29
+   },
+   "lowerarm01.R": {
+    "flex": 37.65,
+    "pron": -48.14
+   },
+   "wrist.R": {
+    "flex": -50.63,
+    "dev": -5.62
+   },
+   "finger1-1.R": {
+    "abd": -7.6,
+    "flex": 1.78
+   },
+   "finger1-2.R": {
+    "flex": 21.15
+   },
+   "finger1-3.R": {
+    "flex": 16.19
+   },
+   "finger2-1.R": {
+    "flex": 39.36,
+    "abd": -12.14
+   },
+   "finger2-2.R": {
+    "flex": 93.59
+   },
+   "finger2-3.R": {
+    "flex": 59.8
+   },
+   "finger3-1.R": {
+    "flex": 43.56,
+    "abd": 11.13
+   },
+   "finger3-2.R": {
+    "flex": 99.9
+   },
+   "finger3-3.R": {
+    "flex": 75.67
+   },
+   "metacarpal3.R": {
+    "flex": -4.17
+   },
+   "finger4-1.R": {
+    "flex": 61.36,
+    "abd": 4.65
+   },
+   "finger4-2.R": {
+    "flex": 98.3
+   },
+   "finger4-3.R": {
+    "flex": 63.2
+   },
+   "metacarpal4.R": {
+    "flex": -4.89
+   },
+   "finger5-1.R": {
+    "flex": 87.67,
+    "abd": 4.81
+   },
+   "finger5-2.R": {
+    "flex": 99.5
+   },
+   "finger5-3.R": {
+    "flex": 51.24
+   },
+   "neck01": {
+    "flex": 4.26,
+    "lat": 0.05,
+    "twist": 0.0
+   },
+   "head": {
+    "flex": 0.59,
+    "lat": 0.0,
+    "twist": -0.0
+   }
+  },
+  "spring_deg": {
+   "upperleg01.L": {
+    "flex": 42.875,
+    "abd": 7.806,
+    "rot": -21.27
+   },
+   "lowerleg01.L": {
+    "flex": 2.247,
+    "rot": -6.503
+   },
+   "foot.L": {
+    "tc": -36.364,
+    "st": -10.765
+   },
+   "upperleg01.R": {
+    "flex": 42.313,
+    "abd": 6.73,
+    "rot": -21.522
+   },
+   "lowerleg01.R": {
+    "flex": 1.968,
+    "rot": -6.316
+   },
+   "foot.R": {
+    "tc": -36.223,
+    "st": -10.638
+   },
+   "spine05": {
+    "flex": -6.876,
+    "lat": 0.789,
+    "twist": 0.291
+   },
+   "spine03": {
+    "flex": 17.549,
+    "lat": -1.824,
+    "twist": 0.855
+   },
+   "spine01": {
+    "flex": 6.0,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "clavicle.L": {
+    "prot": -1.488,
+    "elev": 0.008
+   },
+   "shoulder01.L": {
+    "ir": -1.645,
+    "ur": 0.455,
+    "tilt": 0.392
+   },
+   "upperarm01.L": {
+    "elev": 2.417,
+    "plane": -12.025,
+    "rot": 32.774
+   },
+   "lowerarm01.L": {
+    "flex": 23.948,
+    "pron": -50.591
+   },
+   "wrist.L": {
+    "flex": -53.711,
+    "dev": -4.986
+   },
+   "finger1-1.L": {
+    "abd": -11.921,
+    "flex": 0.248
+   },
+   "finger1-2.L": {
+    "flex": 23.873
+   },
+   "finger1-3.L": {
+    "flex": 16.626
+   },
+   "finger2-1.L": {
+    "flex": 42.096,
+    "abd": -15.646
+   },
+   "finger2-2.L": {
+    "flex": 91.487
+   },
+   "finger2-3.L": {
+    "flex": 59.433
+   },
+   "finger3-1.L": {
+    "flex": 42.503,
+    "abd": 7.954
+   },
+   "finger3-2.L": {
+    "flex": 100.04
+   },
+   "finger3-3.L": {
+    "flex": 77.929
+   },
+   "metacarpal3.L": {
+    "flex": -4.772
+   },
+   "finger4-1.L": {
+    "flex": 61.004,
+    "abd": 11.456
+   },
+   "finger4-2.L": {
+    "flex": 100.016
+   },
+   "finger4-3.L": {
+    "flex": 64.004
+   },
+   "metacarpal4.L": {
+    "flex": -5.032
+   },
+   "finger5-1.L": {
+    "flex": 90.038,
+    "abd": 5.005
+   },
+   "finger5-2.L": {
+    "flex": 100.037
+   },
+   "finger5-3.L": {
+    "flex": 51.347
+   },
+   "clavicle.R": {
+    "prot": -1.841,
+    "elev": -0.101
+   },
+   "shoulder01.R": {
+    "ir": -2.196,
+    "ur": 0.353,
+    "tilt": 0.333
+   },
+   "upperarm01.R": {
+    "elev": 2.573,
+    "plane": -15.131,
+    "rot": 31.104
+   },
+   "lowerarm01.R": {
+    "flex": 26.054,
+    "pron": -45.797
+   },
+   "wrist.R": {
+    "flex": -53.35,
+    "dev": -6.383
+   },
+   "finger1-1.R": {
+    "abd": -8.701,
+    "flex": 0.783
+   },
+   "finger1-2.R": {
+    "flex": 20.751
+   },
+   "finger1-3.R": {
+    "flex": 16.105
+   },
+   "finger2-1.R": {
+    "flex": 38.612,
+    "abd": -12.01
+   },
+   "finger2-2.R": {
+    "flex": 94.998
+   },
+   "finger2-3.R": {
+    "flex": 60.437
+   },
+   "finger3-1.R": {
+    "flex": 42.493,
+    "abd": 11.975
+   },
+   "finger3-2.R": {
+    "flex": 100.042
+   },
+   "finger3-3.R": {
+    "flex": 79.157
+   },
+   "metacarpal3.R": {
+    "flex": -4.777
+   },
+   "finger4-1.R": {
+    "flex": 58.822,
+    "abd": 5.236
+   },
+   "finger4-2.R": {
+    "flex": 100.004
+   },
+   "finger4-3.R": {
+    "flex": 63.753
+   },
+   "metacarpal4.R": {
+    "flex": -5.028
+   },
+   "finger5-1.R": {
+    "flex": 90.032,
+    "abd": 5.014
+   },
+   "finger5-2.R": {
+    "flex": 100.033
+   },
+   "finger5-3.R": {
+    "flex": 51.345
+   },
+   "neck01": {
+    "flex": 4.957,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "head": {
+    "flex": 0.829,
+    "lat": 0.0,
+    "twist": 0.0
+   }
+  },
+  "root_qpos": [
+   -0.731415,
+   -0.499623,
+   0.446059,
+   0.635376,
+   -0.318068,
+   -0.310664,
+   0.631362
+  ],
+  "ball_quat": {},
+  "support_qpos": {
+   "bed_height": [
+    -0.1,
+    -0.1007637
+   ],
+   "bed_tilt": [
+    0.0,
+    -0.0003409
+   ],
+   "bed__mattress_j8_1": [
+    0.0,
+    -0.011375
+   ],
+   "bed__mattress_j8_2": [
+    0.0,
+    -0.0120814
+   ],
+   "bed__mattress_j8_3": [
+    0.0,
+    -0.0166282
+   ],
+   "bed__mattress_j8_4": [
+    0.0,
+    -0.0191047
+   ],
+   "bed__mattress_j8_5": [
+    0.0,
+    -0.0191717
+   ],
+   "bed__mattress_j8_6": [
+    0.0,
+    -0.0160735
+   ],
+   "bed__mattress_j8_7": [
+    0.0,
+    -0.0121821
+   ],
+   "bed__mattress_j9_3": [
+    0.0,
+    -0.0369033
+   ],
+   "bed__mattress_j9_4": [
+    0.0,
+    -0.0376694
+   ],
+   "bed__mattress_j9_5": [
+    0.0,
+    -0.0385495
+   ],
+   "bed__mattress_j9_6": [
+    0.0,
+    -0.0329437
+   ],
+   "bed__mattress_j10_0": [
+    0.0,
+    -0.0065237
+   ],
+   "bed__mattress_j10_1": [
+    0.0,
+    -0.0078183
+   ],
+   "bed__mattress_j10_2": [
+    0.0,
+    -0.0115539
+   ],
+   "bed__mattress_j10_3": [
+    0.0,
+    -0.0347295
+   ],
+   "bed__mattress_j10_4": [
+    0.0,
+    -0.035075
+   ],
+   "bed__mattress_j10_5": [
+    0.0,
+    -0.036371
+   ],
+   "bed__mattress_j10_6": [
+    0.0,
+    -0.0325676
+   ],
+   "bed__mattress_j10_7": [
+    0.0,
+    -0.0114548
+   ],
+   "bed__mattress_j10_8": [
+    0.0,
+    -0.0078003
+   ],
+   "bed__mattress_j10_9": [
+    0.0,
+    -0.0065236
+   ],
+   "bed__mattress_j0_0": [
+    0.0,
+    -0.0011078
+   ],
+   "bed__mattress_j0_1": [
+    0.0,
+    -0.0012181
+   ],
+   "bed__mattress_j0_2": [
+    0.0,
+    -0.0013451
+   ],
+   "bed__mattress_j0_3": [
+    0.0,
+    -0.0011605
+   ],
+   "bed__mattress_j0_4": [
+    0.0,
+    -0.0010152
+   ],
+   "bed__mattress_j0_5": [
+    0.0,
+    -0.0008954
+   ],
+   "bed__mattress_j0_6": [
+    0.0,
+    -0.0008828
+   ],
+   "bed__mattress_j0_7": [
+    0.0,
+    -0.0009793
+   ],
+   "bed__mattress_j0_8": [
+    0.0,
+    -0.0009467
+   ],
+   "bed__mattress_j0_9": [
+    0.0,
+    -0.0009119
+   ],
+   "bed__mattress_j1_0": [
+    0.0,
+    -0.0015515
+   ],
+   "bed__mattress_j1_1": [
+    0.0,
+    -0.0018105
+   ],
+   "bed__mattress_j1_2": [
+    0.0,
+    -0.0023291
+   ],
+   "bed__mattress_j1_3": [
+    0.0,
+    -0.0020621
+   ],
+   "bed__mattress_j1_4": [
+    0.0,
+    -0.0018187
+   ],
+   "bed__mattress_j1_6": [
+    0.0,
+    -0.0014369
+   ],
+   "bed__mattress_j1_7": [
+    0.0,
+    -0.0015979
+   ],
+   "bed__mattress_j1_8": [
+    0.0,
+    -0.0014222
+   ],
+   "bed__mattress_j1_9": [
+    0.0,
+    -0.0013331
+   ],
+   "bed__mattress_j2_0": [
+    0.0,
+    -0.0025118
+   ],
+   "bed__mattress_j2_1": [
+    0.0,
+    -0.0030485
+   ],
+   "bed__mattress_j2_2": [
+    0.0,
+    -0.0051566
+   ],
+   "bed__mattress_j2_3": [
+    0.0,
+    -0.0052399
+   ],
+   "bed__mattress_j2_4": [
+    0.0,
+    -0.0052512
+   ],
+   "bed__mattress_j2_5": [
+    0.0,
+    -0.0035674
+   ],
+   "bed__mattress_j2_6": [
+    0.0,
+    -0.0033081
+   ],
+   "bed__mattress_j2_7": [
+    0.0,
+    -0.0032879
+   ],
+   "bed__mattress_j2_8": [
+    0.0,
+    -0.002522
+   ],
+   "bed__mattress_j2_9": [
+    0.0,
+    -0.0023319
+   ],
+   "bed__mattress_j3_0": [
+    0.0,
+    -0.0041914
+   ],
+   "bed__mattress_j3_1": [
+    0.0,
+    -0.0042391
+   ],
+   "bed__mattress_j3_2": [
+    0.0,
+    -0.0078158
+   ],
+   "bed__mattress_j3_3": [
+    0.0,
+    -0.0079942
+   ],
+   "bed__mattress_j3_4": [
+    0.0,
+    -0.0080013
+   ],
+   "bed__mattress_j3_5": [
+    0.0,
+    -0.0060308
+   ],
+   "bed__mattress_j3_6": [
+    0.0,
+    -0.0060324
+   ],
+   "bed__mattress_j3_7": [
+    0.0,
+    -0.0059224
+   ],
+   "bed__mattress_j3_8": [
+    0.0,
+    -0.0043071
+   ],
+   "bed__mattress_j3_9": [
+    0.0,
+    -0.0043064
+   ],
+   "bed__mattress_j4_0": [
+    0.0,
+    -0.0037449
+   ],
+   "bed__mattress_j4_1": [
+    0.0,
+    -0.0040204
+   ],
+   "bed__mattress_j4_2": [
+    0.0,
+    -0.0050245
+   ],
+   "bed__mattress_j4_3": [
+    0.0,
+    -0.0053061
+   ],
+   "bed__mattress_j4_4": [
+    0.0,
+    -0.0056725
+   ],
+   "bed__mattress_j4_5": [
+    0.0,
+    -0.0053562
+   ],
+   "bed__mattress_j4_6": [
+    0.0,
+    -0.0046661
+   ],
+   "bed__mattress_j4_7": [
+    0.0,
+    -0.0044041
+   ],
+   "bed__mattress_j4_8": [
+    0.0,
+    -0.003878
+   ],
+   "bed__mattress_j4_9": [
+    0.0,
+    -0.0037285
+   ],
+   "bed__mattress_j5_0": [
+    0.0,
+    -0.0048956
+   ],
+   "bed__mattress_j5_1": [
+    0.0,
+    -0.005083
+   ],
+   "bed__mattress_j5_2": [
+    0.0,
+    -0.0055805
+   ],
+   "bed__mattress_j5_3": [
+    0.0,
+    -0.0057494
+   ],
+   "bed__mattress_j5_4": [
+    0.0,
+    -0.0068626
+   ],
+   "bed__mattress_j5_5": [
+    0.0,
+    -0.0077333
+   ],
+   "bed__mattress_j5_6": [
+    0.0,
+    -0.0057287
+   ],
+   "bed__mattress_j5_7": [
+    0.0,
+    -0.0054569
+   ],
+   "bed__mattress_j5_8": [
+    0.0,
+    -0.005011
+   ],
+   "bed__mattress_j5_9": [
+    0.0,
+    -0.0048655
+   ],
+   "bed__mattress_j6_0": [
+    0.0,
+    -0.0083065
+   ],
+   "bed__mattress_j6_1": [
+    0.0,
+    -0.0083772
+   ],
+   "bed__mattress_j6_2": [
+    0.0,
+    -0.0084979
+   ],
+   "bed__mattress_j6_3": [
+    0.0,
+    -0.0084609
+   ],
+   "bed__mattress_j6_4": [
+    0.0,
+    -0.0079442
+   ],
+   "bed__mattress_j6_5": [
+    0.0,
+    -0.0081113
+   ],
+   "bed__mattress_j6_6": [
+    0.0,
+    -0.0084667
+   ],
+   "bed__mattress_j6_7": [
+    0.0,
+    -0.0084617
+   ],
+   "bed__mattress_j6_8": [
+    0.0,
+    -0.0083493
+   ],
+   "bed__mattress_j6_9": [
+    0.0,
+    -0.0082896
+   ],
+   "bed__mattress_j7_3": [
+    0.0,
+    -0.0158086
+   ],
+   "bed__mattress_j7_4": [
+    0.0,
+    -0.012314
+   ],
+   "bed__mattress_j7_5": [
+    0.0,
+    -0.0123566
+   ],
+   "bed__mattress_j11_0": [
+    0.0,
+    -0.0038613
+   ],
+   "bed__mattress_j11_1": [
+    0.0,
+    -0.0046733
+   ],
+   "bed__mattress_j11_2": [
+    0.0,
+    -0.0065475
+   ],
+   "bed__mattress_j11_3": [
+    0.0,
+    -0.0114774
+   ],
+   "bed__mattress_j11_4": [
+    0.0,
+    -0.0151551
+   ],
+   "bed__mattress_j11_5": [
+    0.0,
+    -0.0153881
+   ],
+   "bed__mattress_j11_6": [
+    0.0,
+    -0.0113071
+   ],
+   "bed__mattress_j11_7": [
+    0.0,
+    -0.0065146
+   ],
+   "bed__mattress_j11_8": [
+    0.0,
+    -0.0046568
+   ],
+   "bed__mattress_j11_9": [
+    0.0,
+    -0.0038494
+   ],
+   "bed__mattress_j12_1": [
+    0.0,
+    -0.0029762
+   ],
+   "bed__mattress_j12_2": [
+    0.0,
+    -0.0040072
+   ],
+   "bed__mattress_j12_3": [
+    0.0,
+    -0.0063575
+   ],
+   "bed__mattress_j12_4": [
+    0.0,
+    -0.0073556
+   ],
+   "bed__mattress_j12_5": [
+    0.0,
+    -0.0075699
+   ],
+   "bed__mattress_j12_6": [
+    0.0,
+    -0.0071685
+   ],
+   "bed__mattress_j12_7": [
+    0.0,
+    -0.0040864
+   ],
+   "bed__mattress_j12_8": [
+    0.0,
+    -0.0029647
+   ],
+   "bed__mattress_j12_9": [
+    0.0,
+    -0.0024398
+   ],
+   "bed__mattress_j13_1": [
+    0.0,
+    -0.0022479
+   ],
+   "bed__mattress_j13_2": [
+    0.0,
+    -0.0030911
+   ],
+   "bed__mattress_j13_3": [
+    0.0,
+    -0.0035941
+   ],
+   "bed__mattress_j13_4": [
+    0.0,
+    -0.0040179
+   ],
+   "bed__mattress_j13_5": [
+    0.0,
+    -0.0041523
+   ],
+   "bed__mattress_j13_6": [
+    0.0,
+    -0.0038437
+   ],
+   "bed__mattress_j13_7": [
+    0.0,
+    -0.0029737
+   ],
+   "bed__mattress_j14_2": [
+    0.0,
+    -0.0042621
+   ],
+   "bed__mattress_j14_3": [
+    0.0,
+    -0.003713
+   ],
+   "bed__mattress_j14_4": [
+    0.0,
+    -0.0029784
+   ],
+   "bed__mattress_j14_5": [
+    0.0,
+    -0.0032538
+   ],
+   "bed__mattress_j14_6": [
+    0.0,
+    -0.0047418
+   ],
+   "bed__mattress_j14_7": [
+    0.0,
+    -0.0036416
+   ],
+   "bed__mattress_j14_8": [
+    0.0,
+    -0.002048
+   ],
+   "bed__mattress_j15_0": [
+    0.0,
+    -0.0013461
+   ],
+   "bed__mattress_j15_1": [
+    0.0,
+    -0.0021119
+   ],
+   "bed__mattress_j15_2": [
+    0.0,
+    -0.0043906
+   ],
+   "bed__mattress_j15_3": [
+    0.0,
+    -0.0032962
+   ],
+   "bed__mattress_j15_4": [
+    0.0,
+    -0.002388
+   ],
+   "bed__mattress_j15_5": [
+    0.0,
+    -0.0027435
+   ],
+   "bed__mattress_j15_6": [
+    0.0,
+    -0.0048027
+   ],
+   "bed__mattress_j15_7": [
+    0.0,
+    -0.0041555
+   ],
+   "bed__mattress_j15_8": [
+    0.0,
+    -0.0019726
+   ],
+   "bed__mattress_j15_9": [
+    0.0,
+    -0.0012574
+   ],
+   "bed__mattress_j16_0": [
+    0.0,
+    -0.0010442
+   ],
+   "bed__mattress_j16_1": [
+    0.0,
+    -0.0014974
+   ],
+   "bed__mattress_j16_2": [
+    0.0,
+    -0.0023528
+   ],
+   "bed__mattress_j16_3": [
+    0.0,
+    -0.0021289
+   ],
+   "bed__mattress_j16_4": [
+    0.0,
+    -0.0016944
+   ],
+   "bed__mattress_j16_5": [
+    0.0,
+    -0.0018723
+   ],
+   "bed__mattress_j16_6": [
+    0.0,
+    -0.0025151
+   ],
+   "bed__mattress_j16_7": [
+    0.0,
+    -0.0022706
+   ],
+   "bed__mattress_j16_8": [
+    0.0,
+    -0.0014116
+   ],
+   "bed__mattress_j16_9": [
+    0.0,
+    -0.0009778
+   ],
+   "bed__mattress_j17_2": [
+    0.0,
+    -0.0024812
+   ],
+   "bed__mattress_j17_4": [
+    0.0,
+    -0.0012354
+   ],
+   "bed__mattress_j17_5": [
+    0.0,
+    -0.0014724
+   ],
+   "bed__mattress_j17_6": [
+    0.0,
+    -0.0028616
+   ],
+   "bed__mattress_j17_7": [
+    0.0,
+    -0.0022332
+   ],
+   "bed__mattress_j18_2": [
+    0.0,
+    -0.0010469
+   ],
+   "pillow_body_free": [
+    [
+     -1.19694,
+     -0.5,
+     0.85287,
+     0.92388,
+     0.0,
+     0.382683,
+     0.0
+    ],
+    [
+     -1.219493,
+     -0.497127,
+     0.874461,
+     0.918068,
+     0.000434,
+     0.396422,
+     0.001317
+    ]
+   ],
+   "pillow_spring_j0_0": [
+    0.0,
+    -0.0014394
+   ],
+   "pillow_spring_j0_1": [
+    0.0,
+    -0.0018627
+   ],
+   "pillow_spring_j0_2": [
+    0.0,
+    -0.0024634
+   ],
+   "pillow_spring_j0_3": [
+    0.0,
+    -0.002702
+   ],
+   "pillow_spring_j0_4": [
+    0.0,
+    -0.0024667
+   ],
+   "pillow_spring_j0_5": [
+    0.0,
+    -0.0018663
+   ],
+   "pillow_spring_j0_6": [
+    0.0,
+    -0.0014424
+   ],
+   "pillow_spring_j1_0": [
+    0.0,
+    -0.0024554
+   ],
+   "pillow_spring_j1_1": [
+    0.0,
+    -0.0035482
+   ],
+   "pillow_spring_j1_2": [
+    0.0,
+    -0.0052889
+   ],
+   "pillow_spring_j1_3": [
+    0.0,
+    -0.0058779
+   ],
+   "pillow_spring_j1_4": [
+    0.0,
+    -0.0052986
+   ],
+   "pillow_spring_j1_5": [
+    0.0,
+    -0.003556
+   ],
+   "pillow_spring_j1_6": [
+    0.0,
+    -0.0024609
+   ],
+   "pillow_spring_j2_0": [
+    0.0,
+    -0.0048341
+   ],
+   "pillow_spring_j2_1": [
+    0.0,
+    -0.0081337
+   ],
+   "pillow_spring_j2_2": [
+    0.0,
+    -0.0145551
+   ],
+   "pillow_spring_j2_3": [
+    0.0,
+    -0.0161002
+   ],
+   "pillow_spring_j2_4": [
+    0.0,
+    -0.0145922
+   ],
+   "pillow_spring_j2_5": [
+    0.0,
+    -0.0081542
+   ],
+   "pillow_spring_j2_6": [
+    0.0,
+    -0.0048453
+   ],
+   "pillow_spring_j3_0": [
+    0.0,
+    -0.0087472
+   ],
+   "pillow_spring_j3_1": [
+    0.0,
+    -0.0177313
+   ],
+   "pillow_spring_j3_2": [
+    0.0,
+    -0.0432527
+   ],
+   "pillow_spring_j3_3": [
+    0.0,
+    -0.0454756
+   ],
+   "pillow_spring_j3_4": [
+    0.0,
+    -0.0434081
+   ],
+   "pillow_spring_j3_5": [
+    0.0,
+    -0.0177776
+   ],
+   "pillow_spring_j3_6": [
+    0.0,
+    -0.0087662
+   ],
+   "pillow_spring_j4_0": [
+    0.0,
+    -0.0124233
+   ],
+   "pillow_spring_j4_1": [
+    0.0,
+    -0.0285227
+   ],
+   "pillow_spring_j4_2": [
+    0.0,
+    -0.0299938
+   ],
+   "pillow_spring_j4_3": [
+    0.0,
+    -0.0264737
+   ],
+   "pillow_spring_j4_4": [
+    0.0,
+    -0.0279968
+   ],
+   "pillow_spring_j4_5": [
+    0.0,
+    -0.0285593
+   ],
+   "pillow_spring_j4_6": [
+    0.0,
+    -0.0124418
+   ]
+  },
+  "bones_env": "",
+  "anchor": null,
+  "made_by": "settle_openings.py semi, then publish_opening.py semi",
+  "made_at": "2026-11-29 03:10:19",
+  "published_at": "2026-11-29 03:11:07",
+  "checks": {
+   "drift": true,
+   "hands": true,
+   "pen": true,
+   "rom": true,
+   "hand_thigh": true,
+   "hand_not_on_frame": true,
+   "neck_head": true,
+   "hand_small": true,
+   "active_hold": true,
+   "sleep": true
+  },
+  "drift_mm": {
+   "root": 0.11,
+   "spine01": 0.18,
+   "head": 0.24,
+   "wrist.L": 0.09,
+   "wrist.R": 0.09,
+   "foot.L": 0.07,
+   "foot.R": 0.05
+  },
+  "pen_max_mm": 0.49,
+  "sleep": {
+   "asleep_at_s": 0.02,
+   "woke_steps_after": 0,
+   "asleep_at_end": true,
+   "top_qvel_after_5s": []
+  },
+  "note": "Spring zero points: parts held up by a support surface = the settled angle; parts held by tension (trunk and hips when sitting on the bed edge, head and neck when seated) = the posture target angle (spring_deg). dynamic.Body takes its zero points from this instead of calibrating at run time."
+ },
+ "edge": {
+  "state": "edge",
+  "joints_deg": {
+   "upperleg01.L": {
+    "flex": 75.58,
+    "abd": 5.81,
+    "rot": 0.39
+   },
+   "lowerleg01.L": {
+    "flex": 98.57,
+    "rot": 7.46
+   },
+   "foot.L": {
+    "tc": 1.16,
+    "st": -8.94
+   },
+   "upperleg01.R": {
+    "flex": 76.46,
+    "abd": 7.46,
+    "rot": 0.56
+   },
+   "lowerleg01.R": {
+    "flex": 99.55,
+    "rot": 1.93
+   },
+   "foot.R": {
+    "tc": 0.58,
+    "st": -12.19
+   },
+   "spine05": {
+    "flex": 0.52,
+    "lat": -0.02,
+    "twist": -0.0
+   },
+   "spine03": {
+    "flex": 3.12,
+    "lat": -0.05,
+    "twist": -0.0
+   },
+   "spine01": {
+    "flex": 6.04,
+    "lat": 0.0,
+    "twist": -0.02
+   },
+   "clavicle.L": {
+    "prot": -1.91,
+    "elev": -1.55
+   },
+   "shoulder01.L": {
+    "ir": -3.01,
+    "ur": -0.7,
+    "tilt": 0.38
+   },
+   "upperarm01.L": {
+    "elev": 0.87,
+    "plane": -18.51,
+    "rot": 24.63
+   },
+   "lowerarm01.L": {
+    "flex": 83.24,
+    "pron": -42.94
+   },
+   "wrist.L": {
+    "flex": -13.58,
+    "dev": -16.71
+   },
+   "finger1-1.L": {
+    "abd": -1.66,
+    "flex": 5.98
+   },
+   "finger1-2.L": {
+    "flex": 35.16
+   },
+   "finger1-3.L": {
+    "flex": 25.86
+   },
+   "finger2-1.L": {
+    "flex": 37.28,
+    "abd": -15.27
+   },
+   "finger2-2.L": {
+    "flex": 25.79
+   },
+   "finger2-3.L": {
+    "flex": 6.68
+   },
+   "finger3-1.L": {
+    "flex": 23.18,
+    "abd": 19.86
+   },
+   "finger3-2.L": {
+    "flex": 47.01
+   },
+   "finger3-3.L": {
+    "flex": 22.62
+   },
+   "metacarpal3.L": {
+    "flex": -5.04
+   },
+   "finger4-1.L": {
+    "flex": 15.83,
+    "abd": 20.05
+   },
+   "finger4-2.L": {
+    "flex": 31.2
+   },
+   "finger4-3.L": {
+    "flex": 11.41
+   },
+   "metacarpal4.L": {
+    "flex": -3.75
+   },
+   "finger5-1.L": {
+    "flex": 5.48,
+    "abd": 4.31
+   },
+   "finger5-2.L": {
+    "flex": 98.08
+   },
+   "finger5-3.L": {
+    "flex": 55.71
+   },
+   "clavicle.R": {
+    "prot": -1.97,
+    "elev": -1.44
+   },
+   "shoulder01.R": {
+    "ir": -2.86,
+    "ur": -0.44,
+    "tilt": 0.48
+   },
+   "upperarm01.R": {
+    "elev": 1.45,
+    "plane": -18.44,
+    "rot": 26.44
+   },
+   "lowerarm01.R": {
+    "flex": 83.28,
+    "pron": -47.85
+   },
+   "wrist.R": {
+    "flex": -16.34,
+    "dev": -15.84
+   },
+   "finger1-1.R": {
+    "abd": -3.99,
+    "flex": 7.08
+   },
+   "finger1-2.R": {
+    "flex": 34.83
+   },
+   "finger1-3.R": {
+    "flex": 23.58
+   },
+   "finger2-1.R": {
+    "flex": 38.89,
+    "abd": -16.31
+   },
+   "finger2-2.R": {
+    "flex": 27.74
+   },
+   "finger2-3.R": {
+    "flex": 8.25
+   },
+   "finger3-1.R": {
+    "flex": 24.58,
+    "abd": 17.92
+   },
+   "finger3-2.R": {
+    "flex": 50.4
+   },
+   "finger3-3.R": {
+    "flex": 23.75
+   },
+   "metacarpal3.R": {
+    "flex": -5.04
+   },
+   "finger4-1.R": {
+    "flex": 11.46,
+    "abd": 20.05
+   },
+   "finger4-2.R": {
+    "flex": 41.73
+   },
+   "finger4-3.R": {
+    "flex": 16.46
+   },
+   "metacarpal4.R": {
+    "flex": -4.0
+   },
+   "finger5-1.R": {
+    "flex": 7.96,
+    "abd": 2.9
+   },
+   "finger5-2.R": {
+    "flex": 99.36
+   },
+   "finger5-3.R": {
+    "flex": 56.68
+   },
+   "neck01": {
+    "flex": 7.38,
+    "lat": -0.1,
+    "twist": -0.01
+   },
+   "head": {
+    "flex": 2.68,
+    "lat": -0.02,
+    "twist": -0.01
+   }
+  },
+  "spring_deg": {
+   "upperleg01.L": {
+    "flex": 78.525,
+    "abd": 5.719,
+    "rot": 0.519
+   },
+   "lowerleg01.L": {
+    "flex": 98.57,
+    "rot": 7.466
+   },
+   "foot.L": {
+    "tc": 1.162,
+    "st": -8.943
+   },
+   "upperleg01.R": {
+    "flex": 78.525,
+    "abd": 7.219,
+    "rot": 0.519
+   },
+   "lowerleg01.R": {
+    "flex": 99.549,
+    "rot": 1.925
+   },
+   "foot.R": {
+    "tc": 0.579,
+    "st": -12.19
+   },
+   "spine05": {
+    "flex": 1.5,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "spine03": {
+    "flex": 3.5,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "spine01": {
+    "flex": 5.5,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "clavicle.L": {
+    "prot": -1.907,
+    "elev": -1.55
+   },
+   "shoulder01.L": {
+    "ir": -3.015,
+    "ur": -0.707,
+    "tilt": 0.396
+   },
+   "upperarm01.L": {
+    "elev": 0.872,
+    "plane": -18.538,
+    "rot": 24.59
+   },
+   "lowerarm01.L": {
+    "flex": 83.48,
+    "pron": -44.712
+   },
+   "wrist.L": {
+    "flex": -13.578,
+    "dev": -16.374
+   },
+   "finger1-1.L": {
+    "abd": -2.253,
+    "flex": 5.262
+   },
+   "finger1-2.L": {
+    "flex": 35.341
+   },
+   "finger1-3.L": {
+    "flex": 26.206
+   },
+   "finger2-1.L": {
+    "flex": 36.376,
+    "abd": -15.012
+   },
+   "finger2-2.L": {
+    "flex": 26.063
+   },
+   "finger2-3.L": {
+    "flex": 6.881
+   },
+   "finger3-1.L": {
+    "flex": 22.337,
+    "abd": 20.013
+   },
+   "finger3-2.L": {
+    "flex": 47.672
+   },
+   "finger3-3.L": {
+    "flex": 22.524
+   },
+   "metacarpal3.L": {
+    "flex": -5.036
+   },
+   "finger4-1.L": {
+    "flex": 14.548,
+    "abd": 20.05
+   },
+   "finger4-2.L": {
+    "flex": 33.348
+   },
+   "finger4-3.L": {
+    "flex": 10.959
+   },
+   "metacarpal4.L": {
+    "flex": -3.974
+   },
+   "finger5-1.L": {
+    "flex": 5.049,
+    "abd": 4.654
+   },
+   "finger5-2.L": {
+    "flex": 98.351
+   },
+   "finger5-3.L": {
+    "flex": 55.904
+   },
+   "clavicle.R": {
+    "prot": -1.952,
+    "elev": -1.453
+   },
+   "shoulder01.R": {
+    "ir": -2.871,
+    "ur": -0.473,
+    "tilt": 0.479
+   },
+   "upperarm01.R": {
+    "elev": 1.38,
+    "plane": -18.451,
+    "rot": 26.191
+   },
+   "lowerarm01.R": {
+    "flex": 83.451,
+    "pron": -48.771
+   },
+   "wrist.R": {
+    "flex": -16.203,
+    "dev": -15.696
+   },
+   "finger1-1.R": {
+    "abd": -4.243,
+    "flex": 6.645
+   },
+   "finger1-2.R": {
+    "flex": 35.031
+   },
+   "finger1-3.R": {
+    "flex": 23.681
+   },
+   "finger2-1.R": {
+    "flex": 38.26,
+    "abd": -16.025
+   },
+   "finger2-2.R": {
+    "flex": 28.108
+   },
+   "finger2-3.R": {
+    "flex": 8.515
+   },
+   "finger3-1.R": {
+    "flex": 24.461,
+    "abd": 18.266
+   },
+   "finger3-2.R": {
+    "flex": 50.472
+   },
+   "finger3-3.R": {
+    "flex": 23.708
+   },
+   "metacarpal3.R": {
+    "flex": -5.036
+   },
+   "finger4-1.R": {
+    "flex": 11.703,
+    "abd": 20.045
+   },
+   "finger4-2.R": {
+    "flex": 41.622
+   },
+   "finger4-3.R": {
+    "flex": 16.08
+   },
+   "metacarpal4.R": {
+    "flex": -4.152
+   },
+   "finger5-1.R": {
+    "flex": 7.841,
+    "abd": 3.123
+   },
+   "finger5-2.R": {
+    "flex": 99.263
+   },
+   "finger5-3.R": {
+    "flex": 56.54
+   },
+   "neck01": {
+    "flex": 6.5,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "head": {
+    "flex": 2.5,
+    "lat": 0.0,
+    "twist": 0.0
+   }
+  },
+  "root_qpos": [
+   -0.598822,
+   -0.251605,
+   0.476918,
+   -0.004434,
+   0.009925,
+   -0.159444,
+   0.987147
+  ],
+  "ball_quat": {},
+  "support_qpos": {
+   "bed_height": [
+    -0.1005338,
+    -0.1007087
+   ],
+   "bed__mattress_j8_3": [
+    0.0,
+    -0.0004399
+   ],
+   "bed__mattress_j8_4": [
+    0.0,
+    -0.0014942
+   ],
+   "bed__mattress_j8_5": [
+    0.0,
+    -0.0032948
+   ],
+   "bed__mattress_j8_6": [
+    0.0,
+    -0.0065724
+   ],
+   "bed__mattress_j8_7": [
+    0.0,
+    -0.0083439
+   ],
+   "bed__mattress_j8_8": [
+    0.0,
+    -0.0102624
+   ],
+   "bed__mattress_j8_9": [
+    0.0,
+    -0.0081422
+   ],
+   "bed__mattress_j9_2": [
+    0.0,
+    -0.0002001
+   ],
+   "bed__mattress_j9_3": [
+    0.0,
+    -0.0005621
+   ],
+   "bed__mattress_j9_4": [
+    0.0,
+    -0.0019976
+   ],
+   "bed__mattress_j9_5": [
+    0.0,
+    -0.0047233
+   ],
+   "bed__mattress_j9_6": [
+    0.0,
+    -0.0107319
+   ],
+   "bed__mattress_j9_7": [
+    0.0,
+    -0.0156355
+   ],
+   "bed__mattress_j9_8": [
+    0.0,
+    -0.0248158
+   ],
+   "bed__mattress_j9_9": [
+    0.0,
+    -0.0137946
+   ],
+   "bed__mattress_j10_2": [
+    0.0,
+    -0.0002157
+   ],
+   "bed__mattress_j10_3": [
+    0.0,
+    -0.0006158
+   ],
+   "bed__mattress_j10_4": [
+    0.0,
+    -0.0022095
+   ],
+   "bed__mattress_j10_5": [
+    0.0,
+    -0.0052306
+   ],
+   "bed__mattress_j10_6": [
+    0.0,
+    -0.0115552
+   ],
+   "bed__mattress_j10_7": [
+    0.0,
+    -0.0157775
+   ],
+   "bed__mattress_j10_8": [
+    0.0,
+    -0.0244752
+   ],
+   "bed__mattress_j10_9": [
+    0.0,
+    -0.0153232
+   ],
+   "bed__mattress_j3_6": [
+    0.0,
+    -0.000237
+   ],
+   "bed__mattress_j3_7": [
+    0.0,
+    -0.0002605
+   ],
+   "bed__mattress_j3_8": [
+    0.0,
+    -0.0002706
+   ],
+   "bed__mattress_j3_9": [
+    0.0,
+    -0.0002747
+   ],
+   "bed__mattress_j4_5": [
+    0.0,
+    -0.0003145
+   ],
+   "bed__mattress_j4_6": [
+    0.0,
+    -0.000467
+   ],
+   "bed__mattress_j4_7": [
+    0.0,
+    -0.0005184
+   ],
+   "bed__mattress_j4_8": [
+    0.0,
+    -0.0005402
+   ],
+   "bed__mattress_j4_9": [
+    0.0,
+    -0.000546
+   ],
+   "bed__mattress_j5_4": [
+    0.0,
+    -0.0003297
+   ],
+   "bed__mattress_j5_5": [
+    0.0,
+    -0.0005974
+   ],
+   "bed__mattress_j5_6": [
+    0.0,
+    -0.0009288
+   ],
+   "bed__mattress_j5_7": [
+    0.0,
+    -0.0010445
+   ],
+   "bed__mattress_j5_8": [
+    0.0,
+    -0.0010959
+   ],
+   "bed__mattress_j5_9": [
+    0.0,
+    -0.0010962
+   ],
+   "bed__mattress_j6_3": [
+    0.0,
+    -0.0001946
+   ],
+   "bed__mattress_j6_4": [
+    0.0,
+    -0.0005816
+   ],
+   "bed__mattress_j6_5": [
+    0.0,
+    -0.0011154
+   ],
+   "bed__mattress_j6_6": [
+    0.0,
+    -0.0018394
+   ],
+   "bed__mattress_j6_7": [
+    0.0,
+    -0.0021108
+   ],
+   "bed__mattress_j6_8": [
+    0.0,
+    -0.0022505
+   ],
+   "bed__mattress_j6_9": [
+    0.0,
+    -0.0021949
+   ],
+   "bed__mattress_j7_3": [
+    0.0,
+    -0.0003053
+   ],
+   "bed__mattress_j7_4": [
+    0.0,
+    -0.0009772
+   ],
+   "bed__mattress_j7_5": [
+    0.0,
+    -0.0020011
+   ],
+   "bed__mattress_j7_6": [
+    0.0,
+    -0.0035796
+   ],
+   "bed__mattress_j7_7": [
+    0.0,
+    -0.0042556
+   ],
+   "bed__mattress_j7_8": [
+    0.0,
+    -0.0047258
+   ],
+   "bed__mattress_j7_9": [
+    0.0,
+    -0.0043355
+   ],
+   "bed__mattress_j11_2": [
+    0.0,
+    -0.0002061
+   ],
+   "bed__mattress_j11_3": [
+    0.0,
+    -0.000586
+   ],
+   "bed__mattress_j11_4": [
+    0.0,
+    -0.0021054
+   ],
+   "bed__mattress_j11_5": [
+    0.0,
+    -0.0050603
+   ],
+   "bed__mattress_j11_6": [
+    0.0,
+    -0.0117991
+   ],
+   "bed__mattress_j11_7": [
+    0.0,
+    -0.0175349
+   ],
+   "bed__mattress_j11_8": [
+    0.0,
+    -0.0277102
+   ],
+   "bed__mattress_j11_9": [
+    0.0,
+    -0.0153591
+   ],
+   "bed__mattress_j12_3": [
+    0.0,
+    -0.0004713
+   ],
+   "bed__mattress_j12_4": [
+    0.0,
+    -0.0016241
+   ],
+   "bed__mattress_j12_5": [
+    0.0,
+    -0.0036455
+   ],
+   "bed__mattress_j12_6": [
+    0.0,
+    -0.0074605
+   ],
+   "bed__mattress_j12_7": [
+    0.0,
+    -0.0096395
+   ],
+   "bed__mattress_j12_8": [
+    0.0,
+    -0.0125355
+   ],
+   "bed__mattress_j12_9": [
+    0.0,
+    -0.0107215
+   ],
+   "bed__mattress_j13_3": [
+    0.0,
+    -0.0003336
+   ],
+   "bed__mattress_j13_4": [
+    0.0,
+    -0.0010862
+   ],
+   "bed__mattress_j13_5": [
+    0.0,
+    -0.0022598
+   ],
+   "bed__mattress_j13_6": [
+    0.0,
+    -0.00413
+   ],
+   "bed__mattress_j13_7": [
+    0.0,
+    -0.0049755
+   ],
+   "bed__mattress_j13_8": [
+    0.0,
+    -0.0057327
+   ],
+   "bed__mattress_j13_9": [
+    0.0,
+    -0.0054993
+   ],
+   "bed__mattress_j14_3": [
+    0.0,
+    -0.0002181
+   ],
+   "bed__mattress_j14_4": [
+    0.0,
+    -0.0006703
+   ],
+   "bed__mattress_j14_5": [
+    0.0,
+    -0.0013073
+   ],
+   "bed__mattress_j14_6": [
+    0.0,
+    -0.0021984
+   ],
+   "bed__mattress_j14_7": [
+    0.0,
+    -0.0025492
+   ],
+   "bed__mattress_j14_8": [
+    0.0,
+    -0.0027871
+   ],
+   "bed__mattress_j14_9": [
+    0.0,
+    -0.0027933
+   ],
+   "bed__mattress_j15_4": [
+    0.0,
+    -0.0003905
+   ],
+   "bed__mattress_j15_5": [
+    0.0,
+    -0.0007248
+   ],
+   "bed__mattress_j15_6": [
+    0.0,
+    -0.0011511
+   ],
+   "bed__mattress_j15_7": [
+    0.0,
+    -0.0013065
+   ],
+   "bed__mattress_j15_8": [
+    0.0,
+    -0.0013955
+   ],
+   "bed__mattress_j15_9": [
+    0.0,
+    -0.0014199
+   ],
+   "bed__mattress_j16_4": [
+    0.0,
+    -0.0002124
+   ],
+   "bed__mattress_j16_5": [
+    0.0,
+    -0.0003794
+   ],
+   "bed__mattress_j16_6": [
+    0.0,
+    -0.00058
+   ],
+   "bed__mattress_j16_7": [
+    0.0,
+    -0.0006504
+   ],
+   "bed__mattress_j16_8": [
+    0.0,
+    -0.0006871
+   ],
+   "bed__mattress_j16_9": [
+    0.0,
+    -0.0007026
+   ],
+   "bed__mattress_j17_5": [
+    0.0,
+    -0.00019
+   ],
+   "bed__mattress_j17_6": [
+    0.0,
+    -0.0002882
+   ],
+   "bed__mattress_j17_7": [
+    0.0,
+    -0.0003252
+   ],
+   "bed__mattress_j17_8": [
+    0.0,
+    -0.0003433
+   ],
+   "bed__mattress_j17_9": [
+    0.0,
+    -0.0003521
+   ],
+   "bed__mattress_j18_8": [
+    0.0,
+    -0.0001803
+   ],
+   "bed__mattress_j18_9": [
+    0.0,
+    -0.0001866
+   ]
+  },
+  "bones_env": "",
+  "anchor": null,
+  "made_by": "settle_openings.py edge, then publish_opening.py edge",
+  "made_at": "2026-11-28 13:09:42",
+  "published_at": "2026-11-28 13:09:42",
+  "checks": {
+   "drift": true,
+   "hands": true,
+   "pen": true,
+   "rom": true,
+   "subtalar_off_limit": true,
+   "ankle_lr": true,
+   "sole_flat": true,
+   "gaze_level": true,
+   "active_hold": true,
+   "sleep": true
+  },
+  "drift_mm": {
+   "root": 0.03,
+   "spine01": 0.11,
+   "head": 0.18,
+   "wrist.L": 0.1,
+   "wrist.R": 0.02,
+   "foot.L": 0.02,
+   "foot.R": 0.04
+  },
+  "pen_max_mm": 0.04,
+  "sleep": {
+   "asleep_at_s": 0.02,
+   "woke_steps_after": 0,
+   "asleep_at_end": true,
+   "top_qvel_after_5s": []
+  },
+  "note": "Spring zero points: parts held up by a support surface = the settled angle; parts held by tension (trunk and hips when sitting on the bed edge, head and neck when seated) = the posture target angle (spring_deg). dynamic.Body takes its zero points from this instead of calibrating at run time. Settled on the spring-column soft surface."
+ },
+ "armchair": {
+  "state": "armchair",
+  "joints_deg": {
+   "upperleg01.L": {
+    "flex": 79.85,
+    "abd": 4.97,
+    "rot": 0.24
+   },
+   "lowerleg01.L": {
+    "flex": 84.89,
+    "rot": 3.17
+   },
+   "foot.L": {
+    "tc": -10.17,
+    "st": -10.41
+   },
+   "upperleg01.R": {
+    "flex": 79.84,
+    "abd": 4.98,
+    "rot": 0.25
+   },
+   "lowerleg01.R": {
+    "flex": 84.89,
+    "rot": 3.1
+   },
+   "foot.R": {
+    "tc": -10.15,
+    "st": -10.38
+   },
+   "spine05": {
+    "flex": -7.62,
+    "lat": -0.01,
+    "twist": 0.0
+   },
+   "spine03": {
+    "flex": 5.51,
+    "lat": -0.05,
+    "twist": 0.0
+   },
+   "spine01": {
+    "flex": 9.7,
+    "lat": -0.04,
+    "twist": -0.01
+   },
+   "clavicle.L": {
+    "prot": -2.01,
+    "elev": -1.26
+   },
+   "shoulder01.L": {
+    "ir": -1.17,
+    "ur": 1.29,
+    "tilt": 1.55
+   },
+   "upperarm01.L": {
+    "elev": 5.22,
+    "plane": -12.91,
+    "rot": 29.28
+   },
+   "lowerarm01.L": {
+    "flex": 73.42,
+    "pron": -55.25
+   },
+   "wrist.L": {
+    "flex": -32.72,
+    "dev": -13.57
+   },
+   "finger1-1.L": {
+    "abd": -11.25,
+    "flex": -9.54
+   },
+   "finger1-2.L": {
+    "flex": 8.53
+   },
+   "finger1-3.L": {
+    "flex": 17.63
+   },
+   "finger2-1.L": {
+    "flex": 23.52,
+    "abd": 11.95
+   },
+   "finger2-2.L": {
+    "flex": 43.01
+   },
+   "finger2-3.L": {
+    "flex": 17.32
+   },
+   "finger3-1.L": {
+    "flex": 13.15,
+    "abd": 20.04
+   },
+   "finger3-2.L": {
+    "flex": 42.69
+   },
+   "finger3-3.L": {
+    "flex": 17.66
+   },
+   "metacarpal3.L": {
+    "flex": -4.9
+   },
+   "finger4-1.L": {
+    "flex": 23.1,
+    "abd": -19.87
+   },
+   "finger4-2.L": {
+    "flex": 96.06
+   },
+   "finger4-3.L": {
+    "flex": 57.96
+   },
+   "metacarpal4.L": {
+    "flex": -1.09
+   },
+   "finger5-1.L": {
+    "flex": 43.01,
+    "abd": -7.71
+   },
+   "finger5-2.L": {
+    "flex": 82.76
+   },
+   "finger5-3.L": {
+    "flex": 43.36
+   },
+   "clavicle.R": {
+    "prot": -2.02,
+    "elev": -1.26
+   },
+   "shoulder01.R": {
+    "ir": -1.17,
+    "ur": 1.3,
+    "tilt": 1.56
+   },
+   "upperarm01.R": {
+    "elev": 5.26,
+    "plane": -12.95,
+    "rot": 29.25
+   },
+   "lowerarm01.R": {
+    "flex": 73.46,
+    "pron": -55.13
+   },
+   "wrist.R": {
+    "flex": -32.8,
+    "dev": -13.62
+   },
+   "finger1-1.R": {
+    "abd": -11.11,
+    "flex": -9.7
+   },
+   "finger1-2.R": {
+    "flex": 8.51
+   },
+   "finger1-3.R": {
+    "flex": 17.58
+   },
+   "finger2-1.R": {
+    "flex": 23.62,
+    "abd": 11.85
+   },
+   "finger2-2.R": {
+    "flex": 43.01
+   },
+   "finger2-3.R": {
+    "flex": 17.45
+   },
+   "finger3-1.R": {
+    "flex": 13.16,
+    "abd": 20.04
+   },
+   "finger3-2.R": {
+    "flex": 42.91
+   },
+   "finger3-3.R": {
+    "flex": 17.81
+   },
+   "metacarpal3.R": {
+    "flex": -4.91
+   },
+   "finger4-1.R": {
+    "flex": 23.03,
+    "abd": -19.88
+   },
+   "finger4-2.R": {
+    "flex": 96.32
+   },
+   "finger4-3.R": {
+    "flex": 58.09
+   },
+   "metacarpal4.R": {
+    "flex": -1.23
+   },
+   "finger5-1.R": {
+    "flex": 42.95,
+    "abd": -8.22
+   },
+   "finger5-2.R": {
+    "flex": 83.01
+   },
+   "finger5-3.R": {
+    "flex": 43.49
+   },
+   "neck01": {
+    "flex": -2.3,
+    "lat": -0.09,
+    "twist": -0.0
+   },
+   "head": {
+    "flex": 6.38,
+    "lat": -0.01,
+    "twist": -0.0
+   }
+  },
+  "spring_deg": {
+   "upperleg01.L": {
+    "flex": 80.778,
+    "abd": 4.742,
+    "rot": 0.403
+   },
+   "lowerleg01.L": {
+    "flex": 84.887,
+    "rot": 3.161
+   },
+   "foot.L": {
+    "tc": -10.173,
+    "st": -10.404
+   },
+   "upperleg01.R": {
+    "flex": 80.778,
+    "abd": 4.743,
+    "rot": 0.405
+   },
+   "lowerleg01.R": {
+    "flex": 84.891,
+    "rot": 3.095
+   },
+   "foot.R": {
+    "tc": -10.154,
+    "st": -10.374
+   },
+   "spine05": {
+    "flex": -8.124,
+    "lat": -0.002,
+    "twist": -0.0
+   },
+   "spine03": {
+    "flex": 4.364,
+    "lat": -0.015,
+    "twist": -0.001
+   },
+   "spine01": {
+    "flex": 8.817,
+    "lat": -0.019,
+    "twist": -0.002
+   },
+   "clavicle.L": {
+    "prot": -2.011,
+    "elev": -1.276
+   },
+   "shoulder01.L": {
+    "ir": -1.183,
+    "ur": 1.276,
+    "tilt": 1.567
+   },
+   "upperarm01.L": {
+    "elev": 5.219,
+    "plane": -12.926,
+    "rot": 29.02
+   },
+   "lowerarm01.L": {
+    "flex": 73.896,
+    "pron": -56.77
+   },
+   "wrist.L": {
+    "flex": -32.511,
+    "dev": -12.79
+   },
+   "finger1-1.L": {
+    "abd": -10.655,
+    "flex": -9.707
+   },
+   "finger1-2.L": {
+    "flex": 7.886
+   },
+   "finger1-3.L": {
+    "flex": 17.37
+   },
+   "finger2-1.L": {
+    "flex": 25.792,
+    "abd": 12.308
+   },
+   "finger2-2.L": {
+    "flex": 41.186
+   },
+   "finger2-3.L": {
+    "flex": 16.093
+   },
+   "finger3-1.L": {
+    "flex": 15.348,
+    "abd": 20.037
+   },
+   "finger3-2.L": {
+    "flex": 42.092
+   },
+   "finger3-3.L": {
+    "flex": 16.974
+   },
+   "metacarpal3.L": {
+    "flex": -5.002
+   },
+   "finger4-1.L": {
+    "flex": 22.408,
+    "abd": -20.004
+   },
+   "finger4-2.L": {
+    "flex": 93.513
+   },
+   "finger4-3.L": {
+    "flex": 54.895
+   },
+   "metacarpal4.L": {
+    "flex": -0.576
+   },
+   "finger5-1.L": {
+    "flex": 44.23,
+    "abd": -7.048
+   },
+   "finger5-2.L": {
+    "flex": 79.888
+   },
+   "finger5-3.L": {
+    "flex": 39.864
+   },
+   "clavicle.R": {
+    "prot": -2.018,
+    "elev": -1.274
+   },
+   "shoulder01.R": {
+    "ir": -1.184,
+    "ur": 1.287,
+    "tilt": 1.57
+   },
+   "upperarm01.R": {
+    "elev": 5.247,
+    "plane": -12.972,
+    "rot": 28.974
+   },
+   "lowerarm01.R": {
+    "flex": 73.928,
+    "pron": -56.627
+   },
+   "wrist.R": {
+    "flex": -32.598,
+    "dev": -12.872
+   },
+   "finger1-1.R": {
+    "abd": -10.511,
+    "flex": -9.833
+   },
+   "finger1-2.R": {
+    "flex": 7.834
+   },
+   "finger1-3.R": {
+    "flex": 17.333
+   },
+   "finger2-1.R": {
+    "flex": 25.889,
+    "abd": 12.282
+   },
+   "finger2-2.R": {
+    "flex": 41.283
+   },
+   "finger2-3.R": {
+    "flex": 16.124
+   },
+   "finger3-1.R": {
+    "flex": 15.406,
+    "abd": 20.037
+   },
+   "finger3-2.R": {
+    "flex": 42.218
+   },
+   "finger3-3.R": {
+    "flex": 17.043
+   },
+   "metacarpal3.R": {
+    "flex": -5.003
+   },
+   "finger4-1.R": {
+    "flex": 22.328,
+    "abd": -20.004
+   },
+   "finger4-2.R": {
+    "flex": 93.751
+   },
+   "finger4-3.R": {
+    "flex": 55.056
+   },
+   "metacarpal4.R": {
+    "flex": -0.71
+   },
+   "finger5-1.R": {
+    "flex": 44.153,
+    "abd": -7.541
+   },
+   "finger5-2.R": {
+    "flex": 80.155
+   },
+   "finger5-3.R": {
+    "flex": 39.986
+   },
+   "neck01": {
+    "flex": -3.099,
+    "lat": -0.042,
+    "twist": -0.001
+   },
+   "head": {
+    "flex": 6.203,
+    "lat": -0.004,
+    "twist": -0.0
+   }
+  },
+  "root_qpos": [
+   -1.420161,
+   0.800017,
+   0.506145,
+   0.703696,
+   -0.069244,
+   -0.069121,
+   0.703733
+  ],
+  "ball_quat": {},
+  "support_qpos": {
+   "armchair__armchair_seat_j0_0": [
+    0.0,
+    -0.0121365
+   ],
+   "armchair__armchair_seat_j0_1": [
+    0.0,
+    -0.0147642
+   ],
+   "armchair__armchair_seat_j0_2": [
+    0.0,
+    -0.0146852
+   ],
+   "armchair__armchair_seat_j0_3": [
+    0.0,
+    -0.014776
+   ],
+   "armchair__armchair_seat_j0_4": [
+    0.0,
+    -0.0121479
+   ],
+   "armchair__armchair_seat_j1_0": [
+    0.0,
+    -0.015577
+   ],
+   "armchair__armchair_seat_j1_1": [
+    0.0,
+    -0.024853
+   ],
+   "armchair__armchair_seat_j1_2": [
+    0.0,
+    -0.0218581
+   ],
+   "armchair__armchair_seat_j1_3": [
+    0.0,
+    -0.0248827
+   ],
+   "armchair__armchair_seat_j1_4": [
+    0.0,
+    -0.0155938
+   ],
+   "armchair__armchair_seat_j2_0": [
+    0.0,
+    -0.0175299
+   ],
+   "armchair__armchair_seat_j2_1": [
+    0.0,
+    -0.0319785
+   ],
+   "armchair__armchair_seat_j2_2": [
+    0.0,
+    -0.0261702
+   ],
+   "armchair__armchair_seat_j2_3": [
+    0.0,
+    -0.0320064
+   ],
+   "armchair__armchair_seat_j2_4": [
+    0.0,
+    -0.0175477
+   ],
+   "armchair__armchair_seat_j3_0": [
+    0.0,
+    -0.0137992
+   ],
+   "armchair__armchair_seat_j3_1": [
+    0.0,
+    -0.0188411
+   ],
+   "armchair__armchair_seat_j3_2": [
+    0.0,
+    -0.0173314
+   ],
+   "armchair__armchair_seat_j3_3": [
+    0.0,
+    -0.0188706
+   ],
+   "armchair__armchair_seat_j3_4": [
+    0.0,
+    -0.0138169
+   ],
+   "armchair__armchair_seat_j4_0": [
+    0.0,
+    -0.0119263
+   ],
+   "armchair__armchair_seat_j4_1": [
+    0.0,
+    -0.0160165
+   ],
+   "armchair__armchair_seat_j4_2": [
+    0.0,
+    -0.0141094
+   ],
+   "armchair__armchair_seat_j4_3": [
+    0.0,
+    -0.0160349
+   ],
+   "armchair__armchair_seat_j4_4": [
+    0.0,
+    -0.0119407
+   ],
+   "armchair__armchair_back_j0_0": [
+    0.0,
+    -0.0053174
+   ],
+   "armchair__armchair_back_j0_1": [
+    0.0,
+    -0.0058078
+   ],
+   "armchair__armchair_back_j0_2": [
+    0.0,
+    -0.0059908
+   ],
+   "armchair__armchair_back_j0_3": [
+    0.0,
+    -0.0057957
+   ],
+   "armchair__armchair_back_j0_4": [
+    0.0,
+    -0.0053032
+   ],
+   "armchair__armchair_back_j1_0": [
+    0.0,
+    -0.0074858
+   ],
+   "armchair__armchair_back_j1_1": [
+    0.0,
+    -0.009019
+   ],
+   "armchair__armchair_back_j1_2": [
+    0.0,
+    -0.0093644
+   ],
+   "armchair__armchair_back_j1_3": [
+    0.0,
+    -0.008991
+   ],
+   "armchair__armchair_back_j1_4": [
+    0.0,
+    -0.0074623
+   ],
+   "armchair__armchair_back_j2_0": [
+    0.0,
+    -0.0118638
+   ],
+   "armchair__armchair_back_j2_1": [
+    0.0,
+    -0.0179277
+   ],
+   "armchair__armchair_back_j2_2": [
+    0.0,
+    -0.0181389
+   ],
+   "armchair__armchair_back_j2_3": [
+    0.0,
+    -0.0178372
+   ],
+   "armchair__armchair_back_j2_4": [
+    0.0,
+    -0.0118237
+   ],
+   "armchair__armchair_back_j3_0": [
+    0.0,
+    -0.0161099
+   ],
+   "armchair__armchair_back_j3_1": [
+    0.0,
+    -0.0284109
+   ],
+   "armchair__armchair_back_j3_2": [
+    0.0,
+    -0.0283156
+   ],
+   "armchair__armchair_back_j3_3": [
+    0.0,
+    -0.0283846
+   ],
+   "armchair__armchair_back_j3_4": [
+    0.0,
+    -0.0160833
+   ]
+  },
+  "bones_env": "",
+  "anchor": null,
+  "made_by": "settle_openings.py armchair, then publish_opening.py armchair",
+  "made_at": "2026-11-28 12:45:17",
+  "published_at": "2026-11-28 12:45:18",
+  "checks": {
+   "drift": true,
+   "hands": true,
+   "pen": true,
+   "rom": true,
+   "subtalar_off_limit": true,
+   "ankle_lr": true,
+   "sole_flat": true,
+   "gaze_level": true,
+   "active_hold": true,
+   "sleep": true
+  },
+  "drift_mm": {
+   "root": 0.1,
+   "spine01": 0.48,
+   "head": 0.77,
+   "wrist.L": 0.19,
+   "wrist.R": 0.19,
+   "foot.L": 0.03,
+   "foot.R": 0.03
+  },
+  "pen_max_mm": 0.04,
+  "sleep": {
+   "asleep_at_s": 0.02,
+   "woke_steps_after": 0,
+   "asleep_at_end": true,
+   "top_qvel_after_5s": []
+  },
+  "note": "Spring zero points: parts held up by a support surface = the settled angle; parts held by tension (trunk and hips when sitting on the bed edge, head and neck when seated) = the posture target angle (spring_deg). dynamic.Body takes its zero points from this instead of calibrating at run time. Settled on the spring-column soft surface."
+ },
+ "wheelchair": {
+  "state": "wheelchair",
+  "joints_deg": {
+   "upperleg01.L": {
+    "flex": 79.86,
+    "abd": -0.79,
+    "rot": 1.8
+   },
+   "lowerleg01.L": {
+    "flex": 60.5,
+    "rot": -4.32
+   },
+   "foot.L": {
+    "tc": -36.78,
+    "st": -13.46
+   },
+   "upperleg01.R": {
+    "flex": 79.89,
+    "abd": -0.77,
+    "rot": 1.79
+   },
+   "lowerleg01.R": {
+    "flex": 60.5,
+    "rot": -4.14
+   },
+   "foot.R": {
+    "tc": -36.84,
+    "st": -13.56
+   },
+   "spine05": {
+    "flex": 3.92,
+    "lat": -0.07,
+    "twist": 0.01
+   },
+   "spine03": {
+    "flex": 12.52,
+    "lat": -0.3,
+    "twist": 0.03
+   },
+   "spine01": {
+    "flex": 11.59,
+    "lat": -0.26,
+    "twist": -0.07
+   },
+   "clavicle.L": {
+    "prot": -1.77,
+    "elev": -1.36
+   },
+   "shoulder01.L": {
+    "ir": 0.83,
+    "ur": 2.92,
+    "tilt": 2.68
+   },
+   "upperarm01.L": {
+    "elev": 8.58,
+    "plane": -5.69,
+    "rot": 31.85
+   },
+   "lowerarm01.L": {
+    "flex": 45.67,
+    "pron": -16.44
+   },
+   "wrist.L": {
+    "flex": -43.44,
+    "dev": 0.33
+   },
+   "finger1-1.L": {
+    "abd": -17.79,
+    "flex": -18.48
+   },
+   "finger1-2.L": {
+    "flex": 27.7
+   },
+   "finger1-3.L": {
+    "flex": 20.16
+   },
+   "finger2-1.L": {
+    "flex": 48.91,
+    "abd": 8.85
+   },
+   "finger2-2.L": {
+    "flex": 100.04
+   },
+   "finger2-3.L": {
+    "flex": 63.69
+   },
+   "finger3-1.L": {
+    "flex": 43.99,
+    "abd": 0.49
+   },
+   "finger3-2.L": {
+    "flex": 91.24
+   },
+   "finger3-3.L": {
+    "flex": 63.97
+   },
+   "metacarpal3.L": {
+    "flex": -2.12
+   },
+   "finger4-1.L": {
+    "flex": 52.35,
+    "abd": -1.6
+   },
+   "finger4-2.L": {
+    "flex": 79.43
+   },
+   "finger4-3.L": {
+    "flex": 46.72
+   },
+   "metacarpal4.L": {
+    "flex": 0.34
+   },
+   "finger5-1.L": {
+    "flex": 63.28,
+    "abd": -6.41
+   },
+   "finger5-2.L": {
+    "flex": 98.18
+   },
+   "finger5-3.L": {
+    "flex": 51.22
+   },
+   "clavicle.R": {
+    "prot": -1.78,
+    "elev": -1.33
+   },
+   "shoulder01.R": {
+    "ir": 0.84,
+    "ur": 2.97,
+    "tilt": 2.69
+   },
+   "upperarm01.R": {
+    "elev": 8.7,
+    "plane": -5.76,
+    "rot": 30.85
+   },
+   "lowerarm01.R": {
+    "flex": 45.82,
+    "pron": -16.7
+   },
+   "wrist.R": {
+    "flex": -44.45,
+    "dev": -1.09
+   },
+   "finger1-1.R": {
+    "abd": -16.88,
+    "flex": -18.26
+   },
+   "finger1-2.R": {
+    "flex": 27.68
+   },
+   "finger1-3.R": {
+    "flex": 19.95
+   },
+   "finger2-1.R": {
+    "flex": 42.65,
+    "abd": 15.15
+   },
+   "finger2-2.R": {
+    "flex": 100.04
+   },
+   "finger2-3.R": {
+    "flex": 63.63
+   },
+   "finger3-1.R": {
+    "flex": 43.79,
+    "abd": 1.61
+   },
+   "finger3-2.R": {
+    "flex": 91.71
+   },
+   "finger3-3.R": {
+    "flex": 67.68
+   },
+   "metacarpal3.R": {
+    "flex": -1.92
+   },
+   "finger4-1.R": {
+    "flex": 48.6,
+    "abd": 1.79
+   },
+   "finger4-2.R": {
+    "flex": 86.19
+   },
+   "finger4-3.R": {
+    "flex": 51.42
+   },
+   "metacarpal4.R": {
+    "flex": 0.31
+   },
+   "finger5-1.R": {
+    "flex": 62.07,
+    "abd": -6.59
+   },
+   "finger5-2.R": {
+    "flex": 98.15
+   },
+   "finger5-3.R": {
+    "flex": 51.2
+   },
+   "neck01": {
+    "flex": -11.01,
+    "lat": -0.04,
+    "twist": -0.01
+   },
+   "head": {
+    "flex": -1.97,
+    "lat": -0.01,
+    "twist": -0.0
+   }
+  },
+  "spring_deg": {
+   "upperleg01.L": {
+    "flex": 79.856,
+    "abd": -0.808,
+    "rot": 1.824
+   },
+   "lowerleg01.L": {
+    "flex": 60.487,
+    "rot": -4.347
+   },
+   "foot.L": {
+    "tc": -36.786,
+    "st": -13.447
+   },
+   "upperleg01.R": {
+    "flex": 79.885,
+    "abd": -0.783,
+    "rot": 1.809
+   },
+   "lowerleg01.R": {
+    "flex": 60.483,
+    "rot": -4.16
+   },
+   "foot.R": {
+    "tc": -36.844,
+    "st": -13.546
+   },
+   "spine05": {
+    "flex": 3.336,
+    "lat": -0.066,
+    "twist": 0.002
+   },
+   "spine03": {
+    "flex": 10.383,
+    "lat": -0.301,
+    "twist": 0.01
+   },
+   "spine01": {
+    "flex": 10.341,
+    "lat": -0.255,
+    "twist": -0.042
+   },
+   "clavicle.L": {
+    "prot": -1.642,
+    "elev": -1.369
+   },
+   "shoulder01.L": {
+    "ir": 0.849,
+    "ur": 2.886,
+    "tilt": 2.657
+   },
+   "upperarm01.L": {
+    "elev": 8.416,
+    "plane": -6.076,
+    "rot": 30.661
+   },
+   "lowerarm01.L": {
+    "flex": 47.497,
+    "pron": -18.26
+   },
+   "wrist.L": {
+    "flex": -41.362,
+    "dev": 2.187
+   },
+   "finger1-1.L": {
+    "abd": -18.565,
+    "flex": -20.083
+   },
+   "finger1-2.L": {
+    "flex": 26.241
+   },
+   "finger1-3.L": {
+    "flex": 19.765
+   },
+   "finger2-1.L": {
+    "flex": 50.408,
+    "abd": 2.405
+   },
+   "finger2-2.L": {
+    "flex": 100.031
+   },
+   "finger2-3.L": {
+    "flex": 62.952
+   },
+   "finger3-1.L": {
+    "flex": 44.652,
+    "abd": 1.715
+   },
+   "finger3-2.L": {
+    "flex": 92.891
+   },
+   "finger3-3.L": {
+    "flex": 64.249
+   },
+   "metacarpal3.L": {
+    "flex": -2.557
+   },
+   "finger4-1.L": {
+    "flex": 52.304,
+    "abd": -0.587
+   },
+   "finger4-2.L": {
+    "flex": 80.051
+   },
+   "finger4-3.L": {
+    "flex": 47.197
+   },
+   "metacarpal4.L": {
+    "flex": -1.055
+   },
+   "finger5-1.L": {
+    "flex": 59.97,
+    "abd": -8.441
+   },
+   "finger5-2.L": {
+    "flex": 98.605
+   },
+   "finger5-3.L": {
+    "flex": 51.222
+   },
+   "clavicle.R": {
+    "prot": -1.69,
+    "elev": -1.328
+   },
+   "shoulder01.R": {
+    "ir": 0.846,
+    "ur": 2.937,
+    "tilt": 2.679
+   },
+   "upperarm01.R": {
+    "elev": 8.563,
+    "plane": -6.122,
+    "rot": 29.685
+   },
+   "lowerarm01.R": {
+    "flex": 47.753,
+    "pron": -18.599
+   },
+   "wrist.R": {
+    "flex": -42.287,
+    "dev": 0.842
+   },
+   "finger1-1.R": {
+    "abd": -17.704,
+    "flex": -19.943
+   },
+   "finger1-2.R": {
+    "flex": 26.235
+   },
+   "finger1-3.R": {
+    "flex": 19.578
+   },
+   "finger2-1.R": {
+    "flex": 45.455,
+    "abd": 7.279
+   },
+   "finger2-2.R": {
+    "flex": 100.031
+   },
+   "finger2-3.R": {
+    "flex": 62.722
+   },
+   "finger3-1.R": {
+    "flex": 44.366,
+    "abd": 2.913
+   },
+   "finger3-2.R": {
+    "flex": 93.293
+   },
+   "finger3-3.R": {
+    "flex": 67.935
+   },
+   "metacarpal3.R": {
+    "flex": -2.368
+   },
+   "finger4-1.R": {
+    "flex": 48.117,
+    "abd": 2.867
+   },
+   "finger4-2.R": {
+    "flex": 86.318
+   },
+   "finger4-3.R": {
+    "flex": 51.82
+   },
+   "metacarpal4.R": {
+    "flex": -1.09
+   },
+   "finger5-1.R": {
+    "flex": 58.83,
+    "abd": -8.698
+   },
+   "finger5-2.R": {
+    "flex": 98.583
+   },
+   "finger5-3.R": {
+    "flex": 51.207
+   },
+   "neck01": {
+    "flex": -12.211,
+    "lat": 0.0,
+    "twist": 0.0
+   },
+   "head": {
+    "flex": -2.211,
+    "lat": 0.0,
+    "twist": 0.0
+   }
+  },
+  "root_qpos": [
+   -0.237042,
+   -1.550014,
+   0.569177,
+   0.703294,
+   -0.074393,
+   -0.075265,
+   0.702979
+  ],
+  "ball_quat": {},
+  "support_qpos": {
+   "wheelchair_wheel_r": [
+    0.002334,
+    0.0164951
+   ],
+   "wheelchair_caster_r_swivel": [
+    -0.0027226,
+    -0.0018419
+   ],
+   "wheelchair_caster_r_roll": [
+    0.0933814,
+    0.0978927
+   ],
+   "wheelchair_hanger_r": [
+    0.0172109,
+    0.0154969
+   ],
+   "wheelchair_plate_r": [
+    -0.0018926,
+    -0.0016492
+   ],
+   "wheelchair_latch_hanger_r": [
+    -0.0003079,
+    -0.0001921
+   ],
+   "wheelchair_wheel_l": [
+    0.0022105,
+    0.016452
+   ],
+   "wheelchair_caster_l_swivel": [
+    0.0013643,
+    0.0009861
+   ],
+   "wheelchair_caster_l_roll": [
+    0.0842366,
+    0.0872255
+   ],
+   "wheelchair_hanger_l": [
+    0.017277,
+    0.0158228
+   ],
+   "wheelchair_plate_l": [
+    -0.0019009,
+    -0.0016696
+   ],
+   "wheelchair_latch_hanger_l": [
+    -0.0003303,
+    -0.0001919
+   ],
+   "wheelchair_back_l": [
+    0.0156242,
+    0.0161591
+   ],
+   "wheelchair_back_r": [
+    0.0156639,
+    0.0166321
+   ],
+   "wheelchair_cushion_cushion_free": [
+    [
+     -0.050614,
+     -1.550031,
+     -0.000679,
+     0.707097,
+     -0.000144,
+     -0.000146,
+     0.707117
+    ],
+    [
+     -0.049378,
+     -1.550056,
+     -0.000742,
+     0.707132,
+     -0.000241,
+     -0.000251,
+     0.707082
+    ]
+   ],
+   "wheelchair_cushion_spring_j0_0": [
+    0.0,
+    -0.0050765
+   ],
+   "wheelchair_cushion_spring_j0_1": [
+    0.0,
+    -0.0062998
+   ],
+   "wheelchair_cushion_spring_j0_2": [
+    0.0,
+    -0.0101327
+   ],
+   "wheelchair_cushion_spring_j0_3": [
+    0.0,
+    -0.0141598
+   ],
+   "wheelchair_cushion_spring_j1_0": [
+    0.0,
+    -0.0045208
+   ],
+   "wheelchair_cushion_spring_j1_1": [
+    0.0,
+    -0.0062881
+   ],
+   "wheelchair_cushion_spring_j1_2": [
+    0.0,
+    -0.0112457
+   ],
+   "wheelchair_cushion_spring_j1_3": [
+    0.0,
+    -0.0230353
+   ],
+   "wheelchair_cushion_spring_j2_0": [
+    0.0,
+    -0.0044582
+   ],
+   "wheelchair_cushion_spring_j2_1": [
+    0.0,
+    -0.0062299
+   ],
+   "wheelchair_cushion_spring_j2_2": [
+    0.0,
+    -0.0111496
+   ],
+   "wheelchair_cushion_spring_j2_3": [
+    0.0,
+    -0.0228185
+   ],
+   "wheelchair_cushion_spring_j3_0": [
+    0.0,
+    -0.0048531
+   ],
+   "wheelchair_cushion_spring_j3_1": [
+    0.0,
+    -0.0061387
+   ],
+   "wheelchair_cushion_spring_j3_2": [
+    0.0,
+    -0.0098793
+   ],
+   "wheelchair_cushion_spring_j3_3": [
+    0.0,
+    -0.0139596
+   ]
+  },
+  "bones_env": "",
+  "anchor": {
+   "body": "wheelchair_frame_r",
+   "pos": [
+    -0.049377,
+    -1.550062,
+    -7.9e-05
+   ],
+   "quat": [
+    0.707112,
+    7.3e-05,
+    7.2e-05,
+    0.707102
+   ]
+  },
+  "made_by": "settle_openings.py wheelchair, then publish_opening.py wheelchair",
+  "made_at": "2026-11-28 12:45:19",
+  "published_at": "2026-11-28 12:45:20",
+  "checks": {
+   "drift": true,
+   "hands": true,
+   "pen": true,
+   "rom": true,
+   "subtalar_off_limit": true,
+   "ankle_lr": true,
+   "sole_flat": true,
+   "gaze_level": true,
+   "active_hold": true,
+   "feet_load": true,
+   "sleep": true
+  },
+  "drift_mm": {
+   "root": 0.54,
+   "spine01": 0.53,
+   "head": 0.74,
+   "wrist.L": 0.53,
+   "wrist.R": 0.44,
+   "foot.L": 0.19,
+   "foot.R": 0.19
+  },
+  "pen_max_mm": 0.11,
+  "sleep": {
+   "asleep_at_s": 0.02,
+   "woke_steps_after": 0,
+   "asleep_at_end": true,
+   "top_qvel_after_5s": []
+  },
+  "note": "Spring zero points: parts held up by a support surface = the settled angle; parts held by tension (trunk and hips when sitting on the bed edge, head and neck when seated) = the posture target angle (spring_deg). dynamic.Body takes its zero points from this instead of calibrating at run time. Settled on the spring-column soft surface."
+ }
+}

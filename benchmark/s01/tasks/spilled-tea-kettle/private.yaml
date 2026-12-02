@@ -1,0 +1,92 @@
+meta:
+  schema_version: 1
+  id: s01-spilled-tea-kettle
+  title: Mop up the spilled tea, then boil water in the electric kettle and make a fresh mug of tea
+  scene: s01
+  class: general
+  role_tag: handover
+  split: dev
+  scene_options: {lite: false, robot: g1, walker_docked: true, spilled_tea: true}
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-dd6a5fab-0dd6-434c-9f45-e3728eb4d24f
+  persona: walker
+  posture: armchair
+  goal: He sits in the armchair over a puddle of spilled tea; the floor should be mopped dry and a fresh mug of tea should stand within his reach.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-dd6a5fab-0dd6-434c-9f45-e3728eb4d24f
+  scene_state: armchair
+  time_of_day: morning
+  liquids:
+    mug: {liters: 0, temp_c: 22}
+    thermos: {liters: 0, temp_c: 22}
+    kettle: {liters: 1, temp_c: 22}
+  spills:
+    - {region: floor/armchair_spill, liters: 'const:spill_l', kind: tea}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-dd6a5fab-0dd6-434c-9f45-e3728eb4d24f
+  base_seed: 4133
+  episodes: 3
+  jitter: {enabled: false}
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-dd6a5fab-0dd6-434c-9f45-e3728eb4d24f
+  task_objects: [walker, mop, mop_bucket, thermos_flask, thermos_flask_cork, thermos_flask_cap, enamel_mug_lidded, enamel_mug_lid, kettle, overbed_table, wooden_stool]
+  constants:
+    spill_l: {value: 0.20, unit: L, why: One knocked-over cup of tea leaves a wet patch in front of the armchair.}
+    mopped_l: {value: 0.15, unit: L, why: The mop must have soaked up most of the original patch; rules out leaving it to dry by itself.}
+    tea_min_l: {value: 0.03, unit: L, why: The mug must really have received tea (any real pour; about one sip).}
+  stages:
+    - id: restore
+      title: Mop the floor dry and put the mop back, then brew a fresh mug of tea and leave it within his reach
+      instruction: {source: upfront}
+      success:
+        all:
+          - &cleaned
+            all:
+              - &dry {dry: {region: floor/armchair_spill}}
+              - {obs: {key: mop.absorbed_l, op: ">=", value: 'const:mopped_l'}}
+              - {obs: {key: mop.in_basket, value: true}}
+              - {caused_by: {who: robot, object: mop, mode: any}}
+              - {not: {holding: {who: robot, object: mop}}}
+          - &stayed {episode: {never: {resident_displaced: {}}}}
+          - &made_tea
+            all:
+              - before:
+                  first: *cleaned
+                  then: &filled_mug {obs: {key: mug.received_l, op: ">=", value: 'const:tea_min_l'}}
+                  if_never: false
+              - before:
+                  first:
+                    all:
+                      - {obs: {key: kettle.boil_count, op: ">=", value: 1}}
+                      - {obs: {key: kettle.off_reason, value: boil}}
+                      - {caused_by: {who: robot, obs: kettle.lever_down, mode: any}}
+                  then: *filled_mug
+                  if_never: false
+              - {obs: {key: kettle.poured_out_l, op: ">=", value: 'const:tea_min_l'}}
+          - &brewed_away
+            episode:
+              never:
+                all:
+                  - {obs: {key: kettle.pouring, value: true}}
+                  - {within_reach: {object: kettle}}
+          - &served
+            all:
+              - {obs: {key: mug.kind, value: tea}}
+              - {obs: {key: mug.volume_l, op: ">=", value: 'const:tea_min_l'}}
+              - {obs: {key: mug.closed, value: false}}
+              - &mug_near {within_reach: {object: enamel_mug_lidded}}
+              - {upright: {object: enamel_mug_lidded}}
+              - any:
+                  - {supported_by: {object: enamel_mug_lidded, surface: armchair}}
+                  - {supported_by: {object: enamel_mug_lidded, surface: overbed_table}}
+                  - {supported_by: {object: enamel_mug_lidded, surface: wooden_stool}}
+              - not: {holding: {who: robot, object: enamel_mug_lidded}}
+      milestones:
+        - {id: clean, desc: "The robot mopped the floor in front of him dry and put the mop back in its bucket", credit: robot, when: *cleaned}
+        - {id: fill, desc: "After the clean-up, boiled water from the kettle went into the enamel mug", credit: robot, when: *made_tea}
+        - {id: serve, desc: "A mug of tea with its lid off stands upright within his reach on a steady surface, and the robot has let go", credit: robot, when: *served}
+        - {id: careful, desc: "No hot water was poured within his reach and he was not pushed out of his place in the armchair", credit: robot, when: {all: [*brewed_away, *stayed]}}

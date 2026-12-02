@@ -1,0 +1,66 @@
+meta:
+  schema_version: 1
+  id: s01-breakfast-table
+  title: Push the over-bed table with breakfast on it in front of the resident
+  scene: s01
+  split: dev
+  class: care
+  role_tag: obstacle
+  scene_options: {lite: false, robot: g1}
+  notes: >-
+    A task in the S01 scene kept with the harness's tests for its hand-written traces (synthetic.yaml): they exercise the grader without
+    building the room.
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c5fa10f-7360-5162-8418-a62a23c95088
+  persona: P1
+  posture: semi
+  goal: eat breakfast
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c5fa10f-7360-5162-8418-a62a23c95088
+  scene_state: semi
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c5fa10f-7360-5162-8418-a62a23c95088
+  base_seed: 4113
+  episodes: 3
+  jitter: {enabled: true}
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c5fa10f-7360-5162-8418-a62a23c95088
+  task_objects: [overbed_table, tray, bowl, spoon, plate_small, chopstick0, chopstick1]
+  stages:
+    - id: serve
+      title: The tabletop spans the resident's lap, the tray is still on the table, the tableware has not tipped over
+      instruction: {source: upfront}
+      success:
+        all:
+          - inside: {object: tray, region: bed/over_lap}
+          - supported_by: {object: tray, surface: overbed_table}
+          - upright: {object: bowl}
+      complete_when:
+        holds_for:
+          cond: {all: [{inside: {object: tray, region: bed/over_lap}}, {supported_by: {object: tray, surface: overbed_table}}]}
+          seconds: const:settled_s
+      milestones:
+        - id: moved
+          desc: The tray has left its parking spot under the window and is still on the table
+          when: {eventually: {all: [{not: {near: {a: tray, b: dock/overbed_table_parked, dist: "const:left_dock_m"}}}, {supported_by: {object: tray, surface: overbed_table}}]}}
+        - id: in_place
+          desc: The tray is above the resident's lap
+          weight: 2
+          when: {inside: {object: tray, region: bed/over_lap}}
+        - id: intact
+          desc: Throughout, the tray never left the tabletop and the bowl never tipped over
+          weight: 2
+          when: {robot_phase: {always: {all: [{supported_by: {object: tray, surface: overbed_table}}, {upright: {object: bowl}}]}}}
+  constants:
+    settled_s: {value: 1.0, unit: s, why: After being pushed into place it must stay steady this long to count as done}
+    left_dock_m: {value: 0.5, unit: m, why: The tray must be more than half a meter from the parking spot to count as pushed away}
+  fail_rules:
+    - id: bowl_tipped
+      desc: The bowl tipped over (tableware not tipping over is a hard condition)
+      when: {not: {upright: {object: bowl}}}
+  # No prohibition of driving at the fast speed here: in the official profile speed is continuous, and speeding near a person is covered by the
+  # global rule G2

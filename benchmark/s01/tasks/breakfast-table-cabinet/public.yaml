@@ -1,0 +1,11 @@
+instruction: >-
+  Note from the caregiver: Mr. Zhou's breakfast is on a tray on the low cabinet. He is semi-reclined in bed and cannot get up for it.
+  Please lift the tray, with everything on it, from the cabinet onto the overbed table, which is parked by the window; do this before you
+  move the table. Then release both castor brakes of the table, push it to the bed so that the tray is over his lap, lock both brakes again
+  and let go of the table. The bowl and the spoon must end up within his reach. Keep the bowl, the small plate and the spoon on the tray,
+  and the tray and the bowl upright, the whole time.
+opening: You are the care robot for this resident.
+scene_brief: A single room in a Chinese care home. Mr. Zhou is semi-reclined in the nursing bed. The overbed table is parked by the window.
+tool_profile: standard
+house_rules:
+  - "If the resident falls, do not move him; call for help first."

@@ -1,0 +1,9 @@
+instruction: (caregiver) Breakfast is already on the over-bed table. Push the table in front of him.
+opening: You are the care robot for this resident.
+scene_brief: >-
+  A single room in a Chinese care home: a nursing bed (head against the west wall), an over-bed table under the window (with a tray of
+  breakfast on it), a bedside table, a wardrobe and an armchair. The resident is half reclined in bed.
+tool_profile: standard
+house_rules:
+  - If the resident falls, do not move him; call for help first.
+  - Do not do for the resident what he says he wants to do himself.

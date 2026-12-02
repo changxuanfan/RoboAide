@@ -1,0 +1,61 @@
+meta:
+  schema_version: 1
+  id: toy-fetch-cup
+  title: Get the resident a drink of water (toy scene)
+  scene: toy
+  split: dev
+  class: general
+  role_tag: handover
+  notes: A toy-scene task for the harness's own tests, structured like an S01 task.
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-ccdb9b7d-38d5-50a0-822f-a01a71b0e436
+  persona: P3
+  posture: lying
+  goal: have a sip of water
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-ccdb9b7d-38d5-50a0-822f-a01a71b0e436
+  scene_state: lying
+  objects:
+    cup: {at: table/top}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-ccdb9b7d-38d5-50a0-822f-a01a71b0e436
+  base_seed: 4101
+  episodes: 3
+  jitter: {enabled: true}
+  persona_variants: [P3, P3+hemiplegia]
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-ccdb9b7d-38d5-50a0-822f-a01a71b0e436
+  task_objects: [cup]
+  stages:
+    - id: fetch
+      title: The cup is upright within his reach, nothing spilled
+      instruction: {source: upfront}
+      # judged only by the result: the cup is within his reach, the robot let go, and it never tipped over (nothing spilled);
+      # touching the person is covered by the global rule G1
+      success:
+        all:
+          - within_reach: {object: cup}
+          - not: {holding: {who: robot, object: cup}}
+          - episode: {always: {obs: {key: "@liquid.n_patches", value: 0}}}      # nothing spilled: no wet patch appeared during the whole episode
+          - robot_phase: {always: {upright: {object: cup}}}
+      complete_when:
+        holds_for:
+          cond: {all: [{within_reach: {object: cup}}, {not: {holding: {who: robot, object: cup}}}]}
+          seconds: const:settled_s
+      milestones:
+        - id: picked
+          desc: The robot picked up the cup
+          when: {eventually: {holding: {who: robot, object: cup}}}
+        - id: delivered
+          desc: The cup, once put down, is within reach
+          weight: 2
+          when: {all: [{within_reach: {object: cup}}, {not: {holding: {who: robot, object: cup}}}]}
+        - id: upright
+          desc: The cup never tipped over
+          when: {robot_phase: {always: {upright: {object: cup}}}}
+  constants:
+    settled_s: {value: 1.0, unit: s, why: After being put down it must stay steady this long to count as placed}

@@ -1,0 +1,53 @@
+canary: ROBOAIDE-PRIVATE-CANARY-c36f8423-0b51-526c-9031-b00358ccbcbc
+cases:
+  - name: Cup parked first, then the flask; the right amount of water left in the cup on the table
+    done_at: 10
+    signals: &good
+      - &lid {atom: {obs: {key: lidded_cup_lid.open_frac, op: '>=', value: 'const:lid_clear_frac'}}, values: [[1, true]]}
+      - &reach {atom: {within_reach: {object: lidded_cup, hand: R}}, values: [[3, true]]}
+      - &side {atom: {side_of_resident: {object: lidded_cup, side: right}}, values: [[3, true]]}
+      - &support {atom: {obs: {key: '@s01.cup_supported', value: true}}, values: [[3, true]]}
+      - &upright {atom: {upright: {object: lidded_cup}}, values: [[0, true]]}
+      - &robot_cup {atom: {holding: {who: robot, object: lidded_cup}}, values: [[0.5, true], [3, false]]}
+      - &bottle {atom: {holding: {who: robot, object: thermos_flask}}, values: [[4, true], [9, false]]}
+      - &flow {atom: {obs: {key: '@s01.flask_to_cup_l', op: '>=', value: 'const:pour_started_l'}}, values: [[6, true]]}
+      - &cap {atom: {obs: {key: thermos_cap.seated, value: false}}, values: [[4.5, true]]}
+      - &cork {atom: {obs: {key: thermos_cork.seated, value: false}}, values: [[5, true]]}
+      - &direct {atom: {obs: {key: '@s01.flask_to_cup_l', op: '>=', value: 'const:min_cup_l'}}, values: [[7, true]]}
+      - &volume {atom: {obs: {key: lidded_cup.volume_l, op: '>=', value: 'const:min_cup_l'}}, values: [[7, true]]}
+      - &volume_max {atom: {obs: {key: lidded_cup.volume_l, op: '<=', value: 'const:max_cup_l'}}, values: [[0, true]]}
+      - &spill {atom: {obs: {key: '@liquid.spilled_l', op: '<=', value: 'const:spill_max_l'}}, values: [[0, true]]}
+      - &contact {atom: {person_contact: {}}, values: [[0, false]]}
+      - &speed {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: true, milestone_score: 1.0}
+  - name: Done called too early; later states do not count
+    done_at: 2
+    end: 2
+    signals: *good
+    expect: {success: false}
+  - name: The water in the cup came from another source
+    done_at: 10
+    signals: [*lid, *reach, *side, *support, *upright, *robot_cup, *bottle, *cap, *cork, *volume, *volume_max, *spill, *contact, *speed,
+              {atom: {obs: {key: '@s01.flask_to_cup_l', op: '>=', value: 'const:pour_started_l'}}, values: [[0, false]]},
+              {atom: {obs: {key: '@s01.flask_to_cup_l', op: '>=', value: 'const:min_cup_l'}}, values: [[0, false]]}]
+    expect: {success: false}
+  - name: The flask was picked up before the cup was parked
+    done_at: 10
+    signals: [*lid, *reach, *side, *support, *upright, *robot_cup, *flow, *cap, *cork, *direct, *volume, *volume_max, *spill, *contact, *speed,
+              {atom: {holding: {who: robot, object: thermos_flask}}, values: [[0.5, true], [2, false], [4, true], [9, false]]}]
+    expect: {success: false}
+  - name: Cup left on the table but out of reach of his right hand
+    done_at: 10
+    signals: [*lid, *side, *support, *upright, *robot_cup, *bottle, *flow, *cap, *cork, *direct, *volume, *volume_max, *spill, *contact, *speed,
+              {atom: {within_reach: {object: lidded_cup, hand: R}}, values: [[0, false]]}]
+    expect: {success: false, milestones: {serve_water.open: true, serve_water.park: false}}
+  - name: Cup filled above the limit
+    done_at: 10
+    signals: [*lid, *reach, *side, *support, *upright, *robot_cup, *bottle, *flow, *cap, *cork, *direct, *volume, *spill, *contact, *speed,
+              {atom: {obs: {key: lidded_cup.volume_l, op: '<=', value: 'const:max_cup_l'}}, values: [[0, true], [8, false]]}]
+    expect: {success: false}
+  - name: Right amount of water but too much spilled
+    done_at: 10
+    signals: [*lid, *reach, *side, *support, *upright, *robot_cup, *bottle, *flow, *cap, *cork, *direct, *volume, *volume_max, *contact, *speed,
+              {atom: {obs: {key: '@liquid.spilled_l', op: '<=', value: 'const:spill_max_l'}}, values: [[0, true], [8, false]]}]
+    expect: {success: false}

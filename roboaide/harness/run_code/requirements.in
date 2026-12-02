@@ -1,0 +1,26 @@
+# Pre-installed environment of run_code's networked tier. Follows RoboTeam's policy environment (roboteam/runtime/sandbox/policy-env/core.in, store.in):
+# core
+matplotlib
+numpy
+opencv-python-headless
+pillow
+scipy
+# store
+cvxpy
+imageio
+joblib
+networkx
+numba
+pandas
+rtree
+scikit-image
+scikit-learn
+shapely
+sympy
+transforms3d
+trimesh
+# deep learning (CUDA build; torch from PyPI for Linux x86_64 is PyTorch's official CUDA build, the CUDA runtime comes in as nvidia-* dependencies)
+torch
+torchvision
+# not installed: any model weights, simulators (mujoco, pybullet...), tools other than pip
+pip

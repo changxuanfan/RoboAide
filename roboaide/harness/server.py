@@ -1,0 +1,196 @@
+"""The simulation process: owns the MuJoCo model, the behaviour layer, the resident's body, the grader, the task's private files and
+all ground truth. An agent can only talk to it through a socket.
+
+    python -m roboaide.harness.server --run-dir runs/<id> --robot-fd N [--resume]         one agent process on an inherited socket
+    python -m roboaide.harness.server --run-dir runs/<id> --listen PATH [--resume]        a Unix socket; clients come and go
+
+Started by runner.run(); not meant to be run by hand. In the second form the runner connects first (to ask for the opening message
+and, at the end, to say why the agent stopped) and the model tool's tool server connects whenever the model tool runs.
+"""
+import argparse
+import os
+import sys
+import traceback
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run-dir", required=True)
+    ap.add_argument("--robot-fd", type=int)
+    ap.add_argument("--listen")
+    ap.add_argument("--resume", action="store_true")
+    a = ap.parse_args(argv)
+    os.environ.setdefault("MUJOCO_GL", "egl")
+    from .agent import rpc
+    from . import records
+    from .runner import build_episode
+    from .agent.util import read_json
+    run_dir = a.run_dir
+    robot = rpc.Channel.from_fd(a.robot_fd) if a.robot_fd is not None else None
+    try:
+        manifest = read_json(os.path.join(run_dir, records.MANIFEST))
+        cp = None
+        tail = None
+        if a.resume:                                            # the runner has already cut log and motion back to the last finished call
+            payload, which = records.read_checkpoint(run_dir)
+            cp = records.unpack_state(payload) if payload is not None else None
+            tail = records.finished_tail(run_dir, cp) if cp is not None else None
+        ep = build_episode(run_dir, manifest)
+        log = ep.log
+        if cp is not None:
+            log.mute = True
+            ep.begin()                                          # sets up the monitors; what it records is thrown away
+            log.mute = False
+            ep.restore(cp["state"])
+            at = ep.s["calls"]
+            bad = ep.catch_up(tail["rows"])                     # the calls finished after the checkpoint: done again, not recorded again
+            log.resumed(tail["visual"])
+            log.note("resume", checkpoint=which, checkpoint_calls=at, done_again=len(tail["rows"]), calls=ep.s["calls"], sim_time=round(ep.sim_time(), 3), pid=os.getpid(),
+                     keep=True, **({"state_hash_mismatches": [dict(call=c, logged=x, now=y) for c, x, y in bad]} if bad else {}))
+        else:
+            log.note("start", pid=os.getpid(), **ep.start_info)
+            ep.begin()
+        log.commit()
+        if robot is not None:
+            serve(ep, robot, ep.C)
+        else:
+            serve_listening(ep, a.listen, test_die=not a.resume)
+        log.close()
+        return 0
+    except Exception:                                           # noqa
+        print(traceback.format_exc(), file=sys.stderr, flush=True)
+        return 2
+
+
+def serve(ep, robot, C):
+    """Main loop of the robot channel. Nothing the agent sends makes the server fail: a bad message gets an error reply and is counted;
+    a disconnect, a timeout or leaving without a word each count as the reason the episode ended, and the episode is graded as usual."""
+    from .agent import rpc
+    bad = 0
+    timeout = C.get("agent_timeout_s")
+    die_after = int(os.environ.get("ROBOAIDE_TEST_DIE_AFTER_CALL", "0"))
+    while True:
+        try:
+            msg = robot.recv(timeout, rpc.ROBOT_REQ)
+        except rpc.Timeout:
+            ep.external_end("agent_timeout")
+            return
+        except rpc.Closed:
+            ep.external_end("agent_crash")
+            return
+        except rpc.BadMessage as e:
+            bad += 1
+            ep.event("harness", "protocol_error", code=e.code, n=bad)
+            try:
+                robot.send(rpc.error(e.msg_id, e.code, e.message))
+            except rpc.Closed:
+                ep.external_end("agent_crash")
+                return
+            if bad >= C.get("max_protocol_errors"):
+                ep.external_end("agent_protocol")
+                return
+            continue
+        try:
+            if msg["op"] == "hello":
+                robot.send(rpc.ok(msg["id"], ep.hello()))
+            elif msg["op"] == "bye":
+                robot.send(rpc.ok(msg["id"], {}))
+                ep.external_end("agent_stopped", msg.get("reason", ""))
+                return
+            else:
+                if "tool" not in msg:
+                    robot.send(rpc.error(msg["id"], "bad_schema", "call needs a tool"))
+                    continue
+                resp = ep.robot_call(msg["tool"], msg.get("args", {}), key=msg.get("key"), paused_s=msg.get("paused_s", 0.0))
+                robot.send(rpc.ok(msg["id"], resp))
+                if die_after and ep.s["calls"] >= die_after and ep.s["over"] is None:
+                    os._exit(9)                                 # tests only: simulates the sim server being killed mid-episode (ROBOAIDE_TEST_DIE_AFTER_CALL)
+                if ep.s["over"] is not None:
+                    return
+        except rpc.Closed:
+            ep.external_end("agent_crash")
+            return
+
+
+def serve_listening(ep, path, test_die=False):
+    """Serve clients that connect to the Unix socket `path` until the episode is over. Requests are handled one at a time. A client
+    that disconnects is simply gone (the model tool's tool server lives only as long as the model tool runs); the episode ends by a
+    call (done, a terminal rule, the budget), by a client's `bye` (the runner, when the model tool has stopped for good), or when the
+    budget runs out while the model is thinking."""
+    import selectors
+    import socket
+    import time
+    from .agent import rpc
+    if os.path.exists(path):
+        os.unlink(path)
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    os.chmod(path, 0o600)
+    srv.listen(8)
+    sel = selectors.DefaultSelector()
+    sel.register(srv, selectors.EVENT_READ, None)
+    print("listening", flush=True)                              # the runner waits for this line
+    try:
+        while ep.s["over"] is None:
+            left = None
+            if ep._handed is not None:                          # the model is thinking: its time counts, and may use up the budget
+                left = max(0.0, ep.budget["time_s"] - ep.used() - (time.time() - ep._handed - ep._uncharged))
+            events = sel.select(left)
+            if not events:
+                if ep.thinking_expired():
+                    break
+                continue
+            for key, _ in events:
+                if key.data is None:
+                    conn, _addr = srv.accept()
+                    sel.register(conn, selectors.EVENT_READ, rpc.Channel(conn))
+                    continue
+                chan = key.data
+                try:
+                    msg = chan.recv(30.0, rpc.ROBOT_REQ)
+                except (rpc.Closed, rpc.Timeout):
+                    sel.unregister(chan.sock)
+                    chan.close()
+                    continue
+                except rpc.BadMessage as e:
+                    ep.event("harness", "protocol_error", code=e.code)
+                    try:
+                        chan.send(rpc.error(e.msg_id, e.code, e.message))
+                    except rpc.Closed:
+                        pass
+                    continue
+                try:
+                    if msg["op"] == "hello":
+                        chan.send(rpc.ok(msg["id"], ep.hello()))
+                    elif msg["op"] == "bye":
+                        chan.send(rpc.ok(msg["id"], {}))
+                        ep.external_end(msg.get("reason") or "agent_stopped")
+                    elif msg["op"] == "note":                   # the runner's record of the model tool: usage, session id, restarts
+                        what = msg.get("what", "note")
+                        if what in ("model_paused", "model_running"):
+                            ep.pause_clock(what == "model_paused")
+                        elif what == "model_waited":
+                            ep.uncharge((msg.get("data") or {}).get("seconds", 0.0))
+                        ep.log.note(what, **(msg.get("data") or {}))
+                        ep.log.commit()
+                        chan.send(rpc.ok(msg["id"], {}))
+                    elif "tool" not in msg:
+                        chan.send(rpc.error(msg["id"], "bad_schema", "a call needs a tool"))
+                    else:
+                        resp = ep.robot_call(msg["tool"], msg.get("args", {}), key=msg.get("key"), paused_s=msg.get("paused_s", 0.0))
+                        die_after = int(os.environ.get("ROBOAIDE_TEST_DIE_AFTER_CALL", "0")) if test_die else 0
+                        if die_after and ep.s["calls"] >= die_after and ep.s["over"] is None:
+                            os._exit(9)                         # tests only: the simulation process dies before the result is delivered
+                        chan.send(rpc.ok(msg["id"], resp))
+                except rpc.Closed:
+                    pass
+                if ep.s["over"] is not None:
+                    break
+    finally:
+        srv.close()
+        if os.path.exists(path):
+            os.unlink(path)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

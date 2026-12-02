@@ -1,0 +1,11 @@
+instruction: >-
+  Note from the caregiver: Mr. Zhou is half sitting up in bed. His left hand is weak; only his right hand works. Please take the lidded
+  cup from the bedside table, flip its lid open, and stand the cup upright and steady on the overbed table on his right-hand side, where his
+  right hand can reach it, then let go of it. Only after that, take the iron-cased vacuum flask from the low cabinet, take off its outer cap
+  and pull out its cork, and pour the water from that flask into this cup until it is about half full (the cup holds 200 mL; pour
+  80 to 160 mL). Do not spill. Leave the cup on the table with its lid open.
+opening: You are the care robot for this resident.
+scene_brief: S01 care room. Mr. Zhou is semi-reclined in bed; his left hand is weak and his right hand works. The cup starts empty with its lid closed; the water is in the iron-cased vacuum flask.
+tool_profile: standard
+house_rules:
+  - "Leave room for the resident's arms. Do not spill and do not bump into him."

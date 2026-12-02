@@ -1,0 +1,1170 @@
+# The resident's joint definition table (single-axis anatomical joints), read by roboaide/resident/joints.py load_spec().
+# One top-level section per body part, merged in the order written here: common (defaults only), arm, hand, leg, trunk.
+# The fields are described at the top of the common section.
+
+common:
+  # Common part of the joint definition table. Reading and interface: roboaide/resident/joints.py.
+  #
+  # One section per body part: common (defaults only), arm (elbow, forearm, wrist, shoulder, clavicle, scapula), hand, leg, trunk.
+  # joints.load_spec() merges them: defaults only here; bones merged by bone name (a bone in two sections is an error);
+  # couplings / tendon_limits / passive concatenated in order. The top-level fields of a section can only be schema_version,
+  # defaults, bones, couplings, tendon_limits, passive (and posture_tone_scale).
+  #
+  # ---- bones (one or more single-axis joints per bone)
+  #   bones:
+  #     bone name (without .L/.R, completed per side; a midline bone appears once):
+  #       axes:                       # composed in the order written: q_parent->child = R(axis1, th1 - ref1)*R(axis2, th2 - ref2)*...,
+  #                                   #   each turned by the ones before; proximal axes (fixed on the parent bone) first
+  #         - name: flex              # axis name; MJCF joint name = prefix + bone + "_" + axis name (e.g. p_lowerarm01.L_flex)
+  #           axis: {algo: name, ...parameters}   # an algorithm of joints.AXIS_ALGOS (general ones in joints.py, per-region ones in
+  #                                   #   joint_axes.py, registered with register_axis)
+  #           zero: {algo: name} or {deg: number}   # anatomical angle of this axis in the rest pose (A pose) -> MJCF ref; default
+  #                                   #   rest (the rest pose is 0 deg)
+  #           rom: {key: entry of body.yaml rom, comp: flex|lateral|twist, sign: 1 or {L: , R: }}   # rom reading = sign x this axis
+  #           range_deg: [lo, hi]     # anatomical range (deg); default: the rom entry times sign. Check the sign when both sides
+  #                                   #   share one range line
+  #           stiffness: k            # joint spring (N*m/rad), zero at springref (default ref); nonlinear: stiffness_poly: [a, b, c]
+  #                                   #   -> force = -(a*x + b*x^2 + c*x^3),
+  #                                   #   x = q - springref (rad). Requires a >= 0, c >= 0, b^2 <= 4ac, otherwise there are repelling
+  #                                   #   forces or several equilibria (the compiler does not check)
+  #           springref_deg: number   # optional
+  #           damping: {ratio: zeta, fallback: c}   # c = 2*zeta*sqrt(k*I), computed by JointIO.tune_damping once masses are
+  #                                   #   assigned; fallback is used at build time
+  #           armature / solreflimit / solimplimit   # optional, default from defaults
+  #
+  # ---- couplings, tendon_limits (non-box ranges), passive (passive resistance curves)
+  #   Joint names are written bone{side}_axisname (without prefix); names containing {side} produce one item per side. Angles are
+  #   all anatomical, lengths in "coefficient x radians".
+  #   couplings:
+  #     - {type: equality_joint, joint1: "joint of y", joint2: "joint of x", poly: [c0, c1, c2, c3, c4],   # y = sum c_i x^i (rad)
+  #        solref: [0.02, 1], solimp: [0.9, 0.95, 0.001, 0.5, 2]}         # hard coupling; a softer solref (larger time constant)
+  #                                                                        #   lets external force push it apart a little
+  #     - {type: tendon_spring, name: "...{side}", joints: {joint: coef, ...}, stiffness: k or [a, b, c], damping: c,
+  #        springlength_deg: 0}                                           # soft coupling: L = sum coef*q, pulled back to springlength
+  #   tendon_limits:
+  #     - {name: "...{side}", joints: {joint: coef, ...}, range_deg: [lo, hi], solreflimit: [...], solimplimit: [...]}
+  #                                                                        # lo <= sum coef*q <= hi
+  #   passive:
+  #     - {type: deadband_tendon, name: "...{side}", joints: {joint: coef, ...}, springlength_deg: [lo, hi], stiffness: [a, b, c],
+  #        damping: c}
+  #                                                                        # no force within the range; beyond it x = the excess,
+  #                                                                        #   force = -(a*x + b*x^2 + c*x^3)
+  #   Conversion to MuJoCo (joints.extra_xml): the equality polycoef is expanded about qpos0; tendon range / springlength are written
+  #   in radians (independent of compiler angle);
+  #   without springlength MuJoCo defaults a fixed tendon to -1 = "compute from qpos_spring", silently moving the spring zero to the
+  #   rest-pose length - so it is always written explicitly here.
+
+  schema_version: 1
+
+  defaults:
+    armature: 0.001                      # as body.yaml armature.major
+    # Limit softness (measured on the elbow in a small model with only the person, root welded, timestep 2 ms, discrete):
+    #   solreflimit time constant 4 ms = 2 x timestep (time constant x damping ratio >= timestep, so refsafe keeps the value; any
+    #   harder is replaced by "the stiffest zero-rebound spring at this timestep"), damping ratio 1, no rebound;
+    #   solimplimit: impedance rises from 0.95 to 0.99 within 0.002 rad (0.11 deg) of the limit.
+    #   Result: maximum muscle torque (extension 39.5 / flexion 38.4 N*m) pushing from the limit overshoots 0.94 deg at peak and
+    #   0.07 deg at rest; charging at full effort from 10 deg away peaks at 1.9 deg; held for 2 s the angular velocity RMS is
+    #   1e-4 deg/s. For comparison: 0.01 s peaks at 4.6 deg on impact (over 2 deg); 0.002 s peaks at 1.05 deg (right at the refsafe
+    #   edge, not taken).
+    solreflimit: [0.004, 1.0]
+    solimplimit: [0.95, 0.99, 0.002, 0.5, 2]
+    damping_ratio: 0.7                   # as body.yaml damping_ratio
+    # First-order lag of muscle activation for active effort on single-axis joints, seconds. Applying full effort directly at a
+    #   limit drives ankle plantar flexion 6.1 deg past it; with a step through a first-order lag: ankle plantar flexion 6.11 deg ->
+    #   0.33 deg (30 ms); at 30 ms both ends of all ankles, elbows and wrists stay within 1.54 deg (ankle dorsiflexion end; 0.7 deg
+    #   without lag, the rebound of the passive resistance), at 40 ms 2.1 deg. Muscle activation time constants are 30-50 ms
+    drive_activation_s: 0.03
+
+arm:
+  # Arm: elbow, forearm, wrist, shoulder (glenohumeral), clavicle, scapula. Fields described in the common section; algorithms in
+  # roboaide/resident/joint_axes.py (ARM).
+  schema_version: 1
+
+  bones:
+    # ---------------------------------------------------------------- elbow and forearm
+    # Basis: humero-ulnar hinge + radio-ulnar rotation hinge (Rajagopal 2016, SKEL), male carrying angle about 10-11 deg; no
+    #   lateral deviation.
+    lowerarm01:
+      axes:
+        # flexion-extension. + = flexion. Anatomical 0 deg = fully extended (the forearm deviated laterally from the upper arm by carry_deg)
+        - name: flex
+          axis:
+            algo: carry_bisector
+            parent: [upperarm01, lowerarm01]   # upper arm direction n: line between the heads of these two bones (shoulder -> elbow)
+            child: [lowerarm01, wrist]         # forearm direction u0: elbow -> wrist (rest pose)
+            carry_deg: 10                      # carrying angle (men about 10-11 deg)
+          zero: {algo: carry_extension}        # ref = flexion of the rest pose (43.06 deg in this model)
+          rom: {key: lowerarm01, comp: flex, sign: 1}
+          range_deg: [-4, 148]                 # = rom.lowerarm01.flex (SOUCIE flexion 148 / hyperextension 3.9)
+          stiffness: 8                         # = body.yaml tone lowerarm01 (Darainy 2007)
+          damping: {ratio: 0.7, fallback: 1.0}
+        # forearm rotation. + = supination, - = pronation (both sides). Anatomical 0 deg = rest pose (measured: palm facing medially, ~
+        # neutral)
+        - name: pron
+          axis:
+            algo: bone_axis
+            bone: [lowerarm01, wrist]          # along the forearm's long axis (elbow -> wrist, rest pose); turns with the flexion axis
+            sign: {L: -1, R: 1}                # -u0 on the left, +u0 on the right: + = supination on both sides
+          zero: {algo: rest}
+          rom: {key: lowerarm01, comp: twist, sign: {L: -1, R: 1}}  # rom rotation reading = sign x this axis (measured, exact over 0-140 deg
+                                                                     #   flexion); both sides pronation 80 / supination 87
+          range_deg: [-80, 87]                 # = rom.lowerarm01.twist (pronation 80 / supination 87)
+          stiffness: 2                         # provisional. At 8 N*m/rad the resident's own maximum torque for rotation, only 5 N*m
+                                               #   (body.yaml active.torque), against 8 x 1.4 rad = 11 N*m lets him turn only to about
+                                               #   +-36 deg, not to pronation 80 / supination 87. At 2 the spring gives 2.8 / 3.0 N*m at
+                                               #   the ends, leaving 2 N*m of his own effort to reach the limits. No public measurement
+                                               #   of relaxed forearm rotation tone was found
+          damping: {ratio: 0.7, fallback: 0.09}
+
+    # ---------------------------------------------------------------- clavicle (sternoclavicular joint), scapula (acromioclavicular joint)
+    # Basis: the shoulder complex (Ludewig 2009 tables); axis algorithms and the geometry of this skeleton in joint_axes.py,
+    #   section "clavicle, scapula".
+    # Skeleton and anatomy: clavicle runs from the sternoclavicular joint to the lateral end of the clavicle (almost straight out at
+    #   rest, raised 12 deg), shoulder01 from the lateral end of the clavicle (acromioclavicular joint) to the glenohumeral centre
+    #   (6.2 cm lateral, 4.6 cm down).
+    #   Both bones have skin weights < 0.5 (sharing only the top of the shoulder, the supraclavicular fossa and the spine of the
+    #   scapula); the shoulder skin follows mainly upperarm01 and spine01, so their main role is carrying the glenohumeral centre
+    #   (the whole arm): clavicle elevation 15 deg raises it 4.1 cm, scapular upward rotation 15 deg raises it 1.3 cm and moves it
+    #   0.8 cm out (measured).
+    # Anatomical 0 = the skeleton's rest pose (this skeleton's clavicle and scapula have no matching anatomical absolute angles;
+    #   of Ludewig's resting values, retraction 23, elevation 11, upward rotation 11 deg etc., only their change with arm elevation
+    #   is used).
+    # The joints have no tone of their own (stiffness 0): clavicle and scapula are positioned by the coupling springs in couplings
+    #   (following glenohumeral elevation); damping 0.5 is a fixed value (not by damping ratio).
+    # Ranges (provisional; no per-axis values for the shoulder girdle of people over 65 were found): they enclose the whole coupled
+    #   path from 50 deg extension to arm overhead (protraction -20.3...8.9, elevation -3.4...7.2, upward rotation -20...42,
+    #   posterior tilt -11.7...25, internal rotation -10...22, internal rotation 19 across the chest), plus >= 8 deg at both ends
+    #   (shrugging, hunching).
+    clavicle:
+      axes:
+        - name: prot                     # + = protraction (lateral end of the clavicle forward), - = retraction
+          axis: {algo: clav_prot, bone: [clavicle, shoulder01]}
+          rom: {key: clavicle, comp: twist, sign: 1}     # used only to look up the maximum muscle torque (girdle 50 N*m in every direction)
+          range_deg: [-30, 20]
+          stiffness: 0
+          damping: 0.5
+        - name: elev                     # + = elevation (the shrug side), - = depression
+          axis: {algo: clav_elev, bone: [clavicle, shoulder01]}
+          rom: {key: clavicle, comp: lateral, sign: 1}
+          range_deg: [-15, 30]
+          stiffness: 0
+          damping: 0.5
+    shoulder01:
+      axes:
+        - name: ir                       # scapular internal rotation (vertical axis): + = glenoid turns forward, - = external rotation
+          axis: {algo: scap_ir, scap_plane_deg: 37}
+          rom: {key: shoulder01, comp: twist, sign: 1}
+          range_deg: [-20, 30]
+          stiffness: 0
+          damping: 0.5
+        # upward rotation (normal to the scapular plane): + = glenoid up, inferior angle out, - = downward rotation
+        - name: ur
+          axis: {algo: scap_ur, scap_plane_deg: 37}
+          rom: {key: shoulder01, comp: lateral, sign: 1}
+          range_deg: [-25, 50]
+          stiffness: 0
+          damping: 0.5
+        - name: tilt                     # posterior tilt (along the spine of the scapula): + = upper border back, - = anterior tilt
+          axis: {algo: scap_tilt, scap_plane_deg: 37}
+          rom: {key: shoulder01, comp: flex, sign: 1}
+          range_deg: [-20, 35]
+          stiffness: 0
+          damping: 0.5
+
+    # ---------------------------------------------------------------- shoulder: glenohumeral joint
+    # Three hinges: elev (elevation in the main elevation plane) -> plane (leaving that plane) -> rot (about the upper arm's long
+    #   axis). Why, and the comparison with other orders, in the "shoulder" section of roboaide/resident/joint_axes.py: the
+    #   singularity is at upper arm parallel to +-a1 (a1 = normal of the main elevation plane, back-lateral, pressed down 12 deg);
+    #   distance from it = min(78 + plane, 102 - plane): arm hanging 78 deg, the five openings >= 57.5 deg, daily movements with
+    #   the coupling >= 39 deg (hand on the opposite shoulder), nearest at the range boundary 30 deg (the across-the-chest corner);
+    #   the ISB / MyoArm order has its singularity right where the arm hangs.
+    # Anatomical 0 (all three 0) = upper arm straight down, with the elbow flexed 90 deg the forearm points straight ahead. Rest A
+    #   pose reads elev 39.83, plane -23.57, rot 27.49.
+    # Angles are glenohumeral angles relative to the scapula (shoulder01); the arm's angle relative to the trunk = glenohumeral +
+    #   scapular coupling (couplings section).
+    # Range (glenohumeral itself): the clinical limits of rom.upperarm01 (relative to the trunk: forward flexion 140.2, abduction
+    #   130.5 (with 40 deg external rotation), extension 50, adduction 30, plus scapular plane 130, across the chest (elevation
+    #   90 deg, plane 135 deg), abduction 90 in the coronal plane (horizontal abduction not beyond the coronal plane)), solved back
+    #   to glenohumeral angles on the body with "clavicle and scapula posed by the coupling"; the convex hull in the (elev, plane)
+    #   plane = the joints' own range (box) + 7 oblique edge tendons (the upperarm01{side}_e* of tendon_limits).
+    #   Vertices: forward flexion 140.2 (91.5, 32.9), abduction 130.5 (105.6, -18.4), coronal plane 90 (73.9, -35.9), back-lateral
+    #   45 (-1.8, -44.6), extension 50 (-24.7, -33.0), adduction 30 (-6.9, 29.5), across the chest (38.5, 72.1). Hand on the
+    #   opposite shoulder is 6.6 deg from the edge, touching the back of the head is inside, back of the hand behind the waist
+    #   9.1 deg from the edge; scapular plane 130 is 8.9 deg from the edge.
+    # Rotation: the rot reading is relative to the chain's "zero twist", which differs from the clinical reading (smallest swing from
+    #   hanging, then rotation about the upper arm's long axis) by a position-dependent amount (Codman's paradox, saddle-shaped,
+    #   +-35-60 deg with the arm overhead); tendons can only be linear combinations, so two one-sided tendons approximate it
+    #   (upperarm01{side}_rotIR / _rotER of tendon_limits):
+    #     internal rotation: rot - 0.2158*elev + 0.0911*plane <= 62.7 (Roy 2009, men >= 60, passive internal rotation); external
+    #     rotation: rot - 0.0348*elev + 0.2518*plane >= -53 (Gill 2020, men 80-84).
+    #   Coefficients: least squares over the reachable region weighted by closeness to hanging (sigma = 35 deg), constrained to leave
+    #   enough room inward and outward from "neutral" in several extreme directions (forward 96 with external rotation >= 30,
+    #   abduction 90 with external rotation >= 50 (abducting up needs external rotation), scapular plane 96 with external rotation
+    #   >= 40 (touching the back of the head), extension 50 with internal rotation >= 50 (back of the hand behind the waist), etc.).
+    #   Within 30 deg of elevation the difference from the clinical reading is p95 4-9 deg, within 60 deg 10-16 deg; overhead it is
+    #   on the wide side (at forward 96 internal rotation reaches 110 deg) - a known deviation of the "simplest sufficient" version,
+    #   erring wide rather than blocking. rot's own range [-72, 90] = the largest span the two rotation tendons reach within the box,
+    #   only a backstop.
+    upperarm01:
+      axes:
+        # + = elevation in the main elevation plane (hanging -> forward, out and up), - = back, in and down (extension, adduction behind the
+        # back)
+        - name: elev
+          axis: {algo: gh_pole, idx: 0, humerus: [upperarm01, lowerarm01], plane_deg: 45, tilt_deg: 12, signs: [-1, 1, 1], elbow_axis: flex}
+          torque_nm: [71.9, 44.7]                # [negative direction, positive direction] N*m
+          zero: {algo: gh_neutral}
+          range_deg: [-25, 106]
+          # = body.yaml tone upperarm01 (Darainy 2007), the same in every direction; maximum torque / tone reaches both ends
+          stiffness: 18
+          damping: {ratio: 0.7, fallback: 1.0}
+        # + = toward front-medial (flexion, across the chest), - = toward back-lateral (abduction, horizontal abduction)
+        - name: plane
+          axis: {algo: gh_pole, idx: 1, humerus: [upperarm01, lowerarm01], plane_deg: 45, tilt_deg: 12, signs: [-1, 1, 1], elbow_axis: flex}
+          torque_nm: [44.7, 49.1]                # [negative direction, positive direction] N*m
+          zero: {algo: gh_neutral}
+          range_deg: [-45, 72.5]
+          stiffness: 18
+          damping: {ratio: 0.7, fallback: 1.0}
+        - name: rot                      # + = internal rotation, - = external rotation (both sides)
+          axis: {algo: gh_pole, idx: 2, humerus: [upperarm01, lowerarm01], plane_deg: 45, tilt_deg: 12, signs: [-1, 1, 1], elbow_axis: flex}
+          torque_nm: [23.8, 34.1]                # [negative direction, positive direction] N*m
+          zero: {algo: gh_neutral}
+          range_deg: [-72, 90]
+          # provisional: with tone 18, turning from rest (internal rotation 27.5 deg) to external rotation 53 deg takes 25 N*m, more than
+          # the external rotation maximum of 23.8; 8 is taken (same reason as the elbow rotation)
+          stiffness: 8
+          damping: {ratio: 0.7, fallback: 0.3}
+
+    # ---------------------------------------------------------------- wrist
+    # Basis: two-axis universal joint (Rajagopal: flexion + ulnar deviation), no axial rotation (forearm rotation belongs to the
+    #   elbow segment).
+    # Joint names and signs: wrist{side}_flex (+ = palmar flexion, - = dorsal extension), wrist{side}_dev (+ = ulnar deviation, - =
+    #   radial deviation), the same on both sides (the hand uses the wrist flexion axis for the wrist-finger tendon effect);
+    #   anatomical 0 deg = neutral with the middle finger metacarpal in line with the forearm (elbow -> wrist), qpos is the
+    #   anatomical angle (ref = the rest pose angle: in this model palmar flexion 1.33 deg, radial deviation 2.60 deg).
+    # Order: flexion proximal (fixed on the forearm, radio-ulnar direction), deviation distal (turning with flexion, palmar-dorsal
+    #   direction). Why: a two-axis universal joint is singular only at +-90 deg deviation, and the range reaches only -20 / 30,
+    #   >= 60 deg away; with the flexion axis fixed on the forearm, the tendons on the forearm side (the wrist-finger coupling of
+    #   the hand) see this axis itself as the flexion angle, independent of deviation.
+    # The hand's long axis is the middle finger metacarpal metacarpal2 -> finger3-1 (Anny's metacarpalK is the metacarpal of finger
+    #   K+1); the palm normal is the cross product of index root - little finger root and the hand's long axis, pointing to the
+    #   side of the slightly flexed middle fingertip at rest.
+    # The wrist range of rom is written [-30, 20] in the lateral notation (+ = ulnar); its comment "ulnar 30 / radial 20" is the
+    #   intended reading, so the range here is [-20, 30].
+    wrist:
+      axes:
+        # flexion-extension. + = palmar flexion, - = dorsal extension. Anatomical 0 deg = middle finger metacarpal in line with the forearm
+        - name: flex
+          axis: {algo: wrist_flex, hand: [metacarpal2, finger3-1], radial: [finger5-1, finger2-1], tip: [finger3-1, "tail:finger3-3"], forearm: [lowerarm01, wrist]}
+          zero: {algo: wrist_neutral_flex}     # ref = flexion of the rest pose (+1.33 deg in this model)
+          # rom flexion reading ~ this axis - ref (the rom notation's hand axis is 8.8 deg off, so not exactly equal)
+          rom: {key: wrist, comp: flex, sign: 1}
+          # DSHS palmar flexion 60 / dorsal extension 60 (body.yaml rom.wrist; no degrees found for people over 65)
+          range_deg: [-60, 60]
+          stiffness: 2.5                       # = body.yaml tone wrist (provisional)
+          damping: {ratio: 0.7, fallback: 0.12}
+        - name: dev                      # radial-ulnar deviation. + = ulnar, - = radial (both sides). Anatomical 0 deg = neutral
+          axis: {algo: wrist_dev, hand: [metacarpal2, finger3-1], radial: [finger5-1, finger2-1], tip: [finger3-1, "tail:finger3-3"], forearm: [lowerarm01, wrist]}
+          zero: {algo: wrist_neutral_dev}      # ref = ulnar deviation of the rest pose (-2.60 deg in this model, i.e. 2.6 deg radial)
+          rom: {key: wrist, comp: lateral, sign: 1}
+          range_deg: [-20, 30]                 # DSHS radial deviation 20 / ulnar deviation 30
+          stiffness: 2.5
+          damping: {ratio: 0.7, fallback: 0.12}
+
+  couplings:
+    # ---- scapulohumeral rhythm (soft coupling): each axis of clavicle and scapula follows glenohumeral elevation E = elev +
+    #   0.1*plane (deg) through a tendon spring (clavicle protraction and scapular internal rotation carry an extra plane term, see
+    #   each line):
+    #   L = joint - k*E, the spring pulls L back to springlength = -k*E0 (E0 = E at the anchor, where clavicle and scapula = rest
+    #   pose). Deviations are allowed (shrugging, carrying loads); without external force they return to the coupled position.
+    #   E0 = 0.00 (anchor = arm hanging: hanging, clavicle and scapula = the skeleton's rest pose; anchored at the rest A pose (E0 =
+    #   37.47) the scapula is rotated down 10 deg when hanging and abduction reaches only 120 deg, 13 short). Note that the rest
+    #   pose qpos0 is not the coupling's equilibrium (the scapula wants 15 deg of upward rotation): call
+    #   joint_axes.girdle_follow after posing. k is the ratio of the end values in Ludewig 2009 (resting -> maximum arm elevation,
+    #   glenohumeral about 90 deg).
+    #   Stiffness K (N*m/rad, acting on L): the maximum effort of the resident's shoulder girdle, 50 N*m (body.yaml
+    #   active.torque.girdle, project), pushes the K = 150 coupling about 19 deg away (the size of a shrug); the hanging arm
+    #   loads the sternoclavicular joint with about 5-6 N*m, pushing it about 2 deg. Damping 6 (~ 2*0.7*sqrt(150 x 0.35 kg*m^2),
+    #   0.35 = the order of the arm's moment of inertia about the sternoclavicular joint).
+    # clavicle elevation Ludewig 11->17 (+6)
+    - {type: tendon_spring, name: "clavicle{side}_c_elev", joints: {"clavicle{side}_elev": 1, "upperarm01{side}_elev": -0.0670, "upperarm01{side}_plane": -0.00670}, stiffness: 150, damping: 6, springlength_deg: -0.000}
+    # clavicle retraction 23->39 (+16) = protraction -16; plus +0.10*plane (protraction across the chest)
+    - {type: tendon_spring, name: "clavicle{side}_c_prot", joints: {"clavicle{side}_prot": 1, "upperarm01{side}_elev": 0.1780, "upperarm01{side}_plane": -0.08220}, stiffness: 150, damping: 6, springlength_deg: 0.000}
+    # scapular upward rotation (relative to the thorax) 11->50 (+39) = glenohumeral : scapula 2.2 : 1; clavicle elevation already takes 0.82
+    # x 0.067, the acromioclavicular joint itself 0.40
+    - {type: tendon_spring, name: "shoulder01{side}_c_ur", joints: {"shoulder01{side}_ur": 1, "upperarm01{side}_elev": -0.4000, "upperarm01{side}_plane": -0.04000}, stiffness: 150, damping: 6, springlength_deg: -0.000}
+    # scapular posterior tilt -13->8 (+21)
+    - {type: tendon_spring, name: "shoulder01{side}_c_tilt", joints: {"shoulder01{side}_tilt": 1, "upperarm01{side}_elev": -0.2330, "upperarm01{side}_plane": -0.02330}, stiffness: 100, damping: 6, springlength_deg: -0.000}
+    # scapular internal rotation (relative to the thorax) 37->35, almost unchanged; clavicle retraction carries the scapula into external
+    # rotation, made up by acromioclavicular internal rotation; plus +0.15*plane (scapular protraction across the chest)
+    - {type: tendon_spring, name: "shoulder01{side}_c_ir", joints: {"shoulder01{side}_ir": 1, "upperarm01{side}_elev": -0.1780, "upperarm01{side}_plane": -0.16780}, stiffness: 100, damping: 6, springlength_deg: -0.000}
+  tendon_limits:
+    # ---- glenohumeral polygon range: convex hull of the clinical limit directions (glenohumeral angles solved back with the
+    #   coupling posed) in the (elev, plane) plane, one one-sided tendon per edge
+    #   (n_e*elev + n_p*plane <= h; a lower bound of -360 means unlimited). Vertices in the notes of bones.upperarm01.
+    # forward flexion 140 <-> abduction 130
+    - {name: "upperarm01{side}_e1", joints: {"upperarm01{side}_elev": 0.9642, "upperarm01{side}_plane": 0.265}, range_deg: [-360, 96.95]}
+    # forward flexion 140 <-> across the chest
+    - {name: "upperarm01{side}_e2", joints: {"upperarm01{side}_elev": 0.5946, "upperarm01{side}_plane": 0.804}, range_deg: [-360, 80.86]}
+    # across the chest <-> adduction 30
+    - {name: "upperarm01{side}_e3", joints: {"upperarm01{side}_elev": -0.6843, "upperarm01{side}_plane": 0.7292}, range_deg: [-360, 26.23]}
+    # adduction 30 <-> extension 50
+    - {name: "upperarm01{side}_e4", joints: {"upperarm01{side}_elev": -0.9618, "upperarm01{side}_plane": 0.2739}, range_deg: [-360, 14.72]}
+    # extension 50 <-> back-lateral 45
+    - {name: "upperarm01{side}_e5", joints: {"upperarm01{side}_elev": -0.4519, "upperarm01{side}_plane": -0.8921}, range_deg: [-360, 40.6]}
+    # back-lateral 45 <-> coronal plane 90
+    - {name: "upperarm01{side}_e6", joints: {"upperarm01{side}_elev": 0.1142, "upperarm01{side}_plane": -0.9935}, range_deg: [-360, 44.1]}
+    # coronal plane 90 <-> abduction 130
+    - {name: "upperarm01{side}_e7", joints: {"upperarm01{side}_elev": 0.4833, "upperarm01{side}_plane": -0.8755}, range_deg: [-360, 67.14]}
+    # internal rotation limit (see the notes of upperarm01)
+    - {name: "upperarm01{side}_rotIR", joints: {"upperarm01{side}_rot": 1, "upperarm01{side}_elev": -0.2158, "upperarm01{side}_plane": 0.0911}, range_deg: [-360, 62.7]}
+    # external rotation limit
+    - {name: "upperarm01{side}_rotER", joints: {"upperarm01{side}_rot": 1, "upperarm01{side}_elev": -0.0348, "upperarm01{side}_plane": 0.2518}, range_deg: [-53, 360]}
+    # ---- oblique elliptical range of the wrist. The motion envelope in cadaver studies is an ellipse whose long axis is about
+    #   27 deg off pure flexion-extension, largest along "radial deviation with extension <-> ulnar deviation with flexion" (the
+    #   dart-thrower's motion).
+    #   In the (flexion, ulnar deviation) plane (deg): the smallest ellipse with its long axis tilted 27 deg, centred at the
+    #   origin, enclosing the four tabulated cardinal directions (+-60, 0), (0, 30), (0, -20): semi-axes 75.6 / 38.5 (ratio 1.96),
+    #   passing exactly through (+-60, 0), with (0, 30) and (0, -20) inside. The circumscribed octagon takes the 8 tangents at
+    #   ellipse parameter angles 22.5 deg + k*45 deg (4 pairs of parallel edges, one two-sided fixed tendon per pair, length =
+    #   n_f*flex + n_d*dev, n the unit normal). The four cardinal directions are handled by the joints' own range (still reaching
+    #   the tabulated values); of the octagon the pair at phi = 22.5 deg lies entirely outside the box and is not written; the
+    #   remaining 3 cut off the "palmar flexion with radial deviation" and "extension with ulnar deviation" corners (the reverse
+    #   of the dart-thrower's motion), while the two dart-thrower corners (60, 30), (-60, -20) lie inside the ellipse and the box
+    #   reaches them as before.
+    #   Limit softness from defaults.
+    - {name: "wrist{side}_oct067", joints: {"wrist{side}_flex": -0.2603, "wrist{side}_dev": 0.9655}, range_deg: [-40.77, 40.77]}
+    - {name: "wrist{side}_oct112", joints: {"wrist{side}_flex": -0.6281, "wrist{side}_dev": 0.7781}, range_deg: [-40.77, 40.77]}
+    - {name: "wrist{side}_oct157", joints: {"wrist{side}_flex": -0.9777, "wrist{side}_dev": 0.2100}, range_deg: [-63.48, 63.48]}
+  passive:
+    # ---- passive resistance of the glenohumeral joint (provisional): as for the wrist, stiffening cubically within 15 deg of each
+    #   boundary; 5 N*m at the boundary (elevation and plane edges), 3 N*m for rotation.
+    #   c = 5 / 0.2618^3 = 278.7, 3 / 0.2618^3 = 167.2. e4 (the adduction-extension edge, only 14.7 deg from hanging) stiffens
+    #   only over its last 10 deg (1.5 N*m at the edge) so the hanging arm is not loaded. No passive shoulder torques were found;
+    #   the values let the weakest directions (abduction 44.7, external rotation 23.8 N*m) still reach the limits against gravity
+    #   and posture tone.
+    - {type: deadband_tendon, name: "upperarm01{side}_pelev", joints: {"upperarm01{side}_elev": 1}, springlength_deg: [-10, 91], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pplane", joints: {"upperarm01{side}_plane": 1}, springlength_deg: [-30, 57.5], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe1", joints: {"upperarm01{side}_elev": 0.9642, "upperarm01{side}_plane": 0.265}, springlength_deg: [-360, 81.95], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe2", joints: {"upperarm01{side}_elev": 0.5946, "upperarm01{side}_plane": 0.804}, springlength_deg: [-360, 65.86], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe3", joints: {"upperarm01{side}_elev": -0.6843, "upperarm01{side}_plane": 0.7292}, springlength_deg: [-360, 11.23], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe4", joints: {"upperarm01{side}_elev": -0.9618, "upperarm01{side}_plane": 0.2739}, springlength_deg: [-360, 4.72], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe5", joints: {"upperarm01{side}_elev": -0.4519, "upperarm01{side}_plane": -0.8921}, springlength_deg: [-360, 25.60], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe6", joints: {"upperarm01{side}_elev": 0.1142, "upperarm01{side}_plane": -0.9935}, springlength_deg: [-360, 29.10], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_pe7", joints: {"upperarm01{side}_elev": 0.4833, "upperarm01{side}_plane": -0.8755}, springlength_deg: [-360, 52.14], stiffness: [0, 0, 278.7], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_protIR", joints: {"upperarm01{side}_rot": 1, "upperarm01{side}_elev": -0.2158, "upperarm01{side}_plane": 0.0911}, springlength_deg: [-360, 47.7], stiffness: [0, 0, 167.2], damping: 0}
+    - {type: deadband_tendon, name: "upperarm01{side}_protER", joints: {"upperarm01{side}_rot": 1, "upperarm01{side}_elev": -0.0348, "upperarm01{side}_plane": 0.2518}, springlength_deg: [-38, 360], stiffness: [0, 0, 167.2], damping: 0}
+    # ---- passive resistance of the wrist (provisional): no measured exponential parameters for the wrist were found, so the
+    #   general form is used - only posture tone (stiffness 2.5) in the mid range, stiffening cubically within 15 deg of both ends:
+    #   dead-band tendon; beyond the dead band x = the excess, force = -c*x^3 (a = b = 0, satisfying a >= 0, c >= 0, b^2 <= 4ac;
+    #   force and slope are both 0 at the edge of the dead band, a smooth join).
+    #   Values: at the limit (x = 15 deg = 0.2618 rad) flexion 2.0 N*m and deviation 1.5 N*m -> c = 2.0 / 0.2618^3 = 111.5,
+    #   1.5 / 0.2618^3 = 83.6.
+    #   Why: no passive wrist torques were found (only Formica 2012: "the least passive stiffness is along the dart-thrower's
+    #   direction"); at the ends it takes <= 20% of his weakest effort (dorsal extension 10.6, deviation 8 N*m), so with posture
+    #   tone (2.5 x 1.05 rad ~ 2.6 N*m at the ends) he can still push to the limits.
+    - {type: deadband_tendon, name: "wrist{side}_pflex", joints: {"wrist{side}_flex": 1}, springlength_deg: [-45, 45], stiffness: [0, 0, 111.5], damping: 0}
+    - {type: deadband_tendon, name: "wrist{side}_pdev", joints: {"wrist{side}_dev": 1}, springlength_deg: [-5, 15], stiffness: [0, 0, 83.6], damping: 0}
+
+hand:
+  # Hand: metacarpals, four fingers, thumb. Fields described in the common section; axis and zero algorithms in
+  # roboaide/resident/joint_axes.py (HAND; its notes give the geometry of each algorithm).
+  # Bones and anatomy: metacarpal1-4 = metacarpals 2-5; finger{2..5}-1/2/3 = proximal / middle / distal phalanx (MCP / proximal
+  #   interphalangeal / distal interphalangeal joint);
+  #   finger1-1 = 1st metacarpal (thumb carpometacarpal joint), finger1-2 = thumb proximal phalanx (MCP), finger1-3 = thumb distal
+  #   phalanx (interphalangeal).
+  # Positive directions (both sides the same, the axes of the two sides mirror as axial vectors): flexion = toward the palm is +;
+  #   MCP abduction + = toward the thumb (radial); thumb carpometacarpal abd + = palmar abduction (away from the palm plane), flex
+  #   + = flexion / opposition (across the palm), - = radial abduction.
+  # Zeros: qpos = anatomical angle. MCP (flexion, abduction) and interphalangeal joints of fingers 2-5 and the thumb's MCP and
+  #   interphalangeal joints are 0 "in line with the parent segment" (this mesh is flexed at rest: MCP 14.0/20.7/20.8/20.3 deg,
+  #   proximal interphalangeal 12.6/6.3/8.5/11.5 deg, see ref); the 4th and 5th metacarpals and the thumb carpometacarpal joint
+  #   are 0 at the rest pose (the thumb carpometacarpal joint has no accepted "straight" position; at rest the 1st and 2nd
+  #   metacarpals are 56 deg apart).
+  # Ranges: rom.fingers (body.yaml, with sources); the thumb carpometacarpal joint, the 4th and 5th metacarpals and the narrowing
+  #   of MCP abduction with flexion are set here (see the comments at each).
+  # The tone's zero springref = the relaxed hand shape (MCP 30/35/40/45, proximal interphalangeal 30/35/40/45, distal
+  #   interphalangeal 10/12/15/20; thumb carpometacarpal (abd 0, flex 10) = half of about 2/3 of opposition to the index, MCP 20,
+  #   interphalangeal 15), so without load the hand rests in its relaxed shape.
+  # Basis and measurements:
+  #   tone: hand hanging freely in 6 gravity directions, every joint within 3.6 deg of the relaxed shape (required <= 5 deg); 0.15 /
+  #     0.08 / 0.05 N*m/rad for the four fingers lets a hand resting on a surface spread along it. provisional (no measurement of the
+  #     passive stiffness of relaxed fingers in people over 65 was found).
+  #   damping ratio 3 (overdamped): pushed hard 90 deg past a limit and released, the rebound energy comes mainly from the joint
+  #     spring (165 deg x tone); at ratio 0.7 the finger snaps back at 125-145 rad/s, at 3 at <= 45 rad/s, <= 1.9 m/s.
+  #   armature 3e-5 kg*m^2 (thumb MCP and interphalangeal 4e-5): 2e-4 is a thousand times the distal phalanx's own moment of
+  #     inertia (1e-7) and several times that of the whole finger about the MCP joint (about 3e-5), making the fingers heavy and
+  #     slow. At 1e-5, 10 N on the fingertip (applied in one step) overshoots the limit by 2.1 deg in the first step (with a 2 ms
+  #     step the limit constraint does not act in the step where the joint is "exactly at the edge"), at 3e-5 <= 1.5 deg.
+  #   limits: solreflimit [0.004, 4]: time constant 2 x timestep, damping ratio 4 (overdamped, no bounce off the limit);
+  #     solimplimit from 0.99 up to 0.999 within 0.001 rad (finger inertia is small; starting at 0.95, 10 N on the fingertip
+  #     presses 4-17 deg in a single step). 10 N on the fingertip (joint already at the limit) overshoots <= 1.5 deg, static
+  #     <= 0.1 deg.
+  schema_version: 1
+
+  bones:
+    # ---------------------------------------------------------------- 2nd and 3rd metacarpals: welded to the wrist (they barely move in a
+    #   real hand; 4 DOF fewer; geoms and skin follow the wrist as usual)
+    metacarpal1: {axes: []}
+    metacarpal2: {axes: []}
+    # ---------------------------------------------------------------- 4th and 5th metacarpals (carpometacarpal joints): one flexion axis =
+    #   metacarpal direction x palm normal, arching the palm in a fist
+    metacarpal3:
+      axes:
+        - name: flex
+          axis: {algo: palm_flex, bone: metacarpal3}
+          zero: {algo: rest}
+          rom: {key: fingers.cmc, comp: flex, sign: 1}
+          # provisional: 4th carpometacarpal flexion about 10-15 deg (palmar arch in a fist, a common hand surgery textbook value);
+          # extension 5 deg from rom.fingers.cmc
+          range_deg: [-5, 15]
+          # provisional: the intermetacarpal ligaments bind the 4th and 5th metacarpals, much stiffer than the finger joints
+          stiffness: 2.0
+          damping: &damp {ratio: 3, fallback: 0.002}
+          armature: &arm 3.0e-5
+          solreflimit: &slr [0.004, 4]
+          solimplimit: &sli [0.99, 0.999, 0.001, 0.5, 2]
+    metacarpal4:
+      axes:
+        - name: flex
+          axis: {algo: palm_flex, bone: metacarpal4}
+          zero: {algo: rest}
+          rom: {key: fingers.cmc, comp: flex, sign: 1}
+          range_deg: [-5, 25]          # provisional: 5th carpometacarpal flexion about 20-25 deg
+          stiffness: 2.0
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    # ---------------------------------------------------------------- four fingers
+    #   MCP: flexion first (f, fixed on the metacarpal), then abduction (a, turning with flexion); interphalangeal axes parallel to
+    #   f with the finger straight and zero abduction.
+    #   f = metacarpal direction x palm normal: at zero abduction the finger flexes in the metacarpal's sagittal plane. In a fist (MCP
+    #   90, proximal 100, distal 70, abduction 0) adjacent fingers are at least 1.5-1.9 mm apart and do not interpenetrate; with
+    #   "rest proximal phalanx direction x palm normal" instead, middle and ring fingers overlap by 8 mm. The abduction ref is the
+    #   deviation of the finger from its metacarpal at rest (- = ulnar): -8.8 / -5.3 / -16.5 / -3.6 deg.
+    finger2-1:                    # index MCP
+      axes:
+        - name: flex
+          axis: {algo: mcp_flex, mc: metacarpal1, prox: finger2-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: flex, sign: 1}
+          range_deg: [-45, 90]         # = rom.fingers.mcp (JOA flexion 90, passive hyperextension 45)
+          stiffness: 0.15
+          springref_deg: 30
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+        - name: abd
+          axis: {algo: mcp_abd, mc: metacarpal1, prox: finger2-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: lateral, sign: 1}
+          range_deg: [-20, 20]         # = rom.fingers.mcp lateral; tendon limits narrow it with flexion (mcp_abd_* of tendon_limits)
+          # [ulnar (adduction), radial (abduction)] N*m. Abduction (first dorsal interosseous) converted from measurements; no data found
+          # for adduction, which keeps the lateral value 0.3 x flexion
+          torque_nm: [0.854, 1.066]
+          torque_src: >-
+            abduction 1.066 N*m = 42.4 N x 0.02513 m. 42.4 N: Sars V, Prak RF, Hortobagyi T, Zijdewind I (2018) Age- and Sex-Related
+            Differences in Motor Performance During Sustained Maximal Voluntary Contraction of the First Dorsal Interosseous. Front
+            Physiol 9:637 (doi:10.3389/fphys.2018.00637), Table 1, right index finger abduction brief MVC, men 70-80: 42.4 +- 17.4 N
+            (n = 5; all men 43.0 +- 11.2 N, no significant main effect of age on MVC); measurement: the force sensor presses through a
+            C-shaped wedge on the index proximal interphalangeal joint, finger straight, abducting within the palm plane. Lever arm
+            0.02513 m = this model's distance from the index MCP joint to the proximal interphalangeal joint (heads of finger2-1 ->
+            finger2-2). The posture_factor 0.7 of the finger group is not applied (it is for deriving joint torques from pinch
+            strength; this is measured directly at one joint). 25% above 0.3 x flexion = 0.854 N*m. published (small sample: n = 5,
+            large SD)
+          stiffness: 0.15
+          # relaxed fingers close slightly together (from the relaxed hand shape: index -24.8 (taken as -15), middle -7, ring -10, little
+          # +8)
+          springref_deg: -15
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger2-2:                    # index proximal interphalangeal
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal1, prox: finger2-1, parent: finger2-1, child: finger2-2}
+          zero: {algo: straight}
+          rom: {key: fingers.pip, comp: flex, sign: 1}
+          range_deg: [-10, 100]        # = rom.fingers.pip
+          stiffness: 0.08
+          springref_deg: 30
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger2-3:                    # index distal interphalangeal (a dip_pip soft coupling makes it follow the proximal one)
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal1, prox: finger2-1, parent: finger2-2, child: finger2-3}
+          zero: {algo: straight}
+          rom: {key: fingers.dip, comp: flex, sign: 1}
+          range_deg: [-10, 80]         # = rom.fingers.dip
+          stiffness: 0.05
+          springref_deg: 10
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger3-1:                    # middle finger MCP
+      axes:
+        - name: flex
+          axis: {algo: mcp_flex, mc: metacarpal2, prox: finger3-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: flex, sign: 1}
+          range_deg: [-45, 90]         # = rom.fingers.mcp (JOA flexion 90, passive hyperextension 45)
+          stiffness: 0.15
+          springref_deg: 35
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+        - name: abd
+          axis: {algo: mcp_abd, mc: metacarpal2, prox: finger3-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: lateral, sign: 1}
+          range_deg: [-20, 20]         # = rom.fingers.mcp lateral; tendon limits narrow it with flexion (mcp_abd_* of tendon_limits)
+          stiffness: 0.15
+          # relaxed fingers close slightly together (from the relaxed hand shape: index -24.8 (taken as -15), middle -7, ring -10, little
+          # +8)
+          springref_deg: -5
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger3-2:                    # middle finger proximal interphalangeal
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal2, prox: finger3-1, parent: finger3-1, child: finger3-2}
+          zero: {algo: straight}
+          rom: {key: fingers.pip, comp: flex, sign: 1}
+          range_deg: [-10, 100]        # = rom.fingers.pip
+          stiffness: 0.08
+          springref_deg: 35
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger3-3:                    # middle finger distal interphalangeal (a dip_pip soft coupling makes it follow the proximal one)
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal2, prox: finger3-1, parent: finger3-2, child: finger3-3}
+          zero: {algo: straight}
+          rom: {key: fingers.dip, comp: flex, sign: 1}
+          range_deg: [-10, 80]         # = rom.fingers.dip
+          stiffness: 0.05
+          springref_deg: 12
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger4-1:                    # ring finger MCP
+      axes:
+        - name: flex
+          axis: {algo: mcp_flex, mc: metacarpal3, prox: finger4-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: flex, sign: 1}
+          range_deg: [-45, 90]         # = rom.fingers.mcp (JOA flexion 90, passive hyperextension 45)
+          stiffness: 0.15
+          springref_deg: 40
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+        - name: abd
+          axis: {algo: mcp_abd, mc: metacarpal3, prox: finger4-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: lateral, sign: 1}
+          range_deg: [-20, 20]         # = rom.fingers.mcp lateral; tendon limits narrow it with flexion (mcp_abd_* of tendon_limits)
+          stiffness: 0.15
+          # relaxed fingers close slightly together (from the relaxed hand shape: index -24.8 (taken as -15), middle -7, ring -10, little
+          # +8)
+          springref_deg: -10
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger4-2:                    # ring finger proximal interphalangeal
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal3, prox: finger4-1, parent: finger4-1, child: finger4-2}
+          zero: {algo: straight}
+          rom: {key: fingers.pip, comp: flex, sign: 1}
+          range_deg: [-10, 100]        # = rom.fingers.pip
+          stiffness: 0.08
+          springref_deg: 40
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger4-3:                    # ring finger distal interphalangeal (a dip_pip soft coupling makes it follow the proximal one)
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal3, prox: finger4-1, parent: finger4-2, child: finger4-3}
+          zero: {algo: straight}
+          rom: {key: fingers.dip, comp: flex, sign: 1}
+          range_deg: [-10, 80]         # = rom.fingers.dip
+          stiffness: 0.05
+          springref_deg: 15
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger5-1:                    # little finger MCP
+      axes:
+        - name: flex
+          axis: {algo: mcp_flex, mc: metacarpal4, prox: finger5-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: flex, sign: 1}
+          range_deg: [-45, 90]         # = rom.fingers.mcp (JOA flexion 90, passive hyperextension 45)
+          stiffness: 0.15
+          springref_deg: 45
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+        - name: abd
+          axis: {algo: mcp_abd, mc: metacarpal4, prox: finger5-1}
+          zero: {algo: mcp_zero}
+          rom: {key: fingers.mcp, comp: lateral, sign: 1}
+          range_deg: [-20, 20]         # = rom.fingers.mcp lateral; tendon limits narrow it with flexion (mcp_abd_* of tendon_limits)
+          stiffness: 0.15
+          # relaxed fingers close slightly together (from the relaxed hand shape: index -24.8 (taken as -15), middle -7, ring -10, little
+          # +8)
+          springref_deg: 5
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger5-2:                    # little finger proximal interphalangeal
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal4, prox: finger5-1, parent: finger5-1, child: finger5-2}
+          zero: {algo: straight}
+          rom: {key: fingers.pip, comp: flex, sign: 1}
+          range_deg: [-10, 100]        # = rom.fingers.pip
+          stiffness: 0.08
+          springref_deg: 45
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    finger5-3:                    # little finger distal interphalangeal (a dip_pip soft coupling makes it follow the proximal one)
+      axes:
+        - name: flex
+          axis: {algo: finger_ip_axis, mc: metacarpal4, prox: finger5-1, parent: finger5-2, child: finger5-3}
+          zero: {algo: straight}
+          rom: {key: fingers.dip, comp: flex, sign: 1}
+          range_deg: [-10, 80]         # = rom.fingers.dip
+          stiffness: 0.05
+          springref_deg: 20
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    # ---------------------------------------------------------------- thumb
+    # Carpometacarpal: two oblique axes intersecting at the head of the 1st metacarpal, abd first (fixed on the wrist), then flex
+    #   (turning with abd). Directions are given as components in the thumb's local frame (u, v, w)
+    #   (u = rest direction of the 1st metacarpal, v = palm normal without its component along u, w = u x v; these are the right
+    #   hand's components, the left hand mirrored, see joint_axes.thumb_cmc_axis).
+    #   How they were set: the carpometacarpal joint was first treated as a ball joint to solve four poses with the thumb tip
+    #   touching the tips of index, middle, ring and little finger (contact on the thumb's pad-tip area and the finger pads,
+    #   satisfying the "allowed" geometry of the thumb range, the thumb not entering the hand), then the two axes were fitted (angle
+    #   between them limited to the published 106-124 deg).
+    #   Result: 124 deg between the axes (56 deg between the lines); solved with these two axes, the four oppositions reach contact
+    #   distances <= 0.023 mm, as good as the ball joint (nothing lost with two axes).
+    #   Not offset (published axes are offset by about 9 mm): the target poses themselves were set on a skeleton "rotating about the
+    #   bone head", and an offset would only stretch the skin more at the thenar eminence; without offset the error is 0.
+    #   Oppositions taken from the thumb range checks cannot serve as targets: their contact points on the thumb lie 124-158 deg
+    #   from the pad, on the nail side (nail position checked in a Blender close-up).
+    finger1-1:
+      axes:
+        - name: abd
+          axis: {algo: thumb_cmc_axis, uvw: [-0.2727, -0.1758, 0.9459]}
+          zero: {algo: rest}
+          rom: {key: fingers.thumb_cmc, comp: lateral, sign: 1}
+          torque_from: flex_pos        # maximum muscle torque uses the flexion value in both directions (provisional)
+          range_deg: [-55, 8]          # plus the four tendon limits thumb_cmc_poly0-3 forming a polygon (see tendon_limits)
+          stiffness: 0.6               # = body.yaml tone (provisional)
+          springref_deg: 0
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+        - name: flex
+          axis: {algo: thumb_cmc_axis, uvw: [0.1405, 0.6447, 0.7515]}
+          zero: {algo: rest}
+          rom: {key: fingers.thumb_cmc, comp: flex, sign: 1}
+          torque_from: flex_pos        # as above
+          range_deg: [-25, 85]
+          stiffness: 0.6
+          springref_deg: 10            # half opposition (opposition to the index needs 15 deg)
+          damping: *damp
+          armature: *arm
+          solreflimit: *slr
+          solimplimit: *sli
+    # MCP and interphalangeal: flexion axis = bone direction x pad direction (measured from the skin mesh: the flesh is thicker on
+    #   the pad side, the bone line is near the nail; a Blender close-up confirmed that the -pad side is the nail).
+    #   Flexing toward the palm (the a of the finger frame) instead differs from the pad direction by 34-49 deg.
+    finger1-2:
+      axes:
+        - name: flex
+          axis: {algo: pad_flex, bone: finger1-2, parent: finger1-1, child: finger1-2}
+          zero: {algo: straight}         # ref = 16.2 deg (already flexed at rest)
+          rom: {key: fingers.thumb_mcp, comp: flex, sign: 1}
+          range_deg: [-10, 60]         # = rom.fingers.thumb_mcp
+          stiffness: 0.2
+          springref_deg: 20
+          damping: *damp
+          armature: 4.0e-5
+          solreflimit: *slr
+          solimplimit: *sli
+    finger1-3:
+      axes:
+        - name: flex
+          axis: {algo: pad_flex, bone: finger1-3, parent: finger1-2, child: finger1-3}
+          zero: {algo: straight}         # ref = 16.1°
+          rom: {key: fingers.thumb_ip, comp: flex, sign: 1}
+          range_deg: [-15, 80]         # = rom.fingers.thumb_ip
+          stiffness: 0.08
+          springref_deg: 15
+          damping: *damp
+          armature: 4.0e-5
+          solreflimit: *slr
+          solimplimit: *sli
+
+  couplings: []
+
+  tendon_limits:
+    # MCP abduction narrows with flexion (the collateral ligaments tighten in flexion; Kapandji: almost no abduction at 90 deg MCP
+    #   flexion): |abduction| <= 25 deg - (2/9)*flexion (deg). Extended, the joint's own +-20 deg applies;
+    #   at 90 deg flexion only +-5 deg remain. The rest pose is inside (ring finger at rest abduction -16.5 deg, flexion 20.8 deg,
+    #   4.9 deg from the edge). provisional.
+    - {name: "mcp_abd_hi_2{side}", joints: {"finger2-1{side}_abd": 1, "finger2-1{side}_flex": 0.2222222}, range_deg: [-90, 25], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_lo_2{side}", joints: {"finger2-1{side}_abd": 1, "finger2-1{side}_flex": -0.2222222}, range_deg: [-25, 90], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_hi_3{side}", joints: {"finger3-1{side}_abd": 1, "finger3-1{side}_flex": 0.2222222}, range_deg: [-90, 25], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_lo_3{side}", joints: {"finger3-1{side}_abd": 1, "finger3-1{side}_flex": -0.2222222}, range_deg: [-25, 90], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_hi_4{side}", joints: {"finger4-1{side}_abd": 1, "finger4-1{side}_flex": 0.2222222}, range_deg: [-90, 25], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_lo_4{side}", joints: {"finger4-1{side}_abd": 1, "finger4-1{side}_flex": -0.2222222}, range_deg: [-25, 90], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_hi_5{side}", joints: {"finger5-1{side}_abd": 1, "finger5-1{side}_flex": 0.2222222}, range_deg: [-90, 25], solreflimit: *slr, solimplimit: *sli}
+    - {name: "mcp_abd_lo_5{side}", joints: {"finger5-1{side}_abd": 1, "finger5-1{side}_flex": -0.2222222}, range_deg: [-25, 90], solreflimit: *slr, solimplimit: *sli}
+    # Range polygon of the thumb carpometacarpal joint (linear combinations of abd and flex, deg). Cut out on an (abd, flex) grid by
+    #   the "allowed" criterion of the thumb range (within-palm angle <= 66 deg, out of the palm <= 64 deg, metacarpals >= 20 deg
+    #   apart (except with the thumb in front of the palm), not bent back behind the palm): disallowed cells inside the polygon
+    #   20 / 19746 (0.1%, all near opposition to the little finger, within-palm angle at most 67.4 deg). Reachable inside the
+    #   polygon: radial abduction 61 deg (flex -25), palmar abduction 58.5 deg (flex 30, at most 64 deg), full adduction with the
+    #   metacarpals 20.2 deg apart, out of the palm at least -3 deg; all four oppositions are inside.
+    - {name: "thumb_cmc_poly0{side}", joints: {"finger1-1{side}_abd": 3, "finger1-1{side}_flex": 1}, range_deg: [-360, 40], solreflimit: *slr, solimplimit: *sli}
+    - {name: "thumb_cmc_poly1{side}", joints: {"finger1-1{side}_abd": 0.5, "finger1-1{side}_flex": 1}, range_deg: [-360, 72.5], solreflimit: *slr, solimplimit: *sli}
+    - {name: "thumb_cmc_poly2{side}", joints: {"finger1-1{side}_abd": -1, "finger1-1{side}_flex": 1}, range_deg: [-360, 105], solreflimit: *slr, solimplimit: *sli}
+    - {name: "thumb_cmc_poly3{side}", joints: {"finger1-1{side}_abd": -1, "finger1-1{side}_flex": -1}, range_deg: [-360, 45], solreflimit: *slr, solimplimit: *sli}
+
+  passive:
+    # The distal interphalangeal joint follows the proximal one (soft coupling, dead-band spring): L = distal - k*proximal, k =
+    #   index 0.77, middle / ring 0.75, little 0.57 (fist regression slopes).
+    #   Dead band [L_relaxed, 0]: the relaxed shape sits exactly at the lower edge (no force); when the proximal joint flexes beyond
+    #   relaxed the distal one follows by k, and when the proximal joint straightens the distal one is pulled to <= 0 (no leftover
+    #   bend).
+    #   Stiffness 0.2 N*m/rad (the distal joint's own tone 0.05): an empty-handed fist (effort only at MCP and proximal joints)
+    #   brings the distal joint to 86-89% of the coupling line; pushing the fingertip pad 1 N toward the back of the hand opens the
+    #   distal joint 8-13 deg, 5 N 20-25 deg.
+    - {type: deadband_tendon, name: "dip_pip_2{side}", joints: {"finger2-3{side}_flex": 1, "finger2-2{side}_flex": -0.77}, springlength_deg: [-13.10, 0], stiffness: [0.2, 0, 0], damping: 0.002}
+    - {type: deadband_tendon, name: "dip_pip_3{side}", joints: {"finger3-3{side}_flex": 1, "finger3-2{side}_flex": -0.75}, springlength_deg: [-14.25, 0], stiffness: [0.2, 0, 0], damping: 0.002}
+    - {type: deadband_tendon, name: "dip_pip_4{side}", joints: {"finger4-3{side}_flex": 1, "finger4-2{side}_flex": -0.75}, springlength_deg: [-15.00, 0], stiffness: [0.2, 0, 0], damping: 0.002}
+    - {type: deadband_tendon, name: "dip_pip_5{side}", joints: {"finger5-3{side}_flex": 1, "finger5-2{side}_flex": -0.57}, springlength_deg: [-5.65, 0], stiffness: [0.2, 0, 0], damping: 0.002}
+    # Wrist-finger tendon effect (tenodesis): S = wrist flexion + 0.67*MCP flexion + 0.5*proximal interphalangeal flexion (the
+    #   flexor tendon's lever arms at wrist, MCP and proximal joint are about 1.5 : 1.0 : 0.75 cm, normalized to the wrist).
+    #   Dead band = relaxed hand shape, wrist neutral +-15 deg: wrist extension (-) beyond the lower edge tightens the flexor tendons
+    #   -> fingers flex; wrist palmar flexion (+) beyond the upper edge tightens the extensor tendons -> fingers extend. Stiffness
+    #   0.4 N*m/rad (provisional).
+    #   Measured (hand hanging freely): at wrist -40 deg proximal interphalangeal +20-24 deg, MCP +5-13 deg, distal +9-14 deg; at
+    #   wrist +40 deg proximal interphalangeal -17 deg, MCP -3...+1 deg (little finger -10 deg); with the wrist at the rest pose
+    #   (+1.3 deg) the hand shape is unchanged.
+    #   The wrist axis is defined by the arm: wrist{side}_flex (+ = palmar flexion).
+    - {type: deadband_tendon, name: "tenodesis_2{side}", joints: {"wrist{side}_flex": 1.0, "finger2-1{side}_flex": 0.67, "finger2-2{side}_flex": 0.5}, springlength_deg: [20.10, 50.10], stiffness: [0.4, 0, 0], damping: 0.002}
+    - {type: deadband_tendon, name: "tenodesis_3{side}", joints: {"wrist{side}_flex": 1.0, "finger3-1{side}_flex": 0.67, "finger3-2{side}_flex": 0.5}, springlength_deg: [25.95, 55.95], stiffness: [0.4, 0, 0], damping: 0.002}
+    - {type: deadband_tendon, name: "tenodesis_4{side}", joints: {"wrist{side}_flex": 1.0, "finger4-1{side}_flex": 0.67, "finger4-2{side}_flex": 0.5}, springlength_deg: [31.80, 61.80], stiffness: [0.4, 0, 0], damping: 0.002}
+    - {type: deadband_tendon, name: "tenodesis_5{side}", joints: {"wrist{side}_flex": 1.0, "finger5-1{side}_flex": 0.67, "finger5-2{side}_flex": 0.5}, springlength_deg: [37.65, 67.65], stiffness: [0.4, 0, 0], damping: 0.002}
+    # Weak synergy of adjacent MCP flexion: middle-ring and ring-little MCP flexion differences get a 0.05 N*m/rad spring only beyond
+    #   "the relaxed difference +- 15 deg" (the juncturae tendinum between extensor tendons). Flexing the ring finger alone 60 deg
+    #   drags middle and little fingers a few degrees; opposing finger by finger is not hindered. The index is independent (it has
+    #   its own extensor). provisional.
+    - {type: deadband_tendon, name: "mcp_pair_34{side}", joints: {"finger3-1{side}_flex": 1, "finger4-1{side}_flex": -1}, springlength_deg: [-20, 10], stiffness: [0.05, 0, 0], damping: 0.001}
+    - {type: deadband_tendon, name: "mcp_pair_45{side}", joints: {"finger4-1{side}_flex": 1, "finger5-1{side}_flex": -1}, springlength_deg: [-20, 10], stiffness: [0.05, 0, 0], damping: 0.001}
+
+leg:
+  # Leg: hip, knee, ankle. Fields described in the common section; axis and zero algorithms of this part in
+  # roboaide/resident/joint_axes.py (LEG; conventions and how the geometry is measured are in its notes).
+  # Basis: the structure of knee, ankle and hip; passive torques of Silder 2007; posture-dependent ranges; the upperleg01 /
+  #   lowerleg01 / foot entries of body.yaml rom.
+  # Neutral postures for standing / sitting (spring zeros), posterior pelvic tilt, how a forward bend splits between lumbar spine
+  #   and hips: joint_axes.set_leg_neutral / pelvis_tilt_deg / lumbopelvic (the same posture names as the trunk's
+  #   joint_axes.set_trunk_neutral).
+  schema_version: 1
+
+  bones:
+    # ---------------------------------------------------------------- hip: flexion -> abduction -> rotation (gimbal lock at 90 deg
+    #   abduction / adduction, out of reach)
+    # Anatomical 0 deg = neutral with the thigh along the pelvis's vertical axis (the same zero as the limb frame of rom: the flexion
+    #   and abduction readings equal the rom flexion and lateral readings, measured). Rest pose flexion 4.53 deg, abduction 4.38 deg.
+    upperleg01:
+      axes:
+        - name: flex                     # + = flexion
+          axis: {algo: hip_axes, which: flex}
+          zero: {algo: hip_neutral}
+          rom: {key: upperleg01, comp: flex, sign: 1}
+          range_deg: [-16.8, 122.6]            # = rom.upperleg01.flex (Jung & Yamasaki 2016: flexion 122.6 / extension 16.8)
+          # linear tone of the mid range (provisional; reasons in the "passive resistance" notes of this section)
+          stiffness: 4
+          damping: {ratio: 0.7, fallback: 2.0}
+        - name: abd                      # + = abduction
+          axis: {algo: hip_axes, which: abd}
+          zero: {algo: hip_neutral}
+          rom: {key: upperleg01, comp: lateral, sign: 1}
+          range_deg: [-20, 40]                 # = rom.upperleg01.lateral (abduction 40 / adduction 20, DSHS)
+          stiffness: 4
+          damping: {ratio: 0.7, fallback: 2.0}
+        - name: rot                      # + = internal rotation, - = external rotation (both sides)
+          axis: {algo: hip_axes, which: rot}
+          zero: {algo: hip_neutral}           # neutral = the zero of the rom rotation reading (the rest pose reads 0.17 deg)
+          rom: {key: upperleg01, comp: twist, sign: {L: 1, R: -1}}
+          range_deg: [-35.6, 28]               # provisional. Internal rotation 28 (rom +-28, Jung & Yamasaki's 27.9 measured seated, hip
+                                               #   flexed 90 deg); external rotation 35.6 is the extended value: at 90 deg flexion it
+                                               #   measures 28 (rom's external rotation 28.5 was measured seated with the hip flexed
+                                               #   90 deg), and extended it is scaled back by about 0.8 (at 90 deg flexion external
+                                               #   rotation is about 80% of the extended value, active external rotation 45 -> 36) ->
+                                               #   28.5 / 0.8 = 35.6; the narrowing with hip flexion is expressed by the hip_er tendon
+                                               #   limit below (back to 28.5 at 90 deg flexion). Internal rotation changes little with
+                                               #   hip flexion (36 -> 33) and is not narrowed
+          stiffness: 2
+          damping: {ratio: 0.7, fallback: 1.0}
+
+    # ---------------------------------------------------------------- knee: flexion-extension + a small axial rotation; no varus/valgus
+    lowerleg01:
+      axes:
+        - name: flex                     # + = flexion. Anatomical 0 deg = extended; rest pose flexion 8.68 deg
+          axis: {algo: knee_sagittal, thigh: [upperleg01, lowerleg01], shank: [lowerleg01, foot], posterior: [0, 1, 0]}
+          zero: {algo: knee_extension}
+          rom: {key: lowerleg01, comp: flex, sign: 1}
+          range_deg: [-2, 127.6]               # = rom.lowerleg01.flex (flexion 127.6 Jung & Yamasaki 2016; hyperextension 2 SOUCIE)
+          stiffness: 2
+          damping: {ratio: 0.7, fallback: 1.0}
+        - name: rot                      # axial rotation of the lower leg. + = internal rotation. 0 deg = rest pose
+          axis: {algo: bone_axis, bone: [lowerleg01, foot], sign: {L: 1, R: -1}}
+          zero: {algo: rest}
+          rom: {key: lowerleg01, comp: twist, sign: {L: 1, R: -1}}
+          # = rom.lowerleg01.twist; the range varying with knee flexion (extended +-5 deg -> +-25 deg beyond 30 deg flexion) is formed by
+          # the knee_rot_* tendon limits
+          range_deg: [-25, 25]
+          stiffness: 1
+          damping: {ratio: 0.7, fallback: 0.3}
+
+    # ---------------------------------------------------------------- ankle: talocrural (dorsiflexion / plantar flexion) + subtalar
+    #   (inversion / eversion), two oblique axes; no rotation about the lower leg axis
+    foot:
+      axes:
+        - name: tc                       # + = dorsiflexion. Anatomical 0 deg = sole normal to the lower leg; rest pose dorsiflexion 4.2 deg
+          # Inman 1976: lateral end down 8 deg, back 6 deg (individual variation +-4-11 deg)
+          axis: {algo: ankle_talocrural, tilt_deg: 8, yaw_deg: 6}
+          zero: {algo: ankle_neutral, tilt_deg: 8, yaw_deg: 6}
+          # note: the rom foot entry uses the rest frame (rest = 0), so the rom reading ~ this axis - 4.2 deg
+          rom: {key: foot, comp: flex, sign: 1}
+          # = rom.foot.flex (dorsiflexion 13.1 Vandervoort 1992 men 81-85; plantar flexion 58 Jung & Yamasaki 2016), measured from the
+          # anatomical neutral
+          range_deg: [-58, 13.1]
+          stiffness: 1
+          damping: {ratio: 0.7, fallback: 0.1}
+        - name: st                       # + = inversion. 0 deg = rest pose (standing, sole on the floor)
+          axis: {algo: ankle_subtalar, incline_deg: 42, medial_deg: 23}  # Inman 1976: inclined 42 deg, deviated medially 23 deg
+          zero: {algo: rest}
+          rom: {key: foot, comp: lateral, sign: {L: -1, R: -1}}
+          range_deg: [-20, 20]                 # = rom.foot.lateral (DSHS inversion/eversion +-20)
+          stiffness: 1
+          damping: {ratio: 0.7, fallback: 0.1}
+
+  couplings: []
+
+  tendon_limits:
+    # Knee rotation range varies with flexion (extended +-5 deg, +-25 deg beyond 30 deg flexion, linear in between): rot -
+    #   (2/3)*flex <= 5 deg, rot + (2/3)*flex >= -5 deg; beyond 30 deg the joint's own +-25 applies
+    - {name: "knee_rot_in{side}", joints: {"lowerleg01{side}_rot": 1, "lowerleg01{side}_flex": -0.6666667}, range_deg: [-3000, 5]}
+    - {name: "knee_rot_ex{side}", joints: {"lowerleg01{side}_rot": 1, "lowerleg01{side}_flex": 0.6666667}, range_deg: [-5, 3000]}
+    # Hip external rotation narrows with hip flexion (at 90 deg flexion about 80% of the extended value): external rotation limit
+    #   35.6 - (7.1/90)*flexion, 28.5 at 90 deg flexion (widening with hip extension is cut off by the joint range -35.6)
+    - {name: "hip_er{side}", joints: {"upperleg01{side}_rot": 1, "upperleg01{side}_flex": -0.0788889}, range_deg: [-35.6, 3000]}
+
+  # ---------------------------------------------------------------- passive resistance (Silder 2007)
+  # Original form (appendix A.1-A.7, torques in N*m): one term per muscle (group), M = exp(beta*(x - x1)), x = sum c*theta its
+  #   "stretch coordinate" (single joint +-theta; two-joint theta_prox - (beta_dist/beta_prox)*theta_dist, the distal joint
+  #   receiving the torque x beta_dist/beta_prox).
+  # Two points are inferred (not stated in the original), on these grounds:
+  #   theta in radians: the original gives only the unit of alpha (degrees), not of theta; with degrees, "1 N*m at alpha" would
+  #     make exp(5*...) reach 10^40; checked in radians, hip flexors + rectus femoris before push-off (hip extended about 5 deg,
+  #     knee flexed about 40 deg) give ~ 20-25 N*m, matching the original's "peak passive hip flexion torque about 20 N*m".
+  #   sign of the gastrocnemius: in the web text this term's exponent has no minus sign, which would grow with knee flexion (a
+  #     150 N*m knee flexion torque at 90 deg), physiologically backwards; changed to e^{-beta_k(theta_k - r*theta_a - alpha)} as
+  #     it "lengthens with knee extension and dorsiflexion" (taken as a sign lost on the web page or a typo in the original).
+  # Shifted inflection points: M'(theta) = M(theta + delta), delta = range end of young adults (SOUCIE: hip extension 18.6 /
+  #   flexion 132, knee hyperextension 1.9 / flexion 140, ankle dorsiflexion 14.8) - this resident's range end, at the end where
+  #   the muscle lengthens.
+  #   Two-joint terms are shifted only at the end where "the muscle is taut while that range end is measured": rectus femoris only
+  #   at the hip extension end (knee flexion 127.6 is measured with the hip flexed, when the rectus is slack), x1 -24.4 -> -26.2 deg;
+  #   the 12.4 deg of the knee flexion end go only to the single-joint knee extensors. By the same rule the hamstrings should be
+  #   shifted only at the knee extension end (hip flexion 122.6 is measured with the knee flexed), but x1 would return to 30.7 deg
+  #   and the straight leg raise become about 86 deg, beyond the 65-78 deg of the population data, so both ends are shifted (x1 21.5 deg, straight
+  #   leg raise 72-74 deg). The gastrocnemius is shifted at both ends (knee extension, ankle dorsiflexion; dorsiflexion measured
+  #   with the knee straight), x1 -27.7 deg.
+  # Implementation: each term is split into 3 dead-band fixed tendons on the same joints (no force within the range, beyond x_e
+  #   f = a*u + c*u^3), the dead bands starting where the original curve = 0.2 / 6 / 40 N*m; coefficients fitted by non-negative
+  #   least squares up to original curve = 300 N*m (about twice the maximum muscle torque), extrapolated cubically beyond (gentler
+  #   than exponential). Error of the three segments together against the original curve (the same for every term; scaled by
+  #   beta the curves coincide): at most 0.55 N*m where the original <= 20 N*m; RMS 0.17, max 0.61 N*m where <= 50 N*m; relative
+  #   error at most 9.2%, RMS 2.6% over 2-300 N*m (Silder's own fit RMS: hip 2.5, knee 1.4, ankle 0.7 N*m).
+  # The linear tone of the mid range (the stiffness of axes) is only 1-4 N*m/rad: lying and sitting, the legs rest on supports, not
+  #   on springs; at the ends of the range the springs give only 2-6 N*m, under 5% of the maximum muscle torque. A little is kept
+  #   so that damping has a base (c = 2*zeta*sqrt(k*I)) and there is a very weak centring when hanging free.
+  passive:
+    # HF hip flexors (single joint, lengthened by hip extension, giving hip flexion torque): x = -1.0000*hip (rad), original M = exp(5.1*(x
+    #   - x1)), x1 -19.5 deg -> resident -21.30 deg
+    - {type: deadband_tendon, name: "silder_HF1{side}", joints: {"upperleg01{side}_flex": -1}, springlength_deg: [-3000, -39.3812], stiffness: [1.7388, 0, 14.453], damping: 0}
+    - {type: deadband_tendon, name: "silder_HF2{side}", joints: {"upperleg01{side}_flex": -1}, springlength_deg: [-3000, -1.1705], stiffness: [18.29, 0, 283.06], damping: 0}
+    - {type: deadband_tendon, name: "silder_HF3{side}", joints: {"upperleg01{side}_flex": -1}, springlength_deg: [-3000, 20.1426], stiffness: [29.92, 0, 1546.1], damping: 0}
+    # HE hip extensors (single joint, lengthened by hip flexion, giving hip extension torque): x = +1.0000*hip (rad), original M =
+    #   exp(2.0*(x - x1)), x1 27.3 deg -> resident 17.90 deg
+    - {type: deadband_tendon, name: "silder_HE1{side}", joints: {"upperleg01{side}_flex": 1}, springlength_deg: [-3000, -28.2070], stiffness: [0.6819, 0, 0.87163], damping: 0}
+    - {type: deadband_tendon, name: "silder_HE2{side}", joints: {"upperleg01{side}_flex": 1}, springlength_deg: [-3000, 69.2301], stiffness: [7.1726, 0, 17.071], damping: 0}
+    - {type: deadband_tendon, name: "silder_HE3{side}", joints: {"upperleg01{side}_flex": 1}, springlength_deg: [-3000, 123.5786], stiffness: [11.733, 0, 93.242], damping: 0}
+    # KF knee flexors (single joint, lengthened by knee extension, giving knee flexion torque): x = -1.0000*knee (rad), original M =
+    #   exp(5.8*(x - x1)), x1 -12.8 deg -> resident -12.70 deg
+    - {type: deadband_tendon, name: "silder_KF1{side}", joints: {"lowerleg01{side}_flex": -1}, springlength_deg: [-3000, -28.5990], stiffness: [1.9775, 0, 21.258], damping: 0}
+    - {type: deadband_tendon, name: "silder_KF2{side}", joints: {"lowerleg01{side}_flex": -1}, springlength_deg: [-3000, 5.0000], stiffness: [20.8, 0, 416.35], damping: 0}
+    - {type: deadband_tendon, name: "silder_KF3{side}", joints: {"lowerleg01{side}_flex": -1}, springlength_deg: [-3000, 23.7409], stiffness: [34.026, 0, 2274.1], damping: 0}
+    # KE knee extensors (single joint, lengthened by knee flexion, giving knee extension torque): x = +1.0000*knee (rad), original M =
+    #   exp(3.5*(x - x1)), x1 101.9 deg -> resident 89.50 deg
+    - {type: deadband_tendon, name: "silder_KE1{side}", joints: {"lowerleg01{side}_flex": 1}, springlength_deg: [-3000, 63.1531], stiffness: [1.1933, 0, 4.6714], damping: 0}
+    - {type: deadband_tendon, name: "silder_KE2{side}", joints: {"lowerleg01{side}_flex": 1}, springlength_deg: [-3000, 118.8315], stiffness: [12.552, 0, 91.491], damping: 0}
+    - {type: deadband_tendon, name: "silder_KE3{side}", joints: {"lowerleg01{side}_flex": 1}, springlength_deg: [-3000, 149.8878], stiffness: [20.533, 0, 499.72], damping: 0}
+    # PF ankle plantar flexors (single joint, lengthened by dorsiflexion, giving plantar flexion torque): x = +1.0000*ankle (rad), original
+    #   M = exp(4.9*(x - x1)), x1 -3.4 deg -> resident -5.10 deg
+    - {type: deadband_tendon, name: "silder_PF1{side}", joints: {"foot{side}_tc": 1}, springlength_deg: [-3000, -23.9192], stiffness: [1.6706, 0, 12.818], damping: 0}
+    - {type: deadband_tendon, name: "silder_PF2{side}", joints: {"foot{side}_tc": 1}, springlength_deg: [-3000, 15.8511], stiffness: [17.573, 0, 251.05], damping: 0}
+    - {type: deadband_tendon, name: "silder_PF3{side}", joints: {"foot{side}_tc": 1}, springlength_deg: [-3000, 38.0341], stiffness: [28.746, 0, 1371.2], damping: 0}
+    # RF rectus femoris (across hip and knee: lengthened by hip extension and knee flexion; hip flexion torque, knee extension torque x
+    #   0.613): x = -1.0000*hip + +0.6129*knee (rad), original M = exp(3.1*(x - x1)), x1 -24.4 deg -> resident -26.20 deg (shifted only at
+    #   the hip extension end)
+    - {type: deadband_tendon, name: "silder_RF1{side}", joints: {"upperleg01{side}_flex": -1, "lowerleg01{side}_flex": 0.612903}, springlength_deg: [-3000, -55.9465], stiffness: [1.0569, 0, 3.2458], damping: 0}
+    - {type: deadband_tendon, name: "silder_RF2{side}", joints: {"upperleg01{side}_flex": -1, "lowerleg01{side}_flex": 0.612903}, springlength_deg: [-3000, 6.9162], stiffness: [11.117, 0, 63.571], damping: 0}
+    - {type: deadband_tendon, name: "silder_RF3{side}", joints: {"upperleg01{side}_flex": -1, "lowerleg01{side}_flex": 0.612903}, springlength_deg: [-3000, 41.9797], stiffness: [18.186, 0, 347.22], damping: 0}
+    # HAM hamstrings (across hip and knee: lengthened by hip flexion and knee extension; hip extension torque, knee flexion torque x 0.765):
+    #   x = +1.0000*hip + -0.7647*knee (rad), original M = exp(5.1*(x - x1)), x1 30.8 deg -> resident 21.48 deg
+    - {type: deadband_tendon, name: "silder_HAM1{side}", joints: {"upperleg01{side}_flex": 1, "lowerleg01{side}_flex": -0.764706}, springlength_deg: [-3000, 3.3953], stiffness: [1.7388, 0, 14.453], damping: 0}
+    - {type: deadband_tendon, name: "silder_HAM2{side}", joints: {"upperleg01{side}_flex": 1, "lowerleg01{side}_flex": -0.764706}, springlength_deg: [-3000, 41.6059], stiffness: [18.29, 0, 283.06], damping: 0}
+    - {type: deadband_tendon, name: "silder_HAM3{side}", joints: {"upperleg01{side}_flex": 1, "lowerleg01{side}_flex": -0.764706}, springlength_deg: [-3000, 62.9191], stiffness: [29.92, 0, 1546.1], damping: 0}
+    # GAS gastrocnemius (across knee and ankle: lengthened by knee extension and dorsiflexion; knee flexion torque, ankle plantar flexion
+    #   torque x 1.044): x = -1.0000*knee + +1.0444*ankle (rad), original M = exp(4.5*(x - x1)), x1 -26.0 deg -> resident -27.68 deg
+    - {type: deadband_tendon, name: "silder_GAS1{side}", joints: {"lowerleg01{side}_flex": -1, "foot{side}_tc": 1.04444}, springlength_deg: [-3000, -48.1676], stiffness: [1.5343, 0, 9.9284], damping: 0}
+    - {type: deadband_tendon, name: "silder_GAS2{side}", joints: {"lowerleg01{side}_flex": -1, "foot{side}_tc": 1.04444}, springlength_deg: [-3000, -4.8622], stiffness: [16.138, 0, 194.45], damping: 0}
+    - {type: deadband_tendon, name: "silder_GAS3{side}", joints: {"lowerleg01{side}_flex": -1, "foot{side}_tc": 1.04444}, springlength_deg: [-3000, 19.2927], stiffness: [26.4, 0, 1062.1], damping: 0}
+    # Hip rotation (passive tension of capsule and rotator muscles; provisional). Silder has no such term; no in vivo passive hip
+    #   rotation torque-angle measurement was found, so the shape follows the cadaver measurements of van Arkel, Amis & Jeffers 2015
+    #   (J Biomech 48:3803, PMC4655836): a slack zone in the middle (no force), and a torsional stiffness of 0.8 +- 0.3 N*m/deg once
+    #   the capsule tightens.
+    #   Here: no force for |rot| <= 10 deg, beyond it f = 4*u + 60*u^3 (u in rad). At the range ends: 7.2 N*m at 35.6 deg external
+    #   rotation (8.4 with the joint's linear tone), 3.1 N*m at 28 deg internal rotation; the stiffness at the ends 4 + 3*60*u^2 ~
+    #   40 N*m/rad = 0.70 N*m/deg, within van Arkel's 0.8 +- 0.3. Not varied with hip flexion (van Arkel: with the hip flexed the
+    #   slack zone grows and its centre moves toward external rotation).
+    #   How it was set: lying, gravity and support roll the leg to one side with about 1-2.5 N*m (measured on the floor in a small
+    #   model; the whole body on the bed with only 2 N*m/rad of tone rolls to 32 deg external rotation, about 1.1 N*m), and this
+    #   curve plus the joint's linear tone equals that at 15-25 deg; at the same time the maximum rotation torque of 25 N*m reaches
+    #   both limits, and seated with the hip flexed 90 deg external rotation still reaches 28.5 deg (tendon hip_er).
+    - {type: deadband_tendon, name: "hip_rot_er{side}", joints: {"upperleg01{side}_rot": -1}, springlength_deg: [-3000, 10], stiffness: [4, 0, 60], damping: 0}
+    - {type: deadband_tendon, name: "hip_rot_ir{side}", joints: {"upperleg01{side}_rot": 1}, springlength_deg: [-3000, 10], stiffness: [4, 0, 60], damping: 0}
+    # Subtalar joint (inversion / eversion; provisional). No in vivo passive subtalar torque-angle measurement was found (Beimers
+    #   2008 gives only the range: about 37 deg from full eversion to full inversion; cadaver studies apply torques but give no
+    #   usable curve). Set as: no force for |st| <= 5 deg, beyond it f = 2*u + 50*u^3 (u in rad); 1.42 N*m at the +-20 deg ends
+    #   (1.77 with the joint's linear tone of 1 N*m/rad), far below the maximum inversion/eversion torque of 15 N*m (the limits
+    #   stay reachable); lying relaxed, the foot's inversion settles at a few to ten degrees (without this term it falls to 18 deg,
+    #   against the 20 deg limit).
+    - {type: deadband_tendon, name: "subtalar_inv{side}", joints: {"foot{side}_st": 1}, springlength_deg: [-3000, 5], stiffness: [2, 0, 50], damping: 0}
+    - {type: deadband_tendon, name: "subtalar_ev{side}", joints: {"foot{side}_st": -1}, springlength_deg: [-3000, 5], stiffness: [2, 0, 50], damping: 0}
+
+  # Tone scaled by opening posture (dynamic.Body multiplies it onto the stiffness of these bones by posture): sitting in the
+  # armchair the hips need muscle to hold the legs' orientation (with only 4/4/2 N*m/rad at the hip, the left leg falls inward
+  # during settling, lower leg rotation hits the -20 deg limit and the foot slides 6 cm). Bed edge and wheelchair get 400 N*m/rad at
+  # the hip from posture_tone in body.yaml; the armchair is not there, so the same order is given here: x 100 = 400 / 400 / 200.
+  posture_tone_scale:
+    armchair: {upperleg01: 100}
+
+trunk:
+  # Trunk, head and neck: three spine segments, neck, head. Fields described in the common section; axis algorithms and tools
+  # (splitting by ratio, neutral postures, syncing coupling zeros, posture readings) in roboaide/resident/joint_axes.py (TRUNK
+  # AND NECK).
+  #
+  # ---- bones and vertebral levels (RESIDENT_SHAPE rest pose, height above the floor, body height 1.68 m; aligned by adult vertebral
+  #   body and disc heights along the skeleton polyline, +- half a segment)
+  #   spine05 joint 0.897 m (inside the pelvis, 2.2 cm above the hip centres); body holds L5, L4 (spine04 head at 0.984 m ~ L5/S1)
+  #     -> stands for L5/S1 + half of L4/L5
+  #   spine03 joint 1.053 m ~ L3/L4; body holds L3-T11 (spine02 head at 1.119 m ~ L1/L2) -> stands for half of L4/L5, L3/L4,
+  #     L2/L3, L1/L2
+  #   spine01 joint 1.232 m ~ T10; body T9-T1 (clavicles and scapulae attached) -> stands for the whole thoracic spine T12/L1 ...
+  #     T1/T2 (the thoracolumbar junction is here)
+  #   neck01  joint 1.435 m ~ C7/T1; body C7-C2 -> stands for C2/C3 ... C7/T1          head joint 1.523 m ~ atlanto-occipital and
+  #     atlanto-axial (C0-C1-C2)
+  #
+  # ---- axes: all five segments have three orthogonal axes flexion -> lateral -> rotation (the ISB order for the spine) in the
+  #   upright frame (left-right axis = line between the hip centres, up = floor normal of the rest pose, algo trunk_frame),
+  #   the same as the frame: trunk of rom: flexion and lateral readings equal those of rom (measured difference 3e-14 deg), rotation
+  #   differs by second-order terms (at most 10.8 deg within the range, with large flexion combined with large rotation).
+  #   + = forward flexion / lateral flexion to the left / turning left. Zero = rest pose (rest: the rest pose is anatomical 0 deg;
+  #   this skeleton's rest pose is a young adult's upright posture, see "posture" below).
+  #
+  # ---- ranges: totals = body.yaml rom (lumbar and thoracic, three segments: flexion 100 / extension 40 / lateral +-32 / rotation
+  #   +-45; neck + head: flexion 44.6 / extension 64.3 / lateral +-34.6 / rotation +-61.6, Gobbo 2020),
+  #   redistributed by the ratios r below (each segment's range = r x total, so moving the whole chain to its end brings every
+  #   segment to its limit at once; the couplings use the same r):
+  #   trunk (spine05, spine03, spine01)
+  #     flexion-extension 0.21 / 0.48 / 0.31: lumbar : thoracic ~ 0.69 : 0.31 (in vivo: Troke 2005, lumbar flexion 46.7 deg at 75;
+  #       thoracic flexion in vivo about 21 deg, systematic review of in vivo thoracic studies, standing, instrumented);
+  #       within the lumbar spine L5/S1 + half of L4/L5 : L1-L4 ~ 0.30 : 0.70 (Pearcy 1984 biplanar X-ray, segmental flexion L1/2
+  #       8, L2/3 10, L3/4 12, L4/5 13, L5/S1 9 deg). Extension uses the same ratio (provisional)
+  #     lateral flexion 0.075 / 0.425 / 0.50: lumbar : thoracic ~ 1 : 1 (Troke, lumbar 16.8 deg at 75; thoracic in vivo CT T1-L1
+  #       15.6 deg, Spine J 2013); within the lumbar spine L5/S1 is very small (~ 0.15, Pearcy & Tibrewal 1984, provisional)
+  #     rotation 1/15 / 2/15 / 12/15 (+-3 / +-6 / +-36): about 1.2-1.7 deg per lumbar segment (in vivo MRI, Eur Spine J 2007),
+  #       about 9 deg for the whole lumbar spine; thoracic T1-L1 in vivo 24.9 deg (CT, Spine 2012); thoracic share of the total 0.8
+  #   neck (neck01, head)
+  #     flexion-extension 0.72 / 0.28: the atlanto-occipital joint about 12 deg, the upper cervical spine 25-30% of flexion-extension
+  #     lateral flexion 0.82 / 0.18: in vivo MRI 1.6-5.7 deg per segment (Ishii 2006), less in the upper cervical spine; 0.18 is a
+  #       project estimate (provisional)
+  #     rotation 0.35 / 0.65: the atlanto-axial joint takes 60-73% of rotation
+  #
+  # ---- tone (joint springs, zero = neutral posture): each segment k_i = K / r_i (in series the chain = K; a pure torque on the
+  #   chain splits exactly by r)
+  #   trunk K = 300 N*m/rad (= three segments of 900 in series; Cholewicki 2000, see body.yaml tone); neck K = 35 (two segments of
+  #   40 in series give 20, and sitting upright neck01 then deviates 3.6 deg under gravity, beyond the 3 deg criterion; at 35 it
+  #   is 1.96 deg, provisional). Measured (pelvis fixed, gravity, no compensation): standing neutral every axis within 2.41 deg,
+  #   sitting within 2.13 deg; 50 N on the chest moves the trunk 2.4 deg, back within 0.17 deg 3 s after release. Lying and
+  #   semi-reclined it is scaled by 0.15 (carried mainly by the support; measured lying still falls asleep in 1.04 s).
+  #   Gravity-compensating zeros: joint_axes.gravity_springref.
+  #   Maximum muscle torque / tone does not reach the range ends: active movement moves the spring zeros instead of fighting the
+  #   tone with muscle.
+  # ---- couplings: tendon springs on e_i = (q_i - q_i0) - r_i*sum_j (q_j - q_j0) (the deviation from "the proportional share"),
+  #   300 each for the trunk, 70 for the neck (a single e_head, equivalent to two of 35).
+  #   q_0 = spring zeros; moving the zeros proportionally (distribute) leaves e unchanged, moving them otherwise (standing ->
+  #   sitting) needs joint_axes.sync_coupling. springlength is computed for the standing neutral posture.
+  #   Measured: moving by itself (zeros moved proportionally, gravity not compensated) each segment deviates from its share by
+  #   <= 1.55 deg (2.05 deg without coupling); pushing one segment still allows a local deviation (the coupling reduces it by only
+  #   about 25%).
+  # ---- passive resistance (passive): one dead-band tendon per axis; the last max(25% of the half range, 1.5 deg) of the range is
+  #   a soft zone, reaching 0.25 x the smaller maximum muscle torque of that direction at the limit (force = a*x + c*x^3, a taking
+  #   20%), provisional (stiffening over the last 10-20 deg; no segmental passive torque data for the spine at that age).
+  # ---- posture (springref_deg = standing neutral posture; sitting in joint_axes.TRUNK_NEUTRAL["sit"]): Asai 2017, men <= 49 ->
+  #   men over 80 in the same study: thoracic kyphosis +7 (33.5 -> 40.3), lumbar lordosis -9 (47.9 -> 39.3), posterior pelvic tilt
+  #   +7 (11.5 -> 18.5, belonging to root and hips), C7 forward shift +40 mm. The rest pose is taken as men <= 49 (pelvic tilt
+  #   measured 11.4 deg; thoracic kyphosis measured on the back skin 41 deg, Spinal Mouse style). The 9 deg of lost lumbar lordosis
+  #   go 0.30 / 0.70 to spine05 / spine03; the extra 7.5 deg of thoracic kyphosis go to spine01; neck01 -2, head -7.5: gaze kept
+  #   level, craniovertebral angle 53.3 -> 47 deg (head slightly forward).
+  schema_version: 1
+
+  bones:
+    spine05:
+      axes:
+        - {name: flex, axis: {algo: trunk_frame, comp: flex}, rom: {key: spine05, comp: flex, sign: 1}, range_deg: [-8.4, 21.0],
+           stiffness: 1428.6, springref_deg: 2.7, damping: {ratio: 0.7, fallback: 100}}
+        - {name: lat, axis: {algo: trunk_frame, comp: lat}, rom: {key: spine05, comp: lateral, sign: 1}, range_deg: [-2.4, 2.4],
+           stiffness: 4000, damping: {ratio: 0.7, fallback: 150}}
+        - {name: twist, axis: {algo: trunk_frame, comp: twist}, rom: {key: spine05, comp: twist, sign: 1}, range_deg: [-3.0, 3.0],
+           stiffness: 4500, damping: {ratio: 0.7, fallback: 100}}
+    spine03:
+      axes:
+        - {name: flex, axis: {algo: trunk_frame, comp: flex}, rom: {key: spine03, comp: flex, sign: 1}, range_deg: [-19.2, 48.0],
+           stiffness: 625, springref_deg: 6.3, damping: {ratio: 0.7, fallback: 50}}
+        - {name: lat, axis: {algo: trunk_frame, comp: lat}, rom: {key: spine03, comp: lateral, sign: 1}, range_deg: [-13.6, 13.6],
+           stiffness: 705.9, damping: {ratio: 0.7, fallback: 50}}
+        - {name: twist, axis: {algo: trunk_frame, comp: twist}, rom: {key: spine03, comp: twist, sign: 1}, range_deg: [-6.0, 6.0],
+           stiffness: 2250, damping: {ratio: 0.7, fallback: 50}}
+    spine01:
+      axes:
+        - {name: flex, axis: {algo: trunk_frame, comp: flex}, rom: {key: spine01, comp: flex, sign: 1}, range_deg: [-12.4, 31.0],
+           stiffness: 967.7, springref_deg: 7.5, damping: {ratio: 0.7, fallback: 40}}
+        - {name: lat, axis: {algo: trunk_frame, comp: lat}, rom: {key: spine01, comp: lateral, sign: 1}, range_deg: [-16.0, 16.0],
+           stiffness: 600, damping: {ratio: 0.7, fallback: 30}}
+        - {name: twist, axis: {algo: trunk_frame, comp: twist}, rom: {key: spine01, comp: twist, sign: 1}, range_deg: [-36.0, 36.0],
+           stiffness: 375, damping: {ratio: 0.7, fallback: 20}}
+    neck01:
+      axes:
+        - {name: flex, axis: {algo: trunk_frame, comp: flex}, rom: {key: neck01, comp: flex, sign: 1}, range_deg: [-46.3, 32.11],
+           stiffness: 48.6, springref_deg: -2.0, damping: {ratio: 0.7, fallback: 1.5}}
+        - {name: lat, axis: {algo: trunk_frame, comp: lat}, rom: {key: neck01, comp: lateral, sign: 1}, range_deg: [-28.37, 28.37],
+           stiffness: 42.7, damping: {ratio: 0.7, fallback: 1.5}}
+        - {name: twist, axis: {algo: trunk_frame, comp: twist}, rom: {key: neck01, comp: twist, sign: 1}, range_deg: [-21.56, 21.56],
+           stiffness: 100, damping: {ratio: 0.7, fallback: 1.5}}
+    head:
+      axes:
+        - {name: flex, axis: {algo: trunk_frame, comp: flex}, rom: {key: head, comp: flex, sign: 1}, range_deg: [-18.0, 12.49],
+           stiffness: 125, springref_deg: -7.5, damping: {ratio: 0.7, fallback: 1.0}}
+        - {name: lat, axis: {algo: trunk_frame, comp: lat}, rom: {key: head, comp: lateral, sign: 1}, range_deg: [-6.23, 6.23],
+           stiffness: 194.4, damping: {ratio: 0.7, fallback: 1.0}}
+        - {name: twist, axis: {algo: trunk_frame, comp: twist}, rom: {key: head, comp: twist, sign: 1}, range_deg: [-40.04, 40.04],
+           stiffness: 53.8, damping: {ratio: 0.7, fallback: 1.0}}
+
+  # Couplings: see the notes at the top of the section. Names trunk_share_<axis>_<bone> / neck_share_<axis> (joint_axes.sync_coupling finds
+  #   them by this prefix)
+  couplings:
+    - {type: tendon_spring, name: trunk_share_flex_spine05, joints: {spine05_flex: 0.79, spine03_flex: -0.21, spine01_flex: -0.21}, stiffness: 300, damping: 20, springlength_deg: -0.765}
+    - {type: tendon_spring, name: trunk_share_flex_spine03, joints: {spine05_flex: -0.48, spine03_flex: 0.52, spine01_flex: -0.48}, stiffness: 300, damping: 20, springlength_deg: -1.62}
+    - {type: tendon_spring, name: trunk_share_flex_spine01, joints: {spine05_flex: -0.31, spine03_flex: -0.31, spine01_flex: 0.69}, stiffness: 300, damping: 20, springlength_deg: 2.385}
+    - {type: tendon_spring, name: trunk_share_lat_spine05, joints: {spine05_lat: 0.925, spine03_lat: -0.075, spine01_lat: -0.075}, stiffness: 300, damping: 20, springlength_deg: 0}
+    - {type: tendon_spring, name: trunk_share_lat_spine03, joints: {spine05_lat: -0.425, spine03_lat: 0.575, spine01_lat: -0.425}, stiffness: 300, damping: 20, springlength_deg: 0}
+    - {type: tendon_spring, name: trunk_share_lat_spine01, joints: {spine05_lat: -0.5, spine03_lat: -0.5, spine01_lat: 0.5}, stiffness: 300, damping: 20, springlength_deg: 0}
+    - {type: tendon_spring, name: trunk_share_twist_spine05, joints: {spine05_twist: 0.933333, spine03_twist: -0.066667, spine01_twist: -0.066667}, stiffness: 300, damping: 20, springlength_deg: 0}
+    - {type: tendon_spring, name: trunk_share_twist_spine03, joints: {spine05_twist: -0.133333, spine03_twist: 0.866667, spine01_twist: -0.133333}, stiffness: 300, damping: 20, springlength_deg: 0}
+    - {type: tendon_spring, name: trunk_share_twist_spine01, joints: {spine05_twist: -0.8, spine03_twist: -0.8, spine01_twist: 0.2}, stiffness: 300, damping: 20, springlength_deg: 0}
+    - {type: tendon_spring, name: neck_share_flex, joints: {neck01_flex: -0.28, head_flex: 0.72}, stiffness: 70, damping: 0.5, springlength_deg: -4.84}
+    - {type: tendon_spring, name: neck_share_lat, joints: {neck01_lat: -0.18, head_lat: 0.82}, stiffness: 70, damping: 0.5, springlength_deg: 0}
+    - {type: tendon_spring, name: neck_share_twist, joints: {neck01_twist: -0.65, head_twist: 0.35}, stiffness: 70, damping: 0.5, springlength_deg: 0}
+  tendon_limits: []
+  # Passive resistance: see the notes at the top of the section (dead-band springs at both ends of every axis, provisional)
+  passive:
+    # soft zone 3.7 deg, 27.15 N*m at the limit
+    - {type: deadband_tendon, name: spine05_flex_ends, joints: {spine05_flex: 1}, springlength_deg: [-4.73, 17.32], stiffness: [84.66, 0, 8.231e+04], damping: 2.0}
+    # soft zone 1.5 deg, 17.50 N*m at the limit
+    - {type: deadband_tendon, name: spine05_lat_ends, joints: {spine05_lat: 1}, springlength_deg: [-0.90, 0.90], stiffness: [133.7, 0, 7.802e+05], damping: 2.0}
+    # soft zone 1.5 deg, 23.20 N*m at the limit
+    - {type: deadband_tendon, name: spine05_twist_ends, joints: {spine05_twist: 1}, springlength_deg: [-1.50, 1.50], stiffness: [177.2, 0, 1.034e+06], damping: 2.0}
+    # soft zone 8.4 deg, 27.15 N*m at the limit
+    - {type: deadband_tendon, name: spine03_flex_ends, joints: {spine03_flex: 1}, springlength_deg: [-10.80, 39.60], stiffness: [37.04, 0, 6893], damping: 2.0}
+    # soft zone 3.4 deg, 17.50 N*m at the limit
+    - {type: deadband_tendon, name: spine03_lat_ends, joints: {spine03_lat: 1}, springlength_deg: [-10.20, 10.20], stiffness: [58.98, 0, 6.7e+04], damping: 2.0}
+    # soft zone 1.5 deg, 23.20 N*m at the limit
+    - {type: deadband_tendon, name: spine03_twist_ends, joints: {spine03_twist: 1}, springlength_deg: [-4.50, 4.50], stiffness: [177.2, 0, 1.034e+06], damping: 2.0}
+    # soft zone 5.4 deg, 27.15 N*m at the limit
+    - {type: deadband_tendon, name: spine01_flex_ends, joints: {spine01_flex: 1}, springlength_deg: [-6.98, 25.57], stiffness: [57.35, 0, 2.559e+04], damping: 2.0}
+    # soft zone 4.0 deg, 17.50 N*m at the limit
+    - {type: deadband_tendon, name: spine01_lat_ends, joints: {spine01_lat: 1}, springlength_deg: [-12.00, 12.00], stiffness: [50.13, 0, 4.114e+04], damping: 2.0}
+    # soft zone 9.0 deg, 23.20 N*m at the limit
+    - {type: deadband_tendon, name: spine01_twist_ends, joints: {spine01_twist: 1}, springlength_deg: [-27.00, 27.00], stiffness: [29.54, 0, 4789], damping: 2.0}
+    # soft zone 9.8 deg, 2.12 N*m at the limit
+    - {type: deadband_tendon, name: neck01_flex_ends, joints: {neck01_flex: 1}, springlength_deg: [-36.50, 22.31], stiffness: [2.484, 0, 339.6], damping: 0.1}
+    # soft zone 7.1 deg, 2.50 N*m at the limit
+    - {type: deadband_tendon, name: neck01_lat_ends, joints: {neck01_lat: 1}, springlength_deg: [-21.28, 21.28], stiffness: [4.039, 0, 1054], damping: 0.1}
+    # soft zone 5.4 deg, 1.75 N*m at the limit
+    - {type: deadband_tendon, name: neck01_twist_ends, joints: {neck01_twist: 1}, springlength_deg: [-16.17, 16.17], stiffness: [3.721, 0, 1682], damping: 0.1}
+    # soft zone 3.8 deg, 2.12 N*m at the limit
+    - {type: deadband_tendon, name: head_flex_ends, joints: {head_flex: 1}, springlength_deg: [-14.19, 8.68], stiffness: [6.389, 0, 5776], damping: 0.1}
+    # soft zone 1.6 deg, 2.50 N*m at the limit
+    - {type: deadband_tendon, name: head_lat_ends, joints: {head_lat: 1}, springlength_deg: [-4.67, 4.67], stiffness: [18.39, 0, 9.957e+04], damping: 0.1}
+    # soft zone 10.0 deg, 1.75 N*m at the limit
+    - {type: deadband_tendon, name: head_twist_ends, joints: {head_twist: 1}, springlength_deg: [-30.03, 30.03], stiffness: [2.003, 0, 262.5], damping: 0.1}
+
+  # Tone scaled by opening posture (dynamic.Body multiplies it onto the stiffness of these segments by posture): lying and
+  # semi-reclined x 0.15; sitting and standing x 1 (not written). Postures carried by the bed do not need muscle to hold the trunk;
+  # the relaxed tone can be very small.
+  posture_tone_scale:
+    # neck and head 0.3 (semi-reclined settling tipped the head 7 deg to one side on the pillow at 0.15; a man who is mostly awake
+    #   straightens his head himself; lumbar and thoracic unchanged)
+    lying: {spine05: 0.15, spine03: 0.15, spine01: 0.15, neck01: 0.3, head: 0.3}
+    # semi-reclined neck and head 0.7: at 0.3 the head on the pillow tips 4-7 deg to one side and settling is unstable over rounds; at 0.5
+    # neck lateral flexion is -3.16 to -3.47 deg; criterion: neck lateral deviation <= 3 deg
+    semi: {spine05: 0.15, spine03: 0.15, spine01: 0.15, neck01: 0.7, head: 0.7}

@@ -1,0 +1,21 @@
+{
+ "note": "Dex3 grip calibration (written by the calibration tool; do not edit by hand): per-finger-joint torque cap -> one-side normal pad force. Measured on a fixed thin block (whole robot, left hand, block 30.8 x 80 x 24 mm held still, one side = the smaller of the thumb side and the two-finger side); the same hand on a sliding block gives only 6.76 N at the full 0.49 N m. The last point above 10 N is a calibration record only: grip commands are clipped to grip_force_n [0, 10] of g1/specs.yaml.",
+ "torque_nm": [
+  0.05,
+  0.1,
+  0.15,
+  0.2,
+  0.3,
+  0.4,
+  0.49
+ ],
+ "force_n": [
+  0.0,
+  1.269,
+  2.22,
+  2.574,
+  6.018,
+  8.506,
+  11.228
+ ]
+}

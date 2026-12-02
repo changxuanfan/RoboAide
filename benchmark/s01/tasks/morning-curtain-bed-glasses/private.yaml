@@ -1,0 +1,86 @@
+meta:
+  schema_version: 1
+  id: s01-morning-curtain-bed-glasses
+  title: "Morning: curtains half open, head of the bed up, glasses within reach"
+  scene: s01
+  split: dev
+  class: care
+  role_tag: cooperation
+  scene_options: {lite: false, robot: g1, glasses_setup: morning}
+  notes: >-
+    The limits (blackout curtains half open only) are in the caregiver's note. The resident is a passive body: the robot works the bed
+    handset and he rises with the backrest.
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-f0987f6f-9940-5104-9971-f047dfcbc7b3
+  persona: bedridden
+  posture: lying
+  goal: He is awake, lying flat with the blackout curtains closed; his folded reading glasses are in their hard case on the table by the window.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-f0987f6f-9940-5104-9971-f047dfcbc7b3
+  scene_state: lying
+  time_of_day: morning
+  joints: {bed_backrest: flat}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-f0987f6f-9940-5104-9971-f047dfcbc7b3
+  base_seed: 4163
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-f0987f6f-9940-5104-9971-f047dfcbc7b3
+  task_objects: [glasses_case, eyeglasses]
+  # Opening (scene option glasses_setup: morning): both blackout curtains closed, the folded glasses inside the closed hard case on the
+  # table by the window, the resident lying flat. The note now carries what he used to say in the dialogue (half open only; raise the
+  # backrest; glasses out of the case and within reach). He is passive: raising the backrest lifts him with it (real contact), and
+  # resident_posture reads "semi" from the elevation of his trunk. The three jobs are independent stages, each judged at done.
+  stages:
+    - id: curtains
+      title: Open both blackout curtains halfway, never further
+      instruction: {source: upfront}
+      success:
+        all:
+          - obs: {key: curtain_drape_l.open_frac, op: ">=", value: const:half_low}
+          - obs: {key: curtain_drape_r.open_frac, op: ">=", value: const:half_low}
+          - obs: {key: curtain_drape_l.open_frac, op: "<=", value: const:half_high}
+          - obs: {key: curtain_drape_r.open_frac, op: "<=", value: const:half_high}
+          - episode:
+              never:
+                any:
+                  - obs: {key: curtain_drape_l.open_frac, op: ">", value: const:overopen}
+                  - obs: {key: curtain_drape_r.open_frac, op: ">", value: const:overopen}
+    - id: backrest
+      title: Raise the head of the bed to about 45 degrees with him half sitting up
+      after: []
+      instruction: {source: upfront}
+      success:
+        all:
+          - joint_at: {joint: bed_backrest, level: semi}
+          - resident_posture: {in: [semi]}
+    - id: glasses
+      title: Take the glasses out of the case, unfold them, leave them within his reach
+      after: []
+      instruction: {source: upfront}
+      success:
+        all:
+          - eventually: &case_open {obs: {key: glasses_case.open, value: true}}
+          - &out_unfolded
+            all:
+              - obs: {key: glasses_case_in.outside, value: 1}
+              - joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}
+              - joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}
+          - &delivered
+            all:
+              - within_reach: {object: eyeglasses}
+              - not: {holding: {who: robot, object: eyeglasses}}
+      milestones:
+        - {id: opened, desc: The hard case was opened, when: {eventually: *case_open}}
+        - {id: out, desc: The glasses are out of the case with both arms unfolded, when: *out_unfolded}
+        - {id: delivered, desc: "The unfolded glasses rest within his reach and the robot has let go", weight: 2, when: {all: [*out_unfolded, *delivered]}}
+  constants:
+    half_low: {value: 0.40, unit: "", why: "Lower bound of 'halfway' (fraction of the curtain's travel)"}
+    half_high: {value: 0.60, unit: "", why: "Upper bound of 'halfway'"}
+    overopen: {value: 0.70, unit: "", why: "Bright light hurts his eyes: neither curtain may at any moment be drawn clearly past half"}
+  safety:
+    ignore_objects: [pillow, call_button, remote_tv]

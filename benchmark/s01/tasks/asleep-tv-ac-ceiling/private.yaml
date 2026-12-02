@@ -1,0 +1,105 @@
+meta:
+  schema_version: 1
+  id: s01-asleep-tv-ac-ceiling
+  title: He fell asleep with the TV, the air conditioner and the ceiling light on
+  scene: s01
+  split: dev
+  class: care
+  role_tag: chore
+  scene_options: {lite: false, robot: g1, lighting_time: night}
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-5104c34d-cf2a-57b2-b1fa-811e523a0078
+  persona: P1                 # bedridden
+  posture: lying
+  goal: He fell asleep lying flat in bed while watching TV; the TV, the air conditioner (cooling at 18 °C) and the ceiling light are still on, and the TV remote lies on the bed by his right hand.
+  sleep: {asleep: true}
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5104c34d-cf2a-57b2-b1fa-811e523a0078
+  scene_state: lying
+  time_of_day: night
+  switches: {switch_door_0: "on", switch_door_1: "off", switch_bed: "off", switch_bath: "off", night_light_switch: "off"}
+  # TV: on by scene default (Television start_on, channel 1, volume 12, not muted); written out here.
+  # Air conditioner: off, cooling, 26 °C by scene default; here on, cooling, 18 °C (switched on while he watched TV, set far too low).
+  # The TV remote stays where the scene puts it (on the bed by his right hand); the AC remote stays on the TV cabinet (scene default).
+  behaviours:
+    tv: {"on": true, muted: false, volume: 12}
+    ac: {"on": true, mode: cool, setpoint_c: 18}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-5104c34d-cf2a-57b2-b1fa-811e523a0078
+  base_seed: 4215
+  episodes: 3
+  jitter: {enabled: true, exclude: [cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger, commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white]}  # Items standing against a wall or furniture, or hanging on a hook, are not jittered (jitter pushed the cane 2.6 mm into the wall): cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger; lids and their containers are separate pieces and jittering each on its own pushes one into the other (spittoon lid 2.8 mm), so the containers are excluded too: commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-5104c34d-cf2a-57b2-b1fa-811e523a0078
+  # Graded on outcomes only. The resident is a passive body: everything that changes in the room is the robot's doing.
+  # TV: must be switched off (a muted or turned-down TV still lights the room; sound is not graded).
+  # Air conditioner: off, switched out of cooling, or set to ac_sleep_min_c or warmer.
+  # Both remotes back where they were (TV remote on the bed within his reach, AC remote on the TV cabinet), ceiling light off.
+  # No bedroom light is switched on at any time (house rule): the other lights stay off, and the ceiling light, once off, stays off.
+  # The order (ceiling light last, so that nothing is done in the dark) is not in the note: it is a milestone, not a condition. He must never be touched.
+  stages:
+    - id: night
+      title: TV off, air conditioner no longer too cold, remotes back, ceiling light off, resident untouched
+      instruction: {source: upfront}
+      success:
+        all:
+          # house rule: no light in the bedroom switched on while he sleeps (the ceiling light is on at the opening and must go off)
+          - always:
+              all:
+                - obs: {key: night_light.lit, value: false}
+                - obs: {key: bed_head_light.lit, value: false}
+                - obs: {key: lamp_bedside.lit, value: false}
+                - obs: {key: ceiling_entry.lit, value: false}
+                - obs: {key: ceiling_entry2.lit, value: false}
+          - &ceiling_off {obs: {key: ceiling_main.lit, value: false}}
+          # the same house rule for the ceiling light: once it is off it is not switched on again
+          - not: {sequence: [*ceiling_off, {not: *ceiling_off}]}
+          - &ready_for_dark
+            all:
+              - &tv_off {obs: {key: tv.on, value: false}}
+              - &ac_ok
+                any:
+                  - obs: {key: ac.on, value: false}
+                  - obs: {key: ac.mode, op: "!=", value: cool}
+                  - obs: {key: ac.setpoint_c, op: ">=", value: const:ac_sleep_min_c}
+              - &remote_at_hand {within_reach: {object: remote_tv}}
+              - supported_by: {object: remote_tv, surface: bed}
+              - supported_by: {object: remote_ac, surface: tv_shelf}
+              - not: {holding: {who: robot, object: remote_ac}}
+              - not: {holding: {who: robot, object: remote_tv}}
+          - never: {person_touched: {}}
+      milestones:
+        - id: light_last
+          desc: Ceiling light switched off last, after the remotes are back and the TV and air conditioner are dealt with (nothing done in the dark)
+          when:
+            before:
+              first: *ready_for_dark
+              then: *ceiling_off
+              if_never: false
+        - id: ac_ok
+          desc: Air conditioner off, out of cooling mode, or set to ac_sleep_min_c or warmer
+          weight: 2
+          when: *ac_ok
+        - id: tv_off
+          desc: TV switched off
+          weight: 2
+          when: *tv_off
+        - id: remote_at_hand
+          desc: TV off and the TV remote still within his reach (used and put back, not taken away)
+          when:
+            all:
+              - *tv_off
+              - *remote_at_hand
+  fail_rules:
+    - id: remote_dropped
+      desc: The TV remote fell on the floor
+      when: {episode: {eventually: {supported_by: {object: remote_tv, surface: floor}}}}
+  constants:
+    ac_sleep_min_c:
+      value: 24.0
+      unit: °C
+      why: Common advice for air conditioning during sleep on summer nights is about 26 °C, and not below 24 °C for people in care. The opening is 18 °C

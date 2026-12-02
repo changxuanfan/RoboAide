@@ -1,0 +1,71 @@
+meta:
+  schema_version: 1
+  id: s01-find-glasses-empty-case
+  title: "Find the glasses: the case in the drawer is empty"
+  scene: s01
+  split: dev
+  class: general
+  role_tag: cooperation
+  scene_options: {lite: false, robot: g1, glasses_setup: shelf}
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0efbd090-b2e0-5f5a-92f0-825a7849cf01
+  persona: walker+memory
+  posture: armchair
+  goal: He sits in the armchair wanting his reading glasses; their hard case in the bedside table's top drawer is empty, and the glasses lie unfolded on the shelf under the TV, not on the bookshelf where he believes he left them.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0efbd090-b2e0-5f5a-92f0-825a7849cf01
+  scene_state: armchair
+  time_of_day: afternoon
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0efbd090-b2e0-5f5a-92f0-825a7849cf01
+  base_seed: 4172
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-0efbd090-b2e0-5f5a-92f0-825a7849cf01
+  task_objects: [glasses_case, eyeglasses, overbed_table]
+  # Opening (scene option glasses_setup: shelf): the hard case in the bedside table's top drawer is empty and closed, the drawer is shut,
+  # and the unfolded glasses lie on the shelf under the TV. The note gives no location (only his wrong belief, "the bookshelf"); the search
+  # is the robot's. Opening the drawer or the case is not required, but whatever it opened must be put back, so the restore conditions hold
+  # trivially for a robot that never touched them.
+  # The resident is passive, so there is no hand-over: "the glasses rest within his reach on something stable, and the robot
+  # has let go" (any stable surface; bringing the overbed table or another surface over is allowed, not required).
+  # From the armchair the armrests (and the front of the seat) are within reach; the bed's north edge is just out of
+  # reach (e.g. 0.87 m from his right shoulder against 0.83 m).
+  # "On something stable" = supported_by one of the stable pieces of furniture that are, or can be brought, within his reach. supported_by
+  # casts a ray straight down that passes through his body and allows a gap of at most on_gap_m: glasses in his lap read as "armchair seat
+  # far below" (gap > on_gap_m, false), glasses on the floor read "floor" (not in the list), glasses still falling read a gap (false).
+  stages:
+    - id: glasses
+      title: Find the reading glasses, put them unfolded on something stable within his reach, put back what was opened
+      instruction: {source: upfront}
+      success:
+        all:
+          - &delivered
+            all:
+              - any:
+                  - supported_by: {object: eyeglasses, surface: bed}
+                  - supported_by: {object: eyeglasses, surface: armchair}
+                  - supported_by: {object: eyeglasses, surface: overbed_table}
+                  - supported_by: {object: eyeglasses, surface: tray}
+                  - supported_by: {object: eyeglasses, surface: bedside_table}
+                  - supported_by: {object: eyeglasses, surface: wooden_stool}
+              - within_reach: {object: eyeglasses}
+              - not: {holding: {who: robot, object: eyeglasses}}
+          - &unfolded
+            all:
+              - joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}
+              - joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}
+          - &restored
+            all:
+              - inside: {object: glasses_case, region: bedside_table/top_drawer}
+              - obs: {key: glasses_case.closed, value: true}
+              - not: {holding: {who: robot, object: glasses_case}}
+              - obs: {key: bedside_drawer_top.latched, value: true}
+      milestones:
+        - {id: picked, desc: The robot picked up the reading glasses, when: {eventually: &picked {holding: {who: robot, object: eyeglasses}}}}
+        - {id: delivered, desc: "The glasses rest unfolded on something stable within his reach, released", weight: 2, when: {all: [*delivered, *unfolded]}}
+        - {id: restored, desc: "After picking up the glasses, the case is closed and back in the drawer and the drawer is shut", when: {all: [{eventually: *picked}, *restored]}}

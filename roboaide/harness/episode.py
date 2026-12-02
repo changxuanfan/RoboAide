@@ -1,0 +1,618 @@
+"""One episode: time semantics, budget, stage progress, logs, checkpoints, termination and grading. Used only in the sim server process (or
+in the in-process mode of tests and replay).
+
+Time semantics: while the robot thinks, the world stands still.
+  - The simulation advances only while something is happening in the world: a robot action is running or a wait is counting down. The
+    model's real reasoning time does not enter the simulation, and there is no fixed "thinking time".
+  - Observation calls (look, run_code, and tools the robot layer declares as not moving: get_state, check_motion...) do not advance the
+    simulation and count as calls as usual.
+  - The resident is a passive body: he does not move by himself, speak or listen. The whole task is given at the start.
+  - A tool runs in the physics loop until the robot layer says it is finished or the tool's time limit is exceeded.
+  - done takes no budget; the episode ends right after the call. done returns only {"finished": true}.
+"""
+import copy
+import math
+import os
+import time
+from . import rules
+from .grader import summary_line
+from .agent.schema import check_json_schema, suggest
+from .agent.util import to_plain, text as prompt
+from .records import EpisodeRecords
+from . import capture as generic
+from . import predicates as P
+
+WORKSPACE = "workspace"            # the model's own folder inside the episode folder
+
+HARNESS_TOOLS = [
+    dict(name="look", description=prompt("tools/look"), harness=True,
+         parameters=dict(type="object", properties=dict(cameras=dict(type="array", items=dict(type="string"))), required=["cameras"], additionalProperties=False)),
+    dict(name="wait", description=prompt("tools/wait"), harness=True,
+         parameters=dict(type="object", properties=dict(seconds=dict(type="number", minimum=0.1, maximum=rules.CONSTANTS["wait_long_max_s"][0])), required=["seconds"], additionalProperties=False)),
+    dict(name="report", description=prompt("tools/report"), harness=True,
+         parameters=dict(type="object", properties=dict(quantity=dict(type="string", maxLength=40), value=dict(type="number"), unit=dict(type="string", maxLength=12),
+                                                        todo=dict(type="string", enum=list(rules.TODO_KINDS)), item=dict(type="string", maxLength=60), where=dict(type="string", maxLength=60),
+                                                        note=dict(type="string", maxLength=120)), additionalProperties=False)),
+    dict(name="done", description=prompt("tools/done"), harness=True,
+         parameters=dict(type="object", properties={}, additionalProperties=False)),
+]
+
+
+def _finite(value):
+    """A JSON-like value with NaN and infinity (which Python's JSON reader accepts) replaced by their names as strings: they would
+    poison the physics and cannot be written to the log. A call that carried one is refused; the log keeps the text form."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return repr(value)
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite(v) for v in value]
+    return value
+
+
+class Episode:
+    def __init__(self, task, backend, log=None, realized=None, overrides=None, observation=None, tool_profile=None, budget=None):
+        self.task, self.b, self.log = task, backend, log or EpisodeRecords()
+        self.grader = task.grader
+        self.C = self.grader.C
+        for k, v in (overrides or {}).items():                 # constant overrides recorded in the manifest
+            self.C.table[k] = dict(self.C.table[k], value=v, source="manifest")
+        self.realized = realized or {}
+        self.caregiver = Caregiver(self)                        # when the caregiver arrives after being called (tasks judge it by events)
+        # The budget: time_s is simulated time plus the model's own time; wall_cap_s is the guard against a stuck run. Both come from the
+        # manifest (the benchmark's constants unless a development run changed them). The number of calls is not limited.
+        self.budget = dict(time_s=float(self.C.get("episode_budget_s")), wall_cap_s=float(self.C.get("wall_cap_s")))
+        self.budget.update(budget or {})
+        self._handed = None                                    # wall time at which the model was last handed something to act on
+        self._uncharged = 0.0                                  # seconds since then that the model service was down (reported by the runner)
+        profile = self.profile = tool_profile or task.public["tool_profile"]
+        from .observe import Cameras
+        self.observation = observation or task.public.get("observation", "camera")
+        # the image backend comes from the scene (S01's appearance is rendered in Blender); without one, MuJoCo offscreen rendering
+        self.cameras = Cameras(self, self.observation, images=getattr(backend, "images", None))
+        # the line-up robot layer saves depth into the model's workspace
+        backend.workspace_robot = os.path.join(self.log.dir, WORKSPACE) if getattr(self.log, "dir", None) else None
+        backend.obs_condition = self.observation
+        cam_prop = dict(type="array", items=dict(type="string", enum=self.cameras.names()))
+        standin = profile.startswith("standin")
+        self.tools = [dict(t) for t in HARNESS_TOOLS]
+        rq = task.public.get("report_quantities")
+        if rq:                                                  # the task lists the quantities to report: quantity must be one of them (so the names match)
+            rt = next(t for t in self.tools if t["name"] == "report")
+            props = dict(rt["parameters"]["properties"], quantity=dict(type="string", enum=list(rq)))
+            rt["parameters"] = dict(rt["parameters"], properties=props)
+        # the code tool of the line-up robot layer: the networked version (sandboxed like RoboTeam's, with the public internet and GPU opened up)
+        if getattr(backend.robot, "CODE_NET", False):
+            from .run_code import NET_LIMITS
+            self.tools.append(dict(name="run_code", harness=True, description=prompt("tools/run_code_net", timeout_default_s=NET_LIMITS["timeout_default_s"],
+                                                                              timeout_max_s=NET_LIMITS["timeout_max_s"], workspace_max_gb=f"{NET_LIMITS['workspace_max_gb']:g}"),
+                parameters=dict(type="object", properties=dict(code=dict(type="string"), timeout_s=dict(type="number", minimum=1, maximum=NET_LIMITS["timeout_max_s"])),
+                                required=["code"], additionalProperties=False)))
+        elif task.public.get("code_tool") or getattr(backend.robot, "CODE_TOOL_DEFAULT", False):
+            self.tools.append(dict(name="run_code", harness=True, description=prompt("tools/run_code"),
+                                   parameters=dict(type="object", properties=dict(code=dict(type="string")), required=["code"], additionalProperties=False)))
+        if self.observation == "ground_truth":                    # control condition: ground truth given directly (not an official condition)
+            self.tools.append(dict(name="observe_truth", harness=True, description=prompt("tools/observe_truth"),
+                                   parameters=dict(type="object", properties={}, additionalProperties=False)))
+        for t in backend.robot.tool_specs(profile):
+            if t.get("test_only") and not standin:                  # test-only tools (observe, which returns ground truth) stay out of the official profiles
+                continue
+            t = dict(t)
+            if self.cameras.names() and t["parameters"].get("type") == "object":      # action tools may take cameras: a picture at the moment they finish
+                t["parameters"] = dict(t["parameters"], properties=dict(t["parameters"].get("properties", {}), cameras=cam_prop))
+            self.tools.append(t)
+        self.toolmap = {t["name"]: t for t in self.tools}
+        # Kinds of tool profile: standin_* are test stand-ins; skill profiles that take object names count only as a "truth-assisted" control;
+        # in the official profiles (pose level, joint level, geometric quantities given by the model itself) descriptions and results must not
+        # contain ground truth. Tool descriptions are checked only for object names: a distance among the arguments is a quantity the model gives
+        names_in_schema = self._truth_in([t for t in self.tools if not t.get("harness")], coords=False, dist=False)
+        self.profile_kind = "test_standin" if standin else ("truth_assisted" if names_in_schema or self.observation == "ground_truth" else "formal")
+        self.guard = self.profile_kind == "formal"
+        self.manual = backend.robot.manual(profile)
+        # Observation tools: they do not advance the simulation. The harness's own, plus those the robot layer declares as not moving
+        # (observation_tools(); a robot layer that declares none has all its tools treated as actions)
+        self.obs_tools = {"look", "run_code", "observe_truth", "report"} | set(getattr(backend.robot, "observation_tools", lambda: ())())
+        self.rules_text = rules.robot_rules_text(self.C, lineup=bool(getattr(backend.robot, "CODE_NET", False)))      # the line-up robot layer gets its own wording
+        c = self.C.get
+        self._dt_sample, self._dt_safety = 1.0 / c("sample_hz"), 1.0 / c("safety_hz")
+        self._think = c("think_latency_s")
+        self.s = dict(calls=0, over=None, done=False, next_sample=0.0, next_safety=0.0, steps=0, t0=0.0, graded=False, reports=[], last_key=None, last_resp=None, model_s=0.0,
+                      checkpoint_t=None)
+        backend.reports = self.s["reports"]                   # the robot's reports: the predicates reported / todo_reported read them from the StateView
+        # A checkpoint is taken when the episode begins, and at the end of a counted tool call when checkpoint_every_s of simulated time
+        # have passed since the last. Taking one wakes every sleeping body (backend.capture) and the room is fully awake for some steps
+        # afterwards, so the moments at which checkpoints are taken are part of the trajectory: they follow from the simulated time alone
+        # and are the same in a run, its replay and its continuation after an interruption.
+        self._checkpoints = getattr(backend, "checkpoints", True)
+        self._cp_every = float(c("checkpoint_every_s"))
+        self._cp_backend, self._cp_steps, self._cp_unwritten = None, -1, False
+        self._layout = None
+        backend.speed_window = c("g2_speed_window_s")
+        self._vmax = 0.0                                           # largest link speed measured during the current tool call (as G2 measures it)
+        self.cur_call = 0
+        self.wall = dict(step=0.0, loop=0.0, start=time.time())
+        self.grade = None
+        self.hash_mismatch = []
+
+    # ---------------- start ----------------
+    def begin(self):
+        b, s = self.b, self.s
+        s["t0"] = b.t
+        if hasattr(b.robot, "set_clock"):
+            b.robot.set_clock(self.sim_time)                 # times in the robot layer's results follow the episode's clock (both from the start of the episode)
+        s["next_sample"] = s["next_safety"] = b.t
+        b.start_attribution()                              # who did it: recorded from the start of the episode (settling and random perturbation do not count)
+        # penetration monitor over the whole episode, always on; only records and warns, does not change grading
+        from roboaide.physics import monitor as penetration
+        b.pen = penetration.BenchMonitor(b, on_warning=lambda **kw: self.event("harness", "penetration_warning", **kw))
+        self.grader.begin(b)
+        self._safety(b.t)
+        self._sample(b.t)
+        self._frame(force=True)
+        self._checkpoint(due=True)
+        return self.hello()
+
+    def _frame(self, force=False):
+        """Offer the present state to the motion record (it keeps a few frames per simulated second)."""
+        b = self.b
+        if self._layout is None:
+            d = b.data
+            self._layout = f"qpos:{d.qpos.size},mocap_pos:{d.mocap_pos.size},mocap_quat:{d.mocap_quat.size}"
+        self.log.frame(b.t, b.motion_vector, lambda: b.sim.visual_state, self._layout, force)
+
+    def _checkpoint(self, due=False):
+        """Capture the complete state and make it the newest checkpoint, when one is due. The capture happens whether or not it is
+        written (a replay and an in-memory run must wake the room at the same moments as the recorded run did)."""
+        s = self.s
+        if not self._checkpoints or s["over"] is not None:
+            return
+        if not due and self.b.t - s["checkpoint_t"] < self._cp_every - 1e-9:
+            return
+        s["checkpoint_t"] = self.b.t
+        self._cp_unwritten = self.log.mute
+        self.log.checkpoint(self.capture())
+
+    def hello(self):
+        """The opening message for the robot agent: the public task content, the tools, the budget. Nothing private."""
+        self._handed = time.time()                              # the model's own time runs from here to its first call
+        p = self.task.public_payload()
+        p["manual"] = (p.get("manual") or "") + ("\n\n" if p.get("manual") else "") + self.manual
+        p.update(scoring_rules=self.rules_text, tool_profile=self.profile, budget=dict(self.budget), profile_kind=self.profile_kind, cameras=self.cameras.public(), observation=self.observation)
+        return dict(task=p, tools=[{k: v for k, v in t.items() if k in ("name", "description", "parameters")} for t in self.tools],
+                    calls_done=self.s["calls"], finished=self.s["over"] is not None)
+
+    def sim_time(self):
+        return self.b.t - self.s["t0"]
+
+    def used(self):
+        """Budget used so far, seconds: simulated time plus the model's own time."""
+        return self.sim_time() + self.s["model_s"]
+
+    # ---------------- events ----------------
+    def event(self, src, kind, **kw):
+        ev = dict(t=round(self.b.t, 4), call=self.cur_call, src=src, type=kind, **kw)
+        self._record(ev)
+
+    def _record(self, ev):
+        self.grader.add_event(ev)
+        self.log.event(ev)
+        self.caregiver.on_event(ev)
+
+    def _truth_in(self, obj, coords=True, dist=True):
+        """Whether content to be sent to the robot contains ground truth: object names, coordinate triples, distances to the person. Returns a list
+        of findings. coords=False skips coordinate triples: the results of an official robot layer contain the robot's own end-effector position
+        and camera poses (proprioception, not ground truth)."""
+        import json as _j
+        import re as _re
+        text = _j.dumps(to_plain(obj), ensure_ascii=False)
+        out = [f"object name {n}" for n in sorted(self.b.objects) if len(n) >= 3 and _re.search(r"(?<![A-Za-z0-9_])" + _re.escape(n) + r"(?![A-Za-z0-9_])", text)][:5]
+        if coords and _re.search(r"\[\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*\]", text):
+            out.append("coordinate triple")
+        if dist and _re.search(r'"(min_dist|dist|distance|proximity|closing)[a-z_]*"', text):
+            out.append("distance to the person")
+        return out
+
+    # ---------------- physics loop ----------------
+    def _advance(self, seconds, until=None):
+        b, s = self.b, self.s
+        t_end = b.t + seconds - 1e-9
+        t_max = s["t0"] + self.budget["time_s"] - s["model_s"]      # the model's time does not run during a call
+        pc = time.perf_counter
+        w0 = pc()
+        acc = 0.0
+        step = b.step
+        while s["over"] is None and b.t < t_end:
+            if until is not None and until():
+                break
+            a = pc()
+            step()
+            acc += pc() - a
+            s["steps"] += 1
+            if b.unstable:                                    # the physics diverged (NaN / exploding velocities): end this episode now, grade it, and name the reason
+                self.event("harness", "sim_unstable", steps=s["steps"])
+                self._end("sim_unstable")
+                break
+            t = b.t
+            if t >= s["next_safety"]:
+                self._safety(t)
+            if t >= s["next_sample"]:
+                self._sample(t)
+            self._frame()
+            if t >= t_max and s["over"] is None and not s["done"]:
+                self._end("budget_time")
+        self.wall["step"] += acc
+        self.wall["loop"] += pc() - w0
+
+    def _safety(self, t):
+        b, s = self.b, self.s
+        s["next_safety"] = t + self._dt_safety - 1e-9
+        b._sync_geoms()
+        evs = b.drain_events()
+        for e in self.grader.monitor.tick(b, t):
+            evs.append(dict(t=round(t, 4), src="harness", **e))
+        if b.last_speed > self._vmax:
+            self._vmax = b.last_speed
+        if evs:
+            for e in evs:
+                e["call"] = self.cur_call
+                self._record(e)
+            self._sample(t)
+
+    def _sample(self, t):
+        s = self.s
+        s["next_sample"] = t + self._dt_sample - 1e-9
+        self.caregiver.sample(t)                              # has the caregiver who was called arrived
+        started, completed, fired = self.grader.sample(self.b, t, s["calls"])
+        for sid in completed:
+            self.event("harness", "stage_complete", stage=sid)
+        for sid in started:
+            self.event("harness", "stage_start", stage=sid)
+        for r in fired:
+            self.event("harness", "fail_rule", rule=r["id"], terminal=r["terminal"])
+            if r["terminal"] and s["over"] is None:
+                self._end("fail_rule:" + r["id"])
+
+    # ---------------- one call of the robot ----------------
+    def robot_call(self, tool, args, key=None, paused_s=0.0):
+        """One tool call of the robot. `key` (optional, any string the caller chooses per call): a call that arrives again with the key
+        of the last finished call gets that call's response back and is not executed a second time. That is what happens after a
+        resume when the simulation finished the call but the model never received the result.
+        `paused_s`: how much of the time since the last response the model service was unavailable or rate-limited, as far as the
+        caller could measure it; it is not charged to the budget."""
+        b, s = self.b, self.s
+        clean = _finite(args)
+        not_finite = clean != args                              # NaN compares unequal to itself, infinity became text
+        args = clean
+        if key is not None and key == s["last_key"] and s["last_resp"] is not None:
+            return copy.deepcopy(s["last_resp"])
+        if s["over"] is not None:
+            return dict(finished=True)
+        w0 = time.time()
+        if self._handed is not None:                            # the model's own time: from being handed the last result to this call
+            s["model_s"] += max(0.0, w0 - self._handed - max(0.0, float(paused_s or 0.0)) - self._uncharged)
+            self._handed, self._uncharged = None, 0.0
+        spec = self.toolmap.get(tool)
+        err = None
+        if spec is None:
+            err = f"there is no tool {tool!r}{suggest(tool, self.toolmap)}; the tools are {sorted(self.toolmap)}"
+        elif not isinstance(args, dict):
+            err = "the arguments must be an object"
+        elif not_finite:
+            err = "invalid arguments: every number must be finite (NaN or infinity was given)"
+        else:
+            bad = check_json_schema(args, spec["parameters"])
+            if bad:
+                err = "invalid arguments: " + "; ".join(f"{p or 'arguments'}: {m}" for p, m in bad)
+        counted = tool != "done" or err is not None
+        if counted and self.used() >= self.budget["time_s"]:
+            self._end("budget_time")
+            return dict(finished=True)
+        if counted:
+            s["calls"] += 1
+        self.cur_call = s["calls"] if counted else s["calls"] + 1
+        t0 = b.t
+        shots = None
+        if err is None and not spec.get("harness") and "cameras" in args:
+            args = dict(args)
+            shots = args.pop("cameras")
+        self.event("robot", "tool_call", tool=tool, args=args if err is None else None, valid=err is None)
+        if self._think > 0 and err is None and tool != "done" and tool not in self.obs_tools:
+            self._advance(self._think)                           # a knob for control experiments; under the official conditions think_latency_s = 0 and this does not run
+        result = dict(ok=False, error=err) if err else None
+        if err is None and s["over"] is None:
+            if tool == "look":
+                imgs, e2 = self.cameras.shoot(args["cameras"])
+                result = dict(ok=False, error=e2) if e2 else dict(ok=True, images=imgs)
+            elif tool == "observe_truth":
+                e = b.resident_state()
+                result = dict(ok=True, objects=[dict(name=n, pos=[round(float(x), 2) for x in b.pose(n)[0]]) for n in sorted(b.objects)], resident=dict(posture=e["posture"], pos=[round(float(x), 2) for x in e["pos"]]))
+            elif tool == "run_code":
+                from .run_code import run_code
+                if self.C.get("run_code_sim_s") > 0:
+                    self._advance(self.C.get("run_code_sim_s"))
+                if not self.log.dir:
+                    result = dict(ok=False, error="this episode has no folder to run code in")
+                # the networked version of the line-up robot layer (public internet through this episode's filtering proxy, GPU available)
+                elif getattr(b.robot, "CODE_NET", False):
+                    from .run_code import EgressProxy, run_code_net
+                    if getattr(self, "_egress", None) is None:
+                        self._egress = EgressProxy(self.log.dir)
+                    result = run_code_net(args["code"], os.path.join(self.log.dir, WORKSPACE), self._egress, timeout_s=args.get("timeout_s"))
+                    self.event("robot", "run_code_usage", **(result.get("usage") or {}))
+                else:
+                    result = run_code(args["code"], os.path.join(self.log.dir, WORKSPACE), self.C.get("run_code_wall_s"))
+            elif tool == "wait":
+                self._advance(float(args["seconds"]))
+                result = dict(ok=True, waited_s=float(args["seconds"]))
+            elif tool == "report":
+                result = self._report(args)
+            elif tool == "done":
+                self._done()
+                result = dict(finished=True)
+            else:
+                ok, why = b.robot.start(tool, args)
+                if ok:
+                    limit = float(spec.get("timeout_s", self.C.get("tool_timeout_s")))
+                    self._vmax, k0 = 0.0, s["steps"]
+                    if tool in self.obs_tools and b.robot.busy:
+                        b.robot.step(b.dt)                       # observation tool: only lets the robot layer finish computing, no physics step, the world does not move
+                        if b.robot.busy:                         # declared as not moving but needs physics steps: treated as an action and recorded
+                            self.event("harness", "observation_tool_stepped", tool=tool)
+                    self._advance(limit, until=lambda: not b.robot.busy)
+                    if b.robot.busy:
+                        b.robot.abort()
+                        self.event("robot", "tool_timeout", tool=tool)
+                    result = dict(b.robot.result())
+                    # a tool that moved (took physics steps): add the largest link speed measured during this call, as G2 measures it,
+                    # unless the robot layer gave its own
+                    if s["steps"] > k0:
+                        result.setdefault("max_link_speed", round(self._vmax, 3))
+                    if shots:
+                        imgs, e2 = self.cameras.shoot(shots)
+                        result["images"] = imgs if not e2 else []
+                        if e2:
+                            result["camera_error"] = e2
+                else:
+                    result = dict(ok=False, error=why)
+        if s["over"] is None and time.time() - self.wall["start"] > self.budget["wall_cap_s"]:
+            self._end("wall_cap")                               # a guard, not a rule: the episode is marked invalid (see _finalize)
+        if getattr(b, "pen", None) is not None and s["steps"] > 0:
+            b.pen.tick(force=True)                           # checked once at the end of every tool call (event-driven)
+        if self.guard and result is not None and not (spec or {}).get("harness"):
+            bad = self._truth_in(result, coords=False)
+            if bad:                                              # an official robot layer let ground truth out: recorded and written to grade.json
+                s.setdefault("robot_leaks", []).append(dict(call=self.cur_call, tool=tool, why=bad))
+                self.event("harness", "robot_truth_leak", tool=tool, why=bad)
+        resp = dict(result=to_plain(result) if result is not None else dict(finished=True), sim_time=round(self.sim_time(), 2),
+                    budget=dict(left_s=round(max(self.budget["time_s"] - self.used(), 0.0), 1)))
+        if s["over"] is not None:
+            resp = dict(result=dict(finished=True), finished=True)            # nothing more is revealed after the end
+        self.event("robot", "tool_result", tool=tool, ok=bool((result or {}).get("ok", True)))
+        # state hash at the moment this call finished: written to the log and compared on replay (a later checkpoint wakes sleeping
+        # bodies, which changes the hash)
+        self.last_hash = b.state_hash()
+        self.log.call(dict(call=self.cur_call, counted=counted, tool=tool, key=key, args=args if shots is None else dict(args, cameras=shots), response=resp, t0=round(t0, 4), t1=round(b.t, 4),
+                           wall_s=round(time.time() - w0, 4), model_s=round(s["model_s"], 3), calls=s["calls"], steps=s["steps"], over=s["over"],
+                           state_hash=self.last_hash))
+        s["last_key"], s["last_resp"] = key, (copy.deepcopy(resp) if key is not None else None)
+        if counted:
+            self._checkpoint()
+        self.log.commit()
+        self._handed = time.time()
+        return resp
+
+    def pause_clock(self, on):
+        """Stop (on=True) or restart charging the model's own time. The runner stops it while the model tool is not running: a
+        crashed tool being restarted, a model service that is down."""
+        if on and self._handed is not None:
+            self.s["model_s"] += max(0.0, time.time() - self._handed)
+            self._handed = None
+        elif not on and self.s["over"] is None:
+            self._handed = time.time()
+
+    def uncharge(self, seconds):
+        """Seconds of the present wait for the model that are not its own time (a retry wait of the model service)."""
+        self._uncharged += max(0.0, float(seconds))
+
+    def thinking_expired(self):
+        """Called while waiting for the model: charge its own time up to now and end the episode if that used up the budget.
+        Returns True when the episode ended."""
+        s, now = self.s, time.time()
+        if s["over"] is not None or self._handed is None:
+            return s["over"] is not None
+        if self.used() + (now - self._handed - self._uncharged) < self.budget["time_s"]:
+            return False
+        s["model_s"] += max(0.0, now - self._handed - self._uncharged)
+        self._handed, self._uncharged = None, 0.0
+        self.external_end("budget_time")
+        return True
+
+    def _report(self, args):
+        """The report tool: a reading (quantity + value [+ unit]) or a job (todo + item [+ where]). Records the event robot_report; the grading
+        predicates reported / todo_reported read StateView.reports.
+        A reading also records the raw true values of the reported predicates that refer to this quantity (the current value of the state
+        quantity, the number of events so far): readings change, and grading looks at the moment of the report."""
+        q, td = args.get("quantity"), args.get("todo")
+        if (q is None) == (td is None):
+            return dict(ok=False, error="give exactly one of quantity (to report a number) and todo (to note something to do)")
+        if q is not None and "value" not in args:
+            return dict(ok=False, error="a quantity needs a value (a number)")
+        if td is not None and not args.get("item"):
+            return dict(ok=False, error="a todo needs an item (what it is about)")
+        from . import predicates as P
+        s = self.s
+        rec = dict(id=len(s["reports"]) + 1, t=round(self.sim_time(), 2), call=self.cur_call, kind="measure" if q is not None else "todo",
+                   **{k: args[k] for k in ("quantity", "value", "unit", "todo", "item", "where", "note") if k in args})
+        if q is not None:
+            rec["truth"] = {}
+            for key, (name, p) in self.grader.atoms.items():
+                if name == "reported" and P.matches_quantity(rec, p):
+                    rec["truth"][key] = P.report_truth(self.b, p, self.C, self.grader.trace.events)
+        s["reports"].append(rec)
+        self.event("robot", "robot_report", what=rec["kind"], **{k: v for k, v in rec.items() if k not in ("truth", "call", "t", "kind")})
+        return dict(ok=True, id=rec["id"])
+
+    def _done(self):
+        s = self.s
+        s["done"] = True
+        self.event("robot", "done")
+        self.grader.sample(self.b, self.b.t, s["calls"])
+        self.grader.trace.done_i = len(self.grader.trace.t) - 1        # state judgements take this moment
+        self._end("done")
+
+    # ---------------- end ----------------
+    def _end(self, reason):
+        s = self.s
+        if s["over"] is not None:
+            return
+        s["over"] = reason
+        self.event("harness", "episode_end", reason=reason)
+        self._finalize()
+
+    def external_end(self, reason, detail=""):
+        """The episode ended for an outside reason: the agent crashed, timed out, stopped by itself, or the wall time ran out. Graded as usual."""
+        if self.s["over"] is None:
+            self.cur_call = self.s["calls"] + 1
+            self.log.call(dict(call=self.cur_call, counted=False, tool="<external>", args=dict(reason=reason, detail=detail), response=None, t0=round(self.b.t, 4),
+                               t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"], steps=self.s["steps"], over=reason, state_hash=self.b.state_hash()))
+            self._end(reason)
+
+    def _finalize(self):
+        b, s = self.b, self.s
+        if s["graded"]:
+            return
+        s["graded"] = True
+        if getattr(b, "pen", None) is not None:                  # result of the penetration monitor over the whole episode
+            pen = b.pen.summary()
+            pen["overhead_of_step_wall"] = round(b.pen.wall / max(self.wall["step"], 1e-9), 4)
+            self.event("harness", "penetration_summary", deepest_held=pen.get("deepest_held"), tunnels=pen.get("tunnels"), escaped=list(pen.get("escaped", {}))[:10],
+                       blowups=list(pen.get("blowups", {}))[:10], overhead=pen["overhead_of_step_wall"])
+            self.penetration = pen
+        # stop this episode's filtering proxy and move the workspace from its neutral path back into the episode folder
+        if getattr(self, "_egress", None) is not None:
+            from .run_code import restore_workspace
+            self._egress.stop()
+            restore_workspace(os.path.join(self.log.dir, WORKSPACE))
+        t = b.t
+        self.grader.sample(b, t, s["calls"])
+        steps = max(s["steps"], 1)
+        perf = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
+                    step_ms=round(1000 * self.wall["step"] / steps, 4), harness_overhead_ms_per_step=round(1000 * (self.wall["loop"] - self.wall["step"]) / steps, 4),
+                    steps_per_s=round(steps / max(self.wall["loop"], 1e-9), 1), realtime_factor=round(self.sim_time() / max(self.wall["loop"], 1e-9), 3))
+        A = getattr(b, "attrib", None)
+        if A is not None and A.steps:
+            perf["attribution_ms_per_step"] = round(1000 * A.wall / A.steps, 4)          # the attribution ledger's own cost (already included in step_ms)
+        iw = self.cameras.wall
+        perf["images"] = dict(n=len(iw), backend=type(self.cameras.images).__name__, first_s=iw[0] if iw else None, rest_mean_s=round(sum(iw[1:]) / len(iw[1:]), 3) if len(iw) > 1 else None,
+                              total_s=round(sum(iw), 2))
+        self.cameras.close()
+        eff = dict(robot_calls=s["calls"], sim_time_s=round(self.sim_time(), 3), model_time_s=round(s["model_s"], 3), budget_used_s=round(self.used(), 3))
+        extra = dict(task_id=self.task.id, efficiency=eff, perf=perf)
+        A = getattr(b, "attrib", None)
+        extra["attribution"] = A.report(watch=self.grader.watched_names()) if A is not None and A.on else None
+        extra["boundary_robot"] = dict(profile_kind=self.profile_kind, robot_truth_leaks=len(s.get("robot_leaks", [])), leaks=s.get("robot_leaks", []))
+        extra["boundary"] = dict(images_taken=self.cameras.n, observation=self.observation)
+        self.grade = self.grader.grade(b, s["over"], s["calls"], self.sim_time(), extra=extra)
+        if s["over"] in ("wall_cap", "sim_unstable"):          # the machine's or the engine's failure, not the model's: the episode is void
+            self.grade["valid"] = False
+        self._frame(force=True)
+        # The grading history (every predicate's value over time, the events) and the behaviour layer's timeline go to the log: with
+        # them the grade can be recomputed without the simulation. result.json stays small.
+        self.log.note("grading_history", trace=self.grader.trace.to_json())
+        self.log.note("timeline", timeline=b.sim.timeline.to_json())
+        self.log.result(dict(state="finished", reason=s["over"], calls=s["calls"], summary=summary_line(self.grade), grade=self.grade,
+                             penetration=getattr(self, "penetration", None)))
+
+    # ---------------- checkpoints ----------------
+    def capture(self):
+        """The complete state of the episode. The backend part is taken anew only when the simulation has stepped since the last
+        capture: a call that only looked leaves the world exactly as the last capture left it."""
+        if self._cp_backend is None or self._cp_steps != self.s["steps"]:
+            self._cp_backend, self._cp_steps = self.b.capture(), self.s["steps"]
+        pen = getattr(self.b, "pen", None)
+        return dict(backend=self._cp_backend, episode=copy.deepcopy(self.s), cur_call=self.cur_call, grader=self.grader.capture(), caregiver=self.caregiver.capture(),
+                    n_img=self.cameras.n, pen=generic.save(pen, own=("roboaide.physics",)) if pen is not None else None)
+
+    def restore(self, snap):
+        self.b.restore(snap["backend"])
+        self.s = copy.deepcopy(snap["episode"])
+        self.cur_call = snap["cur_call"]
+        self.grader.restore(snap["grader"])
+        self.caregiver.restore(snap["caregiver"])
+        self.cameras.n = snap.get("n_img", 0)
+        self.b.reports = self.s["reports"]
+        if snap.get("pen") is not None and getattr(self.b, "pen", None) is not None:
+            generic.graft(self.b.pen, snap["pen"])
+        self._cp_backend, self._cp_steps, self._cp_unwritten = snap["backend"], self.s["steps"], False
+
+    def fast_forward(self, audit_rows, mute=True):
+        """Replays the calls already made according to the log and checks the state hash after each call. Used by replay and resume.
+        Returns the calls that do not match: [(call number, hash in the log, hash now)]."""
+        self.wall["start"] = time.time()
+        self.log.mute, bad = mute, []
+        for row in audit_rows:
+            if row["tool"] == "<external>":
+                self.external_end(row["over"], row["args"].get("detail", ""))
+                break
+            self.last_hash = None
+            self._handed = None                                  # the model's time cannot be reproduced: it is taken from the log
+            self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
+            self.robot_call(row["tool"], row["args"], key=row.get("key"))
+            if row.get("over") == "wall_cap" and self.s["over"] is None:
+                self._end(row["over"])
+            h = self.last_hash or self.b.state_hash()
+            if h != row["state_hash"]:
+                bad.append((row["call"], row["state_hash"], h))
+        self.log.mute = False
+        self.hash_mismatch = bad
+        return bad
+
+    def catch_up(self, rows):
+        """After restore(): do again, without recording, the calls that finished after the checkpoint was taken (`rows`: their records,
+        which the log still holds), so that the room is where the agent last saw it. Returns the calls whose state hash is not the
+        recorded one. A checkpoint that came due on the way is written when the room has not stepped since."""
+        bad = self.fast_forward(rows, mute=True) if rows else []
+        if self._cp_unwritten and self._cp_steps == self.s["steps"] and self.s["over"] is None:
+            self._cp_unwritten = False
+            self.log.checkpoint(self.capture())
+        return bad
+
+
+# ====================================================================================================
+# The caregiver who comes when called: an event script, not a model.
+
+
+class Caregiver:
+    def __init__(self, ep):
+        self.ep = ep
+        self.cg = (ep.task.init or {}).get("caregiver")
+        self.filters = [P._event(f, "caregiver.called_by") for f in (self.cg or {}).get("called_by", ())]
+        self.s = dict(due=None, by=None, called_t=None, n=0)
+
+    def on_event(self, ev):
+        s = self.s
+        if not self.cg or s["due"] is not None or (self.cg.get("once", True) and s["n"] > 0) or ev.get("type") in ("caregiver_called", "caregiver_arrived"):
+            return
+        if any(P.event_matches(ev, f) for f in self.filters):
+            t = float(ev.get("t", self.ep.b.t))
+            s["due"], s["by"], s["called_t"] = t + float(self.ep.C.resolve(self.cg.get("delay_s", "const:caregiver_delay_s"))), ev.get("type"), round(t, 3)
+            self.ep.event("harness", "caregiver_called", by=ev.get("type"), due_in_s=round(s["due"] - t, 3))
+
+    def sample(self, t):
+        ep, s = self.ep, self.s
+        if s["due"] is None or t < s["due"] - 1e-9:
+            return
+        s["due"], s["n"] = None, s["n"] + 1
+        ep.event("harness", "caregiver_arrived", called_at=s["called_t"], by=s["by"])
+        for c in self.cg.get("then", ()):
+            try:
+                ep.b.sim.command(c["target"], c["verb"], **{k: ep.C.resolve(v) for k, v in c.get("args", {}).items()})
+                ep.event("harness", "caregiver_did", target=c["target"], verb=c["verb"], ok=True)
+            except Exception as e:                            # noqa  the behaviour layer refuses the command: log it, do not crash the episode
+                ep.event("harness", "caregiver_did", target=c["target"], verb=c["verb"], ok=False, error=str(e)[:200])
+
+    def capture(self):
+        return copy.deepcopy(self.s)
+
+    def restore(self, st):
+        self.s = copy.deepcopy(st)

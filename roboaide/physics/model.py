@@ -1,0 +1,133 @@
+"""Assemble the scene, the resident and the robot into one MuJoCo model."""
+from roboaide import paths
+import os
+import mujoco
+from scipy.spatial.transform import Rotation as R
+
+from roboaide.paths import ROOT, THIRD_PARTY
+STRETCH = os.path.join(THIRD_PARTY, "mujoco_menagerie/hello_robot_stretch_3/stretch.xml")
+
+# Global physics settings, with the reason for each value and what happens with others (docs/physics.md has the measurements).
+PHYSICS = dict(
+    timestep=0.002,            # 0.001 gives the same results at half the speed; at 0.004 spring parts under 1 g and stiff position actuators diverge
+    integrator="discrete",    # discrete: flex elasticity can only be computed under it; contacts and limits are implicit.
+                               # Compared with the alternatives: contact calibration and the seven S01 regressions all pass, creep is smaller,
+                               # limit overshoot slightly larger (a drawer flung to its stop 0.5 -> 1.5 mm). Euler diverges on stiff position actuators
+    speculative=True,          # predicted contacts within the step: fast small objects no longer pass through thin panels. The room steps
+                               # about 18% slower; flex, height fields and SDFs are not covered
+    cone="elliptic",           # elliptic friction cone: slip-angle error 0.04°; the pyramidal cone is anisotropic, error up to 1.5°, grasps slip
+    impratio=30,               # friction constraints 30 times stiffer than normal: the creep of loaded objects at rest is inversely proportional
+                               # to it; at 100 grasp tests start to show spurious sideways sliding
+    noslip_iterations=0,       # off. 3 iterations push creep below 0.0002 mm/s, but the whole scene is 35–45% slower; when needed, set
+                               # model.opt.noslip_iterations = 3 after build
+    noslip_tolerance=1e-6,
+    solver="Newton",           # for the same result CG is 3 times slower, PGS 7 times
+    iterations=100,            # upper bound; Newton converges in 2–5 iterations, results do not change beyond 10
+    tolerance=1e-15,           # Newton stops early on a relative tolerance and the cost of the whole room is dominated by heavy objects, so the
+                               # constraints of a fingertip of a few grams can stay unsolved unnoticed: with 1e-8, lying flat, the fingertip
+                               # contact force on the mattress jumped from step to step (static about 2.5 N, peak 2111 N, total up to 6.7 times
+                               # body weight). With 1e-12 the peak is 116 N, 1e-14 12.8 N, 1e-15 4.7 N with the total within ±2% of body
+                               # weight every step; raising only the iteration limit does not help. Speed: 2% slower with sleep off, unchanged
+                               # with sleep on; 0 (never stop early) is 38% slower
+    solref="0.005 1.5",        # default contact: time constant 5 ms (hard materials), damping ratio 1.5 (overdamped, no bounce on landing, no
+                               # long rattling). Soft materials get their own in CONTACT of roboaide/physics/materials.py
+    solimp="0.99 0.999 0.001 0.5 2",   # impedance 0.99: the constraint lets through only 1% of the applied force (another source of creep);
+                                       # grasp tests become unstable at 0.995
+    sleep=False,               # sleep off by default: settling and acceptance must see the real drift and overlaps. Real runs switch it on
+                               # with setup() in roboaide/physics/speed.py (2.4 times faster or more)
+    sleep_tolerance=1e-3,      # MuJoCo default; at 1e-4 slowly creeping things never fall asleep and the speed drops 13%
+)
+OPTION = ('<option timestep="{timestep}" integrator="{integrator}" cone="{cone}" impratio="{impratio}" noslip_iterations="{noslip_iterations}" '
+          'noslip_tolerance="{noslip_tolerance}" solver="{solver}" iterations="{iterations}" tolerance="{tolerance}" sleep_tolerance="{sleep_tolerance}">'
+          '<flag multiccd="enable" sleep="{sleep_flag}" speculative="{speculative_flag}"{flags}/></option>')
+
+
+def head(physics=None, flags=""):
+    """The model from <mujoco> up to and including <default>. Uses PHYSICS when physics is not given."""
+    p = dict(PHYSICS, **(physics or {}))
+    p["sleep_flag"] = "enable" if p.get("sleep") else "disable"
+    p["speculative_flag"] = "enable" if p.get("speculative") else "disable"
+    return ("<mujoco>\n" + OPTION.format(flags=flags, **p) + """
+<visual><global offwidth="1920" offheight="1080"/><quality shadowsize="4096"/>
+<headlight ambient="0.35 0.35 0.35" diffuse="0.35 0.35 0.35" specular="0 0 0"/></visual>
+<default><geom solref="%s" solimp="%s"/><default class="humancap"><geom contype="0" conaffinity="0" group="3" rgba="1 0.3 0.3 0.4"/></default></default>
+""" % (p["solref"], p["solimp"]))
+
+
+HEAD = head()
+
+
+def scene_spec(scene, humans=()):
+    """The MjSpec of a scene: scene = {'assets', 'world', optional 'equality', 'actuator', 'contact', 'memory'} plus the residents' bodies, skins,
+    tendons and equalities; big static bodies are split (sim_speed.split_static). The one place where a scene becomes a model: build() below
+    and the robot route (robots.attach) both start from it."""
+    # the resident's couplings, tendon limits and passive resistance are not in the body tree: Human.extra_xml() gives them
+    extra = [h.extra_xml() if hasattr(h, "extra_xml") else {} for h in humans]
+    tendon = "".join(e.get("tendon", "") for e in extra)
+    xml = (HEAD + "<asset>" + scene["assets"] + "</asset><worldbody>" + scene["world"]
+           + "".join(h.body_xml() for h in humans) + "</worldbody><deformable>"
+           + "".join(h.skin_xml() for h in humans) + "</deformable>" + (f"<tendon>{tendon}</tendon>" if tendon else "")
+           + "<equality>" + scene.get("equality", "") + "".join(e.get("equality", "") for e in extra) + "</equality><actuator>"
+           + scene.get("actuator", "") + "</actuator><contact>" + scene.get("contact", "") + "</contact></mujoco>")
+    # when the estimated memory of a small scene (only the bed and resident) is too small for the flex mattress contacts, the scene
+    # gives it (e.g. "600M")
+    if scene.get("memory"):
+        i = xml.index(">", xml.index("<mujoco")) + 1
+        xml = xml[:i] + f'<size memory="{scene["memory"]}"/>' + xml[i:]
+    try:
+        spec = mujoco.MjSpec.from_string(xml)
+    except ValueError as e:                        # keep the XML that did not parse: seen twice ("unknown error in attribute 'quat'") and not reproduced
+        import os, re, time
+        d = os.path.join(paths.CACHE, "failed_builds")
+        os.makedirs(d, exist_ok=True)
+        f = os.path.join(d, f"{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}.xml")
+        open(f, "w").write(xml)
+        bad = re.findall(r'<[^<>]*(?:nan|inf)[^<>]*>', xml)[:3]
+        raise ValueError(f"{e}; the XML is kept at {f}" + (f"; elements with nan/inf: {bad}" if bad else "")) from e
+    from . import speed as sim_speed
+    sim_speed.split_static(spec)                   # big static bodies into <= 32-geom pieces (physics unchanged)
+    return spec
+
+
+def build(scene, humans=(), robot=None):
+    """scene: {'assets','world'}; robot: (x, y, heading in degrees) or None. Returns (model, data)."""
+    spec = scene_spec(scene, humans)
+    if robot is not None:
+        rs = mujoco.MjSpec.from_file(STRETCH)
+        fr = spec.worldbody.add_frame(pos=[robot[0], robot[1], 0],
+                                      quat=R.from_euler("z", robot[2], degrees=True).as_quat(scalar_first=True))
+        spec.attach(rs, prefix="robot/", frame=fr)
+    model = spec.compile()
+    data = mujoco.MjData(model)
+    mujoco.mj_forward(model, data)
+    for h in humans:
+        h.bind(model, data)
+    return model, data
+
+
+_FREE = {}
+
+
+def limit_speed(model, data, vmax=0.1, wmax=2.0):
+    """Limit the speed of all free bodies to vmax (m/s) and wmax (rad/s). Only for the first second of settling: things placed a
+    few millimetres to centimetres into each other are thrown apart at once by hard contacts (ejection speed about penetration ÷
+    contact time constant; with a 5 ms time constant an 8 mm overlap gives 1.6 m/s), and a small box on the window sill is thrown
+    to the floor. With the limit the overlaps are pushed apart slowly over a few tenths of a second.
+    The equivalent of a "maximum separation velocity" in other engines. Not for real runs."""
+    import numpy as np
+    key = id(model)
+    if key not in _FREE:
+        _FREE[key] = np.array([model.jnt_dofadr[j] for j in range(model.njnt) if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE], int)
+    adr = _FREE[key]
+    if not len(adr):
+        return
+    v = data.qvel[adr[:, None] + np.arange(3)]
+    w = data.qvel[adr[:, None] + 3 + np.arange(3)]
+    sv = np.minimum(1.0, vmax / np.maximum(np.linalg.norm(v, axis=1), 1e-12))
+    sw = np.minimum(1.0, wmax / np.maximum(np.linalg.norm(w, axis=1), 1e-12))
+    data.qvel[adr[:, None] + np.arange(3)] = v * sv[:, None]
+    data.qvel[adr[:, None] + 3 + np.arange(3)] = w * sw[:, None]
+
+
+def set_joint(model, data, name, value):
+    data.qpos[model.jnt_qposadr[model.joint(name).id]] = value

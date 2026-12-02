@@ -1,0 +1,2897 @@
+# The soft things of the S01 room: one definition per thing (benchmark/s01/soft.py reads this file through
+# roboaide/physics/soft_surface.load_all). Besides the definition itself, an entry has two data fields:
+#   id             the name the definition has in the compiled model, in the pre-settled shapes (soft_shapes.npz, deffile)
+#                  and in the code that names a cushion ("mattress" -> bodies bed__mattress_*); renaming it renames
+#                  model bodies.
+#   volume_strain  (volume soft goods only) the calibration of the edge strain equality; soft.py takes both fields out of
+#                  the definition.
+# volume_strain: the time constant of the "edge strain equality" of the volume soft goods (benchmark/s01/soft.py reads it).
+# Why: in MuJoCo 4.0.1, as soon as a model holds one elastic 3D / trilinear flex, M+K of the whole model is solved by
+# block-preconditioned iteration, and stiff cloth no longer converges (mjWARN_INERTIA every step). The volume soft goods therefore
+# set young to 0 and use <edge equality="strain" solref="tau 1" solimp=...>, which keeps the whole model on the direct factorization.
+# Calibration: the same definition lies on the ground with a ball pressed on top (pillow, back and seat cushions: 4.5 kg, radius 9 cm;
+# the others: 10 N, radius 5 cm); tau is bisected to match the sink of the continuum-elastic version; then the sinks of the two are
+# compared at half load (linearity), and the top height without load is checked (no collapse under self weight).
+# Recalibrate when young / cellcount / mass / size of the definition change (loading prints a notice when they do not match).
+# A change of young alone needs no recalibration: the stiffness of both representations is proportional to E and the stiffness of
+# the strain equality goes as 1/τ², so loading converts τ = τ_cal × sqrt(E_cal / E_now) (soft.strain_tau).
+# dampratio 0.25: tau is the time constant calibrated at damping ratio 1; loading writes solref="tau/ζ ζ" (stiffness ∝ 1/(τζ)²
+# unchanged, damping lowered by ζ). At damping ratio 1 a press and release takes 0.2–0.84 s to recover 95 % (continuum version about
+# 0.05 s), at 0.25 it takes 0.08–0.19 s; the indentation curves of two indenters at three load levels differ from damping ratio 1 by
+# ≤ 0.5 mm.
+
+# Leather belt (cowhide, 35 mm wide, metal buckle). Replaces belt_coiled (a coiled belt) and belt.
+# A belt is a strip with width and a clear bending stiffness, so it is a narrow cloth strip (1.1 m × 35 mm), not a rope (a rope has
+# no bending stiffness).
+belt_leather:
+  id: belt_leather
+  name: belt_leather
+  kind: cloth
+  replaces: [belt_coiled, belt]
+  mass_kg: 0.17                 # 160–180 g (with buckle)
+  size_m: [1.12, 0.035]
+  grid_m: 0.035
+  radius_m: 0.002
+  dof: full
+  # Equivalent thickness 20 mm (real 3–3.5 mm): E gives a bending stiffness per unit width of D = 0.05 N·m (soft cowhide, E about
+  # 20 MPa, 3 mm thick); in-plane stiffness E·t = 1.4e3 N/m.
+  # With the real thickness the in-plane stiffness is 6e4 N/m at 2.7 g per vertex, which is unstable at a 2 ms step
+  elasticity: {young: 6.8e4, poisson: 0.3, thickness: 2e-2, elastic2d: both, damping: 5e-2}
+  contact: {friction: 0.6, condim: 3, solref: "0.01 1", solimp: ".95 .99 .001", selfcollide: none, passive: false}
+  air_damping_Ns_m: 0.00088     # air drag c = ½·ρ·C_d·A_v·v_ref (same convention as the X1 and X2 entries): ρ 1.2 kg/m³, C_d 1.2,
+                                #   A_v = 0.035 × 0.035 = 1.2e-3 m²/vertex, v_ref 1 m/s
+  reference:
+    air_damping: drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    mass_kg: [0.16, 0.18]       # Ettinger 35 mm belt 160 g (ettingerlondon.com/products/mens-35mm-waxy-leather-belt);
+                                # Montblanc 35 mm × 120 cm 180 g (montblanc.com/en-us/black-35-mm-leather-belt-MB114435.html)
+    width_m: 0.035
+    thickness_m: 0.0033
+    bending_rigidity_N_m: 0.05  # per metre of width; soft grain leather E about 10–30 MPa (inferred, no measured value for belts
+                                #   found), E t³/12 → 0.03–0.08
+    friction: 0.6               # leather on wood
+
+# Appliance power cord (two-core 0.75 mm² sheathed flexible cord, H03VV-F / 60227 IEC 52 type).
+# Replaces the cords of room_cables (bed_wire 1.5 m, purifier_wire about 1.5 m, flamp_wire about 1 m, lamp_wire, stb_hdmi,
+# kettle_wire) and the cord of tv_cable;
+# the plugs stay rigid and one end of the cord is pinned to its plug. The checks use the longest cord (1.5 m); the others are
+# written the same way with their own lengths.
+cable_power:
+  id: cable_power
+  name: cable_power
+  kind: rope
+  replaces: [room_cables/*_wire, tv_cable/wire]
+  mass_kg: 0.068                # 45 g/m × 1.5 m
+  size_m: [1.5]
+  grid_m: 0.05                  # 5 cm per segment
+  radius_m: 0.003               # outer diameter 5.4–6.3 mm
+  dof: full
+  # Bending: a 1D flex in MuJoCo 4 is a discrete elastic rod (DER) with bending stiffness EI = young × π r⁴ / 4 (round section,
+  # r = radius_m = 3.0 mm, I = 6.36e-11 m⁴).
+  # EI = 4e-4 N·m² → young = 6.29e6 Pa (r = 3.0 mm). This is an equivalent modulus of the whole cord (PVC sheath plus stranded fine
+  # copper wire), not the modulus of PVC itself.
+  # Stretch: edge equality constraint with solref 0.004 (two time steps; with the default 0.02 the cord is pulled 2.5–23 % longer)
+  elasticity: {young: 6.29e6, poisson: 0.4, damping: 0.002}
+  contact: {friction: 0.5, condim: 3, solref: "0.01 1", solimp: ".95 .99 .001", selfcollide: none, passive: false, edge_solref: "0.004 1"}
+  air_damping_Ns_m: 0.00021     # c = ½·ρ·C_d·A_v·v_ref: ρ 1.2, C_d 1.2 (cylinder in cross flow), A_v = 5.8 mm × 50 mm = 2.9e-4 m²/vertex,
+                                #   v_ref 1 m/s
+  reference:
+    linear_density_kg_m: 0.045  # 2×0.75 mm² H03VV-F: Nexans 40 kg/km (max. outer diameter 6.3 mm), Letronic/Kabeltronik 49 kg/km
+                                #   (outer diameter 5.6 mm), Besled VMVL 45 kg/km (5.4 mm)
+    outer_diameter_m: 0.0058
+    bending_rigidity_Nm2: [2.0e-4, 1.0e-3]   # no published measurement of EI for a 2×0.75 mm² sheathed cord found (Chen, Bretl & Pham 2023,
+                                             # arXiv 2310.00911, measured the DER bending modulus of PVC-sheathed copper cords but gives
+                                             # no numbers in the text). Estimate from the build: soft PVC tensile modulus about 5–30 MPa ×
+                                             # solid 5.6 mm round section I = 4.8e-11 m⁴ → 2.4e-4–1.4e-3;
+                                             # the fine copper strands slide on each other and add almost no stiffness. 4e-4 gives a
+                                             # bending length (EI/λg)^(1/3) ≈ 9.7 cm (a cord pushed flat over a table edge starts to
+                                             # droop visibly at about 10 cm)
+    bending_used_Nm2: 4.0e-4
+    friction: 0.5               # PVC sheath on wooden floor and walls
+
+# Blackout curtain (lined), one panel. Replaces the two rigid panels drape_l / drape_r of the curtains asset (and the proxy blocks of
+# the gathered fabric, drape_*_stack_col and drape_*_lead_col).
+# Flat size from the layout of the curtain builder: 13 pinch pleats + 12 spaces between them + return to the wall + hems = 2.43 m
+# wide; length LEN = 2.526 m (34 mm above the floor).
+curtain_drape:
+  id: curtain_drape
+  name: curtain_drape
+  kind: cloth
+  replaces: [curtains/drape_l, curtains/drape_r]
+  mass_kg: 2.03                 # 0.33 kg/m² × 2.43 m × 2.526 m; the rigid drape_l: 2.022 kg (with runners and draw rod)
+  size_m: [2.43, 2.53]
+  grid_m: 0.15                  # 15 cm instead of 10 cm: hanging on the track 4.8 ms per step instead of 15.5, a corner lifted on a
+                                #   table 28 ms instead of 100; opening / closing forces and the drape are unchanged
+  radius_m: 0.004
+  dof: full
+  # The real thickness of 0.9 mm (an equivalent thickness of 2 mm gives only 134 N/m in plane: the panel stretches 2 % when hung,
+  # like a rubber sheet); E keeps the bending stiffness D = E t³ / 12(1-ν²) at the real 4.9e-5 N·m,
+  # in-plane stiffness E·t = 662 N/m (the discrete integrator of MuJoCo 4 treats flex elasticity implicitly: stable at a 2 ms step)
+  elasticity: {young: 7.353e5, poisson: 0.3, thickness: 9e-4, elastic2d: both, damping: 2e-2}
+  contact: {friction: 0.5, condim: 3, solref: "0.01 1", solimp: ".95 .99 .001", selfcollide: none, passive: false}
+  air_damping_Ns_m: 0.0162     # air drag c = ½·ρ·C_d·A_v·v_ref (same convention as the X1 and X2 entries): ρ 1.2 kg/m³, C_d 1.2,
+                               #   A_v = 0.15 × 0.15 = 0.0225 m²/vertex, v_ref 1 m/s
+  reference:
+    air_damping: drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    areal_density_kg_m2: 0.33   # face fabric 200–300 g/m² + blackout lining 120–280 g/m² (retailer data:
+                                # nicetown.com/blogs/news/curtain-fabric-weight-guide-pick-gsm,
+                                # deconovo.com/pages/lining, trurofabrics.com/blackout-curtain-lining.html); 0.33 as in the curtain
+                                # builder, at the low end of 0.32–0.58
+    thickness_m: 0.0009         # the two layers are about 0.8–1.0 mm thick (estimated from the areal density and an apparent density
+                                #   of 0.35–0.45 g/cm³ for polyester fabric)
+    bending_rigidity_N_m: 4.9e-5   # 0.5 gf·cm²/cm. KES-FB2 measurements of plain woven fabrics give 0.018–0.119 gf·cm²/cm (data cited in
+                                   # core.ac.uk/download/297998452.pdf);
+                                   # curtain fabric is heavier and lined, and bending stiffness grows with the cube of the thickness:
+                                   # 0.5 (inferred, no KES data for curtain fabric found)
+    friction: 0.5               # polyester fabric on fabric and on walls; the fabric value of roboaide/physics/materials.py
+    pull_force_n: [3, 15]       # force to open or close one panel (runners rolling in an aluminium track), measured with the track
+
+# Sheer curtain (polyester voile), one panel. Replaces the two rigid panels sheer_l / sheer_r of the curtains asset (and the proxy
+# blocks sheer_*_stack_col, sheer_*_lead_col).
+# Flat size from the layout of the curtain builder: 27 hooks, 26 serpentine folds of about 7 cm each, 1.84 m wide; 2.526 m long.
+curtain_sheer:
+  id: curtain_sheer
+  name: curtain_sheer
+  kind: cloth
+  replaces: [curtains/sheer_l, curtains/sheer_r]
+  mass_kg: 0.29                 # 0.062 kg/m² × 1.84 × 2.526; the rigid sheer_l: 0.289 kg
+  size_m: [1.84, 2.53]
+  grid_m: 0.15                  # 15 cm instead of 10 cm (hanging on the track 3.2 ms per step instead of 9.5)
+  radius_m: 0.003
+  dof: full
+  # The real thickness of 0.12 mm (an equivalent thickness of 1 mm gives 22 N/m in plane and 2 % stretch); E keeps D at the real
+  # 2e-6 N·m; in-plane stiffness 1528 N/m
+  # (a corner lifted on a table: 50 ms per step instead of 135; the real in-plane stiffness is cheaper, as with the X1 cloth entries)
+  elasticity: {young: 1.273e7, poisson: 0.3, thickness: 1.2e-4, elastic2d: both, damping: 1e-2}
+  contact: {friction: 0.45, condim: 3, solref: "0.01 1", solimp: ".95 .99 .001", selfcollide: none, passive: false}
+  air_damping_Ns_m: 0.0081     # air drag c = ½·ρ·C_d·A_v·v_ref: ρ 1.2 kg/m³, C_d 0.6 (an open plain weave lets air through: half the
+                               #   flat-plate value), A_v = 0.15 × 0.15 = 0.0225 m²/vertex, v_ref 1 m/s
+  reference:
+    air_damping: drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    areal_density_kg_m2: 0.062  # polyester voile, retail data 45–85 g/m² (fabricwholesaledirect.com/products/sheer-voile-fabric 45 g/m²,
+                                # 0.12 mm;
+                                # twopagescurtains.com ready-made sheers 60 g/m²; walmart linen-look voile 85 g/m²)
+    thickness_m: 0.00012        # same source: 0.12 mm for a 45 g/m² voile
+    bending_rigidity_N_m: 2.0e-6   # 0.02 gf·cm²/cm, the low end of KES plain woven fabrics 0.018–0.119 (a sheer is a very open plain weave)
+    friction: 0.45
+    pull_force_n: [1, 8]
+
+# Back cushion of the armchair armchair: a soft cushion taken out of the rigid chair (its geom chair_c18).
+# Mounting: the four back corners are tied to the upper and lower rails of the backrest (mount.ties), the lower edge rests on the
+# seat cushion, the back leans on the vertical slats (tilted back 9°).
+# Placement: centre at (-0.2324, 0, 0.6920) above the chair origin, rotated -9° about y (as the cushion in the chair build).
+# The cushion is 13.5 cm thick (back against the slats) and sits 3 cm lower together with the thinner seat cushion (lower edge on the
+# seat cushion):
+# the effective seat depth (front of the back cushion to the front edge of the seat cushion, at hip height z 0.52–0.60) is
+# 0.433–0.443 m (measured after settling with the ties; a 9 cm cushion gives about 0.47–0.49 m), so a 1.69 m resident (buttock to
+# popliteal about 0.44–0.45 m) sitting fully back keeps the calves ≥ 2 cm from the seat edge. The back of the visual cushion would
+# press about 1.8 cm into the slats,
+# so the flex is moved 2.5 cm forward along the cushion normal and lies just against the slats (the visual follows the flex when
+# rendered).
+armchair_back:
+  id: armchair_back
+  name: armchair_back
+  kind: volume
+  class: hr_foam_soft
+  replaces: ["armchair: chair_c18 (the collision piece of the back cushion)"]
+  mass_kg: 1.1
+  size_m: [0.135, 0.49, 0.40]
+  grid_m: 0.05
+  radius_m: 0.004
+  dof: trilinear
+  cellcount: [1, 4, 4]
+  elasticity: {young: 3.1e4, poisson: 0.2, damping: 0.02}     # leaning back with 150 N: 1.4e4 sinks 5.0 cm, 2.1e4 4.5 cm (beyond
+                                                              #   2–4 cm), 2.8e4 4.06 cm; with 3.5e4 the face springs 12 mm forward on
+                                                              #   release; 3.1e4
+  contact: {friction: 0.5, condim: 3, solref: "-800 -40", solimp: "0.4 0.99 0.02 0.5 2", selfcollide: none, passive: false}
+  mount:
+    asset: armchair
+    center_local_m: [-0.2324, 0.0, 0.6920]
+    euler_deg: [0, -9, 0]
+    # Ties: on a chair with a slatted back the four back corners of the cushion are tied to the backrest with fabric straps (the upper
+    # two to the upper rail, the lower two to the lower rail). They are MuJoCo connect equality constraints:
+    # the four back corner nodes of the cushion's control grid (named <flex name>_<i>_<j>_<k>; i=0 is the back, j=0/4 left/right,
+    # k=0/4 bottom/top) are connected to their positions on the chair body before settling;
+    # the constraint is soft (solref time constant 0.08 s) to give the slack of a strap: leaning back with 150 N the tie points give
+    # about 1–2 cm (measured)
+    ties:
+      body: chair
+      nodes: [[0, 0, 4], [0, 4, 4], [0, 0, 0], [0, 4, 0]]
+      solref: "0.08 1"
+  reference:
+    size: back cushion 49 × 40 cm, 13.5 cm thick (cushion_back of the chair build; back cushions of sofas and lounge chairs are
+      typically 12–18 cm)
+    mass_kg: "foam 30 kg/m³ × 0.026 m³ ≈ 0.8 kg, plus about 0.3 kg for the cover"
+    young_pa: "back foam is softer than seat foam (a common furniture combination: seat IFD about 38 lbf, lower back 28, upper back 20,
+      faq.anthros.com); about 0.75 times the seat value"
+    lean_sink_m: [0.02, 0.04]       # target range
+  # Spring-column soft surface (replaces the segment pads). Not part of spec_hash. See the spring section of the
+  # mattress entry.
+  spring:
+    normal: [0.98769, 0, 0.15643]    # normal of the cushion front (rotated -9° about y)
+    xdir: [0, 0, 1]                  # rows run up the cushion from the bottom
+    pitch_x: 0.10
+    ny: 5
+    k_area: 3.0e+4             # T5 11-28 09:5x: 4e4 -> 3e4 (back sank 19 mm on lean-back; target 2-4 cm)
+    couple: 2.0
+    tau: 0.03
+    couple_tau: 0.03          # damping on the coupling tendons (see mattress.yaml)
+    travel: 0.09
+    mass_area: 3.0
+    over_in: 0.03
+    chamfer: 0.03
+    friction: "0.5 0.02 0.003"
+    priority: 1
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 1
+      - 4
+      - 4
+      mass_kg: 0.9
+      poisson: 0.2
+      size_m:
+      - 0.09
+      - 0.49
+      - 0.4
+      young: 14000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 395.7
+      strain: 394.2
+    half_load_sink_mm:
+      elastic: 61.8
+      strain: 60.5
+    load:
+      ball_radius_m: 0.15
+      kg: 10.0
+    sink_mm:
+      elastic: 107.2
+      strain: 107.8
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.0383
+
+# Seat cushion of the armchair armchair: a soft cushion taken out of the rigid chair (its geom chair_c17; the visual is in the
+# collection armchair__cushions of look.blend).
+# Mounting: loose, as in the real chair: the cushion lies flat on the seat board (top of the board at z 0.405), held by friction
+# and by the backrest posts behind and the armrest posts on both sides; not pinned.
+# Placement: centre at (0.025, 0, 0.430) above the chair origin (centre of the bottoms of the four legs).
+# The cushion is 5 cm thick (seat height 0.455 m; 0.485 m with 8 cm): the seat height equals the lower-leg height of the 1.69 m
+# resident with both feet flat on the floor (popliteal height 0.442, about 0.455 in cloth shoes).
+armchair_seat:
+  id: armchair_seat
+  name: armchair_seat
+  kind: volume
+  class: hr_foam
+  replaces: ["armchair: chair_c17 (the collision piece of the seat cushion)"]
+  mass_kg: 0.85
+  size_m: [0.56, 0.514, 0.05]
+  grid_m: 0.05
+  radius_m: 0.004
+  dof: trilinear
+  cellcount: [4, 4, 1]
+  elasticity: {young: 1.6e4, poisson: 0.2, damping: 0.02}
+  # Same contact layer as the mattress (local softness from contact compliance, stiffer the deeper). The wooden frame parts that carry
+  # the cushion need priority (material wood_finished_hard of roboaide/physics/materials.py, priority=1)
+  contact: {friction: 0.5, condim: 3, solref: "-800 -40", solimp: "0.4 0.99 0.02 0.5 2", selfcollide: none, passive: false}
+  mount:
+    asset: armchair
+    center_local_m: [0.025, 0.0, 0.430]
+    euler_deg: [0, 0, 0]
+  reference:
+    size: inside the seat frame 56 × 51 cm, 5 cm thick (seat_lo / seat_hi of the chair build)
+    mass_kg: "high-resilience foam 35–40 kg/m³ × 0.0144 m³ ≈ 0.5–0.58 kg, plus about 0.3 kg for the cover"
+    young_pa: "high-resilience seat foam ISO 3386 CLD40% 3–6 kPa → secant modulus at 40 % 7.5–15 kPa (same convention as cushion_foam);
+      1.0e4"
+    seated_sink_m: [0.03, 0.06]     # target range; the ASTM D3574 / ISO 2439 definition of IFD is in the mattress entry; no published
+                                    #   data on how far a seated person sinks into a sofa cushion found
+  # Spring-column soft surface (replaces the segment pads). Not part of spec_hash. See the spring section of the
+  # mattress entry.
+  spring:
+    normal: [0, 0, 1]
+    xdir: [1, 0, 0]
+    pitch_x: 0.112
+    ny: 5
+    k_area: 1.0e+5
+    couple: 2.0
+    tau: 0.03
+    couple_tau: 0.03          # damping on the coupling tendons (see mattress.yaml)
+    travel: 0.040
+    mass_area: 3.0
+    over_in: 0.025
+    chamfer: 0.025
+    friction: "0.5 0.02 0.003"
+    priority: 1
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 4
+      - 4
+      - 1
+      mass_kg: 1.2
+      poisson: 0.2
+      size_m:
+      - 0.56
+      - 0.514
+      - 0.08
+      young: 16000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 79.9
+      strain: 79.9
+    half_load_sink_mm:
+      elastic: 37.7
+      strain: 37.3
+    load:
+      ball_radius_m: 0.15
+      kg: 25.0
+    sink_mm:
+      elastic: 53.7
+      strain: 53.7
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.0481
+
+# Mattress of the care bed: replaces the hard mattress blocks merged into the four deck-section bodies of the care bed (the part with
+# material Vinyl in Tilt_frame / Backrest /
+# Thigh_section / Calf_section of bed; geoms *_c0_0 and Tilt_frame_c12_0).
+# A volume flex with a coarse control grid (trilinear): the cost depends only on the number of control cells; 10 cells along the bed
+# (20 cm each), with control points between the backrest and knee hinges, so it bends with the deck.
+# Why the control grid is [10, 2, 1] (measured):
+#   [10, 2, 1]: a small model of the bed with a seated 50 kg person runs at 4.2 ms/step, seated sink 3.25 cm; a 10 N ball (r 5 cm)
+#               makes no local dent (-2.1 mm, i.e. it presses only into the collision radius of the vertices)
+#   [16, 4, 2]: 19 ms/step, seated sink 3.9 cm; the 10 N ball presses only 0.8 mm: more than 4 times the cost and still no local
+#               dent, so it is not used
+# Known limit: the coarse grid shows only large-area sinking (sitting, lying, backrest folding), not the small local dents of fingers
+# or small objects.
+# Placement: with the bed at its lowest and all sections flat, the mattress bottom lies on the deck (world z = bed origin + 0.380 m)
+# and its top is at 0.530 m;
+# centred above the bed origin (x -1.00…1.00 along the bed, y -0.44…0.44 across).
+mattress:
+  id: mattress
+  name: mattress
+  kind: volume
+  replaces: ["bed: Tilt_frame_c0_0, Tilt_frame_c12_0, Backrest_c0_0, Thigh_section_c0_0, Calf_section_c0_0, and the Vinyl nodes in the look of the four deck sections"]
+  mass_kg: 11.0
+  size_m: [2.00, 0.88, 0.15]
+  grid_m: 0.05
+  radius_m: 0.004
+  dof: trilinear
+  cellcount: [10, 2, 1]
+  elasticity: {young: 1.8e4, poisson: 0.25, damping: 0.02}
+  # Contact: local softness comes from contact compliance (the coarse grid cannot show the 1–2 cm dents of elbows, heels, small
+  # objects). solref in direct form (-stiffness -damping); the solimp impedance rises from 0.4
+  # to 0.99 within 20 mm (stiffer the deeper). The bed geoms need priority (material bed_deck of roboaide/physics/materials.py) so
+  # that mattress-bed contacts use the stiff parameters of the bed;
+  # otherwise the mattress bottom sinks into the deck. Measured (bed geoms with priority=1, a 0.2 kg ball of 50 mm diameter):
+  # 5 / 10 / 20 / 50 N press 6.8 / 8.5 / 10.7 / 16.0 mm; with the default contact (0.01 1 / .95 .99 .001, Young's modulus 2e4)
+  # 0.7 / 1.4 / 2.7 / 6.8 mm.
+  # Note: MuJoCo contact compliance acts on accelerations, so the depth for a given force depends on the mass of the pressing body (a
+  # lighter ball sinks deeper); this curve is calibrated for a 0.2 kg probe;
+  # a lying person presses every part with its own weight, so the contact layer sinks the same everywhere (about 8 mm); the extra
+  # sink of hips and shoulder blades over the waist comes from the mattress itself (volume elasticity)
+  contact: {friction: 0.5, condim: 3, solref: "-450 -30", solimp: "0.4 0.99 0.02 0.5 2", selfcollide: none, passive: false}
+  mount:
+    asset: bed
+    center_local_m: [0.0, 0.0, 0.455]      # mattress centre in the frame of the bed's root body (bed at its lowest, sections flat)
+  reference:
+    size: "medical care mattress 90×200 cm, 14–15 cm thick (Novacare elatex 200×90×14 cm; Trinodal DH 1050 200×90×14 cm; Dolsan
+      90104101 15 cm thick, medicalexpo.com product pages); the deck of this bed is 88×200 cm, the replaced hard mattress block
+      88×200×15 cm"
+    mass_kg: [9.5, 15.0]     # Trinodal DH 1050 9.5 kg, Novacare elatex 15 kg (medicalexpo.com product pages); high-resilience foam
+                             #   35–40 kg/m³ × 0.264 m³ ≈ 9–11 kg plus about 1 kg for the cover
+    young_pa: >-
+      Medium-density high-resilience polyurethane foam: ISO 3386 compression hardness CV40 about 3–5 kPa (40 % compression), secant
+      modulus 8–12 kPa; initial modulus at small strain about 15–30 kPa; about 24 kPa back-calculated from a medium IFD of 25–30 lbf.
+      The modulus of the coarse grid (one cell through the thickness) is an equivalent value for the whole block: 1.8e4, the middle
+      of 8–30 kPa. Trade-off (same contact parameters -450 -30, measured):
+      1.4e4: a seated 50 kg person sinks 5.0 cm (at the upper limit), lying, the hips sink 10.4 mm more than the waist; 1.8e4: seated
+      4.41 cm, hips over waist 8.2 mm (1.8 mm short of the 1 cm target), shoulders over waist 11.0 mm;
+      2.2e4: seated 3.85 cm, hips over waist 6.8 mm. The coarse grid cannot meet both a seated sink of 3–4.5 cm and hips sinking
+      ≥ 1 cm more than the waist; the first is kept
+    seated_sink_m: [0.02, 0.05]       # physics_checks.yaml soft.mattress_sink_seated_m
+    friction: "PVC/PU coated fabric on powder-coated steel and on fabric 0.4–0.6 (the mattress row of roboaide/physics/materials.py)"
+    local_press: >-
+      The target curve follows the indentation hardness of foam: IFD (ASTM D3574 B1) is the force of a flat indenter of about 203 mm
+      diameter (323 cm²) pressing a 100 mm sample down by 25 % (en.wikipedia.org/wiki/Indentation_force-deflection);
+      mattresses from soft to firm have an ILD of about 14–44 lbf (consumer guides such as sleepadvisor), medium 25–30 lbf ≈ 110–135 N.
+      120 N / 25 mm for a 203 mm indenter with the flat-punch formula k = 2E·a/(1-ν²)
+      gives E ≈ 24 kPa (the model value is in young_pa); Hertz contact F = 4/3·E*·√R·δ^1.5 then gives for a ball of 50 mm diameter:
+      5 / 10 / 20 / 50 N about 10 / 17 / 26 / 49 mm.
+      Target: 10 N presses 8–15 mm
+    lying: >-
+      Supine pressure distribution (sacrum and shoulder blades are the pressure peaks, the lumbar lordosis rests lightly with low
+      pressure). Hips and shoulder blades should sink 1–3 cm more than the waist
+  # Spring-column soft surface (replaces the segment pads; benchmark/s01/soft.spring_mount_xml).
+  # Not part of spec_hash, no effect on the default mode. The fields are explained in roboaide/physics/soft_surface.column_surface.
+  spring:
+    normal: [0, 0, 1]          # world direction of the surface normal when settled (sections flat)
+    xdir: [1, 0, 0]            # direction in which the segments are laid out (head end → foot end)
+    pitch_x: 0.10
+    ny: 10
+    k_area: 4.0e+4             # soft middle zone (the 4 columns inside the 3 edge columns on each side, about 36 cm wide)
+    k_edge: 5.0                # zoned mattress: 3 columns on each side (about 27 cm) and one row at the head and foot ends are 5 times
+                               #   as stiff (2e5 N/m³, a reinforced sitting edge; with 3.75 the seated pelvis rolls back more). A person
+                               #   sitting on the bed edge sits fully on the stiff zone:
+    edge_rows: 3               #   with a uniform 1e5 the seated resident falls backward (a passive body has no active balance, and the
+                               #   rotational stiffness of a soft seat is below the gravity moment of the upper body), with 2e5 not;
+                               #   lying, the hips and shoulders rest on the soft zone
+    couple: 2.0
+    tau: 0.03
+    travel: 0.11
+    mass_area: 6.2             # 11 kg / 1.78 m²
+    over_in: 0.02             # T5 11-28 08:5x: steeper chamfer (63 deg; was 0.03 / 0.03). With 45 deg a palm pressed past ~7 mm rests on the
+    chamfer: 0.04             #   neighbours' slopes and stiffens (20/35/50 N -> 9/11/13 mm); now 9/16/21 mm, as the lattice model predicts
+    couple_tau: 0.03          # damping of the coupling tendons = couple_tau x their stiffness (without it a released hand was thrown 36 mm)
+    over_seam: 0.06
+    friction: "0.5 0.02 0.003"
+    priority: 1               # contacts with the resident use the columns' own contact parameters (stiff contact, the springs give the
+                              #   softness): with the resident's direct tissue stiffness (underdamped) the light columns keep shaking and
+                              #   Newton needs 20–40 iterations per step
+  # The wheelchair cushion and the pillow have no flex definition of their own; their spring-column parameters are here (read by
+  # benchmark/s01/soft.after_put).
+  spring_extra:
+    wheelchair_cushion:        # wheelchair_cushion: the non-slip rubber pad underneath stays, the 4.2 cm foam block becomes 4 × 4
+                               #   columns (body name wheelchair_cushion_cushion unchanged)
+      pitch_x: 0.105
+      ny: 4
+      k_area: 2.5e+5           # T5 11-28 10:0x: 1.2e5 -> 2.5e5. The 9 mm pelvis sink at 1.2e5 was the columns landing on the seat sling (now
+                               #   excluded); with that fixed 1.2e5 let the ischia sink 32 mm (travel 36) and the feet on the plates took 42 % of
+                               #   the weight (criterion 10-30 %): the plates are effectively 2-3 cm higher relative to a sunk seat.
+      couple: 2.0
+      tau: 0.03
+      couple_tau: 0.03
+      travel: 0.036            # T5 11-28 09:5x: 0.033 -> 0.036 (column height 0.041)
+      mass_area: 2.0
+      over_in: 0.02
+      chamfer: 0.02
+      friction: "0.7 0.02 0.003"
+      priority: 1
+    pillow:                    # pillow / pillow_dented: the convex block becomes a 2.5 cm slab underneath + 5 × 7 columns on top (body
+                               #   name pillow_body unchanged)
+      pitch_x: 0.08            # T5 11-28 09:1x: 5 x 7 columns (was 3 x 5) whose tops follow the original pillow's crown (profile)
+      ny: 7
+      profile: true
+      profile_min_m: 0.04
+      k_area: 3.5e+3           # T5 11-28 09:2x: 8e3 -> 5e3 -> 3.5e3 (head sank 26 / 28 mm into the shaped pillow; target 3-8 cm)
+      couple: 1.0
+      tau: 0.03
+      couple_tau: 0.03
+      travel: 0.06             # T5 11-28 09:5x: 0.09 -> 0.06 (shortened columns: shape height = column height - travel + slab)
+      mass_area: 1.5
+      mass_kg: 0.6
+      slab_m: 0.025
+      inset_m: 0.008
+      top_drop_m: 0.005
+      over_in: 0.03
+      chamfer: 0.03
+      friction: "0.5 0.02 0.003"
+      bottom_friction: "1.2 0.02 0.003"   # non-slip underside pad (s01_soft.after_put): holds the free pillow on the 45 deg backrest
+      priority: 1
+      semi_local_x: -0.62      # semi-recline: pillow centre along the backrest frame. With the semi opening redone on 2026-11-29 (resident 5 cm
+                               #   toward the foot end, head and neck flexed as in the lying opening) the pillow lies behind the head and shoulders and
+                               #   fully on the backrest mattress. Until then it was -0.77: above the head, overhanging the mattress end by ~17 cm,
+                               #   and the kinematic puppet pushed it off within 3.5 s of an episode.
+      semi_gap_m: 0.001
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 10
+      - 2
+      - 1
+      mass_kg: 11.0
+      poisson: 0.25
+      size_m:
+      - 2.0
+      - 0.88
+      - 0.15
+      young: 14000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 149.4
+      strain: 149.2
+    half_load_sink_mm:
+      elastic: 32.5
+      strain: 32.3
+    load:
+      ball_radius_m: 0.15
+      kg: 25.0
+    sink_mm:
+      elastic: 52.6
+      strain: 52.3
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.1187
+
+# blanket_fleece: fleece throw blanket. Items of one class share one set of material parameters.
+blanket_fleece:
+  id: blanket_fleece
+  name: blanket_fleece
+  kind: cloth
+  class: fleece
+  title: fleece throw blanket
+  replaces:
+  - blanket_fold
+  mass_kg: 0.4136
+  size_m:
+  - 1.1
+  - 0.94
+  grid_m: 0.05
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 9078000.0
+    poisson: 0.3
+    thickness: 0.0003305
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.00162
+  reference:
+    areal_density_kg_m2: 0.4
+    thickness_m: 0.003
+    bending_stiffness_Nm: 1.5e-05
+    stretch_stiffness_N_m: 3000.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0022 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - polar fleece blanket 200–400 g/m², 2–4 mm thick; a raised knit, bending at the upper end of KES knits, stretch as for knits
+    - KES-FB2 bending stiffness B, cotton plain weave 0.05–0.15 gf·cm²/cm, knits 0.02–0.08 gf·cm²/cm (Kawabata 1980, The Standardization
+      and Analysis of Hand Evaluation; 1 gf·cm²/cm = 9.8e-5 N·m); KES-FB1 tensile EMT, woven about 3–6 %, knits 20–50 % (at 500 gf/cm).
+      Same numbers as the X2 entries
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: ''
+  items:
+  - asset: blanket_fold
+    mass_kg: 0.414
+    size_m:
+    - 1.1
+    - 0.94
+    note: folded in 6 layers; 1.10×0.94 m laid flat
+
+# cushion_foam: wheelchair cushion (high-resilience foam in a fabric cover). Items of one class share one set of material parameters.
+cushion_foam:
+  id: cushion_foam
+  name: cushion_foam
+  kind: volume
+  class: hr_foam
+  title: wheelchair cushion (high-resilience foam in a fabric cover)
+  replaces:
+  - wheelchair_cushion
+  mass_kg: 0.9
+  size_m:
+  - 0.42
+  - 0.41
+  - 0.05
+  grid_m: 0.07
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 4
+  - 4
+  - 1
+  elasticity:
+    young: 10000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: -15000 -245
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  reference:
+    source:
+    - flexible polyurethane foam (high-resilience seat foam) compression stress CLD40% (ISO 3386-1) 3–6 kPa → secant modulus at 40 %
+      7.5–15 kPa; kitchen sponges (polyurethane / cellulose) are of the same order
+    note: ''
+  items:
+  - asset: wheelchair_cushion
+    mass_kg: 0.9
+    size_m:
+    - 0.423
+    - 0.41
+    - 0.051
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 4
+      - 4
+      - 1
+      mass_kg: 0.9
+      poisson: 0.2
+      size_m:
+      - 0.42
+      - 0.41
+      - 0.05
+      young: 10000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 53.9
+      strain: 53.7
+    half_load_sink_mm:
+      elastic: 9.9
+      strain: 10.0
+    load:
+      ball_radius_m: 0.09
+      kg: 4.5
+    sink_mm:
+      elastic: 16.8
+      strain: 16.9
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.0565
+
+# cushion_throw: throw pillow (fiber filled). Items of one class share one set of material parameters.
+cushion_throw:
+  id: cushion_throw
+  name: cushion_throw
+  kind: volume
+  class: fiber_pillow
+  title: throw pillow (fiber filled)
+  replaces:
+  - cushion
+  mass_kg: 0.4
+  size_m:
+  - 0.43
+  - 0.42
+  - 0.17
+  grid_m: 0.07
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 4
+  - 4
+  - 2
+  elasticity:
+    young: 4000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: -15000 -245
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  reference:
+    source:
+    - standard pillow 20×26 in (51×66 cm), polyester fill 18–35 oz (0.5–1.0 kg) (L.L.Bean Down-Alternative Damask Pillow, soft 18 oz –
+      firm 35 oz; Pacific Coast Feather Restful Nights standard 20–23 oz); 48×74 cm is common in China
+    note: same fill as the pillow, shares its material parameters
+  items:
+  - asset: cushion
+    mass_kg: 0.4
+    size_m:
+    - 0.435
+    - 0.416
+    - 0.19
+    note: standing on the armchair
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 4
+      - 4
+      - 2
+      mass_kg: 0.4
+      poisson: 0.2
+      size_m:
+      - 0.43
+      - 0.42
+      - 0.17
+      young: 4000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 173.5
+      strain: 172.9
+    half_load_sink_mm:
+      elastic: 30.8
+      strain: 30.4
+    load:
+      ball_radius_m: 0.09
+      kg: 4.5
+    sink_mm:
+      elastic: 50.2
+      strain: 49.9
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.045
+
+# dishtowel_cotton: cotton dish towel (plain weave / waffle). Items of one class share one set of material parameters.
+dishtowel_cotton:
+  id: dishtowel_cotton
+  name: dishtowel_cotton
+  kind: cloth
+  class: cotton_plain
+  title: cotton dish towel (plain weave / waffle)
+  replaces:
+  - dish_towel
+  mass_kg: 0.079
+  size_m:
+  - 0.65
+  - 0.45
+  grid_m: 0.05
+  radius_m: 0.001
+  dof: full
+  elasticity:
+    young: 67670000.0
+    poisson: 0.3
+    thickness: 0.0001478
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.0015
+  reference:
+    areal_density_kg_m2: 0.27
+    thickness_m: 0.0008
+    bending_stiffness_Nm: 1.0e-05
+    stretch_stiffness_N_m: 10000.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0021 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - KES-FB2 bending stiffness B, cotton plain weave 0.05–0.15 gf·cm²/cm, knits 0.02–0.08 gf·cm²/cm (Kawabata 1980, The Standardization
+      and Analysis of Hand Evaluation; 1 gf·cm²/cm = 9.8e-5 N·m); KES-FB1 tensile EMT, woven about 3–6 %, knits 20–50 % (at 500 gf/cm).
+      Same numbers as the X2 entries
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: ''
+  items:
+  - asset: dish_towel
+    mass_kg: 0.08
+    size_m:
+    - 0.65
+    - 0.45
+    note: folded in 4 layers
+
+# garment_jersey: T-shirt (cotton jersey). Items of one class share one set of material parameters.
+garment_jersey:
+  id: garment_jersey
+  name: garment_jersey
+  kind: cloth
+  class: jersey
+  title: T-shirt (cotton jersey)
+  replaces:
+  - hung_tshirt_grey
+  - hung_tshirt_white
+  mass_kg: 0.063
+  size_m:
+  - 0.7
+  - 0.5
+  grid_m: 0.05
+  radius_m: 0.001
+  dof: full
+  elasticity:
+    young: 7177000.0
+    poisson: 0.3
+    thickness: 0.000209
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.00153
+  reference:
+    areal_density_kg_m2: 0.18
+    thickness_m: 0.0008
+    bending_stiffness_Nm: 3.0e-06
+    stretch_stiffness_N_m: 1500.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0021 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - KES-FB2 bending stiffness B, cotton plain weave 0.05–0.15 gf·cm²/cm, knits 0.02–0.08 gf·cm²/cm (Kawabata 1980, The Standardization
+      and Analysis of Hand Evaluation; 1 gf·cm²/cm = 9.8e-5 N·m); KES-FB1 tensile EMT, woven about 3–6 %, knits 20–50 % (at 500 gf/cm).
+      Same numbers as the X2 entries
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: jersey 140–200 g/m²; B = 0.03 gf·cm²/cm; the representative item is one body panel. Hanging garments need a mesh in the
+      shape of the garment pieces
+  items:
+  - asset: hung_tshirt_grey
+    mass_kg: 0.17
+    size_m:
+    - 0.7
+    - 0.5
+    note: garment 0.17 kg + wooden hanger 0.17 kg
+  - asset: hung_tshirt_white
+    mass_kg: 0.16
+    size_m:
+    - 0.7
+    - 0.5
+
+# garment_knit: sweaters and cardigans (knit). Items of one class share one set of material parameters.
+garment_knit:
+  id: garment_knit
+  name: garment_knit
+  kind: cloth
+  class: knit
+  title: sweaters and cardigans (knit)
+  replaces:
+  - hung_sweater_greyblue
+  - hung_sweater_maroon
+  - hung_cardigan_blue
+  - hung_door_cardigan
+  mass_kg: 0.105
+  size_m:
+  - 0.7
+  - 0.5
+  grid_m: 0.05
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 5559000.0
+    poisson: 0.3
+    thickness: 0.0002698
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.00153
+  reference:
+    areal_density_kg_m2: 0.3
+    thickness_m: 0.003
+    bending_stiffness_Nm: 5.0e-06
+    stretch_stiffness_N_m: 1500.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0021 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - KES-FB2 bending stiffness B, cotton plain weave 0.05–0.15 gf·cm²/cm, knits 0.02–0.08 gf·cm²/cm (Kawabata 1980, The Standardization
+      and Analysis of Hand Evaluation; 1 gf·cm²/cm = 9.8e-5 N·m); KES-FB1 tensile EMT, woven about 3–6 %, knits 20–50 % (at 500 gf/cm).
+      Same numbers as the X2 entries
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: same numbers as the knit class of the X2 entries (wool / acrylic knit 250–400 g/m²)
+  items:
+  - asset: hung_sweater_greyblue
+    mass_kg: 0.36
+    size_m:
+    - 0.7
+    - 0.5
+  - asset: hung_sweater_maroon
+    mass_kg: 0.46
+    size_m:
+    - 0.7
+    - 0.5
+  - asset: hung_cardigan_blue
+    mass_kg: 0.42
+    size_m:
+    - 0.7
+    - 0.5
+  - asset: hung_door_cardigan
+    mass_kg: 0.55
+    size_m:
+    - 0.8
+    - 0.55
+
+# garment_twill: trousers (cotton twill / khaki). Items of one class share one set of material parameters.
+garment_twill:
+  id: garment_twill
+  name: garment_twill
+  kind: cloth
+  class: twill
+  title: trousers (cotton twill / khaki)
+  replaces:
+  - hung_pants_grey
+  - hung_pants_khaki
+  mass_kg: 0.117
+  size_m:
+  - 1.0
+  - 0.45
+  grid_m: 0.05
+  radius_m: 0.001
+  dof: full
+  elasticity:
+    young: 135300000.0
+    poisson: 0.3
+    thickness: 0.0001478
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.00154
+  reference:
+    areal_density_kg_m2: 0.26
+    thickness_m: 0.0006
+    bending_stiffness_Nm: 2.0e-05
+    stretch_stiffness_N_m: 20000.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0021 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - KES-FB2 bending stiffness B, cotton plain weave 0.05–0.15 gf·cm²/cm, knits 0.02–0.08 gf·cm²/cm (Kawabata 1980, The Standardization
+      and Analysis of Hand Evaluation; 1 gf·cm²/cm = 9.8e-5 N·m); KES-FB1 tensile EMT, woven about 3–6 %, knits 20–50 % (at 500 gf/cm).
+      Same numbers as the X2 entries
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: twill khaki 200–300 g/m²; B = 0.2 gf·cm²/cm (heavy cotton twill 0.1–0.3)
+  items:
+  - asset: hung_pants_grey
+    mass_kg: 0.44
+    size_m:
+    - 1.0
+    - 0.45
+  - asset: hung_pants_khaki
+    mass_kg: 0.48
+    size_m:
+    - 1.0
+    - 0.45
+
+# pillow: pillow (polyester fiber filled). Items of one class share one set of material parameters.
+pillow:
+  id: pillow
+  name: pillow
+  kind: volume
+  class: fiber_pillow
+  title: pillow (polyester fiber filled)
+  replaces:
+  - pillow
+  - pillow_dented
+  mass_kg: 0.6
+  size_m:
+  - 0.77
+  - 0.43
+  - 0.145
+  grid_m: 0.07
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 6
+  - 4
+  - 2
+  elasticity:
+    young: 4000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: -15000 -245
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  reference:
+    source:
+    - standard pillow 20×26 in (51×66 cm), polyester fill 18–35 oz (0.5–1.0 kg) (L.L.Bean Down-Alternative Damask Pillow, soft 18 oz –
+      firm 35 oz; Pacific Coast Feather Restful Nights standard 20–23 oz); 48×74 cm is common in China
+    note: Young's modulus calibrated so that a 4.5 kg head sinks 3–8 cm; a 6×4×2 control grid is needed for a local dent
+  items:
+  - asset: pillow
+    mass_kg: 0.6
+    size_m:
+    - 0.77
+    - 0.43
+    - 0.145
+  - asset: pillow_dented
+    mass_kg: 0.6
+    size_m:
+    - 0.77
+    - 0.43
+    - 0.145
+    note: the same pillow with the look of a dent pressed by a head
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 6
+      - 4
+      - 2
+      mass_kg: 0.6
+      poisson: 0.2
+      size_m:
+      - 0.77
+      - 0.43
+      - 0.145
+      young: 4000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 148.6
+      strain: 148.2
+    half_load_sink_mm:
+      elastic: 30.8
+      strain: 29.4
+    load:
+      ball_radius_m: 0.09
+      kg: 4.5
+    sink_mm:
+      elastic: 55.8
+      strain: 56.0
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.045
+
+# quilt: quilt (cotton shell, polyester fill, spring / autumn weight). Items of one class share one set of material parameters.
+quilt:
+  id: quilt
+  name: quilt
+  kind: cloth
+  class: quilt
+  title: quilt (cotton shell, polyester fill, spring / autumn weight)
+  replaces:
+  - quilt_lying
+  - quilt_semi
+  - quilt_aside
+  mass_kg: 2.001
+  size_m:
+  - 2.0
+  - 1.5
+  grid_m: 0.1
+  radius_m: 0.01
+  dof: full
+  elasticity:
+    young: 34940000.0
+    poisson: 0.3
+    thickness: 0.0005724
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.00643
+  reference:
+    areal_density_kg_m2: 0.667
+    thickness_m: 0.02
+    bending_stiffness_Nm: 0.0003
+    stretch_stiffness_N_m: 20000.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0089 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - twin comforter (66–68×88–90 in ≈ 1.7×2.3 m) polyester fill 23–30 oz (0.65–0.85 kg), whole comforter 5.0–5.35 lb (2.3–2.4 kg)
+      ≈ 0.6 kg/m² (retail data, Perigold/Downlite 66×90 in 23 oz; Macy's Hotel Collection Primaloft 68×90 in 30 oz; Allied Home
+      68×90 in 29 oz)
+    - KES-FB2 bending stiffness B, cotton plain weave 0.05–0.15 gf·cm²/cm, knits 0.02–0.08 gf·cm²/cm (Kawabata 1980, The Standardization
+      and Analysis of Hand Evaluation; 1 gf·cm²/cm = 9.8e-5 N·m); KES-FB1 tensile EMT, woven about 3–6 %, knits 20–50 % (at 500 gf/cm).
+      Same numbers as the X2 entries
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: two cotton shell layers (each B≈0.1 gf·cm²/cm ≈ 1e-5 N·m, S≈1e4 N/m) around polyester batting; quilted, the whole bends with
+      3e-4 N·m (bending length (D/w)^(1/3) ≈ 3.6 cm); the two shell layers carry the stretch, S = 2e4 N/m; loft 2–4 cm, contact radius
+      1 cm (about 2 cm thick lying flat under load). Simulation grid 10 cm (below 7 cm the whole room is too slow)
+  items:
+  - asset: quilt_lying
+    mass_kg: 2.0
+    size_m:
+    - 2.0
+    - 1.5
+    note: the current rigid shell is only 1.02 m wide (a single quilt is usually 1.5 m)
+  - asset: quilt_semi
+    mass_kg: 2.0
+    size_m:
+    - 2.0
+    - 1.5
+  - asset: quilt_aside
+    mass_kg: 2.0
+    size_m:
+    - 2.0
+    - 1.5
+
+# sponge: kitchen sponge. Items of one class share one set of material parameters.
+sponge:
+  id: sponge
+  name: sponge
+  kind: volume
+  class: pu_sponge
+  title: kitchen sponge
+  replaces:
+  - sponge_1
+  - sponge_2
+  - sponge_3
+  mass_kg: 0.012
+  size_m:
+  - 0.1
+  - 0.07
+  - 0.033
+  grid_m: 0.035
+  radius_m: 0.002
+  dof: trilinear
+  cellcount:
+  - 2
+  - 2
+  - 1
+  elasticity:
+    young: 10000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.7
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: -15000 -245
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  reference:
+    source:
+    - flexible polyurethane foam (high-resilience seat foam) compression stress CLD40% (ISO 3386-1) 3–6 kPa → secant modulus at 40 %
+      7.5–15 kPa; kitchen sponges (polyurethane / cellulose) are of the same order
+    note: ''
+  items:
+  - asset: sponge_1
+    mass_kg: 0.012
+    size_m:
+    - 0.1
+    - 0.071
+    - 0.033
+  - asset: sponge_2
+    mass_kg: 0.012
+    size_m:
+    - 0.08
+    - 0.059
+    - 0.024
+  - asset: sponge_3
+    mass_kg: 0.012
+    size_m:
+    - 0.11
+    - 0.079
+    - 0.029
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 2
+      - 2
+      - 1
+      mass_kg: 0.012
+      poisson: 0.2
+      size_m:
+      - 0.1
+      - 0.07
+      - 0.033
+      young: 10000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 34.9
+      strain: 34.8
+    half_load_sink_mm:
+      elastic: 7.3
+      strain: 7.7
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 12.1
+      strain: 12.2
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.0083
+
+# towel_terry: terry towel (loop pile). Items of one class share one set of material parameters.
+towel_terry:
+  id: towel_terry
+  name: towel_terry
+  kind: cloth
+  class: terry
+  title: terry towel (loop pile)
+  replaces:
+  - towel_hung_blue
+  - towel_hung_yellow
+  - towel_blue
+  - towel_folded
+  - towel_crumpled
+  - towel_crumpled_3
+  mass_kg: 0.1093
+  size_m:
+  - 0.72
+  - 0.33
+  grid_m: 0.03
+  radius_m: 0.0025
+  dof: full
+  elasticity:
+    young: 21840000.0
+    poisson: 0.3
+    thickness: 0.0002289
+    elastic2d: both
+    damping: 0.002
+  contact:
+    friction: 0.5
+    condim: 3
+    selfcollide: none
+    passive: false
+    solref: 0.02 1           # soft by default; -15000 -245 is the stiff value meant for contacts with the pinch set (finger pads, the
+                             #   resident's hands)
+    solimp: 0.99 0.999 0.001 0.5 2
+    solmix: 1000
+  air_damping_Ns_m: 0.00057
+  reference:
+    areal_density_kg_m2: 0.46
+    thickness_m: 0.005
+    bending_stiffness_Nm: 1.2e-05
+    stretch_stiffness_N_m: 5000.0
+    flex_calibration: K_FLEX=2.0; t_e = sqrt(12(1-ν²)·K·D/S), E = S/t_e (same convention as the X2 entries)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, A_v = 0.0008 m²/vertex, v_ref = 1.0 m/s
+    source:
+    - Krasteva & Kandzhikova 2015, Objective Evaluation of the Handle of Woven Terry Fabrics, JTATM 9(3); 9 terry fabrics 318–626 g/m²,
+      3.6–6.8 mm thick at 0.1 kPa, cantilever bending stiffness 7.0–20.5 µN·m (means), static friction 0.33–0.51
+      (https://jtatm.textiles.ncsu.edu/index.php/JTATM/article/view/7926)
+    - drag coefficient of a flat plate normal to the flow C_d ≈ 1.17–2.0 (Hoerner, Fluid-Dynamic Drag, 1965), air ρ = 1.2 kg/m³
+    note: bending stiffness 1.2e-5 N·m, the middle of the cantilever means of the nine terry fabrics in Krasteva 2015; the ground weave
+      (plain) carries the in-plane stretch and the loops make it softer than plain cotton, 5e3 N/m
+  items:
+  - asset: towel_hung_blue
+    mass_kg: 0.109
+    size_m:
+    - 0.72
+    - 0.33
+  - asset: towel_hung_yellow
+    mass_kg: 0.103
+    size_m:
+    - 0.7
+    - 0.32
+  - asset: towel_blue
+    mass_kg: 0.5
+    size_m:
+    - 1.4
+    - 0.7
+    note: folded bath towel
+  - asset: towel_folded
+    mass_kg: 0.25
+    size_m:
+    - 1.0
+    - 0.5
+    note: folded towel
+  - asset: towel_crumpled
+    mass_kg: 0.146
+    size_m:
+    - 0.7
+    - 0.35
+    note: crumpled into a ball
+  - asset: towel_crumpled_3
+    mass_kg: 0.12
+    size_m:
+    - 0.6
+    - 0.3
+    note: crumpled into a ball
+
+# bag_cosmetic: cosmetic bag fabric (coated polyester / PU leather, lined). Items of one class share one set of material parameters.
+# Basis: coated polyester oxford or PU leather 300–500 g/m² (with lining), 0.6–1 mm thick; bending stiffness between canvas and leather,
+#   4e-4 N·m
+bag_cosmetic:
+  id: bag_cosmetic
+  name: bag_cosmetic
+  kind: cloth
+  class: pu_pouch
+  replaces:
+  - handbag
+  assets:
+  - handbag
+  count: 1
+  mass_kg: 0.4
+  size_m:
+  - 0.29
+  - 0.3
+  grid_m: 0.03
+  radius_m: 0.004
+  dof: full
+  elasticity:
+    young: 39300000.0
+    poisson: 0.3
+    thickness: 0.000763
+    elastic2d: both
+    damping: 0.05
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: cosmetic bag fabric (coated polyester / PU leather, lined)
+    material_tag: fabric
+    layers: 2
+    areal_density_kg_m2: 4.5977
+    areal_density_per_layer_real_kg_m2: 0.45
+    layer_thickness_m: 0.0008
+    stack_thickness_m: 0.008
+    bending_stiffness_Nm:
+      per_layer: 0.0004
+      item: 0.0008
+    stretch_stiffness_N_m:
+      per_layer: 30000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: coated polyester oxford or PU leather 300–500 g/m² (with lining), 0.6–1 mm thick; bending stiffness between canvas and leather,
+      4e-4 N·m
+    note: hexagonal zip cosmetic bag (AllSides scan) flattened, 29 wide, height 20 + unfolded side panels → 30 cm, two layers; a large
+      empty toiletry / cosmetic bag with frame, zipper and lining weighs 0.15–0.45 kg
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00072 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: handbag
+    state: standing and holding things, the item is the rigid thin-walled container of the asset, whose opening rim is a hinged body
+      (zipper open = rim folded outward, see zip in the description of the object); lying flat or folded, it uses this flex definition
+    test: closed, nothing goes in; the opening force; open, things go in and come out; closed and upside down, nothing falls out
+  air_damping_Ns_m: 0.000518
+
+# bag_laptop: laptop bag fabric (600D polyester + 5 mm foam padding + lining). Items of one class share one set of material parameters.
+# Basis: the front and back panels of a laptop bag are 600D polyester (about 250–300 g/m²) around 5 mm EPE / polyurethane foam padding plus
+#   lining, about 1–1.5 kg/m² in total (estimate); as a foam sandwich panel, two fabric layers E·t ≈ 3e4 N/m 5 mm apart, D ≈ E·t·(5
+#   mm)²/4·0.1 (foam shear leaves only a tenth of the sandwich effect), a little over a tenth of 2e-2, so 5e-3 N·m (estimate)
+bag_laptop:
+  id: bag_laptop
+  name: bag_laptop
+  kind: cloth
+  class: padded_polyester
+  replaces:
+  - briefcase
+  assets:
+  - briefcase
+  count: 1
+  mass_kg: 1.373
+  size_m:
+  - 0.43
+  - 0.4
+  grid_m: 0.04
+  radius_m: 0.006
+  dof: full
+  elasticity:
+    young: 11100000.0
+    poisson: 0.3
+    thickness: 0.0027
+    elastic2d: both
+    damping: 0.3
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: laptop bag fabric (600D polyester + 5 mm foam padding + lining)
+    material_tag: fabric
+    layers: 2
+    areal_density_kg_m2: 7.9826
+    areal_density_per_layer_real_kg_m2: 1.4
+    layer_thickness_m: 0.006
+    stack_thickness_m: 0.012
+    bending_stiffness_Nm:
+      per_layer: 0.005
+      item: 0.01
+    stretch_stiffness_N_m:
+      per_layer: 30000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: the front and back panels of a laptop bag are 600D polyester (about 250–300 g/m²) around 5 mm EPE / polyurethane foam padding
+      plus lining, about 1–1.5 kg/m² in total (estimate); as a foam sandwich panel, two fabric layers E·t ≈ 3e4 N/m 5 mm apart, D ≈ E·t·(5
+      mm)²/4·0.1 (foam shear leaves only a tenth of the sandwich effect), a little over a tenth of 2e-2, so 5e-3 N·m (estimate)
+    note: 15.6 inch laptop bag flattened, body 43 wide, height 33 + unfolded bottom and side panels → 40 cm, two layers (front and back
+      panels); mass 1.373 kg as researched for the object
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00130 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: briefcase
+    state: standing and holding things, the item is the rigid thin-walled container of the asset, whose opening rim is a hinged body
+      (zipper open = rim folded outward, see zip in the description of the object); lying flat or folded, it uses this flex definition
+    test: closed, nothing goes in; the opening force; open, things go in and come out; closed and upside down, nothing falls out
+  air_damping_Ns_m: 0.000938
+
+# bag_net: nylon / PE mesh bag. Items of one class share one set of material parameters.
+# Basis: a mesh bag is woven from 0.3–0.6 mm monofilament with a large open area; equivalent areal density 30–50 g/m²; the net has almost no
+#   bending stiffness (monofilament D of order 1e-7–1e-6 N·m/m) and the meshes make in-plane stretch very soft, about 1e3–3e3 N/m
+bag_net:
+  id: bag_net
+  name: bag_net
+  kind: cloth
+  class: pe_net
+  replaces:
+  - net_bag
+  assets:
+  - net_bag_open
+  count: 1
+  mass_kg: 0.02
+  size_m:
+  - 0.28
+  - 0.3
+  grid_m: 0.025
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 54100000.0
+    poisson: 0.3
+    thickness: 7.39e-05
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.4
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: nylon / PE mesh bag
+    material_tag: plastic_soft
+    layers: 2
+    areal_density_kg_m2: 0.2381
+    areal_density_per_layer_real_kg_m2: 0.04
+    layer_thickness_m: 0.0005
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 5.0e-07
+      item: 1.0e-06
+    stretch_stiffness_N_m:
+      per_layer: 2000.0
+      item: 4000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: a mesh bag is woven from 0.3–0.6 mm monofilament with a large open area; equivalent areal density 30–50 g/m²; the net has almost
+      no bending stiffness (monofilament D of order 1e-7–1e-6 N·m/m) and the meshes make in-plane stretch very soft, about 1e3–3e3 N/m
+    note: mesh bag flattened, opening circumference about 0.57 m → 0.28 m wide laid flat, 0.30 m high, two layers; 10–30 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00054 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: net_bag_open
+    state: standing with the opening spread and holding things, the item is the rigid thin-walled open container of the asset
+      (collision shape in hollow of the description of the object); lying flat or folded, it uses this flex definition
+    test: things put in stay in the bag; lifting them out does not drag the bag along
+  air_damping_Ns_m: 0.000388
+
+# bag_paper: kraft paper bag (80–120 g/m²). Items of one class share one set of material parameters.
+# Basis: kraft sack paper 80–120 g/m², 0.1–0.15 mm thick; geometric mean tensile stiffness index about 5 kN·m/g → S ≈ 4.5e5 N/m; D = S t²/12
+#   ≈ 5e-4 N·m (Niskanen, Paper Physics; sack paper ISO 5628 bending stiffness 0.3–0.8 mN·m)
+bag_paper:
+  id: bag_paper
+  name: bag_paper
+  kind: cloth
+  class: kraft
+  replaces:
+  - paperbag
+  assets:
+  - paperbag
+  count: 1
+  mass_kg: 0.05
+  size_m:
+  - 0.26
+  - 0.44
+  grid_m: 0.03
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 35200000.0
+    poisson: 0.3
+    thickness: 0.000853
+    elastic2d: both
+    damping: 0.1
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: kraft paper bag (80–120 g/m²)
+    material_tag: paper
+    layers: 2
+    areal_density_kg_m2: 0.4371
+    areal_density_per_layer_real_kg_m2: 0.1
+    layer_thickness_m: 0.00013
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 0.0005
+      item: 0.001
+    stretch_stiffness_N_m:
+      per_layer: 450000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: kraft sack paper 80–120 g/m², 0.1–0.15 mm thick; geometric mean tensile stiffness index about 5 kN·m/g → S ≈ 4.5e5 N/m; D = S
+      t²/12 ≈ 5e-4 N·m (Niskanen, Paper Physics; sack paper ISO 5628 bending stiffness 0.3–0.8 mN·m)
+    note: kraft paper bag (no handles) folded flat, 26 wide, 44 high, two layers; 35–80 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00072 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: paperbag
+    state: standing with the opening spread and holding things, the item is the rigid thin-walled open container of the asset
+      (collision shape in hollow of the description of the object); lying flat or folded, it uses this flex definition
+    test: things put in stay in the bag; lifting them out does not drag the bag along
+  air_damping_Ns_m: 0.000515
+
+# bag_paper_small: kraft paper bag (80–120 g/m²). Items of one class share one set of material parameters.
+# Basis: kraft sack paper 80–120 g/m², 0.1–0.15 mm thick; geometric mean tensile stiffness index about 5 kN·m/g → S ≈ 4.5e5 N/m; D = S t²/12
+#   ≈ 5e-4 N·m (Niskanen, Paper Physics; sack paper ISO 5628 bending stiffness 0.3–0.8 mN·m)
+bag_paper_small:
+  id: bag_paper_small
+  name: bag_paper_small
+  kind: cloth
+  class: kraft
+  replaces:
+  - paper_bag
+  assets:
+  - paperbag_open
+  count: 1
+  mass_kg: 0.06
+  size_m:
+  - 0.18
+  - 0.36
+  grid_m: 0.03
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 35200000.0
+    poisson: 0.3
+    thickness: 0.000853
+    elastic2d: both
+    damping: 0.1
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: kraft paper bag (80–120 g/m²)
+    material_tag: paper
+    layers: 2
+    areal_density_kg_m2: 0.9259
+    areal_density_per_layer_real_kg_m2: 0.1
+    layer_thickness_m: 0.00013
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 0.0005
+      item: 0.001
+    stretch_stiffness_N_m:
+      per_layer: 450000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: kraft sack paper 80–120 g/m², 0.1–0.15 mm thick; geometric mean tensile stiffness index about 5 kN·m/g → S ≈ 4.5e5 N/m; D = S
+      t²/12 ≈ 5e-4 N·m (Niskanen, Paper Physics; sack paper ISO 5628 bending stiffness 0.3–0.8 mN·m)
+    note: small kraft paper bag with twisted paper handles folded flat, 18 wide, height 32 + bottom gusset 4.5 → 36 cm, two layers (the
+      gusset and bottom folds are counted in the areal density); 25–70 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00071 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: paperbag_open
+    state: standing with the opening spread and holding things, the item is the rigid thin-walled open container of the asset
+      (collision shape in hollow of the description of the object); lying flat or folded, it uses this flex definition
+    test: things put in stay in the bag; lifting them out does not drag the bag along
+  air_damping_Ns_m: 0.000513
+
+# bag_plastic: HDPE T-shirt bag film (10–15 µm). Items of one class share one set of material parameters.
+# Basis: HDPE T-shirt bag film 10–15 µm thick (GB/T 21661 plastic shopping bags; supermarket bags ≥ 0.025 mm, thin T-shirt bags 10–15 µm),
+#   density 0.95 g/cm³ → 13 g/m²; E ≈ 1 GPa, S = E t = 1.4e4 N/m, D = E t³/12 = 2.3e-7 N·m
+bag_plastic:
+  id: bag_plastic
+  name: bag_plastic
+  kind: cloth
+  class: pe_film
+  replaces:
+  - bag_on_hook
+  - plastic_bag
+  assets:
+  - plastic_bag_open
+  count: 1
+  mass_kg: 0.008
+  size_m:
+  - 0.28
+  - 0.4
+  grid_m: 0.025
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 1590000000.0
+    poisson: 0.3
+    thickness: 1.77e-05
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.4
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: HDPE T-shirt bag film (10–15 µm)
+    material_tag: plastic_soft
+    layers: 2
+    areal_density_kg_m2: 0.0714
+    areal_density_per_layer_real_kg_m2: 0.014
+    layer_thickness_m: 1.4e-05
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 2.0e-07
+      item: 4.0e-07
+    stretch_stiffness_N_m:
+      per_layer: 14000.0
+      item: 28000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: HDPE T-shirt bag film 10–15 µm thick (GB/T 21661 plastic shopping bags; supermarket bags ≥ 0.025 mm, thin T-shirt bags 10–15
+      µm), density 0.95 g/cm³ → 13 g/m²; E ≈ 1 GPa, S = E t = 1.4e4 N/m, D = E t³/12 = 2.3e-7 N·m
+    note: white HDPE T-shirt bag flattened, opening circumference about 0.57 m → 0.28 m wide laid flat, 0.40 m high with handles, two
+      layers; 4–10 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00055 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: plastic_bag_open
+    state: standing with the opening spread and holding things, the item is the rigid thin-walled open container of the asset
+      (collision shape in hollow of the description of the object); lying flat or folded, it uses this flex definition
+    test: things put in stay in the bag; lifting them out does not drag the bag along
+  air_damping_Ns_m: 0.000395
+
+# bag_shopping: kraft paper bag (80–120 g/m²). Items of one class share one set of material parameters.
+# Basis: kraft sack paper 80–120 g/m², 0.1–0.15 mm thick; geometric mean tensile stiffness index about 5 kN·m/g → S ≈ 4.5e5 N/m; D = S t²/12
+#   ≈ 5e-4 N·m (Niskanen, Paper Physics; sack paper ISO 5628 bending stiffness 0.3–0.8 mN·m)
+bag_shopping:
+  id: bag_shopping
+  name: bag_shopping
+  kind: cloth
+  class: kraft
+  replaces:
+  - shopping_bag
+  assets:
+  - paperbag_2
+  count: 1
+  mass_kg: 0.06
+  size_m:
+  - 0.26
+  - 0.44
+  grid_m: 0.03
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 35200000.0
+    poisson: 0.3
+    thickness: 0.000853
+    elastic2d: both
+    damping: 0.1
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: kraft paper bag (80–120 g/m²)
+    material_tag: paper
+    layers: 2
+    areal_density_kg_m2: 0.5245
+    areal_density_per_layer_real_kg_m2: 0.1
+    layer_thickness_m: 0.00013
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 0.0005
+      item: 0.001
+    stretch_stiffness_N_m:
+      per_layer: 450000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: kraft sack paper 80–120 g/m², 0.1–0.15 mm thick; geometric mean tensile stiffness index about 5 kN·m/g → S ≈ 4.5e5 N/m; D = S
+      t²/12 ≈ 5e-4 N·m (Niskanen, Paper Physics; sack paper ISO 5628 bending stiffness 0.3–0.8 mN·m)
+    note: supermarket kraft paper shopping bag folded flat, 26 wide, height 36 + bottom gusset 8 → 44 cm, two layers; 45–90 g with handles
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00072 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: paperbag_2
+    state: standing with the opening spread and holding things, the item is the rigid thin-walled open container of the asset
+      (collision shape in hollow of the description of the object); lying flat or folded, it uses this flex definition
+    test: things put in stay in the bag; lifting them out does not drag the bag along
+  air_damping_Ns_m: 0.000515
+
+# bag_shoulder: bag leather (cowhide / PU leather, 1–1.4 mm). Items of one class share one set of material parameters.
+# Basis: bag leather 1.0–1.4 mm, areal density 0.8–1.2 kg/m²; low-strain tensile modulus 10–50 MPa → D = E t³/12 ≈ 1.4e-3–7e-3, 3e-3 N·m (a
+#   medium-soft leather reading 4–6 mm on the ISO 17235 softness gauge); tensile stiffness E t ≈ 2.4e4–6e4 N/m
+bag_shoulder:
+  id: bag_shoulder
+  name: bag_shoulder
+  kind: cloth
+  class: leather
+  replaces:
+  - shoulder_bag
+  assets:
+  - shoulder_bag
+  count: 1
+  mass_kg: 0.5
+  size_m:
+  - 0.2
+  - 0.23
+  grid_m: 0.03
+  radius_m: 0.004
+  dof: full
+  elasticity:
+    young: 14400000.0
+    poisson: 0.3
+    thickness: 0.00209
+    elastic2d: both
+    damping: 0.05
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.008 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: rubber
+  reference:
+    material: bag leather (cowhide / PU leather, 1–1.4 mm)
+    material_tag: leather
+    layers: 2
+    areal_density_kg_m2: 10.8696
+    areal_density_per_layer_real_kg_m2: 1.0
+    layer_thickness_m: 0.0012
+    stack_thickness_m: 0.008
+    bending_stiffness_Nm:
+      per_layer: 0.003
+      item: 0.006
+    stretch_stiffness_N_m:
+      per_layer: 30000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: bag leather 1.0–1.4 mm, areal density 0.8–1.2 kg/m²; low-strain tensile modulus 10–50 MPa → D = E t³/12 ≈ 1.4e-3–7e-3, 3e-3 N·m
+      (a medium-soft leather reading 4–6 mm on the ISO 17235 softness gauge); tensile stiffness E t ≈ 2.4e4–6e4 N/m
+    note: leather shoulder bag flattened, body 20×18 cm plus a 5 cm bottom, two layers; empty 0.4–1.0 kg (hardware and strap included)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00064 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: shoulder_bag
+    state: standing and holding things, the item is the rigid thin-walled container of the asset, whose opening rim is a hinged body
+      (zipper open = rim folded outward, see zip in the description of the object); lying flat or folded, it uses this flex definition
+    test: closed, nothing goes in; the opening force; open, things go in and come out; closed and upside down, nothing falls out
+  air_damping_Ns_m: 0.00046
+
+# bag_tote: canvas (cotton). Items of one class share one set of material parameters.
+# Basis: 12 oz canvas about 400 g/m², 10 oz 340 g/m², 0.5–0.7 mm thick; KES-FB2 bending stiffness of heavy cotton canvas / denim 1–3
+#   gf·cm²/cm → 1e-4–3e-4 N·m, 2e-4; tensile stiffness (EMT 2–3 %) about 3e4 N/m
+bag_tote:
+  id: bag_tote
+  name: bag_tote
+  kind: cloth
+  class: canvas
+  replaces:
+  - tote_bag
+  assets:
+  - tote_bag
+  count: 1
+  mass_kg: 0.35
+  size_m:
+  - 0.3
+  - 0.34
+  grid_m: 0.03
+  radius_m: 0.003
+  dof: full
+  elasticity:
+    young: 55600000.0
+    poisson: 0.3
+    thickness: 0.00054
+    elastic2d: both
+    damping: 0.05
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: canvas (cotton)
+    material_tag: fabric
+    layers: 2
+    areal_density_kg_m2: 3.4314
+    areal_density_per_layer_real_kg_m2: 0.34
+    layer_thickness_m: 0.0006
+    stack_thickness_m: 0.006
+    bending_stiffness_Nm:
+      per_layer: 0.0002
+      item: 0.0004
+    stretch_stiffness_N_m:
+      per_layer: 30000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: 12 oz canvas about 400 g/m², 10 oz 340 g/m², 0.5–0.7 mm thick; KES-FB2 bending stiffness of heavy cotton canvas / denim 1–3
+      gf·cm²/cm → 1e-4–3e-4 N·m, 2e-4; tensile stiffness (EMT 2–3 %) about 3e4 N/m
+    note: canvas tote laid flat, body 30 wide, height 24 + unfolded bottom gusset 10 → 34 cm, two layers; a heavy canvas tote with
+      lining and zipper weighs 0.2–0.45 kg
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00077 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  container:
+    asset: tote_bag
+    state: standing and holding things, the item is the rigid thin-walled container of the asset, whose opening rim is a hinged body
+      (zipper open = rim folded outward, see zip in the description of the object); lying flat or folded, it uses this flex definition
+    test: closed, nothing goes in; the opening force; open, things go in and come out; closed and upside down, nothing falls out
+  air_damping_Ns_m: 0.000556
+
+# beanie: knit hat (standing hollow crown). Items of one class share one set of material parameters.
+# Basis: a standing knit hat is a 2–4 mm knit wall around air, so the equivalent modulus of a solid block is very low; 10 N should nearly
+#   flatten it (two wall layers of about 1 cm remain) while its own 70 g compresses it only a few percent; from these two conditions 0.3 kPa
+#   (in the solid-block check 10 N compresses it only about half, the ball being smaller than the hat)
+beanie:
+  id: beanie
+  name: beanie
+  kind: volume
+  class: knit_dome
+  replaces:
+  - beanie
+  assets:
+  - beanie
+  mass_kg: 0.07
+  size_m:
+  - 0.22
+  - 0.24
+  - 0.22
+  grid_m: 0.07
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 1
+  - 1
+  - 1
+  elasticity:
+    young: 300.0
+    poisson: 0.1
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: knit hat (standing hollow crown)
+    material_tag: fabric
+    density_kg_m3: 6.0
+    young_Pa: 300.0
+    source: a standing knit hat is a 2–4 mm knit wall around air, so the equivalent modulus of a solid block is very low; 10 N should nearly
+      flatten it (two wall layers of about 1 cm remain) while its own 70 g compresses it only a few percent; from these two conditions 0.3
+      kPa (in the solid-block check 10 N compresses it only about half, the ball being smaller than the hat)
+    note: standing knit hat (the resident wears it in a task and its brim can be pushed up), a 22×24×22 cm crown, 50–120 g. The crown is
+      hollow; in the room the flexcomp uses type=mesh on the visual mesh and the trilinear control grid deforms the hat
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.03850 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.0277
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 1
+      - 1
+      - 1
+      mass_kg: 0.07
+      poisson: 0.1
+      size_m:
+      - 0.22
+      - 0.24
+      - 0.22
+      young: 300.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 219.2
+      strain: 219.7
+    half_load_sink_mm:
+      elastic: 66.2
+      strain: 60.6
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 124.4
+      strain: 124.9
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.172
+
+# folded_shirt: folded clothes (a stack). Items of one class share one set of material parameters.
+# Basis: KES-FB3 compression, a single fabric layer loses 30–60 % of its thickness from 0.5 to 50 gf/cm² (4.9 kPa) (knits at the high end),
+#   secant modulus 8–16 kPa; folded clothes have air and creases between the layers and are much softer than one layer under a hand press
+#   (1–3 kPa), so 2 kPa; 10 N (a light press of one hand) sinks a stack of sweaters 2–4 cm and one shirt about 1–2 cm
+folded_shirt:
+  id: folded_shirt
+  name: folded_shirt
+  kind: volume
+  class: folded_textile
+  replaces:
+  - shirt_folded
+  assets:
+  - shirt_folded
+  mass_kg: 0.25
+  size_m:
+  - 0.21
+  - 0.3
+  - 0.05
+  grid_m: 0.05
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 2
+  - 2
+  - 1
+  elasticity:
+    young: 2000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: folded clothes (a stack)
+    material_tag: fabric
+    density_kg_m3: 79.4
+    young_Pa: 2000.0
+    source: KES-FB3 compression, a single fabric layer loses 30–60 % of its thickness from 0.5 to 50 gf/cm² (4.9 kPa) (knits at the high
+      end), secant modulus 8–16 kPa; folded clothes have air and creases between the layers and are much softer than one layer under a hand
+      press (1–3 kPa), so 2 kPa; 10 N (a light press of one hand) sinks a stack of sweaters 2–4 cm and one shirt about 1–2 cm
+    note: one folded shirt, 21×30×5 cm, 0.18–0.30 kg
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00983 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.00708
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 2
+      - 2
+      - 1
+      mass_kg: 0.25
+      poisson: 0.2
+      size_m:
+      - 0.21
+      - 0.3
+      - 0.05
+      young: 2000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 53.6
+      strain: 53.7
+    half_load_sink_mm:
+      elastic: 11.4
+      strain: 11.1
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 21.2
+      strain: 21.2
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.0876
+
+# folded_sweater: folded clothes (a stack). Items of one class share one set of material parameters.
+# Basis: KES-FB3 compression, a single fabric layer loses 30–60 % of its thickness from 0.5 to 50 gf/cm² (4.9 kPa) (knits at the high end),
+#   secant modulus 8–16 kPa; folded clothes have air and creases between the layers and are much softer than one layer under a hand press
+#   (1–3 kPa), so 2 kPa; 10 N (a light press of one hand) sinks a stack of sweaters 2–4 cm and one shirt about 1–2 cm
+folded_sweater:
+  id: folded_sweater
+  name: folded_sweater
+  kind: volume
+  class: folded_textile
+  replaces:
+  - sweater_folded
+  assets:
+  - sweater_folded
+  mass_kg: 0.9
+  size_m:
+  - 0.25
+  - 0.3
+  - 0.14
+  grid_m: 0.07
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 2
+  - 2
+  - 1
+  elasticity:
+    young: 2000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: folded clothes (a stack)
+    material_tag: fabric
+    density_kg_m3: 85.7
+    young_Pa: 2000.0
+    source: KES-FB3 compression, a single fabric layer loses 30–60 % of its thickness from 0.5 to 50 gf/cm² (4.9 kPa) (knits at the high
+      end), secant modulus 8–16 kPa; folded clothes have air and creases between the layers and are much softer than one layer under a hand
+      press (1–3 kPa), so 2 kPa; 10 N (a light press of one hand) sinks a stack of sweaters 2–4 cm and one shirt about 1–2 cm
+    note: a stack of folded sweaters (the visual is two stacked, 14.5 cm high), 0.35–0.8 kg each, 0.7–1.6 kg for two
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.01689 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.0122
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 2
+      - 2
+      - 1
+      mass_kg: 0.9
+      poisson: 0.2
+      size_m:
+      - 0.25
+      - 0.3
+      - 0.14
+      young: 2000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 140.5
+      strain: 140.7
+    half_load_sink_mm:
+      elastic: 14.8
+      strain: 15.2
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 28.7
+      strain: 28.9
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.1649
+
+# folded_under: folded clothes (a stack). Items of one class share one set of material parameters.
+# Basis: KES-FB3 compression, a single fabric layer loses 30–60 % of its thickness from 0.5 to 50 gf/cm² (4.9 kPa) (knits at the high end),
+#   secant modulus 8–16 kPa; folded clothes have air and creases between the layers and are much softer than one layer under a hand press
+#   (1–3 kPa), so 2 kPa; 10 N (a light press of one hand) sinks a stack of sweaters 2–4 cm and one shirt about 1–2 cm
+folded_under:
+  id: folded_under
+  name: folded_under
+  kind: volume
+  class: folded_textile
+  replaces:
+  - underwear_folded
+  assets:
+  - underwear_folded
+  mass_kg: 0.45
+  size_m:
+  - 0.2
+  - 0.24
+  - 0.11
+  grid_m: 0.06
+  radius_m: 0.004
+  dof: trilinear
+  cellcount:
+  - 2
+  - 2
+  - 1
+  elasticity:
+    young: 2000.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: folded clothes (a stack)
+    material_tag: fabric
+    density_kg_m3: 85.2
+    young_Pa: 2000.0
+    source: KES-FB3 compression, a single fabric layer loses 30–60 % of its thickness from 0.5 to 50 gf/cm² (4.9 kPa) (knits at the high
+      end), secant modulus 8–16 kPa; folded clothes have air and creases between the layers and are much softer than one layer under a hand
+      press (1–3 kPa), so 2 kPa; 10 N (a light press of one hand) sinks a stack of sweaters 2–4 cm and one shirt about 1–2 cm
+    note: a stack of folded underwear (4–6 cotton undershirts / vests, 11 cm high), 80–120 g each, 0.3–0.7 kg per stack
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.01071 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.00771
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 2
+      - 2
+      - 1
+      mass_kg: 0.45
+      poisson: 0.2
+      size_m:
+      - 0.2
+      - 0.24
+      - 0.11
+      young: 2000.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 111.7
+      strain: 111.8
+    half_load_sink_mm:
+      elastic: 12.1
+      strain: 12.2
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 27.1
+      strain: 27.0
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.1167
+
+# glove_knit_single: knit / yarn (gloves, hats). Items of one class share one set of material parameters.
+# Basis: wool / acrylic knit 250–400 g/m², 1–2 mm thick; KES-FB2 bending stiffness B of knits 0.02–0.08 gf·cm²/cm, 0.05 for chunky yarn →
+#   5e-6 N·m; knits stretch very easily, KES EMT 20–50 % (at 500 gf/cm) → secant tensile stiffness 1e3–2.5e3 N/m, 1.5e3
+glove_knit_single:
+  id: glove_knit_single
+  name: glove_knit_single
+  kind: cloth
+  class: knit
+  replaces:
+  - in_bedside_drawer_bottom_04_gloves_work
+  assets:
+  - gloves_work
+  count: 1
+  mass_kg: 0.04
+  size_m:
+  - 0.1
+  - 0.22
+  grid_m: 0.02
+  radius_m: 0.004
+  dof: full
+  elasticity:
+    young: 11100000.0
+    poisson: 0.3
+    thickness: 0.00027
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: knit / yarn (gloves, hats)
+    material_tag: fabric
+    layers: 2
+    areal_density_kg_m2: 1.8182
+    areal_density_per_layer_real_kg_m2: 0.3
+    layer_thickness_m: 0.0015
+    stack_thickness_m: 0.008
+    bending_stiffness_Nm:
+      per_layer: 5.0e-06
+      item: 1.0e-05
+    stretch_stiffness_N_m:
+      per_layer: 1500.0
+      item: 3000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: wool / acrylic knit 250–400 g/m², 1–2 mm thick; KES-FB2 bending stiffness B of knits 0.02–0.08 gf·cm²/cm, 0.05 for chunky yarn →
+      5e-6 N·m; knits stretch very easily, KES EMT 20–50 % (at 500 gf/cm) → secant tensile stiffness 1e3–2.5e3 N/m, 1.5e3
+    note: a single yellow knit glove (scanned on a hand form in OmniObject3D, standing); laid flat about 10×22 cm, 2 layers, 25–50 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00031 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.00022
+
+# gloves_coated: coated work gloves (knit liner, latex / nitrile coating). Items of one class share one set of material parameters.
+# Basis: knit liner + 0.5–1 mm dipped natural latex / nitrile coating; rubber E 1.5–3 MPa → coating D = E t³/12 ≈ 2e6×(0.8e-3)³/12 ≈ 8.5e-5,
+#   about 1e-4 N·m with the liner; 60–100 g per pair; the coating dominates the tensile stiffness, E t ≈ 2e6×0.8e-3 + knit ≈ 3e3–6e3 N/m
+gloves_coated:
+  id: gloves_coated
+  name: gloves_coated
+  kind: cloth
+  class: coated_glove
+  replaces:
+  - in_wardrobe_shelf_00_gloves_garden
+  assets:
+  - gloves_garden
+  count: 2
+  mass_kg: 0.035
+  size_m:
+  - 0.13
+  - 0.26
+  grid_m: 0.02
+  radius_m: 0.004
+  dof: full
+  elasticity:
+    young: 19900000.0
+    poisson: 0.3
+    thickness: 0.000603
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.9
+    condim: 3
+    solref: 0.008 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: rubber
+  reference:
+    material: coated work gloves (knit liner, latex / nitrile coating)
+    material_tag: rubber
+    layers: 2
+    areal_density_kg_m2: 1.0355
+    areal_density_per_layer_real_kg_m2: 0.55
+    layer_thickness_m: 0.0012
+    stack_thickness_m: 0.008
+    bending_stiffness_Nm:
+      per_layer: 0.0001
+      item: 0.0002
+    stretch_stiffness_N_m:
+      per_layer: 6000.0
+      item: 12000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: knit liner + 0.5–1 mm dipped natural latex / nitrile coating; rubber E 1.5–3 MPa → coating D = E t³/12 ≈ 2e6×(0.8e-3)³/12 ≈
+      8.5e-5, about 1e-4 N·m with the liner; 60–100 g per pair; the coating dominates the tensile stiffness, E t ≈ 2e6×0.8e-3 + knit ≈
+      3e3–6e3 N/m
+    note: 'a pair of coated work gloves side by side, split into two pieces, each 13×26 cm, 35 g (count: 2)'
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00034 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000248
+
+# gloves_knit_pair: knit / yarn (gloves, hats). Items of one class share one set of material parameters.
+# Basis: wool / acrylic knit 250–400 g/m², 1–2 mm thick; KES-FB2 bending stiffness B of knits 0.02–0.08 gf·cm²/cm, 0.05 for chunky yarn →
+#   5e-6 N·m; knits stretch very easily, KES EMT 20–50 % (at 500 gf/cm) → secant tensile stiffness 1e3–2.5e3 N/m, 1.5e3
+gloves_knit_pair:
+  id: gloves_knit_pair
+  name: gloves_knit_pair
+  kind: cloth
+  class: knit
+  replaces:
+  - on_radiator_gloves_knit
+  assets:
+  - gloves_knit
+  count: 1
+  mass_kg: 0.09
+  size_m:
+  - 0.13
+  - 0.24
+  grid_m: 0.02
+  radius_m: 0.004
+  dof: full
+  elasticity:
+    young: 22200000.0
+    poisson: 0.3
+    thickness: 0.00027
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: knit / yarn (gloves, hats)
+    material_tag: fabric
+    layers: 4
+    areal_density_kg_m2: 2.8846
+    areal_density_per_layer_real_kg_m2: 0.3
+    layer_thickness_m: 0.0015
+    stack_thickness_m: 0.008
+    bending_stiffness_Nm:
+      per_layer: 5.0e-06
+      item: 2.0e-05
+    stretch_stiffness_N_m:
+      per_layer: 1500.0
+      item: 6000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: wool / acrylic knit 250–400 g/m², 1–2 mm thick; KES-FB2 bending stiffness B of knits 0.02–0.08 gf·cm²/cm, 0.05 for chunky yarn →
+      5e-6 N·m; knits stretch very easily, KES EMT 20–50 % (at 500 gf/cm) → secant tensile stiffness 1e3–2.5e3 N/m, 1.5e3
+    note: a pair of knit gloves stacked (one on the other, 4 layers), 50–100 g per pair
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00034 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000247
+
+# hat_knit_flat: knit / yarn (gloves, hats). Items of one class share one set of material parameters.
+# Basis: wool / acrylic knit 250–400 g/m², 1–2 mm thick; KES-FB2 bending stiffness B of knits 0.02–0.08 gf·cm²/cm, 0.05 for chunky yarn →
+#   5e-6 N·m; knits stretch very easily, KES EMT 20–50 % (at 500 gf/cm) → secant tensile stiffness 1e3–2.5e3 N/m, 1.5e3
+hat_knit_flat:
+  id: hat_knit_flat
+  name: hat_knit_flat
+  kind: cloth
+  class: knit
+  replaces:
+  - on_radiator_knit_hat
+  assets:
+  - knit_hat
+  count: 1
+  mass_kg: 0.08
+  size_m:
+  - 0.19
+  - 0.21
+  grid_m: 0.02
+  radius_m: 0.004
+  dof: full
+  elasticity:
+    young: 16700000.0
+    poisson: 0.3
+    thickness: 0.00027
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: knit / yarn (gloves, hats)
+    material_tag: fabric
+    layers: 3
+    areal_density_kg_m2: 2.005
+    areal_density_per_layer_real_kg_m2: 0.3
+    layer_thickness_m: 0.0015
+    stack_thickness_m: 0.008
+    bending_stiffness_Nm:
+      per_layer: 5.0e-06
+      item: 1.5e-05
+    stretch_stiffness_N_m:
+      per_layer: 1500.0
+      item: 4500.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: wool / acrylic knit 250–400 g/m², 1–2 mm thick; KES-FB2 bending stiffness B of knits 0.02–0.08 gf·cm²/cm, 0.05 for chunky yarn →
+      5e-6 N·m; knits stretch very easily, KES EMT 20–50 % (at 500 gf/cm) → secant tensile stiffness 1e3–2.5e3 N/m, 1.5e3
+    note: a knit hat flattened and laid flat, 19×21 cm; two layers of crown, 4 at the turned-up brim, about 3 on average; 50–120 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00033 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000237
+
+# mask: three-layer nonwoven mask (spunbond / meltblown PP). Items of one class share one set of material parameters.
+# Basis: disposable medical mask YY/T 0969, 17.5×9.5 cm, spunbond 25 + meltblown 25 + spunbond 25 g/m²; spunbond PP nonwoven bending
+#   stiffness 0.005–0.02 gf·cm²/cm per layer, three layers with pleats about 3e-6 N·m; spunbond tensile stiffness about 1e3–3e3 N/m per
+#   layer
+mask:
+  id: mask
+  name: mask
+  kind: cloth
+  class: nonwoven_pp
+  replaces:
+  - on_shoe_bench_seat_02_mask_pile
+  assets:
+  - mask_pile
+  count: 1
+  mass_kg: 0.004
+  size_m:
+  - 0.175
+  - 0.095
+  grid_m: 0.02
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 43700000.0
+    poisson: 0.3
+    thickness: 0.000114
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: three-layer nonwoven mask (spunbond / meltblown PP)
+    material_tag: fabric
+    layers: 1
+    areal_density_kg_m2: 0.2406
+    areal_density_per_layer_real_kg_m2: 0.075
+    layer_thickness_m: 0.0006
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 3.0e-06
+      item: 3.0e-06
+    stretch_stiffness_N_m:
+      per_layer: 5000.0
+      item: 5000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: disposable medical mask YY/T 0969, 17.5×9.5 cm, spunbond 25 + meltblown 25 + spunbond 25 g/m²; spunbond PP nonwoven bending
+      stiffness 0.005–0.02 gf·cm²/cm per layer, three layers with pleats about 3e-6 N·m; spunbond tensile stiffness about 1e3–3e3 N/m per
+      layer
+    note: a disposable medical mask lying flat (YY/T 0969 size 17.5×9.5 cm), 2.5–4.5 g; the three nonwoven layers are treated as one
+      composite sheet
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00028 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000199
+
+# napkin: cotton napkin (plain weave). Items of one class share one set of material parameters.
+# Basis: cotton napkin 150–200 g/m²; KES-FB2 bending stiffness B of cotton plain weave 0.05–0.15 gf·cm²/cm (Kawabata 1980, 1 gf·cm²/cm =
+#   9.8e-5 N·m), 0.1 → 1e-5 N·m; KES-FB1 tensile EMT about 5 % (at 500 gf/cm) → secant tensile stiffness about 1e4 N/m
+napkin:
+  id: napkin
+  name: napkin
+  kind: cloth
+  class: cotton_napkin
+  replaces:
+  - napkin
+  assets:
+  - napkin
+  count: 1
+  mass_kg: 0.03
+  size_m:
+  - 0.2
+  - 0.1
+  grid_m: 0.02
+  radius_m: 0.0035
+  dof: full
+  elasticity:
+    young: 124000000.0
+    poisson: 0.3
+    thickness: 0.000241
+    elastic2d: both
+    damping: 0.03
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: cotton napkin (plain weave)
+    material_tag: fabric
+    layers: 8
+    areal_density_kg_m2: 1.5
+    areal_density_per_layer_real_kg_m2: 0.18
+    layer_thickness_m: 0.00035
+    stack_thickness_m: 0.007
+    bending_stiffness_Nm:
+      per_layer: 1.0e-05
+      item: 8.0e-05
+    stretch_stiffness_N_m:
+      per_layer: 10000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: cotton napkin 150–200 g/m²; KES-FB2 bending stiffness B of cotton plain weave 0.05–0.15 gf·cm²/cm (Kawabata 1980, 1 gf·cm²/cm =
+      9.8e-5 N·m), 0.1 → 1e-5 N·m; KES-FB1 tensile EMT about 5 % (at 500 gf/cm) → secant tensile stiffness about 1e4 N/m
+    note: the visual is a grey plain-weave cloth (the NVIDIA SimReady cleaning napkin); a 40×40 cm cotton napkin folded three times to
+      20×10 cm, 8 layers; cloth, 30 g
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00030 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000218
+
+# newspaper: newsprint (newspaper). Items of one class share one set of material parameters.
+# Basis: newsprint 40–52 g/m², 65–75 µm thick (GB/T 1910 newsprint; Niskanen, Paper Physics, 2008, chapter 5); tensile stiffness index MD
+#   6–8, CD 2–3 kN·m/g, geometric mean about 4 kN·m/g × 45 g/m² = 1.8e5 N/m; D = S t²/12 = 7e-5 N·m
+newspaper:
+  id: newspaper
+  name: newspaper
+  kind: cloth
+  class: newsprint
+  replaces:
+  - newspaper0
+  - newspaper1
+  assets:
+  - newspaper0
+  - newspaper1
+  count: 1
+  mass_kg: 0.09
+  size_m:
+  - 0.39
+  - 0.27
+  grid_m: 0.03
+  radius_m: 0.003
+  dof: full
+  elasticity:
+    young: 30500000.0
+    poisson: 0.3
+    thickness: 0.000984
+    elastic2d: both
+    damping: 0.1
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: newsprint (newspaper)
+    material_tag: paper
+    layers: 19
+    areal_density_kg_m2: 0.8547
+    areal_density_per_layer_real_kg_m2: 0.045
+    layer_thickness_m: 7.0e-05
+    stack_thickness_m: 0.006
+    bending_stiffness_Nm:
+      per_layer: 7.0e-05
+      item: 0.00133
+    stretch_stiffness_N_m:
+      per_layer: 180000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: newsprint 40–52 g/m², 65–75 µm thick (GB/T 1910 newsprint; Niskanen, Paper Physics, 2008, chapter 5); tensile stiffness index MD
+      6–8, CD 2–3 kN·m/g, geometric mean about 4 kN·m/g × 45 g/m² = 1.8e5 N/m; D = S t²/12 = 7e-5 N·m
+    note: 4 broadsheet sheets (16 pages) folded twice to 39×27 cm, 90 g ÷ 0.105 m² = 0.86 kg/m² ≈ 19 layers of newsprint; the visual
+      mesh is 6.3 mm thick, contact radius 3 mm
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00075 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000542
+
+# paper_towel_sheet: paper towel (single ply). Items of one class share one set of material parameters.
+# Basis: paper towel (N-fold, single ply) 35–42 g/m², bulky, 0.1–0.15 mm thick; softer than newsprint, D = 1.5e-5 N·m (tissue grades of the
+#   same basis weight have about 1/5–1/3 of the bending stiffness of newsprint); tensile stiffness 2e4 N/m
+paper_towel_sheet:
+  id: paper_towel_sheet
+  name: paper_towel_sheet
+  kind: cloth
+  class: towel_paper
+  replaces:
+  - "paper_towel_box_sheet (appears once pulled out)"
+  assets:
+  - paper_towel_dispenser
+  count: 1
+  mass_kg: 0.003
+  size_m:
+  - 0.21
+  - 0.22
+  grid_m: 0.02
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 156000000.0
+    poisson: 0.3
+    thickness: 0.000128
+    elastic2d: both
+    damping: 0.05
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: paper towel (single ply)
+    material_tag: paper
+    layers: 1
+    areal_density_kg_m2: 0.0649
+    areal_density_per_layer_real_kg_m2: 0.038
+    layer_thickness_m: 0.00012
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 1.5e-05
+      item: 1.5e-05
+    stretch_stiffness_N_m:
+      per_layer: 20000.0
+      item: 20000.0
+      capped: false
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: paper towel (N-fold, single ply) 35–42 g/m², bulky, 0.1–0.15 mm thick; softer than newsprint, D = 1.5e-5 N·m (tissue grades of
+      the same basis weight have about 1/5–1/3 of the bending stiffness of newsprint); tensile stiffness 2e4 N/m
+    note: one sheet pulled from the wall-mounted paper towel dispenser (an N-fold towel unfolded to 21×22 cm, 2–4 g). The dispenser and
+      the slide joint of the sheet stay rigid; once pulled out of the dispenser the sheet is replaced by this cloth
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00035 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.000252
+
+# scroll_fushou: mounted scroll painting (xuan paper backed with silk). Items of one class share one set of material parameters.
+# Basis: hanging-scroll mounting, a xuan paper painting of 30 g/m² plus two or three backing papers and silk borders, about 200–300 g/m² in
+#   total, 0.25–0.35 mm thick; as a bonded paper laminate with E≈1–2 GPa, D = E t³/12 ≈ 0.6–2.6e-3, 1e-3 N·m (it rolls onto a rod of about 3
+#   cm diameter, surface strain t/2R ≈ 1 %)
+scroll_fushou:
+  id: scroll_fushou
+  name: scroll_fushou
+  kind: cloth
+  class: mounted_scroll
+  replaces:
+  - scroll_fushou
+  assets:
+  - scroll_fushou
+  count: 1
+  mass_kg: 0.28
+  size_m:
+  - 0.42
+  - 0.9
+  grid_m: 0.06
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 35200000.0
+    poisson: 0.3
+    thickness: 0.000853
+    elastic2d: both
+    damping: 0.1
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: mounted scroll painting (xuan paper backed with silk)
+    material_tag: paper
+    layers: 1
+    areal_density_kg_m2: 0.7407
+    areal_density_per_layer_real_kg_m2: 0.25
+    layer_thickness_m: 0.0003
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 0.001
+      item: 0.001
+    stretch_stiffness_N_m:
+      per_layer: 100000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: hanging-scroll mounting, a xuan paper painting of 30 g/m² plus two or three backing papers and silk borders, about 200–300 g/m²
+      in total, 0.25–0.35 mm thick; as a bonded paper laminate with E≈1–2 GPa, D = E t³/12 ≈ 0.6–2.6e-3, 1e-3 N·m (it rolls onto a rod of
+      about 3 cm diameter, surface strain t/2R ≈ 1 %)
+    note: hanging scroll 46×95 cm (with rod ends), painting and silk mounting 0.42×0.90 m about 0.10 kg, top and bottom wooden rods with
+      their ends about 0.18 kg (counted in the total mass, matching the 0.281 kg of the object; when hung, the row of vertices at the top
+      rod is fixed and the bottom rod acts as a weight)
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00295 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  hang:
+    top_row: pinned
+    bottom_rod_kg: 0.08
+  air_damping_Ns_m: 0.00213
+
+# scroll_jiahe: mounted scroll painting (xuan paper backed with silk). Items of one class share one set of material parameters.
+# Basis: hanging-scroll mounting, a xuan paper painting of 30 g/m² plus two or three backing papers and silk borders, about 200–300 g/m² in
+#   total, 0.25–0.35 mm thick; as a bonded paper laminate with E≈1–2 GPa, D = E t³/12 ≈ 0.6–2.6e-3, 1e-3 N·m (it rolls onto a rod of about 3
+#   cm diameter, surface strain t/2R ≈ 1 %)
+scroll_jiahe:
+  id: scroll_jiahe
+  name: scroll_jiahe
+  kind: cloth
+  class: mounted_scroll
+  replaces:
+  - scroll_jiahe
+  assets:
+  - scroll_jiahe
+  count: 1
+  mass_kg: 0.26
+  size_m:
+  - 0.38
+  - 0.92
+  grid_m: 0.06
+  radius_m: 0.0015
+  dof: full
+  elasticity:
+    young: 35200000.0
+    poisson: 0.3
+    thickness: 0.000853
+    elastic2d: both
+    damping: 0.1
+  contact:
+    friction: 0.45
+    condim: 3
+    solref: 0.005 1.5
+    solimp: 0.99 0.999 0.001 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: hard
+  reference:
+    material: mounted scroll painting (xuan paper backed with silk)
+    material_tag: paper
+    layers: 1
+    areal_density_kg_m2: 0.7437
+    areal_density_per_layer_real_kg_m2: 0.25
+    layer_thickness_m: 0.0003
+    stack_thickness_m: 0.003
+    bending_stiffness_Nm:
+      per_layer: 0.001
+      item: 0.001
+    stretch_stiffness_N_m:
+      per_layer: 100000.0
+      item: 30000.0
+      capped: true
+    flex_calibration: K_FLEX=2.0 (cantilever probe); t_e = sqrt(12(1-nu^2) K D / S), E = S/t_e
+    source: hanging-scroll mounting, a xuan paper painting of 30 g/m² plus two or three backing papers and silk borders, about 200–300 g/m²
+      in total, 0.25–0.35 mm thick; as a bonded paper laminate with E≈1–2 GPa, D = E t³/12 ≈ 0.6–2.6e-3, 1e-3 N·m (it rolls onto a rod of
+      about 3 cm diameter, surface strain t/2R ≈ 1 %)
+    note: hanging scroll 42×97 cm (with rod ends), total mass 0.258 kg, made like scroll_fushou
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00312 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  hang:
+    top_row: pinned
+    bottom_rod_kg: 0.08
+  air_damping_Ns_m: 0.00225
+
+# socks_brown: rolled-up pair of socks. Items of one class share one set of material parameters.
+# Basis: a pair of socks rolled into a ball is two or three knit layers around air and flattens when squeezed; from KES-FB3 knit compression
+#   of 40–60 % plus the gaps between the layers, 1.5 kPa; 10 N flattens it by 30–50 %
+socks_brown:
+  id: socks_brown
+  name: socks_brown
+  kind: volume
+  class: knit_bundle
+  replaces:
+  - on_radiator_socks_brown
+  - socks_drawer1
+  assets:
+  - socks_brown
+  mass_kg: 0.06
+  size_m:
+  - 0.077
+  - 0.125
+  - 0.045
+  grid_m: 0.04
+  radius_m: 0.003
+  dof: trilinear
+  cellcount:
+  - 1
+  - 1
+  - 1
+  elasticity:
+    young: 1500.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: rolled-up pair of socks
+    material_tag: fabric
+    density_kg_m3: 138.5
+    young_Pa: 1500.0
+    source: a pair of socks rolled into a ball is two or three knit layers around air and flattens when squeezed; from KES-FB3 knit
+      compression of 40–60 % plus the gaps between the layers, 1.5 kPa; 10 N flattens it by 30–50 %
+    note: a pair of cotton socks folded into a ball 7.7×12.5×4.5 cm, 40–80 g per pair
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00468 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.00337
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 1
+      - 1
+      - 1
+      mass_kg: 0.06
+      poisson: 0.2
+      size_m:
+      - 0.077
+      - 0.125
+      - 0.045
+      young: 1500.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 47.1
+      strain: 47.0
+    half_load_sink_mm:
+      elastic: 12.3
+      strain: 12.3
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 27.4
+      strain: 27.6
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.074
+
+# socks_grey: rolled-up pair of socks. Items of one class share one set of material parameters.
+# Basis: a pair of socks rolled into a ball is two or three knit layers around air and flattens when squeezed; from KES-FB3 knit compression
+#   of 40–60 % plus the gaps between the layers, 1.5 kPa; 10 N flattens it by 30–50 %
+socks_grey:
+  id: socks_grey
+  name: socks_grey
+  kind: volume
+  class: knit_bundle
+  replaces:
+  - on_radiator_socks_grey
+  - sock_floor
+  - socks_drawer0
+  assets:
+  - socks_grey
+  mass_kg: 0.07
+  size_m:
+  - 0.11
+  - 0.15
+  - 0.07
+  grid_m: 0.05
+  radius_m: 0.003
+  dof: trilinear
+  cellcount:
+  - 1
+  - 1
+  - 1
+  elasticity:
+    young: 1500.0
+    poisson: 0.2
+    damping: 0.02
+  contact:
+    friction: 0.5
+    condim: 3
+    solref: 0.01 1.5
+    solimp: 0.99 0.999 0.002 0.5 2
+    selfcollide: none
+    passive: false
+    contact_class: soft
+  reference:
+    material: rolled-up pair of socks
+    material_tag: fabric
+    density_kg_m3: 60.6
+    young_Pa: 1500.0
+    source: a pair of socks rolled into a ball is two or three knit layers around air and flattens when squeezed; from KES-FB3 knit
+      compression of 40–60 % plus the gaps between the layers, 1.5 kPa; 10 N flattens it by 30–50 %
+    note: a ball of thick socks 11×15×7 cm, 40–100 g per pair
+    air_damping: c = ½·ρ·C_d·A_v·v_ref, ρ=1.2, C_d=1.2 (flat plate normal to the flow, Hoerner 1965), v_ref=1.0 m/s, A_v=0.00868 m²/DOF
+      point; same convention as the X1 entries, written into the dof_damping of the flex DOFs at load time
+  air_damping_Ns_m: 0.00625
+  volume_strain:
+    calibrated_against:
+      cellcount:
+      - 1
+      - 1
+      - 1
+      mass_kg: 0.07
+      poisson: 0.2
+      size_m:
+      - 0.11
+      - 0.15
+      - 0.07
+      young: 1500.0
+    dampratio: 0.25
+    free_top_mm:
+      elastic: 72.1
+      strain: 71.9
+    half_load_sink_mm:
+      elastic: 10.9
+      strain: 10.8
+    load:
+      ball_radius_m: 0.05
+      kg: 1.019
+    sink_mm:
+      elastic: 24.8
+      strain: 24.6
+    solimp: 0.95 0.99 0.001 0.5 2
+    tau: 0.0792

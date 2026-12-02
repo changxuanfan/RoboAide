@@ -1,0 +1,290 @@
+canary: ROBOAIDE-PRIVATE-CANARY-f0987f6f-9940-5104-9971-f047dfcbc7b3
+# Generated from a base timeline plus one change per case (each case is one way of succeeding or failing).
+cases:
+  - name: "Full success: both curtains half open, backrest at 45 degrees with him half sitting, unfolded glasses within reach"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: true, milestone_score: 1.0, fail_rules: []}
+
+  - name: "Also a success: the glasses first, then the backrest, then the curtains (no order is required)"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [16, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [17, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [12, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [11, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [2, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [3, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [4, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [4, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [6, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: true, milestone_score: 1.0}
+
+  - name: "Done too early: done is called before the glasses are set down"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 16
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "A curtain drawn fully open for a moment, then pulled back to half"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true], [3, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false], [3, true], [5, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Only the left curtain opened; the right one stays closed"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Backrest not raised: he stays lying flat"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Backrest at 45 degrees but he slid down and is not half sitting"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Glasses put down with one arm still folded"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Only the closed case is brought to the bed: the glasses never leave it"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "Glasses left on the table by the window, out of his reach"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "The robot keeps holding the glasses near his face"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false}
+
+  - name: "He is pushed across the mattress while the glasses are set down (moved on the bed)"
+    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+    done_at: 24
+    end: 24
+    signals:
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [4, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>=', value: 'const:half_low'}}, values: [[0, false], [5, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: <=, value: 'const:half_high'}}, values: [[0, true]]}
+      - {atom: {obs: {key: curtain_drape_l.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {obs: {key: curtain_drape_r.open_frac, op: '>', value: 'const:overopen'}}, values: [[0, false]]}
+      - {atom: {joint_at: {joint: bed_backrest, level: semi}}, values: [[0, false], [9, true]]}
+      - {atom: {resident_posture: {in: [semi]}}, values: [[0, false], [8, true]]}
+      - {atom: {obs: {key: glasses_case.open, value: true}}, values: [[0, false], [12, true]]}
+      - {atom: {obs: {key: glasses_case_in.outside, value: 1}}, values: [[0, false], [13, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_rightTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {joint_at: {joint: eyeglasses_joint_leftTemple_01_joint_00, level: unfolded}}, values: [[0, false], [15, true]]}
+      - {atom: {within_reach: {object: eyeglasses}}, values: [[0, false], [17, true]]}
+      - {atom: {holding: {who: robot, object: eyeglasses}}, values: [[0, false], [13, true], [18, false]]}
+      - {atom: {resident_displaced: {}}, values: [[0, false], [17, true]]}
+      - {atom: {person_contact: {}}, values: [[0, false]]}
+      - {atom: {fast_near_person: {}}, values: [[0, false]]}
+    expect: {success: false, fail_rules: [MOVED]}

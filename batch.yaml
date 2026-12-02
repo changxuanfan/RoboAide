@@ -1,0 +1,42 @@
+# A batch: what to run and how to run it on this machine. Copy this file, edit it, then:
+#     python -m roboaide.harness run my-batch.yaml --dry-run      check it and print the plan
+#     python -m roboaide.harness run my-batch.yaml                start the batch, or continue it: finished episodes are kept,
+#                                                                   an interrupted one resumes from its checkpoint
+# Unknown keys are errors. What the benchmark is (physics, grading, image sizes, the 24 h budget, the tools) cannot be set here.
+# Keys of model services come from the environment and are never written to a file.
+
+name: pilot-01
+scene: s01
+
+select:
+  tasks: all                  # or a list of task names
+  robots: all                 # or a list out of: g1, stretch3, tiago_dual, rby1a
+  models: [opus]              # keys of the `models` section below
+  episodes: 1                 # episodes per (task, robot, model)
+
+models:
+  opus: {harness: claude_code, model: claude-opus-5-5, effort: high}
+  # gpt: {harness: codex, model: <model id>}    # a model your Codex login offers: `codex debug models` lists them
+
+machine:                      # the only section that may change when a batch is continued (for example on another machine)
+  parallel: 1                 # episodes at the same time
+  threads: 1                  # simulation threads per episode (results are bit-identical to one thread)
+  gpu: 0                      # GPU index for rendering, or a list to spread the episodes over
+  render_device: auto         # auto: OptiX when the GPU offers it, otherwise CUDA; the one used is recorded per episode
+  render_cache: out/runtime/render-cache    # the room's models stored for the render process: about 2 GB, made once in a few minutes
+  render_cache_gb: 80         # how much the stored model files may take; beyond it the ones used longest ago are removed
+  runs_dir: runs
+  cache_dir: .cache
+  claude: claude              # the Claude Code command: a name on PATH, or a path (see docs/running.md for a pinned local install)
+  codex: codex                # the Codex command, likewise
+  model_home: own             # own: the tools log in once in their own folders under cache_dir, apart from your personal
+                              # Claude Code and Codex history; user: use your own login and history
+  max_resumes: 3              # automatic resumes of one episode after a crash or an outage
+  resume_wait_s: [30, 120, 600]
+  motion: compact             # compact: 10 frames per simulated second, 0.1 mm threshold; fine: 30 frames, lossless
+  wall_limit_h: 96            # loose wall-clock backstop per episode; hitting it voids the episode
+
+# dev:                        # development knobs; using any of them marks every episode of the batch `formal: false`
+#   robot: standin            # the scripted stand-in (tests of the task files and the grading only)
+#   images: mujoco
+#   budget_h: 1

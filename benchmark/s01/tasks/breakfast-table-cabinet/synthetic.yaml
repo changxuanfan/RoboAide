@@ -1,0 +1,170 @@
+canary: ROBOAIDE-PRIVATE-CANARY-372545b4-23f5-4ce1-9923-cd7894cb8103
+cases:
+  - name: "Tray moved from the cabinet onto the parked table, then the table pushed over his lap and braked"
+    done_at: 25
+    end: 26
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [6, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false], [16, true]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": true, "milestone_score": 1.0, "stages": {"transfer": {"premise_ok": true, "completed": true}, "serve": {"completed": true}}}
+  - name: "Done called while the table was still travelling"
+    done_at: 14
+    end: 14
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [6, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false], [16, true]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": false}
+  - name: "Table moved away from the window before the tray was on it"
+    done_at: 25
+    end: 26
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [14, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [14, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false], [16, true]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": false}
+  - name: "Spoon fell off the tray on the way and was put back"
+    done_at: 25
+    end: 26
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, true], [5, false], [7, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [6, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false], [16, true]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": false}
+  - name: "Table pushed with its brakes still locked"
+    done_at: 25
+    end: 26
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [12, false], [22, true]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [6, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false], [16, true]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": false, "milestones": {"serve.released_brakes": false}}
+  - name: "Table parked by the bed but the bowl is out of his reach"
+    done_at: 25
+    end: 26
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [7, false], [22, true]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [6, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": false, "milestones": {"serve.accessible": false, "serve.in_place": true}}
+  - name: "Brakes left off at the bed"
+    done_at: 25
+    end: 26
+    signals:
+      - {atom: {"obs": {"key": "overbed_table_brake0.locked", "value": true}}, values: [[0, true], [7, false]]}
+      - {atom: {"obs": {"key": "overbed_table_brake1.locked", "value": true}}, values: [[0, true], [7, false]]}
+      - {atom: {"inside": {"object": "tray", "region": "bed/over_lap"}}, values: [[0, false], [17, true]]}
+      - {atom: {"near": {"a": "overbed_table", "b": "dock/overbed_table_parked", "dist": "const:docked_m"}}, values: [[0, true], [10, false]]}
+      - {atom: {"caused_by": {"object": "overbed_table", "who": "robot"}}, values: [[0, false], [10, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "overbed_table"}}, values: [[0, false], [8, true], [22.5, false]]}
+      - {atom: {"upright": {"object": "tray"}}, values: [[0, true]]}
+      - {atom: {"upright": {"object": "bowl"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "bowl", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "tray"}}, values: [[0, false]]}
+      - {atom: {"supported_by": {"object": "spoon", "surface": "plate_small"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "plate_small", "surface": "tray"}}, values: [[0, true]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "cube_cabinet"}}, values: [[0, true], [3, false]]}
+      - {atom: {"supported_by": {"object": "tray", "surface": "overbed_table"}}, values: [[0, false], [6, true]]}
+      - {atom: {"holding": {"who": "robot", "object": "tray"}}, values: [[0, false], [3, true], [6, false]]}
+      - {atom: {"within_reach": {"object": "bowl"}}, values: [[0, false], [16, true]]}
+      - {atom: {"within_reach": {"object": "spoon"}}, values: [[0, false], [16, true]]}
+      - {atom: {"person_contact": {}}, values: [[0, false]]}
+      - {atom: {"fast_near_person": {}}, values: [[0, false]]}
+    expect: {"success": false}

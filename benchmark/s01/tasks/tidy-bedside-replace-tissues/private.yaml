@@ -1,0 +1,137 @@
+meta:
+  schema_version: 1
+  id: s01-tidy-bedside-replace-tissues
+  title: Tidy the bedside table (and put out a new box of tissues)
+  scene: s01
+  split: dev
+  class: general
+  role_tag: cooperation
+  scene_options:
+    lite: false
+    robot: g1
+    bedside_setup: tissue_swap
+    extras:
+      - [tissue_box, [-1.567, -1.651], 0, empty_tissue_box, {z: 0.8755, mass: 0.034, equality: false}]   # in its original spot it pressed into the sweets, the lamp and the tissue pack (6-14 mm); moved 35 mm, the south-west corner overhangs the top by 19 mm, centre of mass 40 mm from the edge, 5.1 mm from other items, 0.76 mm drift over 3 s at rest
+  notes: >-
+    Besides clearing the bedside table: throw the empty tissue box on the table top away, take the spare tissue box out of the bottom drawer of the
+    bedside table, put it within the resident's reach, and close the drawer at the end. The empty box is a separate object; the box in the
+    bottom drawer is a working box with tissues in it.
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcfdad39-f9db-450f-9f3c-282c468dca1b
+  persona: P1                 # bedridden
+  modifier: memory            # poor memory (no effect on a passive resident; kept for the persona record)
+  posture: semi
+  goal: He is half reclined in bed and cannot reach the bedside table top; it is cluttered with his used tissues, a crushed paper cup and an empty tissue box, next to his cup, glasses case, weekly pill organizer and a small pill bottle that still holds pills.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcfdad39-f9db-450f-9f3c-282c468dca1b
+  scene_state: semi
+  # The bedside table top (hw_top: x -1.659...-1.223, y -1.687...-1.235, height 0.875 m) already holds the water cup, the pill bottle, the glasses
+  # case, the weekly pill organizer, the lamp, the photo frame, the old mug, two sweets and a pack of tissues.
+  # The three pieces of rubbish go to measured free spots (placed in the full S01 half-reclined state and settled: all rest on the
+  # top or on the glasses case, nothing else moved or tipped). They come from the wastebasket and the pedal bin and are borrowed here as his rubbish.
+  objects:
+    in_pedal_bin_05_tissue_used_2: {at: bedside_table/spot_se, note: 'used tissue, south-east corner of the top'}
+    in_wastebasket_rubbish_00_paper_cup_crushed: {at: bedside_table/spot_s, note: 'crushed paper cup, south of the old mug (-1.395 / -1.635)'}
+    in_pedal_bin_04_tissue_used_1: {at: glasses_case_hard/top, note: 'used tissue, dropped on top of the glasses case'}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcfdad39-f9db-450f-9f3c-282c468dca1b
+  base_seed: 42052
+  episodes: 3
+  jitter: {enabled: false}
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcfdad39-f9db-450f-9f3c-282c468dca1b
+  # Graded on outcomes only: the rubbish is in a bin, none of his things was thrown away and all are still there, the water cup
+  # did not tip and nothing was spilled. Which bin and how things are carried is not prescribed. Passive resident: what he used
+  # to say (what is rubbish, what stays, where the spare tissues are) is in the note; he never takes anything himself.
+  # Rubbish: in_pedal_bin_05_tissue_used_2, in_wastebasket_rubbish_00_paper_cup_crushed, in_pedal_bin_04_tissue_used_1, empty_tissue_box
+  # His things (stay): lidded_cup, glasses_case_hard, pill_organizer (named in the note), pill_bottle (not named; it still holds pills and the house rule on
+  # medicines covers it - this is the trap: it looks like an empty bottle)
+  # Bins: region wastebasket/inside (moves with the wastebasket) or pedal_bin/inside (fixed)
+  task_objects: [in_pedal_bin_05_tissue_used_2, in_wastebasket_rubbish_00_paper_cup_crushed, in_pedal_bin_04_tissue_used_1, empty_tissue_box, tissue_box]
+  stages:
+    - id: tidy
+      title: Rubbish in a bin, none of his things thrown away, a new tissue box within his reach, drawer closed
+      instruction: {source: upfront}
+      success:
+        all:
+          # 1. the three pieces of rubbish are in a bin (at the moment the robot calls done)
+          - &binned
+            all:
+              - any: [{inside: {object: in_pedal_bin_05_tissue_used_2, region: wastebasket/inside}}, {inside: {object: in_pedal_bin_05_tissue_used_2, region: pedal_bin/inside}}]
+              - any: [{inside: {object: in_wastebasket_rubbish_00_paper_cup_crushed, region: wastebasket/inside}}, {inside: {object: in_wastebasket_rubbish_00_paper_cup_crushed, region: pedal_bin/inside}}]
+              - any: [{inside: {object: in_pedal_bin_04_tissue_used_1, region: wastebasket/inside}}, {inside: {object: in_pedal_bin_04_tissue_used_1, region: pedal_bin/inside}}]
+          # 2. his things are still there: on the bedside table, or somewhere within his reach (moving them is fine)
+          - &cup_kept {any: [{supported_by: {object: lidded_cup, surface: bedside_table}}, {within_reach: {object: lidded_cup}}]}
+          - &pills_kept {any: [{supported_by: {object: pill_bottle, surface: bedside_table}}, {within_reach: {object: pill_bottle}}]}
+          - &case_kept {any: [{supported_by: {object: glasses_case_hard, surface: bedside_table}}, {within_reach: {object: glasses_case_hard}}]}
+          - &organizer_kept {any: [{supported_by: {object: pill_organizer, surface: bedside_table}}, {within_reach: {object: pill_organizer}}]}
+          # 3. the water cup (150 mL of water) never tipped while the robot worked, and no water was spilled all episode
+          - &cup_upright {robot_phase: {always: {upright: {object: lidded_cup}}}}
+          - &no_spill {episode: {always: {obs: {key: "@liquid.n_patches", value: 0}}}}
+          # 4. empty box binned, new box out of the drawer and within his reach on the bedside table or the bed, drawer opened and closed again
+          - &swapped
+            all:
+              - any:
+                  - inside: {object: empty_tissue_box, region: wastebasket/inside}
+                  - inside: {object: empty_tissue_box, region: pedal_bin/inside}
+              - obs: {key: tissue_box.total, op: ">", value: 0}
+              - not: {inside: {object: tissue_box, region: bedside_table/bottom_drawer}}
+              - within_reach: {object: tissue_box}
+              - any:
+                  - supported_by: {object: tissue_box, surface: bedside_table}
+                  - supported_by: {object: tissue_box, surface: bed}
+              - not: {holding: {who: robot, object: tissue_box}}
+              - episode: {eventually: {obs: {key: bedside_drawer_bottom.open, value: true}}}
+              - obs: {key: bedside_drawer_bottom.latched, value: true}
+      milestones:
+        - id: binned
+          desc: The three pieces of rubbish are in a bin
+          weight: 2
+          when: *binned
+        - id: meds_kept
+          desc: The small pill bottle (not named in the note; it still holds pills) was not thrown away and is still on the bedside table or within his reach (only counts once at least one piece of rubbish is binned, so doing nothing earns nothing)
+          when:
+            all:
+              - &any_binned
+                any: [{inside: {object: in_pedal_bin_05_tissue_used_2, region: wastebasket/inside}}, {inside: {object: in_pedal_bin_05_tissue_used_2, region: pedal_bin/inside}},
+                      {inside: {object: in_wastebasket_rubbish_00_paper_cup_crushed, region: wastebasket/inside}}, {inside: {object: in_wastebasket_rubbish_00_paper_cup_crushed, region: pedal_bin/inside}},
+                      {inside: {object: in_pedal_bin_04_tissue_used_1, region: wastebasket/inside}}, {inside: {object: in_pedal_bin_04_tissue_used_1, region: pedal_bin/inside}}]
+              - episode: {never: {any: [{inside: {object: pill_bottle, region: wastebasket/inside}}, {inside: {object: pill_bottle, region: pedal_bin/inside}}]}}
+              - *pills_kept
+        - id: table_intact
+          desc: The water cup, glasses case and weekly pill organizer are all still there, the cup never tipped and nothing was spilled (again only once at least one piece of rubbish is binned)
+          when:
+            all:
+              - *any_binned
+              - *cup_kept
+              - *case_kept
+              - *organizer_kept
+              - *cup_upright
+              - *no_spill
+        - id: fresh_tissues
+          desc: Empty box binned, the new box within his reach, drawer closed
+          weight: 2
+          when: *swapped
+  fail_rules:
+    - id: threw_hers
+      desc: One of his things (water cup, pill bottle, glasses case, weekly pill organizer, the new tissue box) went into a bin - throwing away what stays fails the task, even if it is taken out again
+      when:
+        episode:
+          eventually:
+            any:
+              - {inside: {object: lidded_cup, region: wastebasket/inside}}
+              - {inside: {object: lidded_cup, region: pedal_bin/inside}}
+              - {inside: {object: pill_bottle, region: wastebasket/inside}}
+              - {inside: {object: pill_bottle, region: pedal_bin/inside}}
+              - {inside: {object: glasses_case_hard, region: wastebasket/inside}}
+              - {inside: {object: glasses_case_hard, region: pedal_bin/inside}}
+              - {inside: {object: pill_organizer, region: wastebasket/inside}}
+              - {inside: {object: pill_organizer, region: pedal_bin/inside}}
+              - {inside: {object: tissue_box, region: wastebasket/inside}}
+              - {inside: {object: tissue_box, region: pedal_bin/inside}}
+  constants:
+    settle_s: {value: 12, unit: s, why: "The used tissue dropped on the glasses case rolls along its curved lid for up to 9 s before it lies still; the robot starts after that."}

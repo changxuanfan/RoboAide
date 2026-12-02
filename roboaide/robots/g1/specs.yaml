@@ -1,0 +1,143 @@
+# Unitree G1 (29 DoF) with Dex3-1 hands: specifications. `robot` holds the robot, `gripper` the gripper; pad_friction and derive_rule are
+# the same for all four robots.
+# The tool layer's capabilities, the model patches and the consistency tests read their numbers from here. The model gets the ranges
+# and picks values itself; in the physics acceptance a range is feasible when one value in it works.
+# status:
+#   published      vendor documentation or product page
+#   vendor_source  vendor's open-source repository: configuration, URDF or example code
+#   model          value set by the MuJoCo Menagerie model author; the vendor gives none
+#   derived        derived; the method is written next to it (grip forces: derive_rule)
+#   unknown        not found; must be filled in before use
+#   project        set by the project (no vendor value and none derivable); the reason is written next to it
+# model_gap lists where the Menagerie model disagrees with the numbers above; the model patches fix them one by one.
+# Gripper: the per-robot status is the overall one, single numbers that differ are in field_status. Grip force is the one-side normal
+# force of a finger pad on the object (N). There is no real robot: "checked" means consistent with official documents and source code.
+schema_version: 1
+checked_on: 2026-11-26
+gripper_schema_version: 2
+
+robot:
+  name: Unitree G1 (29 DoF, with Dex3-1 hands)
+  model: MuJoCo Menagerie, unitree_g1/g1_with_hands.xml   # BSD-3-Clause
+  interface: "Two layers. Low level and state follow unitree_sdk2 (rt/lowcmd, rt/lowstate, rt/secondary_imu, rt/dex3/<side>/cmd|state, fields as in the official developer documentation); walking and whole-body commands use the GR00T Decoupled WBC's own targets; Unitree LocoClient only as compatibility names"
+  configuration: {hardware: Unitree G1 29 DoF + Dex3 hands, controller: NVIDIA GR00T Decoupled WBC, takeover: "at start-up MotionSwitcher's CheckMode / ReleaseMode release the Unitree built-in locomotion control (source comment: Enter debug mode for real robot), after which one rt/lowcmd message drives all 29 motors", status: vendor_source, source: "NVlabs/GR00T-WholeBodyControl decoupled_wbc/control/envs/g1/utils/{command_sender,state_processor}.py (main branch as of 2026-11-26)", consequences: "Unitree's high-level motion services (LocoClient whole-body control, rt/arm_sdk) and the odometry rt/odommodestate are not available in this configuration; the real-robot branch sets the base position to zero, the base position in simulation is ground truth"}
+  mass_kg: {value: 35, status: published, model_value: 34.4}
+  height_m: {value: 1.32, status: published}
+  locomotion:
+    factory_controller: closed source, installed on the real robot; LocoClient only remote-controls it
+    open_policy:
+      repo: https://github.com/unitreerobotics/unitree_rl_lab    # Apache-2.0
+      file: deploy/robots/g1_29dof/config/policy/velocity/v0/exported/policy.onnx
+      config: deploy/robots/g1_29dof/config/policy/velocity/v0/params/deploy.yaml
+      controls: all 29 joints (legs, waist, arms), 50 Hz, joint position targets, action scale 0.25
+      command_range: {vx_m_s: [-0.5, 1.0], vy_m_s: [-0.3, 0.3], wz_rad_s: [-0.2, 0.2]}
+      stiffness: {leg: [100, 100, 100, 150, 40, 40], waist: 200, arm: 40}
+      damping: {leg: [2, 2, 2, 4, 2, 2], waist: 5, arm: 10}
+      training_randomization: {torso_added_mass_kg: [-1.0, 3.0], friction: [0.3, 1.0], push_m_s: 0.5}
+      status: vendor_source
+      note: the policy drives the arms itself and leaves no way for the user to control them; moving the arms separately while walking is outside the training range and must be measured
+    fallback_policy:
+      repo: https://github.com/unitreerobotics/unitree_rl_gym    # BSD-3-Clause
+      file: deploy/pre_train/g1/motion.pt
+      controls: only the 12 leg joints, upper body fixed in training, 50 Hz
+    command_interface:              # targets of the GR00T Decoupled WBC (main interface). Sources: decoupled_wbc/control/policy/g1_decoupled_whole_body_policy.py, constants.py, keyboard_navigation_policy.py; implemented and measured in this package
+      status: vendor_source
+      navigate_cmd: {units: "[m/s, m/s, rad/s]", default: [0, 0, 0], range: "±0.5 / ±0.5 / ±0.5", range_source: default limits of the keyboard navigation policy (the policy itself does not clip), timeout_s: 1, note: "norm < 0.05 uses the Balance policy, otherwise Walk; measured vx 0.5 → 0.455, vy ±0.5 → 0.345 / 0.356, wz 0.5 → 0.482; it also walks stably at 1.0 m/s, but that is beyond the vendor's limit, so it is not allowed"}
+      base_height_command: {units: m, default: 0.74, range: {status: unknown, note: the source has no limits}, measured_range: [0.24, 0.74], note: with the pelvis at or below 0.60 m it neither walks nor turns}
+      torso_orientation_rpy: {units: rad, default: [0, 0, 0], range: {status: unknown, note: the source has no limits}, measured_range: {roll: [-0.6, 0.6], pitch: [-0.6, 1.5], yaw: [-1.0, 1.0]}, note: "input of the lower-body policy. In NVIDIA's full stack it is computed from the upper-body target; the sim2mujoco script changes it directly, so this project allows giving it directly"}
+      target_upper_body_pose: {joints: 14 arm joints, units: rad, gains: {kp: 100, kd: 0.5}, note: "open-loop linear interpolation; as in GR00T, without gravity feed-forward, step response static error 0.067 rad; the Driver has a gravity_ff switch (added by this project, off by default)"}
+      policy_joints: "the two policy files we use, Balance and Walk, measured to output 15 values: 12 leg joints + 3 waist joints, the waist belongs to the lower-body policy (actions 12, upper body 17 in the real-robot configuration is a different split)"
+      control_hz: 50
+      lifecycle: [activate, deactivate, emergency_stop]     # the ] / o keys of the real-robot control loop; taking over and handing over both require the standard stance
+    unitree_low_level: {status: published, source: roboaide/robots/g1/official_docs_2026-11-26.yaml, implemented: ["rt/lowcmd LowCmd_ (mode_machine accepts only 5; mode_pr 1 not modelled)", "rt/lowstate LowState_", rt/secondary_imu, "rt/dex3/<side>/cmd HandCmd_", "rt/dex3/<side>/state HandState_ (9 tactile patches, 12 cells each)", "MotionSwitcher CheckMode / ReleaseMode"], not_modelled: [motor temperature and voltage, remote control data, crc check]}
+    unitree_loco_client_compat:      # only to keep Unitree's calling conventions; on the real robot running GR00T these calls do not go through Unitree's high-level services
+      kept: ["SetVelocity(vx, vy, omega, duration=1)", "Move(vx, vy, vyaw) (valid for 1 s only)", "Move(vx, vy, vyaw, continous_move)", SwitchMoveMode, StopMove, "Damp / SetFsmId(1) = emergency_stop", "ZeroTorque / SetFsmId(0)", StandUp]
+      unsupported: [Start, Squat, Sit, BalanceStand, ContinuousGait, SetBalanceMode, SetSpeedMode, GetFsmId, GetFsmMode, SwitchToUserCtrl, SwitchToInternalCtrl, "SetFsmId 2 / 3 / 4 / 500 / 501 / 702 / 706 / 801 / 802 / 1001 / 550xxx", SetStandHeight, GetStandHeight, HighStand, LowStand, WaveHand, ShakeHand, SetTaskId, rt/arm_sdk, rt/odommodestate]
+      unsupported_reason: the built-in locomotion control is not present (returns the official error code 3205, request rejected)
+    loco_ranges: {status: vendor_source, note: "see command_interface.navigate_cmd. Unitree's official documentation gives only the four top speeds of the built-in running mode (1.0 / 2.0 / 2.7 / 3.0 m/s), which do not apply to this configuration"}
+    stand_height: {status: vendor_source, note: "see command_interface.base_height_command (the GR00T command, default 0.74 m). Unitree's official high-level interface has no continuous standing height command"}
+    measured:                     # measured with the room's engine settings, Menagerie g1_with_hands
+      policy: the official 29-DoF policy (unitree_rl_lab); kept only for comparison, not the controller in use
+      stand: stable, tilt below 1°
+      walk: "commands 0.3 / 0.5 / 1.0 m/s measured 0.27 / 0.48 / 0.95; backwards 0.5 measured 0.42; sideways 0.3 measured 0.24"
+      turn_in_place: does not move. Below about 0.3 m/s the policy only stands; turning while walking (0.3 m/s, 0.2 rad/s) measured 0.13 rad/s, turning radius about 2 m
+      carry_at_sides: 3 kg hanging from each hand at the sides, walks stably at 0.5 m/s
+      arms_forward_standing: "hands 0.3 m in front of the pelvis. Empty hands and 0.5 kg or 1 kg per hand are stable; 2 kg stands but drifts; 3 kg falls"
+      arms_forward_walking: "empty hands stable at 0.3 and 0.5 m/s; 1 kg per hand makes it accelerate out of control, at 0.3 m/s it falls after 11 s"
+      squat: none
+      fallback_12dof: "normal on its own official model (12 DoF, no hands, upper body welded): stands, 0.5 / 1.0 m/s measured 0.48 / 0.92, turning in place 0.5 / 1.0 rad/s measured 0.47 / 0.92. On this project's model with hands and movable arms it drifts at zero command (0.14-0.2 m/s) and falls with the arms forward holding 1 kg; it is very sensitive to the mass distribution of the upper body and cannot be used for manipulation"
+  controller:                     # adopted because it measured better than the official public policy
+    name: NVIDIA GR00T Decoupled WBC (policy for the lower body, arms left to the user)
+    repo: https://github.com/NVlabs/GR00T-WholeBodyControl    # code Apache-2.0; weights NVIDIA Open Model License
+    files: third_party/GR00T-WholeBodyControl/ (source and commit in SOURCE.txt)
+    controls: 12 leg joints plus 3 waist joints, 50 Hz; targets for the 14 arm joints given by the user
+    commands: "vx, vy, wz, pelvis height (m, default 0.74), torso roll / pitch / yaw"
+    gains: {leg_kp: [150, 150, 150, 200, 40, 40], leg_kd: [2, 2, 2, 4, 2, 2], waist_kp: 250, waist_kd: 5}
+    status: third party (NVIDIA uses it on the real G1; not the Unitree factory controller)
+    measured:                     # room engine settings, Menagerie g1_with_hands
+      stand: stable
+      walk: "commands 0.3 / 0.5 / 1.0 m/s measured 0.26 / 0.46 / 0.94; backwards 0.5 measured 0.51; sideways 0.3 measured 0.19"
+      turn_in_place: "commands 0.3 / 0.6 / 1.0 rad/s measured 0.28 / 0.57 / 0.98"
+      squat: "height commands 0.5 / 0.4 / 0.3 / 0.2 → pelvis 0.49 / 0.40 / 0.30 / 0.23 m, all stable. Squatting it can neither walk nor turn: with the pelvis at or below 0.60 m a velocity command does not move it"
+      floor_reach: "squatting to a pelvis height of 0.24 m and leaning forward 0.8 rad, with inverse kinematics the fingertips reach the floor (0.03 cm above it). But pinching from above, the lowest closing point of thumb and two fingers is 3.9 cm above the floor (the fingertips curl up as the fingers close), so objects lower than about 4 cm cannot be pinched from above: a 19.5 mm pager, a 15 mm paper ball and a 30 mm box were not picked up; 60 mm and 90 mm boxes were"
+      arms_forward_standing: hands 0.3 m in front of the body, 0, 1, 2 and 3 kg per hand all stable
+      arms_forward_walking: "1 kg per hand: 0.3 / 0.5 m/s measured 0.29 / 0.53; 2 kg per hand does not fall but walks too fast (0.42 / 0.68)"
+      turn_with_load: 1 kg per hand, turning in place at 0.6 rad/s measured 0.58
+  capability_limits:
+    - no neck; turn the waist to look elsewhere
+    - when squatting (pelvis at or below 0.60 m) it can neither walk nor turn; stand up first
+    - objects on the floor lower than about 4 cm cannot be pinched from above
+    - cannot reach above 1.7 m
+    - 2 kg in each hand with the arms stretched forward makes it fall (2 kg in one hand is stable)
+    - the heavier the load in the hands, the faster it walks than commanded (velocity is open loop); walk slowly with more than 2 kg per hand
+    - "near the floor: squatting, the fingertips reach to within about 10 cm of the floor; very flat objects need checking with inverse kinematics"
+  arm:
+    dof_per_arm: 7
+    payload_kg: {value: 2.0, status: published, note: EDU version about 3 kg}
+    native: ["rt/arm_sdk: 14 arm joints plus 3 waist joints, each with q, dq, tau, kp, kd; channel 29 is the weight 0-1"]
+    example_gains: {kp: 60, kd: 1.5, max_joint_velocity_rad_s: 0.5, control_dt_s: 0.02, status: vendor_source}
+    joint_torque_nm: {shoulder_elbow: 25, wrist_roll: 25, wrist_pitch_yaw: 5, status: model}
+  legs:
+    knee_torque_nm: {value: 90, status: published, note: EDU version 120; the model says 139}
+    other_joint_torque_nm: {hip_pitch_yaw: 88, hip_roll: 139, ankle: 35, waist_yaw: 88, waist_roll_pitch: 35, status: model,
+                            note: "ankle, waist roll and waist pitch are 35 N·m per the official URDF (the Menagerie model says 50); with 35 it walks as before (measured)"}
+  head: {status: published, note: no neck joint; looking elsewhere is possible only by turning the waist}
+  hands: see the gripper section
+  sensors: {head: depth camera plus 3D lidar, model: unknown, imu: torso and pelvis}
+  model_gap:
+    - the actuators are position actuators with gain 500; the vendor gives q, dq, tau, kp, kd per motor, so they must take the same form
+    - no cameras
+    - no pressure points on the hands (the vendor has 9 per hand)
+    - the robot must float freely and stand on its own legs (no assisted legs, no planar base joint)
+  sources:
+    - https://www.unitree.com/g1
+    - https://github.com/unitreerobotics/unitree_sdk2/blob/main/include/unitree/robot/g1/loco/g1_loco_client.hpp
+    - https://github.com/unitreerobotics/unitree_sdk2/blob/main/example/g1/high_level/g1_arm7_sdk_dds_example.cpp
+    - https://github.com/unitreerobotics/unitree_sdk2/blob/main/example/g1/dex3/g1_dex3_example.cpp
+    - https://github.com/unitreerobotics/unitree_rl_lab
+    - https://github.com/unitreerobotics/unitree_rl_gym
+    - https://github.com/unitreerobotics/unitree_mujoco
+
+gripper:
+  gripper: Unitree Dex3-1 (three fingers, 7 DoF)
+  payload_kg: 0.5                  # the vendor's rated grasp: 5 cm rigid cylinder, palm down or side grasp (as quoted by a retailer page)
+  arm_payload_kg: 2.0              # official website: G1 about 2 kg, EDU about 3 kg
+  grip_force_n: [0, 10]            # calibrated on the whole robot: with the active finger joint output of 0.49 N·m the one-side grip force is 9.85 N, limited by the thumb side (measured).
+                                   # The upper limit stays 10; with rubber-grade pads the same method (fixed thin block) measures 11.23 N, and 6.76 N on a sliding block with the
+                                   # whole robot; that is recorded only as calibration (g1/grip_table.json), grip force commands are clipped to [0, 10]
+  joint_torque_nm: [0.49, 1.37]    # Unitree Dex3 official page: F-1515-108 0.49 N·m driving, 1.37 N·m back-driven; thumb base F-1515-214 0.86 N·m driving (the official pages do not say which motor the thumb base uses; assumed)
+  joint_limits_rad:                # official SDK example g1_dex3_example.cpp
+    left_max: [1.05, 1.05, 1.75, 0, 0, 0, 0]
+    left_min: [-1.05, -0.724, 0, -1.57, -1.75, -1.57, -1.75]
+    right_max: [1.05, 0.742, 0, 1.57, 1.75, 1.57, 1.75]
+    right_min: [-1.05, -1.05, -1.75, 0, 0, 0, 0]
+  opening_mm: [0, 56]
+  status: vendor_source
+  note: the vendor does not publish fingertip force; the grip force range is calibrated on the whole-robot model from the official finger joint torques
+  sources:
+    - https://www.unitree.com/g1
+    - https://github.com/unitreerobotics/unitree_sdk2/blob/main/example/g1/dex3/g1_dex3_example.cpp
+    - https://robostore.com/products/unitree-dex3-1-dexterous-hands
+
+pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
+derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"

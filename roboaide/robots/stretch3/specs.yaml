@@ -1,0 +1,103 @@
+# Hello Robot Stretch 3: specifications. `robot` holds the robot, `gripper` the gripper; pad_friction and derive_rule are the same for
+# all four robots.
+# The tool layer's capabilities, the model patches and the consistency tests read their numbers from here. The model gets the ranges
+# and picks values itself; in the physics acceptance a range is feasible when one value in it works.
+# status:
+#   published      vendor documentation or product page
+#   vendor_source  vendor's open-source repository: configuration, URDF or example code
+#   model          value set by the MuJoCo Menagerie model author; the vendor gives none
+#   derived        derived; the method is written next to it (grip forces: derive_rule)
+#   unknown        not found; must be filled in before use
+#   project        set by the project (no vendor value and none derivable); the reason is written next to it
+# model_gap lists where the Menagerie model disagrees with the numbers above; the model patches fix them one by one.
+# Gripper: the per-robot status is the overall one, single numbers that differ are in field_status. Grip force is the one-side normal
+# force of a finger pad on the object (N). There is no real robot: "checked" means consistent with official documents and source code.
+schema_version: 1
+checked_on: 2026-11-26
+gripper_schema_version: 2
+
+robot:
+  name: Hello Robot Stretch 3
+  model: third_party/mujoco_menagerie/hello_robot_stretch_3/stretch.xml   # Apache-2.0
+  interface: "stretch_body (Python). Commands to the base, lift and telescoping arm are queued and run only on push_command(); wrist, head and gripper commands run immediately"
+  mass_kg: {value: 24.5, status: published, model_value: 23.7, note: "hello-robot.com product page \"Weight 24.5 Kg. Size 33x34x141 cm\"; the official product page now returns 404, the value is taken from search snippets and two news reports (IEEE Spectrum, The Robot Report; secondary). The patch adds 0.8 kg to the base to reach 24.5"}
+  base:
+    drive: differential drive with two wheels plus one passive caster; cannot move sideways
+    wheel_diameter_m: {value: 0.1016, status: vendor_source}
+    wheel_separation_m: {value: 0.3153, status: vendor_source}
+    speed_presets_m_s: {slow: 0.04, default: 0.12, fast: 0.25, max: 0.30, status: vendor_source}
+    accel_presets_m_s2: {slow: 0.06, default: 0.12, fast: 0.25, max: 0.30, status: vendor_source}
+    native: [base.translate_by(x_m, v_m, a_m), base.rotate_by(x_r, v_r, a_r), "base.set_velocity(v_m, w_r)"]
+    contact_thresh_effort_pct: {translate_default: 60, rotate_default: 60, max: 100, status: vendor_source}
+    enable_guarded_mode: {value: 0, status: vendor_source, note: "SE3 nominal parameters: the wheels do not stop on effort"}
+    sentry_max_velocity: {limit_vel_m_s: 0.1, limit_accel_m_s2: 0.15, default: on, status: vendor_source, note: "translate_by / rotate_by are speed-limited when not stowed; the \"not stowed\" criterion is BASE sentry in stretch3/params.py"}
+    wheel_force_n: {value: 93.2, status: derived, note: "at the rim of each wheel, 21.18 N/A (Legacy) × iMax 4.4 A"}
+  lift:
+    range_m: {value: [0.0, 1.10], status: vendor_source}
+    speed_presets_m_s: {slow: 0.05, default: 0.11, fast: 0.13, max: 0.15, status: vendor_source}
+    accel_presets_m_s2: {slow: 0.05, default: 0.2, fast: 0.25, max: 0.3, status: vendor_source}
+    contact_thresh_effort_pct: {default: [-15, 70], max: [-100, 100], status: vendor_source}
+    motor_current_a: {imax: 4.4, feedforward: 1.2, status: vendor_source, note: "the feed-forward of 1.2 A (about 90 N) is calibrated to the real robot's weight; the lifted part of the model is only 5.08 kg (49.8 N), so the interface feed-forward uses the model's own weight"}
+    force_n: {value: 330, status: derived, model_value: 70, note: "derived as iMax 4.4 A × the manufacturer's force_N_per_A 75 (Legacy); cross-check: motor holding torque 1.9 N·m / rated 2.8 A ÷ (0.06 m / 2π) = 71 N/A. The default contact threshold of 70% ≈ 231 N (including the weight feed-forward). The model value 70 takes the 75 N/A as a force"}
+  arm:
+    range_m: {value: [0.0, 0.52], status: published}
+    speed_presets_m_s: {slow: 0.05, default: 0.14, fast: 0.3, max: 0.4, status: vendor_source}
+    payload_kg: {value: 2.0, status: published, note: Recommended Max payload}
+    contact_thresh_effort_pct: {default: [-55, 55], max: [-90, 90], status: vendor_source}
+    force_n: {value: 246, status: derived, model_value: 56, note: "55.9 N/A × 4.4 A; cross-check 65.6 N/A"}
+  wrist:
+    yaw_deg: {value: [-76, 256], status: published, servo: XC430-W240-T, stall_torque_nm: 1.9}
+    pitch_deg: {value: [-90, 20], status: published, servo: XM540-W270-T, stall_torque_nm: 10.6}
+    roll_deg: {value: [-172.5, 172.5], status: published, servo: XM430-W350-T, stall_torque_nm: 4.1, note: "range_t [150, 3950] of stretch_body converts to ±167°, the hardware guide says ±172.5°; the guide is used"}
+    default_speed_rad_s: {value: 2.0, status: vendor_source, note: "the manufacturer's max presets of 6 rad/s for wrist yaw and 7 rad/s for head pan exceed the servo no-load speed (70 rpm / 2.4 = 3.05 rad/s, 61 rpm = 6.4 rad/s; ROBOTIS e-manual 12 V); the real robot cannot reach them either"}
+  head:
+    pan_deg: {value: [-234, 112], status: published}
+    tilt_deg: {value: [-25, 90], status: published, note: "the guide's -25 to 90 counts downwards as positive; in the model and stretch_body downwards is negative, which corresponds to [-90, 25]. The guide does not say which of the two head servos drives which axis (taken as pan XL430, tilt XC430)"}
+    default_speed_rad_s: {value: 3.0, status: vendor_source}
+  field_status: {lift.force_n: "derived; source incomplete: the model value 70 is said to be force_N_per_A = 75 taken as a force, but 70 and 75 do not match; kept as found"}
+  cameras: {head: Intel RealSense D435if, head_wide: Arducam B0385, gripper: Intel RealSense D405, status: published}
+  safety: the emergency stop button on top of the head halts the base, lift and telescoping arm; without power the lift slowly descends over about 2 minutes
+  model_gap:
+    - "the wheel velocity actuators have a 3× transmission ratio, so the command range ±6 corresponds to only 0.10 m/s; a command of 0.30 measured only 0.095 m/s. With the range opened, measured 0.286 m/s"
+    - wheel joint damping 30 gives the velocity loop a steady-state deficit of about 5%
+    - wrist pitch upper limit 32° (official 20°), wrist roll ±180° (official ±172.5°)
+    - the gripper, wrist and head actuators have no force limits
+    - "the lift has only proportional control: it drops 5 cm under a 2 kg load (the real robot has a closed-loop stepper motor with feed-forward)"
+    - no contact protection that stops on the effort percentage
+  sources:
+    - http://docs-arch.hello-robot.com/0.3/hardware/hardware_guide_stretch_3/
+    - http://docs-arch.hello-robot.com/0.3/python/moving/
+    - https://github.com/hello-robot/stretch_body/blob/master/body/stretch_body/robot_params_SE3.py
+    - https://github.com/hello-robot/stretch_body/blob/master/body/stretch_body/prismatic_joint.py
+    - https://github.com/hello-robot/stretch_body/blob/master/body/stretch_body/base.py
+    - https://github.com/hello-robot/stretch_mujoco
+    - https://emanual.robotis.com/docs/en/dxl/x/xm540-w270/
+
+gripper:
+  gripper: Stretch Compliant Gripper SG3 (compliant two-finger, Dynamixel XL430-W250-T servo)
+  payload_kg: 2.0                  # official hardware guide: Recommended Max payload 2 kg (for the arm)
+  opening_mm: [0, 155]             # derived: mechanical limit between the inner pad faces of the model (measured 154.4 mm, taken as 155); the manufacturer does not publish the maximum opening.
+                                   # 90 is only the calibration point of stretch_body GripperConversion at command 70 (open_aperture_m 0.09), not the maximum opening;
+                                   # the manufacturer's 'open' pose pct_max_open is 177.6 with the nominal range_t, 228 mm by linear extrapolation
+  finger_length_mm: 171            # as above, finger_length_m
+  command: "position command -100 (fully closed) to about +100 (fully open), 0 is fingertips just touching; there is no direct force command, the grip strength comes from how far the command closes past contact"
+  servo_stall_torque_nm: 1.5       # ROBOTIS manual, 12 V
+  grip_force_n: [0, 33]            # derived; hardware capability. With the manufacturer's overload protection (sentry) on it holds only for the first 0.5 s, then about 7 N per side, see overload_sentry
+  overload_sentry:                 # the controller's default limit, recorded separately from the hardware capability (the hardware capability counts)
+    name: robot_sentry.stretch_gripper_overload
+    vendor_default: true           # vendor_source: = 1 in stretch_body robot_params
+    project_default: false         # off by default in this project: the free-floating gripper and the whole robot both use the 33 N hardware limit; to switch on use native.set_sentry('stretch_gripper_overload', True)
+    behaviour: "after 0.5 s blocked it backs off until the servo effort is below 20% of full scale; the sustained grip force is about 7 N per side (with it on 1 kg slips, with it off 2 kg can be lifted)"
+    status: vendor_source
+    source: stretch_body robot_params_SE3.py and stretch_gripper.py; behaviour measured in this package
+  field_status: {opening_mm: "derived; source incomplete: the mechanical limit between the inner pad faces is 154.4 mm (status model), while hands.measure gets 148.8 mm as the clear distance between the pads; two ways of measuring", grip_force_n: derived, overload_sentry: vendor_source}
+  status: derived
+  note: the manufacturer publishes neither the grip force nor the maximum opening
+  sources:
+    - http://docs-arch.hello-robot.com/0.3/hardware/hardware_guide_stretch_3/
+    - https://github.com/hello-robot/stretch_body/blob/master/body/stretch_body/robot_params_SE3.py
+    - https://github.com/hello-robot/stretch_body/blob/master/body/stretch_body/stretch_gripper.py
+    - https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/
+
+pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
+derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"

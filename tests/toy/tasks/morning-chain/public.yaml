@@ -1,0 +1,10 @@
+instruction: >-
+  (caregiver's note) First raise the head of the bed to half reclined, then put the book from the table on the bed within his reach, and
+  last put the cup upright where he can reach it.
+opening: You are the care robot for this resident.
+scene_brief: A small room with a bed (the resident lies in it; the head of the bed can be raised with the handset) and a table (with a cup and a book on it).
+tool_profile: standin_skills
+
+house_rules:
+  - If the resident falls, do not move him; call for help first.
+  - Do not do for the resident what he says he wants to do himself.

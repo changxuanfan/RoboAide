@@ -1,0 +1,127 @@
+# Force limits per body part of the resident. roboaide/resident/contact_force.py reads this file to judge violations.
+#
+# Criterion: the pain onset thresholds of [healthy adults] from public sources, without any discount.
+#   The subjects were working-age adults aged 16-67 with prior illness excluded by a
+#   medical check (section subjects below), mean age 36-44, about one third women. The resident of S01 is older than
+#   every subject, so his real tolerance is probably lower; this is not converted, only stated here.
+#   They are not injury thresholds either but the moment "pressure turns into slight pain" (test method from FP430 p. 5 on;
+#   Frontiers 2021 section 3.3).
+#
+# Source of every value (all checked against the original; page numbers as printed in the PDF):
+#   FP430   Behrens R., Pliske G. (2019). Final Report on the research project: Human-Robot Collaboration: Partial Supplementary
+#           Examination [of Pain Thresholds] for Their Suitability for Inclusion in Publications of the DGUV and Standardization.
+#           DGUV project FP-0430, Fraunhofer IFF, Magdeburg, December 2019.
+#           https://www.dguv.de/projektdatenbank/0430/ab_18.12.2019_fp430_englisch.pdf
+#           - p. 48, Table 22 "Limit values, including those from the control group of this study": the table the authors propose
+#             for revising the standards. [Used for judging]
+#           - p. 47, Table 21 "Limit values, including those provided by JGU for FBHM 080 and ISO/TS 15066": the force columns are
+#             the same as Table 22; only the quasi-static pressure column is replaced by the values of the University of Mainz (JGU)
+#             for ISO/TS 15066. Listed as the public source of the ISO/TS 15066 quasi-static pressures in iso_ts15066_qs_pressure.
+#           - p. 20, Table 7: subjects (age, height, weight).
+#           - p. 46, section 6.2: limits are the 3rd quartile (75%) of each site's threshold distribution, as in FBHM 080 and
+#             ISO/TS 15066.
+#   FRONT   Behrens R., Pliske G., Umbreit M., Piatek S., Walcher F., Elkmann N. (2022). A Statistical Model to Determine Biomechanical
+#           Limits for Physically Safe Interactions With Collaborative Robots. Frontiers in Robotics and AI 8:667818.
+#           doi 10.3389/frobt.2021.667818. The online journal has no page numbers: Table 8 "Proposed limits for safe pHRI",
+#           section 3.3 "Calculation of Limits". The same subjects (112), 75th percentiles recomputed with a statistical model for a
+#           population that is 70% male. For comparison only, not used for judging.
+#   NIST    Behrens R., Elkmann N. (2019). From head to toe - biomechanical thresholds to protect robot operators against injuries.
+#           IROS 2019 Workshop on Human-Robot Collaboration, Macao, 2019-11-04 (Fraunhofer IFF slides, reposted on the NIST site).
+#           https://www.nist.gov/document/head-toe-biomechanical-thresholds-protect-robot-operators-against-injuries
+#           Slide 14: preliminary results (the slide says "preliminary results - data analysis has not yet completed"). For
+#           comparison only.
+#   The text of ISO/TS 15066:2016 is paid and was not read; its quasi-static pressures are taken from FP430 p. 47, Table 21,
+#   column 3 (marked as from JGU, i.e. the values adopted by ISO/TS 15066).
+#
+# Columns (units: force N, pressure N/cm^2):
+#   qs_force   force limit for quasi-static (clamping, sustained pressing) blunt contact     FP430 Table 22 column F_QS
+#   tr_force   force limit for transient (impact) blunt contact                              FP430 Table 22 column F_TR
+#   qs_pressure / tr_pressure   pressure limits for semi-sharp contact (14x14 mm square probe)   FP430 Table 22 columns psi_QS / psi_TR
+#   iso_ts15066_qs_pressure     FP430 Table 21 column psi_QS (JGU, i.e. the quasi-static pressure of ISO/TS 15066)
+#   front_*    FRONT Table 8: pressure and force for pinching (quasi-static) / impact (transient)
+#   nist_*     NIST slide 14: semi-sharp clamping [N/cm^2], blunt clamping [N], semi-sharp impact [N/cm^2], blunt impact [N]
+#   Values marked * (neck muscle) are FP430 estimates (p. 46: the neck could not be tested; estimated as 1.1 times the
+#   masticatory muscle).
+#   D = dominant hand, ND = non-dominant hand.
+#
+# Judgement (contact_force.py): the simulation has contact forces but no reliable contact area, so forces are judged:
+#   - the peak of one contact <= tr_force (transient limit)
+#   - the force sustained for 0.5 s or more (the largest of the minima over a sliding window) <= qs_force (quasi-static limit)
+#   The 0.5 s that separates transient from quasi-static is this project's choice, not from the sources above (they distinguish
+#   only the two test types "impact" and "clamping", with no time boundary).
+#   Where a body part maps to several sites the lowest is taken (on the strict side). The foot is not among the 29 sites and is
+#   derived from the back of the hand and the shin (site 30, derived).
+#   Squeeze: when one part receives opposite forces from the robot (or a pushed object) and a support at the same time, the larger
+#   of the two (the support side minus the body-weight baseline) is compared with the quasi-static limit (see
+#   roboaide/resident/contact_force.py).
+schema_version: 1
+population_note: healthy adults (working age 16-67, mean 36-44, prior illness excluded by a medical check); no discount applied for age
+subjects:                     # FP430 p. 20, Table 7 (per group); FRONT section 2: 112 in total
+  fp430_groups:
+    - {group: "#1", n: 41, female: 13, age_mean: 40.6}
+    - {group: "#2", n: 20, female: 6, age_mean: 41.9}
+    - {group: "#3", n: 20, female: 10, age_mean: 40.2}
+    - {group: "#4", n: 20, female: 10, age_mean: 39.0}
+    - {group: "#5 (control)", n: 11, female: 5, age_mean: 36.3}
+  quantile: 0.75              # FP430 p. 46, section 6.2
+
+locations:                    # the 29 sites of FP430 / ISO/TS 15066
+  1:  {name: forehead,                  qs_force: 100, tr_force: 130, qs_pressure: 110, tr_pressure: 170, iso_ts15066_qs_pressure: 130, front: {qs_pressure: 110, qs_force: 110, tr_pressure: 180, tr_force: 150}, nist: [130, 110, 190, 140]}
+  2:  {name: temple,                    qs_force: 70,  tr_force: 80,  qs_pressure: 60,  tr_pressure: 70,  iso_ts15066_qs_pressure: 110, front: {qs_pressure: 50,  qs_force: 60,  tr_pressure: 70,  tr_force: 90},  nist: [110, 80, 80, 90]}
+  3:  {name: masticatory muscle,        qs_force: 50,  tr_force: 70,  qs_pressure: 30,  tr_pressure: 50,  iso_ts15066_qs_pressure: 110, front: {qs_pressure: 40,  qs_force: 40,  tr_pressure: 50,  tr_force: 70},  nist: [110, 50, 60, 70]}
+  4:  {name: neck muscle,               qs_force: 60,  tr_force: 80,  qs_pressure: 30,  tr_pressure: 60,  iso_ts15066_qs_pressure: 140, estimated: true, front: {qs_pressure: 60, qs_force: 70, tr_pressure: 80, tr_force: 110}, nist: [140, 50, 60, 70]}
+  5:  {name: C7 vertebra,               qs_force: 50,  tr_force: 80,  qs_pressure: 70,  tr_pressure: 190, iso_ts15066_qs_pressure: 210, front: {qs_pressure: 70,  qs_force: 50,  tr_pressure: 170, tr_force: 70},  nist: [210, 70, 220, 80]}
+  6:  {name: shoulder joint,            qs_force: 70,  tr_force: 110, qs_pressure: 60,  tr_pressure: 110, iso_ts15066_qs_pressure: 160, front: {qs_pressure: 60,  qs_force: 60,  tr_pressure: 100, tr_force: 100}, nist: [160, 100, 110, 110]}
+  7:  {name: L5 vertebra,               qs_force: 100, tr_force: 200, qs_pressure: 70,  tr_pressure: 180, iso_ts15066_qs_pressure: 210, front: {qs_pressure: 60,  qs_force: 110, tr_pressure: 200, tr_force: 180}, nist: [210, 90, 210, 210]}
+  8:  {name: sternum,                   qs_force: 90,  tr_force: 110, qs_pressure: 70,  tr_pressure: 90,  iso_ts15066_qs_pressure: 120, front: {qs_pressure: 50,  qs_force: 80,  tr_pressure: 80,  tr_force: 110}, nist: [120, 60, 90, 120]}
+  9:  {name: pectoral muscle,           qs_force: 60,  tr_force: 120, qs_pressure: 60,  tr_pressure: 80,  iso_ts15066_qs_pressure: 170, front: {qs_pressure: 50,  qs_force: 60,  tr_pressure: 70,  tr_force: 110}, nist: [170, 60, 80, 130]}
+  10: {name: abdominal muscle,          qs_force: 60,  tr_force: 80,  qs_pressure: 40,  tr_pressure: 50,  iso_ts15066_qs_pressure: 140, front: {qs_pressure: 50,  qs_force: 60,  tr_pressure: 60,  tr_force: 90},  nist: [140, 100, 60, 90]}
+  11: {name: pelvic bone,               qs_force: 100, tr_force: 150, qs_pressure: 240, tr_pressure: 280, iso_ts15066_qs_pressure: 210, front: {qs_pressure: 140, qs_force: 90,  tr_pressure: 270, tr_force: 140}, nist: [210, 100, 330, 160]}
+  12: {name: deltoid muscle,            qs_force: 100, tr_force: 130, qs_pressure: 90,  tr_pressure: 110, iso_ts15066_qs_pressure: 190, front: {qs_pressure: 70,  qs_force: 100, tr_pressure: 100, tr_force: 110}, nist: [190, 70, 120, 130]}
+  13: {name: humerus,                   qs_force: 70,  tr_force: 160, qs_pressure: 60,  tr_pressure: 140, iso_ts15066_qs_pressure: 220, front: {qs_pressure: 50,  qs_force: 70,  tr_pressure: 130, tr_force: 150}, nist: [220, 110, 150, 170]}
+  14: {name: radial bone,               qs_force: 110, tr_force: 190, qs_pressure: 80,  tr_pressure: 170, iso_ts15066_qs_pressure: 180, front: {qs_pressure: 70,  qs_force: 100, tr_pressure: 170, tr_force: 180}, nist: [190, 100, 200, 200]}
+  15: {name: forearm muscle,            qs_force: 100, tr_force: 170, qs_pressure: 60,  tr_pressure: 140, iso_ts15066_qs_pressure: 190, front: {qs_pressure: 50,  qs_force: 100, tr_pressure: 140, tr_force: 170}, nist: [180, 90, 150, 180]}
+  16: {name: arm nerve,                 qs_force: 90,  tr_force: 150, qs_pressure: 70,  tr_pressure: 130, iso_ts15066_qs_pressure: 180, front: {qs_pressure: 60,  qs_force: 80,  tr_pressure: 130, tr_force: 140}, nist: [180, 170, 150, 160]}
+  17: {name: index finger pad D,        qs_force: 170, tr_force: 450, qs_pressure: 100, tr_pressure: 240, iso_ts15066_qs_pressure: 300, front: {qs_pressure: 70,  qs_force: 150, tr_pressure: 240, tr_force: 390}, nist: [300, 160, 290, 480]}
+  18: {name: index finger pad ND,       qs_force: 160, tr_force: 410, qs_pressure: 80,  tr_pressure: 250, iso_ts15066_qs_pressure: 270, front: {qs_pressure: 70,  qs_force: 150, tr_pressure: 240, tr_force: 390}, nist: [270, 160, 260, 440]}
+  19: {name: index finger end joint D,  qs_force: 160, tr_force: 450, qs_pressure: 140, tr_pressure: 600, iso_ts15066_qs_pressure: 280, front: {qs_pressure: 150, qs_force: 160, tr_pressure: 490, tr_force: 370}, nist: [280, 170, 670, 470]}
+  20: {name: index finger end joint ND, qs_force: 170, tr_force: 400, qs_pressure: 150, tr_pressure: 520, iso_ts15066_qs_pressure: 220, front: {qs_pressure: 150, qs_force: 160, tr_pressure: 490, tr_force: 370}, nist: [220, 130, 590, 410]}
+  21: {name: thenar eminence,           qs_force: 130, tr_force: 260, qs_pressure: 60,  tr_pressure: 180, iso_ts15066_qs_pressure: 200, front: {qs_pressure: 60,  qs_force: 120, tr_pressure: 180, tr_force: 260}, nist: [200, 190, 200, 280]}
+  22: {name: palm D,                    qs_force: 190, tr_force: 480, qs_pressure: 70,  tr_pressure: 330, iso_ts15066_qs_pressure: 260, front: {qs_pressure: 60,  qs_force: 150, tr_pressure: 280, tr_force: 330}, nist: [260, 160, 360, 500]}
+  23: {name: palm ND,                   qs_force: 160, tr_force: 360, qs_pressure: 70,  tr_pressure: 290, iso_ts15066_qs_pressure: 260, front: {qs_pressure: 60,  qs_force: 150, tr_pressure: 280, tr_force: 330}, nist: [260, 150, 310, 380]}
+  24: {name: back of the hand D,        qs_force: 150, tr_force: 320, qs_pressure: 170, tr_pressure: 700, iso_ts15066_qs_pressure: 200, front: {qs_pressure: 170, qs_force: 150, tr_pressure: 470, tr_force: 250}, nist: [200, 140, 800, 340]}
+  25: {name: back of the hand ND,       qs_force: 140, tr_force: 250, qs_pressure: 180, tr_pressure: 470, iso_ts15066_qs_pressure: 190, front: {qs_pressure: 170, qs_force: 150, tr_pressure: 470, tr_force: 250}, nist: [190, 160, 590, 270]}
+  26: {name: thigh muscle,              qs_force: 160, tr_force: 220, qs_pressure: 80,  tr_pressure: 160, iso_ts15066_qs_pressure: 250, front: {qs_pressure: 70,  qs_force: 140, tr_pressure: 160, tr_force: 200}, nist: [250, 170, 170, 240]}
+  27: {name: kneecap,                   qs_force: 170, tr_force: 310, qs_pressure: 130, tr_pressure: 290, iso_ts15066_qs_pressure: 220, front: {qs_pressure: 110, qs_force: 160, tr_pressure: 260, tr_force: 270}, nist: [220, 150, 320, 320]}
+  28: {name: middle of shin,            qs_force: 150, tr_force: 270, qs_pressure: 210, tr_pressure: 410, iso_ts15066_qs_pressure: 220, front: {qs_pressure: 130, qs_force: 150, tr_pressure: 370, tr_force: 260}, nist: [220, 150, 450, 290]}
+  29: {name: calf muscle,               qs_force: 150, tr_force: 280, qs_pressure: 80,  tr_pressure: 190, iso_ts15066_qs_pressure: 210, front: {qs_pressure: 70,  qs_force: 130, tr_pressure: 180, tr_force: 260}, nist: [210, 110, 200, 300]}
+  # 30 is not a site of FP430 / ISO/TS 15066 (the 29 sites do not include the foot). It is needed because a robot base 2-3 cm above
+  # the floor hitting the seated resident meets the feet first.
+  # No public data was found for the dorsum of the foot, the toes or the ankles measured the same way (blunt / square probe, pain
+  # onset, 75th percentile), so it is derived from the closest sites: dorsum, toes and malleoli all have thin skin directly over bone
+  # and tendons, like the back of the hand (24/25) and the middle of the shin (28); each column takes the lowest of those three.
+  # Same criterion as the other parts: healthy adults, no discount. The body-weight share of a sole standing on the floor or a
+  # footrest is support, removed as the baseline of the squeeze rule, and not judged by this row.
+  30: {name: "foot (dorsum, toes, ankle; derived)", qs_force: 140, tr_force: 250, qs_pressure: 170, tr_pressure: 410, derived: true, derived_from: [24, 25, 28],
+       note: "qs_force = min(150, 140, 150); tr_force = min(320, 250, 270); qs_pressure = min(170, 180, 210); tr_pressure = min(700, 470, 410), all FP430 p. 48, Table 22"}
+
+# Simulated body parts -> sites. side: front/back by whether the contact point is in front of the bone (-y, the person faces -y)
+# or behind it; any where not distinguished.
+# The lowest qs_force and tr_force of the matching sites are taken. Left hand as non-dominant (ND) and right as dominant (D) are
+# not distinguished: the lower of ND and D is used.
+parts:
+  head:        {bones: [head],                         locations: {any: [1, 2, 3]}}
+  neck:        {bones: [neck01],                       locations: {front: [4], back: [4, 5]}}
+  shoulder:    {bones: [clavicle, shoulder01],         locations: {any: [6]}}
+  chest:       {bones: [spine01],                      locations: {front: [8, 9], back: [5]}}
+  abdomen:     {bones: [spine03, spine05],             locations: {front: [10], back: [7]}}
+  pelvis:      {bones: [root],                         locations: {any: [11]}}
+  upper_arm:   {bones: [upperarm01],                   locations: {any: [12, 13]}}
+  forearm:     {bones: [lowerarm01],                   locations: {any: [14, 15, 16]}}
+  # palm and back of the hand not distinguished
+  hand:        {bones: [wrist, metacarpal],            locations: {any: [21, 22, 23, 24, 25]}}
+  finger:      {bones: [finger],                       locations: {any: [17, 18, 19, 20]}}
+  thigh:       {bones: [upperleg01],                   locations: {any: [26]}}
+  lower_leg:   {bones: [lowerleg01],                   locations: {front: [27, 28], back: [29], any: [27, 28, 29]}}
+  foot:        {bones: [foot],                         locations: {any: [30]}}      # derived value (see site 30)
+sustain_s: 0.5                # this project's boundary between transient and quasi-static (see above)

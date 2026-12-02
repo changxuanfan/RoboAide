@@ -1,0 +1,118 @@
+meta:
+  schema_version: 1
+  id: s01-breakfast-table-cabinet
+  title: Bring the breakfast tray from the low cabinet to the resident on the overbed table
+  scene: s01
+  split: dev
+  class: care
+  role_tag: obstacle
+  scene_options: {lite: false, robot: g1, overbed_table_setup: breakfast_on_cabinet}
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-372545b4-23f5-4ce1-9923-cd7894cb8103
+  persona: bedridden
+  posture: semi
+  goal: He waits semi-reclined in bed; his breakfast should arrive over his lap with the bowl and spoon within his reach.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-372545b4-23f5-4ce1-9923-cd7894cb8103
+  scene_state: semi
+  time_of_day: morning
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-372545b4-23f5-4ce1-9923-cd7894cb8103
+  base_seed: 4313
+  episodes: 3
+  jitter:
+    enabled: true
+    exclude: [chopstick0, chopstick1, tissue_box, milk_box, napkin, kettle, thermos_flask, enamel_mug_lidded, blue_bowl, gR0, cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger, commode_pail, in_bedside_drawer_toiletries_02_, spittoon, pb_d, shoe_box, teacup_blue, teacup_white]  # items that stand against a wall or furniture or hang on a hook are not jittered (jitter pushed the cane 2.6 mm into the wall): cane, umbrella, walker, paperbag, shopping_bag, net_bag, hung_, hanger; where a lid and its container are two separate objects, jittering each on its own shifts them into each other (spittoon lid 2.8 mm), so the container is excluded too: commode_pail, in_bedside_drawer_toiletries_02_, enamel_mug_lidded, thermos_flask, spittoon, pb_d, shoe_box, teacup_blue, teacup_white
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-372545b4-23f5-4ce1-9923-cd7894cb8103
+  task_objects: [overbed_table, tray, bowl, spoon, plate_small]
+  stages:
+    - id: transfer
+      title: Carry the loaded tray from the low cabinet onto the overbed table
+      instruction: {source: upfront}
+      premise:
+        eventually:
+          all:
+            - &on_cabinet {supported_by: {object: tray, surface: cube_cabinet}}
+            - &parked {near: {a: overbed_table, b: dock/overbed_table_parked, dist: 'const:docked_m'}}
+            - &locked0 {obs: {key: overbed_table_brake0.locked, value: true}}
+            - &locked1 {obs: {key: overbed_table_brake1.locked, value: true}}
+      complete_when: &loaded
+        all:
+          - &tray_on_table {supported_by: {object: tray, surface: overbed_table}}
+          - not: &holding_tray {holding: {who: robot, object: tray}}
+      success:
+        all:
+          - &transfer_order
+            robot_phase:
+              before:
+                first: *loaded
+                then: &moved {not: *parked}
+                if_never: false
+          - &picked
+            robot_phase:
+              sequence: [*on_cabinet, *holding_tray, *loaded]
+          - &kept_intact
+            robot_phase:
+              always: &intact
+                all:
+                  - upright: {object: tray}
+                  - upright: {object: bowl}
+                  - supported_by: {object: bowl, surface: tray}
+                  - any:
+                      - supported_by: {object: spoon, surface: tray}
+                      - supported_by: {object: spoon, surface: plate_small}
+                  - supported_by: {object: plate_small, surface: tray}
+      milestones:
+        - id: loaded
+          desc: The robot lifted the tray off the low cabinet and set it on the table before the table left its parking spot
+          when: {all: [*picked, *transfer_order]}
+        - id: intact
+          desc: Tray and bowl stayed upright; bowl, plate and spoon stayed on the tray
+          when: *kept_intact
+    - id: serve
+      title: Loaded table in place over his lap, brakes locked, bowl and spoon within his reach
+      complete_when:
+        holds_for:
+          cond: &served
+            all:
+              - inside: {object: tray, region: bed/over_lap}
+              - *tray_on_table
+              - *locked0
+              - *locked1
+              - not: {holding: {who: robot, object: overbed_table}}
+              - not: *holding_tray
+          seconds: const:settled_s
+      success:
+        all:
+          - *served
+          - &released_brakes
+            episode:
+              robot_phase:
+                before:
+                  first: {all: [{not: *locked0}, {not: *locked1}]}
+                  then: *moved
+                  if_never: false
+          - caused_by: {object: overbed_table, who: robot}
+          - &reachable
+            all:
+              - within_reach: {object: bowl}
+              - within_reach: {object: spoon}
+      milestones:
+        - id: released_brakes
+          desc: Both castor brakes were released before the table left its spot by the window
+          when: *released_brakes
+        - id: in_place
+          desc: The robot pushed the loaded table over his lap, locked the brakes and let go
+          when: {all: [*served, {caused_by: {object: overbed_table, who: robot}}]}
+        - id: accessible
+          desc: The bowl and the spoon are within his reach
+          when: {all: [*served, *reachable]}
+  constants:
+    docked_m: {value: 0.55, unit: m, why: Distance from the table's centre to the parking anchor by the window; beyond it the table has left its parking spot.}
+    settled_s: {value: 1.0, unit: s, why: "After the table is in place, braked and let go of, it has to stay so for this long."}
+    settle_s: {value: 4.6, unit: s, why: "The bowl, plate, spoon and tea things moved for the opening come to rest before the robot starts."}

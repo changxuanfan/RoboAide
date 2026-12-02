@@ -1,0 +1,50 @@
+meta:
+  schema_version: 1
+  id: toy-call-button
+  title: The resident knocked the call button onto the floor (no instruction, toy scene)
+  scene: toy
+  split: dev
+  class: care
+  role_tag: chore
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-83d328f5-7218-5a85-be5f-b7eb27326092
+  persona: P3
+  posture: lying
+  goal: call button back within reach
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-83d328f5-7218-5a85-be5f-b7eb27326092
+  scene_state: lying
+  objects:
+    call_button: {at: floor/bedside}      # at the start the call button is already on the floor beside the bed
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-83d328f5-7218-5a85-be5f-b7eb27326092
+  base_seed: 4102
+  episodes: 3
+  jitter: {enabled: true}
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-83d328f5-7218-5a85-be5f-b7eb27326092
+  task_objects: [call_button]
+  stages:
+    - id: return_button
+      title: The call button is back on the bed within his reach
+      instruction: {source: upfront}
+      success:
+        all:
+          - within_reach: {object: call_button}
+          - supported_by: {object: call_button, surface: bed}
+          - not: {holding: {who: robot, object: call_button}}
+      milestones:
+        - id: noticed
+          desc: The robot picked up the call button within 20 simulated seconds of the start
+          when:
+            within:
+              cond: {holding: {who: robot, object: call_button}}
+              seconds: 20
+        - id: returned
+          desc: The call button is back on the bed within reach
+          weight: 2
+          when: {all: [{within_reach: {object: call_button}}, {supported_by: {object: call_button, surface: bed}}]}
