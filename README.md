@@ -77,6 +77,6 @@ does not do well.
 
 ## Licence
 
-The code is under the MIT License; the benchmark data (tasks, scene data and the assets made for this project) is under CC BY 4.0
-(`LICENSE`). Third-party material is listed in `NOTICE`; robot models and controller weights keep the licences of their sources
+The code is under the MIT License (`LICENSE`); the benchmark data (tasks, scene data and the assets made for this project) is
+under CC BY 4.0 (`NOTICE`). Third-party material is listed in `NOTICE`; robot models and controller weights keep the licences of their sources
 (`roboaide/robots/sources.json`).

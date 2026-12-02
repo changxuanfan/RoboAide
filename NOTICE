@@ -1,6 +1,14 @@
 RoboAide
 ==========
 
+Licences
+--------
+- The code in this repository is under the MIT License (LICENSE).
+- The benchmark data (the task files under benchmark/, the scene data under benchmark/s01/data/, and the objects, textures and
+  prints made for this project that are distributed in the asset pack) is licensed under the Creative Commons Attribution 4.0
+  International License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+- Material from other sources keeps the licence of its source; it is listed below and in the manifest of the asset pack.
+
 This repository contains original work and material derived from the sources below. Robot models, controller weights and the
 asset pack are not in the repository; they are downloaded separately and keep the licences of their sources.
 
@@ -24,7 +32,7 @@ Downloaded by `python -m roboaide.harness fetch` (roboaide/robots/sources.json)
 Asset pack (see docs/assets.md and the manifest inside the pack for the licence of every file)
 -----------------------------------------------------------------------------------------------
 - Objects built for this project, and their textures and prints (CC BY 4.0). Some small objects were made with generative models
-  (SDXL base 1.0, TRELLIS.2); their meta.json says so.
+  (SDXL base 1.0, TRELLIS.2); their rows in the pack's objects.json say so.
 - Scanned and modelled objects converted for MuJoCo and Blender, each under the licence of its source: NVIDIA SimReady Assets,
   projectsim SimReady, ForgeCAD SimReady, ALLSIDES simready-scanned-objects, OmniObject3D (Wu et al., CVPR 2023), Amazon Berkeley
   Objects and Google Scanned Objects (all CC BY 4.0); ArtVIP (X-Humanoid, Apache License 2.0); Poly Haven models (CC0).
