@@ -16,7 +16,14 @@ Needs `uv` (https://docs.astral.sh/uv/); downloads about 6 GB (it includes PyTor
   folder is made read-only (chmod -R a-w).
 The scheme follows RoboTeam's scripts/release/build_policy_env.py.
 """
-import glob, hashlib, json, os, shutil, subprocess, sys
+import glob
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(HERE, "requirements.lock")
 UV = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")

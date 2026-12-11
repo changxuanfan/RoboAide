@@ -1,23 +1,31 @@
 RoboAide
 ==========
 
-Licences
---------
-- The code in this repository is under the MIT License (LICENSE).
-- The benchmark data (the task files under benchmark/, the scene data under benchmark/s01/data/, and the objects, textures and
-  prints made for this project that are distributed in the asset pack) is licensed under the Creative Commons Attribution 4.0
-  International License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
-- Material from other sources keeps the licence of its source; it is listed below and in the manifest of the asset pack.
-
-This repository contains original work and material derived from the sources below. Robot models, controller weights and the
-asset pack are not in the repository; they are downloaded separately and keep the licences of their sources.
+Licences in short
+-----------------
+- Code: the source code in this repository is under the MIT License (LICENSE).
+- Data: the benchmark data is under several licences. Every file of the asset pack has its licence (an SPDX id) and whom to
+  credit in the pack's manifest.json; licences.json sums them up. By file:
+    CC-BY-4.0     Creative Commons Attribution 4.0 International        https://creativecommons.org/licenses/by/4.0/
+    CC0-1.0       Creative Commons Zero 1.0 (public domain dedication)  https://creativecommons.org/publicdomain/zero/1.0/
+    CC-BY-NC-4.0  Creative Commons Attribution-NonCommercial 4.0         https://creativecommons.org/licenses/by-nc/4.0/
+    Apache-2.0    a few converted objects (ArtVIP)
+    OFL-1.1       two fonts
+- NON-COMMERCIAL PART: 133 of the 1,838 objects and 751 of the 11,164 files of the asset pack are under CC BY-NC 4.0. They may not be used for commercial
+  purposes. They are needed to build the scenes as published, so the benchmark as a whole, with its asset pack, can be used for
+  non-commercial purposes only. The manifest lists which files they are.
+- The task files and the scene data in this repository (benchmark/) are under CC BY 4.0. Material from other sources keeps the
+  licence of its source; it is listed below and in the manifest.
 
 In the repository
 -----------------
 - roboaide/harness/run_code/landlock.py and worker.py are adapted from RoboTeam (https://github.com/changxuanfan/RoboTeam),
   MIT License.
-- roboaide/robots/tiago_dual/hulls/ holds convex collision pieces computed from the TIAGo++ meshes of MuJoCo Menagerie
-  (pal_tiago_dual, Apache License 2.0, PAL Robotics). They are a derived work under the same licence.
+- Robot collision pieces: roboaide/robots/tiago_dual/collision.npz, roboaide/robots/rby1a/collision.npz,
+  roboaide/robots/g1/collision.json and roboaide/robots/stretch3/collision_pieces.json hold convex collision pieces computed
+  from the robot meshes of MuJoCo Menagerie: pal_tiago_dual (Apache License 2.0, PAL Robotics), rainbow_robotics_rby1 (Apache
+  License 2.0, Rainbow Robotics), unitree_g1 (BSD 3-Clause License, Unitree Robotics) and hello_robot_stretch_3 (Apache License
+  2.0, Hello Robot). They are derived works under the licence of the model each comes from.
 - The robot interfaces in roboaide/robots/ follow the public documentation of Hello Robot (stretch_body), PAL Robotics, Rainbow
   Robotics (rby1-sdk) and Unitree; no code of those projects is included.
 
@@ -29,16 +37,28 @@ Downloaded by `python -m roboaide.harness fetch` (roboaide/robots/sources.json)
 - GR00T Whole-Body Control, https://github.com/NVlabs/GR00T-WholeBodyControl: code under the Apache License 2.0; the two policy
   files are licensed by NVIDIA Corporation under the NVIDIA Open Model License.
 
-Asset pack (see docs/assets.md and the manifest inside the pack for the licence of every file)
------------------------------------------------------------------------------------------------
-- Objects built for this project, and their textures and prints (CC BY 4.0). Some small objects were made with generative models
-  (SDXL base 1.0, TRELLIS.2); their rows in the pack's objects.json say so.
+Asset pack (docs/assets.md; the manifest inside the pack gives the licence of every file)
+-------------------------------------------------------------------------------------------
+- Objects built for this project, and their textures and prints: CC BY 4.0, The RoboAide Authors. Some small objects were made
+  with generative models (SDXL base 1.0, TRELLIS.2); the `about` entry of each says so.
 - Scanned and modelled objects converted for MuJoCo and Blender, each under the licence of its source: NVIDIA SimReady Assets,
   projectsim SimReady, ForgeCAD SimReady, ALLSIDES simready-scanned-objects, OmniObject3D (Wu et al., CVPR 2023), Amazon Berkeley
   Objects and Google Scanned Objects (all CC BY 4.0); ArtVIP (X-Humanoid, Apache License 2.0); Poly Haven models (CC0).
 - Poly Haven textures and environment maps (CC0), ambientCG textures (CC0).
-- The resident's body: MakeHuman base mesh and assets (CC0), shaped with Anny (NAVER, Apache License 2.0).
+- The design kit's material library (library/materials/): materials re-graded from Poly Haven and ambientCG textures (CC0);
+  each folder's material.json names its sources, scale and licence.
+- Non-commercial (CC BY-NC 4.0):
+  * objects whose `about` entry says CC-BY-NC-4.0: their shape or look was generated with Qwen-Image-2.1 (meshes made from those
+    pictures with TRELLIS.2, MIT License);
+  * designed walls in library/materials/ whose material.json says CC-BY-NC-4.0 (wallpapers, plaster relief, the murals): they
+    contain motifs generated with Qwen-Image-2.1;
+  * shared textures and prints used by those objects: a shared file takes the most restrictive licence of the objects that use it.
+  Built with Qwen. Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory
+  Technology Co., Ltd. All Rights Reserved. Model, prompt and seed of every generated picture are in the object's `about` entry or
+  the material folder's gen.json; no model weights are distributed.
+- The people's bodies: MakeHuman base mesh and assets (CC0), shaped with Anny (NAVER, Apache License 2.0).
 - Fonts: Noto Sans SC and DSEG (SIL Open Font License 1.1).
 
 Python packages used at run time keep their own licences: MuJoCo (Apache 2.0), NumPy, SciPy, PyYAML, Pillow, trimesh (MIT),
-ONNX Runtime (MIT), Anny (Apache 2.0), PyTorch, and Blender as a Python module (GPL; it runs in a separate process).
+ONNX Runtime (MIT), zstandard (BSD), Anny (Apache 2.0), PyTorch, and Blender as a Python module (GPL; it runs in a separate
+process).

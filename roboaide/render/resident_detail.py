@@ -136,7 +136,6 @@ def _hair(V, F, N, Wh, lm, rng, P=HAIR):
     az = np.degrees(np.arctan2(d[:, 0], -d[:, 1]))             # 0 = front, ±90 = sides, ±180 = back
     el = np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1])))
     A = np.abs(az)
-    side = np.sign(az)
     # the hairline (elevation on the scalp where hair starts) varies with azimuth: receding at the forehead, deeper at the temples
     # (M shape), sideburns a short way down, around above the ears, the nape ending below the occiput
     knots = [0, 12, 24, 34, 44, 56, 64, 72, 80, 95, 118, 140, 180]
@@ -200,6 +199,227 @@ def _hair(V, F, N, Wh, lm, rng, P=HAIR):
     mel = np.where(u < df, rng.uniform(0.45, 0.75, len(u)),
                    np.where(u < df + P["grey_frac"], rng.uniform(0.2, 0.4, len(u)), rng.uniform(0.02, 0.10, len(u))))
     return dict(pts=pts, root=roots, rn=rn, mel=mel, rad=P["radius"], dens=_smoothstep(el - e0, -np.interp(A, [0, 50, 90, 180], [0.5, 2, 8, 12]), fade) * (Wh > 0.6) * ~ear)
+
+
+# ---- household members' hair (roboaide/resident/household.py HEAD_STYLE): the same scalp density and hairline as _hair, with
+# the member's own lengths, hairline, density and colour; long styles drape: each guide strand advances along a combing direction
+# plus gravity and is pushed out of the head, neck and shoulders (never pulled in), so hair lies over the skull and falls onto the
+# shoulders; a ponytail combs every guide to a gathering point at the back of the head and hangs from there.
+def _hair_member(V, F, N, Wh, lm, rng, S):
+    P = dict(HAIR, **{k: v for k, v in S.items() if k in HAIR})
+    c = lm["skull"]
+    d = V - c
+    az = np.degrees(np.arctan2(d[:, 0], -d[:, 1]))
+    el = np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1])))
+    A = np.abs(az)
+    knots = [0, 12, 24, 34, 44, 56, 64, 72, 80, 95, 118, 140, 180]
+    fe = P["front_el"]
+    elmin = [fe, fe + 2, fe + 6, fe + 8, fe + 4, 26, 8, -6, 20, 22, 4, -26, -38]
+    td = float(S.get("temple_drop", 0.0))                       # a lower hairline at the temples and above the ears (women, children)
+    elmin = [e - td * w for e, w in zip(elmin, [0, 0, 0.3, 0.7, 1.0, 1.0, 0.6, 0.2, 0, 0, 0, 0, 0])]
+    jitter = 1.5 * np.sin(np.radians(az) * 9 + 1.3) + 1.0 * np.sin(np.radians(az) * 17 + 0.4) + 1.0 * np.sin(np.radians(az) * 31 + el * 0.2)
+    jitter = jitter * float(S.get("line_jitter", 1.0))
+    e0 = np.interp(A, knots, elmin) + jitter
+    if S.get("line_noise"):                  # an irregular hairline (small-scale noise, its own generator)
+        nz = np.random.default_rng(11).normal(0, 1, len(V))
+        e0 = e0 + float(S["line_noise"]) * nz
+    fade = np.interp(A, [0, 40, 70, 180], [10, 8, 5, 7]) * float(S.get("line_fade", 1.0))    # < 1: a fuller, crisper hairline
+    dens = _smoothstep(el - e0, 0, fade) * (Wh > 0.6)
+    if S.get("part") is not None:            # a side parting: a narrow bare line from the hairline back towards the crown
+        px = float(S["part"])
+        onp = (d[:, 1] < 0.02) & (el > 25)
+        dens = np.where(onp, dens * _smoothstep(np.abs(V[:, 0] - px), 0.0003, 0.0016), dens)
+    ear = (A > 62) & (A < 125) & (el < 24) & (np.abs(V[:, 0]) > lm["ear_x"])
+    dens[ear] = 0
+    style = S.get("style", "short")
+    L = np.interp(el, [-40, -25, -5, 15, 35, 55, 90], [0.005, 0.007, 0.010, 0.016, 0.028, 0.052, 0.056])
+    L *= np.interp(A, [0, 50, 80, 120, 180], [1.0, 0.95, 0.6, 0.75, 0.75])
+    L = L * float(S.get("len_scale", 1.0))
+    Fh = F[(dens[F] > 0.02).any(1)]
+    scalp = _Surf(V, Fh, N, rng)
+    near = np.linalg.norm(V - c, axis=1) < float(S.get("drape_reach", 0.45))
+    body = _Surf(V, F[near[F].all(1)], N, rng)
+
+    def roots_of(n):
+        r, t, b = _sample_tris(V, Fh, dens, n, rng)
+        rn = (N[Fh[t]] * b[:, :, None]).sum(1)
+        rn /= np.linalg.norm(rn, axis=1, keepdims=True)
+        return r, rn, (L[Fh[t]] * b).sum(1), (A[Fh[t]] * b).sum(1), (el[Fh[t]] * b).sum(1)
+    k = int(S.get("pts", P["pts"]))
+    gr, gn, gL, ga, ge = roots_of(P["guides"])
+    sx = np.sign((gr - c)[:, 0])
+    if style == "short":
+        down = np.interp(ga, [0, 50, 90, 140, 180], [0.1, 0.5, 1.1, 2.0, 3.0]) * np.interp(ge, [-30, 30, 70], [2.0, 1.0, 0.25])
+        gd = np.stack([0.18 * sx * np.interp(ga, [0, 60, 180], [1, 0.3, 0]) + float(S.get("side_sweep", 0.0)), np.ones(len(gr)) * float(S.get("back", 1.0)), -down], 1)
+        gd += rng.normal(0, 0.10, gd.shape)
+        gL = gL * rng.uniform(0.85, 1.1, len(gr))
+        gh = 0.0006 + gL * rng.uniform(0.04, 0.09, len(gr))
+        G = _grow(gr, gn, gd, gL, gh, k, scalp, rng, curl=float(S.get("curl", 0.06)))
+    else:
+        G = _drape(gr, gn, ga, ge, sx, lm, body, rng, S, k)
+        gL = np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1)
+    from scipy.spatial import cKDTree
+    roots, rn, Lr, ar, er = roots_of(P["n"])
+    gi = cKDTree(gr).query(roots, k=2)[1]
+    pick = np.where(rng.random(len(roots)) < 0.75, gi[:, 0], gi[:, 1])
+    s_ = np.linspace(0, 1, k)[None, :, None]
+    off = (roots - gr[pick])[:, None, :]
+    if style == "short":
+        lr = np.clip(Lr / gL[pick] * rng.uniform(0.8, 1.15, len(roots)), 0.5, 1.3)[:, None, None]
+    else:
+        lr = rng.uniform(0.94, 1.03, len(roots))[:, None, None]
+    cl = S.get("clump", P["clump"])
+    clump = rng.uniform(cl[0], cl[1], len(roots))[:, None, None]
+    pts = roots[:, None, :] + (G[pick] - gr[pick][:, None, :]) * lr + off * (1 - clump * s_ ** 1.3)
+    pts += rng.normal(0, float(S.get("fly", 4e-4)), pts.shape) * s_
+    flat = pts.reshape(-1, 3)
+    q, nn = body.project(flat)
+    h = ((flat - q) * nn).sum(1)
+    flat += nn * np.maximum(0.0004 - h, 0)[:, None]
+    pts = flat.reshape(pts.shape)
+    pts[:, 0] = roots + rn * 2e-4
+    lo, hi = S.get("mel", (0.8, 0.95))
+    mel = rng.uniform(lo, hi, len(roots))
+    if S.get("baby"):
+        # fine short hairs along the front hairline and at the temples: rooted in the fade band, 4-14 mm, lying on
+        # the skin up and back; their own generator
+        rb = np.random.default_rng(23)
+        band = _smoothstep(el - e0, -0.5 * fade, 0.2 * fade) * (1 - _smoothstep(el - e0, 0.5 * fade, 1.2 * fade)) * (A < 85) * (Wh > 0.3) * ~ear
+        Fb = F[(band[F] > 0.02).all(1)]
+        if len(Fb):
+            br, bt, bb = _sample_tris(V, Fb, band, int(S["baby"]), rb)
+            bn = (N[Fb[bt]] * bb[:, :, None]).sum(1)
+            bn /= np.linalg.norm(bn, axis=1, keepdims=True)
+            up = np.array([0.0, 0.5, 1.0]) + rb.normal(0, 0.35, (len(br), 3))
+            up -= bn * (up * bn).sum(1, keepdims=True)
+            up /= np.linalg.norm(up, axis=1, keepdims=True)
+            bl = rb.uniform(0.003, 0.009, len(br))
+            t = np.linspace(0, 1, k)[None, :, None]
+            bend = rb.normal(0, 0.12, (len(br), 1, 3)) * t ** 2
+            bp = br[:, None, :] + (up[:, None, :] + bend) * (bl[:, None, None] * t)
+            flat = bp.reshape(-1, 3)
+            q, nn = body.project(flat)
+            flat = q + nn * 0.0003
+            bp = flat.reshape(bp.shape)
+            bp[:, 0] = br + bn * 2e-4
+            pts = np.concatenate([pts, bp])
+            roots = np.concatenate([roots, br])
+            rn = np.concatenate([rn, bn])
+            mel = np.concatenate([mel, rb.uniform(lo, hi, len(br)) * 0.75])     # fine hairs look lighter
+    return dict(pts=pts, root=roots, rn=rn, mel=mel, rad=P["radius"], dens=_smoothstep(el - e0, -np.interp(A, [0, 50, 90, 180], [0.5, 2, 8, 12]), fade) * (Wh > 0.6) * ~ear)
+
+
+def _drape(gr, gn, ga, ge, sx, lm, body, rng, S, k):
+    """Guide strands of a long style: (n, k, 3). bob: from a centre parting, combed out and down, length S["length"] (m) with the
+    ends at about chin level; ponytail: combed to the gathering point then hanging S["tail"] m."""
+    style = S["style"]
+    c = lm["skull"]
+    n = len(gr)
+    out = np.zeros((n, k, 3))
+    out[:, 0] = gr + gn * 3e-4
+    p = gr + gn * 0.002
+    face_half = float(S.get("face_half", 0.075))
+    nose_y = float(lm["nose"][1])
+    brow_z = float(lm["eyeL"][2]) + 0.02
+    back = np.array([0.0, 1.0, 0.0])
+    if style in ("ponytail", "bun"):
+        Gp = np.array([0.0, c[1] + float(S.get("gather_back", 0.085)), c[2] + float(S.get("gather_up", -0.035))])
+        dist0 = np.linalg.norm(Gp - gr, axis=1)
+        length = dist0 * 1.35 + float(S.get("tail", 0.14)) * rng.uniform(0.75, 1.05, n)
+    else:
+        length = float(S.get("length", 0.20)) * rng.uniform(0.92, 1.04, n) * np.interp(ge, [-20, 20, 60, 90], [0.55, 0.85, 1.0, 1.0])
+    step = length / (k - 1)
+    if S.get("part_x"):                                       # a side parting: strands fall to either side of x = part_x
+        sx = np.where(gr[:, 0] > float(S["part_x"]), 1.0, -1.0)
+    d = np.stack([sx * np.interp(ga, [0, 30, 90, 180], [1.2, 0.9, 0.3, 0.0]), np.interp(ga, [0, 60, 180], [0.2, 0.5, 1.0]), -np.ones(n) * 0.4], 1)
+    if S.get("front_back"):                                   # front strands combed further back off the face (no clump pushed out sideways)
+        d[:, 1] = np.maximum(d[:, 1], float(S["front_back"]))
+    if style in ("ponytail", "bun"):
+        # combed straight back to the tie from the hairline (no parting): towards the gathering point, only a slight sideways sweep
+        toG0 = Gp - gr
+        toG0 /= np.maximum(np.linalg.norm(toG0, axis=1, keepdims=True), 1e-9)
+        d = toG0 + np.stack([sx * 0.12 * np.interp(ga, [0, 60, 180], [1.0, 0.5, 0.0]), np.zeros(n), np.zeros(n)], 1)
+    d += rng.normal(0, 0.08, d.shape)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    reached = np.zeros(n, bool)
+    if style == "bun":
+        # the tie on the back of the head (the gathering point projected onto the scalp, 4 mm out): strands lying on the scalp reach it
+        _gq, _gn = body.project(Gp[None, :])
+        Gp = _gq[0] + _gn[0] * 0.004
+        # a low bun: past the tie each strand winds round a ball behind the gathering point (a helix on a sphere, random phase)
+        bc = Gp + _gn[0] * float(S.get("bun_r", 0.032)) * 0.95
+        bun_r = float(S.get("bun_r", 0.032)) * rng.uniform(0.8, 1.06, n)
+        ph0 = rng.uniform(0, 2 * np.pi, n)
+        lat0 = rng.uniform(-0.9, 0.9, n)
+        turns = rng.uniform(0.7, 1.1, n)
+        e1, e2, e3 = np.array([1.0, 0, 0]), np.array([0, 0, 1.0]), back
+        at = np.full(n, -1)
+        lift_k = np.ones(n)
+        if S.get("lift_var"):                 # strands at different heights over the scalp (no shell of equal lift)
+            lift_k = np.random.default_rng(5).uniform(1 - float(S["lift_var"]), 1 + float(S["lift_var"]), n)
+        lift_k = lift_k[:, None]
+        part_side = np.where(gr[:, 0] > float(S.get("part") or 0.0), 1.0, -1.0)
+    for j in range(1, k):
+        s = j / (k - 1)
+        if style == "bun":
+            toG = Gp - p
+            dist = np.linalg.norm(toG, axis=1)
+            newly = (~reached) & (dist < 0.026)
+            at[newly] = j
+            reached |= newly
+            # strands from the front half are combed up over the crown first (straight towards a low tie they slid down the forehead
+            # over the face), then down the back to the tie
+            _q, nn0 = body.project(p)
+            front = (nn0[:, 1] < -0.3) & (np.abs(p[:, 0]) < 0.045) & ~reached   # on the forehead (its surface faces forwards): up first
+            aim = np.where(front[:, None], np.array([0.0, 0.45, 1.0]), toG)
+            if S.get("part") is not None:     # combed away from the parting first, over the top of the head, then back to the tie
+                aim = aim / np.maximum(np.linalg.norm(aim, axis=1, keepdims=True), 1e-6)
+                ws = np.clip((c[1] + 0.03 - p[:, 1]) / 0.08, 0, 1) * (p[:, 2] > c[2] + 0.02) * ~reached
+                aim = aim + (part_side * 0.9 * ws)[:, None] * np.array([1.0, 0.0, 0.0])
+            aim /= np.maximum(np.linalg.norm(aim, axis=1, keepdims=True), 1e-6)
+            d = 0.35 * d + 0.65 * aim
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
+            pn = p + d * step[:, None]
+            q, nn = body.project(pn)
+            # until the tie the strands lie on the head at the lift height (no strand stands off the scalp)
+            lift = float(S.get("lift", 0.003)) * (0.6 + 0.4 * s) * lift_k
+            pn = np.where(reached[:, None], pn, q + nn * lift)
+            w = reached & (at < j)
+            if w.any():
+                u = (j - at[w]) / np.maximum(k - 1 - at[w], 1)
+                phi = ph0[w] + 2 * np.pi * turns[w] * u
+                lat = lat0[w] * (1 - 0.5 * u)
+                rr = bun_r[w][:, None]
+                pn[w] = bc + rr * (np.cos(lat)[:, None] * (np.cos(phi)[:, None] * e1 + np.sin(phi)[:, None] * e2)
+                                   + np.sin(lat)[:, None] * e3 * 0.8)
+            p = pn
+            out[:, j] = p
+            continue
+        if style == "ponytail":
+            toG = Gp - p
+            dist = np.linalg.norm(toG, axis=1)
+            reached |= dist < 0.016
+            tgt = np.where(reached[:, None], np.array([0.0, 0.35, -1.0]) + rng.normal(0, 0.06, (n, 3)), toG / np.maximum(dist, 1e-6)[:, None])
+            tgt /= np.linalg.norm(tgt, axis=1, keepdims=True)
+            d = 0.35 * d + 0.65 * tgt
+        else:
+            d = d + np.array([0.0, 0.0, -float(S.get("gravity", 0.55))]) + rng.normal(0, 0.04, d.shape)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        pn = p + d * step[:, None]
+        hmin = 0.002 + float(S.get("volume", 0.012)) * min(1.0, s * 2.0)
+        if style == "ponytail":
+            hmin = np.where(reached, 0.004, 0.0015)
+        q, nn = body.project(pn)
+        sd = ((pn - q) * nn).sum(1)
+        pn = pn + nn * np.maximum(hmin - sd, 0.0)[:, None]
+        # keep the face clear: in front of the ears and below the brows, hair is pushed out to the side of the face
+        fr = (pn[:, 1] < nose_y + 0.07) & (pn[:, 2] < brow_z) & (np.abs(pn[:, 0]) < face_half)
+        pn[fr, 0] = np.sign(pn[fr, 0] + 1e-9) * face_half
+        d = pn - p
+        d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+        p = pn
+        out[:, j] = p
+    return out
 
 
 def _brows(card, V, F, N, lm, rng, P=BROW):
@@ -566,10 +786,13 @@ def head_fx(h, cache_dir):
     parts = {p["name"]: p for p in h.parts}
     sk = parts["skin"]
     look = sk["look"]
-    expr = dict(EXPRESSION)
+    style = getattr(h, "head_style", None)                      # household members: their own hair, brow colour and palette
+    expr = dict(style["expression"]) if style and style.get("expression") is not None else dict(EXPRESSION)   # members: per opening
     key = hashlib.sha256(VERSION.encode())
     key.update(open(__file__, "rb").read())                     # a change to the generating code invalidates the cache
     key.update(json.dumps([expr, HAIR, BROW, LASH, BLINK], sort_keys=True).encode())
+    if style:
+        key.update(json.dumps(style, sort_keys=True, default=str).encode())
     # glasses are in the fingerprint too: without glasses (asleep) the cache with lenses must not be used
     for n in ["skin", "eyebrow001", "eyelashes01", "eyes"] + sorted(n for n in parts if "glasses" in n):
         if n in parts:
@@ -638,10 +861,10 @@ def head_fx(h, cache_dir):
     ear_x = np.percentile(np.abs(hv[zb, 0]), 80) - 0.004
     lm = dict(skull=skull, ear_x=ear_x, nose=nose, eyeL=eyeL, eyeR=eyeR)
     # ---- strands ----
-    groups = {"hair": _hair(V, Fu, N, Wh, lm, rng)}
+    groups = {"hair": _hair(V, Fu, N, Wh, lm, rng) if not style else _hair_member(V, Fu, N, Wh, lm, rng, style["hair"])}
     if "eyebrow001" in parts:
         p = parts["eyebrow001"]
-        groups["brow"] = _brows((p["V"], p["F"]), V, Fu, N, lm, rng)
+        groups["brow"] = _brows((p["V"], p["F"]), V, Fu, N, lm, rng, P=dict(BROW, **((style or {}).get("brow") or {})))   # members: own count and fineness
     if "eyelashes01" in parts:
         p = parts["eyelashes01"]
         groups["lash"] = _lashes((p["V"], p["F"]), V, Fu, N, rng)
@@ -649,6 +872,10 @@ def head_fx(h, cache_dir):
         shift = dB[_T(V).query(p["V"])[1]]                     # card vertices move with the nearest skin vertex
         groups["lashc"] = _lashes((p["V"], p["F"]), V, Fu, N, np.random.default_rng(5), shift=shift,
                                   P=dict(LASH, upper=85, radius=(5.5e-5, 1.8e-5)))   # the closed-eye set: a few more, a little thicker
+    if style:
+        for g, rng_mel in (("brow", style.get("brow_mel")), ("lash", style.get("lash_mel")), ("lashc", style.get("lash_mel"))):
+            if rng_mel and g in groups:
+                groups[g]["mel"] = np.random.default_rng(7).uniform(rng_mel[0], rng_mel[1], len(groups[g]["mel"]))
     # ---- skin region masks (per vertex, colour attributes in Blender) ----
     lab = h.labels
     def bw(pred):
@@ -693,7 +920,6 @@ def head_fx(h, cache_dir):
             s = ((V - hd) @ ax) / np.linalg.norm(tl - hd)
             if n.startswith("finger1"):
                 c = V[m].mean(0)
-                rad = V[m] - c - np.outer((V[m] - c) @ ax, ax)
                 # thumbnail direction: the direction farthest from the palm centre in the cross-section of the last segment
                 palm = np.array([h.heads[lab.index(f"finger3-1.{n[-1]}")]]).ravel()
                 dors = c - palm
@@ -738,6 +964,8 @@ def head_fx(h, cache_dir):
         out[f"{gname}_rn"] = G["rn"].astype(np.float32)
     if lens is not None:
         out["lens_V"], out["lens_F"] = lens[0].astype(np.float32), lens[1].astype(np.int32)
+    if style and style.get("palette"):                         # strand colour ramp [(position, (r, g, b)), ...] (linear)
+        out["palette"] = np.array([[p_] + list(c_) for p_, c_ in style["palette"]], np.float32)
     os.makedirs(cache_dir, exist_ok=True)
     tmp = path + f".tmp{os.getpid()}.npz"
     np.savez_compressed(tmp, **out)
@@ -745,6 +973,7 @@ def head_fx(h, cache_dir):
     os.replace(tmp, path)
     # skin texture: forehead and glabella lines lightened
     from glob import glob as _glob
+
     from roboaide.resident import makehuman as _mh
     orig = None
     try:
@@ -863,7 +1092,7 @@ class BlenderHeadFx:
         cv.update_tag() if hasattr(cv, "update_tag") else None
 
 
-def _hair_material(name, group):
+def _hair_material(name, group, palette=None):
     """Strand material: Principled BSDF, with each strand's colour from the point attribute melanin through a colour ramp (0 white
     -> 0.3 dark grey -> 0.75 nearly black)."""
     import bpy
@@ -884,6 +1113,14 @@ def _hair_material(name, group):
     cr.elements[1].position, cr.elements[1].color = 0.75, (0.05, 0.045, 0.04, 1)
     e = cr.elements.new(0.3)
     e.color = (0.17, 0.165, 0.16, 1)
+    if palette is not None:                                     # a member's own hair colour ramp (household members)
+        pal = [tuple(float(x) for x in row) for row in palette]
+        while len(cr.elements) > len(pal):
+            cr.elements.remove(cr.elements[-1])
+        while len(cr.elements) < len(pal):
+            cr.elements.new(0.5)
+        for el_, row in zip(cr.elements, pal):
+            el_.position, el_.color = row[0], (row[1], row[2], row[3], 1)
     nt.links.new(at.outputs["Fac"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], hb.inputs["Color"])
     # plain Principled: with Cycles' Principled Hair (Chiang) the dark strands among thin dense hair are washed out by multiple
@@ -894,13 +1131,6 @@ def _hair_material(name, group):
     nt.links.new(ramp.outputs["Color"], hb.inputs["Base Color"])
     hb.inputs["Roughness"].default_value = 0.38 if group == "hair" else 0.45
     hb.inputs["Specular IOR Level"].default_value = 0.45 if group == "hair" else 0.3
-    out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
-    nt.links.new(hb.outputs[0], out.inputs["Surface"])
-    return mat
-    hb.inputs["Roughness"].default_value = 0.28 if group == "hair" else 0.38
-    hb.inputs["Radial Roughness"].default_value = 0.4
-    hb.inputs["Coat"].default_value = 0.0
-    hb.inputs["Random Roughness"].default_value = 0.15
     out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
     nt.links.new(hb.outputs[0], out.inputs["Surface"])
     return mat
@@ -930,7 +1160,7 @@ def bl_build(ob, L, skin_index, coll):
         r.data.foreach_set("value", z[f"{g}_rad"])
         m = cv.attributes.new("melanin", "FLOAT", "POINT")           # per-strand colour (on the points: Cycles does not read curve-domain attributes reliably)
         m.data.foreach_set("value", np.repeat(z[f"{g}_mel"], k).astype(np.float32))
-        cv.materials.append(_hair_material(f"{ob.name}_{g}_mat", g))
+        cv.materials.append(_hair_material(f"{ob.name}_{g}_mat", g, z["palette"] if "palette" in z else None))
         co = bpy.data.objects.new(f"{ob.name}_{g}", cv)
         co["hair_skin"], co["hair_group"] = skin_index, g
         coll.objects.link(co)
@@ -1073,7 +1303,8 @@ def bl_skin_material(mat, L):
         # the resident's skin tone (about 185/130/105)
         sk = nt.nodes.new("ShaderNodeHueSaturation")
         sk.name = "skin_tone"
-        tone = SKIN_TONE[L.get("skin_tone", "b")]
+        tone = L.get("skin_tone", "b")
+        tone = SKIN_TONE[tone] if isinstance(tone, str) else tuple(tone)        # household members give (hue, saturation, value) for their own texture
         sk.inputs["Hue"].default_value, sk.inputs["Saturation"].default_value, sk.inputs["Value"].default_value = tone
         nt.links.new(col, sk.inputs["Color"])
         col = sk.outputs["Color"]
@@ -1087,13 +1318,14 @@ def bl_skin_material(mat, L):
         mm.inputs["From Min"].default_value, mm.inputs["From Max"].default_value = 0.35, 0.65
         nt.links.new(mt.outputs["Fac"], mm.inputs["Value"])
         col = _mix(nt, _math(nt, "MULTIPLY", mm.outputs["Result"], 0.35), col, _mix(nt, 1.0, col, _lin((236, 214, 190)), "MULTIPLY"))
-        col = _mix(nt, _math(nt, "MULTIPLY", scalp, 0.5), col, _lin((214, 186, 172)))
+        col = _mix(nt, _math(nt, "MULTIPLY", scalp, L.get("scalp_mix", 0.5)), col, _lin(tuple(L.get("scalp_tint", (214, 186, 172)))))   # members: the infant's scalp an even hair-coloured cap under its fine hair (the painted texture showed through, mottled)
         col = _mix(nt, _math(nt, "MULTIPLY", red, 0.55), col, _mix(nt, 1.0, col, _lin((255, 196, 188)), "MULTIPLY"))
         hs = nt.nodes.new("ShaderNodeHueSaturation")                  # lip colour: towards the skin tone, less saturated (the texture's lips are too pink and vivid)
-        hs.inputs["Saturation"].default_value = 0.75
-        hs.inputs["Value"].default_value = 0.96
+        hs.inputs["Saturation"].default_value = L.get("lip_sat", 0.75)       # household members: their own lip tint (skin_look)
+        hs.inputs["Value"].default_value = L.get("lip_val", 0.96)
         nt.links.new(col, hs.inputs["Color"])
-        col = _mix(nt, _math(nt, "MULTIPLY", lip, 0.6), col, _mix(nt, 1.0, hs.outputs["Color"], _lin((236, 214, 200)), "MULTIPLY"))
+        col = _mix(nt, _math(nt, "MULTIPLY", lip, L.get("lip_mix", 0.6)), col,
+                   _mix(nt, 1.0, hs.outputs["Color"], _lin(L.get("lip_tint", (236, 214, 200))), "MULTIPLY"))
         col = _mix(nt, _math(nt, "MULTIPLY", nail, 0.45), col, _mix(nt, 1.0, col, _lin((246, 222, 218)), "MULTIPLY"))
         col = _mix(nt, _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", nail, luna), 0.45), col, _lin((232, 214, 206)))
         nt.links.new(col, b.inputs["Base Color"])
@@ -1131,7 +1363,7 @@ def bl_skin_material(mat, L):
     b2 = nt.nodes.new("ShaderNodeBump")
     b2.inputs["Distance"].default_value = 0.0003
     nt.links.new(pr, b2.inputs["Height"])
-    nt.links.new(_math(nt, "MULTIPLY", pore, 0.4), b2.inputs["Strength"])
+    nt.links.new(_math(nt, "MULTIPLY", pore, L.get("pore", 0.4)), b2.inputs["Strength"])
     if nrm is not None:
         nt.links.new(nrm, b2.inputs["Normal"])
     mp = nt.nodes.new("ShaderNodeMapping")
@@ -1145,11 +1377,11 @@ def bl_skin_material(mat, L):
     b3 = nt.nodes.new("ShaderNodeBump")
     b3.inputs["Distance"].default_value = 0.0004
     nt.links.new(nz.outputs["Fac"], b3.inputs["Height"])
-    nt.links.new(_math(nt, "MULTIPLY", pore, 0.2), b3.inputs["Strength"])
+    nt.links.new(_math(nt, "MULTIPLY", pore, L.get("fine_lines", 0.2)), b3.inputs["Strength"])
     nt.links.new(b2.outputs["Normal"], b3.inputs["Normal"])
     nt.links.new(b3.outputs["Normal"], b.inputs["Normal"])
     # ---- roughness: base 0.56, varying with the pore noise; moist lid margins, glossy nails ----
-    r = _math(nt, "ADD", 0.56, _math(nt, "MULTIPLY", nz.outputs["Fac"], 0.12))
+    r = _math(nt, "ADD", L.get("skin_rough", 0.56), _math(nt, "MULTIPLY", nz.outputs["Fac"], L.get("rough_var", 0.12)))
     r = _math(nt, "SUBTRACT", r, _math(nt, "MULTIPLY", wet, 0.38))
     r = _math(nt, "SUBTRACT", r, _math(nt, "MULTIPLY", nail, 0.28), clamp=True)
     nt.links.new(r, b.inputs["Roughness"])

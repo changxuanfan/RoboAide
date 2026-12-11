@@ -1,0 +1,232 @@
+{
+ "note": "soft goods made static decor (made by the softfix tool); each item becomes a fixed child of its support at its settled pose; hung laundry stays on the rack's breakable welds",
+ "items": [
+  {
+   "instance": "sofa_throw",
+   "body": "sofa_throw_throw",
+   "support": "sofa_cushion_2",
+   "pos": [
+    0.352049,
+    0.169788,
+    0.429748
+   ],
+   "quat": [
+    0.9975711,
+    -0.0009014,
+    7.19e-05,
+    0.0696498
+   ]
+  },
+  {
+   "instance": "pouf_towel",
+   "body": "pouf_towel_body",
+   "support": "pouf_body",
+   "pos": [
+    -0.007503,
+    0.003239,
+    0.454205
+   ],
+   "quat": [
+    0.9999833,
+    -0.0056927,
+    0.0006346,
+    0.0007504
+   ]
+  },
+  {
+   "instance": "pouf_shirt",
+   "body": "pouf_shirt_body",
+   "support": "pouf_towel_body",
+   "pos": [
+    -0.009871,
+    -0.027129,
+    0.047334
+   ],
+   "quat": [
+    0.9675395,
+    0.0573194,
+    -0.0871506,
+    -0.2301881
+   ]
+  },
+  {
+   "instance": "bal_gloves_work",
+   "body": "bal_gloves_work_body",
+   "support": "world",
+   "pos": [
+    1.000003,
+    4.300006,
+    0.000966
+   ],
+   "quat": [
+    0.9396721,
+    -0.0046363,
+    0.004571,
+    0.3420144
+   ]
+  },
+  {
+   "instance": "pouf_socks",
+   "body": "pouf_socks_body",
+   "support": "pouf_body",
+   "pos": [
+    0.092156,
+    -0.147319,
+    0.449288
+   ],
+   "quat": [
+    0.9829087,
+    0.0200527,
+    -0.0665027,
+    0.170487
+   ]
+  },
+  {
+   "instance": "sofa_laundry_sweater",
+   "body": "sofa_laundry_sweater_body",
+   "support": "sofa_cushion_0",
+   "pos": [
+    -0.620078,
+    0.18013,
+    0.431879
+   ],
+   "quat": [
+    0.9990452,
+    0.0029931,
+    0.0004925,
+    0.0435828
+   ]
+  },
+  {
+   "instance": "bench_shelf_gloves",
+   "body": "bench_shelf_gloves_body",
+   "support": "entry_bench_bench",
+   "pos": [
+    0.001027,
+    -1.8e-05,
+    0.118905
+   ],
+   "quat": [
+    0.9999909,
+    0.0014394,
+    -0.0040097,
+    -0.0003783
+   ]
+  },
+  {
+   "instance": "bench_socks",
+   "body": "bench_socks_body",
+   "support": "entry_bench_bench",
+   "pos": [
+    -0.001527,
+    -0.037422,
+    0.449665
+   ],
+   "quat": [
+    0.9999733,
+    -0.000507,
+    -0.0072858,
+    -0.0001274
+   ]
+  },
+  {
+   "instance": "ct_napkin",
+   "body": "ct_napkin_body",
+   "support": "coffee_table_table",
+   "pos": [
+    -0.139284,
+    -0.163102,
+    0.386537
+   ],
+   "quat": [
+    0.9999994,
+    0.0010405,
+    -0.0002365,
+    -4.1e-06
+   ]
+  },
+  {
+   "instance": "f_cleaning_cloth_0",
+   "body": "f_cleaning_cloth_0_body",
+   "support": "bal_utility_cabinet_carcass",
+   "pos": [
+    0.160211,
+    -0.003488,
+    0.355713
+   ],
+   "quat": [
+    0.9999999,
+    -0.000101,
+    0.0004336,
+    -2e-07
+   ]
+  },
+  {
+   "instance": "f_cleaning_cloth_0x",
+   "body": "f_cleaning_cloth_0x_body",
+   "support": "world",
+   "pos": [
+    2.2783700000000002,
+    4.967963,
+    -0.000479
+   ],
+   "quat": [
+    0.9999986,
+    0.0003806,
+    0.0012437,
+    0.0010058
+   ],
+   "note": "moved with its auto layout row (balcony plant stand / periwinkles took its spot)"
+  },
+  {
+   "instance": "f_washcloth_1",
+   "body": "f_washcloth_1_body",
+   "support": "bal_utility_cabinet_carcass",
+   "pos": [
+    0.169239,
+    0.139567,
+    0.01716
+   ],
+   "quat": [
+    0.9999762,
+    -0.0012896,
+    0.0067791,
+    0.0001332
+   ]
+  },
+  {
+   "instance": "f_consumable_microfi_3",
+   "body": "f_consumable_microfi_3_body",
+   "support": "world",
+   "pos": [
+    2.694319389343626,
+    5.014168739561495,
+    -0.0005845736175282274
+   ],
+   "quat": [
+    0.9999998647795107,
+    -0.0004673649512268365,
+    0.00022805912266716656,
+    1.0926131542580851e-08
+   ],
+   "note": "Stress object: microfiber cloth (fabric) on the balcony floor, static at its settled pose (it sank 8-10 mm into the washer drawer in room drops; soft goods rule) | moved with its auto layout row (balcony plant stand / periwinkles took its spot)"
+  },
+  {
+   "instance": "f_consumable_microfi_3x",
+   "body": "f_consumable_microfi_3x_body",
+   "support": "world",
+   "pos": [
+    1.185304730558995,
+    4.115082258786629,
+    -0.0007357316970694537
+   ],
+   "quat": [
+    0.9999942211599709,
+    -0.0030143981600806754,
+    0.0015719368250383893,
+    8.063132182917653e-06
+   ],
+   "note": "Stress object: microfiber cloth (fabric) on the balcony floor, static at its settled pose (it sank 8-10 mm into the washer drawer in room drops; soft goods rule) | moved with its auto layout row (balcony plant stand / periwinkles took its spot)"
+  }
+ ]
+}

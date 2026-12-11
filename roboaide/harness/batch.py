@@ -12,7 +12,6 @@ is resumed from its checkpoint, the rest are started. Nothing but `machine` may 
 The model tools log in once per machine, in their own folders under the cache directory (machine.model_home: own), so a batch
 neither reads nor writes the user's personal Claude Code or Codex history; `preflight` says how when the login is missing.
 """
-import hashlib
 import json
 import os
 import shutil
@@ -21,6 +20,7 @@ import threading
 import time
 
 from . import config, records, runner
+from .agent.util import sha_file
 
 ROOT = runner.ROOT
 INDEX = "index.jsonl"
@@ -44,7 +44,7 @@ def gpu_table():
     try:
         txt = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.total,memory.free", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=15).stdout
         return {int(a): (float(b) / 1024.0, float(c) / 1024.0) for a, b, c in (line.split(",") for line in txt.strip().splitlines())}
-    except Exception:                                           # noqa: no NVIDIA GPU or no nvidia-smi: nothing to check here
+    except Exception:                                           # no NVIDIA GPU or no nvidia-smi: nothing to check here
         return {}
 
 
@@ -65,7 +65,7 @@ def cpu_notes(cfg, cores=None):
     cores = int(cores or os.cpu_count() or 1)
     k = min(int(cfg["machine"]["parallel"]), len(config.episodes(cfg)))
     return [f"CPU: {cores} cores; {k} episode(s) at a time, each one core for the simulation and {depth_threads(cfg, cores)} thread(s) for a depth picture"
-            + (f". MORE EPISODES THAN CORES: they will slow each other down" if k > cores else "")]
+            + (". MORE EPISODES THAN CORES: they will slow each other down" if k > cores else "")]
 
 
 def gpu_notes(cfg, table=None):
@@ -142,19 +142,11 @@ def probe_models(cfg, binaries=None):
     return out
 
 
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def _index_line(ep, folder, tar):
     res = records.read_result(tar)
     g = res.get("grade") or {}
     return dict(ep, name=config.episode_name(ep), state=res.get("state"), terminated=g.get("terminated"), valid=g.get("valid"), success=g.get("success"),
-                milestone_score=g.get("milestone_score"), efficiency=g.get("efficiency"), file=os.path.basename(tar), bytes=os.path.getsize(tar), sha256=_sha256(tar))
+                milestone_score=g.get("milestone_score"), efficiency=g.get("efficiency"), file=os.path.basename(tar), bytes=os.path.getsize(tar), sha256=sha_file(tar))
 
 
 def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
@@ -175,7 +167,7 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
                            scene_options=so, tool_profile=dev.get("profile"), overrides=dev.get("set"), budget=budget, formal=cfg["formal"])
     if runner.state(d) != "finished":
         binary = binary or mach["claude" if model["harness"] == "claude_code" else "codex"]
-        g = runner.run_model_tool(d, resume=runner.state(d) == "interrupted", max_resumes=mach["max_resumes"], resume_wait_s=tuple(mach["resume_wait_s"]),
+        runner.run_model_tool(d, resume=runner.state(d) == "interrupted", max_resumes=mach["max_resumes"], resume_wait_s=tuple(mach["resume_wait_s"]),
                                   binary=binary, home=tool_home(cfg, model["harness"]), extra_env=extra_env)
         if runner.state(d) != "finished":
             return None
@@ -219,7 +211,7 @@ def run(cfg, tasks_root, binaries=None, say=print):
             try:
                 row = run_episode(cfg, ep, folder, tasks_root, binary=(binaries or {}).get(cfg["models"][ep["model"]]["harness"]),
                                   extra_env=dict(CUDA_VISIBLE_DEVICES=str(gpus[slot % len(gpus)])))
-            except Exception as e:                              # noqa: one episode's failure must not stop the batch
+            except Exception as e:                              # one episode's failure must not stop the batch
                 row = None
                 say(f"{name}: {type(e).__name__}: {e}")
             with lock:

@@ -35,7 +35,6 @@ telescoping arm 246 N, each wheel 93 N).
 """
 import math
 
-import mujoco
 import numpy as np
 
 from . import params as P
@@ -44,7 +43,7 @@ from .patch import ARM_JOINTS, DXL_JOINT, GRIP_CTRL, GRIP_FORCE_PER_SLIDE_N, GRI
 STOW_WRIST_YAW = 3.45       # the manufacturer's stow is 3.4; at 3.4 this model's pads press 1.1 mm into the mast, between 3.43 and 3.46 they do not touch, so 3.45
 # Lift feed-forward: a fixed value equal to the weight of the lifted part of the patched model (carriage, telescoping arm, wrist,
 # gripper) 5.0755 kg × 9.81. The manufacturer's i_feedforward is 1.2 A (about 90 N), calibrated to the real robot's weight; here it is
-# set from the model's weight, likewise a fixed value that "does not know what the hand holds". Checked by tests/robots/test_stretch3_model.py
+# set from the model's weight, likewise a fixed value that "does not know what the hand holds". Checked by tests/unit/robots/test_stretch3_model.py
 LIFT_FEEDFORWARD_N = 49.79
 def _grip_table():
     import json
@@ -60,7 +59,7 @@ WHEEL_VEL_KI = 4.0          # integral N·m/rad (computed in Python every step):
 WHEEL_J_EFF = 24.5 / 2 * 0.0508 ** 2 + 6e-4     # whole-vehicle rotational inertia reflected to each wheel, used for acceleration feed-forward
 EFFORT_TAU = 0.004           # low-pass of the effort percentage (s, two simulation steps): current sampling is filtered anyway; removes single-step spikes
 SENTRY_PERIOD = 0.04         # period of the gripper sentry (the non-asyncio status thread of stretch_body runs at about 25 Hz); set by the project
-# Gripper geometry (measured on the patched model, checked by tests/robots/test_stretch3_gripper.py): distance between the inner pad faces = APERTURE_AT_ZERO + APERTURE_PER_SLIDE × slide position
+# Gripper geometry (measured on the patched model, checked by tests/unit/robots/test_stretch3_gripper.py): distance between the inner pad faces = APERTURE_AT_ZERO + APERTURE_PER_SLIDE × slide position
 APERTURE_AT_ZERO = 0.0263
 APERTURE_PER_SLIDE = 3.212
 SLIDE_TOUCH = -APERTURE_AT_ZERO / APERTURE_PER_SLIDE          # slide position when the fingertips just touch
@@ -436,7 +435,7 @@ class Base:
                 self.stop()
                 self.status["in_guarded_event"] = True
                 self.status["guarded_event"] += 1
-        m, d = self.m, self.d
+        d = self.d
         body = self.robot.base_body
         pos = d.xpos[body]
         R = d.xmat[body].reshape(3, 3)

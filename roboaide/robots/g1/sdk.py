@@ -10,7 +10,7 @@ Unitree's official documentation: once the built-in locomotion control exits, th
 three layers:
 
 1. Low level and state (real whoever the controller is; fields as in the official Basic Services Interface, see
-   basic_services_interface in official_docs_2026-11-26.yaml)
+   basic_services_interface in official_docs.yaml)
     LowCmd_   mode_pr (0 = PR, 1 = AB; this model has only PR, AB is not supported), mode_machine (5 = 29 DoF), motor_cmd[35], crc
     MotorCmd_ mode (0 off, 1 on), q, dq, tau, kp, kd; motor torque = tau + kp·(q − angle) + kd·(dq − angular velocity), then clipped
               to the torque limit, computed every simulation step
@@ -69,7 +69,7 @@ import numpy as np
 
 from roboaide.robots.g1.locomotion import G1WalkerGroot
 
-from .model import BODY_JOINTS, HAND_JOINTS, PAD_NAMES, PAD_ELEMENTS, LIDAR
+from .model import BODY_JOINTS, HAND_JOINTS, LIDAR, PAD_ELEMENTS, PAD_NAMES
 
 # Return codes: 0 success; the generic error codes of DDS services (official DDS Services Interface); 7301-7303 of g1_loco_error.hpp
 OK = 0
@@ -256,7 +256,7 @@ class G1Robot:
         return cmd.tau + cmd.kp * (cmd.q - q) + cmd.kd * (cmd.dq - v)
 
     def step(self):
-        m, d = self.m, self.d
+        d = self.d
         self.steps += 1
         if not self.fallen and (self.pelvis_height() < FALL_HEIGHT or self.tilt_deg() > FALL_TILT_DEG):
             self.fallen = True
@@ -354,7 +354,7 @@ class G1Robot:
 
     def read_lowstate(self):
         """LowState_: tick, imu_state (pelvis IMU), motor_state[35] (0-28 valid), wireless_remote (40 zeros, no remote control)."""
-        m, d = self.m, self.d
+        d = self.d
         motors = []
         for k in range(35):
             if k < 29:

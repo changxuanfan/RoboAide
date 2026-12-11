@@ -1,8 +1,9 @@
 """One object as the simulation and the renderer use it: rigid bodies, joints, masses and convex collision pieces for MuJoCo, and the
 look files that follow the bodies in Blender. An object is a folder of the asset pack:
 
-    assets/objects/<name>/object.json       bodies, joints, masses, named frames, binding tables
-    assets/objects/<name>/collision.zip     the convex collision pieces
+    assets/objects/<name>/object.json       bodies, joints, masses, named frames, binding tables; "about": kind, licence (SPDX),
+                                            attribution, source (the object's catalogue entry; assets/objects_index.json is made from these)
+    assets/objects/<name>/collision.npz     the convex collision pieces (format: roboaide/physics/collision_pack.py)
     assets/objects/<name>/look.blend        the look; or look.glb; or look.<part>.glb, one per visible part
 
     a = Asset("armchair")
@@ -14,13 +15,15 @@ Making objects in this form (building, converting from libraries) is done by sep
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
-import zipfile
+
 import numpy as np
-from roboaide import paths
 from PIL import Image
 from scipy.spatial.transform import Rotation as R
+
+from roboaide import paths
 
 Image.MAX_IMAGE_PIXELS = None
 COLLISION_CACHE = os.path.join(paths.CACHE, "collision")
@@ -28,7 +31,7 @@ _unpacked = {}
 
 
 def folder(name):
-    return os.path.join(paths.OBJECTS, name)
+    return paths.object_dir(name)
 
 
 def description(name):
@@ -37,24 +40,63 @@ def description(name):
         return paths.local(json.load(f))
 
 
+def collision_texts(name):
+    """{piece file name: OBJ bytes} of the object's collision.npz (the pieces as MuJoCo reads them)."""
+    from roboaide.physics import collision_pack as CP
+    pieces, _ = CP.read(os.path.join(folder(name), "collision.npz"))
+    return {p.name: CP.obj_text(p).encode() for p in pieces}
+
+
 def collision_folder(name):
-    """The folder with the object's collision pieces as files, which is how MuJoCo reads them: collision.zip unpacked once into this
-    machine's cache, under a name that follows the archive's content, so a changed archive is unpacked anew."""
+    """The folder with the object's collision pieces as files, which is how MuJoCo reads them: collision.npz written out once as OBJ
+    files into this machine's cache, under a name that follows the pieces' content (name, CRC-32 and size of each file), so changed
+    pieces are written anew. A cached folder is used only when it is complete (every piece is there at its size); an incomplete one
+    (an interrupted write, a partial restore) is written anew into a temporary folder and swapped in by rename."""
     if name in _unpacked:
         return _unpacked[name]
-    with zipfile.ZipFile(os.path.join(folder(name), "collision.zip")) as z:
-        key = hashlib.sha256(repr(sorted((i.filename, i.CRC, i.file_size) for i in z.infolist())).encode()).hexdigest()[:12]
-        out = os.path.join(COLLISION_CACHE, f"{name}-{key}")
-        if not os.path.isdir(out):
-            os.makedirs(COLLISION_CACHE, exist_ok=True)
-            tmp = tempfile.mkdtemp(dir=COLLISION_CACHE, prefix=name + ".")
-            z.extractall(tmp)
-            try:
-                os.rename(tmp, out)
-            except OSError:                                    # another process unpacked the same archive in the meantime
-                shutil.rmtree(tmp, ignore_errors=True)
+    from roboaide.physics import collision_pack as CP
+    infos = sorted(CP.listing(os.path.join(folder(name), "collision.npz")))
+    key = hashlib.sha256(repr(infos).encode()).hexdigest()[:12]
+    out = os.path.join(COLLISION_CACHE, f"{name}-{key}")
+    if not _complete(out, infos):
+        os.makedirs(COLLISION_CACHE, exist_ok=True)
+        tmp = tempfile.mkdtemp(dir=COLLISION_CACHE, prefix=name + ".")
+        for n, b in collision_texts(name).items():
+            with open(os.path.join(tmp, n), "wb") as f:
+                f.write(b)
+        _swap_in(tmp, out, infos)
     _unpacked[name] = out
     return out
+
+
+def _complete(out, infos):
+    """Every piece [(file name, crc, size)] is in the folder at its size."""
+    if not os.path.isdir(out):
+        return False
+    for n, _, size in infos:
+        try:
+            if os.path.getsize(os.path.join(out, n)) != size:
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def _swap_in(tmp, out, infos):
+    """Put the freshly unpacked folder tmp at out. An incomplete folder already at out is first renamed aside (rename is atomic, so a
+    reader never sees a half-filled folder at out) and removed; if another process put a complete folder there in the meantime, that one
+    stays and tmp is removed."""
+    if os.path.isdir(out) and not _complete(out, infos):
+        aside = tempfile.mkdtemp(dir=COLLISION_CACHE, prefix=os.path.basename(out) + ".incomplete.")
+        try:
+            os.rename(out, os.path.join(aside, "old"))
+        except OSError:                                        # another process moved it first
+            pass
+        shutil.rmtree(aside, ignore_errors=True)
+    try:
+        os.rename(tmp, out)
+    except OSError:                                            # another process unpacked the same archive in the meantime
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 class Asset:
@@ -101,15 +143,27 @@ class Asset:
           wheel           dict(radius, crr): a wheel, rolling friction = crr x radius
           roll            rolling-resistance lever arm (metres, = Crr x rolling radius) with condim 6: round things that roll on their
                           side (buckets, tubes, round bases); only the rolling friction changes, not the priority
+          roll_radius     rolling radius (metres) of a round body (ball, can, bottle, cup, round base): condim 6 and the rolling lever
+                          from the material's rolling-resistance coefficient (materials.CRR x radius); an explicit roll wins
+          fluid           dict(size, pos, coef): air drag for light, large-area items (paper, tissues): a non-colliding, massless box
+                          with fluidshape="ellipsoid" and these fluidcoef (blunt, slender, angular, Kutta, Magnus); used only when the
+                          model's opt.density > 0 (physics.drag)
           prims           [dict(type, size, pos, quat)]: primitive collision shapes (wheels roll more accurately on these than on
                           convex pieces)
           inertial        dict(pos, inertia): centre of mass and inertia tensor per unit mass (6 numbers) of a hollow object as a thin
                           shell; when given, the solid convex pieces are not used for the inertia
+          contact_class   a contact class of materials (SPECIAL or CONTACT names) for all the body's geoms: solref, solimp and solmix
+                          together (contact_solref, the older form, replaces the time constant only)
+          mass_real_kg    optional, documentation only: the real object's mass (kg) when the body's simulated mass differs on purpose
+                          (a mechanism pad made heavier for stability, a hollow shell); a number, or a dict of numbers and a "note"
+                          at the top level of the description. Never read by the engine
+        Joint fields besides the dynamics: limit_class (materials.LIMITS, e.g. "limit_thread"), limit_solref / limit_solimp (win over
+        the class), limit_margin.
         Joint damping / frictionloss / armature / stiffness / springref: taken from the description when written there, otherwise computed
         from the joint role (materials.tuned_joint).
         angle: the unit of the hinge ranges (range) and spring zero (springref) written out. the description holds degrees; the whole room
         (world.head(), MuJoCo compiles in degrees by default) uses the default "degree"; pass "radian" when splicing into a model with
-        compiler angle="radian" (HEAD in tests/behaviors/rig.py). Slide joints are in metres and unaffected.
+        compiler angle="radian" (HEAD in tests/unit/behaviors/rig.py). Slide joints are in metres and unaffected.
         _bare is only for measuring inertia internally: no joint parameters are written."""
         from . import materials as MT
         P = (prefix or self.name) + "_"
@@ -162,8 +216,10 @@ class Asset:
                         # stiffened 0.16 mm, measured)
                         # limits without their own limit_solimp get impedance 0.99–0.9999 (materials.LIMIT_SOLIMP_LIGHT; how stiff a
                         # limit is depends on the part's inertia, see the explanation there)
-                        lim_imp = j.get("limit_solimp") or MT.LIMIT_SOLIMP_LIGHT
-                        damp += f' solreflimit="{j.get("limit_solref") or MT.LIMIT_SOLREF}" solimplimit="{lim_imp}"'
+                        # limit_class names a class of materials.LIMITS ("limit_thread"); limit_solref / limit_solimp written in the
+                        # meta still win over it
+                        lim_ref, lim_imp = MT.limit_attr(j)
+                        damp += f' solreflimit="{lim_ref}" solimplimit="{lim_imp}"'
                         # limit_margin (radians for hinges, metres for slides; MuJoCo does not convert joint margin by compiler angle):
                         # the limit row exists while dist < margin, so a part resting at its stop already has an active limit in the
                         # step where an impact arrives. With margin 0 the row is only created after the stop has been passed, and an
@@ -176,10 +232,20 @@ class Asset:
                         damp += f' armature="{dy["armature"]:.6g}"'
                     if "stiffness" in dy:                      # return spring (door handles, pedals, buttons return to rest when released)
                         damp += f' stiffness="{dy["stiffness"]:.6g}" springref="{dy.get("springref", 0.0) * ang:.6g}"'
+                    # ref: the joint value at which the body is modelled (MuJoCo qpos0; default 0). A part drawn in another pose than
+                    # its joint's 0 writes it: the fan heater's tip-over plunger is drawn pushed in (resting on the floor, just touching)
+                    # while its joint keeps "0 = out" (FanHeater reads how far it is pushed in), so ref = how far in it is drawn.
+                    if j.get("ref"):
+                        damp += f' ref="{float(j["ref"]) * ang:.6g}"'
                 s += (f'<joint name="{P}{j["name"]}" type="{j["type"]}" pos="{j["pos"][0]:.5f} {j["pos"][1]:.5f} {j["pos"][2]:.5f}" '
                       f'axis="{j["axis"][0]:.5f} {j["axis"][1]:.5f} {j["axis"][2]:.5f}" {rng} {damp}/>')
             mat = b["material"]
             condim = b.get("condim") or (None if fixed else 4)
+            roll_b = b.get("roll")
+            if b.get("roll_radius") and not fixed:            # round body: rolling friction from its material
+                condim = 6
+                if roll_b is None:
+                    roll_b = MT.rolling_lever(mat, b["roll_radius"])
             # movable objects get at least condim=4: torsional friction about the contact normal. With 3, things on a single contact
             # point (a bottle held by spherical fingertips, round-bottomed things) have no resistance about the normal, spin in place
             # and swing down under the gravity torque when gripped. The measured cost is negligible (27% more constraints, same speed).
@@ -191,10 +257,29 @@ class Asset:
             # (e.g. call_button, 50 g, see the notes in its meta)
             if not light and self.meta.get("light_contact") and not (top and fixed):
                 light = True
-            attr = MT.geom_attr(mat, condim, b.get("wheel"), light=light, roll=b.get("roll"))
+            attr = MT.geom_attr(mat, condim, b.get("wheel"), light=light, roll=roll_b)
+            # contact_class: a class of materials.SPECIAL / CONTACT ("latch_direct", "seat_stiff", ...) written on all this body's geoms in
+            # place of the material's contact: solref, solimp and solmix together, and the class's priority when it has one.
+            # contact_solref (older form): this body's own contact time constant and damping ratio ("0.002 1") in place of the
+            # material's (a light hinged part that must not be driven into a dropped object: the rollator seat, qa set 4); solimp and
+            # solmix are written out next to it as each geom's material gives them (unchanged values), so the three always travel
+            # together in the model text. Prefer contact_class for new descriptions.
+            ccl, csr = b.get("contact_class"), b.get("contact_solref")
+
+            def fix(t, ccl=ccl, csr=csr):
+                if ccl:
+                    keys = "solref|solimp|solmix|priority" if MT.contact_class(ccl).get("priority") else "solref|solimp|solmix"
+                    return re.sub(rf' ({keys})="[^"]*"', "", t) + MT.contact_attr(ccl)
+                if csr:
+                    imp, mix = re.search(r' solimp="([^"]*)"', t), re.search(r' solmix="([^"]*)"', t)
+                    t = re.sub(r' (solref|solimp|solmix)="[^"]*"', "", t)
+                    return (t + f' solref="{csr}" solimp="{imp.group(1) if imp else MT.CONTACT["hard"]["solimp"]}"'
+                            f' solmix="{mix.group(1) if mix else MT.CONTACT["hard"]["solmix"]}"')
+                return t
+            attr = fix(attr)
             dens = f'density="{b["density"] * ms:.2f}" rgba="0.9 0.3 0.3 0.5"'
             for c in b["collision"]:
-                s += f'<geom name="{P}{c}" type="mesh" mesh="{self.name}_{c}" group="3" {dens}{MT.geom_attr(gm[c], condim, b.get("wheel"), light=light, roll=b.get("roll")) if c in gm else attr}/>'
+                s += f'<geom name="{P}{c}" type="mesh" mesh="{self.name}_{c}" group="3" {dens}{fix(MT.geom_attr(gm[c], condim, b.get("wheel"), light=light, roll=roll_b)) if c in gm else attr}/>'
             if shell := b.get("collision_shell"):
                 s += "".join(f'<geom name="{P}{k}_shell{i}" type="mesh" mesh="{self.name}_{k}_shell{i}" group="3" {dens}{attr}/>'
                              for i in range(len(shell["triangles"])))
@@ -202,7 +287,12 @@ class Asset:
                 gq = g.get("quat", (1, 0, 0, 0))
                 s += (f'<geom name="{P}{k}_prim{i}" type="{g["type"]}" size="{" ".join(f"{x:.5f}" for x in g["size"])}" '
                       f'pos="{g["pos"][0]:.5f} {g["pos"][1]:.5f} {g["pos"][2]:.5f}" quat="{gq[0]:.6f} {gq[1]:.6f} {gq[2]:.6f} {gq[3]:.6f}" group="3" {dens}'
-                      f'{MT.geom_attr(g.get("material", mat), condim, b.get("wheel"), light=light, roll=b.get("roll"))}/>')
+                      f'{fix(MT.geom_attr(g.get("material", mat), condim, b.get("wheel"), light=light, roll=roll_b))}/>')
+            if (fl := b.get("fluid")) and not _bare:          # air-drag proxy (physics.drag): no contact, no mass, ellipsoid fluid model
+                fs, fp = fl["size"], fl.get("pos", (0, 0, 0))
+                s += (f'<geom name="{P}{k}_fluid" type="box" size="{fs[0]:.5f} {fs[1]:.5f} {fs[2]:.5f}" '
+                      f'pos="{fp[0]:.5f} {fp[1]:.5f} {fp[2]:.5f}" contype="0" conaffinity="0" density="0" mass="0" group="5" '
+                      f'fluidshape="ellipsoid" fluidcoef="{" ".join(f"{x:g}" for x in fl.get("coef", (1.3, 0.25, 1.5, 1.0, 1.0)))}"/>')
             li = MT.light_inertial(self, k, ms) if (MT.wants_inertia_floor(b["mass"] * ms, top and not fixed) and not _bare) else ""   # inertia floor (materials.LIGHT_RG)
             if li:
                 s += li
@@ -214,7 +304,7 @@ class Asset:
                 s += f'<inertial pos="0 0 0" mass="{max(b["mass"] * ms, 0.005):.4f}" diaginertia="1e-4 1e-4 1e-4"/>'
             return s + "".join(rec(c, False) for c in children[k]) + "</body>"
 
-        # assets with hinges start with a comment that records the angle unit; build() in tests/behaviors/rig.py uses it to catch
+        # assets with hinges start with a comment that records the angle unit; build() in tests/unit/behaviors/rig.py uses it to catch
         # "an asset written in degrees spliced into a model compiled in radians"
         hinge = any((b.get("joint") or {}).get("type") == "hinge" for b in B.values() if b["parent"])
         mark = f"<!--asset {self.name} angle={angle}-->" if hinge and not _bare else ""

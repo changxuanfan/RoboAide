@@ -31,8 +31,8 @@ import numpy as np
 import yaml
 
 from . import sdk
-from .model import BODY_JOINTS, HAND_JOINTS, PAD_NAMES, CAMERAS, LIDAR, ROOT
-from .sdk import LowCmd, HandCmd, ris_mode
+from .model import BODY_JOINTS, CAMERAS, HAND_JOINTS, LIDAR, PAD_NAMES
+from .sdk import HandCmd, ris_mode
 
 SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "specs.yaml")      # this robot's specs (robot and gripper sections)
 ARM_GROUPS = {"arm_left": list(range(15, 22)), "arm_right": list(range(22, 29))}
@@ -65,7 +65,7 @@ def _finite(name, values, n=None):
     try:
         arr = np.asarray(values, float).reshape(-1)
     except (TypeError, ValueError):
-        raise ValueError(f"{name} must be numbers, got {values!r}")
+        raise ValueError(f"{name} must be numbers, got {values!r}") from None
     if n is not None and arr.size != n:
         raise ValueError(f"{name} needs {n} numbers, got {arr.size} numbers")
     if not np.isfinite(arr).all():
@@ -214,7 +214,7 @@ class Driver:
 
     # ------------------------------------------------------------------------------------------ state
     def state(self):
-        m, d, r = self.m, self.d, self.robot
+        d, r = self.d, self.robot
         b = r.base
         free_v = r.walker.free_v
         joints = {}
@@ -477,8 +477,9 @@ _ROBOT_BODIES = None
 
 
 def _robot_body_names():
-    from .model import _raw
     import warnings
+
+    from .model import _raw
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         raw = _raw().compile()

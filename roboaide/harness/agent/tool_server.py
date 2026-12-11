@@ -48,7 +48,7 @@ class Bridge:
                 if os.getppid() != self.parent:             # the model tool that started this server is gone: nobody waits for the answer
                     os._exit(0)
                 if time.time() >= end:
-                    raise self.rpc.Closed()
+                    raise self.rpc.Closed() from None
                 time.sleep(1.0)
 
     def _do(self, fn):

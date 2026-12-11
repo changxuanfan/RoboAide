@@ -1,82 +1,132 @@
 # RoboAide
 
-RoboAide is a benchmark for language models that drive a robot to help a person who needs assistance. A model is given a caregiver's note, the
-robot's own low-level tools and the robot's own cameras, and has to carry out the task in a simulated room with a physical,
-passive resident in it. The first scene, S01, is a single care room with 12 tasks and four robots.
+RoboAide is a benchmark for language models that drive a robot to help a person who needs assistance. A model receives a
+caregiver's note, the robot's own low-level tools and the robot's own cameras, and has to carry out the task in a simulated home
+with physical, passive people in it.
 
-- Physics: MuJoCo 4, one furnished room with about 1,000 movable bodies, working devices (bed, wheelchair, walker, oxygen
-  concentrator, kettle, thermometer, call system, doors, curtains, ...) and a resident modelled as an articulated body
-  that is never driven by a model.
-- Images: the robot's own cameras, rendered with Blender Cycles.
-- Robots: Hello Robot Stretch 3, PAL TIAGo++, Rainbow Robotics RB-Y1 and Unitree G1, each with the interface of the real robot.
-  There are no skill-level tools; a model commands joints, base velocities and grippers. See [docs/robots.md](docs/robots.md).
-- Harness: the model runs in its own command-line tool (Claude Code or Codex). The robot's tools reach it as one MCP server.
-  Every episode is recorded so that it can be replayed, resumed after an interruption and graded again.
+![The RoboAide home from above, by day](docs/images/home_top_day.jpg)
 
-## Tasks
+- **Scenes.** Six rooms of one apartment, each a benchmark scene with its own tasks. The rooms also build together as one model
+  (the home): 1,838 published objects, working devices (beds, wheelchair, walker, kettle, taps, shower, crib, drawers,
+  doors, switches, lights, ...) and soft goods.
+- **People.** An old person (the S01 resident), a mother, a child and a baby, modelled as articulated bodies. They are never driven
+  by a model; tasks check hand-overs, reach and contact forces on them.
+- **Robots.** Hello Robot Stretch 3, PAL TIAGo++, Rainbow Robotics RB-Y1 and Unitree G1, each with the interface of the real robot.
+  There are no skill-level tools: a model commands joints, base velocities and grippers.
+- **Physics and images.** MuJoCo 4 for physics. The robot's camera images are rendered with Blender Cycles.
+- **Harness.** The model runs in its own command-line tool (Claude Code or Codex), and the robot's tools reach it as one MCP
+  server. Every episode is recorded so that it can be replayed, resumed after an interruption and graded again.
 
-| Task | What the note asks for | Resident |
-|---|---|---|
-| `asleep-tv-ac-ceiling` | He fell asleep with the TV, the air conditioner and the ceiling light on: settle the room for the night | lying, asleep |
-| `breakfast-table-cabinet` | Bring the breakfast tray from the low cabinet to him on the overbed table | half reclined |
-| `call-button-blocked` | The call button fell to the floor and the overbed table is in the way | lying |
-| `fetch-cup-right-hand` | Open the lidded cup, set it at his right hand, then pour water from the vacuum flask | half reclined |
-| `find-glasses-empty-case` | Find his glasses; the case in the drawer is empty | in the armchair |
-| `forehead-temperature-fever` | Take his forehead temperature, report it, call the nurse and bring water | half reclined |
-| `morning-curtain-bed-glasses` | Curtains half open, head of the bed up, glasses within reach | lying |
-| `night-oxygen-heater` | Check the oxygen concentrator and move the fan heater away | half reclined |
-| `spilled-tea-kettle` | Mop up the spilled tea, boil water and make a fresh mug | in the armchair |
-| `tidy-bedside-replace-tissues` | Tidy the bedside table and put out a new box of tissues | half reclined |
-| `walk-to-window-folded-walker` | Clear his way, unfold and latch the walker, park it in front of him | on the edge of the bed |
-| `wheelchair-out-the-door` | Push him in his wheelchair out of the room | in the wheelchair |
+## Scenes
 
-An episode ends when the model calls `done`; it is graded then. S01 is a public development set: the task files, including the
-graders, are in `benchmark/s01/tasks/`. [docs/tasks.md](docs/tasks.md) describes their format and lists the devices in the room.
+| Id | Name | Room | Tasks |
+|---|---|---|---|
+| s01 | care_room | Care room (a single room in a care home) | 12 |
+| s02 | kitchen_dining | Kitchen and dining room | 1 |
+| s03 | living_foyer | Living room, foyer, balcony and entry porch | 4 |
+| s04 | care_bathroom | Accessible bathroom | 1 |
+| s05 | child_room | Child's room | 1 |
+| s06 | nursery | Nursery | 1 |
+
+The ids are stable; `benchmark/scenes.yaml` gives each scene's name, adapter and task folder. Each task lives in
+`benchmark/<scene>/tasks/<task>/` (the note, the opening state and the grader); [docs/tasks.md](docs/tasks.md) describes the
+format. S01's twelve tasks, for example:
+
+| Task | What the note asks for |
+|---|---|
+| `asleep-tv-ac-ceiling` | He fell asleep with the TV, the air conditioner and the ceiling light on: settle the room for the night |
+| `fetch-cup-right-hand` | Open the lidded cup, set it at his right hand, then pour water from the vacuum flask |
+| `walk-to-window-folded-walker` | Clear his way, unfold and latch the walker, park it in front of him |
+| `wheelchair-out-the-door` | Push him in his wheelchair out of the room |
+
+The other scenes' tasks: `clear-breakfast` (s02); `bring-laundry-inside-when-it-rains`, `hang-wet-garment`,
+`pack-for-going-out` and `tap-left-running` (s03); `prepare-shower` (s04); `desk-lamp-homework` (s05); `clear-sleeping-crib` (s06).
+
+The home builds all six rooms, the shell (walls, doors, windows, façade) and the garden as one model, for whole-home views
+and checks; see [docs/home-mode.md](docs/home-mode.md).
 
 ## Install
 
-Linux, Python 3.13, and for images an NVIDIA GPU.
+Linux and Python 3.13. Images need an NVIDIA GPU.
 
 ```
-python3.13 -m venv .venv && .venv/bin/pip install -e ".[render]"
-.venv/bin/python roboaide/harness/run_code/env.py build      # the environment a model's own code runs in (needs uv; about 6 GB)
-.venv/bin/python -m roboaide.harness fetch                   # robot models from their sources; checks all of the above
+python3.13 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-lock.txt                  # the exact versions the benchmark is verified with
+pip install -e ".[render,dev]"                        # render: camera images (Blender's bpy module); dev: pytest, ruff
+python roboaide/harness/run_code/env.py build         # the sandbox a model's own code runs in (needs uv; about 6 GB)
+python -m roboaide.harness fetch                      # robot models and the asset pack; checks everything
 ```
-
-Python 3.12 and 3.14 also work for everything except the image renderer: Blender's Python module (`bpy`) is published for 3.13
-only, so on another version put it in a second environment (`python3.13 -m venv .venv-bpy && .venv-bpy/bin/pip install bpy==5.3.0 numpy`),
-which is then used for rendering.
 
 `fetch` downloads the four robot models (MuJoCo Menagerie) and the G1 walking controller (NVIDIA GR00T Whole-Body Control)
-unchanged from their own repositories and verifies every file. The asset pack (objects, textures, the resident) is a separate
-download; [docs/assets.md](docs/assets.md) says where to get it and what it contains. A model may write and run Python during an
-episode (`run_code`); that code runs in a sandbox with its own read-only environment, built once per machine under `/var/tmp` from
-the lock file in `roboaide/harness/run_code/`.
+unchanged from their own repositories, then the asset pack (objects, textures, the people), 4.6 GB in five shards (5.6 GB unpacked) from
+Hugging Face (`https://huggingface.co/datasets/fanchangxuan/roboaide-assets`). Every file is checked against its sha256. To install the
+assets from shards you already have, use `python -m roboaide.harness fetch --assets-from <folder with the shards>`.
+[docs/assets.md](docs/assets.md) describes the pack.
 
-## Run
+## Quick start
 
 ```
-.venv/bin/python -m roboaide.harness validate --deep benchmark/s01/tasks        # every task builds and its grader evaluates
-.venv/bin/python -m roboaide.harness run batch.yaml --dry-run                   # check a batch and the model tools
-.venv/bin/python -m roboaide.harness run batch.yaml                             # run it, or continue it
+python -m roboaide.harness validate --deep benchmark/s01/tasks     # every task builds and its grader evaluates
+python -m roboaide.harness run batch.example.yaml --dry-run         # check a batch and the model tools
+python -m roboaide.harness run batch.example.yaml                   # run it, or continue it
+python -m benchmark.home.build --mode home --json build.json        # build the whole home and report per room
 ```
 
-`batch.yaml` is a commented example. [docs/running.md](docs/running.md) covers the budget (24 hours per episode, counted in
-simulated time plus the model's own time), what is written to disk, and how an interrupted run goes on.
+`batch.example.yaml` is a commented example: the scene, the tasks, the robots, the models and the machine. One episode is one
+task, one robot and one model. It ends when the model calls `done`, or when its budget runs out (24 hours per episode, counted
+in simulated time plus the model's own time).
+
+## Evaluation
+
+An episode is graded when the model calls `done` or its budget runs out. The grader reads the simulation's state directly
+(positions, joint angles, device states, liquid amounts, contact history), never the images or what the model says:
+
+- **success**: every stage condition of the task holds at the end (and conditions that must hold all along did);
+- **milestones**: partial credit from 0 to 1;
+- **rules**: the robot's force on a person stays under the limit for that part of the body, nobody ends up on the floor, and
+  the task's own safety rules hold. A violation fails the episode.
+
+`python -m roboaide.harness replay <episode>` reruns an episode from its log and checks the grade; `resume` continues an
+interrupted one. [docs/tasks.md](docs/tasks.md) describes grading, [docs/running.md](docs/running.md) what is written per episode.
+
+## Robots
+
+| Robot | Base | Arms and hands |
+|---|---|---|
+| Hello Robot Stretch 3 (`stretch3`) | two wheels and a caster | lift 0-1.1 m, telescoping arm, 3-joint wrist, one compliant gripper |
+| PAL TIAGo++ (`tiago_dual`) | four mecanum wheels | lifting torso, two 7-joint arms, parallel grippers |
+| Rainbow Robotics RB-Y1 (`rby1a`) | two wheels | 6-joint torso, two 7-joint arms, parallel grippers |
+| Unitree G1 (`g1`) | two legs (NVIDIA GR00T walking controller) | 29 joints, two 7-joint arms, three-finger Dex3-1 hands |
+
+Each robot's interface, cameras and reach are in [docs/robots.md](docs/robots.md).
 
 ## Tests
 
 ```
-.venv/bin/python tests/run.py --s01          # every test and every task built: about 20 minutes on 24 cores, about 3 hours on one
-.venv/bin/python tests/run.py render         # one camera image through Blender (needs the GPU)
+pytest -n 16                  # everything except the render and stress tests
+pytest -m "unit or system"    # the fast part
+pytest -m render              # camera images through Blender (needs the GPU)
 ```
 
-[docs/testing.md](docs/testing.md) lists what is tested and how the environment was examined before release;
-[docs/physics.md](docs/physics.md) gives the physics settings, what the step function adds to the engine, and what the simulation
-does not do well.
+[docs/testing.md](docs/testing.md) lists what is tested; [docs/physics.md](docs/physics.md) gives the physics settings and what
+the simulation does not do well and the lessons behind the collision sets.
+
+## Citation
+
+```bibtex
+@software{roboaide,
+  author  = {Fan, Changxuan},
+  title   = {{RoboAide}: a benchmark for language models that drive a robot to help a person who needs assistance},
+  version = {0.2.0},
+  year    = {2026}
+}
+```
 
 ## Licence
 
-The code is under the MIT License (`LICENSE`); the benchmark data (tasks, scene data and the assets made for this project) is
-under CC BY 4.0 (`NOTICE`). Third-party material is listed in `NOTICE`; robot models and controller weights keep the licences of their sources
-(`roboaide/robots/sources.json`).
+The code is under the MIT License (`LICENSE`). The benchmark data is mixed: most of it is under CC BY 4.0 or CC0 1.0, but some
+assets are under CC BY-NC 4.0 (non-commercial). The asset pack's manifest gives the licence of every file. `NOTICE` lists all
+third-party material and says which parts are non-commercial. The optional `render` extra installs Blender's `bpy`
+module, which is under the GNU GPL 3.0; it is not part of this repository.
+
+Questions and bug reports go to the GitHub issues; see `.github/CONTRIBUTING.md`.

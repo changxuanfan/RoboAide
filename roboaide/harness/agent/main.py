@@ -5,11 +5,10 @@ The first thing it does is install the path jail (sandbox.install_jail); only th
 model client. In the workspace: agent.json (this agent's configuration, written by the scheduler), conversation.json (the model conversation,
 for resume), model_audit.jsonl (model requests and answers, keys removed).
 """
-import json
 import argparse
+import json
 import os
 import sys
-
 
 # ====================================================================================================
 # The robot agent side: run(client) - client has hello() / call(tool, args) / bye(reason), its only link to the world.
@@ -54,13 +53,6 @@ class ScriptedAgent:
         return "script_end"
 
 
-class ReplayAgent(ScriptedAgent):
-    """Takes the calls out of the audit.jsonl rows of an old episode."""
-
-    def __init__(self, audit_rows):
-        super().__init__([dict(tool=r["tool"], args=r["args"]) for r in audit_rows if r["tool"] != "<external>"])
-
-
 def make_robot_agent(spec, workspace=None):
     """Builds the robot agent from the description in the manifest. spec: {"kind": "scripted", "calls": [...]} / {"kind": "anthropic" | "chat", "model": ..., ...}."""
     k = spec.get("kind")
@@ -81,7 +73,8 @@ def main(argv=None):
     ap.add_argument("--mode", default="run", choices=["run", "probe"])
     ap.add_argument("--net", default="")
     a = ap.parse_args(argv if argv is not None else [x for x in sys.argv[1:] if x != "-c"])
-    from . import jail as sandbox, rpc
+    from . import jail as sandbox
+    from . import rpc
     hosts = [h for h in a.net.split(",") if h]
     sandbox.install_jail(a.workspace, hosts)
     chan = rpc.Channel.from_fd(a.fd)
@@ -109,7 +102,7 @@ def probe(chan, workspace):
         try:
             detail = fn()
             ok = True
-        except BaseException as e:                            # noqa
+        except BaseException as e:
             ok, detail = False, f"{type(e).__name__}: {str(e)[:120]}"
         out.append(dict(check=name, succeeded=ok, expected="fail" if must_fail else "succeed", passed=(ok != must_fail), detail=str(detail)[:160]))
 

@@ -5,7 +5,7 @@ Used only in the sim server process. The grader reads state through the StateVie
 tilt_deg / joint_deg / level / resident_state / robot / proximity / movable / touching. Scene-specific names (frames, regions, levels, places...)
 are all in the Registry; task files refer only to names.
 
-What the resident must provide (a passive body: ResidentPort in benchmark/s01/adapter.py for S01, ToyResident in tests/toy/scene.py for the toy scene):
+What the resident must provide (a passive body, for example ResidentPort in benchmark/s01/adapter.py):
     after_physics()                  after every physics step (mj_step)
     state() -> {"posture", "hands": [...], "shoulders": {"L": p, "R": p}, "arm_len": {"L","R"}, "pos": p, "head": p, "moved_m", "tilt_deg"}
     proximity() -> {"min_dist", "closing", "part"}     smallest distance to the robot's geoms, approach speed, nearest body part
@@ -15,14 +15,19 @@ What the resident must provide (a passive body: ResidentPort in benchmark/s01/ad
     frame(name)                                        optional: anchors that move with his body
     capture_state() / restore_state(st)                optional; without them a checkpoint is incomplete and resume can only replay
                                                        deterministically from the start
+
+Household members (optional, members=[...]): further passive people in the room besides the graded resident (an adult carer, an infant
+...; roboaide.resident.household.MemberPort). Each has a name, a prefix, after_physics(), state(), proximity(), set_robot_geoms(ids),
+contact_parts(). Their bodies count as people (self.human: never an object, a support or a robot part; self.person_bodies names whose body
+is whose), the robot's contact force on each of them is recorded under that member's name, and people() reports them. The resident's
+own read-outs (resident_state, proximity, its force record) are exactly as without members.
 """
 import copy
+from time import perf_counter as _pc
 from typing import Protocol, runtime_checkable
 
 import mujoco
 import numpy as np
-
-from time import perf_counter as _pc
 
 from .agent.util import sha
 
@@ -91,13 +96,22 @@ class MujocoBackend:
     sleep = False
     from roboaide.physics import speed as _sim_speed
 
-    def __init__(self, scene_id, model, data, sim, resident, reg, object_names=(), hold=None, human_prefix="p_", robot_prefix="robot", fixed_names=(), info=None):
+    def __init__(self, scene_id, model, data, sim, resident, reg, object_names=(), hold=None, human_prefix="p_", robot_prefix="robot", fixed_names=(), info=None,
+                 members=()):
         self.scene_id, self.model, self.data, self.sim, self.resident, self.reg, self.hold = scene_id, model, data, sim, resident, reg, hold
         self.dt = float(model.opt.timestep)
         self.info = info or {}
         self.robot = None
         m = model
         self.human = {b for b in range(m.nbody) if m.body(b).name.startswith(human_prefix)}
+        # household members: every body of every person counts as a person; people names whose bodies they are
+        self.members = list(members)
+        self.person_bodies = {"resident": set(self.human)}
+        for mb in self.members:
+            if mb.name in self.person_bodies:
+                raise ValueError(f"two people named {mb.name!r}")
+            self.person_bodies[mb.name] = {b for b in range(m.nbody) if m.body(b).name.startswith(mb.prefix)}
+            self.human |= self.person_bodies[mb.name]
         self.robot_bodies = {b for b in range(m.nbody) if m.body(b).name.startswith(robot_prefix)}
         names = sorted(object_names, key=len, reverse=True)
         self.objects = {}
@@ -119,9 +133,13 @@ class MujocoBackend:
         self._events = []
         self._call_system = sim.behaviors.get("call")
         self._calls_seen = 0
+        self._sounds_seen = 0                       # seq of the newest sound event copied into the event log
         self._obs_k, self._obs = -1, None
         self._geoms_key = None
         self._link_ids, self._speed_hist = None, []
+        from roboaide.physics import drag, restitution
+        # impact restitution and air drag, each with its own module switch
+        self.physics_extras = dict(restitution=restitution.install(self.model, self.data), drag=drag.install(self.model, self.data))
         # Contact force: contacts between the resident's collision shapes and the robot's geoms. There are real contacts to measure only when
         # body collision is on for the resident (force_contacts is true)
         self.force_contacts = False
@@ -140,6 +158,16 @@ class MujocoBackend:
         self._rob = np.zeros(m.ngeom, bool)
         self._force_hist = []                          # [(t, part, sum of normal forces on that part in this step, N)], only the last force_window s
         self._force_since = {}                         # part -> when the current continuous contact began
+        # the same per member, kept apart from the resident's (whose grading reads only his own)
+        self._mcap = np.full(m.ngeom, -1, int)         # geom -> index of the member whose collision shape it is
+        self._mcap_part = {}
+        for k, mb in enumerate(self.members):
+            for g, part in mb.contact_parts().items():
+                self._mcap[int(g)] = k
+                self._mcap_part[int(g)] = part
+        self._mforce_hist = {mb.name: [] for mb in self.members}
+        self._mforce_since = {mb.name: {} for mb in self.members}
+        self.member_contacts = bool(self.members)
 
     # ---------------- time and events ----------------
     @property
@@ -155,18 +183,20 @@ class MujocoBackend:
         if g != self._geoms_key:
             self._geoms_key = g
             self.resident.set_robot_geoms(list(g))
+            for mb in self.members:
+                mb.set_robot_geoms(list(g))
             self._rob[:] = False
             self._rob[list(g)] = True
             self.force_contacts = bool(getattr(self.resident, "body_contact", False))
 
-    def enable_sleep(self, tolerance=5e-3, threads=0):
+    def enable_sleep(self, tolerance=None, threads=0):
         """Turns on body sleeping (roboaide.physics.speed): step() then steps with sim_speed.step. threads > 0 gives this data a thread pool
         (results identical bit for bit to a single thread).
         Sleeping and checkpoints / replay: the sleep state of the kinematic trees is not part of mj_getState, so capture() and restore() wake
         every tree first, and state_hash() includes the sleep state."""
         from roboaide.physics import speed as sim_speed
         sim_speed.setup(self.model, self.data)
-        self.model.opt.sleep_tolerance = tolerance
+        self.model.opt.sleep_tolerance = sim_speed.SLEEP_TOL if tolerance is None else tolerance     # play's tolerance, 5e-3
         if threads:
             sim_speed.threads(self.data, int(threads))
         self.sleep = True
@@ -220,6 +250,8 @@ class MujocoBackend:
             from roboaide.physics import step as sim_contact
             sim_contact.step(self.model, self.data)  # the stepping function used for the whole room (sim_contact.step, the capped version)
         self.resident.after_physics()                           # the passive physical resident: joint-limit rebound and force record, after every physics step
+        for mb in self.members:                                 # household members: the same, each after the resident
+            mb.after_physics()
         w = self.data.warning
         # the simulation diverged: the engine resets the state to its initial values (time back to zero), and the episode loop would never end
         if w[_BADQPOS].number or w[_BADQVEL].number or w[_BADQACC].number:
@@ -240,6 +272,8 @@ class MujocoBackend:
             A.steps += 1
         if self.force_contacts:
             self._scan_contacts()
+        if self.member_contacts:
+            self._scan_member_contacts()
         pen = getattr(self, "pen", None)
         if pen is not None:                                  # penetration monitor over the whole episode (only records and warns, does not change grading)
             pen.tick()
@@ -276,6 +310,50 @@ class MujocoBackend:
             for p in [p for p in self._force_since if p not in live]:      # apart for longer than force_window: this contact is over
                 del self._force_since[p]
 
+    def _scan_member_contacts(self):
+        """_scan_contacts for the household members: the robot's normal force per body part of each member, in that member's own
+        record (the same window and bookkeeping as the resident's)."""
+        d = self.data
+        n = d.ncon
+        t = self.t
+        if n:
+            g = d.contact.geom[:n]
+            a, b = self._mcap[g[:, 0]], self._mcap[g[:, 1]]
+            hit = np.flatnonzero(((a >= 0) & self._rob[g[:, 1]]) | ((b >= 0) & self._rob[g[:, 0]]))
+            if len(hit):
+                f6, acc = np.zeros(6), {}
+                for i in hit:
+                    mujoco.mj_contactForce(self.model, d, int(i), f6)
+                    gi = int(g[i, 0]) if a[i] >= 0 else int(g[i, 1])
+                    key = (self.members[int(self._mcap[gi])].name, self._mcap_part[gi])
+                    acc[key] = acc.get(key, 0.0) + abs(float(f6[0]))
+                for (who, p), v in acc.items():
+                    self._mforce_hist[who].append((t, p, v))
+                    self._mforce_since[who].setdefault(p, t)
+        for who, hist in self._mforce_hist.items():
+            while hist and hist[0][0] < t - self.force_window - 1e-9:
+                hist.pop(0)
+            since = self._mforce_since[who]
+            if since:
+                live = {p for _, p, _ in hist}
+                for p in [p for p in since if p not in live]:
+                    del since[p]
+
+    def people(self):
+        """Every household member by name: {name: {"state": member state() (posture, pos, head, moved_m, ...), "proximity": min_dist,
+        closing, part (to the robot), "forces": {part: largest normal force over the last force_window s}, "force": the largest,
+        "force_dur": {part: s}}}. The graded resident is not in it (resident_state / proximity, unchanged)."""
+        out = {}
+        for mb in self.members:
+            f = {}
+            for _, p, v in self._mforce_hist[mb.name]:
+                if v > f.get(p, 0.0):
+                    f[p] = v
+            since = self._mforce_since[mb.name]
+            out[mb.name] = dict(state=mb.state(), proximity=mb.proximity(), forces=f, force=max(f.values()) if f else None,
+                                force_dur={p: self.t - since.get(p, self.t) for p in f}, prefix=mb.prefix)
+        return out
+
     def emit(self, src, kind, **kw):
         self._events.append(dict(t=round(self.t, 4), src=src, type=kind, **kw))
 
@@ -289,6 +367,12 @@ class MujocoBackend:
                 self._events.append(dict(t=state["last_call_time"], src="scene", type="nurse_call",
                                          source=state["last_source"]))
             self._calls_seen = count
+        snd = getattr(self.sim, "fields", {}).get("sound")
+        if snd is not None and snd.s["n"] > self._sounds_seen:   # every sound event goes into the event log as type "sound"
+            for e in snd.events(after_seq=self._sounds_seen):
+                self._events.append(dict(t=e["t"], src="scene", type="sound", source=e["source"], kind=e["kind"], pos=e["pos"],
+                                         loudness_db=e["loudness_db"], seq=e["seq"]))
+            self._sounds_seen = snd.s["n"]
         out, self._events = self._events, []
         return out
 
@@ -297,6 +381,15 @@ class MujocoBackend:
         if self._obs_k != self.sim.k:
             self._obs, self._obs_k = self.sim.observables(), self.sim.k
         return self._obs.get(key)
+
+    def sound_events(self, after_seq=0):
+        """Sound events kept by the sound field with seq above after_seq: (events, newest seq). What the robot hears: kind, source,
+        time and loudness; the position is ground truth and is left out."""
+        snd = getattr(self.sim, "fields", {}).get("sound")
+        if snd is None:
+            return [], after_seq
+        evs = snd.events(after_seq=after_seq)
+        return [dict(t=e["t"], source=e["source"], kind=e["kind"], loudness_db=e["loudness_db"]) for e in evs], snd.s["n"]
 
     def obs_keys(self):
         return sorted(self.sim.observables())
@@ -527,7 +620,7 @@ class MujocoBackend:
             h, mi = (int(x) for x in str(hhmm).split(":"))
             assert 0 <= h < 24 and 0 <= mi < 60
         except (ValueError, AssertionError):
-            raise KeyError(f"write the time of day as one of {list(self.TIMES_OF_DAY)} or HH:MM, not {v!r}")
+            raise KeyError(f"write the time of day as one of {list(self.TIMES_OF_DAY)} or HH:MM, not {v!r}") from None
         f.start = float(h * 3600 + mi * 60)
 
     def set_switch(self, name, state):
@@ -613,6 +706,18 @@ class MujocoBackend:
             base[which] = generic.baseline(obj, own)
         return generic.save(obj, own, base[which])
 
+    def _member_private(self, k):
+        """The private state of member k's port (its body's force record etc.), saved like the resident's."""
+        from . import capture as generic
+        mb = self.members[k]
+        if not (type(mb).__module__ or "").startswith(self.PRIVATE_OWN["resident"]):
+            return None
+        base = self.__dict__.setdefault("_private_base", {})
+        key = f"member{k}"
+        if key not in base:
+            base[key] = generic.baseline(mb, self.PRIVATE_OWN["resident"])
+        return generic.save(mb, self.PRIVATE_OWN["resident"], base[key])
+
     def capture(self):
         """The complete state: the engine and behaviour layer (sim), the resident, the robot, the contact-force history the grader's
         "sustained force" rules read, attribution. With sleeping enabled every body is woken first and the episode itself goes on
@@ -626,12 +731,17 @@ class MujocoBackend:
         self._settle_derived()
         self._obs_k = -1                                    # the cached observables were computed before that; a restored room has none either
         sl = self._sleep_state()
-        return dict(sim=sim_state, resident=el, robot=self.robot.capture_state(), up=copy.deepcopy(self._up),
+        out = dict(sim=sim_state, resident=el, robot=self.robot.capture_state(), up=copy.deepcopy(self._up),
                     resident_private=self._private("resident"), robot_private=self._private("robot"), sim_private=self._private("sim"),
                     force=dict(hist=list(self._force_hist), since=dict(self._force_since)), physics=self._step_module().capture_state(self.data),
                     scene_parts={k: self._generic().save(o, ()) for k, o in (self.scene_parts or {}).items()},
-                    aux=dict(calls_seen=self._calls_seen, attr_k=getattr(self, "_attr_k", 0)), sleep=None if sl is None else [int(x) for x in sl],
+                    aux=dict(calls_seen=self._calls_seen, sounds_seen=self._sounds_seen, attr_k=getattr(self, "_attr_k", 0)), sleep=None if sl is None else [int(x) for x in sl],
                     attrib=self.attrib.capture() if self.attrib is not None else None)
+        if self.members:                                    # only with household members: a room without them keeps its checkpoint as before
+            out.update(members=[mb.capture_state() if hasattr(mb, "capture_state") else None for mb in self.members],
+                       members_private=[self._member_private(k) for k in range(len(self.members))],
+                       mforce=dict(hist={k: list(v) for k, v in self._mforce_hist.items()}, since={k: dict(v) for k, v in self._mforce_since.items()}))
+        return out
 
     def restore(self, st):
         from . import capture as generic
@@ -642,6 +752,8 @@ class MujocoBackend:
         self._up = copy.deepcopy(st["up"])
         self._calls_seen = st["aux"].get("calls_seen", self._call_system.s.get("call_count", 0) if self._call_system else 0)
         self._attr_k = st["aux"].get("attr_k", 0)
+        snd = getattr(self.sim, "fields", {}).get("sound")
+        self._sounds_seen = st["aux"].get("sounds_seen", snd.s["n"] if snd is not None else 0)
         if st.get("attrib") is not None:
             if self.attrib is None:
                 from .attribution import Attribution
@@ -653,6 +765,15 @@ class MujocoBackend:
             if st.get(which + "_private") is not None:
                 generic.graft(getattr(self, which), st[which + "_private"])
         self._force_hist, self._force_since = list(st["force"]["hist"]), dict(st["force"]["since"])
+        for k, mb in enumerate(self.members):
+            if (st.get("members") or [None] * len(self.members))[k] is not None:
+                mb.restore_state(st["members"][k])
+            blob = (st.get("members_private") or [None] * len(self.members))[k]
+            if blob is not None:
+                generic.graft(mb, blob)
+        if st.get("mforce") is not None:
+            self._mforce_hist = {k: list(v) for k, v in st["mforce"]["hist"].items()}
+            self._mforce_since = {k: dict(v) for k, v in st["mforce"]["since"].items()}
         self._step_module().restore_state(self.data, st["physics"])
         for k, blob in (st.get("scene_parts") or {}).items():
             generic.graft(self.scene_parts[k], blob)

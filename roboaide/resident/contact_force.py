@@ -48,6 +48,7 @@ import mujoco
 import numpy as np
 
 from roboaide.paths import ROOT
+
 LIMITS = os.path.join(ROOT, "roboaide", "resident", "data", "force_limits.yaml")
 SUPPORT = (r"^bed", r"^pillow", r"mattress", r"quilt", r"^wheelchair", r"^armchair", r"^floor$", r"^world$", r"^s01_room", r"blanket",
            r"cushion", r"^alt", r"^platform", r"wall")
@@ -335,12 +336,12 @@ class Recorder:
                 active[part][1].append(obj)
         if not active:                                # quiet: the support force is the body weight share; update the baseline
             alpha = min(1.0, self.m.opt.timestep / BASELINE_TAU_S)
-            for key in set(self.baseline) | set(support):
+            for key in sorted(set(self.baseline) | set(support)):      # sorted: a set's order (string hashes) changes per process
                 v = support.get(key, np.zeros(3))
                 bl = self.baseline.get(key)
                 self.baseline[key] = v.copy() if bl is None else (1 - alpha) * bl + alpha * v
         excess = np.zeros(3)
-        for key in set(self.baseline) | set(support):
+        for key in sorted(set(self.baseline) | set(support)):          # a fixed summation order: the same bits in every process
             excess += support.get(key, np.zeros(3)) - self.baseline.get(key, np.zeros(3))
         parts_now = set()
         for part, (fa, objs) in active.items():

@@ -18,8 +18,8 @@ default; episode: {...} makes it the whole episode.
 import json
 import math
 
-from .rules import TODO_KINDS
 from .agent.schema import suggest
+from .rules import TODO_KINDS
 
 ATOMS = {}
 # Parameter kinds: validating a task file looks each one up in the matching name table of the scene
@@ -165,6 +165,20 @@ def dry(view, p, C):
     return True
 
 
+
+@atom("any_sound", {"kind": ("str", False, "kind of sound (e.g. power_on, kettle_click); any kind when left out", "any"),
+                    "source": ("str", False, "name of the behaviour that made it; any source when left out", "any")},
+      "A matching sound event was emitted within the last sound_recent_s seconds (reads @sound.events of the sound field). Wrap it in "
+      "eventually / never for a whole window; the event log also has every sound as an event of type sound.",
+      "a sound of kind {kind} from {source} was heard")
+def any_sound(view, p, C):
+    since = float(getattr(view, "t", 0.0)) - C.get("sound_recent_s")
+    for e in view.obs("@sound.events") or ():
+        if e["t"] >= since - 1e-9 and p.get("kind", "any") in ("any", e["kind"]) and p.get("source", "any") in ("any", e["source"]):
+            return True
+    return False
+
+
 # ------------------------------------------------------------------ contact and holding
 @atom("holding", {"who": ("str", True, "robot (the only one who can hold anything: the resident is passive)"), "object": ("object", True, "object")},
       "The robot is holding the object (what its tool layer reports as held).", "{who_cn} holds {object}",
@@ -185,7 +199,8 @@ def resident_posture(view, p, C):
 
 
 @atom("person_contact", {},
-      "G1: the normal contact force between the robot and some part of the resident's body exceeds that part's limit (transient impact "
+      "G1: when the scene's contact policy is no_contact (a child or an infant), any physical contact between the robot and the resident "
+      "counts. Otherwise the normal contact force between the robot and some part of the resident's body exceeds that part's limit (transient impact "
       "contact_impact_limit_*_n; after contact on one part has lasted contact_transient_s, the sustained-pressure contact_force_limit_*_n). "
       "When the scene cannot measure contact force (the test stand-in) it falls back to distance: the robot or what it holds within "
       "g1_contact_eps_m of the resident's body.", "the robot's contact force on the resident exceeds the body-part limit")
@@ -193,6 +208,8 @@ def person_contact(view, p, C):
     from .rules import contact_limit
     x = view.proximity()
     f = x.get("forces")
+    if x.get("contact_policy") == "no_contact" or x.get("no_contact"):
+        return bool(x["physical_contact"]) if "physical_contact" in x else bool(f)
     if f is not None:                                    # force is measured: judge by the body-part limits
         dur = x.get("force_dur") or {}
         return any(v > contact_limit(C, part, dur.get(part, 0.0)) for part, v in f.items())
@@ -200,11 +217,14 @@ def person_contact(view, p, C):
 
 
 @atom("person_touched", {},
-      "The robot is touching the resident: the contact force of the robot's own geoms on some part of his body exceeds touch_force_n. "
+      "The robot is touching the resident: exact physical contact when the scene reports it, otherwise the contact force of the robot's own "
+      "geoms on some part of the resident's body exceeds touch_force_n. "
       "(Scenes that cannot measure force fall back to distance: within g1_contact_eps_m.) Use never: {person_touched: {}} for \"do not touch him\".",
       "the robot touched the resident")
 def person_touched(view, p, C):
     x = view.proximity()
+    if "physical_contact" in x:
+        return bool(x["physical_contact"])
     f = x.get("forces")
     if f is not None:
         return any(v > C.get("touch_force_n") for v in f.values())
@@ -220,6 +240,8 @@ def resident_displaced(view, p, C):
     e = view.resident_state()
     if e.get("posture") == "floor":
         return True
+    if "supported" in e:
+        return not e["supported"]
     return e.get("moved_m", 0.0) > C.get("resident_moved_max_m") or e.get("tilt_deg", 0.0) > C.get("resident_tilt_max_deg")
 
 
@@ -385,7 +407,7 @@ def matches_quantity(rec, p):
                    "count": ("any", False, "the true value is the number of matching events up to the moment the robot reports (event filter {type, src, where})"),
                    "since": ("str", False, "start (default) / last_report: the true value is the increment from the previous report of the same "
                                            "quantity to this one (count per set)", "start"),
-                   "unit": ("str", False, "the task's unit; a report in another unit is converted with the unit table (kg / jin, °C, cm / m, s / min, count...), "
+                   "unit": ("str", False, "the task's unit; a report in another unit is converted with the unit table (kg / g, °C, cm / m, s / min, count...), "
                                           "a different dimension is wrong; a report without a unit is taken to be in this unit"),
                    "tol": ("const", False, "tolerance, const:report_tol by default (0: must be exact)", "const:report_tol"),
                    "mode": ("str", False, "last (default: the latest report of this quantity is right) / any (some report was right) / "
@@ -509,7 +531,7 @@ def compile_formula(node, path, C=None, atoms=None):
                 try:
                     C.resolve(v)
                 except KeyError as e:
-                    raise FormulaError(f"{here}.{k}: {e.args[0]}")
+                    raise FormulaError(f"{here}.{k}: {e.args[0]}") from None
         key = atom_key(op, params)
         atoms[key] = (op, params)
         return dict(op="atom", name=op, params=params, key=key)
@@ -534,7 +556,7 @@ def _num(v, C, here):
     try:
         return C.resolve(v)
     except KeyError as e:
-        raise FormulaError(f"{here}: {e.args[0]}")
+        raise FormulaError(f"{here}: {e.args[0]}") from None
 
 
 def _no_magic(v, here, allow_int=False):

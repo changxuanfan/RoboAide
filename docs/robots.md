@@ -43,10 +43,10 @@ not ship.
 
 | Device | Colour | Depth picture | Depth from | Depth error (rms) at 1 m, 2 m, 4 m |
 |---|---|---|---|---|
-| Intel RealSense D435 family (head of the Stretch 3, RB-Y1, G1) | 69.4 x 42.5 deg, 960 x 540 | 87 x 58 deg, 424 x 240 | 0.105 m | 1 cm, 4 cm, 16 cm |
-| Intel RealSense D405 (hands) | 87 x 58 deg, 960 x 540 | 87 x 58 deg, 424 x 240 | 0.04 m | 2 cm, 8 cm, 32 cm |
-| Orbbec Astra S (head of the TIAGo++) | 60 x 49.5 deg, 960 x 720 | 60 x 49.5 deg, 320 x 240 | 0.4 m | 0.3 cm, 1.2 cm, 5 cm |
-| Wide-angle head camera of the Stretch 3 | 960 x 600, narrower than the real fisheye lens | none | | |
+| Intel RealSense D435 family (head of the Stretch 3, RB-Y1, G1) | 69.4 x 42.5 deg, 854 x 480 | 87 x 58 deg, 424 x 240 | 0.105 m | 1 cm, 4 cm, 16 cm |
+| Intel RealSense D405 (hands) | 87 x 58 deg, 854 x 480 | 87 x 58 deg, 424 x 240 | 0.04 m | 2 cm, 8 cm, 32 cm |
+| Orbbec Astra S (head of the TIAGo++) | 60 x 49.5 deg, 854 x 640 | 60 x 49.5 deg, 320 x 240 | 0.4 m | 0.3 cm, 1.2 cm, 5 cm |
+| Wide-angle head camera of the Stretch 3 | 854 x 534, narrower than the real fisheye lens | none | | |
 
 - Depth is the distance along the optical axis to the first surface. These devices triangulate: they measure a disparity, and
   distance is a constant divided by it. That gives the two ends their different nature:
@@ -66,16 +66,16 @@ not ship.
   it is); the band without depth at the left edge of a stereo picture, which widens as things come near; the shadow beside a
   near thing; scattered dropouts. The Astra S beyond 4.2 m follows the rule above without a measurement behind it.
 - Which way up a picture is. A head camera's picture is upright; the Stretch 3's head camera is mounted on its side on the real
-  robot, so its upright picture is taller than wide (540 x 960). A camera that moves with a hand (the gripper camera of the
+  robot, so its upright picture is taller than wide (480 x 854). A camera that moves with a hand (the gripper camera of the
   Stretch 3, the hand cameras of the other three) can be at any angle: its picture, colour and depth alike, is turned by quarter
-  turns to the one nearest to upright at the moment it is taken, so it is 960 x 540 or 540 x 960 and never lies on its side or
+  turns to the one nearest to upright at the moment it is taken, so it is 854 x 480 or 480 x 854 and never lies on its side or
   upside down. What is left of the tilt (up to 45 degrees) is given with every picture: `turned_quarters` and
   `up_in_picture_deg` in the results of `look`, `depth` and `camera_info`. "Up" is against gravity; for a camera looking within
   25 degrees of straight down or up it is the robot's forward direction. Quarter turns lose nothing and keep the intrinsics
   simple; a model that wants an exactly level picture can rotate it in its own code.
 - The G1's wrist cameras follow Unitree's bracket: beside the wrist on the side of the middle finger, looking past the hand.
 
-The episode adds `look` (images from the robot's own cameras, the long side 960 pixels, JPEG quality 90, about 90 KB each, at most four per call), `wait`, `report`, `run_code`
+The episode adds `look` (images from the robot's own cameras, rendered with the robot's view preset `presets.AGENT`: the long side 854 pixels (854 x 480 for a 16:9 camera), 6 samples denoised, JPEG quality 85, about 55 KB each, at most four per call), `wait`, `report`, `run_code`
 (Python in a sandbox, with network and a GPU, without access to the simulation) and `done`. The exact texts are in
 `benchmark/public.md`.
 
@@ -109,6 +109,6 @@ while squatting. Its `capabilities` list these limits.
 
 ## Tests
 
-`tests/robots/` checks each model against its specification (mass, joint ranges, payload, gripper force, base speed), each
+`tests/unit/robots/` checks each model against its specification (mass, joint ranges, payload, gripper force, base speed), each
 interface against the maker's documented behaviour, and in the whole room every command, hostile arguments, and killing and
 resuming an episode. See [testing.md](testing.md).

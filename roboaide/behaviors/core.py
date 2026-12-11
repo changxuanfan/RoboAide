@@ -9,16 +9,16 @@ Call order: every physics step runs mj_step first, then world.step(). Contact an
 limits, springs and targets a behaviour writes take effect on the next physics step (one step late, 2 ms). Pose inputs are those at
 the start of mj_step, so they are one step old as well.
 """
+import bisect
 import copy
 import difflib
-import math
-from functools import partial
-import numpy as np
-import mujoco
-import weakref
-import bisect
 import json
+import math
+import weakref
+from functools import partial
 
+import mujoco
+import numpy as np
 
 # ====================================================================================================
 # Ports, public state quantities and the binding error: the most basic definitions (kept ahead of the fields import so that core and
@@ -47,8 +47,7 @@ class Obs:
         self.type, self.unit, self.doc = type, unit, doc
 
 
-from . import fields as F          # noqa: E402  after the basic definitions above: fields imports them from this module
-
+from . import fields as F  # after the basic definitions above: fields imports them from this module
 
 # ---- Parked twins (the stand-in cap of a threaded cap, etc.): when the scene is set up (s01.apply_state -> s01_bindings.park_twins)
 # their collision and display are switched off and a large damping holds them in place, so they are neither knocked away nor drawn
@@ -66,7 +65,8 @@ def park_body(m, d, body, qpos=None):
     b = body if isinstance(body, (int, np.integer)) else mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, body)
     if b < 0:
         raise BindingError(f"park_body: no body {body!r}")
-    gs = np.flatnonzero(m.geom_bodyid == b)
+    from roboaide.physics.speed import body_geoms
+    gs = body_geoms(m, b)                     # with the pieces split_static cut off a static body (an instance welded in place)
     dofs = np.arange(m.body_dofadr[b], m.body_dofadr[b] + m.body_dofnum[b]) if m.body_dofnum[b] else np.zeros(0, int)
     reg = _PARKED.setdefault(m, {})
     if b not in reg:
@@ -142,6 +142,7 @@ class Behavior:
     """
     inputs, outputs, observables, params, fields = {}, {}, {}, {}, ()
     every = 1            # compute once every this many physics steps
+    bind_defaults = {}   # optional role -> role whose binding value it takes when it is not bound itself (same joint, other kind)
     contract = ""        # requirements on the asset (which joints and frames), written into the generated documentation
 
     def __init__(self, name, params):
@@ -178,6 +179,64 @@ def _mat(quat):
     m = np.zeros(9)
     mujoco.mju_quat2Mat(m, np.asarray(quat, float))
     return m.reshape(3, 3)
+
+
+_BATCH = None          # the batch of batched_flushes while one is open
+
+
+class batched_flushes:
+    """While open, a World flush that takes the full mj_setConst path (a model with tendons: the whole home) only records the World;
+    flush() / leaving runs ONE full setConst (on the last such World's scratch MjData). Without it, building the home's
+    Worlds calls it once per World (7 calls x 3.1 s with nobody in the home, 14 x 3.6 s with the people); mj_setConst derives the
+    model's constants from the model's current values (masses, inertias, geom masks and poses at qpos0), so the last call alone gives
+    the result of the whole sequence as long as nothing between the calls reads those constants for a result that is kept. The caller
+    places flush() right where the last call happened (benchmark/home/behaviors.attach: before the last mj_forward); the built model, data and rollouts are
+    bit-identical to the unbatched build's.
+    Off (enabled False): nothing changes."""
+
+    def __init__(self, enabled=True):
+        self.enabled = enabled
+        self.calls = 0
+
+    def __enter__(self):
+        global _BATCH
+        self.outer = _BATCH
+        if self.enabled and _BATCH is None:
+            _BATCH = self.pending = _Pending()
+        else:
+            self.pending = None
+        return self
+
+    def flush(self):
+        if self.pending:
+            w = self.pending.last
+            self.pending.clear()
+            w._full_set_const()
+            self.calls += 1
+
+    def __exit__(self, *exc):
+        global _BATCH
+        try:
+            if exc[0] is None:
+                self.flush()
+        finally:
+            if self.pending is not None:
+                _BATCH = self.outer
+        return False
+
+
+class _Pending:
+    def __init__(self):
+        self.last, self.n = None, 0
+
+    def add(self, w):
+        self.last, self.n = w, self.n + 1
+
+    def clear(self):
+        self.last, self.n = None, 0
+
+    def __bool__(self):
+        return self.last is not None
 
 
 class World:
@@ -236,6 +295,9 @@ class World:
         cls = TYPES[tname]
         beh = cls(name, b.get("params", {}))
         bind = b.get("bind", {})
+        for r, src in cls.bind_defaults.items():
+            if r not in bind and src in bind:
+                bind = {**bind, r: bind[src]}
         roles = {**cls.inputs, **cls.outputs}
         unknown = set(bind) - set(roles)
         if unknown:
@@ -519,7 +581,9 @@ class World:
                 return w
             if kind == "joint_force":
                 def w(x):
-                    d.qfrc_applied[v] = x
+                    # + 0.0: no negative zeros. MuJoCo's sleep test reads qfrc_applied by its bytes, so a -0.0 (a behaviour returning
+                    # -load with no load) keeps the tree awake for good (seen on the S04 vanity stopper)
+                    d.qfrc_applied[v] = x + 0.0
                 return w
             if kind == "joint_qpos":
                 n, nv = (7, 6) if m.jnt_type[j] == 0 else (1, 1)
@@ -556,7 +620,8 @@ class World:
             return w
         if kind == "body_collide":
             b = self._id(J.mjOBJ_BODY, t, "body", who)
-            gs = np.flatnonzero(m.geom_bodyid == b)
+            from roboaide.physics.speed import body_geoms
+            gs = body_geoms(m, b)              # with the pieces split_static cut off a static body
             P = parked(m, b)        # a twin parked during scene setup: take the values recorded before parking (compile time), not the current 0
             o = (P["ct"], P["ca"], P["a"]) if P else (m.geom_contype[gs].copy(), m.geom_conaffinity[gs].copy(), m.geom_rgba[gs, 3].copy())
             ob = (P["bct"], P["bca"]) if P else (int(m.body_contype[b]), int(m.body_conaffinity[b]))
@@ -795,9 +860,10 @@ class World:
         m.opt.enableflags = flags & ~sleep
         try:
             if self._full or self._need_full:
-                mi = m.stat.meaninertia
-                mujoco.mj_setConst(m, d0)
-                m.stat.meaninertia = mi
+                if _BATCH is not None:                     # building: one full setConst at the end of the batch (batched_flushes)
+                    _BATCH.add(self)
+                    return
+                self._full_set_const()
                 return
             todo = []
             for T in trees:                                # first write the subtree masses of all trees to compute
@@ -915,10 +981,39 @@ class World:
         for f in self._fsteps:
             if k % f.every == 0:
                 f.step(t, dt * f.every)
-        if self._idirty:
+        if self._idirty and self.inertial_due():
             self._flush_inertial()
         if self._wake:                                 # wake-up requested by a field (liquid getting heavier)
             self._do_wake()
+
+    def _full_set_const(self):
+        """The full path of _flush_inertial: mj_setConst on this World's separate MjData (sleep off meanwhile), stat.meaninertia kept."""
+        m = self.model
+        if self._d0 is None:
+            self._d0 = mujoco.MjData(m)
+        sleep = int(mujoco.mjtEnableBit.mjENBL_SLEEP)
+        flags = m.opt.enableflags
+        m.opt.enableflags = flags & ~sleep
+        try:
+            mi = m.stat.meaninertia
+            from roboaide.physics import drag as _drag  # re-masks the air-drag rows setConst recomputes
+            _drag.set_const(m, self._d0)
+            m.stat.meaninertia = mi
+        finally:
+            m.opt.enableflags = flags
+
+    def inertial_due(self):
+        """Whether the pending mass changes (body_inertial writes) must be brought into the derived constants now: with sleep off always;
+        with sleep on only once a changed body is static or in an awake tree. A sleeping body's derived constants (invweight0, M0,
+        bvh) are not used while it sleeps, and its pending change is flushed at the end of the step in which it wakes (one step on the old
+        constants). Measured: a model with tendons takes the full mj_setConst path on every flush (93 ms on S01, 3.6 s on the
+        whole home), and pots, bags and liquids changing mass every few steps made the step 7x slower while they slept. Deterministic:
+        the decision depends only on the state, so snapshot replay is unchanged (restore_state flushes everything anyway)."""
+        m = self.model
+        if not m.opt.enableflags & int(mujoco.mjtEnableBit.mjENBL_SLEEP):
+            return True
+        tid, awake = m.body_treeid, self.data.tree_awake
+        return any(tid[b] < 0 or awake[tid[b]] for b in self._idirty)
 
     def _do_wake(self):
         self._wake = False

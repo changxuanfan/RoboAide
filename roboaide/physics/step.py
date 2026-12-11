@@ -116,6 +116,18 @@ CAP_SKIP_DEPTH = 0.002          # m: a predicted contact is left alone when the 
 CAP_SKIPPED = [0]               # predicted contacts left alone so far (diagnostics)
 
 
+def friction_b0(sr, dw):
+    """The engine's friction-row damping b for contacts with reference sr (n x 2: solreffriction, or solref when that is 0) and maximal
+    impedance dw (n): (b0, direct). Standard form: 2 / (dw · time constant) with the time constant as written; direct form (negative
+    numbers): damping / dw. MuJoCo 4.0.1 applies refsafe to the normal row only (materials.refsafe_tc), never to the friction rows:
+    measured from efc_KBIP in tests/unit/physics/test_contact_table.py (0.001 1.5 and 0.003 0.5 give friction b 2002 and 667 at the 2 ms
+    step, the written 1 ms and 3 ms, with refsafe on or off)."""
+    sr = np.asarray(sr, float)
+    direct = sr[:, 0] < 0
+    tc = np.maximum(sr[:, 0], 1e-6)
+    return np.where(direct, -sr[:, 1] / dw, 2.0 / (dw * tc)), direct
+
+
 def cap_regulate(model, data, kappa=None, v_stick=None):
     """Call after mj_step1, before mj_step2: set the friction-direction damping of sliding contacts. Returns how many contacts
     were changed."""
@@ -178,8 +190,9 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
     h = model.opt.timestep
     # The original friction damping b0 (MuJoCo docs modeling.rst "Solver parameters"); the time constant is solreffriction when
     # nonzero, otherwise solref:
-    #   standard form (first number > 0): b = 2 / (d_w · time constant), the time constant at least 2 timesteps (the engine's
-    #   default refsafe);
+    #   standard form (first number > 0): b = 2 / (d_w · time constant), the time constant as written: MuJoCo 4.0.1 applies
+    #   refsafe to the normal row only, not to friction rows (measured, friction_b0); a 2-timestep floor here would
+    #   halve b0 of the 2 ms rollator seat and under-estimate every contact below 4 ms;
     #   direct form (first number < 0, i.e. (−stiffness, −damping)): b = damping / d_w; friction rows use only the damping, not
     #   the stiffness.
     # Both forms must be handled: computing every contact in the standard form treats the negative first number of direct-form
@@ -189,10 +202,7 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
     # 10°, while the engine's own step was fine.
     sr = np.where(con.solreffriction[idx, 0:1] != 0, con.solreffriction[idx], con.solref[idx])
     dw = con.solimp[idx, 1]
-    direct = sr[:, 0] < 0
-    refsafe = (int(model.opt.disableflags) & int(mujoco.mjtDisableBit.mjDSBL_REFSAFE)) == 0
-    tc = np.maximum(sr[:, 0], 2.0 * h if refsafe else 1e-6)
-    b0 = np.where(direct, -sr[:, 1] / dw, 2.0 / (dw * tc))
+    b0, direct = friction_b0(sr, dw)
     room = vt - h * x
     b_cap = np.where(room > 1e-9, x / np.maximum(room, 1e-9), np.inf)   # solution of b·v/(1+h·b) = x; no cap when the demand exceeds stopping within one step
     use = (ac > 0) & (b_cap < b0) & (b_cap > 0)                         # only ever lower
@@ -203,8 +213,6 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
     con.solreffriction[idx, 0] = np.where(direct, stiff, 2.0 / (dw * b))
     con.solreffriction[idx, 1] = np.where(direct, -b * dw, 1.0)
     return int(len(idx))
-
-
 
 
 _CONTACT_HOOKS = []
@@ -224,6 +232,23 @@ def register_contact_hook(fn):
 def unregister_contact_hook(fn):
     if fn in _CONTACT_HOOKS:
         _CONTACT_HOOKS.remove(fn)
+
+
+_POST_HOOKS = []
+
+
+def register_post_hook(fn):
+    """Register a function fn(model, data) called at the end of each step of step_capped, after mj_step2 and the cap's record of the
+    normal forces (discrete integrator only, like the contact hooks). It may change data.qvel (physics/restitution.py applies its impact
+    impulses here). Without registered post hooks the step is unchanged bit for bit. Returns fn."""
+    if fn not in _POST_HOOKS:
+        _POST_HOOKS.append(fn)
+    return fn
+
+
+def unregister_post_hook(fn):
+    if fn in _POST_HOOKS:
+        _POST_HOOKS.remove(fn)
 
 
 # ================================================================== gyroscopic term of fast-spinning free bodies with joints (always on)
@@ -247,7 +272,7 @@ def unregister_contact_hook(fn):
 # (0.747/0.689/... against 0.741/0.691/...); uncorrected it diverges at 0.38 s. In the whole room, five states of 1500 steps each are
 # bit for bit identical with the switch on and off (the fastest root at rest spins at 3.0 rad/s, below the gate); when not
 # triggered it costs 9 µs per step.
-GYRO_FIX = True             # always on; tests/physics/test_gyro_fix.py switches it off in-process to compare
+GYRO_FIX = True             # always on; tests/unit/physics/test_gyro_fix.py switches it off in-process to compare
 GYRO_GATE = 5.0             # rad/s; at 5 rad/s and 2 ms the explicit growth is about 5e-5 per step and can be ignored
 GYRO_MAX_MASS = 5.0         # kg; hand-held items. Robots, the resident and furniture are excluded (they rarely spin this fast)
 GYRO_COUNT = [0, 0]         # corrections applied, corrections skipped by the safeguards (diagnostics)
@@ -580,8 +605,8 @@ def restore_state(data, saved):
 
 def step_capped(model, data, n=1, kappa=None):
     """The capped step (used like mujoco.mj_step). Each step: mj_step1 -> cap -> registered hooks -> gyroscopic correction ->
-    mj_step2 -> record normal forces. Without registered hooks it is bit for bit the cap alone. With an integrator other than
-    discrete, mj_step is called directly (no hooks).
+    mj_step2 -> record normal forces -> registered post-step hooks. Without registered hooks it is bit for bit the cap alone. With an
+    integrator other than discrete, mj_step is called directly (no hooks).
     Each step first decides whether speculative contacts are needed (see above); if not, they are off for this step's collision
     detection only."""
     auto = SPEC_AUTO
@@ -612,15 +637,14 @@ def step_capped(model, data, n=1, kappa=None):
             gyro_fix(model, data)
         mujoco.mj_step2(model, data)
         _cap_remember(model, data)
+        if _POST_HOOKS:                                              # post-step hooks (register_post_hook); none: unchanged
+            for fn in tuple(_POST_HOOKS):
+                fn(model, data)
         if auto:
             st = _SPEC_DATA.get(id(data))
             if st is not None:
                 st["t"] = data.time
                 st["q"] = data.qpos[_spec_pre(model)["qidx"]]
-
-
-def reset_capped(data):
-    _CAP_STATE.pop(id(data), None)
 
 
 # The step: the one step function for the whole room. Used like mujoco.mj_step(model, data, n).

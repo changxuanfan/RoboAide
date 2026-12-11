@@ -33,6 +33,7 @@ robot:
     wheel_motor: {gearbox: planetary, power_w: 200, rated_rpm: 150, status: published, note: "hardware/mechanical_part; 150 RPM corresponds to 1.5 m/s"}
     wheel_torque_nm: {value: 12.7, status: derived, note: "200 W ÷ 15.708 rad/s"}
     rear_support: {value: two Ø75 mm twin-wheel swivel casters, status: derived, note: "not described in the official text, URDF or official MuJoCo model; measured from the official visual meshes (centre x −0.277, y ±0.0845, each wheel 27 mm wide, wheel centres 36 mm apart); the swivel trail of 20 mm is set by the project"}
+    tyre_collision: {value: "rolling ellipsoid (one contact point on the floor; semi-axes wheel radius x 9.6 mm, inside the hub) + hub cylinder r 68.6 mm over the two hub faces + 36 tyre wedges (annular sectors r 68-100 mm, tread 0.5 mm inside the wheel radius)", status: derived, note: "project choice (ellipsoid tyre; patch.py _hulls, rby1a_fit.py wheel_fit): a cylinder tyre alone scrubs on its contact line - measured, a 2.0 rad/s turn-in-place command reached 0.92 rad/s against 1.31 rad/s with the ellipsoid, and with cylinder caster tyres as well the robot did not turn at all. The hub dishes (11 and 17-21 mm deep, radius 68 mm) stay open: the wedges ring the tyre (recess 0.56 mm, protrusion 2.6 mm), the tread wedges sit 0.5 mm inside the wheel radius so only the ellipsoid touches level floor. Caster wheels: ellipsoid + shoulder cylinder 0.8 mm under the wheel radius (0.3 mm above level floor while driving)"}
     native: ["SE2VelocityCommand(minimum_time, [vx, vy], wz), with control_hold_time"]
   torso:
     joints:                       # official URDF: torque N·m, velocity rad/s, acceleration rad/s²
@@ -87,6 +88,7 @@ robot:
     - "fixed: the collision geoms are mostly 66 spheres, too coarse"
     - "fixed: the gripper force limit of 80 has no source (changed to 0-49 N, still derived)"
     - "fixed: no camera and no force sensors (the camera is set by the project)"
+  collision_shapes: {value: "every colliding link collides with convex pieces fitted to its visual mesh (roboaide/robots/rby1a/hulls, manifest.json holds each link's gate); no opening capped", status: derived, note: "project choice (hole rule, all robots: an opening counts as closed and is capped for judging only if its largest inscribed circle is <= 10 mm). Capped holes: none - measured (closing the look's grid wider until the hollow seals): torso_5 seals first at ~11 mm through its two side grilles (y +-134.5 mm, z ~45 mm, ~100 x 100 mm each; ruled design openings) and at ~13 mm through its open underside (z -164 mm) and back (x -188 mm); the base and torso_4 do not seal below 24 / 12 mm. Design openings with no collision inside: the two caster bays in the base floor plate (r 66 mm around x -257, y +-84 mm), the side grilles and underside of torso_5, the wheel hub dishes. torso_5 and the base are wall pieces (octree_fit: 490 and 518 pieces; speed pass: 357 and 210, the base as wall slabs, merged); recorded exceptions (protrusion 5-8 mm, recess <= 2 mm): gripper housings, arm_4/arm_5, torso_0-5, arm_0/1 links, head_1/2, base. Speed pass (development tools not in this repository, pieces merged, 1611 -> 987 colliding pieces on the judged links; numbers per stem in hulls/manifest.json speed): links within 5 mm stay within 5 on the official and the dense judge; an exception link is accepted when the deterministic dense judge (collision_v2 via speed_judge.adaptive, look seed 0, collision seed 1, >= 100k samples per face class, cap 6M) is <= its before value + 0.2 mm per class (within 5 mm a class only has to stay within 5), the official judge (tiago_judge, seed 1) <= 8 mm and recess <= 2 on both"}
   sources:
     - https://rainbow-robotics.com/en/products/rb-y1/
     - https://rainbowrobotics.github.io/rby1-dev/hardware/overview.html
@@ -127,3 +129,62 @@ gripper:
 
 pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
 derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"
+
+# Collision fit rule of the piece-reduction pass
+collision_fit_rule:
+  value: per-link protrusion and recess limits
+  status: project choice
+  note: 'collision pieces per link (protrusion = collision outside the look, recess = look outside the collision; p99.9 by face class,
+    mm). Recess <= 2 everywhere. A link over its limit before the speed pass may stay at most 0.2 mm above its deterministic dense judge
+    value. Both judges must meet each limit: the official judge (tiago_judge, a development tool not in this repository;
+    seed 1, collision_v2 p99.9, free-edge loops <= 10 mm capped; G1 torso and pelvis with openings <= 10 mm capped, g1_cap) and the
+    deterministic dense judge (collision_v2 via speed_judge.adaptive, look seed 0, collision seed 1, >= 100k samples per face class,
+    cap 6M), each link judged with the whole robot installed. Pieces:
+    made with development tools (not in this repository); numbers per link in the collision data''s speed records.'
+  limits:
+    'body: <= 10; outward side faces below 0.5 m <= 5 (p99.9; already over 5 before: not worse)':
+    - base
+    - link_torso_0
+    - link_torso_1
+    'wheel: recess <= 1, protrusion <= 5':
+    - caster_l_wheel0
+    - caster_l_wheel1
+    - caster_r_wheel0
+    - caster_r_wheel1
+    - wheel_l
+    - wheel_r
+    'body: <= 10':
+    - NECK_0
+    - caster_l
+    - caster_r
+    - head_cam_body
+    - link_head_1
+    - link_head_2
+    - link_left_arm_0
+    - link_left_arm_1
+    - link_left_arm_2
+    - link_left_arm_3
+    - link_right_arm_0
+    - link_right_arm_1
+    - link_right_arm_2
+    - link_right_arm_3
+    - link_torso_2
+    - link_torso_3
+    - link_torso_4
+    - link_torso_5
+    'palm/wrist: <= 5':
+    - EE_BODY_L
+    - EE_BODY_R
+    - link_left_arm_4
+    - link_left_arm_5
+    - link_left_arm_6
+    - link_right_arm_4
+    - link_right_arm_5
+    - link_right_arm_6
+    - wrist_left_cam
+    - wrist_right_cam
+    'hand: grip face <= 0.5, backs/sides <= 2':
+    - ee_finger_l1
+    - ee_finger_l2
+    - ee_finger_r1
+    - ee_finger_r2

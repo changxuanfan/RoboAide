@@ -2,7 +2,9 @@
 orientations, landing on a board, being pressed, being squeezed between two pads and lifted, being hit, and lying on a copy of
 itself. Each case runs with the room's own physics settings and step function, watched by the episode's monitor.
 
-    PYTHONPATH=. .venv/bin/python tests/stress/objects.py [-j N] [object ...]      ->  out/stress/objects.json, exit 1 on a severe finding
+    PYTHONPATH=. .venv/bin/python tests/stress/objects.py [-j N] [--room sNN|home] [object ...]
+                                                            ->  <temp>/roboaide-stress/objects.json (another room: <temp>/roboaide-stress/<room>/objects.json),
+                                                                exit 1 on a severe finding
 
 A finding is severe when an episode would be void or visibly wrong (the thresholds of docs/testing.md): a numerical failure or an
 engine warning, a speed above 30 m/s, more than 5 J gained from nothing in one step, a penetration deeper than 10 mm held for
@@ -16,6 +18,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 
@@ -23,16 +26,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 os.environ.setdefault("MUJOCO_GL", "egl")
 
-import mujoco                                                   # noqa: E402
-import numpy as np                                              # noqa: E402
-from scipy.spatial.transform import Rotation                    # noqa: E402
+import mujoco
+import numpy as np
+from scipy.spatial.transform import Rotation
 
-from roboaide import paths                                      # noqa: E402
-from roboaide.physics import model as world, step as stepper    # noqa: E402
-from roboaide.physics.asset import Asset                        # noqa: E402
-from roboaide.physics.monitor import Monitor                    # noqa: E402
+from roboaide import paths
+from roboaide.physics import model as world
+from roboaide.physics import step as stepper
+from roboaide.physics.asset import Asset
+from roboaide.physics.monitor import Monitor
 
-OUT = os.path.join(ROOT, "out", "stress")
+OUT = os.path.join(tempfile.gettempdir(), "roboaide-stress")
 BOARD_M = 0.012                    # the thinnest shelf of the room
 PAD = dict(size=(0.004, 0.012, 0.018), force=15.0, friction="1.0 0.005 0.0001")        # a fingertip pad: 24 x 36 mm, rubber
 GRASP_MASS, GRASP_WIDTH, DROP_MASS = 1.5, 0.11, 6.0
@@ -40,27 +44,54 @@ SEVERE = dict(energy_j=5.0, held_mm=10.0, rest_mm=5.0)
 NOTICE = dict(energy_j=1.0, held_mm=3.0, rest_mm=1.0)
 
 
-def movable_objects():
-    """{object: mass in the room} of every object the room holds as a free body (the full room, built once and remembered)."""
-    cache = os.path.join(OUT, "movable.json")
-    stamp = [os.path.getmtime(os.path.join(paths.ASSETS, "objects.json")), os.path.getmtime(os.path.join(ROOT, "benchmark", "s01", "room.py"))]
+def out_dir(room="s01"):
+    return OUT if room == "s01" else os.path.join(OUT, room)
+
+
+def movable_objects(room="s01", state=None):
+    """{object: mass in the room} of every object the room holds as a free body (the full room, built once and remembered).
+    S01: the full room in the lying opening (as always); another room: its default opening (tests/stress/common.py)."""
+    cache = os.path.join(out_dir(room), "movable.json")
+    if room == "s01":
+        stamp = [os.path.getmtime(os.path.join(paths.ASSETS, "objects_index.json")), os.path.getmtime(os.path.join(ROOT, "benchmark", "s01", "room.py"))]
+    else:
+        from tests.stress import common
+        stamp = common.stamp(room) + [state]
     if os.path.isfile(cache) and json.load(open(cache)).get("stamp") == stamp:
         return json.load(open(cache))["objects"]
-    from benchmark.s01 import adapter
-    m, d, _, scene = adapter.room_with_resident(state="lying", lite=False)
+    if room == "s01":
+        from benchmark.s01 import adapter
+        m, d, _, scene = adapter.room_with_resident(state="lying", lite=False)
+        used, name_of = scene["scene"].used, (lambda prefix, k: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{prefix}_{k}"))
+    else:
+        from tests.stress import common
+        B = common.build(room, state=state)
+        m, used, name_of = B.model, B.used, B.root_body
     out = {}
-    for prefix, a in scene["scene"].used.items():
+    for prefix, a in used.items():
         if isinstance(a, str) or "bodies" not in a.meta:
             continue
         roots = [k for k, b in a.meta["bodies"].items() if not b["parent"]]
-        ids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{prefix}_{k}") for k in a.meta["bodies"]]
-        root_ids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{prefix}_{k}") for k in roots]
+        ids = [name_of(prefix, k) for k in a.meta["bodies"]]
+        root_ids = [name_of(prefix, k) for k in roots]
         free = [i for i in root_ids if i >= 0 and m.body_jntnum[i] == 1 and m.jnt_type[m.body_jntadr[i]] == mujoco.mjtJoint.mjJNT_FREE]
         if free and a.name not in out:
             out[a.name] = round(float(sum(m.body_mass[i] for i in ids if i >= 0)), 4)
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(out_dir(room), exist_ok=True)
     json.dump(dict(stamp=stamp, objects=out), open(cache, "w"), indent=0)
     return out
+
+
+def hull_vertices(m, mid):
+    """The vertices of a mesh's collision hull (mesh_graph: numvert, numface, vert_edgeadr[numvert], vert_globalid[numvert], ...);
+    all vertices when the mesh has no hull."""
+    v = m.mesh_vert[m.mesh_vertadr[mid]:m.mesh_vertadr[mid] + m.mesh_vertnum[mid]]
+    adr = int(m.mesh_graphadr[mid])
+    if adr < 0:
+        return v
+    nv = int(m.mesh_graph[adr])
+    ids = m.mesh_graph[adr + 2 + nv:adr + 2 + 2 * nv]
+    return v[ids]
 
 
 class Case:
@@ -131,8 +162,7 @@ class Case:
         low = None
         for g in self.solid:
             if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
-                mid = m.geom_dataid[g]
-                v = m.mesh_vert[m.mesh_vertadr[mid]:m.mesh_vertadr[mid] + m.mesh_vertnum[mid]]
+                v = hull_vertices(m, m.geom_dataid[g])           # what collides: the mesh's convex hull (maxhullvert), not every vertex
                 z = float((v @ d.geom_xmat[g].reshape(3, 3)[2]).min() + d.geom_xpos[g][2])
             else:
                 up, size, kind = np.abs(d.geom_xmat[g].reshape(3, 3)[2]), m.geom_size[g], m.geom_type[g]
@@ -349,14 +379,15 @@ def examine(args):
 def main():
     argv = sys.argv[1:]
     jobs = int(argv[argv.index("-j") + 1]) if "-j" in argv else 22
-    names = [a for k, a in enumerate(argv) if not a.startswith("-") and (k == 0 or argv[k - 1] != "-j")]
-    objects = movable_objects()
+    room = argv[argv.index("--room") + 1] if "--room" in argv else "s01"
+    names = [a for k, a in enumerate(argv) if not a.startswith("-") and (k == 0 or argv[k - 1] not in ("-j", "--room"))]
+    objects = movable_objects(room)
     todo = [(n, objects[n]) for n in (names or sorted(objects))]
     t0 = time.time()
     with ProcessPoolExecutor(jobs) as pool:
         results = dict(pool.map(examine, todo, chunksize=2))
-    os.makedirs(OUT, exist_ok=True)
-    json.dump(results, open(os.path.join(OUT, "objects.json"), "w"), indent=0)
+    os.makedirs(out_dir(room), exist_ok=True)
+    json.dump(results, open(os.path.join(out_dir(room), "objects.json"), "w"), indent=0)
     severe = {n: r["findings"] for n, r in results.items() if any(f["severity"] == "severe" for f in r["findings"].values())}
     notice = {n: r["findings"] for n, r in results.items() if r["findings"] and n not in severe}
     cases = sum(len(r["cases"]) for r in results.values())

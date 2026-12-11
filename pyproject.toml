@@ -1,12 +1,13 @@
 [project]
 name = "roboaide"
-version = "0.1.0"
+version = "0.2.0"
 description = "A benchmark for language models that drive a robot to help a person who needs assistance"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
-authors = [{name = "Changxuan Fan"}, {name = "other authors"}]
-requires-python = ">=3.12"
+authors = [{name = "Changxuan Fan"}]
+keywords = ["benchmark", "robotics", "language models", "assistive robotics", "MuJoCo"]
+requires-python = "==3.13.*"          # Blender's module (bpy 5.3.1) is published for Python 3.13 only
 dependencies = [
     "mujoco==4.0.1",
     "numpy>=2.5,<3",
@@ -16,12 +17,18 @@ dependencies = [
     "trimesh>=5.2",
     "onnxruntime>=1.32",        # the G1 walking controller
     "anny==0.6.2",              # the resident's body model (needs torch)
+    "zstandard>=0.23",          # the asset pack's shards (python -m roboaide.harness fetch)
 ]
 
+[project.urls]
+Repository = "https://github.com/changxuanfan/RoboAide"
+Issues = "https://github.com/changxuanfan/RoboAide/issues"
+Changelog = "https://github.com/changxuanfan/RoboAide/blob/main/CHANGELOG.md"
+Assets = "https://huggingface.co/datasets/fanchangxuan/roboaide-assets"
+
 [project.optional-dependencies]
-# The image renderer. Blender's module is published for Python 3.13 only: on 3.13 install it here (pip install -e ".[render]");
-# on another Python version put it in a second environment at .venv-bpy (python3.13 -m venv .venv-bpy; pip install bpy==5.3.0 numpy).
-render = ["bpy==5.3.0"]
+render = ["bpy==5.3.1"]                                      # the camera images (Blender Cycles)
+dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff==0.17.7"]     # tests (pytest -n N) and the linter
 
 [build-system]
 requires = ["setuptools>=77"]
@@ -31,4 +38,35 @@ build-backend = "setuptools.build_meta"
 include = ["roboaide*", "benchmark*"]
 
 [tool.setuptools.package-data]
-"*" = ["*.yaml", "*.json", "*.md", "*.npz", "*.obj", "*.lock", "*.in"]
+"*" = ["*.yaml", "*.json", "*.md", "*.npz", "*.lock", "*.in", "data/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-m 'not render and not stress' --import-mode=importlib -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["third_party", "assets"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "PGH004", "RUF100"]
+ignore = [
+    "E402",    # scripts and the render process set up sys.path before importing
+    "E701",    # short compound statements in tables and tests
+    "E702",    # several short statements on one line in tables and tests
+    "E731",    # small named lambdas
+    "E741",    # l, I, O as short names in formulas
+    "B007",    # loop variables kept for readability
+    "B008",    # defaults built once on purpose
+    "B023",    # closures used inside the loop that defines them
+    "B905",    # zip() over sequences of equal length by construction
+    "UP031",   # printf-style formatting in generated XML
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["roboaide", "benchmark", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]    # package re-exports

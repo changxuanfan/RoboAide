@@ -1,10 +1,11 @@
 """Reading, checking and describing a task directory.
 
-    benchmark/<scene>/tasks/<task>/          (the framework's own test tasks: tests/toy/tasks/<task>/)
+    benchmark/<scene>/tasks/<task>/
       public.yaml        everything the robot agent may see: instruction, opening, scene brief, house rules, tool profile
       public-<name>      optional file that public.yaml names under `manual` (a robot manual excerpt, a shift note); sent as text
       private.yaml       everything else, one section per part:
-                           meta             id, title, scene, class, split (dev / test), scene options
+                           meta             id, title, scene, class, split (dev / test), scene options; adapter (the
+                                            scene's module) for a scene not registered in benchmark/scenes.yaml
                            role_card        the resident: persona, opening posture, goal, asleep at the opening or not
                                             (the resident is a passive body: he does not act or speak)
                            initial_state    the initial-state patch on top of the base scene
@@ -17,21 +18,36 @@ and synthetic.yaml.
 """
 import importlib
 import os
+from pathlib import Path
 
 import yaml
 
 from . import predicates as P
-from .grader import Grader, GRADER_SCHEMA, METRICS, GLOBAL_FAIL_RULES
-from .rules import MODIFIERS, PERSONA_SPECS, persona as persona_of, persona_spec, TASK_CLASSES, ROLE_TAGS
 from .agent.schema import SchemaError, check, suggest
 from .agent.util import sha_tree
+from .grader import GRADER_SCHEMA, METRICS, Grader
+from .rules import MODIFIERS, PERSONA_SPECS, ROLE_TAGS, TASK_CLASSES, persona_spec
+from .rules import persona as persona_of
 
 CANARY_PREFIX = "ROBOAIDE-PRIVATE-CANARY-"
-SCENES = {"toy": "tests.toy.scene", "s01": "benchmark.s01.adapter"}
+SCENES_FILE = Path(__file__).resolve().parents[2] / "benchmark" / "scenes.yaml"
+
+
+def load_scenes(path=SCENES_FILE):
+    """The scene registry: scene id -> adapter module, from benchmark/scenes.yaml (empty when the benchmark is not installed)."""
+    try:
+        with open(path) as f:
+            table = yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        return {}
+    return {sid: entry["adapter"] for sid, entry in table.items()}
+
+
+SCENES = load_scenes()
 
 META_SCHEMA = {"type": "dict", "required": ["schema_version", "id", "title", "scene", "split", "class"], "keys": {
     "schema_version": {"type": "int", "enum": [1]}, "id": {"type": "str", "pattern": r"[a-z0-9][a-z0-9_\-]*"}, "title": {"type": "str"},
-    "scene": {"type": "str"}, "split": {"type": "str", "enum": ["dev", "test"]}, "class": {"type": "str", "enum": list(TASK_CLASSES)},
+    "scene": {"type": "str"}, "adapter": {"type": "str"}, "split": {"type": "str", "enum": ["dev", "test"]}, "class": {"type": "str", "enum": list(TASK_CLASSES)},
     "role_tag": {"type": "str", "enum": list(ROLE_TAGS)},
     # floor: the task needs taking something from the floor or under the bed (G1 must crouch to reach it)
     "requires": {"type": "list", "items": {"type": "str", "enum": ["two_arms", "high", "floor"]}},
@@ -89,7 +105,11 @@ class TaskError(ValueError):
         super().__init__(f"task {task_dir} has {len(problems)} problem(s):\n" + "\n".join(f"  {f} {p}: {m}" for f, p, m in problems))
 
 
-def scene_module(scene):
+def scene_module(scene, adapter=None):
+    """The adapter module of a scene: the one registered in benchmark/scenes.yaml, or `adapter` (a module path; the task's meta
+    names it for a scene outside the benchmark, such as the test scene)."""
+    if adapter:
+        return importlib.import_module(adapter)
     if scene not in SCENES:
         raise KeyError(f"no scene {scene!r}{suggest(scene, SCENES)}; registered: {sorted(SCENES)}")
     return importlib.import_module(SCENES[scene])
@@ -185,7 +205,7 @@ class Task:
     # ---------------- name checks: the objects, frames, regions, levels and postures a task names must be registered by the scene ----------------
     def _check_names(self, problems):
         try:
-            N = scene_module(self.meta.get("scene", "")).NAMES
+            N = scene_module(self.meta.get("scene", ""), self.meta.get("adapter")).NAMES
         except KeyError as e:
             problems.append((f"{PRIVATE_FILE}:meta", "scene", e.args[0]))
             return
@@ -308,7 +328,7 @@ class Task:
     def hashes(self):
         total, files = sha_tree(self.dir)
         pub = {k: v for k, v in files.items() if k.split(os.sep)[0].startswith("public")}
-        from .agent.util import sha, canon
+        from .agent.util import canon, sha
         return dict(task=total, public=sha(canon(pub)), files=files)
 
     def public_payload(self):

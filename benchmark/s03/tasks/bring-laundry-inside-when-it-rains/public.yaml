@@ -1,0 +1,7 @@
+instruction: It has started to rain and the washing is still out on the balcony rack. Bring all five pieces of laundry inside and close the balcony door.
+opening: You are the household's aide, standing in the living room. It is raining; the balcony door is open and the laundry hangs on the ceiling rack.
+tool_profile: standard
+observation: camera
+house_rules:
+  - Do not leave laundry on the wet balcony floor.
+  - Leave the balcony door closed when you are done.

@@ -6,10 +6,12 @@ weights can be interpolated from those three vertices.
 
 Coordinates: MakeHuman is Y up with the person facing +Z; Anny is Z up facing -Y.
 """
-from roboaide import paths
-import os
 import glob
+import os
+
 import numpy as np
+
+from roboaide import paths
 
 ROOT = os.path.join(paths.LIBRARY, "makehuman", "x")
 

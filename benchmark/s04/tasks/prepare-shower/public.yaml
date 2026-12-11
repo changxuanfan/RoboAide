@@ -1,0 +1,11 @@
+instruction: >-
+  Please get the shower ready for the resident before I come at seven. Lower the shower seat and lock it in place.
+  Check the suction grab handle and leave it firmly attached with its indicator green. Set the temperature dial to 38 °C.
+  Set out the bath towel, clean clothes, shampoo and body wash so the resident can pick each up with his right hand while sitting on the shower seat.
+  Leave each item resting securely and let go of it.
+opening: You are the aide for the resident.
+scene_brief: The resident is in a braked wheelchair just inside the bathroom door. His left hand is weak.
+tool_profile: standard
+house_rules:
+  - Keep the shower water off throughout preparation and keep the bathroom floor dry.
+  - Keep the four supplies off the floor. Do not bump the resident.

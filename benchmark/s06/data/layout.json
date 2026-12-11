@@ -1,0 +1,8331 @@
+{
+ "about": "S06 nursery layout v2 (docs/home-layout.md). Written by the room's private layout generator; do not edit by hand.",
+ "frame": "local: origin at the interior SW floor corner of rooms.s06 in benchmark/home/data/home.json",
+ "rows": [
+  {
+   "step": "temp_enclosure",
+   "zone": "architecture"
+  },
+  {
+   "object": "window_slider_s06s",
+   "name": "win_s06_s",
+   "xy": [
+    2.165,
+    0.0
+   ],
+   "yaw": 0.0,
+   "z": 0.9,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "object": "window_casement_s06e",
+   "name": "win_s06_e",
+   "xy": [
+    4.32,
+    1.93
+   ],
+   "yaw": 90.0,
+   "z": 0.9,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "object": "door_interior_right",
+   "name": "door_s06",
+   "xy": [
+    0.7,
+    3.56
+   ],
+   "yaw": 180.0,
+   "z": 0.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "architecture"
+  },
+  {
+   "purpose": "review",
+   "camera": "r1_entrance",
+   "pos": [
+    0.7,
+    3.3,
+    1.45
+   ],
+   "target": [
+    2.6,
+    0.6,
+    1.45
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.15
+  },
+  {
+   "purpose": "review",
+   "camera": "r2_reverse",
+   "pos": [
+    2.4,
+    0.2,
+    1.45
+   ],
+   "target": [
+    0.8,
+    3.3,
+    1.45
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.15
+  },
+  {
+   "purpose": "review",
+   "camera": "r3_diag_ne",
+   "pos": [
+    3.25,
+    2.95,
+    1.45
+   ],
+   "target": [
+    0.6,
+    0.4,
+    1.45
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.15
+  },
+  {
+   "purpose": "review",
+   "camera": "r4_diag_sw",
+   "pos": [
+    0.2,
+    0.2,
+    1.45
+   ],
+   "target": [
+    3.4,
+    2.9,
+    1.45
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.15
+  },
+  {
+   "purpose": "review",
+   "camera": "r5_sleep",
+   "pos": [
+    2.1,
+    1.4,
+    1.3
+   ],
+   "target": [
+    0.42,
+    1.95,
+    1.3
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.2
+  },
+  {
+   "purpose": "review",
+   "camera": "r6_care",
+   "pos": [
+    2.2,
+    1.3,
+    1.35
+   ],
+   "target": [
+    2.2,
+    3.5,
+    1.35
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.15
+  },
+  {
+   "purpose": "review",
+   "camera": "r7_nursing_feeding",
+   "pos": [
+    2.0,
+    2.3,
+    1.3
+   ],
+   "target": [
+    4.0,
+    1.0,
+    1.3
+   ],
+   "fovy": 55,
+   "shift_x": 0.0,
+   "shift_y": -0.18
+  },
+  {
+   "purpose": "review",
+   "camera": "c1_ceiling_nw",
+   "pos": [
+    0.3,
+    3.3,
+    1.5
+   ],
+   "target": [
+    3.9,
+    0.35,
+    4.187
+   ],
+   "fovy": 70
+  },
+  {
+   "purpose": "review",
+   "camera": "c2_ceiling_se",
+   "pos": [
+    3.75,
+    0.35,
+    1.5
+   ],
+   "target": [
+    0.35,
+    3.25,
+    4.08
+   ],
+   "fovy": 70
+  },
+  {
+   "purpose": "top",
+   "camera": "top_ortho",
+   "pos": [
+    2.16,
+    1.815,
+    40.0
+   ],
+   "target": [
+    2.16,
+    1.83,
+    0.0
+   ],
+   "fovy": 5.9
+  },
+  {
+   "purpose": "robot_check",
+   "camera": "r8_robot_head",
+   "pos": [
+    0.7,
+    2.9,
+    1.25
+   ],
+   "target": [
+    1.2,
+    0.8,
+    0.55
+   ],
+   "fovy": 58
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_0",
+   "xy": [
+    0.72,
+    0.91
+   ],
+   "yaw": 0.0,
+   "z": 2.6,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "light": "downlight_0",
+   "kind": "spot",
+   "pos": [
+    0.72,
+    0.91,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "power_w": 0.659,
+   "kelvin": 4000,
+   "lumens": 450,
+   "spot_deg": 70.0,
+   "fixture": "downlight",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_1",
+   "xy": [
+    2.16,
+    0.91
+   ],
+   "yaw": 0.0,
+   "z": 2.6,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "light": "downlight_1",
+   "kind": "spot",
+   "pos": [
+    2.16,
+    0.91,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "power_w": 0.659,
+   "kelvin": 4000,
+   "lumens": 450,
+   "spot_deg": 70.0,
+   "fixture": "downlight",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_2",
+   "xy": [
+    3.6,
+    0.91
+   ],
+   "yaw": 0.0,
+   "z": 2.6,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "light": "downlight_2",
+   "kind": "spot",
+   "pos": [
+    3.6,
+    0.91,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "power_w": 0.659,
+   "kelvin": 4000,
+   "lumens": 450,
+   "spot_deg": 70.0,
+   "fixture": "downlight",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_3",
+   "xy": [
+    0.72,
+    2.72
+   ],
+   "yaw": 0.0,
+   "z": 2.6,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "light": "downlight_3",
+   "kind": "spot",
+   "pos": [
+    0.72,
+    2.72,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "power_w": 0.659,
+   "kelvin": 4000,
+   "lumens": 450,
+   "spot_deg": 70.0,
+   "fixture": "downlight",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_4",
+   "xy": [
+    2.16,
+    2.72
+   ],
+   "yaw": 0.0,
+   "z": 2.6,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "light": "downlight_4",
+   "kind": "spot",
+   "pos": [
+    2.16,
+    2.72,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "power_w": 0.659,
+   "kelvin": 4000,
+   "lumens": 450,
+   "spot_deg": 70.0,
+   "fixture": "downlight",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_5",
+   "xy": [
+    3.6,
+    2.72
+   ],
+   "yaw": 0.0,
+   "z": 2.6,
+   "fixed": true,
+   "zone": "architecture"
+  },
+  {
+   "light": "downlight_5",
+   "kind": "spot",
+   "pos": [
+    3.6,
+    2.72,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "power_w": 0.659,
+   "kelvin": 4000,
+   "lumens": 450,
+   "spot_deg": 70.0,
+   "fixture": "downlight",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "ceiling_lamp_flush",
+   "name": "ceiling_main",
+   "xy": [
+    2.16,
+    1.815
+   ],
+   "yaw": 0.0,
+   "z": 2.502,
+   "fixed": true,
+   "zone": "architecture",
+   "note": "z is the bottom of the object in S06 rows: 2.502 + the 0.098 m dome = flush at the 2.60 m ceiling"
+  },
+  {
+   "light": "ceiling_main",
+   "kind": "area",
+   "pos": [
+    2.16,
+    1.815,
+    2.495
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.3,
+    0.3
+   ],
+   "shape": "DISK",
+   "kelvin": 3000,
+   "lumens": 2000,
+   "fixture": "ceiling_lamp_flush",
+   "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)",
+   "presets": {
+    "day": false,
+    "evening": 0.7,
+    "night": false
+   }
+  },
+  {
+   "object": "lamp_wall",
+   "name": "changing_sconce",
+   "xy": [
+    1.62,
+    3.63
+   ],
+   "yaw": -90.0,
+   "z": 1.62,
+   "fixed": true,
+   "raw": true,
+   "zone": "care",
+   "bind": [
+    {
+     "name": "{n}_rocker",
+     "type": "BistableRocker",
+     "bind": {
+      "joint": "{n}_rocker0",
+      "spring": "{n}_rocker0",
+      "damping": "{n}_rocker0",
+      "frictionloss": "{n}_rocker0"
+     },
+     "params": {
+      "torque": 0.012,
+      "initial": {
+       "if_lit": "changing_sconce",
+       "then": "on",
+       "else": "off"
+      }
+     }
+    },
+    {
+     "name": "{n}_lamp",
+     "type": "Lamp",
+     "bind": {
+      "switch": [
+       "{n}_rocker.on"
+      ],
+      "light": "{n}_glow"
+     },
+     "params": {
+      "watts": 0.9,
+      "zones": {
+       "room": 2.1
+      },
+      "color": [
+       1.0,
+       0.82,
+       0.62
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "light": "changing_sconce",
+   "kind": "spot",
+   "pos": [
+    1.62,
+    3.3,
+    1.54
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.04,
+    0.04
+   ],
+   "power_w": 0.129,
+   "kelvin": 2700,
+   "lumens": 60,
+   "spot_deg": 70.0,
+   "fixture": "lamp_wall",
+   "switch": "changing_sconce_rocker0",
+   "presets": {
+    "day": false,
+    "evening": 1.0,
+    "night": false
+   }
+  },
+  {
+   "light": "floor_lamp",
+   "kind": "point",
+   "pos": [
+    4.1,
+    0.212,
+    1.385
+   ],
+   "size": [
+    0.06,
+    0.06
+   ],
+   "power_w": 0.236,
+   "kelvin": 2700,
+   "lumens": 110,
+   "fixture": "lamp_floor",
+   "switch": "floor_lamp_foot_button",
+   "presets": {
+    "day": false,
+    "evening": 1.0,
+    "night": 0.25
+   }
+  },
+  {
+   "light": "night_light",
+   "kind": "point",
+   "pos": [
+    0.036,
+    0.863,
+    0.3
+   ],
+   "size": [
+    0.03,
+    0.03
+   ],
+   "power_w": 0.015,
+   "kelvin": 2200,
+   "lumens": 6,
+   "fixture": "night_light_moon",
+   "switch": "night_light_button",
+   "presets": {
+    "day": false,
+    "evening": false,
+    "night": 1.0
+   }
+  },
+  {
+   "step": "device",
+   "kind": "crib",
+   "name": "crib",
+   "pos": [
+    0.4425,
+    1.88,
+    0.0
+   ],
+   "yaw": 90.0,
+   "state": {
+    "rail_up": true,
+    "base_idx": 2
+   },
+   "zone": "sleep",
+   "note": "asset crib"
+  },
+  {
+   "step": "device",
+   "kind": "dresser",
+   "name": "changing_dresser",
+   "pos": [
+    2.15,
+    3.355,
+    0.0
+   ],
+   "yaw": 0.0,
+   "zone": "care",
+   "note": "asset changing_dresser"
+  },
+  {
+   "step": "device",
+   "kind": "wipes_warmer",
+   "name": "wipes_warmer",
+   "pos": [
+    2.55,
+    3.4,
+    0.8605
+   ],
+   "yaw": 0.0,
+   "xml_opts": {
+    "stack": true
+   },
+   "state": {
+    "power_on": false
+   },
+   "bind_opts": {
+    "stacks": [
+     "wipes_warmer_stack"
+    ]
+   },
+   "zone": "care",
+   "note": "asset wipes_warmer"
+  },
+  {
+   "step": "device",
+   "kind": "diaper_pail",
+   "name": "diaper_pail",
+   "pos": [
+    1.4,
+    3.43,
+    0.0005
+   ],
+   "yaw": 0.0,
+   "zone": "care",
+   "note": "asset diaper_pail"
+  },
+  {
+   "object": "wardrobe_oak",
+   "name": "wardrobe",
+   "xy": [
+    3.8,
+    3.355
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": true,
+   "zone": "storage"
+  },
+  {
+   "object": "laundry_hamper",
+   "name": "laundry_hamper",
+   "xy": [
+    3.05,
+    3.39
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "care"
+  },
+  {
+   "object": "feeding_cabinet",
+   "name": "feeding_cabinet",
+   "xy": [
+    4.095,
+    1.64
+   ],
+   "yaw": -90.0,
+   "z": 0.0,
+   "fixed": true,
+   "zone": "feeding"
+  },
+  {
+   "step": "device",
+   "kind": "steriliser",
+   "name": "steriliser",
+   "pos": [
+    4.06,
+    1.275,
+    0.5605
+   ],
+   "yaw": 0.0,
+   "zone": "feeding",
+   "note": "asset steriliser"
+  },
+  {
+   "step": "device",
+   "kind": "warmer",
+   "name": "bottle_warmer",
+   "pos": [
+    4.06,
+    2.0,
+    0.5605
+   ],
+   "yaw": -90.0,
+   "zone": "feeding",
+   "note": "asset bottle_warmer"
+  },
+  {
+   "step": "device",
+   "kind": "glider",
+   "name": "glider",
+   "pos": [
+    3.4,
+    0.76,
+    0.0
+   ],
+   "yaw": -90.0,
+   "zone": "nursing",
+   "note": "asset nursing_glider"
+  },
+  {
+   "object": "glider_ottoman",
+   "name": "ottoman",
+   "xy": [
+    2.55,
+    0.76
+   ],
+   "yaw": -90.0,
+   "z": 0.0105,
+   "fixed": false,
+   "zone": "nursing"
+  },
+  {
+   "object": "curtains_blackout_1",
+   "name": "curtain_s",
+   "xy": [
+    2.2,
+    0.06
+   ],
+   "yaw": 180.0,
+   "z": 2.6,
+   "fixed": true,
+   "raw": true,
+   "zone": "window",
+   "q": {
+    "a_seg1_slide": {
+     "by_time": {
+      "day": 0.238125
+     },
+     "default": 0.238125
+    },
+    "a_seg2_slide": {
+     "by_time": {
+      "day": 0.47625
+     },
+     "default": 0.47625
+    },
+    "a_seg3_slide": {
+     "by_time": {
+      "day": 0.714375
+     },
+     "default": 0.714375
+    },
+    "a_seg4_slide": {
+     "by_time": {
+      "day": 0.9525
+     },
+     "default": 0.9525
+    },
+    "b_seg1_slide": {
+     "by_time": {
+      "day": 0.238125
+     },
+     "default": 0.238125
+    },
+    "b_seg2_slide": {
+     "by_time": {
+      "day": 0.47625
+     },
+     "default": 0.47625
+    },
+    "b_seg3_slide": {
+     "by_time": {
+      "day": 0.714375
+     },
+     "default": 0.714375
+    },
+    "b_seg4_slide": {
+     "by_time": {
+      "day": 0.9525
+     },
+     "default": 0.9525
+    }
+   },
+   "bind": [
+    {
+     "name": "{n}_curtain_a",
+     "type": "Curtain",
+     "bind": {
+      "joint": "{n}_a_seg4_slide"
+     },
+     "params": {
+      "closed": "lo",
+      "zones": {
+       "room": 0.0125
+      }
+     }
+    },
+    {
+     "name": "{n}_curtain_b",
+     "type": "Curtain",
+     "bind": {
+      "joint": "{n}_b_seg4_slide"
+     },
+     "params": {
+      "closed": "lo",
+      "zones": {
+       "room": 0.0125
+      }
+     }
+    }
+   ]
+  },
+  {
+   "object": "curtains_blackout_2",
+   "name": "curtain_e",
+   "xy": [
+    4.24,
+    1.74
+   ],
+   "yaw": -90.0,
+   "z": 2.6,
+   "fixed": true,
+   "raw": true,
+   "zone": "window",
+   "q": {
+    "a_seg1_slide": {
+     "by_time": {
+      "day": 0.21
+     },
+     "default": 0.21
+    },
+    "a_seg2_slide": {
+     "by_time": {
+      "day": 0.42
+     },
+     "default": 0.42
+    },
+    "a_seg3_slide": {
+     "by_time": {
+      "day": 0.63
+     },
+     "default": 0.63
+    },
+    "a_seg4_slide": {
+     "by_time": {
+      "day": 0.84
+     },
+     "default": 0.84
+    },
+    "b_seg1_slide": {
+     "by_time": {
+      "day": 0.21
+     },
+     "default": 0.21
+    },
+    "b_seg2_slide": {
+     "by_time": {
+      "day": 0.42
+     },
+     "default": 0.42
+    },
+    "b_seg3_slide": {
+     "by_time": {
+      "day": 0.63
+     },
+     "default": 0.63
+    },
+    "b_seg4_slide": {
+     "by_time": {
+      "day": 0.84
+     },
+     "default": 0.84
+    }
+   },
+   "bind": [
+    {
+     "name": "{n}_curtain_a",
+     "type": "Curtain",
+     "bind": {
+      "joint": "{n}_a_seg4_slide"
+     },
+     "params": {
+      "closed": "lo",
+      "zones": {
+       "room": 0.00625
+      }
+     }
+    },
+    {
+     "name": "{n}_curtain_b",
+     "type": "Curtain",
+     "bind": {
+      "joint": "{n}_b_seg4_slide"
+     },
+     "params": {
+      "closed": "lo",
+      "zones": {
+       "room": 0.00625
+      }
+     }
+    }
+   ]
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg1\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg2\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg3\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_seg4\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_a_pull\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg1\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg2\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg3\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_seg4\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_frame\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_sash0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_handle0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_restrictor0\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_sash1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_handle1\"/>",
+   "into": "contact"
+  },
+  {
+   "xml": "<exclude body1=\"curtain_e_b_pull\" body2=\"win_s06_e_restrictor1\"/>",
+   "into": "contact"
+  },
+  {
+   "object": "side_table",
+   "name": "dispenser_stand",
+   "xy": [
+    3.993,
+    2.4
+   ],
+   "yaw": 180.0,
+   "z": 0.0,
+   "fixed": true,
+   "zone": "feeding",
+   "raw": true
+  },
+  {
+   "object": "water_dispenser_tabletop",
+   "name": "dispenser",
+   "on": {
+    "host": "dispenser_stand",
+    "at": [
+     -0.05,
+     0.0
+    ],
+    "tier": 0.4508,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "raw": true,
+   "bind": [
+    {
+     "name": "dispenser_tank_seat",
+     "type": "SeatedLid",
+     "bind": {
+      "lid": "dispenser_tank_seat",
+      "seat": "dispenser_tank_dock"
+     },
+     "params": {
+      "tol": 0.008,
+      "tol_deg": 8.0,
+      "off": 0.02
+     }
+    },
+    {
+     "name": "dispenser_tank",
+     "type": "LiquidContainer",
+     "bind": {
+      "opening": "dispenser_tank_opening",
+      "lid": "dispenser_tank_lid"
+     },
+     "params": {
+      "capacity_l": 3.0,
+      "radius": 0.0891,
+      "height": 0.215,
+      "volume_l": 2.5,
+      "temp_c": 22.0,
+      "c_dry": 600.0,
+      "loss_w_per_k": 0.8,
+      "closed_loss_w_per_k": 0.6,
+      "q_max": 0.2
+     }
+    },
+    {
+     "name": "dispenser_tray",
+     "type": "LiquidContainer",
+     "bind": {
+      "opening": "dispenser_tray_opening"
+     },
+     "params": {
+      "capacity_l": 0.3,
+      "radius": 0.0637,
+      "height": 0.024,
+      "volume_l": 0.0,
+      "c_dry": 300.0,
+      "loss_w_per_k": 0.6,
+      "q_max": 0.15
+     }
+    },
+    {
+     "name": "dispenser_float",
+     "type": "FollowValue",
+     "bind": {
+      "value": "dispenser_tray.volume_l",
+      "joint": "dispenser_tray_float",
+      "spring": "dispenser_tray_float"
+     },
+     "params": {
+      "lo": 0.0,
+      "hi": 0.3,
+      "stiffness": 200.0
+     }
+    },
+    {
+     "name": "dispenser",
+     "type": "WaterDispenser",
+     "bind": {
+      "btn_hot": "dispenser_btn_hot",
+      "btn_warm": "dispenser_btn_warm",
+      "btn_room": "dispenser_btn_room",
+      "lock": "dispenser_lock",
+      "outlet": "dispenser_outlet",
+      "tank_ok": "dispenser_tank_seat.seated",
+      "float": "dispenser_tray_float",
+      "stream": "dispenser_stream",
+      "steam": "dispenser_steam",
+      "display": "dispenser_display",
+      "lock_led": "dispenser_lock_led"
+     },
+     "params": {
+      "tank": "dispenser_tank",
+      "tray": "dispenser_tray",
+      "tray_body": "dispenser_tray_tray"
+     }
+    }
+   ],
+   "xy": [
+    4.043,
+    2.4
+   ],
+   "z": 0.4508,
+   "yaw": 270.0
+  },
+  {
+   "object": "water_tank_dispenser",
+   "name": "dispenser_tank",
+   "on": {
+    "host": "dispenser_stand",
+    "at": [
+     -0.106,
+     0.0
+    ],
+    "tier": 0.6088,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "raw": true,
+   "xy": [
+    4.099,
+    2.4
+   ],
+   "z": 0.6088,
+   "yaw": 270.0
+  },
+  {
+   "object": "drip_tray_dispenser",
+   "name": "dispenser_tray",
+   "on": {
+    "host": "dispenser_stand",
+    "at": [
+     -0.05,
+     0.0
+    ],
+    "tier": 0.4508,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "raw": true,
+   "xy": [
+    4.043,
+    2.4
+   ],
+   "z": 0.4508,
+   "yaw": 270.0
+  },
+  {
+   "object": "forehead_thermometer_dock",
+   "name": "forehead_thermometer_dock",
+   "on": {
+    "host": "dispenser_stand",
+    "at": [
+     0.22,
+     -0.12
+    ],
+    "tier": 0.4514,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "raw": true,
+   "xy": [
+    3.773,
+    2.52
+   ],
+   "z": 0.4514,
+   "yaw": 180.0
+  },
+  {
+   "object": "forehead_thermometer",
+   "name": "forehead_thermometer",
+   "on": {
+    "host": "dispenser_stand",
+    "at": [
+     0.22,
+     -0.12
+    ],
+    "tier": 0.4509,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "raw": true,
+   "bind": [
+    {
+     "name": "thermo_mode",
+     "type": "BistableRocker",
+     "bind": {
+      "joint": "forehead_thermometer_mode",
+      "spring": "forehead_thermometer_mode",
+      "damping": "forehead_thermometer_mode"
+     },
+     "params": {
+      "torque": 1.2,
+      "on_side": "hi",
+      "snap_s": 0.04
+     }
+    },
+    {
+     "name": "thermo",
+     "type": "AimThermometer",
+     "bind": {
+      "trigger": "forehead_thermometer_trigger",
+      "probe": "forehead_thermometer_probe",
+      "targets": {},
+      "mode": "forehead_thermometer_mode",
+      "screen": "forehead_thermometer_screen_text",
+      "backlight": "forehead_thermometer_backlight",
+      "screen_image": "forehead_thermometer_screen",
+      "seat": "forehead_thermometer_seat",
+      "dock": "forehead_thermometer_dock_seat"
+     },
+     "params": {
+      "values": {},
+      "kinds": {}
+     }
+    }
+   ],
+   "xy": [
+    3.773,
+    2.52
+   ],
+   "z": 0.4509,
+   "yaw": 180.0
+  },
+  {
+   "object": "lamp_floor",
+   "name": "floor_lamp",
+   "xy": [
+    4.1,
+    0.212
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing",
+   "bind": [
+    {
+     "name": "{n}_foot_button",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_foot_button",
+      "spring": "{n}_foot_button"
+     },
+     "params": {
+      "force": 12.0
+     }
+    },
+    {
+     "name": "{n}_lamp",
+     "type": "Lamp",
+     "bind": {
+      "button": "{n}_foot_button.press_count",
+      "light": "{n}_glow"
+     },
+     "params": {
+      "watts": 1.29,
+      "zones": {
+       "room": 3.96
+      },
+      "color": [
+       1.0,
+       0.82,
+       0.62
+      ],
+      "initial_on": {
+       "if_lit": "floor_lamp",
+       "then": true,
+       "else": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "object": "peg_rail",
+   "name": "peg_rail",
+   "xy": [
+    3.05,
+    3.63
+   ],
+   "yaw": 0.0,
+   "z": 1.55,
+   "fixed": true,
+   "zone": "care"
+  },
+  {
+   "step": "device",
+   "kind": "mobile",
+   "name": "mobile",
+   "pos": [
+    0.07250000000000001,
+    2.33,
+    0.8705
+   ],
+   "yaw": 90.0,
+   "state": {
+    "running": false
+   },
+   "bind_opts": {
+    "seat_body": "crib_frame",
+    "seat_pos": [
+     0.45,
+     0.37,
+     0.8705
+    ]
+   },
+   "eq_opts": {
+    "seat_body": "crib_frame"
+   },
+   "zone": "sleep",
+   "note": "asset crib_mobile"
+  },
+  {
+   "object": "play_rug",
+   "name": "play_rug",
+   "xy": [
+    1.87,
+    1.14
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "play"
+  },
+  {
+   "step": "device",
+   "kind": "play_mat",
+   "name": "play_mat",
+   "pos": [
+    1.6,
+    1.04,
+    0.0105
+   ],
+   "yaw": 0.0,
+   "zone": "play",
+   "note": "asset play_mat"
+  },
+  {
+   "object": "play_gym",
+   "name": "play_gym",
+   "xy": [
+    1.6,
+    1.01
+   ],
+   "yaw": 0.0,
+   "z": 0.0315,
+   "fixed": false,
+   "zone": "play"
+  },
+  {
+   "object": "toy_shelf",
+   "name": "toy_shelf",
+   "xy": [
+    0.44,
+    0.16
+   ],
+   "yaw": 180.0,
+   "z": 0.0,
+   "fixed": true,
+   "zone": "play"
+  },
+  {
+   "step": "device",
+   "kind": "humidifier",
+   "name": "humidifier",
+   "pos": [
+    0.25,
+    0.19,
+    0.6205
+   ],
+   "yaw": 60.0,
+   "bind_opts": {
+    "target": [
+     0.4425,
+     1.88
+    ]
+   },
+   "zone": "sleep",
+   "note": "asset cool_mist_humidifier"
+  },
+  {
+   "object": "art_print_hare",
+   "name": "art_hare",
+   "xy": [
+    0.013,
+    1.5
+   ],
+   "yaw": 0.0,
+   "z": 1.4,
+   "fixed": false,
+   "zone": "sleep",
+   "hang": {
+    "break_force": 30.0
+   }
+  },
+  {
+   "object": "art_print_fox",
+   "name": "art_fox",
+   "xy": [
+    0.013,
+    1.88
+   ],
+   "yaw": 0.0,
+   "z": 1.4,
+   "fixed": false,
+   "zone": "sleep",
+   "hang": {
+    "break_force": 30.0
+   }
+  },
+  {
+   "object": "art_print_seeds",
+   "name": "art_seeds",
+   "xy": [
+    0.013,
+    2.26
+   ],
+   "yaw": 0.0,
+   "z": 1.4,
+   "fixed": false,
+   "zone": "sleep",
+   "hang": {
+    "break_force": 30.0
+   }
+  },
+  {
+   "object": "book_ledge",
+   "name": "book_ledge",
+   "xy": [
+    0.045,
+    0.78
+   ],
+   "yaw": 0.0,
+   "z": 0.72,
+   "fixed": true,
+   "zone": "sleep"
+  },
+  {
+   "object": "board_book_elephant",
+   "name": "book_elephant",
+   "on": {
+    "host": "book_ledge",
+    "at": [
+     -0.018,
+     -0.15
+    ],
+    "tier": 0.0195,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.027,
+    0.63
+   ],
+   "z": 0.7395,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_bear",
+   "name": "book_bear",
+   "on": {
+    "host": "book_ledge",
+    "at": [
+     -0.017,
+     0.155
+    ],
+    "tier": 0.0195,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.028,
+    0.935
+   ],
+   "z": 0.7395,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_dog",
+   "name": "book_dog",
+   "on": {
+    "host": "book_ledge",
+    "at": [
+     -0.017,
+     -0.31
+    ],
+    "tier": 0.0195,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.028,
+    0.47
+   ],
+   "z": 0.7395,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_sun",
+   "name": "book_sun",
+   "on": {
+    "host": "book_ledge",
+    "at": [
+     -0.019,
+     0.0025
+    ],
+    "tier": 0.0195,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.026,
+    0.7825
+   ],
+   "z": 0.7395,
+   "yaw": 90.0
+  },
+  {
+   "object": "thermo_hygrometer",
+   "name": "thermo_hygrometer",
+   "on": {
+    "host": "book_ledge",
+    "at": [
+     -0.005,
+     0.31
+    ],
+    "tier": 0.0195,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "bind": [
+    {
+     "name": "{n}",
+     "type": "Display",
+     "bind": {
+      "source": "humidifier.room_air",
+      "screen": "{n}_screen"
+     },
+     "params": {
+      "fmt": "{:.1f}°C\n{:.0f}%RH",
+      "period_s": 10.0
+     }
+    }
+   ],
+   "xy": [
+    0.04,
+    1.09
+   ],
+   "z": 0.7395,
+   "yaw": 90.0
+  },
+  {
+   "object": "night_light_moon",
+   "name": "night_light",
+   "xy": [
+    0.002,
+    0.863
+   ],
+   "yaw": 0.0,
+   "z": 0.3,
+   "fixed": false,
+   "raw": true,
+   "zone": "sleep",
+   "hang": {
+    "break_force": 30.0
+   },
+   "bind": [
+    {
+     "name": "{n}_button",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_button",
+      "spring": "{n}_button"
+     },
+     "params": {
+      "force": 2.0
+     }
+    },
+    {
+     "name": "{n}_lamp",
+     "type": "Lamp",
+     "bind": {
+      "button": "{n}_button.press_count",
+      "light": "{n}_glow"
+     },
+     "params": {
+      "watts": 0.5,
+      "levels": [
+       0.35,
+       1.0
+      ],
+      "zones": {
+       "room": 1.5
+      },
+      "color": [
+       1.0,
+       0.5,
+       0.12
+      ],
+      "initial_on": {
+       "by_time": {
+        "night": true
+       },
+       "default": false,
+       "all_on": true
+      }
+     }
+    }
+   ]
+  },
+  {
+   "object": "monitor_camera",
+   "name": "monitor_camera",
+   "xy": [
+    0.055,
+    1.225
+   ],
+   "yaw": 0.0,
+   "z": 1.66,
+   "fixed": false,
+   "zone": "sleep",
+   "q": {
+    "pan": 55.0,
+    "tilt": 38.0
+   },
+   "hang": {
+    "break_force": 40.0
+   }
+  },
+  {
+   "object": "plush_hippo",
+   "name": "plush_hippo",
+   "on": {
+    "host": "crib",
+    "at": [
+     -0.26,
+     -0.0775
+    ],
+    "tier": 0.432,
+    "yaw": -160.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.52,
+    1.62
+   ],
+   "z": 0.432,
+   "yaw": -70.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_a0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.095
+    ],
+    "tier": 0.6245,
+    "yaw": 1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.26
+   ],
+   "z": 0.6245,
+   "yaw": 1.5
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_a1",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.095
+    ],
+    "tier": 0.6535,
+    "yaw": -1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.26
+   ],
+   "z": 0.6535,
+   "yaw": -1.5
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_a2",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.095
+    ],
+    "tier": 0.6825,
+    "yaw": 1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.26
+   ],
+   "z": 0.6825,
+   "yaw": 1.5
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_a3",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.095
+    ],
+    "tier": 0.7115,
+    "yaw": -1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.26
+   ],
+   "z": 0.7115,
+   "yaw": -1.5
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_a4",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.095
+    ],
+    "tier": 0.7405,
+    "yaw": 1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.26
+   ],
+   "z": 0.7405,
+   "yaw": 1.5
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_a5",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.095
+    ],
+    "tier": 0.7695,
+    "yaw": -1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.26
+   ],
+   "z": 0.7695,
+   "yaw": -1.5
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_b0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     0.095
+    ],
+    "tier": 0.6245,
+    "yaw": 2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.45
+   ],
+   "z": 0.6245,
+   "yaw": 2.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_b1",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     0.095
+    ],
+    "tier": 0.6535,
+    "yaw": -2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.45
+   ],
+   "z": 0.6535,
+   "yaw": -2.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_b2",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     0.095
+    ],
+    "tier": 0.6825,
+    "yaw": 2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.45
+   ],
+   "z": 0.6825,
+   "yaw": 2.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "diaper_b3",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     0.095
+    ],
+    "tier": 0.7115,
+    "yaw": -2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.45
+   ],
+   "z": 0.7115,
+   "yaw": -2.0
+  },
+  {
+   "object": "barrier_cream",
+   "name": "barrier_cream",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.13,
+     -0.135
+    ],
+    "tier": 0.6245,
+    "yaw": 4.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.02,
+    3.22
+   ],
+   "z": 0.6245,
+   "yaw": 4.0
+  },
+  {
+   "object": "ear_thermometer",
+   "name": "ear_thermometer",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.11,
+     -0.135
+    ],
+    "tier": 0.6245,
+    "yaw": 20.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.26,
+    3.22
+   ],
+   "z": 0.6245,
+   "yaw": 20.0
+  },
+  {
+   "object": "nasal_aspirator",
+   "name": "nasal_aspirator",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.12,
+     0.065
+    ],
+    "tier": 0.6245,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.27,
+    3.42
+   ],
+   "z": 0.6245,
+   "yaw": 0.0
+  },
+  {
+   "object": "hairbrush_baby",
+   "name": "hairbrush_baby",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.35,
+     -0.115
+    ],
+    "tier": 0.6245,
+    "yaw": 85.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.5,
+    3.24
+   ],
+   "z": 0.6245,
+   "yaw": 85.0
+  },
+  {
+   "object": "teether_ring",
+   "name": "teether_spare",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.37,
+     0.095
+    ],
+    "tier": 0.6245,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.52,
+    3.45
+   ],
+   "z": 0.6245,
+   "yaw": 0.0
+  },
+  {
+   "object": "teether_wood",
+   "name": "teether_wood_spare",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.37,
+     0.095
+    ],
+    "tier": 0.647,
+    "yaw": 30.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.52,
+    3.45
+   ],
+   "z": 0.647,
+   "yaw": 30.0
+  },
+  {
+   "object": "onesie_folded",
+   "name": "onesie_0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.115
+    ],
+    "tier": 0.3495,
+    "yaw": 1.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.24
+   ],
+   "z": 0.3495,
+   "yaw": 1.0
+  },
+  {
+   "object": "leggings_folded",
+   "name": "drawer_leggings",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.115
+    ],
+    "tier": 0.368,
+    "yaw": -2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.24
+   ],
+   "z": 0.368,
+   "yaw": -2.0
+  },
+  {
+   "object": "bodysuit_longsleeve_folded",
+   "name": "drawer_bodysuit_ls",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.39,
+     -0.115
+    ],
+    "tier": 0.4045,
+    "yaw": 2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.76,
+    3.24
+   ],
+   "z": 0.4045,
+   "yaw": 2.0
+  },
+  {
+   "object": "sleepsuit_folded",
+   "name": "sleepsuit_0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.38,
+     0.095
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.77,
+    3.45
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "vest_knit_folded",
+   "name": "drawer_vest",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.38,
+     0.095
+    ],
+    "tier": 0.386,
+    "yaw": 3.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.77,
+    3.45
+   ],
+   "z": 0.386,
+   "yaw": 3.0
+  },
+  {
+   "object": "bib_sage",
+   "name": "bib_0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.12,
+     -0.115
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.03,
+    3.24
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "bib_sage",
+   "name": "bib_1",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.12,
+     -0.115
+    ],
+    "tier": 0.356,
+    "yaw": 3.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.03,
+    3.24
+   ],
+   "z": 0.356,
+   "yaw": 3.0
+  },
+  {
+   "object": "bandana_bib",
+   "name": "drawer_bandana_bib",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.12,
+     -0.115
+    ],
+    "tier": 0.363,
+    "yaw": 12.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.03,
+    3.24
+   ],
+   "z": 0.363,
+   "yaw": 12.0
+  },
+  {
+   "object": "silicone_bib",
+   "name": "drawer_silicone_bib",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.12,
+     -0.115
+    ],
+    "tier": 0.373,
+    "yaw": -4.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.03,
+    3.24
+   ],
+   "z": 0.373,
+   "yaw": -4.0
+  },
+  {
+   "object": "socks_rolled",
+   "name": "socks_a",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.15,
+     0.105
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.0,
+    3.46
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "socks_rolled",
+   "name": "socks_b",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.05,
+     0.105
+    ],
+    "tier": 0.3495,
+    "yaw": 15.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.1,
+    3.46
+   ],
+   "z": 0.3495,
+   "yaw": 15.0
+  },
+  {
+   "object": "cardigan_folded",
+   "name": "cardigan",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.27,
+     -0.035
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.42,
+    3.32
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "swaddle_folded",
+   "name": "swaddle_0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.35,
+     -0.035
+    ],
+    "tier": 0.0895,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.8,
+    3.32
+   ],
+   "z": 0.0895,
+   "yaw": 0.0
+  },
+  {
+   "object": "changing_liners_stack",
+   "name": "drawer_liners",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.35,
+     -0.035
+    ],
+    "tier": 0.11,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.8,
+    3.32
+   ],
+   "z": 0.11,
+   "yaw": 0.0
+  },
+  {
+   "object": "hooded_towel_folded",
+   "name": "hooded_towel_0",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.07,
+     -0.035
+    ],
+    "tier": 0.0895,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.22,
+    3.32
+   ],
+   "z": 0.0895,
+   "yaw": 0.0
+  },
+  {
+   "object": "hooded_towel_folded",
+   "name": "hooded_towel_1",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.07,
+     -0.035
+    ],
+    "tier": 0.137,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.22,
+    3.32
+   ],
+   "z": 0.137,
+   "yaw": 0.0
+  },
+  {
+   "object": "muslin_patch",
+   "name": "muslin_drawer",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.37,
+     -0.035
+    ],
+    "tier": 0.0895,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.52,
+    3.32
+   ],
+   "z": 0.0895,
+   "yaw": 90.0
+  },
+  {
+   "object": "muslin_patch",
+   "name": "muslin_drawer_b",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.37,
+     -0.035
+    ],
+    "tier": 0.118,
+    "yaw": 92.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.52,
+    3.32
+   ],
+   "z": 0.118,
+   "yaw": 92.0
+  },
+  {
+   "object": "pack_wipes_2",
+   "name": "wipes_spare_a",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.12,
+     0.1
+    ],
+    "tier": 0.0895,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.03,
+    3.455
+   ],
+   "z": 0.0895,
+   "yaw": 90.0
+  },
+  {
+   "object": "wet_wipes_2",
+   "name": "wipes_spare_b",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     -0.12,
+     -0.13
+    ],
+    "tier": 0.0895,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.03,
+    3.225
+   ],
+   "z": 0.0895,
+   "yaw": 90.0
+  },
+  {
+   "object": "dresser_caddy",
+   "name": "dresser_caddy",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.37,
+     -0.15
+    ],
+    "tier": 0.8605,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.52,
+    3.205
+   ],
+   "z": 0.8605,
+   "yaw": 0.0
+  },
+  {
+   "object": "pump_bottle_counter",
+   "name": "lotion_pump",
+   "on": {
+    "host": "dresser_caddy",
+    "at": [
+     -0.1,
+     0.0
+    ],
+    "tier": 0.01,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "bind": [
+    {
+     "name": "lotion_pump_lock",
+     "type": "BistableRocker",
+     "bind": {
+      "joint": "lotion_pump_twist",
+      "spring": "lotion_pump_twist",
+      "damping": "lotion_pump_twist"
+     },
+     "params": {
+      "torque": 0.035,
+      "over": 0.3,
+      "on_side": "hi",
+      "initial": "auto",
+      "snap_s": 0.06
+     }
+    },
+    {
+     "name": "lotion_pump",
+     "type": "DosePump",
+     "bind": {
+      "pump": "lotion_pump_pump",
+      "outlet": "lotion_pump_outlet",
+      "twist": "lotion_pump_twist",
+      "wheel": "lotion_pump_counter",
+      "wheel_spring": "lotion_pump_counter",
+      "stream": "lotion_pump_stream"
+     },
+     "params": {
+      "dose_l": 0.005,
+      "volume_l": 0.25
+     }
+    }
+   ],
+   "xy": [
+    2.42,
+    3.205
+   ],
+   "z": 0.8705,
+   "yaw": 0.0
+  },
+  {
+   "object": "baby_oil_bottle",
+   "name": "caddy_baby_oil",
+   "on": {
+    "host": "dresser_caddy",
+    "at": [
+     -0.045,
+     0.02
+    ],
+    "tier": 0.01,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.475,
+    3.225
+   ],
+   "z": 0.8705,
+   "yaw": 90.0
+  },
+  {
+   "object": "cotton_buds_jar",
+   "name": "caddy_cotton_buds",
+   "on": {
+    "host": "dresser_caddy",
+    "at": [
+     0.07,
+     0.03
+    ],
+    "tier": 0.01,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.59,
+    3.235
+   ],
+   "z": 0.8705,
+   "yaw": 0.0
+  },
+  {
+   "object": "nail_scissors",
+   "name": "caddy_nail_scissors",
+   "on": {
+    "host": "dresser_caddy",
+    "at": [
+     0.11,
+     -0.04
+    ],
+    "tier": 0.014,
+    "yaw": 80.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.63,
+    3.165
+   ],
+   "z": 0.8745,
+   "yaw": 80.0
+  },
+  {
+   "object": "baby_wash",
+   "name": "baby_wash",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.2,
+     0.1
+    ],
+    "tier": 0.0895,
+    "yaw": -10.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.35,
+    3.455
+   ],
+   "z": 0.0895,
+   "yaw": -10.0
+  },
+  {
+   "object": "bath_sponge",
+   "name": "drawer_bath_sponge",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.28,
+     0.1
+    ],
+    "tier": 0.0895,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.43,
+    3.455
+   ],
+   "z": 0.0895,
+   "yaw": 0.0
+  },
+  {
+   "object": "bath_rinse_cup",
+   "name": "drawer_rinse_cup",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.45,
+     0.1
+    ],
+    "tier": 0.0895,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.6,
+    3.455
+   ],
+   "z": 0.0895,
+   "yaw": 0.0
+  },
+  {
+   "object": "storage_bin_grey",
+   "name": "bin_blocks",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     0.21,
+     -0.01
+    ],
+    "tier": 0.0585,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.23,
+    0.17
+   ],
+   "z": 0.0585,
+   "yaw": 180.0
+  },
+  {
+   "object": "toy_car_baby",
+   "name": "bin_toy_car",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     0.21,
+     -0.01
+    ],
+    "tier": 0.0715,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.23,
+    0.17
+   ],
+   "z": 0.0715,
+   "yaw": 270.0
+  },
+  {
+   "object": "blocks_set",
+   "name": "blocks_set",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     -0.21,
+     0.01
+    ],
+    "tier": 0.0585,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.65,
+    0.15
+   ],
+   "z": 0.0585,
+   "yaw": 180.0
+  },
+  {
+   "object": "stacking_ring",
+   "name": "stacking_ring",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     0.28,
+     0.01
+    ],
+    "tier": 0.3395,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.16,
+    0.15
+   ],
+   "z": 0.3395,
+   "yaw": 0.0
+  },
+  {
+   "object": "nesting_chicken",
+   "name": "nesting_chicken",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     0.14,
+     0.01
+    ],
+    "tier": 0.3395,
+    "yaw": -20.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.3,
+    0.15
+   ],
+   "z": 0.3395,
+   "yaw": 160.0
+  },
+  {
+   "object": "succulent_pot",
+   "name": "succulent_shelf",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     -0.19,
+     -0.07
+    ],
+    "tier": 0.6205,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.63,
+    0.23
+   ],
+   "z": 0.6205,
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_chest_oak",
+   "name": "toy_chest",
+   "xy": [
+    1.32,
+    0.232
+   ],
+   "yaw": 180.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "play"
+  },
+  {
+   "object": "cubby_bench",
+   "name": "cubby_bench",
+   "xy": [
+    2.225,
+    0.195
+   ],
+   "yaw": 180.0,
+   "z": 0.0,
+   "fixed": true,
+   "zone": "play"
+  },
+  {
+   "object": "nursing_pillow_u",
+   "name": "u_pillow",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.0205,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "when": {
+    "baby": [
+     "mat_sitting"
+    ]
+   },
+   "xy": [
+    1.6,
+    1.04
+   ],
+   "z": 0.031,
+   "yaw": 180.0
+  },
+  {
+   "object": "plush_bear_cuddly",
+   "name": "teddy_on_chest",
+   "on": {
+    "host": "pouf",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.421,
+    "yaw": -10.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.6,
+    1.48
+   ],
+   "z": 0.4316,
+   "yaw": -10.0
+  },
+  {
+   "object": "plush_dog",
+   "name": "plush_dog",
+   "xy": [
+    0.55,
+    0.8
+   ],
+   "yaw": -30.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "play"
+  },
+  {
+   "object": "rattle_bird",
+   "name": "rattle_bird",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     -0.18,
+     0.12
+    ],
+    "tier": 0.0215,
+    "yaw": 30.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "when": {
+    "baby": [
+     "crib",
+     "play_mat",
+     "changing",
+     "arms",
+     "lap",
+     "stroller",
+     "bath"
+    ]
+   },
+   "xy": [
+    1.42,
+    1.16
+   ],
+   "z": 0.032,
+   "yaw": 30.0
+  },
+  {
+   "object": "rattle_bunny",
+   "name": "rattle_bunny",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     0.18,
+     -0.18
+    ],
+    "tier": 0.0215,
+    "yaw": -50.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "when": {
+    "baby": [
+     "crib",
+     "play_mat",
+     "changing",
+     "arms",
+     "lap",
+     "stroller",
+     "bath"
+    ]
+   },
+   "xy": [
+    1.78,
+    0.86
+   ],
+   "z": 0.032,
+   "yaw": -50.0
+  },
+  {
+   "object": "maraca_pineapple",
+   "name": "maraca",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     0.23,
+     0.26
+    ],
+    "tier": 0.0215,
+    "yaw": 75.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.83,
+    1.3
+   ],
+   "z": 0.032,
+   "yaw": 75.0
+  },
+  {
+   "object": "xylophone",
+   "name": "xylophone",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     0.38,
+     -0.4
+    ],
+    "tier": 0.0215,
+    "yaw": -20.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.98,
+    0.64
+   ],
+   "z": 0.032,
+   "yaw": -20.0
+  },
+  {
+   "object": "sorting_bus",
+   "name": "sorting_bus",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     0.4,
+     0.33
+    ],
+    "tier": 0.0215,
+    "yaw": -35.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.0,
+    1.37
+   ],
+   "z": 0.032,
+   "yaw": -35.0
+  },
+  {
+   "object": "lidded_basket",
+   "name": "toy_basket",
+   "xy": [
+    0.19,
+    0.78
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "play"
+  },
+  {
+   "object": "stacking_bear",
+   "name": "rug_stacking_bear",
+   "on": {
+    "host": "play_rug",
+    "at": [
+     0.36,
+     0.05
+    ],
+    "tier": 0.0105,
+    "yaw": 20.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.23,
+    1.19
+   ],
+   "z": 0.0105,
+   "yaw": 20.0
+  },
+  {
+   "object": "drying_rack",
+   "name": "drying_rack",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.0,
+     -0.015
+    ],
+    "tier": 0.5605,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.08,
+    1.64
+   ],
+   "z": 0.5605,
+   "yaw": 90.0
+  },
+  {
+   "object": "bottle_spare",
+   "name": "bottle_spare_a",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.18,
+     -0.095
+    ],
+    "tier": 0.5605,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.0,
+    1.82
+   ],
+   "z": 0.5605,
+   "yaw": 0.0
+  },
+  {
+   "object": "bottle_spare",
+   "name": "bottle_spare_b",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.17,
+     -0.095
+    ],
+    "tier": 0.5605,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.0,
+    1.47
+   ],
+   "z": 0.5605,
+   "yaw": 0.0
+  },
+  {
+   "object": "mug_cat",
+   "name": "mother_mug",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.08,
+     0.09
+    ],
+    "tier": 0.3185,
+    "yaw": 290.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.185,
+    1.56
+   ],
+   "z": 0.3185,
+   "yaw": 200.0
+  },
+  {
+   "object": "bowl_turquoise",
+   "name": "bowl_turquoise",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.34,
+     -0.055
+    ],
+    "tier": 0.0785,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.04,
+    1.3
+   ],
+   "z": 0.0785,
+   "yaw": 0.0
+  },
+  {
+   "object": "bowl_yellow",
+   "name": "bowl_yellow",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.34,
+     -0.055
+    ],
+    "tier": 0.1005,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.04,
+    1.3
+   ],
+   "z": 0.1005,
+   "yaw": 0.0
+  },
+  {
+   "object": "formula_tin",
+   "name": "formula_tin",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.34,
+     0.105
+    ],
+    "tier": 0.0785,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.2,
+    1.3
+   ],
+   "z": 0.0785,
+   "yaw": 0.0
+  },
+  {
+   "object": "saucer_pink",
+   "name": "saucer_pink",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.12,
+     0.095
+    ],
+    "tier": 0.0785,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.19,
+    1.52
+   ],
+   "z": 0.0785,
+   "yaw": 0.0
+  },
+  {
+   "object": "sippy_cup",
+   "name": "sippy_cup",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.38,
+     -0.09
+    ],
+    "tier": 0.3185,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.005,
+    1.26
+   ],
+   "z": 0.3185,
+   "yaw": 0.0
+  },
+  {
+   "object": "cup_bamboo",
+   "name": "cup_bamboo",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.38,
+     0.09
+    ],
+    "tier": 0.3185,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.185,
+    1.26
+   ],
+   "z": 0.3185,
+   "yaw": 0.0
+  },
+  {
+   "object": "mug_pale_blue",
+   "name": "cup_pale_blue",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.225,
+     -0.09
+    ],
+    "tier": 0.3185,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.005,
+    1.415
+   ],
+   "z": 0.3185,
+   "yaw": 0.0
+  },
+  {
+   "object": "mug_two_tone",
+   "name": "mug_two_tone",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.225,
+     0.09
+    ],
+    "tier": 0.3185,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.185,
+    1.415
+   ],
+   "z": 0.3185,
+   "yaw": 0.0
+  },
+  {
+   "object": "kids_flask",
+   "name": "kids_flask",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     0.08,
+     -0.09
+    ],
+    "tier": 0.3185,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.005,
+    1.56
+   ],
+   "z": 0.3185,
+   "yaw": 90.0
+  },
+  {
+   "object": "burp_cloths_check",
+   "name": "burp_cloths",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.33,
+     -0.12
+    ],
+    "tier": 0.1075,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    3.975,
+    1.97
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "washcloth_linen",
+   "name": "washcloth_linen",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.14,
+     -0.135
+    ],
+    "tier": 0.1075,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    3.96,
+    1.78
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "pacifier",
+   "name": "pacifier",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.1,
+     -0.16
+    ],
+    "tier": 0.3575,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    3.935,
+    1.74
+   ],
+   "z": 0.3575,
+   "yaw": 0.0
+  },
+  {
+   "object": "teether_ring",
+   "name": "teether_ring",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.09,
+     -0.06
+    ],
+    "tier": 0.3575,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.035,
+    1.73
+   ],
+   "z": 0.3575,
+   "yaw": 0.0
+  },
+  {
+   "object": "bib_sage",
+   "name": "bib_feeding",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.32,
+     -0.11
+    ],
+    "tier": 0.3575,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    3.985,
+    1.96
+   ],
+   "z": 0.3575,
+   "yaw": 0.0
+  },
+  {
+   "object": "washcloth_olive",
+   "name": "washcloth_olive",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.33,
+     0.085
+    ],
+    "tier": 0.1075,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.18,
+    1.97
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "nursing_pillow",
+   "name": "nursing_pillow",
+   "on": {
+    "host": "glider",
+    "at": [
+     0.0,
+     0.06
+    ],
+    "tier": 0.5,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "when": {
+    "mother": [
+     "standing",
+     "kneeling_crib",
+     "changing",
+     "walking",
+     "door",
+     "stand_rx",
+     "changing_rx",
+     "kneel_mat",
+     "stand_basket"
+    ]
+   },
+   "xy": [
+    3.46,
+    0.76
+   ],
+   "z": 0.5,
+   "yaw": 90.0
+  },
+  {
+   "object": "burp_cloths_check",
+   "name": "burp_cloth_arm",
+   "on": {
+    "host": "glider",
+    "at": [
+     -0.27,
+     0.0
+    ],
+    "tier": 0.67,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "when": {
+    "mother": [
+     "standing",
+     "kneeling_crib",
+     "changing",
+     "walking",
+     "door",
+     "stand_rx",
+     "changing_rx",
+     "kneel_mat",
+     "stand_basket"
+    ]
+   },
+   "xy": [
+    3.4,
+    1.03
+   ],
+   "z": 0.67,
+   "yaw": 0.0
+  },
+  {
+   "object": "notebook_grey",
+   "name": "feeding_log",
+   "on": {
+    "host": "ottoman",
+    "at": [
+     -0.06,
+     0.0
+    ],
+    "tier": 0.4195,
+    "yaw": 100.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "when": {
+    "mother": [
+     "standing",
+     "kneeling_crib",
+     "changing",
+     "walking",
+     "door",
+     "stand_rx",
+     "changing_rx",
+     "kneel_mat",
+     "stand_basket"
+    ]
+   },
+   "xy": [
+    2.55,
+    0.82
+   ],
+   "z": 0.43,
+   "yaw": 10.0
+  },
+  {
+   "object": "pouf_round",
+   "name": "pouf",
+   "xy": [
+    2.6,
+    1.48
+   ],
+   "yaw": 0.0,
+   "z": 0.0106,
+   "fixed": false,
+   "zone": "nursing"
+  },
+  {
+   "object": "baby_bouncer",
+   "name": "baby_bouncer",
+   "xy": [
+    2.85,
+    2.11
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing"
+  },
+  {
+   "object": "planter_legs_white",
+   "name": "planter_window",
+   "xy": [
+    2.86,
+    0.22
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing"
+  },
+  {
+   "object": "basket_chest",
+   "name": "wardrobe_top_chest",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.18,
+     0.045
+    ],
+    "tier": 1.901,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.62,
+    3.4
+   ],
+   "z": 1.901,
+   "yaw": 0.0
+  },
+  {
+   "object": "box_handles_lilac",
+   "name": "wardrobe_top_box",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     0.045
+    ],
+    "tier": 1.901,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.4
+   ],
+   "z": 1.901,
+   "yaw": 90.0
+  },
+  {
+   "object": "fabric_box_lid",
+   "name": "shelf_box_low",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 0.499,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 0.499,
+   "yaw": 0.0
+  },
+  {
+   "object": "swaddle_folded",
+   "name": "shelf_swaddle",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 0.899,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 0.899,
+   "yaw": 0.0
+  },
+  {
+   "object": "swaddle_folded",
+   "name": "shelf_swaddle_b",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 0.93,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 0.93,
+   "yaw": 0.0
+  },
+  {
+   "object": "towel_damask",
+   "name": "shelf_towel_b",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 1.348,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 1.348,
+   "yaw": 90.0
+  },
+  {
+   "object": "diaper_caddy",
+   "name": "shelf_caddy",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 1.599,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 1.599,
+   "yaw": 90.0
+  },
+  {
+   "object": "first_aid_box",
+   "name": "first_aid_box",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.2,
+     0.005
+    ],
+    "tier": 0.499,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.6,
+    3.36
+   ],
+   "z": 0.499,
+   "yaw": 0.0
+  },
+  {
+   "object": "kids_backpack",
+   "name": "kids_backpack",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.32,
+     0.045
+    ],
+    "tier": 0.499,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.48,
+    3.4
+   ],
+   "z": 0.499,
+   "yaw": 0.0
+  },
+  {
+   "object": "fabric_cube_pink",
+   "name": "drawer_cube_l",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.22,
+     -0.025
+    ],
+    "tier": 0.1075,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.58,
+    3.33
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "sleepsuit_folded",
+   "name": "drawer_sleepsuit_r",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     -0.095
+    ],
+    "tier": 0.1075,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.26
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "cardigan_folded",
+   "name": "drawer_cardigan_r",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     0.097
+    ],
+    "tier": 0.1075,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.452
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "floating_shelf_brass",
+   "name": "wall_shelf",
+   "xy": [
+    2.25,
+    3.545
+   ],
+   "yaw": 180.0,
+   "z": 1.4,
+   "fixed": true,
+   "zone": "walls"
+  },
+  {
+   "object": "print_botanical",
+   "name": "print_botanical",
+   "xy": [
+    4.12,
+    0.012
+   ],
+   "yaw": 0.0,
+   "z": 1.55,
+   "fixed": false,
+   "zone": "walls",
+   "hang": {
+    "break_force": 30.0
+   }
+  },
+  {
+   "object": "cubby_grid_oak",
+   "name": "wall_cubbies",
+   "xy": [
+    0.0,
+    0.75
+   ],
+   "yaw": 90.0,
+   "z": 1.05,
+   "fixed": true,
+   "zone": "walls",
+   "raw": true
+  },
+  {
+   "object": "print_house_red",
+   "name": "print_house",
+   "xy": [
+    0.013,
+    0.75
+   ],
+   "yaw": 90.0,
+   "z": 1.97,
+   "fixed": false,
+   "zone": "walls",
+   "hang": {
+    "break_force": 30.0
+   }
+  },
+  {
+   "object": "floating_shelf_brass",
+   "name": "wall_shelf_b",
+   "xy": [
+    3.03,
+    3.545
+   ],
+   "yaw": 180.0,
+   "z": 1.85,
+   "fixed": true,
+   "zone": "walls"
+  },
+  {
+   "object": "canister_embossed",
+   "name": "shelf_canister",
+   "on": {
+    "host": "wall_shelf",
+    "at": [
+     0.23,
+     0.005
+    ],
+    "tier": 0.192,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.02,
+    3.54
+   ],
+   "z": 1.592,
+   "yaw": 0.0
+  },
+  {
+   "object": "wooden_bowl_02",
+   "name": "shelf_bowl",
+   "on": {
+    "host": "wall_shelf",
+    "at": [
+     0.05,
+     0.005
+    ],
+    "tier": 0.192,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.2,
+    3.54
+   ],
+   "z": 1.592,
+   "yaw": 0.0
+  },
+  {
+   "object": "vase_white_ribbed",
+   "name": "shelf_vase",
+   "on": {
+    "host": "wall_shelf",
+    "at": [
+     -0.13,
+     0.005
+    ],
+    "tier": 0.192,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.38,
+    3.54
+   ],
+   "z": 1.592,
+   "yaw": 0.0
+  },
+  {
+   "object": "plush_squirrel",
+   "name": "shelf_squirrel",
+   "on": {
+    "host": "wall_shelf",
+    "at": [
+     -0.27,
+     0.005
+    ],
+    "tier": 0.192,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.52,
+    3.54
+   ],
+   "z": 1.592,
+   "yaw": 180.0
+  },
+  {
+   "object": "sun_hat_infant",
+   "name": "peg_sun_hat",
+   "on": {
+    "host": "peg_rail",
+    "at": [
+     -0.18,
+     -0.203
+    ],
+    "tier": -0.17,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "hang": {
+    "on": "peg_rail_rail",
+    "break_force": 20.0
+   },
+   "xy": [
+    2.87,
+    3.427
+   ],
+   "z": 1.38,
+   "yaw": 180.0
+  },
+  {
+   "object": "bag_floral",
+   "name": "peg_bag",
+   "on": {
+    "host": "peg_rail",
+    "at": [
+     0.18,
+     -0.17
+    ],
+    "tier": -0.25,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "hang": {
+    "on": "peg_rail_rail",
+    "break_force": 20.0
+   },
+   "xy": [
+    3.23,
+    3.46
+   ],
+   "z": 1.3,
+   "yaw": 180.0
+  },
+  {
+   "object": "plush_giraffe",
+   "name": "cubby_giraffe",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     -0.288,
+     -0.11
+    ],
+    "tier": 0.613,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.11,
+    0.462
+   ],
+   "z": 1.663,
+   "yaw": 180.0
+  },
+  {
+   "object": "hung_sleepsuit",
+   "name": "rail_sleepsuit",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.38,
+     0.005
+    ],
+    "tier": 1.648,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "raw": true,
+   "hang": {
+    "break_force": 15.0
+   },
+   "xy": [
+    3.42,
+    3.36
+   ],
+   "z": 1.648,
+   "yaw": 90.0
+  },
+  {
+   "object": "hung_dress",
+   "name": "rail_dress",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.3,
+     0.005
+    ],
+    "tier": 1.648,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "raw": true,
+   "hang": {
+    "break_force": 15.0
+   },
+   "xy": [
+    3.5,
+    3.36
+   ],
+   "z": 1.648,
+   "yaw": 90.0
+  },
+  {
+   "object": "hung_jacket",
+   "name": "rail_jacket",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.22,
+     0.005
+    ],
+    "tier": 1.648,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "raw": true,
+   "hang": {
+    "break_force": 15.0
+   },
+   "xy": [
+    3.58,
+    3.36
+   ],
+   "z": 1.648,
+   "yaw": 90.0
+  },
+  {
+   "object": "hung_dungarees",
+   "name": "rail_dungarees",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.14,
+     0.005
+    ],
+    "tier": 1.648,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "raw": true,
+   "hang": {
+    "break_force": 15.0
+   },
+   "xy": [
+    3.66,
+    3.36
+   ],
+   "z": 1.648,
+   "yaw": 90.0
+  },
+  {
+   "object": "hung_romper",
+   "name": "rail_romper",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.06,
+     0.005
+    ],
+    "tier": 1.648,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "raw": true,
+   "hang": {
+    "break_force": 15.0
+   },
+   "xy": [
+    3.74,
+    3.36
+   ],
+   "z": 1.648,
+   "yaw": 90.0
+  },
+  {
+   "object": "tote_bag_2",
+   "name": "peg_tote",
+   "on": {
+    "host": "peg_rail",
+    "at": [
+     0.0,
+     -0.16
+    ],
+    "tier": -0.41,
+    "yaw": 180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "hang": {
+    "on": "peg_rail_rail",
+    "break_force": 20.0
+   },
+   "xy": [
+    3.05,
+    3.47
+   ],
+   "z": 1.14,
+   "yaw": 180.0
+  },
+  {
+   "xml": "<exclude body1=\"peg_tote_tote\" body2=\"peg_bag_body\"/><exclude body1=\"peg_tote_lip_f\" body2=\"peg_bag_body\"/><exclude body1=\"peg_tote_lip_b\" body2=\"peg_bag_body\"/><exclude body1=\"peg_tote_handle_f\" body2=\"peg_bag_body\"/><exclude body1=\"peg_tote_handle_b\" body2=\"peg_bag_body\"/><exclude body1=\"peg_tote_zip_slider\" body2=\"peg_bag_body\"/>",
+   "into": "contact"
+  },
+  {
+   "object": "photo_frame_family",
+   "name": "shelf_photo",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     -0.35,
+     -0.06
+    ],
+    "tier": 0.6205,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.79,
+    0.22
+   ],
+   "z": 0.6205,
+   "yaw": 0.0
+  },
+  {
+   "object": "storage_basket_small_2",
+   "name": "shelf_basket_small",
+   "on": {
+    "host": "toy_shelf",
+    "at": [
+     -0.02,
+     -0.06
+    ],
+    "tier": 0.6205,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.46,
+    0.22
+   ],
+   "z": 0.6205,
+   "yaw": 90.0
+  },
+  {
+   "object": "crate_wood_2",
+   "name": "book_crate",
+   "xy": [
+    0.245,
+    1.09
+   ],
+   "yaw": 90.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "play"
+  },
+  {
+   "object": "book0",
+   "name": "crate_book0",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     0.1485
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.0965,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book2",
+   "name": "crate_book2",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     0.1125
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.1325,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book1",
+   "name": "crate_book1",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     0.0786
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.1664,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book3",
+   "name": "crate_book3",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     0.0472
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.1978,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book4",
+   "name": "crate_book4",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     0.0165
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.2285,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book5",
+   "name": "crate_book5",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     -0.0018
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.2468,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book6",
+   "name": "crate_book6",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     -0.0224
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.2674,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book9",
+   "name": "crate_book9",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     -0.0494
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.2944,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book8",
+   "name": "crate_book8",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     -0.0722
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.3172,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "book14",
+   "name": "crate_book14",
+   "on": {
+    "host": "book_crate",
+    "at": [
+     0.0,
+     -0.0925
+    ],
+    "tier": 0.017,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.3375,
+    1.09
+   ],
+   "z": 0.017,
+   "yaw": 0.0
+  },
+  {
+   "object": "storage_basket_2",
+   "name": "blanket_basket",
+   "xy": [
+    4.08,
+    0.75
+   ],
+   "yaw": 90.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing"
+  },
+  {
+   "object": "knit_blanket_folded",
+   "name": "basket_blanket_a",
+   "on": {
+    "host": "blanket_basket",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.031,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "xy": [
+    4.08,
+    0.75
+   ],
+   "z": 0.031,
+   "yaw": 90.0
+  },
+  {
+   "object": "blanket_fold",
+   "name": "basket_blanket_b",
+   "on": {
+    "host": "blanket_basket",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.263,
+    "yaw": 2.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "xy": [
+    4.08,
+    0.75
+   ],
+   "z": 0.263,
+   "yaw": 92.0
+  },
+  {
+   "object": "punch_drop",
+   "name": "bench_punch_drop",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.271,
+     0.0
+    ],
+    "tier": 0.058,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.496,
+    0.195
+   ],
+   "z": 0.058,
+   "yaw": 180.0
+  },
+  {
+   "object": "pounding_mushrooms",
+   "name": "bench_pounding",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.058,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.225,
+    0.195
+   ],
+   "z": 0.058,
+   "yaw": 270.0
+  },
+  {
+   "object": "sorting_train",
+   "name": "bench_sorting_train",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.271,
+     0.0
+    ],
+    "tier": 0.058,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.954,
+    0.195
+   ],
+   "z": 0.058,
+   "yaw": 180.0
+  },
+  {
+   "object": "shape_matching",
+   "name": "bench_shape_matching",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.271,
+     0.0
+    ],
+    "tier": 0.254,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.496,
+    0.195
+   ],
+   "z": 0.254,
+   "yaw": 270.0
+  },
+  {
+   "object": "twist_shape",
+   "name": "bench_twist_shape",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.271,
+     0.0
+    ],
+    "tier": 0.289,
+    "yaw": 92.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.496,
+    0.195
+   ],
+   "z": 0.289,
+   "yaw": 272.0
+  },
+  {
+   "object": "toy_tableware",
+   "name": "bench_tableware",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.254,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.225,
+    0.195
+   ],
+   "z": 0.254,
+   "yaw": 270.0
+  },
+  {
+   "object": "gears_puzzle",
+   "name": "bench_gears",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.271,
+     0.0
+    ],
+    "tier": 0.254,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.954,
+    0.195
+   ],
+   "z": 0.254,
+   "yaw": 270.0
+  },
+  {
+   "object": "plush_shark",
+   "name": "bench_shark",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.12,
+     -0.02
+    ],
+    "tier": 0.485,
+    "yaw": 80.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.345,
+    0.215
+   ],
+   "z": 0.485,
+   "yaw": 260.0
+  },
+  {
+   "object": "planter_triangles",
+   "name": "cubby_planter",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     0.0,
+     -0.11
+    ],
+    "tier": 0.613,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.11,
+    0.75
+   ],
+   "z": 1.663,
+   "yaw": 90.0
+  },
+  {
+   "object": "keepsake_box",
+   "name": "cubby_keepsake_box",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     -0.288,
+     -0.11
+    ],
+    "tier": 0.316,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.11,
+    0.462
+   ],
+   "z": 1.366,
+   "yaw": 90.0
+  },
+  {
+   "object": "clay_handprint_plaque",
+   "name": "cubby_handprint",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     0.288,
+     -0.11
+    ],
+    "tier": 0.316,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.11,
+    1.038
+   ],
+   "z": 1.366,
+   "yaw": 90.0
+  },
+  {
+   "object": "baby_photo_album",
+   "name": "cubby_photo_album",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     -0.288,
+     -0.123
+    ],
+    "tier": 0.019,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.123,
+    0.462
+   ],
+   "z": 1.069,
+   "yaw": 90.0
+  },
+  {
+   "object": "book13",
+   "name": "cubby_picture_book",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     -0.288,
+     -0.105
+    ],
+    "tier": 0.06,
+    "yaw": 4.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.105,
+    0.462
+   ],
+   "z": 1.11,
+   "yaw": 94.0
+  },
+  {
+   "object": "tumbling_tower",
+   "name": "cubby_tumbling_tower",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     0.0,
+     -0.11
+    ],
+    "tier": 0.019,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.11,
+    0.75
+   ],
+   "z": 1.069,
+   "yaw": 90.0
+  },
+  {
+   "object": "snail_tape",
+   "name": "bench_snail_tape",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.175,
+     0.04
+    ],
+    "tier": 0.058,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.05,
+    0.155
+   ],
+   "z": 0.058,
+   "yaw": 180.0
+  },
+  {
+   "object": "car_carrier_train",
+   "name": "bench_carrier_train",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.372,
+     0.0
+    ],
+    "tier": 0.058,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.853,
+    0.195
+   ],
+   "z": 0.058,
+   "yaw": 180.0
+  },
+  {
+   "object": "racer_chicken",
+   "name": "bench_racer_chicken",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.271,
+     0.02
+    ],
+    "tier": 0.327,
+    "yaw": 20.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.496,
+    0.175
+   ],
+   "z": 0.327,
+   "yaw": 200.0
+  },
+  {
+   "object": "lacing_sheep",
+   "name": "rug_lacing_sheep",
+   "on": {
+    "host": "play_rug",
+    "at": [
+     -0.07,
+     0.6
+    ],
+    "tier": 0.0105,
+    "yaw": 15.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.8,
+    1.74
+   ],
+   "z": 0.0105,
+   "yaw": 15.0
+  },
+  {
+   "object": "planter_diamond",
+   "name": "shelf_b_planter",
+   "on": {
+    "host": "wall_shelf_b",
+    "at": [
+     -0.2,
+     0.015
+    ],
+    "tier": 0.192,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    3.23,
+    3.53
+   ],
+   "z": 2.042,
+   "yaw": 180.0
+  },
+  {
+   "object": "photo_frame_white",
+   "name": "shelf_b_photo",
+   "on": {
+    "host": "wall_shelf_b",
+    "at": [
+     -0.04,
+     0.035
+    ],
+    "tier": 0.192,
+    "yaw": 5.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    3.07,
+    3.51
+   ],
+   "z": 2.042,
+   "yaw": 185.0
+  },
+  {
+   "object": "wooden_tray",
+   "name": "shelf_b_tray",
+   "on": {
+    "host": "wall_shelf_b",
+    "at": [
+     0.17,
+     0.0
+    ],
+    "tier": 0.192,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.86,
+    3.545
+   ],
+   "z": 2.042,
+   "yaw": 180.0
+  },
+  {
+   "object": "side_table_oak",
+   "name": "side_table",
+   "xy": [
+    3.3,
+    0.215
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing"
+  },
+  {
+   "object": "table_lamp_globe",
+   "name": "side_table_lamp",
+   "on": {
+    "host": "side_table",
+    "at": [
+     0.03,
+     0.05
+    ],
+    "tier": 0.52,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "bind": [
+    {
+     "name": "{n}_button",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_button",
+      "spring": "{n}_button"
+     },
+     "params": {
+      "force": 2.0
+     }
+    },
+    {
+     "name": "{n}_lamp",
+     "type": "Lamp",
+     "bind": {
+      "button": "{n}_button.press_count",
+      "light": "{n}_glow"
+     },
+     "params": {
+      "watts": 1.92,
+      "zones": {
+       "room": 2.88
+      },
+      "color": [
+       1.0,
+       0.82,
+       0.62
+      ],
+      "initial_on": {
+       "by_time": {
+        "night": true
+       },
+       "default": false,
+       "all_on": true
+      }
+     }
+    }
+   ],
+   "glow": {
+    "{n}_glow": [
+     {
+      "body": "{n}_body",
+      "object": "table_lamp_globe*",
+      "material": "*",
+      "mask": {
+       "axis": "z",
+       "min": 0.112
+      },
+      "emit": 0.4,
+      "look_only": true
+     }
+    ]
+   },
+   "xy": [
+    3.33,
+    0.265
+   ],
+   "z": 0.52,
+   "yaw": 0.0
+  },
+  {
+   "object": "teacup_white_2",
+   "name": "side_table_cup",
+   "on": {
+    "host": "side_table",
+    "at": [
+     -0.08,
+     -0.01
+    ],
+    "tier": 0.52,
+    "yaw": 30.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "xy": [
+    3.22,
+    0.205
+   ],
+   "z": 0.52,
+   "yaw": 30.0
+  },
+  {
+   "object": "pacifier_clip",
+   "name": "tray_pacifier_clip",
+   "on": {
+    "host": "shelf_b_tray",
+    "at": [
+     -0.07,
+     0.0
+    ],
+    "tier": 0.012,
+    "yaw": 5.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.93,
+    3.545
+   ],
+   "z": 2.054,
+   "yaw": 185.0
+  },
+  {
+   "object": "teething_keys",
+   "name": "tray_teething_keys",
+   "on": {
+    "host": "shelf_b_tray",
+    "at": [
+     0.07,
+     0.0
+    ],
+    "tier": 0.012,
+    "yaw": -30.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    2.79,
+    3.545
+   ],
+   "z": 2.054,
+   "yaw": 150.0
+  },
+  {
+   "object": "white_noise_machine",
+   "name": "cubby_white_noise",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     0.0,
+     -0.11
+    ],
+    "tier": 0.316,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "bind": [
+    {
+     "name": "{n}_power",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_power",
+      "spring": "{n}_power"
+     },
+     "params": {
+      "force": 2.0
+     }
+    },
+    {
+     "name": "white_noise",
+     "type": "OnOffAppliance",
+     "bind": {
+      "button": "{n}_power.press_count",
+      "at": "{n}_body"
+     },
+     "params": {
+      "watts": 2.0,
+      "sound_on": "",
+      "sound_off": "",
+      "sound_running": "white_noise",
+      "sound_period_s": 5.0,
+      "running_db": 50.0,
+      "running_db_min": 50.0
+     }
+    }
+   ],
+   "xy": [
+    0.11,
+    0.75
+   ],
+   "z": 1.366,
+   "yaw": 90.0
+  },
+  {
+   "object": "mittens_pair",
+   "name": "drawer_mittens",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.06,
+     -0.12
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.21,
+    3.235
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "infant_beanie",
+   "name": "drawer_beanie",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.06,
+     0.1
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.21,
+    3.455
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "baby_shoes_pair",
+   "name": "drawer_baby_shoes",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.47,
+     0.0
+    ],
+    "tier": 0.3495,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.62,
+    3.355
+   ],
+   "z": 0.3495,
+   "yaw": 0.0
+  },
+  {
+   "object": "nappy_cream_jar",
+   "name": "drawer_cream_jar",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.48,
+     -0.12
+    ],
+    "tier": 0.6245,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.63,
+    3.235
+   ],
+   "z": 0.6245,
+   "yaw": 0.0
+  },
+  {
+   "object": "cotton_pads_jar",
+   "name": "drawer_cotton_jar",
+   "on": {
+    "host": "changing_dresser",
+    "at": [
+     0.48,
+     0.08
+    ],
+    "tier": 0.6245,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.63,
+    3.435
+   ],
+   "z": 0.6245,
+   "yaw": 0.0
+  },
+  {
+   "object": "knit_blanket_folded",
+   "name": "shelf_knit_blanket",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 0.962,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 0.962,
+   "yaw": 0.0
+  },
+  {
+   "object": "sleep_sack_folded",
+   "name": "shelf_sleep_sack",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 1.406,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 1.406,
+   "yaw": 0.0
+  },
+  {
+   "object": "planter_triangles",
+   "name": "bench_planter",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     0.33,
+     0.02
+    ],
+    "tier": 0.485,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.895,
+    0.175
+   ],
+   "z": 0.485,
+   "yaw": 180.0
+  },
+  {
+   "object": "slipper_left",
+   "name": "mother_slipper_l",
+   "xy": [
+    2.93,
+    0.93
+   ],
+   "yaw": -75.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing",
+   "when": {
+    "mother": [
+     "standing",
+     "kneeling_crib",
+     "changing",
+     "walking",
+     "door",
+     "stand_rx",
+     "changing_rx",
+     "kneel_mat",
+     "stand_basket"
+    ]
+   }
+  },
+  {
+   "object": "slipper_right",
+   "name": "mother_slipper_r",
+   "xy": [
+    2.92,
+    0.7
+   ],
+   "yaw": -100.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "nursing",
+   "when": {
+    "mother": [
+     "standing",
+     "kneeling_crib",
+     "changing",
+     "walking",
+     "door",
+     "stand_rx",
+     "changing_rx",
+     "kneel_mat",
+     "stand_basket"
+    ]
+   }
+  },
+  {
+   "object": "wicker_basket_flat",
+   "name": "clean_laundry_basket",
+   "xy": [
+    1.62,
+    2.32
+   ],
+   "yaw": 15.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "care"
+  },
+  {
+   "object": "swaddle_folded",
+   "name": "basket_swaddle",
+   "on": {
+    "host": "clean_laundry_basket",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.014,
+    "yaw": 2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.62,
+    2.32
+   ],
+   "z": 0.014,
+   "yaw": 17.0
+  },
+  {
+   "object": "onesie_folded",
+   "name": "basket_onesie_a",
+   "on": {
+    "host": "clean_laundry_basket",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.035,
+    "yaw": -2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.62,
+    2.32
+   ],
+   "z": 0.035,
+   "yaw": 13.0
+  },
+  {
+   "object": "cardigan_folded",
+   "name": "basket_cardigan",
+   "on": {
+    "host": "clean_laundry_basket",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.054,
+    "yaw": -3.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.62,
+    2.32
+   ],
+   "z": 0.054,
+   "yaw": 12.0
+  },
+  {
+   "object": "hooded_towel_folded",
+   "name": "basket_hooded_towel",
+   "on": {
+    "host": "clean_laundry_basket",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.085,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    1.62,
+    2.32
+   ],
+   "z": 0.085,
+   "yaw": 15.0
+  },
+  {
+   "object": "robot_blocks",
+   "name": "chest_robot_blocks",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     -0.22,
+     -0.08
+    ],
+    "tier": 0.076,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.54,
+    0.312
+   ],
+   "z": 0.076,
+   "yaw": 180.0
+  },
+  {
+   "object": "fraction_board",
+   "name": "chest_fraction_board",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     0.03,
+     -0.08
+    ],
+    "tier": 0.076,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.29,
+    0.312
+   ],
+   "z": 0.076,
+   "yaw": 180.0
+  },
+  {
+   "object": "hammer_peg",
+   "name": "chest_hammer_peg",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     0.24,
+     -0.06
+    ],
+    "tier": 0.076,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.08,
+    0.292
+   ],
+   "z": 0.076,
+   "yaw": 270.0
+  },
+  {
+   "object": "pet_set_toy",
+   "name": "chest_pet_set",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     -0.24,
+     0.1
+    ],
+    "tier": 0.076,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.56,
+    0.132
+   ],
+   "z": 0.076,
+   "yaw": 180.0
+  },
+  {
+   "object": "toy_food_plate",
+   "name": "chest_food_plate",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     -0.08,
+     0.1
+    ],
+    "tier": 0.076,
+    "yaw": 25.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.4,
+    0.132
+   ],
+   "z": 0.076,
+   "yaw": 205.0
+  },
+  {
+   "object": "sorting_board",
+   "name": "chest_sorting_board",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     0.07,
+     0.1
+    ],
+    "tier": 0.076,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.25,
+    0.132
+   ],
+   "z": 0.076,
+   "yaw": 180.0
+  },
+  {
+   "object": "picture_book_rack",
+   "name": "book_rack",
+   "xy": [
+    0.4,
+    0.0
+   ],
+   "yaw": 180.0,
+   "z": 1.1,
+   "fixed": true,
+   "zone": "play",
+   "raw": true
+  },
+  {
+   "object": "board_book_boat",
+   "name": "rack_book_boat",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     -0.261,
+     -0.012
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.661,
+    0.012
+   ],
+   "z": 1.101,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_owl",
+   "name": "rack_book_owl",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     0.273,
+     -0.01
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.127,
+    0.01
+   ],
+   "z": 1.101,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_bunny",
+   "name": "rack_book_bunny",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     0.1085,
+     -0.014
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.2915,
+    0.014
+   ],
+   "z": 1.101,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_hedgehog",
+   "name": "rack_book_hedgehog",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     -0.076,
+     -0.019
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.476,
+    0.019
+   ],
+   "z": 1.101,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_lamb",
+   "name": "rack_book_lamb",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     -0.285,
+     -0.016
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.685,
+    0.016
+   ],
+   "z": 1.361,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_turtle",
+   "name": "rack_book_turtle",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     -0.135,
+     -0.0115
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.535,
+    0.0115
+   ],
+   "z": 1.361,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_whale",
+   "name": "rack_book_whale",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     0.065,
+     -0.009
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.335,
+    0.009
+   ],
+   "z": 1.361,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_duck",
+   "name": "rack_book_duck",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     0.29,
+     -0.015
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.11,
+    0.015
+   ],
+   "z": 1.361,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_cloud",
+   "name": "rack_book_cloud",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     -0.27,
+     -0.013
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.67,
+    0.013
+   ],
+   "z": 1.621,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_stars",
+   "name": "rack_book_stars",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     -0.14,
+     -0.019
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.54,
+    0.019
+   ],
+   "z": 1.621,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_fox",
+   "name": "rack_book_fox",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     0.01,
+     -0.01
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.39,
+    0.01
+   ],
+   "z": 1.621,
+   "yaw": 180.0
+  },
+  {
+   "object": "board_book_moon",
+   "name": "rack_book_moon",
+   "on": {
+    "host": "book_rack",
+    "at": [
+     0.22,
+     -0.008
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.18,
+    0.008
+   ],
+   "z": 1.621,
+   "yaw": 180.0
+  },
+  {
+   "object": "display_ledge",
+   "name": "shoe_ledge",
+   "xy": [
+    4.32,
+    0.215
+   ],
+   "yaw": -90.0,
+   "z": 1.8,
+   "fixed": true,
+   "zone": "walls",
+   "raw": true
+  },
+  {
+   "object": "knit_booties_pair",
+   "name": "ledge_booties",
+   "on": {
+    "host": "shoe_ledge",
+    "at": [
+     -0.075,
+     -0.062
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    4.258,
+    0.29
+   ],
+   "z": 1.801,
+   "yaw": -90.0
+  },
+  {
+   "object": "baby_shoes_pair",
+   "name": "ledge_shoes",
+   "on": {
+    "host": "shoe_ledge",
+    "at": [
+     0.075,
+     -0.062
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    4.258,
+    0.14
+   ],
+   "z": 1.801,
+   "yaw": -90.0
+  },
+  {
+   "object": "teat_box",
+   "name": "drawer_teat_box",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.39,
+     0.09
+    ],
+    "tier": 0.3575,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.185,
+    2.03
+   ],
+   "z": 0.3575,
+   "yaw": 0.0
+  },
+  {
+   "object": "bottle_tongs",
+   "name": "drawer_bottle_tongs",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.18,
+     -0.08
+    ],
+    "tier": 0.3575,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.015,
+    1.82
+   ],
+   "z": 0.3575,
+   "yaw": -90.0
+  },
+  {
+   "object": "breast_pads_box",
+   "name": "drawer_breast_pads",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.18,
+     0.085
+    ],
+    "tier": 0.1075,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.18,
+    1.82
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "milk_storage_bags_box",
+   "name": "drawer_milk_bags",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.13,
+     0.11
+    ],
+    "tier": 0.3575,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.205,
+    1.77
+   ],
+   "z": 0.3575,
+   "yaw": -90.0
+  },
+  {
+   "object": "formula_scoop_tub",
+   "name": "drawer_scoop_tub",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.083,
+     0.115
+    ],
+    "tier": 0.1075,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.21,
+    1.723
+   ],
+   "z": 0.1075,
+   "yaw": -90.0
+  },
+  {
+   "object": "sippy_lid_set",
+   "name": "drawer_sippy_lids",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.28,
+     0.1
+    ],
+    "tier": 0.3575,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.195,
+    1.92
+   ],
+   "z": 0.3575,
+   "yaw": -90.0
+  },
+  {
+   "object": "baby_spoon_set",
+   "name": "drawer_spoons",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.11,
+     -0.031
+    ],
+    "tier": 0.1075,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.064,
+    1.75
+   ],
+   "z": 0.1075,
+   "yaw": -90.0
+  },
+  {
+   "object": "formula_dispenser",
+   "name": "shelf_formula_dispenser",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.35,
+     -0.135
+    ],
+    "tier": 0.499,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.45,
+    3.22
+   ],
+   "z": 0.499,
+   "yaw": 0.0
+  },
+  {
+   "object": "snack_pots_stack",
+   "name": "shelf_snack_pots",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.24,
+     -0.135
+    ],
+    "tier": 0.499,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.56,
+    3.22
+   ],
+   "z": 0.499,
+   "yaw": 0.0
+  },
+  {
+   "object": "suction_bowl",
+   "name": "shelf_suction_bowl",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.11,
+     -0.135
+    ],
+    "tier": 0.499,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.69,
+    3.22
+   ],
+   "z": 0.499,
+   "yaw": 0.0
+  },
+  {
+   "object": "dress_folded",
+   "name": "drawer_dress_r",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     -0.095
+    ],
+    "tier": 0.1445,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.26
+   ],
+   "z": 0.1445,
+   "yaw": 0.0
+  },
+  {
+   "object": "cellular_blanket_folded",
+   "name": "shelf_cellular_blanket",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 1.028,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 1.028,
+   "yaw": 0.0
+  },
+  {
+   "object": "crib_sheet_stripped",
+   "name": "hamper_old_sheet",
+   "on": {
+    "host": "laundry_hamper",
+    "at": [
+     0.0,
+     0.0
+    ],
+    "tier": 0.029,
+    "yaw": 30.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.05,
+    3.39
+   ],
+   "z": 0.029,
+   "yaw": 30.0
+  },
+  {
+   "object": "growth_chart_roll",
+   "name": "cubby_growth_chart",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     0.288,
+     -0.11
+    ],
+    "tier": 0.613,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "xy": [
+    0.11,
+    1.038
+   ],
+   "z": 1.663,
+   "yaw": 90.0
+  },
+  {
+   "object": "music_box_wooden",
+   "name": "side_table_music_box",
+   "on": {
+    "host": "side_table",
+    "at": [
+     0.06,
+     -0.08
+    ],
+    "tier": 0.52,
+    "yaw": -25.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "xy": [
+    3.36,
+    0.135
+   ],
+   "z": 0.52,
+   "yaw": -25.0
+  },
+  {
+   "object": "picture_book_rack",
+   "name": "book_rack_w",
+   "xy": [
+    0.0,
+    3.1
+   ],
+   "yaw": 90.0,
+   "z": 1.2,
+   "fixed": true,
+   "zone": "walls",
+   "raw": true
+  },
+  {
+   "object": "board_book_train",
+   "name": "rack_w_book_train",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     -0.255,
+     -0.013
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.013,
+    2.845
+   ],
+   "z": 1.201,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_giraffe",
+   "name": "rack_w_book_giraffe",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     -0.04,
+     -0.011
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.011,
+    3.06
+   ],
+   "z": 1.201,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_bee",
+   "name": "rack_w_book_bee",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.0975,
+     -0.015
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.015,
+    3.1975
+   ],
+   "z": 1.201,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_cat",
+   "name": "rack_w_book_cat",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.215,
+     -0.012
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.012,
+    3.315
+   ],
+   "z": 1.201,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_frog",
+   "name": "rack_w_book_frog",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.3325,
+     -0.014
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.014,
+    3.4325
+   ],
+   "z": 1.201,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_rainbow",
+   "name": "rack_w_book_rainbow",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     -0.2325,
+     -0.01
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.01,
+    2.8675
+   ],
+   "z": 1.461,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_penguin",
+   "name": "rack_w_book_penguin",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     -0.015,
+     -0.014
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.014,
+    3.085
+   ],
+   "z": 1.461,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_kite",
+   "name": "rack_w_book_kite",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.1575,
+     -0.01
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.01,
+    3.2575
+   ],
+   "z": 1.461,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_ladybird",
+   "name": "rack_w_book_ladybird",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.2975,
+     -0.011
+    ],
+    "tier": 0.261,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.011,
+    3.3975
+   ],
+   "z": 1.461,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_garden",
+   "name": "rack_w_book_garden",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     -0.28,
+     -0.017
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.017,
+    2.82
+   ],
+   "z": 1.721,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_hen",
+   "name": "rack_w_book_hen",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     -0.1,
+     -0.012
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.012,
+    3.0
+   ],
+   "z": 1.721,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_deer",
+   "name": "rack_w_book_deer",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.065,
+     -0.013
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.013,
+    3.165
+   ],
+   "z": 1.721,
+   "yaw": 90.0
+  },
+  {
+   "object": "board_book_snail",
+   "name": "rack_w_book_snail",
+   "on": {
+    "host": "book_rack_w",
+    "at": [
+     0.27,
+     -0.014
+    ],
+    "tier": 0.521,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.014,
+    3.37
+   ],
+   "z": 1.721,
+   "yaw": 90.0
+  },
+  {
+   "object": "display_ledge",
+   "name": "ledge_east",
+   "xy": [
+    4.32,
+    0.215
+   ],
+   "yaw": -90.0,
+   "z": 1.6,
+   "fixed": true,
+   "zone": "walls",
+   "raw": true
+  },
+  {
+   "object": "felt_fox",
+   "name": "ledge_felt_fox",
+   "on": {
+    "host": "ledge_east",
+    "at": [
+     -0.1,
+     -0.062
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    4.258,
+    0.315
+   ],
+   "z": 1.601,
+   "yaw": -90.0
+  },
+  {
+   "object": "felt_bird",
+   "name": "ledge_felt_bird",
+   "on": {
+    "host": "ledge_east",
+    "at": [
+     0.0,
+     -0.062
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    4.258,
+    0.215
+   ],
+   "z": 1.601,
+   "yaw": -90.0
+  },
+  {
+   "object": "felt_bear",
+   "name": "ledge_felt_bear",
+   "on": {
+    "host": "ledge_east",
+    "at": [
+     0.1,
+     -0.062
+    ],
+    "tier": 0.001,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    4.258,
+    0.115
+   ],
+   "z": 1.601,
+   "yaw": -90.0
+  },
+  {
+   "object": "floating_shelf_brass",
+   "name": "wall_shelf_w",
+   "xy": [
+    0.085,
+    3.1
+   ],
+   "yaw": -90.0,
+   "z": 2.14,
+   "fixed": true,
+   "zone": "walls"
+  },
+  {
+   "object": "canister_stoneware",
+   "name": "high_canister",
+   "on": {
+    "host": "wall_shelf_w",
+    "at": [
+     -0.06,
+     0.0
+    ],
+    "tier": 0.192,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.085,
+    3.16
+   ],
+   "z": 2.332,
+   "yaw": -270.0
+  },
+  {
+   "object": "lidded_bowl_small",
+   "name": "high_lidded_bowl",
+   "on": {
+    "host": "wall_shelf_w",
+    "at": [
+     0.08,
+     0.0
+    ],
+    "tier": 0.192,
+    "yaw": -180.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.085,
+    3.02
+   ],
+   "z": 2.332,
+   "yaw": -270.0
+  },
+  {
+   "object": "photo_frame_standing",
+   "name": "high_photo",
+   "on": {
+    "host": "wall_shelf_w",
+    "at": [
+     0.23,
+     0.0
+    ],
+    "tier": 0.192,
+    "yaw": -90.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    0.085,
+    2.87
+   ],
+   "z": 2.332,
+   "yaw": -180.0
+  },
+  {
+   "object": "cubby_column",
+   "name": "column_north",
+   "xy": [
+    1.405,
+    3.63
+   ],
+   "yaw": 0.0,
+   "z": 1.15,
+   "fixed": true,
+   "zone": "walls",
+   "raw": true
+  },
+  {
+   "object": "spinning_top",
+   "name": "column_spinning_top",
+   "on": {
+    "host": "column_north",
+    "at": [
+     0.06,
+     -0.12
+    ],
+    "tier": 0.017,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    1.465,
+    3.51
+   ],
+   "z": 1.167,
+   "yaw": 0.0
+  },
+  {
+   "object": "pot_flower_relief",
+   "name": "column_pot_flower",
+   "on": {
+    "host": "column_north",
+    "at": [
+     -0.05,
+     -0.12
+    ],
+    "tier": 0.277,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    1.355,
+    3.51
+   ],
+   "z": 1.427,
+   "yaw": 0.0
+  },
+  {
+   "object": "peg_doll_set",
+   "name": "column_peg_dolls",
+   "on": {
+    "host": "column_north",
+    "at": [
+     0.06,
+     -0.12
+    ],
+    "tier": 0.277,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    1.465,
+    3.51
+   ],
+   "z": 1.427,
+   "yaw": 0.0
+  },
+  {
+   "object": "ladybug_bead",
+   "name": "column_ladybug",
+   "on": {
+    "host": "column_north",
+    "at": [
+     -0.06,
+     -0.12
+    ],
+    "tier": 0.537,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    1.345,
+    3.51
+   ],
+   "z": 1.687,
+   "yaw": 0.0
+  },
+  {
+   "object": "rattle_ring_silicone",
+   "name": "column_rattle_ring",
+   "on": {
+    "host": "column_north",
+    "at": [
+     0.05,
+     -0.12
+    ],
+    "tier": 0.537,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "walls",
+   "xy": [
+    1.455,
+    3.51
+   ],
+   "z": 1.687,
+   "yaw": 0.0
+  },
+  {
+   "object": "whale_squirter",
+   "name": "cart_whale_squirter",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.01,
+     0.09
+    ],
+    "tier": 0.361,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.04,
+    2.89
+   ],
+   "z": 0.361,
+   "yaw": 90.0
+  },
+  {
+   "object": "bath_thermometer_fish",
+   "name": "cart_bath_fish",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.0,
+     -0.07
+    ],
+    "tier": 0.361,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.03,
+    2.73
+   ],
+   "z": 0.361,
+   "yaw": 0.0
+  },
+  {
+   "object": "knitted_doll",
+   "name": "mat_knitted_doll",
+   "on": {
+    "host": "play_mat",
+    "at": [
+     -0.05,
+     -0.45
+    ],
+    "tier": 0.0215,
+    "yaw": 40.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.55,
+    0.59
+   ],
+   "z": 0.032,
+   "yaw": 40.0
+  },
+  {
+   "object": "star_projector",
+   "name": "star_projector",
+   "on": {
+    "host": "wall_cubbies",
+    "at": [
+     0.288,
+     -0.11
+    ],
+    "tier": 0.019,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "sleep",
+   "bind": [
+    {
+     "name": "{n}_button",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_button_press",
+      "spring": "{n}_button_press"
+     },
+     "params": {
+      "force": 2.0
+     }
+    },
+    {
+     "name": "{n}",
+     "type": "Lamp",
+     "bind": {
+      "button": "{n}_button.press_count",
+      "light": "{n}_led"
+     },
+     "params": {
+      "zones": {
+       "room": 5.0
+      },
+      "watts": 1.0
+     }
+    }
+   ],
+   "xy": [
+    0.11,
+    1.038
+   ],
+   "z": 1.069,
+   "yaw": 90.0
+  },
+  {
+   "object": "care_cart",
+   "name": "care_cart",
+   "xy": [
+    3.03,
+    2.8
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "zone": "care",
+   "raw": true
+  },
+  {
+   "object": "diaper_folded",
+   "name": "cart_diaper_0",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     -0.097,
+     0.0
+    ],
+    "tier": 0.591,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.933,
+    2.8
+   ],
+   "z": 0.591,
+   "yaw": 0.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "cart_diaper_1",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     -0.097,
+     0.0
+    ],
+    "tier": 0.623,
+    "yaw": 2.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.933,
+    2.8
+   ],
+   "z": 0.623,
+   "yaw": 2.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "cart_diaper_2",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     -0.097,
+     0.0
+    ],
+    "tier": 0.655,
+    "yaw": -1.5
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.933,
+    2.8
+   ],
+   "z": 0.655,
+   "yaw": -1.5
+  },
+  {
+   "object": "nappy_cream_jar",
+   "name": "cart_cream_jar",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.12,
+     -0.05
+    ],
+    "tier": 0.591,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.15,
+    2.75
+   ],
+   "z": 0.591,
+   "yaw": 0.0
+  },
+  {
+   "object": "pack_wipes_2",
+   "name": "cart_wipes",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.1,
+     0.075
+    ],
+    "tier": 0.591,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.13,
+    2.875
+   ],
+   "z": 0.591,
+   "yaw": 0.0
+  },
+  {
+   "object": "rubber_duck_big",
+   "name": "cart_rubber_duck",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     -0.11,
+     0.0
+    ],
+    "tier": 0.361,
+    "yaw": 30.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.92,
+    2.8
+   ],
+   "z": 0.361,
+   "yaw": 30.0
+  },
+  {
+   "object": "bath_boat_blue",
+   "name": "cart_bath_boat",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.1,
+     -0.06
+    ],
+    "tier": 0.361,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.13,
+    2.74
+   ],
+   "z": 0.361,
+   "yaw": 0.0
+  },
+  {
+   "object": "bath_brush_wood",
+   "name": "cart_bath_brush",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.12,
+     0.07
+    ],
+    "tier": 0.361,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.15,
+    2.87
+   ],
+   "z": 0.361,
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_drum",
+   "name": "cart_toy_drum",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     -0.11,
+     0.0
+    ],
+    "tier": 0.131,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    2.92,
+    2.8
+   ],
+   "z": 0.131,
+   "yaw": 0.0
+  },
+  {
+   "object": "knit_animal_hat",
+   "name": "cart_knit_hat",
+   "on": {
+    "host": "care_cart",
+    "at": [
+     0.1,
+     0.0
+    ],
+    "tier": 0.131,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "care",
+   "xy": [
+    3.13,
+    2.8
+   ],
+   "z": 0.131,
+   "yaw": 0.0
+  },
+  {
+   "object": "wall_clock_nursery",
+   "name": "wall_clock",
+   "xy": [
+    0.7,
+    3.604
+   ],
+   "yaw": 0.0,
+   "z": 2.18,
+   "fixed": false,
+   "zone": "walls",
+   "hang": {
+    "break_force": 30.0
+   }
+  },
+  {
+   "object": "wood_block_sage",
+   "name": "bench_tower_0",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.36,
+     0.0
+    ],
+    "tier": 0.4855,
+    "yaw": -0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.585,
+    0.195
+   ],
+   "z": 0.4855,
+   "yaw": 180.0
+  },
+  {
+   "object": "wood_block_natural",
+   "name": "bench_tower_1",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.36,
+     0.0
+    ],
+    "tier": 0.528,
+    "yaw": -6.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.585,
+    0.195
+   ],
+   "z": 0.528,
+   "yaw": 174.0
+  },
+  {
+   "object": "wood_block_mint",
+   "name": "bench_tower_2",
+   "on": {
+    "host": "cubby_bench",
+    "at": [
+     -0.36,
+     0.0
+    ],
+    "tier": 0.5705,
+    "yaw": -12.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    2.585,
+    0.195
+   ],
+   "z": 0.5705,
+   "yaw": 168.0
+  },
+  {
+   "object": "socks_rolled",
+   "name": "basket_socks_00",
+   "on": {
+    "host": "shelf_basket_small",
+    "at": [
+     -0.024,
+     -0.037
+    ],
+    "tier": 0.012,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.497,
+    0.196
+   ],
+   "z": 0.6325,
+   "yaw": 180.0
+  },
+  {
+   "object": "socks_rolled",
+   "name": "basket_socks_01",
+   "on": {
+    "host": "shelf_basket_small",
+    "at": [
+     0.024,
+     -0.037
+    ],
+    "tier": 0.012,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.497,
+    0.244
+   ],
+   "z": 0.6325,
+   "yaw": 180.0
+  },
+  {
+   "object": "socks_rolled",
+   "name": "basket_socks_02",
+   "on": {
+    "host": "shelf_basket_small",
+    "at": [
+     -0.024,
+     0.037
+    ],
+    "tier": 0.012,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.423,
+    0.196
+   ],
+   "z": 0.6325,
+   "yaw": 180.0
+  },
+  {
+   "object": "socks_rolled",
+   "name": "basket_socks_03",
+   "on": {
+    "host": "shelf_basket_small",
+    "at": [
+     0.024,
+     0.037
+    ],
+    "tier": 0.012,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    0.423,
+    0.244
+   ],
+   "z": 0.6325,
+   "yaw": 180.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "caddy_diaper_l0",
+   "on": {
+    "host": "shelf_caddy",
+    "at": [
+     -0.0835,
+     0.0
+    ],
+    "tier": 0.007,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.2765
+   ],
+   "z": 1.606,
+   "yaw": 180.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "caddy_diaper_l1",
+   "on": {
+    "host": "shelf_caddy",
+    "at": [
+     -0.0835,
+     0.0
+    ],
+    "tier": 0.0375,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.2765
+   ],
+   "z": 1.6365,
+   "yaw": 180.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "caddy_diaper_l2",
+   "on": {
+    "host": "shelf_caddy",
+    "at": [
+     -0.0835,
+     0.0
+    ],
+    "tier": 0.068,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.2765
+   ],
+   "z": 1.667,
+   "yaw": 180.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "caddy_diaper_r0",
+   "on": {
+    "host": "shelf_caddy",
+    "at": [
+     0.0835,
+     0.0
+    ],
+    "tier": 0.007,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.4435
+   ],
+   "z": 1.606,
+   "yaw": 180.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "caddy_diaper_r1",
+   "on": {
+    "host": "shelf_caddy",
+    "at": [
+     0.0835,
+     0.0
+    ],
+    "tier": 0.0375,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.4435
+   ],
+   "z": 1.6365,
+   "yaw": 180.0
+  },
+  {
+   "object": "diaper_folded",
+   "name": "caddy_diaper_r2",
+   "on": {
+    "host": "shelf_caddy",
+    "at": [
+     0.0835,
+     0.0
+    ],
+    "tier": 0.068,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.4435
+   ],
+   "z": 1.667,
+   "yaw": 180.0
+  },
+  {
+   "object": "onesie_folded",
+   "name": "shelf_onesie_0",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 0.689,
+    "yaw": -2.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 0.689,
+   "yaw": -2.0
+  },
+  {
+   "object": "onesie_folded",
+   "name": "shelf_onesie_1",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 0.7075,
+    "yaw": 3.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 0.7075,
+   "yaw": 3.0
+  },
+  {
+   "object": "onesie_folded",
+   "name": "shelf_onesie_2",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 0.726,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 0.726,
+   "yaw": 0.0
+  },
+  {
+   "object": "washcloth_linen",
+   "name": "washcloth_linen_1",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.14,
+     -0.135
+    ],
+    "tier": 0.1385,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    3.96,
+    1.78
+   ],
+   "z": 0.1385,
+   "yaw": 0.0
+  },
+  {
+   "object": "washcloth_olive",
+   "name": "washcloth_olive_1",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.33,
+     0.085
+    ],
+    "tier": 0.1395,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "xy": [
+    4.18,
+    1.97
+   ],
+   "z": 0.1395,
+   "yaw": 0.0
+  },
+  {
+   "object": "soft_block_sage",
+   "name": "chest_soft_block_sage",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     -0.22,
+     -0.08
+    ],
+    "tier": 0.21,
+    "yaw": 8.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.54,
+    0.312
+   ],
+   "z": 0.21,
+   "yaw": 188.0
+  },
+  {
+   "object": "soft_block_apricot",
+   "name": "chest_soft_block_apricot",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     -0.24,
+     0.1
+    ],
+    "tier": 0.162,
+    "yaw": -12.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.56,
+    0.132
+   ],
+   "z": 0.162,
+   "yaw": 168.0
+  },
+  {
+   "object": "crinkle_square",
+   "name": "chest_crinkle_square",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     0.03,
+     -0.085
+    ],
+    "tier": 0.147,
+    "yaw": -6.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.29,
+    0.317
+   ],
+   "z": 0.147,
+   "yaw": 174.0
+  },
+  {
+   "object": "peg_board",
+   "name": "chest_peg_board",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     0.07,
+     0.1
+    ],
+    "tier": 0.138,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.25,
+    0.132
+   ],
+   "z": 0.138,
+   "yaw": 180.0
+  },
+  {
+   "object": "animal_knob_puzzle",
+   "name": "chest_knob_puzzle",
+   "on": {
+    "host": "toy_chest",
+    "at": [
+     0.07,
+     0.1
+    ],
+    "tier": 0.225,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "play",
+   "xy": [
+    1.25,
+    0.132
+   ],
+   "z": 0.225,
+   "yaw": 180.0
+  },
+  {
+   "object": "wooden_bead_garland",
+   "name": "box_bead_garland",
+   "on": {
+    "host": "wardrobe_top_box",
+    "at": [
+     0.0,
+     0.14
+    ],
+    "tier": 0.252,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.88,
+    3.4
+   ],
+   "z": 2.153,
+   "yaw": 90.0
+  },
+  {
+   "object": "plush_lamb_small",
+   "name": "basket_plush_lamb",
+   "on": {
+    "host": "blanket_basket",
+    "at": [
+     0.0,
+     -0.08
+    ],
+    "tier": 0.358,
+    "yaw": 170.0
+   },
+   "fixed": false,
+   "zone": "nursing",
+   "xy": [
+    4.16,
+    0.75
+   ],
+   "z": 0.358,
+   "yaw": 260.0
+  },
+  {
+   "object": "snack_cup",
+   "name": "drawer_snack_cup",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.33,
+     0.19
+    ],
+    "tier": 0.1075,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.47,
+    3.545
+   ],
+   "z": 0.1075,
+   "yaw": 0.0
+  },
+  {
+   "object": "jumper_knit_folded",
+   "name": "drawer_jumper",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     -0.095
+    ],
+    "tier": 0.1665,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.26
+   ],
+   "z": 0.1665,
+   "yaw": 90.0
+  },
+  {
+   "object": "pyjamas_folded",
+   "name": "drawer_pyjamas",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     0.097
+    ],
+    "tier": 0.1385,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.452
+   ],
+   "z": 0.1385,
+   "yaw": 90.0
+  },
+  {
+   "object": "shorts_folded",
+   "name": "drawer_shorts",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.22,
+     0.097
+    ],
+    "tier": 0.1705,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.02,
+    3.452
+   ],
+   "z": 0.1705,
+   "yaw": 0.0
+  },
+  {
+   "object": "swim_nappy_folded",
+   "name": "drawer_swim_nappy",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.22,
+     -0.025
+    ],
+    "tier": 0.3975,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.58,
+    3.33
+   ],
+   "z": 0.3975,
+   "yaw": 0.0
+  },
+  {
+   "object": "sun_romper_folded",
+   "name": "drawer_sun_romper",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.22,
+     -0.025
+    ],
+    "tier": 0.4145,
+    "yaw": 4.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.58,
+    3.33
+   ],
+   "z": 0.4145,
+   "yaw": 4.0
+  },
+  {
+   "object": "nursing_cover_folded",
+   "name": "drawer_nursing_cover",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     -0.22,
+     -0.025
+    ],
+    "tier": 0.4335,
+    "yaw": -3.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.58,
+    3.33
+   ],
+   "z": 0.4335,
+   "yaw": -3.0
+  },
+  {
+   "object": "tights_rolled",
+   "name": "shelf_tights",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.12,
+     -0.19
+    ],
+    "tier": 0.9,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    3.92,
+    3.165
+   ],
+   "z": 0.9,
+   "yaw": 0.0
+  },
+  {
+   "object": "scarf_rolled",
+   "name": "shelf_scarf",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.3,
+     -0.19
+    ],
+    "tier": 0.9,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.1,
+    3.165
+   ],
+   "z": 0.9,
+   "yaw": 0.0
+  },
+  {
+   "object": "snowsuit_folded",
+   "name": "shelf_snowsuit",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 1.069,
+    "yaw": 0.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 1.069,
+   "yaw": 0.0
+  },
+  {
+   "object": "raincoat_folded",
+   "name": "shelf_raincoat",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 1.141,
+    "yaw": 3.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 1.141,
+   "yaw": 3.0
+  },
+  {
+   "object": "travel_change_mat_folded",
+   "name": "shelf_travel_mat",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     -0.015
+    ],
+    "tier": 1.171,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.34
+   ],
+   "z": 1.171,
+   "yaw": 90.0
+  },
+  {
+   "object": "cot_sheet_spare_folded",
+   "name": "shelf_cot_sheet",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 1.457,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 1.457,
+   "yaw": 90.0
+  },
+  {
+   "object": "mattress_protector_folded",
+   "name": "shelf_mattress_protector",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 1.487,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 1.487,
+   "yaw": 90.0
+  },
+  {
+   "object": "swaddle_wrap_velcro",
+   "name": "shelf_swaddle_wrap",
+   "on": {
+    "host": "wardrobe",
+    "at": [
+     0.25,
+     0.005
+    ],
+    "tier": 0.659,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "storage",
+   "xy": [
+    4.05,
+    3.36
+   ],
+   "z": 0.659,
+   "yaw": 90.0
+  },
+  {
+   "object": "ac_split_wall",
+   "name": "ac",
+   "xy": [
+    2.15,
+    3.63
+   ],
+   "yaw": -90.0,
+   "z": 2.15,
+   "fixed": true,
+   "zone": "walls",
+   "raw": true,
+   "bind": [
+    {
+     "name": "{n}_ac",
+     "type": "AirConditioner",
+     "bind": {
+      "receiver": "{n}_receiver",
+      "louvre": "{n}_flap",
+      "louvre_spring": "{n}_flap",
+      "display": "{n}_display",
+      "led": "{n}_led"
+     },
+     "params": {
+      "channel": "{n}_ir",
+      "thermal_w": 3500.0,
+      "elec_w": 1000.0,
+      "fan_w": 25.0,
+      "setpoint": 26.0,
+      "open_frac": 0.2,
+      "swing": [
+       0.15,
+       0.3
+      ],
+      "louvre_stiffness": 12.0,
+      "louvre_rate": 0.3
+     }
+    }
+   ]
+  },
+  {
+   "object": "remote_ac_wall",
+   "name": "ac_remote",
+   "on": {
+    "host": "feeding_cabinet",
+    "at": [
+     -0.25,
+     -0.16
+    ],
+    "tier": 0.561,
+    "yaw": 90.0
+   },
+   "fixed": false,
+   "zone": "feeding",
+   "bind": [
+    {
+     "name": "{n}_power",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_power"
+     }
+    },
+    {
+     "name": "{n}_temp_up",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_temp_up"
+     }
+    },
+    {
+     "name": "{n}_temp_down",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_temp_down"
+     }
+    },
+    {
+     "name": "{n}_mode",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_mode"
+     }
+    },
+    {
+     "name": "{n}_swing",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "{n}_swing"
+     }
+    },
+    {
+     "name": "{n}_remote",
+     "type": "RemoteControl",
+     "bind": {
+      "buttons": {
+       "power": "{n}_power.pressed",
+       "temp_up": "{n}_temp_up.pressed",
+       "temp_down": "{n}_temp_down.pressed",
+       "mode": "{n}_mode.pressed",
+       "swing": "{n}_swing.pressed"
+      },
+      "emitter": "{n}_emitter"
+     },
+     "params": {
+      "channel": "ac_ir"
+     }
+    },
+    {
+     "name": "{n}_lcd",
+     "type": "Display",
+     "bind": {
+      "source": "ac_ac.setpoint_c",
+      "screen": "{n}_lcd"
+     },
+     "params": {
+      "fmt": "{:.0f}",
+      "period_s": 0.5
+     }
+    }
+   ],
+   "xy": [
+    3.935,
+    1.89
+   ],
+   "z": 0.561,
+   "yaw": 0.0
+  }
+ ]
+}

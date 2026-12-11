@@ -10,19 +10,28 @@ set by the project (no official value) are in PROJECT, with the reason.
 """
 import os
 import warnings
+
 import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
-
 
 # ====================================================================================================
 # TIAGo++ collision geometry, run-time part: the vendor model's meshes and the convex pieces stored in hulls/.
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 from roboaide.paths import THIRD_PARTY
+from roboaide.robots import meshpack
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 MENAGERIE = os.path.join(THIRD_PARTY, "mujoco_menagerie/pal_tiago_dual")
 HULLS = os.path.join(HERE, "hulls")
+# The OBJ pieces of hulls/ and fit/ are kept in one archive, collision.npz (unchanged file bytes, members "hulls/<f>.obj" and
+# "fit/<f>.obj"); MuJoCo reads them from memory under their old paths (roboaide/robots/meshpack.py).
+PACK = os.path.join(HERE, "collision.npz")
+
+
+def _pack():
+    return meshpack.load(PACK)
 
 # mesh name -> (coacd threshold, maximum number of pieces), or ("voxel", voxel edge length, filled-area target).
 # For arm links 2-5 and the lift torso, coacd with up to 20 pieces still leaves 8-17% of the area filled in by more than 5 mm (with
@@ -42,6 +51,36 @@ DECOMPOSE["sick_tim551"] = ("voxel", 0.002, 0.02)
 DECOMPOSE["gripper_left_finger_link"] = (0.03, 12)
 DECOMPOSE["gripper_right_finger_link"] = (0.03, 12)
 
+# Collision refit: body -> file stem in fit/. Each body's collision is replaced by the convex pieces fit/<stem>_fNN.obj
+# (vertices in the body frame), fitted straight from the body's visible meshes by the project's fitting tool (tiago_fit, not published) (fit_merge:
+# small k-means patches of the look's surface, merged neighbour by neighbour while the merged hull stands out of the look by no more
+# than the target; open loops of the vendor meshes up to 10 mm across are capped first, larger openings stay open). Fingers (and the wheel hubs, the base)
+# use its voxel mode instead: hulls of the look's own solid voxels (fingers: 0.5 mm voxels, two layers in, the flat grasp face
+# 0.5 mm in), so they sit inside the look (finger gate: recess <= 2 mm, protrusion <= 0.5 mm). The body's earlier colliding meshes (the
+# DECOMPOSE pieces above or the visual mesh's own hull) stop colliding; colliding primitives (the base's column box, the cylinders
+# of link 7 and the force sensor) are kept. Both hands use the same finger files (identical meshes and frames).
+FIT = os.path.join(HERE, "fit")
+FIT_BODIES = {}
+for _side in ("left", "right"):
+    FIT_BODIES[f"gripper_{_side}_left_finger_link"] = "finger_left"
+    FIT_BODIES[f"gripper_{_side}_right_finger_link"] = "finger_right"
+    for _k in (1, 2, 3, 4, 5, 6):
+        FIT_BODIES[f"arm_{_side}_{_k}_link"] = f"arm_{_side}_{_k}"
+    FIT_BODIES[f"wrist_ft_{_side}_link"] = f"wrist_ft_{_side}"
+FIT_BODIES["torso_lift_link"] = "torso_lift"
+FIT_BODIES["head_1_link"] = "head_1"
+FIT_BODIES["head_2_link"] = "head_2"
+FIT_BODIES["base"] = "base"
+
+# Contact exclusions between bodies that cannot touch (they only save collision work). Evidence: the
+# self-collision sweep (the project's selfsweep tool, not published) (20000 random postures over every joint range incl. suspension travel):
+# the smallest distance of each pair stays >= 2 mm.
+SELF_EXCLUDE = [("base", f"wheel_{w}_link") for w in ("front_left", "front_right", "rear_left", "rear_right")]
+for _side in ("left", "right"):
+    SELF_EXCLUDE += [(f"arm_{_side}_5_link", f"wrist_ft_{_side}_link"), (f"arm_{_side}_1_link", f"arm_{_side}_3_link"),
+                     (f"arm_{_side}_3_link", "torso_lift_link")]
+SELF_EXCLUDE.append(("head_2_link", "torso_lift_link"))
+
 
 def _model():
     with warnings.catch_warnings():
@@ -49,23 +88,13 @@ def _model():
         return mujoco.MjModel.from_xml_path(os.path.join(MENAGERIE, "tiago_dual.xml"))
 
 
-def mesh_arrays(model, name):
-    """Vertices and triangles of the compiled mesh (mesh frame: MuJoCo translates and rotates a mesh onto its own principal axes of inertia)."""
-    mid = model.mesh(name).id
-    v = model.mesh_vert[model.mesh_vertadr[mid]:model.mesh_vertadr[mid] + model.mesh_vertnum[mid]].astype(float)
-    f = model.mesh_face[model.mesh_faceadr[mid]:model.mesh_faceadr[mid] + model.mesh_facenum[mid]].astype(np.int32)
-    return v, f
-
-
 def hull_files(name):
-    if not os.path.isdir(HULLS):
-        return []
-    return sorted(os.path.join(HULLS, f) for f in os.listdir(HULLS) if f.startswith(name + "_c") and f.endswith(".obj"))
+    return [os.path.join(HULLS, f) for f in meshpack.listdir(_pack(), HULLS) if f.startswith(name + "_c") and f.endswith(".obj")]
 
 
 def _read_obj(path):
     v, f = [], []
-    for line in open(path):
+    for line in meshpack.read(path).decode().splitlines(True):
         if line.startswith("v "):
             v.append([float(x) for x in line.split()[1:4]])
         elif line.startswith("f "):
@@ -73,18 +102,6 @@ def _read_obj(path):
     return np.array(v), np.array(f, np.int32)
 
 
-def _geom_pose(model, mesh_name):
-    mid = model.mesh(mesh_name).id
-    g = next(g for g in range(model.ngeom) if model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH and model.geom_dataid[g] == mid)
-    r = np.zeros(9)
-    mujoco.mju_quat2Mat(r, model.geom_quat[g])
-    return r.reshape(3, 3), model.geom_pos[g].copy()
-
-
-def _geom_to_body(model, g, v):
-    r = np.zeros(9)
-    mujoco.mju_quat2Mat(r, model.geom_quat[g])
-    return v @ r.reshape(3, 3).T + model.geom_pos[g]
 SIDES = ("left", "right")
 # the order in the official mobile_base_controller.yaml is front left, rear left, front right, rear right (ordered front to back
 # here)
@@ -160,11 +177,6 @@ PROJECT = dict(
     # mini45; its tool-side face is used
     ft_flange_z=0.0617,
 )
-# Hub collision cylinders (hub frame, outward = +y on the left wheels, -y on the right ones; measured from the hub visual):
-#   outer: radius 60 mm (>= 10 mm inside the roller envelope, never touches flat floor) from the outer hub face (25.4 mm) in to the hub mid-plane;
-#   core:  radius 40 mm from the mid-plane to the inner hub face (-27 mm). The chassis collision hulls reach into the wheel well on the inner side,
-#   so the inner part is narrower; over the whole suspension travel both keep >= 3 mm from the chassis hulls.
-HUB_SHELL = [dict(radius=0.060, y=(0.0, 0.0254)), dict(radius=0.040, y=(-0.027, 0.0))]
 CAMERA = dict(model="Orbbec Astra S", fovy_deg=49.5, fovx_deg=60.0, resolution=(640, 480), depth_range_m=(0.4, 2.0), status="published")
 LASER = dict(model="SICK TiM551 (two, at diagonal corners of the base)", fov_deg=270.0, step_deg=1.0, range_m=(0.05, 10.0), status="shape from the Menagerie mesh; field of view, resolution and range per the SICK TiM551 datasheet")
 FT = dict(model="ATI mini45", optional=True, status="published")
@@ -194,8 +206,7 @@ def _quat(rot):
 
 def _add_mesh(spec, name, path):
     if spec.mesh(name) is None:
-        m = spec.add_mesh(name=name, file=path)
-        m.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_CONVEX
+        meshpack.add_mesh(spec, name, path, inertia=mujoco.mjtMeshInertia.mjMESH_INERTIA_CONVEX)
     return name
 
 
@@ -219,6 +230,60 @@ def _replace_hulls(spec, body, geom, mesh_name, compiled, gid):
                       contype=1, conaffinity=1, mass=0, rgba=[0.9, 0.5, 0.2, 0.4])
 
 
+# Filled look: regions of the base and the wheel hubs that nothing can reach (wheel wells, the recess band, the
+# hubs' roller pockets) are closed by a fill mesh, a visual geom of the body (group 1, no collision) coloured as the link. Built by
+# a development tool (not in this repository): the closing of the look solid minus the wheels' swept volume + clearance, the lasers' line of
+# sight, nothing below the base or inside the rollers' rim; surface inset 1.5 mm. body -> (fill mesh in fit/, material, collision
+# fitted to the fill). Both fills are seen, not fitted to (geom name *_fill_look; the fit judge reads the vendor look): the hub fill is
+# lobed around the 9 rollers like the side plates (26 mm notches), so 1-2 cylinders stand 24-27 mm out of it and a hull cover of it
+# takes ~440 pieces per hub (the vendor hub: 27-32); the base fitted to its fill did not beat the vendor-look fit within the limits.
+BASE_FILL_FITTED = False
+FILL = {"base": ("fill_base.obj", "gray75", BASE_FILL_FITTED)}
+ADD_FILL = True                 # False: the vendor look alone (to judge a link against it)
+for _w in ("front_left", "front_right", "rear_left", "rear_right"):
+    FILL[f"wheel_{_w}_link"] = (f"fill_wheel_hub_{_w}.obj", "gray10", False)
+
+
+def _add_fill(spec):
+    if not ADD_FILL:
+        return
+    for body_name, (fname, material, fitted) in FILL.items():
+        path = os.path.join(FIT, fname)
+        if path not in _pack():
+            continue
+        mname = "fill_" + body_name
+        if spec.mesh(mname) is None:
+            meshpack.add_mesh(spec, mname, path)
+        spec.body(body_name).add_geom(name=f"{body_name}_fill" + ("" if fitted else "_look"), type=mujoco.mjtGeom.mjGEOM_MESH, meshname=mname, contype=0, conaffinity=0,
+                                      group=1, mass=0, material=material)
+
+
+def fit_files(stem):
+    return [os.path.join(FIT, f) for f in meshpack.listdir(_pack(), FIT) if f.startswith(stem + "_f") and f.endswith(".obj")]
+
+
+def _apply_fit(spec, body_name, stem):
+    """The body's collision becomes the pieces fit/<stem>_fNN.obj (body frame, massless, group 3)."""
+    files = fit_files(stem)
+    if not files:
+        raise FileNotFoundError(f"{body_name}: no fitted pieces fit/{stem}_f*.obj")
+    body = spec.body(body_name)
+    names = []                                                              # names of the removed pieces, handed on to the new ones in order
+    for g in list(body.geoms):
+        if g.type != mujoco.mjtGeom.mjGEOM_MESH or not (g.contype or g.conaffinity):
+            continue
+        if g.meshname.startswith("c_"):
+            names.append(g.name)
+            spec.delete(g)                                                  # an earlier decomposition piece (massless, collision only)
+        else:
+            _set_collide(g, False)                                          # a visual mesh that collided as its own hull
+    for k, path in enumerate(files):
+        mname = "f_" + os.path.basename(path)[:-4]
+        _add_mesh(spec, mname, path)
+        body.add_geom(name=names[k] if k < len(names) else f"f_{body_name}_{k:02d}", type=mujoco.mjtGeom.mjGEOM_MESH, meshname=mname, group=3,
+                      contype=1, conaffinity=1, mass=0, rgba=[0.9, 0.5, 0.2, 0.4])
+
+
 def wheel_xml(name, pos, hand, radius=0.0762, roller_radius=0.014, rollers=9, hub_mass=0.7, roller_mass=0.03, friction=0.8):
     """The <body> of one wheel. The axle is along body y. With hand=+1 the axis of the lowest roller points along (x+y), with -1 along (x-y)."""
     rho = radius - roller_radius
@@ -227,7 +292,9 @@ def wheel_xml(name, pos, hand, radius=0.0762, roller_radius=0.014, rollers=9, hu
            f'<joint name="{name}_spin" type="hinge" axis="0 1 0" armature="0.002" damping="0.01"/>'
            f'<inertial pos="0 0 0" mass="{hub_mass}" diaginertia="{hub_mass * rho ** 2 / 4:.6f} {hub_mass * rho ** 2 / 2:.6f} {hub_mass * rho ** 2 / 4:.6f}"/>']
     for k in range(rollers):
-        th = 2 * np.pi * k / rollers
+        # roller 0 straight under the axle at spin 0: with 9 rollers counted from +x no roller is at the bottom
+        # (270 deg falls between 240 and 280), so a standing robot rolled 10 deg on its own until one was: 12.6 mm backwards at rest (S04)
+        th = 2 * np.pi * k / rollers - np.pi / 2
         radial = np.array([np.cos(th), 0.0, np.sin(th)])          # from the axle towards the roller centre
         tangent = np.array([-np.sin(th), 0.0, np.cos(th)])
         axis = (np.array([0.0, 1.0, 0.0]) + hand * tangent) / np.sqrt(2)
@@ -333,21 +400,25 @@ def build(hulls=True):
         hub = spec.body(body_name)
         spec.joint(body_name + "_spin").name = f"wheel_{name}_joint"
         hub.inertia = [0.00035492, 0.00040131, 0.00035529]                 # wheel inertia of the official URDF (its axle is z, here the axle is y)
-        mesh = "wheel_link_left" if name.endswith("left") else "wheel_link_right"
-        hub.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=mesh, quat=[0.70710678, -0.70710678, 0, 0], contype=0, conaffinity=0, group=1,
-                     mass=0, material="gray10")
+        # Look: the vendor wheel mesh minus its rollers (connected components whose centre is < 56 mm from the axle:
+        # side plates, hub web, axle stub, roller pins; fit/wheel_hub_<side>.obj, hub frame), and each roller's collider ellipsoid
+        # made visible, so what is seen is what collides at the rim (the vendor rollers did not match the colliders: up to 10 mm).
+        side = "left" if name.endswith("left") else "right"
+        hub_mesh = f"wheel_hub_{side}"
+        _add_mesh(spec, hub_mesh, os.path.join(FIT, hub_mesh + ".obj"))
+        hub.add_geom(type=mujoco.mjtGeom.mjGEOM_MESH, meshname=hub_mesh, contype=0, conaffinity=0, group=1, mass=0, material="gray10")
         for child in hub.bodies:
             for g in child.geoms:
-                g.group = 3
-        # Hub shell: the wheel circumference is covered by the 9 roller colliders, but the hub itself has no collider in the original
-        # (hub faces and the hub core between the rollers stick out up to 45 mm). Two coaxial massless cylinders cover the
-        # full hub width (HUB_SHELL). Hub and rollers are parent/child, so they never collide with each other.
-        out = 1.0 if name.endswith("left") else -1.0
-        for k, hs in enumerate(HUB_SHELL):
-            y0, y1 = hs["y"]
-            hub.add_geom(name=f"wheel_{name}_hub_shell" + ("" if k == 0 else "_core"), type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-                         size=[hs["radius"], (y1 - y0) / 2, 0], pos=[0, out * (y0 + y1) / 2, 0], quat=[0.70710678, 0.70710678, 0, 0],
-                         group=3, contype=1, conaffinity=1, mass=0, rgba=[0.9, 0.5, 0.2, 0.4])
+                g.group, g.material = 1, "gray10"
+        # Hub collision: pieces fitted to the hub look (fit/wheel_hub_<wheel>_fNN.obj, per wheel because the roller hand differs);
+        # the pieces are hulls of the hub look's own solid (0.7 mm voxels, merged while a piece stands out of the look by <= 4 mm), so
+        # nothing fills the plates' notches or the gaps between the plates where the rollers (child bodies) run. The first two keep
+        # the names of the former hub shells.
+        for k, path in enumerate(fit_files(f"wheel_hub_{name}")):
+            mname = "f_" + os.path.basename(path)[:-4]
+            _add_mesh(spec, mname, path)
+            hub.add_geom(name=f"wheel_{name}_hub_shell" + ("" if k == 0 else "_core" if k == 1 else f"_{k:02d}"), type=mujoco.mjtGeom.mjGEOM_MESH,
+                         meshname=mname, group=3, contype=1, conaffinity=1, mass=0, rgba=[0.9, 0.5, 0.2, 0.4])
         for k in range(9):
             excludes.append(("base", f"{body_name}_r{k}"))
 
@@ -420,6 +491,13 @@ def build(hulls=True):
     for name, pos, yaw in (("base_laser_front", (0.275, -0.183, 0.235), -45.0), ("base_laser_rear", (-0.275, 0.183, 0.235), 135.0)):
         base.add_site(name=name, pos=list(pos), quat=list(Rotation.from_euler("z", yaw, degrees=True).as_quat(scalar_first=True)), size=[0.01, 0, 0], group=5)
 
+    # ---------------------------------------------------------------- collision refit (FIT_BODIES) and self exclusions (SELF_EXCLUDE)
+    if hulls:
+        for body_name, stem in FIT_BODIES.items():
+            _apply_fit(spec, body_name, stem)
+    _add_fill(spec)
+    excludes += [p for p in SELF_EXCLUDE if p not in excludes]
+
     # ---------------------------------------------------------------- exclusion pairs
     for a, b in excludes:
         spec.add_exclude(bodyname1=a, bodyname2=b)
@@ -491,7 +569,7 @@ def attach(world_spec, pose=(0.0, 0.0, 0.0), prefix=PREFIX, robot_spec=None):
     """Attaches the whole robot to the scene's MjSpec. pose = (x, y, heading in degrees)."""
     rs = robot_spec or build()
     frame = world_spec.worldbody.add_frame(pos=[pose[0], pose[1], 0.0], quat=list(Rotation.from_euler("z", pose[2], degrees=True).as_quat(scalar_first=True)))
-    world_spec.attach(rs, prefix=prefix, frame=frame)
+    meshpack.attach(world_spec, rs, prefix=prefix, frame=frame)
     return prefix
 
 

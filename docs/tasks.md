@@ -71,7 +71,7 @@ The room is a table, `benchmark/s01/data/layout.json`: 663 rows in the order the
 A row with `when` belongs only to the openings it names: the resident's state (`lying`, `semi`, `edge`, `armchair`, `wheelchair`),
 `walker_folded`, `worn_cannula`, `tv_on`, `lite`. An opening has 411 to 413 instances. `room.build()` adds the rows that belong
 to its opening one by one; nothing is measured or decided while a room is built. The settled positions of everything that can
-move are in `room_state.json` beside the table and are applied after the build. `tests/test_layout.py` checks the table.
+move are in `room_state.json` beside the table and are applied after the build. `tests/system/test_layout.py` checks the table.
 
 A task changes this room in its own files (`private.yaml`: scene options and what the task adds or moves).
 
@@ -94,6 +94,12 @@ The room has 230 working mechanisms of 43 kinds. The tasks use these:
 Present and working, but not needed by any of the 12 tasks: finger pulse oximeter, glucometer, weekly pill organiser with a rotating
 lid, blister card and pill press, hearing aids in their case, wet-wipe dispenser, commode chair with height pins, zipped bags,
 radiator, phone charger and wall sockets, hygrometer, clocks. A model may use them; nothing is graded on them.
+
+**Rewrite owed: night-oxygen-heater.** Under the design rule that every appliance is battery-powered (no plugs or cords), the
+oxygen concentrator and the fan heater have no power cord or plug; the wall sockets are plain plates. The task's "plug the heater in
+again" step becomes "switch it on" (the heater's mode knob: index 0 is off; `heater.powered` is always true now, so check the mode,
+not `powered`), and the "moved and left unplugged" variants no longer exist. private.yaml and synthetic.yaml are left as they were
+until that rewrite.
 
 ## What a camera image shows
 

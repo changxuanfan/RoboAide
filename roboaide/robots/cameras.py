@@ -37,12 +37,13 @@ optimistic in how much it covers, not in how exact it is). The Astra S beyond 4.
 Status of a number: `sensor maker` (the device's maker publishes it), `robot maker` (the robot's maker publishes it), `distributor`
 (integrators and distributors state it, the maker does not), `project` (set by this project).
 """
-import math
 
 import numpy as np
 
-COLOUR_LONG_SIDE = 960         # colour pictures are given with the device's proportions, the long side this many pixels: small
-                               # displays in the room are still read at this size, and a picture is about 90 KB as JPEG
+from roboaide.render.presets import AGENT as _AGENT
+
+COLOUR_LONG_SIDE = max(_AGENT["res"])   # colour pictures are given with the device's proportions, the long side that of the robot's
+                               # view preset (presets.AGENT: 854 x 480 for a 16:9 camera, JPEG quality 85, about 55 KB)
 RAY_LENGTH_M = 50.0            # how far a depth ray is followed: farther than any room; not a property of a device
 DEFAULT_COLOUR_SIZE = (COLOUR_LONG_SIDE, COLOUR_LONG_SIDE * 9 // 16)       # a 16:9 camera's picture
 # Depth pictures are given in a mode the device has (`given` in its record). For the RealSense devices 424 x 240, their smallest
@@ -124,7 +125,7 @@ DEVICES = dict(
 #              would be 5 cm from the lens, nearer than a D405 measures (7 cm), with the fingertips at the picture's corners; so the
 #              camera rests on the side of the gripper's base instead: the point between the pads 13 cm ahead, the fingertips in
 #              the picture, nothing that moves against it within 10 mm.
-# tests/robots/test_cameras.py checks these properties on the models.
+# tests/unit/robots/test_cameras.py checks these properties on the models.
 # One entry per device on a robot. colour / depth: the stream's name for the model (also the name of the camera in the robot's model).
 # turns: quarter turns counter-clockwise by which the picture of a camera that does not roll is turned before it is given out (1: the
 #        Stretch 3's head camera, mounted on its side).

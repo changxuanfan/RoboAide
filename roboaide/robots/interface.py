@@ -15,10 +15,15 @@ state()["native"].
 import collections
 import importlib
 import math
+
 import mujoco
 import numpy as np
-from .hands import HAND_SIDES as _SIDES          # noqa: E402  sides and names of the hands live in hands.py (the pad parameters of the whole robot's build() use the same set)
+
 from roboaide.physics import model as W
+
+from .hands import (
+    HAND_SIDES as _SIDES,  # sides and names of the hands live in hands.py (the pad parameters of the whole robot's build() use the same set)
+)
 
 NAMES = ("stretch3", "tiago_dual", "rby1a", "g1")
 SMOOTH_S = 0.05                     # moving-average window of force and torque readings (s), the same as in the Stretch package
@@ -55,6 +60,31 @@ STATE_FORMAT = """The common state():
   native: the package's Driver.state() unchanged"""
 
 
+# Files outside this repository a robot's build() reads (MuJoCo reads the Menagerie XML and resolves its meshes / textures itself, in
+# C++, so a Python file tracer does not see them): the cached home build (benchmark/home/cache.py) keys a robot build by the content of
+# every file under these folders of third_party/ (and by the robot's package code, which is under roboaide/). Checked by
+# tests/scenes/home/test_robot_cache.py: every asset file the built robot names lies under one of these folders or the package.
+SOURCES = dict(stretch3=("mujoco_menagerie/hello_robot_stretch_3",), tiago_dual=("mujoco_menagerie/pal_tiago_dual",),
+               rby1a=("mujoco_menagerie/rainbow_robotics_rby1",), g1=("mujoco_menagerie/unitree_g1",))
+
+
+def source_files(name):
+    """Every file of the robot's SOURCES folders (absolute paths, sorted). Missing folders raise: a robot cannot be built without them."""
+    import os
+
+    from roboaide.paths import THIRD_PARTY
+    from roboaide.physics.model_cache import tree_files
+    if name not in SOURCES:
+        raise ValueError(f"unknown robot {name!r}; the current line-up: {NAMES}")
+    out = []
+    for d in SOURCES[name]:
+        p = os.path.join(THIRD_PARTY, d)
+        if not os.path.isdir(p):
+            raise FileNotFoundError(f"robot {name}: source folder missing: {p}")
+        out += tree_files(p)
+    return sorted(out)
+
+
 def package(name):
     if name not in NAMES:
         raise ValueError(f"unknown robot {name!r}; the current line-up: {NAMES}")
@@ -72,7 +102,8 @@ def attach(spec, name, prefix="robot/", pose=(0.0, 0.0, 0.0)):
     0.79 m, wheeled robots on the floor)."""
     x, y, yaw = pose
     frame = spec.worldbody.add_frame(pos=[float(x), float(y), 0.0], quat=[math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
-    spec.attach(build(name), prefix=prefix, frame=frame)
+    from . import meshpack
+    meshpack.attach(spec, build(name), prefix=prefix, frame=frame)   # robot pieces held in memory move to the scene spec
     return spec
 
 
@@ -183,7 +214,7 @@ class Robot:
     def _raw(self):
         """This step's force readings: {("joints", name): tau, ("grippers", side): grip force on one side, ("ft", side): six-axis
         force/torque}. Only reads arrays, cheap."""
-        m, d, drv, out = self.m, self.d, self.driver, {}
+        d, drv, out = self.d, self.driver, {}
         if self.name == "tiago_dual":
             for g, G in drv.groups.items():
                 for i, n in enumerate(G["names"]):
@@ -326,6 +357,10 @@ def build_lineup(scene, humans=(), robot_name="g1", base_pose=ENTRANCE):
     advanced). scene: {'assets','world',...} (the return value of s01.build()); base_pose: (x, y, heading in degrees)."""
     spec = scene_spec(scene, humans)
     attach_lineup(spec, robot_name, (0.0, 0.0, 0.0))
+    from roboaide.physics import (
+        drag as _drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
+    )
+    _drag.prepare_spec(spec)
     model = spec.compile()
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)

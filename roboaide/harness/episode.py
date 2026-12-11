@@ -14,13 +14,15 @@ import copy
 import math
 import os
 import time
-from . import rules
-from .grader import summary_line
-from .agent.schema import check_json_schema, suggest
-from .agent.util import to_plain, text as prompt
-from .records import EpisodeRecords
+
 from . import capture as generic
 from . import predicates as P
+from . import rules
+from .agent.schema import check_json_schema, suggest
+from .agent.util import text as prompt
+from .agent.util import to_plain
+from .grader import summary_line
+from .records import EpisodeRecords
 
 WORKSPACE = "workspace"            # the model's own folder inside the episode folder
 
@@ -112,7 +114,10 @@ class Episode:
         # Observation tools: they do not advance the simulation. The harness's own, plus those the robot layer declares as not moving
         # (observation_tools(); a robot layer that declares none has all its tools treated as actions)
         self.obs_tools = {"look", "run_code", "observe_truth", "report"} | set(getattr(backend.robot, "observation_tools", lambda: ())())
-        self.rules_text = rules.robot_rules_text(self.C, lineup=bool(getattr(backend.robot, "CODE_NET", False)))      # the line-up robot layer gets its own wording
+        self.rules_text = rules.robot_rules_text(
+            self.C, lineup=bool(getattr(backend.robot, "CODE_NET", False)),
+            no_contact=getattr(backend, "resident_contact_policy", None) == "no_contact",
+        )
         c = self.C.get
         self._dt_sample, self._dt_safety = 1.0 / c("sample_hz"), 1.0 / c("safety_hz")
         self._think = c("think_latency_s")
@@ -141,10 +146,17 @@ class Episode:
         if hasattr(b.robot, "set_clock"):
             b.robot.set_clock(self.sim_time)                 # times in the robot layer's results follow the episode's clock (both from the start of the episode)
         s["next_sample"] = s["next_safety"] = b.t
+        snd = getattr(getattr(b, "sim", None), "fields", {}).get("sound")
+        s["sound_seq"] = snd.s["n"] if snd is not None else 0      # sounds made while the room was set up are not heard by the robot
         b.start_attribution()                              # who did it: recorded from the start of the episode (settling and random perturbation do not count)
         # penetration monitor over the whole episode, always on; only records and warns, does not change grading
         from roboaide.physics import monitor as penetration
-        b.pen = penetration.BenchMonitor(b, on_warning=lambda **kw: self.event("harness", "penetration_warning", **kw))
+        def penetration_warning(**details):
+            if "t" in details:
+                details["sample_t"] = details.pop("t")
+            self.event("harness", "penetration_warning", **details)
+
+        b.pen = penetration.BenchMonitor(b, on_warning=penetration_warning)
         self.grader.begin(b)
         self._safety(b.t)
         self._sample(b.t)
@@ -385,6 +397,10 @@ class Episode:
                 self.event("harness", "robot_truth_leak", tool=tool, why=bad)
         resp = dict(result=to_plain(result) if result is not None else dict(finished=True), sim_time=round(self.sim_time(), 2),
                     budget=dict(left_s=round(max(self.budget["time_s"] - self.used(), 0.0), 1)))
+        if hasattr(b, "sound_events"):                          # sounds heard since the previous response (the sound field keeps keep_s seconds)
+            heard, s["sound_seq"] = b.sound_events(s.get("sound_seq", 0))
+            if heard:                                           # times on the episode's clock, as sim_time
+                resp["sound_events"] = [dict(e, t=round(e["t"] - s["t0"], 2)) for e in heard]
         if s["over"] is not None:
             resp = dict(result=dict(finished=True), finished=True)            # nothing more is revealed after the end
         self.event("robot", "tool_result", tool=tool, ok=bool((result or {}).get("ok", True)))
@@ -608,7 +624,7 @@ class Caregiver:
             try:
                 ep.b.sim.command(c["target"], c["verb"], **{k: ep.C.resolve(v) for k, v in c.get("args", {}).items()})
                 ep.event("harness", "caregiver_did", target=c["target"], verb=c["verb"], ok=True)
-            except Exception as e:                            # noqa  the behaviour layer refuses the command: log it, do not crash the episode
+            except Exception as e:                            # the behaviour layer refuses the command: log it, do not crash the episode
                 ep.event("harness", "caregiver_did", target=c["target"], verb=c["verb"], ok=False, error=str(e)[:200])
 
     def capture(self):

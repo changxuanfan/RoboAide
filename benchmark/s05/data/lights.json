@@ -1,0 +1,18 @@
+{
+ "room": "s05",
+ "note": "The child's room lights for task openings. Glows (star projector, night light) are not lights of the spec.",
+ "lights": {
+  "ceiling_main":   {"kind": "ceiling", "main": true, "shape": "round", "lm": 2500, "kelvin": 3000, "switch": "shell_sw_entry_rocker0 + shell_sw_bed_rocker0 (two-way)", "note": "flush ceiling lamp, door-side rocker and bed-head rocker"},
+  "ceiling_w":      {"kind": "ceiling (downlight)", "lm": 1100, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_bed_rocker0 (two-way, with ceiling_main)", "note": "recessed downlight (asset downlight, 100 deg wide spot), not a third flush dome; 1100 lm (slightly dimmer than 1500 lm)"},
+  "ceiling_e":      {"kind": "ceiling (downlight)", "lm": 1100, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_bed_rocker0 (two-way, with ceiling_main)", "note": "recessed downlight (asset downlight, 100 deg wide spot), not a third flush dome; 1100 lm (slightly dimmer than 1500 lm)"},
+  "bed_wall_light": {"kind": "reading", "lm": 100, "kelvin": 2700, "switch": "bed_wall_lamp_rocker0", "note": "wall lamp over the bed head"},
+  "desk_lamp":      {"kind": "task", "lm": 150, "kelvin": 3000, "switch": "desk_lamp_button", "note": "articulated desk lamp, push button"},
+  "aquarium_light": {"kind": "cabinet", "lm": 120, "kelvin": 6500, "switch": "aquarium_light_button", "note": "aquarium hood light, push button on the lid (the timer is a preset only)"},
+  "lamp_bedside_bulb": {"kind": "bedside", "lm": 120, "kelvin": 2700, "switch": "lamp_bedside_button", "note": "white bedside table lamp, push button (listed so it is on under all_on)"}
+ },
+ "presets": {
+  "all_on": "every light of `lights`",
+  "one_on": [["desk_lamp"], ["bed_wall_light"], ["ceiling_main"]]
+ },
+ "times": ["day", "evening", "night"]
+}

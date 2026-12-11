@@ -1,0 +1,4389 @@
+{
+"rows": [
+{
+"step": "shell_standin",
+"zone": "shell"
+},
+{
+"step": "shell_context",
+"zone": "shell",
+"room_only": true
+},
+{
+"object": "window_casement_s04w",
+"name": "win_s04_w",
+"xy": [
+0.0,
+1.5
+],
+"z": 1.5,
+"yaw": -90.0,
+"raw": true,
+"fixed": true,
+"zone": "shell"
+},
+{
+"object": "door_bath_hinged_af2",
+"name": "bath_door",
+"xy": [
+3.7,
+2.3
+],
+"yaw": -90.0,
+"raw": true,
+"zone": "shell",
+"z": 0.0,
+"fixed": true
+},
+{
+"object": "switch_plate_single",
+"name": "bath_switch",
+"xy": [
+3.4,
+2.9935
+],
+"z": 1.0,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "shell"
+},
+{
+"object": "switch_plate_single",
+"name": "fan_switch",
+"xy": [
+3.15,
+2.9935
+],
+"z": 1.0,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "shell"
+},
+{
+"object": "call_panel",
+"name": "bath_call_panel",
+"xy": [
+3.26,
+2.9935
+],
+"z": 1.0,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "shell"
+},
+{
+"object": "lamp_night",
+"name": "bath_path_light",
+"xy": [
+3.4,
+2.9935
+],
+"z": 0.3,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "lighting"
+},
+{
+"object": "downlight",
+"name": "dl_wc",
+"xy": [
+0.55,
+0.85
+],
+"z": 2.4,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "lighting"
+},
+{
+"object": "downlight",
+"name": "dl_shower",
+"xy": [
+0.6,
+2.25
+],
+"z": 2.4,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "lighting"
+},
+{
+"object": "downlight",
+"name": "dl_centre",
+"xy": [
+2.0,
+1.55
+],
+"z": 2.4,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "lighting"
+},
+{
+"object": "downlight",
+"name": "dl_entry",
+"xy": [
+3.0,
+2.3
+],
+"z": 2.4,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "lighting"
+},
+{
+"object": "ceiling_lamp_flush",
+"name": "bath_main",
+"xy": [
+1.45,
+1.45
+],
+"z": 2.4,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "lighting"
+},
+{
+"object": "exhaust_fan",
+"name": "bath_fan",
+"xy": [
+1.05,
+2.55
+],
+"z": 2.4,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "shower"
+},
+{
+"object": "cove_strip",
+"name": "slot_vanity",
+"xy": [
+2.05,
+0.44
+],
+"z": 2.448,
+"raw": true,
+"fixed": true,
+"pose": [
+2.05,
+0.44,
+2.448,
+0.0,
+1.0,
+0.0,
+0.0
+],
+"zone": "lighting"
+},
+{
+"object": "wheelchair",
+"name": "wheelchair",
+"xy": [
+2.55,
+1.34
+],
+"raw": true,
+"fixed": false,
+"zone": "resident",
+"when": {
+"opening": [
+"wheelchair",
+"toilet",
+"toilet_rx",
+"shower_seat_rx",
+"shower_seat",
+"vanity_aside",
+"towel_rail"
+]
+},
+"resident_only": true
+},
+{
+"object": "wheelchair_cushion",
+"xy": [
+2.55,
+1.34
+],
+"raw": true,
+"fixed": false,
+"zone": "resident",
+"when": {
+"opening": [
+"wheelchair",
+"toilet",
+"toilet_rx",
+"shower_seat_rx",
+"shower_seat",
+"vanity_aside",
+"towel_rail"
+]
+},
+"resident_only": true
+},
+{
+"object": "vanity_terrazzo_accessible",
+"name": "vanity",
+"xy": [
+2.55,
+0.0
+],
+"z": 0.0,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "tap_basin_lever",
+"name": "tap",
+"xy": [
+2.415,
+0.072
+],
+"z": 0.84,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "tumbler_rinse_celadon",
+"name": "rinse_tumbler",
+"xy": [
+2.232,
+0.072
+],
+"z": 0.8405,
+"yaw": 0,
+"raw": true,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "bottle_handsoap_lock",
+"name": "wash_soap",
+"xy": [
+2.07,
+0.105
+],
+"z": 0.8405,
+"yaw": 90,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "toothbrush_teal",
+"name": "wash_brush_teal",
+"xy": [
+2.227,
+0.08
+],
+"z": 0.8445,
+"raw": true,
+"fixed": false,
+"pose": [
+2.227,
+0.08,
+0.8445,
+0.992546,
+0.121869,
+0.0,
+0.0
+],
+"zone": "vanity"
+},
+{
+"object": "toothbrush_amber",
+"name": "wash_brush_amber",
+"xy": [
+2.24,
+0.074
+],
+"z": 0.8445,
+"raw": true,
+"fixed": false,
+"pose": [
+2.24,
+0.074,
+0.8445,
+0.932688,
+0.11452,
+0.041682,
+0.339471
+],
+"zone": "vanity"
+},
+{
+"object": "tray_rinse_ivory",
+"name": "daily_rinse_dish",
+"xy": [
+2.84,
+0.21
+],
+"z": 0.8405,
+"yaw": 90,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "tube_toothpaste",
+"name": "wash_toothpaste",
+"xy": [
+2.88,
+0.23
+],
+"z": 0.8565,
+"yaw": 90,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "case_denture_snap",
+"name": "wash_denture_case",
+"xy": [
+2.95,
+0.29
+],
+"z": 0.6675,
+"yaw": 90,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "pack_denture_tablets",
+"name": "wash_denture_cleaner",
+"xy": [
+3.04,
+0.13
+],
+"z": 0.6675,
+"yaw": 0,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "mirror_cabinet_round_af2",
+"name": "mirror_cabinet",
+"xy": [
+2.55,
+0.0
+],
+"z": 0.0,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "switch_plate_double",
+"name": "mirror_switch",
+"xy": [
+3.4,
+0.006699999999999999
+],
+"z": 1.0,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "sconce_opal_bronze",
+"name": "sconce_w",
+"xy": [
+1.875,
+0.0
+],
+"z": 1.45,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "sconce_opal_bronze",
+"name": "sconce_e",
+"xy": [
+3.225,
+0.0
+],
+"z": 1.45,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "art_inkwash_lotus",
+"name": "art_main",
+"xy": [
+3.5,
+1.01
+],
+"z": 1.8,
+"yaw": 180,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "mirror_magnifier_arm",
+"name": "magnifier",
+"xy": [
+1.88,
+0.0065
+],
+"z": 1.18,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "rail_towel_heated",
+"name": "towel_rail",
+"xy": [
+1.62,
+2.9935
+],
+"z": 0.0,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "linen"
+},
+{
+"object": "cabinet_linen_builtin_w110",
+"name": "linen_cabinet",
+"xy": [
+2.47,
+2.9935
+],
+"z": 0.0,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "linen"
+},
+{
+"object": "art_ink_pebbles",
+"name": "art_niche",
+"xy": [
+2.375,
+2.989
+],
+"z": 1.03,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "linen"
+},
+{
+"object": "mat_bath_waffle",
+"name": "bath_mat",
+"xy": [
+1.775,
+1.95
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "linen"
+},
+{
+"object": "towel_blue",
+"name": "bath_towel",
+"xy": [
+2.536,
+2.78
+],
+"z": 0.9505,
+"yaw": 90.0,
+"fixed": false,
+"zone": "linen"
+},
+{
+"object": "shirt_folded",
+"name": "clean_clothes",
+"xy": [
+2.844,
+2.78
+],
+"z": 0.9505,
+"yaw": 90.0,
+"fixed": false,
+"zone": "linen"
+},
+{
+"object": "bottle_shampoo",
+"name": "shampoo",
+"xy": [
+2.052,
+2.8
+],
+"z": 0.5505,
+"yaw": 0.0,
+"fixed": false,
+"zone": "shower"
+},
+{
+"object": "bottle_body_wash",
+"name": "body_wash",
+"xy": [
+2.1576,
+2.8
+],
+"z": 0.5505,
+"yaw": 0.0,
+"fixed": false,
+"zone": "shower"
+},
+{
+"step": "column",
+"origin": [
+0.6,
+2.9935
+],
+"yaw_deg": -90.0,
+"zone": "shower"
+},
+{
+"step": "shower",
+"origin": [
+-0.004,
+2.305,
+0.0
+],
+"yaw_deg": 0.0,
+"panel": [
+0.001,
+1.75,
+0.8
+],
+"zone": "shower",
+"assets": {
+"shower_seat": "seat_shower_teak",
+"shower_mount": "landing_suction_tile",
+"shower_handle": "grab_bar_suction"
+}
+},
+{
+"object": "stool_shower_teak",
+"name": "shower_stool",
+"xy": [
+0.24,
+1.75
+],
+"z": 0.0,
+"yaw": 0,
+"raw": true,
+"fixed": false,
+"zone": "shower"
+},
+{
+"object": "drain_linear_serviced",
+"name": "shower_drain",
+"xy": [
+0.07,
+2.005
+],
+"z": 0,
+"raw": true,
+"zone": "shower"
+},
+{
+"object": "night_light",
+"name": "bath_night_light",
+"xy": [
+1.276,
+0.2
+],
+"z": 0.395,
+"yaw": 90,
+"raw": true,
+"zone": "wc"
+},
+{
+"object": "wc_wallhung_smart",
+"name": "toilet",
+"xy": [
+0.92,
+0.2
+],
+"z": 0.0,
+"yaw": 180,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "wc_unit_walnut_af2",
+"name": "wc_unit",
+"xy": [
+0.92,
+0.2
+],
+"z": 1.6,
+"yaw": 90.0,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "plate_flush_dual",
+"name": "wc_flush_plate",
+"xy": [
+0.92,
+0.2
+],
+"z": 1.0,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "bar_grab_fold",
+"name": "wc_bar_fold",
+"xy": [
+1.27,
+0.2
+],
+"z": 0.78,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "holder_toilet_roll",
+"name": "wc_roll_holder",
+"xy": [
+0.495,
+0.2
+],
+"z": 0.64,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "cord_pull_emergency",
+"name": "cord_wc",
+"xy": [
+1.42,
+0.1
+],
+"z": 2.4,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "cord_pull_emergency",
+"name": "cord_shower",
+"xy": [
+0.05,
+2.02
+],
+"z": 2.4,
+"raw": true,
+"fixed": true,
+"zone": "shower"
+},
+{
+"object": "roll_toilet_soft",
+"name": "wc_roll",
+"xy": [
+0.37,
+0.27
+],
+"z": 0.628,
+"raw": true,
+"fixed": false,
+"pose": [
+0.37,
+0.27,
+0.628,
+0.5,
+0.5,
+0.5,
+0.5
+],
+"zone": "wc",
+"yaw": 90
+},
+{
+"object": "cabinet_side_tall_oak",
+"name": "side_cabinet",
+"xy": [
+0.005,
+0.795
+],
+"z": 0.0,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "rack_shower",
+"name": "shower_rack",
+"xy": [
+0.005,
+2.7535
+],
+"z": 1.05,
+"yaw": 0,
+"raw": true,
+"fixed": true,
+"zone": "shower"
+},
+{
+"object": "hook_robe_bronze",
+"name": "robe_hook_a",
+"xy": [
+1.63,
+0.0
+],
+"z": 1.7,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "hook_robe_bronze",
+"name": "robe_hook_b",
+"xy": [
+1.76,
+0.0
+],
+"z": 1.7,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "wc"
+},
+{
+"object": "shelf_tier_oak_two",
+"name": "shelves_east",
+"xy": [
+3.5,
+1.01
+],
+"z": 1.05,
+"yaw": 180,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "shelf_rail_oak",
+"name": "shelf_rail",
+"xy": [
+1.62,
+2.9935
+],
+"z": 1.78,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "linen"
+},
+{
+"object": "shelf_shower_teak_two",
+"name": "shower_shelves",
+"xy": [
+1.14,
+2.9935
+],
+"z": 1.05,
+"yaw": -90,
+"raw": true,
+"fixed": true,
+"zone": "shower"
+},
+{
+"object": "hook_robe_bronze",
+"name": "robe_hook_c",
+"xy": [
+1.92,
+2.7
+],
+"z": 1.7,
+"yaw": 180,
+"raw": true,
+"fixed": true,
+"zone": "linen"
+},
+{
+"object": "pack_wipes",
+"name": "f_lc_drawer_a_0",
+"xy": [
+2.0766,
+2.8729
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_medical_tape",
+"name": "f_lc_drawer_a_1",
+"xy": [
+2.7019,
+2.9009
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pack_bandaid",
+"name": "f_lc_drawer_a_2",
+"xy": [
+2.0291,
+2.8031
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_ps_sewing_needle_case",
+"name": "f_lc_drawer_a_3",
+"xy": [
+2.898,
+2.909
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "care_weekly_case_plain_empty",
+"name": "f_lc_drawer_a_5",
+"xy": [
+2.2576,
+2.8755
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "case_care_zip",
+"name": "f_lc_drawer_a_6",
+"xy": [
+2.4235,
+2.8768
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "adhesive_tape",
+"name": "f_lc_drawer_a_7",
+"xy": [
+2.7552,
+2.9009
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "bandage_1",
+"name": "f_lc_drawer_a_8",
+"xy": [
+2.6454,
+2.8988
+],
+"z": 0.12,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "case_linen_index_tabs",
+"name": "f_lc_drawer_a_9",
+"xy": [
+2.5614,
+2.89
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "clip_linen_beech",
+"name": "f_lc_drawer_a_10",
+"xy": [
+2.1161,
+2.8044
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "thread_spool_3",
+"name": "f_lc_drawer_a_11",
+"xy": [
+2.8154,
+2.901
+],
+"z": 0.12,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "underwear_folded",
+"name": "f_lc_drawer_b_1",
+"xy": [
+2.1015,
+2.8257
+],
+"z": 0.29,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "socks_grey",
+"name": "f_lc_drawer_b_4",
+"xy": [
+2.7644,
+2.8676
+],
+"z": 0.29,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_washcloth_linen",
+"name": "f_lc_drawer_b_6",
+"xy": [
+2.5917,
+2.864
+],
+"z": 0.29,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_caddy",
+"name": "f_lc_lower_0",
+"xy": [
+2.4468,
+2.8206
+],
+"z": 0.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_nv_glass_spray",
+"name": "f_lc_lower_0_1",
+"xy": [
+2.4787,
+2.8544
+],
+"z": 0.5715,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_ps_toilet_bowl_cleaner",
+"name": "f_lc_lower_0_2",
+"xy": [
+2.5397,
+2.8524
+],
+"z": 0.5715,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_fc_spray_bottle",
+"name": "f_lc_lower_0_0",
+"xy": [
+2.3367,
+2.8384
+],
+"z": 0.5715,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_ps_bleach_bottle",
+"name": "f_lc_lower_3",
+"xy": [
+2.758,
+2.9343
+],
+"z": 0.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tray_cleaning_enamel",
+"name": "f_lc_band0_0",
+"xy": [
+2.3354,
+2.9185
+],
+"z": 1.32,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_drain_cleaner",
+"name": "f_lc_band0_2",
+"xy": [
+2.0247,
+2.7735
+],
+"z": 1.32,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_disinf_disinfectant_a01",
+"name": "f_lc_band0_3",
+"xy": [
+2.1492,
+2.7793
+],
+"z": 1.32,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_sponge_cleaning_sponge_b01",
+"name": "f_lc_band0_5",
+"xy": [
+2.6899,
+2.9432
+],
+"z": 1.32,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "scrub_pad_non_scratch",
+"name": "f_lc_band0_8",
+"xy": [
+2.7958,
+2.949
+],
+"z": 1.32,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "stain_brush_oval",
+"name": "f_lc_band0_9",
+"xy": [
+2.9068,
+2.9555
+],
+"z": 1.32,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "dish_towel",
+"name": "f_lc_band0_10",
+"xy": [
+2.0592,
+2.8941
+],
+"z": 1.32,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "rinse_jug_spare",
+"name": "f_lc_band0_11",
+"xy": [
+2.563,
+2.9376
+],
+"z": 1.32,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "laundry_detergent_bottle",
+"name": "f_lc_band1_tall_0",
+"xy": [
+2.754,
+2.7735
+],
+"z": 1.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_plunger",
+"name": "f_lc_band1_tall_1",
+"xy": [
+2.5666,
+2.8925
+],
+"z": 1.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_ps_descaler_bottle",
+"name": "f_lc_band1_tall_2",
+"xy": [
+2.6321,
+2.7701
+],
+"z": 1.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_ps_all_purpose_cleaner_bottle",
+"name": "f_lc_band1_tall_3",
+"xy": [
+2.8084,
+2.9413
+],
+"z": 1.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "bottle_toilet_cleaner",
+"name": "f_lc_band1_tall_4",
+"xy": [
+2.9106,
+2.942
+],
+"z": 1.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "bottle_disinfectant",
+"name": "f_lc_band1_tall_5",
+"xy": [
+2.5216,
+2.762
+],
+"z": 1.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "squeegee_shower",
+"name": "f_lc_band1_tall_6",
+"xy": [
+2.6126,
+2.7015
+],
+"z": 1.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "laundry_stain_treatment_bottle",
+"name": "f_lc_band1_tall_7",
+"xy": [
+2.8395,
+2.7775
+],
+"z": 1.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_firstaidbox_safety_firstaidkit_box_plastic_a01",
+"name": "f_lc_band1_low_1",
+"xy": [
+2.1491,
+2.7441
+],
+"z": 1.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "firstaid_soft_2",
+"name": "f_lc_band1_low_2",
+"xy": [
+2.0709,
+2.8749
+],
+"z": 1.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pack_med_b",
+"name": "f_lc_band1_low_4",
+"xy": [
+1.9908,
+2.7064
+],
+"z": 1.551,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "gloves_work",
+"name": "f_lc_band1_low_5",
+"xy": [
+2.3935,
+2.9328
+],
+"z": 1.551,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tray_reserve_gauze",
+"name": "f_lc_band2_1",
+"xy": [
+2.3652,
+2.9124
+],
+"z": 1.776,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "box_floss_reserve",
+"name": "f_lc_band2_2",
+"xy": [
+2.1055,
+2.8979
+],
+"z": 1.776,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tissue_pack_2",
+"name": "f_lc_band2_4",
+"xy": [
+2.1235,
+2.761
+],
+"z": 1.776,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "small_wash_bowl_spare",
+"name": "f_lc_band2_6",
+"xy": [
+1.9999,
+2.7595
+],
+"z": 1.776,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_storage_bin_black_small",
+"name": "f_lc_top_0",
+"xy": [
+2.0878,
+2.8801
+],
+"z": 2.011,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "battery_1",
+"name": "f_lc_top_0_1",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+2.02382,
+2.84032,
+2.03318,
+0.3863018,
+-0.6215109,
+0.3597788,
+0.5788388
+]
+},
+{
+"object": "fill_basket_fabric_liner",
+"name": "f_lc_top_1",
+"xy": [
+2.3609,
+2.8981
+],
+"z": 2.011,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "battery_2",
+"name": "f_lc_top_1_1",
+"xy": [
+2.3994,
+2.8658
+],
+"z": 2.022,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "sewing_tin",
+"name": "f_lc_top_3",
+"xy": [
+2.7687,
+2.9342
+],
+"z": 2.011,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "carton_apron_refill",
+"name": "f_lc_top2_0",
+"xy": [
+2.612,
+2.9045
+],
+"z": 2.201,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "box_mouth_swab_reserve",
+"name": "f_lc_top2_1",
+"xy": [
+2.3479,
+2.8979
+],
+"z": 2.201,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "dish_towel",
+"name": "f_lc_top2_2",
+"xy": [
+2.0592,
+2.8941
+],
+"z": 2.201,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tray_laundry_slim",
+"name": "f_lc_top2_3",
+"xy": [
+2.1225,
+2.7737
+],
+"z": 2.201,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "sanitizer_dispenser",
+"name": "f_lc_niche_1",
+"xy": [
+1.9894,
+2.9341
+],
+"z": 0.951,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_clipboard",
+"name": "f_lc_niche_2",
+"xy": [
+2.2311,
+2.8582
+],
+"z": 0.951,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tray_paper_dry",
+"name": "f_sc_lower_0",
+"xy": [
+0.099,
+0.7705
+],
+"z": 0.099,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "box_dry_face_pads",
+"name": "f_sc_lower_1",
+"xy": [
+0.225,
+0.694
+],
+"z": 0.099,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_wipes_pack",
+"name": "f_sc_shelf_1",
+"xy": [
+0.1478,
+0.7461
+],
+"z": 0.481,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_apron",
+"name": "f_sc_shelf_2",
+"xy": [
+0.0324,
+0.7945
+],
+"z": 0.481,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "wet_wipes_2",
+"name": "f_sc_shelf_3",
+"xy": [
+0.1152,
+0.752
+],
+"z": 0.6318,
+"yaw": 90,
+"fixed": false,
+"zone": "fill",
+"raw": true,
+"mass": 0.334
+},
+{
+"object": "wet_wipe_sheet",
+"name": "f_sc_shelf_3_s0",
+"xy": [
+0.1152,
+0.752
+],
+"z": 0.6883,
+"yaw": 90.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "wet_wipe_sheet",
+"name": "f_sc_shelf_3_s1",
+"xy": [
+0.1152,
+0.752
+],
+"z": 0.6883,
+"yaw": 90.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "wet_wipe_sheet",
+"name": "f_sc_shelf_3_s2",
+"xy": [
+0.1152,
+0.752
+],
+"z": 0.6883,
+"yaw": 90.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"xml": "<weld name=\"f_sc_shelf_3_hold0\" body1=\"f_sc_shelf_3_pack\" body2=\"f_sc_shelf_3_s0_sheet\" relpose=\"0 0 0.05650 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_sc_shelf_3_hold1\" body1=\"f_sc_shelf_3_pack\" body2=\"f_sc_shelf_3_s1_sheet\" relpose=\"0 0 0.05650 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_sc_shelf_3_hold2\" body1=\"f_sc_shelf_3_pack\" body2=\"f_sc_shelf_3_s2_sheet\" relpose=\"0 0 0.05650 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/>",
+"into": "equality"
+},
+{
+"object": "fill_gloves_box",
+"name": "f_sc_niche_0",
+"xy": [
+0.1088,
+0.795
+],
+"z": 0.901,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "succulent_2",
+"name": "f_sc_top_0",
+"xy": [
+0.076,
+0.7369
+],
+"z": 1.423,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_glassvase_misc_glass_vase_a01",
+"name": "f_sc_top_2",
+"xy": [
+0.0711,
+0.8589
+],
+"z": 1.423,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "denture_box_soak",
+"name": "f_mc_floor_w_0",
+"xy": [
+2.3896,
+-0.1225
+],
+"z": 1.2166,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "denture_basket_drain",
+"name": "f_mc_floor_w_1",
+"xy": [
+2.5331,
+-0.13
+],
+"z": 1.2127,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "denture_full_upper",
+"name": "f_mc_floor_w_2",
+"xy": [
+2.3499,
+-0.0723
+],
+"z": 1.2052,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "denture_full_lower",
+"name": "f_mc_floor_w_3",
+"xy": [
+2.4169,
+-0.0161
+],
+"z": 1.2057,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_ps_toothbrush",
+"name": "f_mc_floor_w_5",
+"xy": [
+2.6908,
+-0.086
+],
+"z": 1.6334,
+"fixed": false,
+"zone": "fill",
+"pose": [
+2.6908,
+-0.086,
+1.6334,
+0.5,
+-0.5,
+-0.5,
+0.5
+],
+"raw": true
+},
+{
+"object": "pack_med_c",
+"name": "f_mc_shelf1_w_0",
+"xy": [
+2.7693,
+-0.1081
+],
+"z": 1.3434,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "pack_bp_pills",
+"name": "f_mc_shelf1_w_1",
+"xy": [
+2.4529,
+-0.0289
+],
+"z": 1.343,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "nasal_spray_capped",
+"name": "f_mc_shelf1_w_2",
+"xy": [
+2.6785,
+-0.1463
+],
+"z": 1.625,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_ps_face_cream_jar",
+"name": "f_mc_shelf1_w_3",
+"xy": [
+2.3379,
+-0.1131
+],
+"z": 1.484,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "toothpaste_3",
+"name": "f_mc_shelf1_w_4",
+"xy": [
+2.4867,
+-0.0801
+],
+"z": 1.6504,
+"fixed": false,
+"zone": "fill",
+"pose": [
+2.4867,
+-0.0801,
+1.6504,
+0.5,
+-0.5,
+-0.5,
+0.5
+],
+"raw": true
+},
+{
+"object": "bottle_mouth_rinse",
+"name": "f_mc_shelf1_w_5",
+"xy": [
+2.3143,
+-0.1367
+],
+"z": 1.625,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "pack_med_a",
+"name": "f_mc_shelf1_e_0",
+"xy": [
+2.3382,
+-0.0289
+],
+"z": 1.343,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "hearing_aid_case",
+"name": "f_mc_shelf1_e_1",
+"xy": [
+2.54,
+-0.1316
+],
+"z": 1.343,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "hearing_aid_left",
+"name": "f_mc_shelf1_e_1_aid_l",
+"xy": [
+2.5595,
+-0.1359
+],
+"z": 1.3495,
+"yaw": -180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "hearing_aid_right",
+"name": "f_mc_shelf1_e_1_aid_r",
+"xy": [
+2.5205,
+-0.1359
+],
+"z": 1.3495,
+"yaw": -180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "blister_box_drawer",
+"name": "f_mc_shelf1_e_2",
+"xy": [
+2.4319,
+-0.1283
+],
+"z": 1.3385,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "care_labelled_oral_cleaner_bottle",
+"name": "f_mc_shelf1_e_3",
+"xy": [
+2.4581,
+-0.1377
+],
+"z": 1.6273,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "basket_denture_oval",
+"name": "f_mc_shelf1_e_4",
+"xy": [
+2.3425,
+-0.1232
+],
+"z": 1.3448,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_ps_nail_polish_bottle",
+"name": "f_mc_shelf2_w_1",
+"xy": [
+2.3488,
+-0.0358
+],
+"z": 1.4847,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_ps_perfume_bottle",
+"name": "f_mc_shelf2_w_2",
+"xy": [
+2.6144,
+-0.1448
+],
+"z": 1.627,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_vial_container_vial_glass_a01",
+"name": "f_mc_shelf2_w_3",
+"xy": [
+2.6925,
+-0.1466
+],
+"z": 1.4841,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "floral_water",
+"name": "f_mc_shelf2_w_4",
+"xy": [
+2.3854,
+-0.137
+],
+"z": 1.625,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_ps_eyeglass_case",
+"name": "f_mc_shelf2_w_5",
+"xy": [
+2.4718,
+-0.1315
+],
+"z": 1.8462,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_ps_comb",
+"name": "f_mc_shelf2_w_6",
+"xy": [
+2.6575,
+-0.1007
+],
+"z": 1.8484,
+"fixed": false,
+"zone": "fill",
+"pose": [
+2.6575,
+-0.1007,
+1.8484,
+0.0,
+-0.0,
+-0.707107,
+0.707107
+],
+"raw": true
+},
+{
+"object": "fill_ps_dropper_bottle",
+"name": "f_mc_shelf2_w_7",
+"xy": [
+2.3017,
+-0.0337
+],
+"z": 1.4843,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "face_cream_3",
+"name": "f_mc_shelf2_e_0",
+"xy": [
+2.4054,
+-0.0377
+],
+"z": 1.484,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "contact_lens_case_2",
+"name": "f_mc_shelf2_e_2",
+"xy": [
+2.7621,
+-0.1484
+],
+"z": 1.484,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "razor_sleeved",
+"name": "f_mc_shelf2_e_3",
+"xy": [
+2.7373,
+-0.1528
+],
+"z": 1.6253,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "hearing_aid_case_soft_2",
+"name": "f_mc_shelf2_e_4",
+"xy": [
+2.4439,
+-0.1275
+],
+"z": 1.484,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "glasses_case_hard_2",
+"name": "f_mc_shelf2_e_5",
+"xy": [
+2.579,
+-0.13
+],
+"z": 1.4833,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "lotion_pump",
+"name": "f_mc_shelf2_e_6",
+"xy": [
+2.5357,
+-0.1418
+],
+"z": 1.625,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "pill_bottle_small",
+"name": "f_mc_floor_e_0",
+"xy": [
+2.7155,
+-0.14
+],
+"z": 1.343,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "medicated_oil",
+"name": "f_mc_floor_e_1",
+"xy": [
+2.5249,
+-0.0301
+],
+"z": 1.3431,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_pill_cutter",
+"name": "f_mc_floor_e_2",
+"xy": [
+2.6348,
+-0.13
+],
+"z": 1.3441,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "blister_card",
+"name": "f_mc_pill_drawer_0",
+"xy": [
+2.698,
+-0.079
+],
+"z": 1.224,
+"yaw": 180,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p0",
+"xy": [
+2.732,
+-0.069
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p1",
+"xy": [
+2.715,
+-0.069
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p2",
+"xy": [
+2.698,
+-0.069
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p3",
+"xy": [
+2.681,
+-0.069
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p4",
+"xy": [
+2.664,
+-0.069
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p5",
+"xy": [
+2.732,
+-0.089
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p6",
+"xy": [
+2.715,
+-0.089
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p7",
+"xy": [
+2.698,
+-0.089
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p8",
+"xy": [
+2.681,
+-0.089
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pill_tablet",
+"name": "f_mc_pill_drawer_0_p9",
+"xy": [
+2.664,
+-0.089
+],
+"z": 1.2271,
+"yaw": 180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"xml": "<weld name=\"f_mc_pill_drawer_0_w0\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p0_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w1\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p1_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w2\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p2_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w3\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p3_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w4\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p4_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w5\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p5_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w6\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p6_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w7\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p7_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w8\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p8_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_mc_pill_drawer_0_w9\" body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p9_pill\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/>",
+"into": "equality"
+},
+{
+"xml": "<exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p0_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p1_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p2_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p3_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p4_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p5_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p6_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p7_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p8_pill\"/><exclude body1=\"f_mc_pill_drawer_0_card\" body2=\"f_mc_pill_drawer_0_p9_pill\"/>",
+"into": "contact"
+},
+{
+"object": "nail_clipper",
+"name": "f_v_drawer_top_0",
+"xy": [
+2.8575,
+0.389
+],
+"z": 0.668,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "glasses_case",
+"name": "f_v_drawer_top_2",
+"xy": [
+2.8275,
+0.148
+],
+"z": 0.668,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "care_grooming_brush_oval",
+"name": "f_v_drawer_top_5",
+"xy": [
+2.836,
+0.294
+],
+"z": 0.668,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_timer_utensil_kitchentimer_a01",
+"name": "f_v_drawer_bottom_1",
+"xy": [
+2.9337,
+0.3863
+],
+"z": 0.376,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_bandage_bandage_medical_a03",
+"name": "f_v_drawer_bottom_3",
+"xy": [
+2.9314,
+0.3216
+],
+"z": 0.376,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "blister_box",
+"name": "f_v_drawer_bottom_4",
+"xy": [
+3.04,
+0.3429
+],
+"z": 0.376,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pack_toothpaste",
+"name": "f_v_drawer_bottom_5",
+"xy": [
+2.8246,
+0.1303
+],
+"z": 0.376,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pack_soap_cream",
+"name": "f_v_drawer_bottom_7",
+"xy": [
+2.9164,
+0.2249
+],
+"z": 0.376,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pack_soap",
+"name": "f_v_drawer_bottom_8",
+"xy": [
+2.827,
+0.2668
+],
+"z": 0.376,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_tweezers_case",
+"name": "f_v_drawer_bottom_9",
+"xy": [
+2.9033,
+0.1002
+],
+"z": 0.376,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_soap_dish_bamboo",
+"name": "f_v_deck_e_0",
+"xy": [
+3.055,
+0.0851
+],
+"z": 0.8405,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "care_ceramic_denture_cup",
+"name": "f_v_deck_e2_0",
+"xy": [
+2.695,
+0.0705
+],
+"z": 0.8405,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "jar_cotton_wash",
+"name": "f_v_deck_w_0",
+"xy": [
+2.045,
+0.1863
+],
+"z": 0.8405,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "basket_linen_landing",
+"name": "f_ledge_s_0",
+"xy": [
+2.59,
+2.8735
+],
+"z": 2.011,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_washcloth_olive_green",
+"name": "f_ledge_s_0_0",
+"xy": [
+2.59,
+2.8735
+],
+"z": 2.016,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_face_roll",
+"name": "f_ledge_s_1",
+"xy": [
+2.75,
+2.8935
+],
+"z": 2.201,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_as_basket_boat",
+"name": "f_ledge_s_2",
+"xy": [
+2.8,
+2.765
+],
+"z": 1.321,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "basket_1",
+"name": "f_ledge_s_3",
+"xy": [
+2.5,
+2.73
+],
+"z": 1.321,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_washcloth_olive_green",
+"name": "f_ledge_s_4",
+"xy": [
+2.93,
+2.8935
+],
+"z": 2.201,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_orchid_pot",
+"name": "f_ledge_s_5",
+"xy": [
+0.235,
+0.8
+],
+"z": 1.423,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "storage_basket_small_2",
+"name": "f_ledge_s_6",
+"xy": [
+2.91,
+2.8735
+],
+"z": 2.011,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "case_linen_index_tabs",
+"name": "f_ledge_s_6_0",
+"xy": [
+2.91,
+2.8735
+],
+"z": 2.0165,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_face_roll",
+"name": "f_ledge_s_7",
+"xy": [
+2.82,
+2.8935
+],
+"z": 2.201,
+"yaw": -90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "bottle_body_lotion",
+"name": "f_shelf_e0_0",
+"xy": [
+3.4527,
+1.1731
+],
+"z": 1.05,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "jar_barrier_balm",
+"name": "f_shelf_e0_1",
+"xy": [
+3.4487,
+1.0925
+],
+"z": 1.05,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "care_handbalm_tube_small",
+"name": "f_shelf_e0_2",
+"xy": [
+3.47,
+1.0239
+],
+"z": 1.05,
+"yaw": 180,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "care_low_paper_sort_tray",
+"name": "f_shelf_e0_3",
+"xy": [
+3.4245,
+0.8926
+],
+"z": 1.05,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "table_clock",
+"name": "f_shelf_e1_0",
+"xy": [
+3.4503,
+1.1791
+],
+"z": 1.5,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "basket_washcloth_woven_return",
+"name": "f_shelf_e1_3",
+"xy": [
+3.4302,
+1.0296
+],
+"z": 1.5,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_vase_decor_vase_b01",
+"name": "f_shelf_e1_4",
+"xy": [
+3.4245,
+0.8604
+],
+"z": 1.5,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_folded",
+"name": "f_shelf_rail_0",
+"xy": [
+1.5074,
+2.8893
+],
+"z": 1.78,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_plant_container",
+"name": "f_shelf_rail_1",
+"xy": [
+1.7698,
+2.8824
+],
+"z": 1.78,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_folded",
+"name": "f_shelf_rail2_0",
+"xy": [
+1.5142,
+2.8893
+],
+"z": 2.1,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_washcloth_olive_green",
+"name": "f_shelf_rail2_1",
+"xy": [
+1.7698,
+2.9119
+],
+"z": 2.1,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "rinsing_caddy_mesh_bottom",
+"name": "f_shower_sh0_0",
+"xy": [
+1.0124,
+2.9394
+],
+"z": 1.05,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "sponge_1",
+"name": "f_shower_sh0_0_0",
+"xy": [
+1.0054,
+2.9384
+],
+"z": 1.0552,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_bath_thermo",
+"name": "f_shower_sh0_2",
+"xy": [
+1.167,
+2.9405
+],
+"z": 1.05,
+"yaw": 270,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "short_handled_nail_brush",
+"name": "f_shower_sh0_3",
+"xy": [
+1.2946,
+2.964
+],
+"z": 1.05,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_ps_shampoo_bottle",
+"name": "f_shower_sh1_0",
+"xy": [
+0.9734,
+2.9135
+],
+"z": 1.35,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_bath_mitt",
+"name": "f_shower_sh1_1",
+"xy": [
+1.1488,
+2.9215
+],
+"z": 1.35,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "wash_sponge_body",
+"name": "f_shower_sh1_2",
+"xy": [
+1.3049,
+2.9521
+],
+"z": 1.35,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_om_bath_brush_round",
+"name": "f_shower_sh2_1",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+1.24396,
+2.95779,
+1.68498,
+0.1862912,
+0.7007736,
+0.1769185,
+-0.6655161
+]
+},
+{
+"object": "sponge_3",
+"name": "f_shower_rack_1",
+"xy": [
+0.0705,
+2.851
+],
+"z": 1.051,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "soap_dish",
+"name": "f_shower_niche_0",
+"xy": [
+-0.0501,
+1.6348
+],
+"z": 0.951,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_soapbar_cleaning_barsoap_b01",
+"name": "f_shower_niche_1",
+"xy": [
+-0.0543,
+1.7504
+],
+"z": 0.951,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "shower_cap_net_pouch",
+"name": "f_shower_niche_3",
+"xy": [
+-0.0506,
+1.8761
+],
+"z": 0.951,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "book2",
+"name": "f_wc_shelf_0",
+"xy": [
+1.0783,
+0.2349
+],
+"z": 1.6201,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "book7",
+"name": "f_wc_shelf_1",
+"xy": [
+0.9369,
+0.236
+],
+"z": 1.619,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "pocket_radio",
+"name": "f_wc_shelf_2",
+"xy": [
+0.8117,
+0.262
+],
+"z": 1.6196,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "tissue_box",
+"name": "f_wc_shelf_3",
+"xy": [
+0.6306,
+0.2719
+],
+"z": 1.6191,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true,
+"mass": 0.142
+},
+{
+"object": "tissue_sheet",
+"name": "f_wc_shelf_3_s0",
+"xy": [
+0.6306,
+0.2719
+],
+"z": 1.6991,
+"yaw": -180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tissue_sheet",
+"name": "f_wc_shelf_3_s1",
+"xy": [
+0.6306,
+0.2719
+],
+"z": 1.6991,
+"yaw": -180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "tissue_sheet",
+"name": "f_wc_shelf_3_s2",
+"xy": [
+0.6306,
+0.2719
+],
+"z": 1.6991,
+"yaw": -180.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"xml": "<weld name=\"f_wc_shelf_3_hold0\" body1=\"f_wc_shelf_3_box\" body2=\"f_wc_shelf_3_s0_sheet\" relpose=\"0 0 0.08000 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_wc_shelf_3_hold1\" body1=\"f_wc_shelf_3_box\" body2=\"f_wc_shelf_3_s1_sheet\" relpose=\"0 0 0.08000 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_wc_shelf_3_hold2\" body1=\"f_wc_shelf_3_box\" body2=\"f_wc_shelf_3_s2_sheet\" relpose=\"0 0 0.08000 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/>",
+"into": "equality"
+},
+{
+"object": "care_paper_roll_full_backup",
+"name": "f_wc_shelf_high_0",
+"xy": [
+0.6928,
+0.2642
+],
+"z": 1.9101,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "roll_toilet_paper",
+"name": "f_wc_shelf_high_1",
+"xy": [
+0.5754,
+0.2654
+],
+"z": 1.9091,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_wooden_candlestick",
+"name": "f_wc_shelf_high_2",
+"xy": [
+0.8069,
+0.2612
+],
+"z": 1.9098,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "candle",
+"name": "f_wc_shelf_high_3",
+"xy": [
+1.0432,
+0.2525
+],
+"z": 1.9092,
+"yaw": -180.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "tissue_pack_3",
+"name": "f_wc_shelf_high_4",
+"xy": [
+0.9286,
+0.2614
+],
+"z": 1.9097,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "fill_paper_cups",
+"name": "f_wc_shelf_high_5",
+"xy": [
+1.1281,
+0.2468
+],
+"z": 1.9102,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "toilet_roll_2",
+"name": "f_wc_niche_0",
+"xy": [
+0.83,
+0.1341
+],
+"z": 1.201,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "toilet_roll_2",
+"name": "f_wc_niche_1",
+"xy": [
+0.95,
+0.1341
+],
+"z": 1.201,
+"yaw": 90.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_candle_decor_candle_a01",
+"name": "f_wc_niche_2",
+"xy": [
+1.055,
+0.1282
+],
+"z": 1.201,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_lambis_shell",
+"name": "f_wc_niche_3",
+"xy": [
+0.695,
+0.1283
+],
+"z": 1.203,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "pedal_bin",
+"name": "f_floor_0",
+"xy": [
+0.15,
+0.385
+],
+"z": 0.0,
+"yaw": 90,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "basket_laundry_wicker",
+"name": "f_floor_1",
+"xy": [
+3.26,
+0.2
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_nv_decor_plant_dried_vase_b01",
+"name": "f_floor_2",
+"xy": [
+3.3,
+0.52
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "bathroom_scale_dial",
+"name": "f_floor_3",
+"xy": [
+1.76,
+0.19
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "basin_foot",
+"name": "f_floor_4",
+"xy": [
+0.22,
+2.31
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "holder_toilet_brush",
+"name": "f_floor_5",
+"xy": [
+0.615,
+0.27
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "brush_toilet",
+"name": "f_floor_6",
+"xy": [
+0.615,
+0.27
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "slipper_left",
+"name": "f_floor_8",
+"xy": [
+0.6,
+1.66
+],
+"z": 0.0,
+"yaw": 200,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "slipper_right",
+"name": "f_floor_9",
+"xy": [
+0.72,
+1.68
+],
+"z": 0.0,
+"yaw": 195,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "basket_2",
+"name": "f_floor_10",
+"xy": [
+2.18,
+2.23
+],
+"z": 0.0,
+"yaw": 15,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_face_roll",
+"name": "f_floor_10_1",
+"xy": [
+2.1634,
+2.2296
+],
+"z": 0.0295,
+"yaw": 15.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_crumpled_3",
+"name": "f_floor_11",
+"xy": [
+0.207,
+1.666
+],
+"z": 0.0,
+"yaw": 47.25,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_enamel_basin",
+"name": "f_floor_12",
+"xy": [
+1.17,
+2.78
+],
+"z": 0.0,
+"yaw": 0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "fill_metal_jug",
+"name": "f_floor_13",
+"xy": [
+1.17,
+2.78
+],
+"z": 0.012,
+"yaw": 20,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "sorting_bin_pedal",
+"name": "f_floor_14",
+"xy": [
+3.208,
+0.9
+],
+"z": 0.0,
+"yaw": -90,
+"fixed": false,
+"zone": "fill",
+"raw": true
+},
+{
+"object": "sorting_bin_bucket",
+"name": "f_floor_14_bk_l",
+"xy": [
+3.208,
+1.005
+],
+"z": 0.046,
+"yaw": -90.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "sorting_bin_bucket",
+"name": "f_floor_14_bk_r",
+"xy": [
+3.208,
+0.795
+],
+"z": 0.046,
+"yaw": -90.0,
+"raw": true,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "reacher_folding",
+"name": "f_floor_15",
+"xy": [
+2.47,
+2.6755
+],
+"z": 0.951,
+"yaw": 0.0,
+"fixed": false,
+"zone": "fill"
+},
+{
+"object": "towel_drying_indigo",
+"name": "rail_towel_bath",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+1.62,
+2.9185,
+1.221,
+0.7071068,
+0.0,
+0.0,
+-0.7071068
+]
+},
+{
+"xml": "<weld name=\"hang_rail_towel_bath\" body1=\"towel_rail_rail\" body2=\"rail_towel_bath_body\" solref=\"0.02 1\"/>",
+"into": "equality"
+},
+{
+"xml": "<exclude body1=\"towel_rail_rail\" body2=\"rail_towel_bath_body\"/>",
+"into": "contact"
+},
+{
+"object": "towel_hung_blue",
+"name": "rail_towel_hand",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+1.52,
+2.9185,
+0.703,
+0.7071068,
+0.0,
+0.0,
+-0.7071068
+]
+},
+{
+"xml": "<weld name=\"hang_rail_towel_hand\" body1=\"towel_rail_rail\" body2=\"rail_towel_hand_towel\" solref=\"0.02 1\"/>",
+"into": "equality"
+},
+{
+"xml": "<exclude body1=\"towel_rail_rail\" body2=\"rail_towel_hand_towel\"/>",
+"into": "contact"
+},
+{
+"object": "washcloth_after_wash",
+"name": "rail_face_cloth",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+1.77,
+2.9185,
+0.711,
+0.7071068,
+0.0,
+0.0,
+-0.7071068
+]
+},
+{
+"xml": "<weld name=\"hang_rail_face_cloth\" body1=\"towel_rail_rail\" body2=\"rail_face_cloth_body\" solref=\"0.02 1\"/>",
+"into": "equality"
+},
+{
+"xml": "<exclude body1=\"towel_rail_rail\" body2=\"rail_face_cloth_body\"/>",
+"into": "contact"
+},
+{
+"object": "towel_hand_loop",
+"name": "hook_hand_towel",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+1.63,
+0.02,
+1.36,
+0.7071068,
+0.0,
+0.0,
+0.7071068
+]
+},
+{
+"xml": "<weld name=\"hang_hook_hand_towel\" body1=\"robe_hook_a_hook\" body2=\"hook_hand_towel_body\" solref=\"0.02 1\"/>",
+"into": "equality"
+},
+{
+"xml": "<exclude body1=\"robe_hook_a_hook\" body2=\"hook_hand_towel_body\"/>",
+"into": "contact"
+},
+{
+"object": "hung_cardigan_blue",
+"name": "hook_cardigan",
+"raw": true,
+"fixed": false,
+"zone": "fill",
+"pose": [
+1.878,
+2.702,
+1.712,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+{
+"xml": "<weld name=\"hang_hook_cardigan\" body1=\"robe_hook_c_hook\" body2=\"hook_cardigan_hanger\" solref=\"0.02 1\"/>",
+"into": "equality"
+},
+{
+"xml": "<exclude body1=\"robe_hook_c_hook\" body2=\"hook_cardigan_hanger\"/>",
+"into": "contact"
+},
+{
+"xml": "<exclude body1=\"robe_hook_c_hook\" body2=\"hook_cardigan_garment\"/>",
+"into": "contact"
+},
+{
+"object": "paper_towel_dispenser",
+"name": "paper_towel_box",
+"xy": [
+0.3,
+0.2
+],
+"z": 1.08,
+"yaw": 90,
+"raw": true,
+"fixed": true,
+"zone": "vanity"
+},
+{
+"object": "pump_bottle_counter",
+"name": "pump_counter",
+"xy": [
+2.05,
+0.27
+],
+"z": 0.8405,
+"yaw": 90.0,
+"raw": true,
+"fixed": false,
+"zone": "vanity"
+},
+{
+"object": "eyeglasses",
+"name": "reading_glasses",
+"xy": [
+2.05,
+0.48
+],
+"z": 0.8405,
+"yaw": 90.0,
+"raw": true,
+"fixed": false,
+"mass": 0.03,
+"zone": "vanity"
+},
+{
+"light": "bath_dl_wc",
+"kind": "area",
+"fixture": "dl_wc_trim",
+"pos": [
+0.0,
+0.0,
+-0.003
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "DISK",
+"size": 0.07,
+"spread_deg": 110.0,
+"cct": 4000,
+"lumens": 1050.0,
+"glow_area_m2": 0.0038,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "dl_wc_trim",
+"object": "lens",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "recessed kit downlight, 12 W LED at 100 lm/W (design: 4 x 1200 lm)"
+},
+{
+"light": "bath_dl_shower",
+"kind": "area",
+"fixture": "dl_shower_trim",
+"pos": [
+0.0,
+0.0,
+-0.003
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "DISK",
+"size": 0.07,
+"spread_deg": 110.0,
+"cct": 4000,
+"lumens": 1050.0,
+"glow_area_m2": 0.0038,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "dl_shower_trim",
+"object": "lens",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "recessed kit downlight, 12 W LED at 100 lm/W (design: 4 x 1200 lm)"
+},
+{
+"light": "bath_dl_centre",
+"kind": "area",
+"fixture": "dl_centre_trim",
+"pos": [
+0.0,
+0.0,
+-0.003
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "DISK",
+"size": 0.07,
+"spread_deg": 110.0,
+"cct": 4000,
+"lumens": 1050.0,
+"glow_area_m2": 0.0038,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "dl_centre_trim",
+"object": "lens",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "recessed kit downlight, 12 W LED at 100 lm/W (design: 4 x 1200 lm)"
+},
+{
+"light": "bath_dl_entry",
+"kind": "area",
+"fixture": "dl_entry_trim",
+"pos": [
+0.0,
+0.0,
+-0.003
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "DISK",
+"size": 0.07,
+"spread_deg": 110.0,
+"cct": 4000,
+"lumens": 1050.0,
+"glow_area_m2": 0.0038,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "dl_entry_trim",
+"object": "lens",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "recessed kit downlight, 12 W LED at 100 lm/W (design: 4 x 1200 lm)"
+},
+{
+"light": "bath_main",
+"kind": "area",
+"fixture": "bath_main_lamp",
+"pos": [
+0.0,
+0.0,
+-0.105
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "DISK",
+"size": 0.3,
+"cct": 3000,
+"lumens": 1500.0,
+"glow_area_m2": 0.152,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "bath_main_lamp",
+"object": "diffuser",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "round opal flush main light (every room has one round main light; asset ceiling_lamp_flush, 44 cm opal dome, the S05 lamp)"
+},
+{
+"light": "bath_slot_vanity",
+"kind": "area",
+"fixture": "slot_vanity_profile",
+"pos": [
+0.5,
+0.0,
+0.0086
+],
+"dir": [
+0.0,
+0.0,
+1.0
+],
+"shape": "RECTANGLE",
+"size": [
+1.0,
+0.018
+],
+"cct": 4000,
+"lumens": 900.0,
+"glow_area_m2": 0.018,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "slot_vanity_profile",
+"object": "diffuser",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "kit cove strip in the ceiling slot over the vanity (flipped: the diffuser faces down)"
+},
+{
+"light": "bath_path_glow",
+"kind": "area",
+"fixture": "bath_path_light_plate",
+"pos": [
+0.008,
+0.0,
+-0.012
+],
+"dir": [
+0.42,
+0.0,
+-0.9
+],
+"shape": "RECTANGLE",
+"size": [
+0.06,
+0.02
+],
+"cct": 2200,
+"lumens": 25.0,
+"glow_area_m2": 0.0012,
+"switch": "bath_path",
+"presets": {
+"day": 0,
+"evening": 0,
+"night": 1
+},
+"targets": [
+{
+"body": "bath_path_light_plate",
+"object": "lens",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "2200 K path light at 0.30 m by the slider"
+},
+{
+"light": "bath_toekick",
+"kind": "area",
+"fixture": "vanity_top",
+"pos": [
+0.3,
+-0.3,
+0.335
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.04,
+0.5
+],
+"cct": 2200,
+"lumens": 80.0,
+"glow_area_m2": 0.02,
+"switch": "bath_path",
+"presets": {
+"day": 0,
+"evening": 0,
+"night": 1
+},
+"targets": [],
+"zone": "lighting",
+"note": "hidden 2200 K LED line under the vanity's drawer pedestal (night route)"
+},
+{
+"light": "bath_mirror_halo",
+"kind": "area",
+"fixture": "mirror_cabinet_carcass",
+"pos": [
+0.004,
+0.0,
+1.575
+],
+"dir": [
+-1.0,
+0.0,
+0.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.7,
+0.85
+],
+"cct": 3000,
+"lumens": 180.0,
+"glow_area_m2": 0.024,
+"switch": "bath_mirror",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "mirror_cabinet_carcass",
+"object": "halo_ring",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "A-final2: the backlit halo round the rounded mirror (mirror_cabinet_round_af2), washing the marble"
+},
+{
+"light": "bath_mirror_under",
+"kind": "area",
+"fixture": "mirror_cabinet_carcass",
+"pos": [
+0.016,
+0.0,
+1.118
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.025,
+0.6
+],
+"cct": 3000,
+"lumens": 80.0,
+"glow_area_m2": 0.028,
+"switch": "bath_mirror",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [],
+"zone": "lighting",
+"note": "A-final2: hidden strip under the recessed cabinet's flange (basin task light)"
+},
+{
+"light": "bath_sconce_w",
+"kind": "area",
+"fixture": "sconce_w_body",
+"pos": [
+0.092,
+0.0,
+0.0
+],
+"dir": [
+1.0,
+0.0,
+0.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.05,
+0.25
+],
+"cct": 2700,
+"lumens": 140.0,
+"glow_area_m2": 0.045,
+"switch": "bath_sconce",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "sconce_w_body",
+"object": "glass",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "bath_sconce_e",
+"kind": "area",
+"fixture": "sconce_e_body",
+"pos": [
+0.092,
+0.0,
+0.0
+],
+"dir": [
+1.0,
+0.0,
+0.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.05,
+0.25
+],
+"cct": 2700,
+"lumens": 140.0,
+"glow_area_m2": 0.045,
+"switch": "bath_sconce",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "sconce_e_body",
+"object": "glass",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "bath_linen_niche",
+"kind": "area",
+"fixture": "linen_cabinet_carcass",
+"pos": [
+0.333,
+0.0,
+1.296
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.012,
+1.02
+],
+"cct": 2700,
+"lumens": 140.0,
+"glow_area_m2": 0.011,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "linen_cabinet_carcass",
+"object": "niche_led",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "bath_linen_plinth",
+"kind": "area",
+"fixture": "linen_cabinet_carcass",
+"pos": [
+0.323,
+0.0,
+0.075
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.012,
+1.0
+],
+"cct": 2200,
+"lumens": 100.0,
+"glow_area_m2": 0.011,
+"switch": "bath_path",
+"presets": {
+"day": 0,
+"evening": 0,
+"night": 1
+},
+"targets": [
+{
+"body": "linen_cabinet_carcass",
+"object": "plinth_led",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "bath_magnifier",
+"kind": "area",
+"fixture": "magnifier_tilt",
+"pos": [
+0.1,
+0.02,
+-0.038
+],
+"dir": [
+1.0,
+0.0,
+0.0
+],
+"shape": "DISK",
+"size": 0.19,
+"cct": 4000,
+"lumens": 50.0,
+"glow_area_m2": 0.006,
+"switch": "bath_magnifier",
+"presets": {
+"day": 0,
+"evening": 0,
+"night": 0
+},
+"targets": [
+{
+"body": "magnifier_tilt",
+"object": "ring_led",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "towel_rail_led",
+"kind": "area",
+"fixture": "towel_rail_rail",
+"pos": [
+0.094,
+-0.22,
+0.265
+],
+"dir": [
+1.0,
+0.0,
+0.0
+],
+"shape": "DISK",
+"size": 0.004,
+"cct": 2200,
+"lumens": 0.5,
+"glow_area_m2": 2e-05,
+"switch": "rail_heat",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "towel_rail_rail",
+"object": "led",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "bath_wc_niche",
+"kind": "area",
+"fixture": "wc_flush_plate_plate",
+"pos": [
+-0.06,
+0.06,
+0.44
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.1,
+0.44
+],
+"cct": 2700,
+"lumens": 40.0,
+"glow_area_m2": 0.02,
+"switch": "bath_path",
+"presets": {
+"day": 0,
+"evening": 1,
+"night": 1
+},
+"targets": [
+{
+"body": "wc_flush_plate_plate",
+"object": "niche_glow",
+"look_only": true
+}
+],
+"zone": "lighting"
+},
+{
+"light": "bath_night_light_glow",
+"kind": "area",
+"fixture": "bath_night_light_light",
+"pos": [
+0.037,
+0,
+0.003
+],
+"dir": [
+0.86,
+0,
+-0.5
+],
+"shape": "RECTANGLE",
+"size": [
+0.04,
+0.024
+],
+"cct": 2200,
+"lumens": 6.0,
+"glow_area_m2": 0.0048,
+"switch": "bath_night",
+"presets": {
+"day": 0,
+"evening": 0,
+"night": 1
+},
+"targets": [
+{
+"body": "bath_night_light_light",
+"object": "dome",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "as S01's night_light: 6 lm, 2200 K, dome glow fixed 0.25"
+},
+{
+"light": "bath_shower_niche",
+"kind": "area",
+"fixture": "dl_shower_trim",
+"pos": [
+-0.65,
+-0.5,
+-1.112
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.08,
+0.38
+],
+"cct": 2700,
+"lumens": 50.0,
+"glow_area_m2": 0.01,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [],
+"zone": "lighting",
+"note": "A-final2 (r3): 2700 K LED strip at the head of the recessed shower niche (W wall y 1.55..1.95, z 0.95..1.30); rides on the shower downlight's trim (dl_shower at (0.60, 2.25, 2.40)): world (-0.05, 1.75, 1.288)"
+},
+{
+"light": "wc_unit_led_open",
+"kind": "area",
+"fixture": "wc_unit_carcass",
+"pos": [
+0.19,
+0.0,
+0.285
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.025,
+0.76
+],
+"cct": 2700,
+"lumens": 120.0,
+"glow_area_m2": 0.019,
+"switch": "bath_main",
+"presets": {
+"day": 1,
+"evening": 1,
+"night": 0
+},
+"targets": [
+{
+"body": "wc_unit_carcass",
+"object": "led_open",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "A-final2: LED strip lighting the WC unit's open shelf"
+},
+{
+"light": "wc_unit_led_under",
+"kind": "area",
+"fixture": "wc_unit_carcass",
+"pos": [
+0.19,
+0.0,
+-0.005
+],
+"dir": [
+0.0,
+0.0,
+-1.0
+],
+"shape": "RECTANGLE",
+"size": [
+0.025,
+0.76
+],
+"cct": 2700,
+"lumens": 110.0,
+"glow_area_m2": 0.019,
+"switch": "bath_path",
+"presets": {
+"day": 0,
+"evening": 1,
+"night": 1
+},
+"targets": [
+{
+"body": "wc_unit_carcass",
+"object": "led_under",
+"look_only": true
+}
+],
+"zone": "lighting",
+"note": "A-final2: LED strip under the WC unit (night route over the WC)"
+},
+{
+"camera": "review_entry",
+"pos": [
+3.32,
+2.05,
+1.35
+],
+"target": [
+0.0,
+1.3,
+1.35
+],
+"fovy": 58,
+"shift_y": -0.07,
+"purpose": "review"
+},
+{
+"camera": "review_vanity",
+"pos": [
+2.45,
+2.42,
+1.3
+],
+"target": [
+2.45,
+0.0,
+1.3
+],
+"fovy": 58,
+"shift_y": -0.08,
+"purpose": "review"
+},
+{
+"camera": "review_north",
+"pos": [
+2.55,
+0.62,
+1.35
+],
+"target": [
+1.1,
+3.0,
+1.35
+],
+"fovy": 58,
+"shift_y": -0.07,
+"purpose": "review"
+},
+{
+"camera": "review_from_shower",
+"pos": [
+0.75,
+2.55,
+1.4
+],
+"target": [
+3.3,
+0.45,
+1.4
+],
+"fovy": 58,
+"shift_y": -0.07,
+"purpose": "review"
+},
+{
+"camera": "review_diag_se",
+"pos": [
+3.05,
+0.62,
+1.45
+],
+"target": [
+0.3,
+2.75,
+1.45
+],
+"fovy": 58,
+"shift_y": -0.06,
+"purpose": "review",
+"note": "A-final2: moved off the door-wall tier shelf (it filled the frame at x 3.38)"
+},
+{
+"camera": "review_wc",
+"pos": [
+2.05,
+1.65,
+1.3
+],
+"target": [
+0.845,
+0.1,
+1.3
+],
+"fovy": 55,
+"shift_y": -0.12,
+"purpose": "review"
+},
+{
+"camera": "review_shower",
+"pos": [
+2.05,
+1.7,
+1.3
+],
+"target": [
+0.0,
+2.2,
+1.3
+],
+"fovy": 55,
+"shift_y": -0.1,
+"purpose": "review"
+},
+{
+"camera": "review_robot_head",
+"pos": [
+2.7188,
+2.2659,
+1.15
+],
+"target": [
+0.9234,
+1.6125,
+0.559
+],
+"fovy": 49.5,
+"res": [
+1280,
+960
+],
+"purpose": "review",
+"robot": "tiago_dual head_front_camera at base (2.95, 2.35, 200 deg)"
+},
+{
+"camera": "review_ceiling",
+"pos": [
+3.25,
+2.55,
+1.5
+],
+"target": [
+1.512,
+0.812,
+3.221
+],
+"fovy": 75,
+"purpose": "review"
+},
+{
+"camera": "storage_north",
+"pos": [
+2.55,
+1.15,
+1.4
+],
+"target": [
+2.55,
+3.0,
+1.4
+],
+"fovy": 58,
+"shift_y": -0.04,
+"purpose": "storage"
+},
+{
+"camera": "storage_south",
+"pos": [
+2.55,
+1.55,
+1.4
+],
+"target": [
+2.55,
+0.0,
+1.4
+],
+"fovy": 58,
+"shift_y": -0.04,
+"purpose": "storage"
+},
+{
+"camera": "storage_corner",
+"pos": [
+1.75,
+0.8,
+1.25
+],
+"target": [
+0.0,
+0.8,
+0.95
+],
+"fovy": 58,
+"shift_y": -0.04,
+"purpose": "storage",
+"note": "A-final2: the SW corner cabinet (facing east) with both doors open, its contents in view"
+},
+{
+"camera": "closeup_basin",
+"pos": [
+2.415,
+0.88,
+1.24
+],
+"target": [
+2.415,
+0.0,
+1.24
+],
+"fovy": 50,
+"shift_y": -0.22,
+"purpose": "closeup"
+},
+{
+"camera": "closeup_shower",
+"pos": [
+1.1,
+1.55,
+1.4
+],
+"target": [
+0.3,
+3.0,
+1.4
+],
+"fovy": 55,
+"shift_y": -0.04,
+"purpose": "closeup"
+}
+]
+}

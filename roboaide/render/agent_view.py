@@ -18,7 +18,7 @@ Two interfaces:
     av.close()
 
    Returns JPEG bytes (also written to disk when out= gives a path). Camera dicts are written as in roboaide/harness/observe.py:
-   dict(pos, look_at, fovy, up=optional) or dict(mj_camera=name). Without up, world z is used; looking straight down (line of sight
+   dict(pos, look_at, fovy, up=optional, shift_x/shift_y=optional lens shift) or dict(mj_camera=name). Without up, world z is used; looking straight down (line of sight
    parallel to z), world x.
 
    Cameras do not see themselves: the scene contains the physical surveillance cameras, with the optical centre inside the housing.
@@ -37,7 +37,8 @@ Two interfaces:
    backend needs model and data; when it has sim (the behaviour layer's World), sim.visual_state is used automatically, so lights
    and screen texts follow the simulation.
 
-Render settings: presets.AGENT (the main 1280x720 setting) and presets.AGENT_LOWRES (320x180, for comparison).
+Render settings: presets.AGENT (= AGENT_P2: 854x480, 6 spp, OIDN HIGH/ACCURATE + guides, JPEG q85; its res is the
+default size), presets.AGENT_MID / AGENT_HIGH (960x540, 8 / 16 spp) and presets.AGENT_LOWRES (320x180, for comparison).
 """
 import io
 import math
@@ -47,8 +48,8 @@ import time
 
 import numpy as np
 
-from .blender import BlenderRenderer
 from . import RENDER_WORK_DIR, presets
+from .blender import BlenderRenderer
 
 
 def look_at_matrix(pos, look_at, up=None):
@@ -77,14 +78,15 @@ def _median_luminance(jpg):
 
 
 class AgentView:
-    def __init__(self, model, look, settings=None, lowres_settings=None, verbose=False):
+    def __init__(self, model, look, settings=None, lowres_settings=None, verbose=False, env=None):
         self.model = model
         self.settings = dict(presets.AGENT if settings is None else settings)
         self.lowres = dict(presets.AGENT_LOWRES if lowres_settings is None else lowres_settings)
         RENDER_WORK_DIR.mkdir(parents=True, exist_ok=True)
         self._temporary = tempfile.TemporaryDirectory(prefix="roboaide_view_", dir=RENDER_WORK_DIR)
         self.dir = self._temporary.name
-        self.br = BlenderRenderer(model, look, verbose=verbose, settings=self.settings)
+        # env: extra environment of the render process (e.g. CUDA_VISIBLE_DEVICES of one card when a run spreads its cameras over cards)
+        self.br = BlenderRenderer(model, look, verbose=verbose, settings=self.settings, env=env)
         self.n = 0
         self.last_seconds = 0.0
         # Auto exposure (auto_exposure of presets.AGENT): brightens and darkens automatically within a range, like a camera. The
@@ -106,6 +108,13 @@ class AgentView:
         c = self._camera(data, cam)
         if cam.get("hide"):
             c["hide"] = list(cam["hide"])
+        if cam.get("hide_camera"):                  # bodies not seen by this camera's rays but still lighting/shadowing the scene
+            c["hide_camera"] = list(cam["hide_camera"])
+        if cam.get("lights_camera") is False:       # light objects invisible to this camera (plan views from above the emitters)
+            c["lights_camera"] = False
+        for k in ("shift_x", "shift_y", "ortho"):   # lens shift (fractions of the larger image side, Blender's convention); absent = 0;
+            if cam.get(k):                          # ortho: orthographic view of that width in metres (plans, top views); absent = perspective
+                c[k] = float(cam[k])
         name = cam.get("name") or cam.get("mj_camera") or (("body:" + cam["body"]) if "body" in cam else None)
         if name:                                    # auto exposure keeps compensation per camera: cameras on moving links keep changing position, so they are known by name
             c["name"] = str(name)
@@ -127,12 +136,19 @@ class AgentView:
     def _settings(self, size, settings):
         s = dict(self.lowres if size[0] * size[1] <= 400 * 300 else self.settings)
         s.update(settings or {})
+        s.pop("res", None)
         s["file_format"] = "JPEG"
         return s
 
+    def size(self, size=None):
+        """The image size: the caller's, else the preset's res (presets.AGENT: 854x480), else 1280x720."""
+        return tuple(size) if size else tuple(self.settings.get("res") or (1280, 720))
+
     # ---- rendering
-    def render_many(self, data, cams, size=(1280, 720), state=None, settings=None, outs=None):
-        """Render several cameras at one instant; returns a list of JPEG bytes. state: visual state (world.visual_state)."""
+    def render_many(self, data, cams, size=None, state=None, settings=None, outs=None):
+        """Render several cameras at one instant; returns a list of JPEG bytes. state: visual state (world.visual_state). size: (w, h),
+        default the preset's res."""
+        size = self.size(size)
         s = self._settings(size, settings)
         ae = s.pop("auto_exposure", None)
         views = []
@@ -176,16 +192,16 @@ class AgentView:
         with open(path, "rb") as f:
             return f.read()
 
-    def render(self, data, pos, look_at, up=None, fovy=60.0, size=(1280, 720), state=None, settings=None, out=None):
+    def render(self, data, pos, look_at, up=None, fovy=60.0, size=None, state=None, settings=None, out=None):
         """Render the current simulation state from a camera position, look-at point, up direction and vertical field of view
         (degrees). Returns JPEG bytes."""
         return self.render_many(data, [dict(pos=pos, look_at=look_at, up=up, fovy=fovy)], size, state, settings, [out] if out else None)[0]
 
-    def render_mj(self, data, camera_name, size=(1280, 720), state=None, settings=None, out=None):
+    def render_mj(self, data, camera_name, size=None, state=None, settings=None, out=None):
         """A camera defined in the MuJoCo model (fixed or mounted on a robot link; its pose is taken from the current data)."""
         return self.render_many(data, [dict(mj_camera=camera_name)], size, state, settings, [out] if out else None)[0]
 
-    def render_body(self, data, body, pos=(0, 0, 0), forward=(1, 0, 0), up=(0, 0, 1), fovy=60.0, size=(1280, 720), state=None, settings=None, out=None):
+    def render_body(self, data, body, pos=(0, 0, 0), forward=(1, 0, 0), up=(0, 0, 1), fovy=60.0, size=None, state=None, settings=None, out=None):
         """A camera attached to a body: pos, forward and up are in the body's frame and move with it."""
         return self.render_many(data, [dict(body=body, pos=pos, forward=forward, up=up, fovy=fovy)], size, state, settings, [out] if out else None)[0]
 

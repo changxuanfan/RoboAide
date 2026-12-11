@@ -100,7 +100,7 @@ the implicit correction itself.
 
 A checkpoint (see [running.md](running.md)) wakes every sleeping body and recomputes the derived quantities, so the room that goes
 on and a room restored from the checkpoint hold identical state. An episode resumed from a checkpoint is bit-identical to the
-uninterrupted one; this is tested for all four robots in the full room (`tests/robots/test_resume_in_room.py`). Because waking
+uninterrupted one; this is tested for all four robots in the full room (`tests/unit/robots/test_resume_in_room.py`). Because waking
 changes what the next steps compute, the moments at which checkpoints are taken (the end of a tool call, five simulated seconds
 apart) follow from the simulated time alone.
 
@@ -165,3 +165,49 @@ each of them would keep the whole room computing for that long.
   drop; its energy only falls. Rolling resistance is one small coefficient.
 - **Tilting the room by 15 degrees** (a stress test beyond the 10 degrees the room is required to survive) still produces an
   occasional small energy gain (4.5 J on a tray in one of four directions).
+
+## Lessons behind the collision sets
+
+Durable findings from building and stress-testing the scenes. They explain choices in the collision sets and the test tools; read
+them before changing a physics parameter or a collision set.
+
+### Thin, overlapping collision hulls
+
+At the 2 ms time step a falling object travels about 11 mm per step at 5.4 m/s. When a body's collision set is several thin hulls
+that interpenetrate each other (a crumpled towel, a folded garment), an object can enter it 5-9 mm deep in one step and touch
+several hulls at once whose contact normals disagree. The solver then produces forces of the order of 100 kN and adds energy: a
+corn cob dropped on a tea towel gained 123 J.
+
+What works: fewer hulls that do not overlap each other, each thicker than the per-step travel, with the look unchanged.
+
+The same mechanism makes seams dangerous on faces things land on (seat tops, shelf boards, table tops): an object landing on a
+seam between two pieces can be pushed by both. A landing face is one convex piece, or pieces whose seams lie only on edges and
+undersides. A change to a support is proven with a grid of drops over its whole landing face, before and after.
+
+### Why not `margin = gap` on free objects
+
+Setting a margin with an equal gap makes MuJoCo detect contacts early without applying them until touch, which sounds like a cure
+for the deep entries above. It is not: the included gap contacts still apply soft-contact damping before the bodies touch, so a
+falling object slows down at a distance. That is a force without contact, and it would also act between gripper fingers and the
+object they approach. Applied to all geoms, the drop rounds fail outright. Seams are fixed in the geometry instead.
+
+### The snapshot reset undoes model edits
+
+The drop and stress tools restore each room from a snapshot at the start of every round: the full MuJoCo state and every room's
+Python state, so each round starts from the same clean state and any finding replays alone. The reset restores `MjOption` and the
+geom arrays too. A change made to the model once after the build (an ablation, a changed friction, a disabled pair) is therefore
+silently undone by the next round. Apply such a change after each reset, or put it into the asset or the build.
+
+### Light items in contact
+
+- Energy is judged per contact island, not per body. A light body struck by a dropped object gains energy legitimately (spoons,
+  balls and bags were most of the early "energy" findings). The test is: an island's kinetic plus gravitational energy may not
+  exceed its own highest value over the last 0.1 s by more than max(0.1 J, 2 % of its kinetic energy). Soft contacts store energy
+  at impact and return it 3-15 ms later, so a step-to-step comparison reads that return as a gain.
+- "At rest" needs angular speed as well as linear speed. A thin disc (a 4 mm bingo chip) can roll on its rim like Euler's disk at
+  12-18 rad/s while its centre barely moves; judged only on linear speed, it reads as sunk 1.4 mm into the table. A body still
+  turning at the end of the settle window is reported as not settled, not as sunk.
+- Thin, fast bodies can pass through thin boards (a 4 mm chip through an 18 mm board when dropped from 1.0-1.5 m, in 4 of 12
+  orientations). That is a limit of discrete collision detection, not a fault of the support, and it is counted separately when a
+  support change is judged.
+- Objects stop by physics alone: no custom velocity zeroing or freezing. Only MuJoCo's own sleeping puts resting bodies to rest.

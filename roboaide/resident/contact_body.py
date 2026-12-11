@@ -1,5 +1,5 @@
 """The resident's collision geoms: combinations of capsules and ellipsoids fitted to the skin (the Anny body mesh of
-roboaide/resident/human_model.py), in place of the 17 coarse capsules.
+roboaide/resident/body_model.py), in place of the 17 coarse capsules.
 
 Why: the 17 capsules (Human._fit_capsules) are meant for geometric distances: the hand is one thin capsule through the palm with no
 fingers, the trunk three crosswise capsules, the foot one slanted capsule, off from the skin by several centimetres. Here every bone
@@ -41,7 +41,9 @@ from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as R
 
+from roboaide import paths
 from roboaide.paths import ROOT
+
 # Published data, not a cache: the fitted shapes are part of the resident (the openings and the settled room were made with exactly these).
 # Refitting from the current code does not reproduce them (a fresh fit in another checkout gave seated shapes centimetres away and
 # the wheelchair opening blew up), so the file is tracked in git and only written when a part is missing for a new body mesh.
@@ -50,35 +52,138 @@ from roboaide.paths import ROOT
 SHAPES = os.path.join(ROOT, "roboaide", "resident", "data", "contact_shapes.json")
 
 
+# Further bodies (household members) and the S01 tight set: one file, one row per body, keyed by the body's quantized hash
+# (and "s01_tight"). The published rows are read only; a part missing for a new body is fitted once and stored in the user cache
+# (DERIVED: read-modify-write under a lock, atomic replace), never in the package.
+BODIES = os.path.join(ROOT, "roboaide", "resident", "data", "contact_shapes_bodies.json")
+DERIVED = os.path.join(paths.USER_CACHE, "resident", "contact_shapes_bodies.json")
+
+
+def _read(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
+def _bodies():
+    """The published rows, each completed by the parts this machine fitted for itself."""
+    rows = _read(BODIES)
+    for key, rec in _read(DERIVED).items():
+        rows[key] = dict(rows.get(key, {}), **rec)
+    return rows
+
+
+def body_record(key):
+    """The stored row of a further body (its quantized hash) or of the tight set ("s01_tight"), or None."""
+    return _bodies().get(key)
+
+
+# Tighter primitives for the S01 resident (his look stays, his collision may be optimised): per bone and
+# index of the final rest set, the primitive in the bone frame (written by the quality tools' resident fit). Applied by
+# install() to the S01 body only (the published file's body), never to bones of the sitting set (they blend with fit_sit). The published
+# contact_shapes.json is unchanged. None: the published shapes as they are.
+TIGHT_SET = "s01_tight"
+
+
+def _tight_overrides(human):
+    if not TIGHT_SET:
+        return {}
+    rec = body_record(TIGHT_SET)
+    if rec is None:
+        return {}
+    try:
+        if _files(human)[0] != SHAPES:                     # another body (a household member): not his shapes
+            return {}
+    except Exception:
+        return {}
+    return rec.get("geoms", {})
+
+
+class UnpublishedBody(RuntimeError):
+    """A body mesh with no published contact shapes, where fitting was not asked for."""
+
+
+# The exact hash (_skin_hash) also sees floating-point noise: anny builds its model data into ~/.cache/anny on first use, and
+# the last bits depend on the thread count of that build (meshes differ by at most ~5e-14 m). Bodies are therefore identified
+# by the quantized hash (_skin_qhash: vertices and bone heads rounded to a 2**-17 m grid, about 7.6 micrometres). The step is a
+# power of two because bone heads sit on round decimal values: with a decimal step (1e-5) some of them fall exactly half way
+# between two grid points, and noise flips their rounding. The published S01 file keeps its exact hash from the machine it was
+# fitted on; this table gives its quantized hash, the same for anny caches built with 8 and with 24 threads.
+PUBLISHED_QHASH = {"52248143546247d1": "88986ce606acf80c"}
+Q_STEP_M = 2.0 ** -17
+
+
+def _skin_qhash(human):
+    h = hashlib.sha256()
+    for a in (np.asarray(human.Vf)[:len(human.V)], human.heads):
+        h.update(np.ascontiguousarray(np.round(np.asarray(a, float) / Q_STEP_M)).astype(np.int64).tobytes())
+    h.update(str(VERSION).encode())
+    return h.hexdigest()[:16]
+
+
+def _files(human):
+    """(where to read, where to write) for this body: (SHAPES, None), the S01 resident's published file, when the body matches it
+    (exact hash, quantized hash, or a declared compatible hash), otherwise (BODIES, <quantized hash>) twice, its row of
+    contact_shapes_bodies.json. The published S01 file is never written from here."""
+    skin_hash, qhash = _skin_hash(human), _skin_qhash(human)
+    if os.path.exists(SHAPES):
+        with open(SHAPES) as f:
+            published = json.load(f).get("body_hash")
+        if (published == skin_hash or PUBLISHED_QHASH.get(published) == qhash
+                or (published, skin_hash) in getattr(human, "compatible_contact_fits", ())):
+            return SHAPES, None
+    return (BODIES, qhash), (BODIES, qhash)
+
+
 def _stored(human, part, version):
-    """The stored part ("rest" | "seated" | "palm_pads", a dict with version, bones, ...) when it was fitted to this body mesh with this
-    version of the method; otherwise None."""
-    if not os.path.exists(SHAPES):
-        return None
-    with open(SHAPES) as f:
-        rec = json.load(f)
-    if rec.get("body_hash") != _skin_hash(human):
-        return None
+    """The stored part ("rest" | "seated" | "palm_pads", a dict with version, bones, ...) for this body mesh and this version of the
+    method; otherwise None."""
+    where, _ = _files(human)
+    if where == SHAPES:
+        if not os.path.exists(SHAPES):
+            return None
+        with open(SHAPES) as f:
+            rec = json.load(f)
+    else:
+        rec = body_record(where[1]) or {}
     got = rec.get(part)
     return got if got and got.get("version") == version else None
 
 
+def _may_fit(human, part):
+    """Fitting is allowed only for a body declared new (human.allow_contact_fit = True: a household member being made). Any other
+    body without published shapes is an error: for the S01 resident it means the environment produces a different body mesh than
+    the one the published shapes were fitted to (package versions), and a silent refit would change S01."""
+    if not getattr(human, "allow_contact_fit", False):
+        raise UnpublishedBody(
+            f"no published contact shapes ({part}) for body mesh {_skin_qhash(human)} (prefix {human.prefix!r}); the S01 resident's "
+            f"published shapes are for {json.load(open(SHAPES)).get('body_hash') if os.path.exists(SHAPES) else None}. Check the "
+            f"environment (torch / anny / numpy versions) instead of refitting; a new body sets human.allow_contact_fit = True")
+
+
 def _store(human, part, value):
-    """Write one part (read-modify-write of the whole file, atomic replace). A body mesh with another hash starts the file afresh:
-    the parts fitted to another mesh would never be used with it."""
-    key = _skin_hash(human)
-    rec = {}
-    if os.path.exists(SHAPES):
-        with open(SHAPES) as f:
-            rec = json.load(f)
-    if rec.get("body_hash") != key:
-        rec = {"body_hash": key, **({"about": rec["about"]} if "about" in rec else {})}
-    rec[part] = value
-    os.makedirs(os.path.dirname(SHAPES), exist_ok=True)
-    tmp = SHAPES + f".{os.getpid()}.tmp"
-    with open(tmp, "w") as f:
-        json.dump(rec, f)
-    os.replace(tmp, SHAPES)
+    """Store one fitted part of this body in the user cache's row file (read-modify-write, atomic replace). Never a published file."""
+    import fcntl
+    import tempfile
+    _, where = _files(human)
+    if where is None:
+        raise RuntimeError("refusing to rewrite the published S01 contact shapes (roboaide/resident/data/contact_shapes.json)")
+    key = where[1]
+    os.makedirs(os.path.dirname(DERIVED), exist_ok=True)
+    lock = os.path.join(tempfile.gettempdir(), "roboaide-contact-shapes-" + hashlib.sha256(DERIVED.encode()).hexdigest()[:12] + ".lock")
+    with open(lock, "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)                     # several household builds may add bodies at once
+        derived = _read(DERIVED)
+        rec = derived.get(key) or {"body_qhash": key, "body_hash": _skin_hash(human), "prefix": human.prefix}
+        rec[part] = value
+        derived[key] = rec
+        tmp = DERIVED + f".{os.getpid()}.tmp"
+        with open(tmp, "w") as f:
+            json.dump(dict(sorted(derived.items())), f)
+        os.replace(tmp, DERIVED)
+
+
 # bump when the fitting method changes; old caches are invalidated. 6: the geoms of midline bones are symmetric about the sagittal plane
 VERSION = 6
 
@@ -252,7 +357,7 @@ def skin_surface(human):
     cached = getattr(human, "_skin_surface", None)
     if cached is not None:
         return cached
-    from .human_model import _anny
+    from .body_model import _anny
     nb = len(human.V)
     # faces of the whole body mesh (not hidden by clothes or shoes: the geoms fit the body under the clothes)
     Q = _anny().faces.numpy()
@@ -415,11 +520,13 @@ MULTI_POSE = None    # Fitting pelvis and legs to the sitting pose at the same t
 
 
 def _pose_sets(human, skin, poses=None):
-    """Pose and skinned skin of every bone in the given poses (default SIT of roboaide/resident/human_model.py; poses = [(name,
+    """Pose and skinned skin of every bone in the given poses (default SIT of roboaide/resident/body_model.py; poses = [(name,
     dict for human.set_pose), ...]). Computed with a temporary model holding only this person."""
     import mujoco
+
     from roboaide.physics.model import build
-    from .human_model import SIT
+
+    from .body_model import SIT
     poses = poses or [("sit", SIT)]
     model, data = build(dict(assets="", world=""), [human])
     F = skin["F"]
@@ -498,7 +605,7 @@ def symmetrize(prims):
 
 def sym_partner(prims, tol=1e-6):
     """For each primitive of a symmetric list, the index of its mirror (a self-symmetric one points to itself)."""
-    key = lambda q: np.r_[np.asarray(q["c"]) if q["type"] == "ellipsoid" else np.r_[q["a"], q["b"]]]   # noqa: E731
+    key = lambda q: np.r_[np.asarray(q["c"]) if q["type"] == "ellipsoid" else np.r_[q["a"], q["b"]]]
     out = []
     for i, p in enumerate(prims):
         m = key(_mirror(p))
@@ -570,6 +677,7 @@ def fit(human, cache=True, verbose=False, refit=False):
     got = _stored(human, "rest", VERSION) if cache and not refit else None
     if got is not None:
         return got["bones"]
+    _may_fit(human, "rest")
     skin = skin_surface(human)
     tree = _SkinTree(skin["V"], skin["F"], skin["N"])
     dom = skin["W"].argmax(1)
@@ -698,8 +806,8 @@ TIP_TORSION = 0.005              # fingertip pads
 
 def _palm_frame(human, s):
     """Palm frame of the rest pose: along points to the middle finger MCP joint, nrm out of the palm, across = along x nrm."""
-    H = lambda n: np.asarray(human.heads[human.idx(n)], float)          # noqa: E731
-    unit = lambda v: v / np.linalg.norm(v)                               # noqa: E731
+    H = lambda n: np.asarray(human.heads[human.idx(n)], float)
+    unit = lambda v: v / np.linalg.norm(v)
     w, k3 = H(f"wrist.{s}"), H(f"finger3-1.{s}")
     along = unit(k3 - w)
     nrm = unit(np.cross(along, H(f"finger5-1.{s}") - H(f"finger2-1.{s}"))) * (-1 if s == "L" else 1)
@@ -712,7 +820,7 @@ def _pad_regions(human, skin, s="L"):
     v = across (index and little finger MCP at -1 and +1, the thumb side negative)."""
     import re
     w, along, nrm, across, L = _palm_frame(human, s)
-    H = lambda n: np.asarray(human.heads[human.idx(n)], float)          # noqa: E731
+    H = lambda n: np.asarray(human.heads[human.idx(n)], float)
     v2, v5 = (H(f"finger2-1.{s}") - w) @ across, (H(f"finger5-1.{s}") - w) @ across
     sign = 1.0 if v5 > v2 else -1.0                                     # little finger side positive
     mid, half = (v2 + v5) / 2, abs(v5 - v2) / 2
@@ -799,6 +907,7 @@ def palm_pads(human, cache=True, refit=False):
     got = _stored(human, "palm_pads", PALM_VERSION) if cache and not refit else None
     if got is not None:
         return got["bones"]
+    _may_fit(human, "palm_pads")
     skin = skin_surface(human)
     tree = _SkinTree(skin["V"], skin["F"], skin["N"])
     regions, (w, along, nrm, across, L) = _pad_regions(human, skin, "L")
@@ -910,40 +1019,12 @@ def palm_trim(human):
     return got.get("trim", {}) if got is not None else getattr(human, "_palm_trim", {})
 
 
-def pad_report(human, bones=None):
-    """Fit of the palm pads: per pad the size, the bone it hangs on, the distance from the skin over its top to the pad (should be
-    0-1 mm), and the largest amount sticking out of the skin (should be 0). Rest pose, left hand."""
-    bones = bones if bones is not None else getattr(human, "_contact_body", None) or {}
-    skin = skin_surface(human)
-    tree = _SkinTree(skin["V"], skin["F"], skin["N"])
-    regions, _ = _pad_regions(human, skin, "L")
-    rep = {}
-    rng = np.random.default_rng(5)
-    for bone, ps in bones.items():
-        if not bone.endswith(".L"):
-            continue
-        head = np.asarray(human.heads[human.idx(bone)], float)
-        for k, p in enumerate(ps):
-            if "role" not in p:
-                continue
-            c, Rm, sz = np.asarray(p["c"]) + head, R.from_quat(p["quat"], scalar_first=True).as_matrix(), np.asarray(p["size"])
-            P = skin["V"][regions[p["role"]]]
-            q = (P - c) @ Rm
-            foot = np.hypot(q[:, 0] / sz[0], q[:, 1] / sz[1]) < 0.7
-            sd = sd_ellipsoid(P, c, Rm, sz)
-            S = c + (_unit_sphere(rng, 4000) * sz) @ Rm.T
-            rep[p["role"]] = dict(geom=f"col_{bone}_{k}", size_mm=np.round(sz * 1000, 1).tolist(), n_skin=int(len(P)), n_top=int(foot.sum()),
-                                  top_gap_mm=[round(float(np.min(sd[foot])) * 1000, 2), round(float(np.median(sd[foot])) * 1000, 2),
-                                              round(float(np.max(sd[foot])) * 1000, 2)] if foot.any() else None,
-                                  poke_max_mm=round(float(tree.outside(S).max()) * 1000, 2))
-    return rep
-
-
 def grip_geoms(model, prefix):
     """{geom id: 'pad' | 'tip'}: palm pads and fingertips (the finger*-3 capsules). Palm pads are recognised by the role in the set of
     primitives recorded by install."""
-    import mujoco
     import re
+
+    import mujoco
     rest = (_INSTALLED.get(prefix) or ({}, {}))[0]
     out = {}
     for g, bone in geoms_of(model, prefix).items():
@@ -1147,7 +1228,6 @@ def install(human, bones=None):
     """Make human.body_xml() add the fitted collision geoms to every bone body. Call before building the model. The 17 original
     capsules (cap_*) stay and still do not collide; the posing tools (rest_on, min_distance etc.) keep using them. Returns the
     fit."""
-    import re
     if bones is None and getattr(human, "_contact_body", None) is not None:
         # Already installed (e.g. once by s01.make_resident and again by the test rig): return it as is. Refitting here would overwrite
         # the rest set and lose the small spheres and ischial pads that match the sitting set one to one; the blend would then be
@@ -1190,7 +1270,27 @@ def install(human, bones=None):
         # if the sitting set cannot be computed only the rest set is used (no blending in Body)
         human._contact_body_sit = {}
         print(f"[contact_body] sitting collision geoms could not be computed: {e}")
-    _INSTALLED[human.prefix] = (bones, human._contact_body_sit)
+    over = _tight_overrides(human) if fitted else {}
+    if over:
+        import re as _re
+        sit = _re.compile(SIT_BONES)
+        bones = {b: list(ps) for b, ps in human._contact_body.items()}
+        for b, rows in over.items():
+            if b not in bones or sit.match(b):
+                continue
+            if "replace" in rows:                          # the bone's primitives replaced as a whole (the head refit as K ellipsoids)
+                bones[b] = [dict(p) for p in rows["replace"]]
+                continue
+            for k, prim in sorted(rows.items(), key=lambda kv: (kv[0].startswith("append"), kv[0])):
+                if k.startswith("append"):                 # a primitive added to the bone (a block split in two), after the others
+                    bones[b].append(dict(prim))
+                    continue
+                k = int(k)
+                if k < len(bones[b]) and bones[b][k].get("type") == prim["type"]:
+                    bones[b][k] = dict(bones[b][k], **{kk: vv for kk, vv in prim.items()})
+        human._contact_body = bones
+        human._contact_body_tight = TIGHT_SET
+    _INSTALLED[human.prefix] = (human._contact_body, human._contact_body_sit)
     _register_contact_hook()
     original = human.body_xml
 
@@ -1250,7 +1350,6 @@ def _restore_contact_age(data, saved):
         _FREF_AGE.pop(id(data), None)
     else:
         _FREF_AGE[id(data)] = (data, saved[0].copy(), saved[1].copy(), saved[2])
-
 
 
 def resident_geom_mask(model, prefixes=None):
@@ -1495,7 +1594,7 @@ SIT_BLEND_DEG = (48.0, 66.0)          # hip (knee) flexion below 48 deg uses the
 ELBOW_BLEND_DEG = (20.0, 60.0)
 # Poses for fitting the sitting set (as for human.set_pose: local Euler angles in degrees; left-right symmetric, mirrored
 # automatically). Taken from the actual S01 opening postures (measured local rotations):
-#   edge = sitting on the bed edge (bench_scene("edge") in tests/resident/rig.py), wheelchair = in the wheelchair (bench_scene),
+#   edge = sitting on the bed edge (bench_scene("edge") in tests/unit/resident/rig.py), wheelchair = in the wheelchair (bench_scene),
 #   armchair = in the armchair (posed as in s01.STATES, without the chair).
 #   The first is the main pose (fitted together with the neighbouring bones' geoms, with ellipsoids added on uncovered skin); the
 #   others contribute to the deviation.
@@ -1542,6 +1641,7 @@ def fit_sit(human, rest=None, cache=True, refit=False, verbose=False):
     got = _stored(human, "seated", SIT_VERSION) if cache and not refit else None
     if got is not None:
         return got["bones"]
+    _may_fit(human, "seated")
     skin = skin_surface(human)
     poses = _pose_sets(human, skin, SIT_FIT_POSES[:SIT_FIT_USE])
     pose = poses[0]
@@ -1802,9 +1902,10 @@ def blend_weight(flex_deg, deg=None):
     return t * t * (3 - 2 * t)
 
 
-# lower leg (knee): below 40 deg flexion the rest set, above 60 deg the sitting set (knee flexion 62 deg in the wheelchair; semi 15 deg and
-# lying 9 deg stay out of the transition)
-KNEE_BLEND_DEG = (40.0, 60.0)
+# lower leg (knee): below 35 deg flexion the rest set, above 50 deg the sitting set (wheelchair v2, unfolded: knee flexion 52 deg in the
+# wheelchair, with the swing-away footrests; the earlier 62 deg came from a half-folded chair; semi 15 deg and lying 9 deg stay out of
+# the transition)
+KNEE_BLEND_DEG = (35.0, 50.0)
 
 
 def knee_weight(flex_deg):
@@ -1903,7 +2004,7 @@ def ischial_pads(human, sit):
     together with the thighs). Returns (to add to the rest set, to add to the sitting set), both in root local coordinates."""
     skin = skin_surface(human)
     pose = _pose_sets(human, skin)[0]
-    T, Vs = pose["T"], pose["V"]
+    T, _Vs = pose["T"], pose["V"]
     # lowest point of the seated thigh geoms (sitting set): the ischial pads are level with it and seat together
     z_seat = 1e9
     rng = np.random.default_rng(0)
@@ -2017,10 +2118,16 @@ SELF3_PARTNERS = {a: tuple(b for b in SELF3_BITS if _self3_rule(a, b)) for a in 
 # and blending
 PROXY_TAG = "scol_"
 PROXY_MIN = 0.002            # each semi-axis / radius of a proxy is at least this after cutting (m)
-_CONTACT = {}                     # id(model) -> dict(model, prefix, src, dst, kind, cut): for sync_proxies
+_CONTACT = {}                     # id(model) -> {prefix: dict(model, prefix, src, dst, kind, cut)}: for sync_proxies
+# Per-body contact tables (internal blocks, exclusions, proxy cuts) for bodies other than the S01 resident: prefix -> the "contact"
+# section to use instead of body.yaml's (whose block names and cuts belong to the S01 resident's fit). Household members register
+# theirs here (roboaide/resident/household.py) before install; a prefix not listed uses body.yaml.
+PREFIX_CONTACT = {}
 
 
-def contact_cfg():
+def contact_cfg(prefix=None):
+    if prefix is not None and prefix in PREFIX_CONTACT:
+        return PREFIX_CONTACT[prefix]
     from .body import config
     return config().get("contact") or {}
 
@@ -2089,15 +2196,16 @@ def cut_prim(p, cut):
     return q
 
 
-def proxy_table():
-    """{original block name (without prefix and col_, e.g. "upperarm01.L_0"): cut list or "drop"}, from body.yaml contact.proxy."""
-    return dict(contact_cfg().get("proxy") or {})
+def proxy_table(prefix=None):
+    """{original block name (without prefix and col_, e.g. "upperarm01.L_0"): cut list or "drop"}, from body.yaml contact.proxy
+    (or the body's own table, PREFIX_CONTACT)."""
+    return dict(contact_cfg(prefix).get("proxy") or {})
 
 
 def proxy_xml(prefix, bone, prims):
     """The proxies of one bone (not colliding by default; apply_contact switches them on). Only for blocks in the proxy table that
     are not drop."""
-    tab = proxy_table()
+    tab = proxy_table(prefix)
     s = ""
     for k, p in enumerate(prims):
         cut = tab.get(f"{bone}_{k}")
@@ -2142,13 +2250,17 @@ def apply_contact(model, prefix="p_"):
     self-collision: each block is classified by SELF3_CLASSES and gets its own class bit and its partner classes' bits; where the
     proxy table gives a cut, the proxy takes part instead of the original, and drop blocks do not take part.
     Returns dict(n_geoms, n_internal, n_proxy, n_drop, n_self)."""
-    cfg = contact_cfg()
-    sr = np.asarray(cfg.get("solref", [0.004, 1.0]), float)
-    si = np.asarray(cfg.get("solimp", [0.99, 0.999, 0.001, 0.5, 2]), float)
-    sm = float(cfg.get("solmix", 3.0))
+    cfg = contact_cfg(prefix)
+    from roboaide.physics.materials import (
+        SPECIAL,  # body.yaml "contact" is authoritative; the tissue class is the fallback
+    )
+    tissue = SPECIAL["tissue"]
+    sr = np.asarray(cfg.get("solref", [float(x) for x in tissue["solref"].split()]), float)
+    si = np.asarray(cfg.get("solimp", [float(x) for x in tissue["solimp"].split()]), float)
+    sm = float(cfg.get("solmix", tissue["solmix"]))
     internal = set(cfg.get("internal") or ())
     excl_tab = {k: frozenset(v) for k, v in (cfg.get("exclude") or {}).items()}
-    tab = proxy_table()
+    tab = proxy_table(prefix)
     tag = prefix + "col_"
     gs = geoms_of(model, prefix)
     prox = proxies_of(model, prefix)
@@ -2223,7 +2335,10 @@ def apply_contact(model, prefix="p_"):
         c = tab.get((mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, int(p)) or "")[len(tag_p):])
         c = np.asarray(c, float)
         cut[i, :len(c)] = c
-    _CONTACT[id(model)] = dict(model=model, prefix=prefix, dst=P, src=S, cap=model.geom_type[S] == mujoco.mjtGeom.mjGEOM_CAPSULE, cut=cut)
+    st = _CONTACT.get(id(model))
+    if st is None or next(iter(st.values()))["model"] is not model:
+        st = _CONTACT[id(model)] = {}
+    st[prefix] = dict(model=model, prefix=prefix, dst=P, src=S, cap=model.geom_type[S] == mujoco.mjtGeom.mjGEOM_CAPSULE, cut=cut)
     sync_proxies(model)
     return dict(n_geoms=len(gs), n_internal=n_int, n_proxy=len(P), n_drop=n_drop, n_self=n_self)
 
@@ -2231,8 +2346,12 @@ def apply_contact(model, prefix="p_"):
 def sync_proxies(model):
     """Proxies follow their originals (after the sitting blend changes the originals' geom_pos / quat / size): pose and size
     recomputed with the same cuts. Does nothing without proxies. Called after dynamic.Body.update_shape."""
-    st = _CONTACT.get(id(model))
-    if st is None or st["model"] is not model or not len(st["dst"]):
+    for st in (_CONTACT.get(id(model)) or {}).values():
+        _sync_proxies(model, st)
+
+
+def _sync_proxies(model, st):
+    if st["model"] is not model or not len(st["dst"]):
         return
     from scipy.spatial.transform import Rotation as _R
     P, S, cap, cut = st["dst"], st["src"], st["cap"], st["cut"]

@@ -1,0 +1,12 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff
+  - repo: local
+    hooks:
+      - id: public-tree
+        name: public tree (English only, no machine paths)
+        entry: python tests/system/test_public_tree.py
+        language: system
+        pass_filenames: false

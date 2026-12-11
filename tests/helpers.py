@@ -7,7 +7,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("MUJOCO_GL", "egl")
-TOY = os.path.join(ROOT, "tests", "toy", "tasks")
+TOY = os.path.join(ROOT, "tests", "scenes", "toy", "tasks")
 S01 = os.path.join(ROOT, "benchmark", "s01", "tasks")
 
 
@@ -39,13 +39,14 @@ def full_room(state):
     resident a dynamic body, every behaviour bound. Returns (model, data, after_step, owner): call after_step() after every physics
     step; owner(body id) is the name of the object a body belongs to."""
     import mujoco
+
     from benchmark.s01 import bindings, room
     from roboaide.behaviors import World
     from roboaide.physics import speed
     from roboaide.physics.model import build
     scene = room.build(state=state)
     resident = room.make_resident(state)
-    model, data = build(scene, [resident], robot=None)
+    model, data = build(scene, [resident])
     speed.threads(data)
     room.apply_state(model, data, resident, state)
     resident_step = room.resident_stepper(model, data, resident)

@@ -3,7 +3,7 @@
     validate [task dir ...]         checks task files (all under benchmark/ when no directory is given); --deep also builds the scene,
                                     checks the keys of state quantities and evaluates every predicate once
     describe <task dir>             prints the generated grading description
-    run <batch.yaml> [--dry-run]    checks a batch configuration and prints the plan; without --dry-run runs the batch (or continues it)
+    run <batch.example.yaml> [--dry-run]    checks a batch configuration and prints the plan; without --dry-run runs the batch (or continues it)
     run <task dir> --script F.json  runs one episode with a scripted agent (multiprocess, isolated); --robot-model uses a real model;
                                     --robot changes the robot, --profile the tool profile, --images the image backend, --budget-s the
                                     budget (all written to the manifest)
@@ -12,12 +12,13 @@
     synthetic [task dir ...]        checks the grading logic with the hand-written traces a task carries
     catalog                         prints the catalogue of predicates, operators, metrics and constants (Markdown)
     sandbox                         reports the isolation means available on this machine
-    fetch [--check]                 downloads the robots' upstream files into third_party/ and checks them and the asset pack
+    fetch [--check] [--assets-from URL|dir] [--assets-only] [--assets-dir DIR]
+                                    downloads the robots' upstream files into third_party/ and the asset pack's shards into assets/,
+                                    and checks both
 """
 import argparse
 import json
 import os
-import sys
 
 from .agent.jail import ROOT
 
@@ -48,8 +49,8 @@ def cmd_validate(a):
 
 def deep_check(task):
     """Builds the scene once and evaluates every predicate the task uses (checks that the state-quantity keys, objects and frames really exist)."""
-    from .runner import build_episode, realize
     from .records import EpisodeRecords
+    from .runner import build_episode, realize
     m = dict(task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, 0),
              scene=dict(options=task.meta.get("scene_options", {})), config=dict(overrides={}))
     ep = build_episode(None, m, log=EpisodeRecords(None))
@@ -69,11 +70,12 @@ def cmd_describe(a):
 
 
 def cmd_batch(a):
-    """`run <batch.yaml>`: check the batch configuration against the tasks and robots that exist, print the plan, check that the
+    """`run <batch.example.yaml>`: check the batch configuration against the tasks and robots that exist, print the plan, check that the
     model tools are installed and logged in, and run the batch (or continue it). With --dry-run nothing is started."""
+    import yaml
+
     from . import config
     from .task import find_tasks
-    import yaml
     with open(a.task, encoding="utf-8") as f:
         scene = (yaml.safe_load(f) or {}).get("scene", "s01")
     tasks = [os.path.basename(d) for d in find_tasks(os.path.join(ROOT, "benchmark", str(scene), "tasks"))]
@@ -140,16 +142,16 @@ def cmd_replay(a):
 
 
 def cmd_resume(a):
-    from .runner import resume
     from .grader import summary_line
+    from .runner import resume
     g = resume(a.run_dir)
     print(summary_line(g) if g.get("valid") else f"invalid: {g}")
     return 0 if g.get("valid") else 2
 
 
 def cmd_synthetic(a):
-    from .task import Task
     from .grader import check_task
+    from .task import Task
     bad = 0
     for td in _tasks(a.paths):
         t = Task(td)
@@ -163,8 +165,9 @@ def cmd_synthetic(a):
 
 def catalog_markdown():
     """The catalogue of predicates, operators, metrics and constants as Markdown, generated from the code (command `catalog`)."""
-    from roboaide.harness import predicates as P, rules
-    from roboaide.harness.grader import METRICS, GLOBAL_FAIL_RULES
+    from roboaide.harness import predicates as P
+    from roboaide.harness import rules
+    from roboaide.harness.grader import GLOBAL_FAIL_RULES, METRICS
     kind_cn = dict(object="object name", surface="object or fixed furniture", frame="frame or object", region="region name", obs="state-quantity key",
                    joint="joint name", level="level name", const="constant or literal", str="string", list="list", posture="list of posture names",
                    any="any")
@@ -187,7 +190,7 @@ def catalog_markdown():
     L += ["", "### Named constants (rules.py; tasks refer to them as `const:name`)", "", "| Name | Value | Unit | Meaning |", "|---|---|---|---|"]
     for k, (v, u, w) in rules.CONSTANTS.items():
         L.append(f"| `{k}` | {v} | {u} | {w} |")
-    L += ["", "### Resident personas (4 base classes, each task may add at most one modifier; the resident is a passive body, so a persona "
+    L += ["", "### Resident personas (up to one supported modifier; the resident is a passive body, so a persona "
           "sets only the label and the usable hands)", "",
           "| Code | Persona | English name | Usable hands |", "|---|---|---|---|"]
     for k, p in rules.PERSONAS.items():
@@ -214,7 +217,7 @@ def cmd_sandbox(a):
 
 def cmd_fetch(a):
     from . import fetch
-    problems = fetch.run(check_only=a.check)
+    problems = fetch.run(check_only=a.check, assets_from=a.assets_from, assets_only=a.assets_only, assets_dir=a.assets_dir)
     for what, why in problems[:40]:
         print(f"PROBLEM  {what}: {why}")
     print("ready" if not problems else f"{len(problems)} problem(s)")
@@ -240,6 +243,9 @@ def main(argv=None):
     p = sub.add_parser("synthetic"); p.add_argument("paths", nargs="*"); p.set_defaults(fn=cmd_synthetic)
     p = sub.add_parser("catalog"); p.set_defaults(fn=cmd_catalog)
     p = sub.add_parser("sandbox"); p.set_defaults(fn=cmd_sandbox)
-    p = sub.add_parser("fetch"); p.add_argument("--check", action="store_true"); p.set_defaults(fn=cmd_fetch)
+    p = sub.add_parser("fetch"); p.add_argument("--check", action="store_true")
+    p.add_argument("--assets-from", help="where the asset shards are: a URL base or a local folder (default: the dataset URL in roboaide/data/asset_release.json)")
+    p.add_argument("--assets-only", action="store_true", help="only the asset pack")
+    p.add_argument("--assets-dir", help="unpack the asset pack here instead of assets/"); p.set_defaults(fn=cmd_fetch)
     a = ap.parse_args(argv)
     return a.fn(a)

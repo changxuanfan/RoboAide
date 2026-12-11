@@ -1,9 +1,10 @@
 """Watching a running simulation for penetration, tunnelling, bodies leaving the room and numerical blow-up (Monitor).
 Used by every episode (BenchMonitor below) and by the physics check tools."""
 import collections
+import time
+
 import mujoco
 import numpy as np
-import time
 
 DEEP = (0.001, 0.003, 0.010)          # penetration bins (m)
 FAST = 0.002                          # tunnelling is checked only when a body moved more than this in one step

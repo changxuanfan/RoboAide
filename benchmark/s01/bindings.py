@@ -7,12 +7,14 @@ reads the timeline.
 """
 import json
 import os
-import numpy as np
+
 import mujoco
+import numpy as np
 
 from roboaide.behaviors import devices as types
-
 from roboaide.physics.asset import description, folder
+
+DISPENSER_HOLD_S = 0.01      # tissue box / wet wipes: how long a pull must exceed the release force (s); see _fx_s01
 
 
 def asset_frames(asset):
@@ -48,6 +50,9 @@ def top_frame(m, d, body, walls=None):
     return dict(body=body, pos=(R.T @ (top - d.xpos[b])).tolist(), quat=q.tolist())
 
 
+NAV_KEYS = {"remote_tv_up", "remote_tv_down", "remote_tv_left", "remote_tv_right", "remote_tv_ok"}
+
+
 def make(model, data):
     m, d, O = model, data, mujoco.mjtObj
     B, frames, skipped = [], {}, []
@@ -67,9 +72,14 @@ def make(model, data):
     def rocker(name, joint, **params):
         return add(dict(name=name, type="BistableRocker", bind=dict(joint=joint, spring=joint, damping=joint, frictionloss=joint), params=dict(initial="off", **params)), [joint])
 
-    def key(name, joint, **params):
-        """A key whose asset has its own return spring: only reads the state, does not change the joint."""
-        return add(dict(name=name, type="SpringReturnButton", bind=dict(joint=joint), params=params), [joint])
+    def key(name, joint, own=True, **params):
+        """A key of a keypad / remote / handset. The assets' own key springs press at 0.5-2 N (remote_tv 0.5-1 N, rule
+        2-5 N), so the binding owns the return spring: full press 4.5 N, counted pressed at 60 % travel (~2.7 N). own=False keeps the
+        asset's spring and only reads the state (the call panel's pull cord)."""
+        if not own or name in NAV_KEYS:          # the remote's nav ring keys already press at 3-5 N (ring contact): keep the asset spring
+            return add(dict(name=name, type="SpringReturnButton", bind=dict(joint=joint), params=params), [joint])
+        return add(dict(name=name, type="SpringReturnButton", bind=dict(joint=joint, spring=joint, damping=joint, frictionloss=joint),
+                        params=dict(dict(force=4.5), **params)), [joint])
 
     def frame(name, prefix, asset, fname):
         """Register the asset's named frame fname as frames[name] (body name with the scene prefix). Not registered when the model has no
@@ -99,9 +109,11 @@ def make(model, data):
     #      open state is read for scoring
     for name, j in (("door_room", "door_door"), ("door_bath", "bath_door_door"), ("window_sash", "window_sash_in"), ("window_screen", "window_screen")):
         add(dict(name=name, type="Latch", bind=dict(door=j)), [j])
-    if _has(m, O.mjOBJ_JOINT, "bath_door_lock"):         # sliding bathroom door (door_bath_sliding): hook lock with two positions, 0 = vacant, 90° = occupied
-        add(dict(name="door_bath_lock", type="StopDetent", bind=dict(joint="bath_door_lock", spring="bath_door_lock", damping="bath_door_lock"),
-                 params=dict(stops=[0.0, 1.5707963], labels=["vacant", "occupied"], torque=0.15)), ["bath_door_lock"])
+    # the bathroom door's privacy lock (S04's hinged door door_bath_hinged_af2, also in S01's layout): the thumb-turn
+    # bath_door_privacy, two positions, 0 = vacant, 90° = occupied (the same binding S04 makes, benchmark/s04/bindings.py)
+    if _has(m, O.mjOBJ_JOINT, "bath_door_privacy"):
+        add(dict(name="door_bath_lock", type="StopDetent", bind=dict(joint="bath_door_privacy", spring="bath_door_privacy", damping="bath_door_privacy"),
+                 params=dict(stops=[0.0, 1.5707963], labels=["vacant", "occupied"], torque=0.15)), ["bath_door_privacy"])
     # ---- cabinet doors: magnetic catches
     for name, j in (("wardrobe_door_r", "wardrobe_white_RevoluteJoint_right"), ("wardrobe_door_l", "wardrobe_white_RevoluteJoint_left"),
                     ("desk_door", "desk_RevoluteJoint_down")):
@@ -114,17 +126,48 @@ def make(model, data):
     for name, j in (("bedside_drawer_top", "bedside_table_joint_topDrawer_01_joint_00"), ("bedside_drawer_bottom", "bedside_table_joint_bottomDrawer_01_joint_00")):
         add(dict(name=name, type="Latch", bind=dict(door=j, door_spring=j), params=dict(magnet_torque=5.0, magnet_range=0.006)), [j])
     # ---- rocker switches and lamps
-    lamps = (("switch_door_0", "switch_door_rocker0", "ceiling_main", {"room": 180.0}, 36.0), ("switch_door_1", "switch_door_rocker1", "ceiling_entry", {"entry": 120.0, "room": 15.0}, 12.0),
-             ("switch_bed", "switch_bed_rocker0", "bed_head_light", {"room": 80.0}, 10.0), ("switch_bath", "switch_bath_rocker0", "bath_light", {"bath": 150.0}, 12.0))
-    for sw, j, lamp, zones, watts in lamps:
-        if rocker(sw, j, torque=0.09):
-            B.append(dict(name=lamp, type="Lamp", bind=dict(switch=[f"{sw}.on"], light=lamp), params=dict(zones=zones, watts=watts)))
+    # wiring: ceiling_main is two-way (the door rocker and the bed
+    # rocker); the bed head light has its own rocker on its end cap; switch_bath is the second switch of S04's bath_main, which the
+    # home build wires (bath_main = S04's bath_switch rocker + this one), so S01 builds no bath light of its own in either mode
+    # rocker torques (whole-home rocker audit: every press rocker switches at 3 N on / off /
+    # on): the wall rockers' press point is 23.7 mm from the hinge, so 0.09 N·m needed 3.8 N and 3 N did nothing; 0.045 switches at about
+    # 2 N, the same as S04's WALL_ROCKER_TORQUE. The bed head light's rocker has a 9 mm lever (stuck even at 6 N with 0.09): 0.018
+    # tuned to 2.5 N at the press face (rule 2-4 N): wall rockers 24.1 mm -> 0.060, bed head light 10.8 mm -> 0.027
+    WALL_ROCKER_TORQUE, HEAD_LIGHT_ROCKER_TORQUE = 0.060, 0.027
+    rocker("switch_door_0", "switch_door_rocker0", torque=WALL_ROCKER_TORQUE)
+    rocker("switch_bed", "switch_bed_rocker0", torque=WALL_ROCKER_TORQUE)
+    on = [f"{sw}.on" for sw, j in (("switch_door_0", "switch_door_rocker0"), ("switch_bed", "switch_bed_rocker0")) if _has(m, O.mjOBJ_JOINT, j)]
+    if on:
+        # lighting: ceiling_main 4800 lm, and two more lamps on the same circuit (recessed downlights) (bed 1500 lm, armchair
+        # 3500 lm), switched together from the door and from the bed (zone lux scaled with the lumens: 180 lx per 3600 lm)
+        B.append(dict(name="ceiling_main", type="Lamp", bind=dict(switch=on, light="ceiling_main"), params=dict(zones={"room": 240.0}, watts=48.0)))
+        if _has(m, O.mjOBJ_BODY, "lamp_bed_trim"):
+            B.append(dict(name="ceiling_bed", type="Lamp", bind=dict(switch=on, light="ceiling_bed"), params=dict(zones={"room": 75.0}, watts=15.0)))
+        if _has(m, O.mjOBJ_BODY, "lamp_armchair_trim"):
+            B.append(dict(name="ceiling_armchair", type="Lamp", bind=dict(switch=on, light="ceiling_armchair"), params=dict(zones={"room": 175.0}, watts=35.0)))
+    if rocker("switch_door_1", "switch_door_rocker1", torque=WALL_ROCKER_TORQUE):
+        B.append(dict(name="ceiling_entry", type="Lamp", bind=dict(switch=["switch_door_1.on"], light="ceiling_entry"), params=dict(zones={"entry": 120.0, "room": 15.0}, watts=12.0)))
+    if rocker("bed_head_light_rocker", "bed_head_light_rocker", torque=HEAD_LIGHT_ROCKER_TORQUE):
+        B.append(dict(name="bed_head_light", type="Lamp", bind=dict(switch=["bed_head_light_rocker.on"], light="bed_head_light"), params=dict(zones={"room": 80.0}, watts=10.0)))
+    rocker("switch_bath", "switch_bath_rocker0", torque=WALL_ROCKER_TORQUE)
+    # floor lamp: the foot button on its base (press to toggle)
+    if button("floor_lamp_button", "floor_lamp_foot_button", force=4.5):
+        B.append(dict(name="floor_lamp", type="Lamp", bind=dict(button="floor_lamp_button.press_count", light="floor_lamp_bulb"), params=dict(zones={"room": 6.0}, watts=8.0)))
     if has("lamp2") and has("switch_door"):       # second ceiling lamp in the west half of the entry, on the same switch as the entry lamp (switch_door_1)
         B.append(dict(name="ceiling_entry2", type="Lamp", bind=dict(switch=["switch_door_1.on"], light="ceiling_entry2"), params=dict(zones={"entry": 80.0, "room": 10.0}, watts=12.0)))
     # this button weighs 0.12 kg in the asset with its axis pointing down, so its own weight is 1.2 N and the return force must be 6 N;
     # it can go back to 1.5 N once the asset's button mass is a few grams
     if button("lamp_bedside_button", "lamp_bedside_joint_powerButton_01_joint_00", force=6.0):
         B.append(dict(name="lamp_bedside", type="Lamp", bind=dict(button="lamp_bedside_button.press_count", light="lamp_bedside_bulb"), params=dict(zones={"room": 5.0}, watts=7.0)))
+    # the pocket radio on the wall shelf (battery, no cord): red power key on top, volume knob
+    R = "on_wall_shelf_pocket_radio"
+    if button(f"{R}_power", f"{R}_power", force=4.5):
+        vol = add(dict(name=f"{R}_volume", type="DetentIndex", bind=dict(joint=f"{R}_volume", vel=f"{R}_volume"), params=dict(count=12)), [f"{R}_volume"])
+        add(dict(name=f"{R}_volume_hold", type="JointFriction", bind=dict(frictionloss=[f"{R}_volume"]), params=dict(value=0.08)), [f"{R}_volume"])
+        B.append(dict(name="radio", type="OnOffAppliance",
+                      bind=dict(button=f"{R}_power.press_count", at=f"{R}_body", **({"volume": f"{R}_volume.angle_deg"} if vol else {})),
+                      params=dict(watts=3.0, sound_on="", sound_off="", sound_running="radio", sound_period_s=5.0, running_db=65.0,
+                                  running_db_min=35.0, volume_max=270.0)))
     # ---- the resident's phone: the 19 keys only read state; the screen shows the time; the SOS key on the back joins the call system
     for k in ["call", "hangup", "up", "down", "star", "hash", "vol_up", "vol_down", "sos"] + [str(i) for i in range(10)]:
         key(f"keypad_phone_{k}", f"keypad_phone_key_{k}")
@@ -133,10 +176,10 @@ def make(model, data):
     # ---- call system: bedside pendant, the call key and pull cord of the wall panel, the phone's SOS key
     ok = [key("call_button", "call_button_call_press"), key("call_panel_call", "call_panel_panel_call"), key("call_panel_cancel", "call_panel_panel_cancel")]
     for i in (1, 2):
-        button(f"head_unit_button_{i}", f"bed_head_unit_joint_button_0{i}_joint_00", force=0.02)
+        button(f"head_unit_button_{i}", f"bed_head_unit_joint_button_0{i}_joint_00", force=0.075)      # 3.5 N at 22 mm
     if all(ok):
         call = {"pendant": "call_button.pressed", "panel": "call_panel_call.pressed"}
-        if key("call_panel_pull", "call_panel_pull_cord"):
+        if key("call_panel_pull", "call_panel_pull_cord", own=False):
             call["pull"] = "call_panel_pull.pressed"
         if _has(m, O.mjOBJ_JOINT, "keypad_phone_key_sos"):
             call["phone_sos"] = "keypad_phone_sos.pressed"
@@ -194,8 +237,16 @@ def make(model, data):
                           # unhook them by themselves
                           params=dict(lift_force=4.0, hold_s=0.15)))
     # ---- radiator, air conditioner, TV, clocks, readouts
-    add(dict(name="radiator", type="Heater", bind=dict(valve="radiator_radiator_valve", glow="radiator_glow"), params=dict(node="room_air", watts=800.0)), ["radiator_radiator_valve"])
-    add(dict(name="ac", type="AirConditioner", bind=dict(louvre="ac_unit_ac_flap", louvre_spring="ac_unit_ac_flap", display="ac_display", led="ac_led")), ["ac_unit_ac_flap"])
+    # the valve creeps under MuJoCo's soft friction and any opening would read "on": TRV detents 0-5 and a 10 % dead band
+    add(dict(name="radiator_valve", type="StopDetent", bind=dict(joint="radiator_radiator_valve", spring="radiator_radiator_valve"),
+             params=dict(stops=[round(4.71238898 * k / 5, 6) for k in range(6)], labels=["0", "1", "2", "3", "4", "5"], torque=0.1)), ["radiator_radiator_valve"])
+    add(dict(name="radiator", type="Heater", bind=dict(valve="radiator_radiator_valve", glow="radiator_glow"), params=dict(node="room_air", watts=800.0, min_level=0.1)), ["radiator_radiator_valve"])
+    # air conditioner: ac_split_wall placed as "ac"; the asset's own binding, named "ac" on channel "ac" (the S01 tasks read ac.*)
+    frame("ac_receiver", "ac", "ac_split_wall", "receiver")
+    add(dict(name="ac", type="AirConditioner", bind=dict(louvre="ac_flap", louvre_spring="ac_flap", display="ac_display", led="ac_led",
+                                                          **({"receiver": "ac_receiver"} if "ac_receiver" in frames else {})),
+             params=dict(channel="ac", thermal_w=3500.0, elec_w=1000.0, fan_w=25.0, setpoint=26.0, open_frac=0.75, louvre_stiffness=12.0,
+                         louvre_rate=0.3)), ["ac_flap"])
     if has("tv"):
         B.append(dict(name="tv", type="Television", bind=dict(screen="tv_screen", led="tv_led", osd="tv_osd"), params=dict(start_on=True, channels=["tv_news", "tv_opera", "tv_weather"])))
     # ---- remote controls: one button per key; the commands Television and AirConditioner understand go through RemoteControl, the
@@ -207,9 +258,10 @@ def make(model, data):
         B.append(dict(name="remote_tv", type="RemoteControl", bind=dict(buttons={k: f"remote_tv_{k}.pressed" for k in TV_KEYS},
                                                                         **({"emitter": "remote_tv_emitter"} if "remote_tv_emitter" in frames else {})), params=dict(channel="tv")))
     AC_KEYS = ["power", "mode", "temp_up", "temp_down", "swing"]
-    ac_ok = [key(f"remote_ac_{k}", f"remote_ac_key_{k}") for k in AC_KEYS + ["fan", "timer", "sleep", "light"]]
+    # remote_ac_wall placed as "remote_ac" (5 keys; no fan, timer, sleep or light keys)
+    ac_ok = [key(f"remote_ac_{k}", f"remote_ac_{k}") for k in AC_KEYS]
     if all(ac_ok):
-        frame("remote_ac_emitter", "remote_ac", "remote_ac", "emitter")
+        frame("remote_ac_emitter", "remote_ac", "remote_ac_wall", "emitter")
         B.append(dict(name="remote_ac", type="RemoteControl", bind=dict(buttons={k: f"remote_ac_{k}.pressed" for k in AC_KEYS},
                                                                         **({"emitter": "remote_ac_emitter"} if "remote_ac_emitter" in frames else {})), params=dict(channel="ac")))
         if any(b["name"] == "ac" for b in B):
@@ -218,24 +270,10 @@ def make(model, data):
     #      an indicator lamp)
     if key("set_top_box_power", "set_top_box_key_power"):
         B.append(dict(name="set_top_box", type="Lamp", bind=dict(button="set_top_box_power.press_count", light="set_top_box_led_power"), params=dict(zones={}, watts=8.0, initial_on=True)))
-    # ---- sockets (one power node each), the charger's plug, the night light
-    for b in sorted(n for n in names if n.startswith("socket") and n.endswith("_plate")):
-        B.append(dict(name=b[:-6], type="Socket", bind={}, params=dict(parent="mains")))
-    if _has(m, O.mjOBJ_JOINT, "charger_plug") and frame("charger_plug_tip", "charger", "charger", "plug_tip"):
-        fr2 = asset_frames("wall_socket").get("socket_face_2pin")
-        tip = d.xpos[m.body(frames["charger_plug_tip"]["body"]).id] + d.xmat[m.body(frames["charger_plug_tip"]["body"]).id].reshape(3, 3) @ np.array(frames["charger_plug_tip"]["pos"])
-        socks = {}
-        for b in sorted(n for n in names if n.startswith("socket") and n.endswith("_plate")):
-            frames[f"{b[:-6]}_face"] = dict(body=b, pos=fr2["pos"], quat=fr2["quat"])
-            bid = m.body(b).id
-            if np.linalg.norm(d.xpos[bid] + d.xmat[bid].reshape(3, 3) @ np.array(fr2["pos"]) - tip) < 0.30:      # only the sockets the plug can reach
-                socks[b[:-6]] = f"{b[:-6]}_face"
-        if socks:
-            B.append(dict(name="charger", type="Socket", bind={}, params=dict(parent=None, max_w=10.0)))      # the charger's USB port: live only while the plug is in (charger.live)
-            B.append(dict(name="charger_plug", type="Plug", bind=dict(plug="charger_plug_tip", sockets=socks), params=dict(appliance="charger")))
-        else:
-            skipped.append(("charger_plug", ["no socket within 30 cm"]))
-    if _has(m, O.mjOBJ_JOINT, "night_light_rocker") and rocker("night_light_switch", "night_light_rocker", torque=0.008):
+    # ---- the night light (battery powered like every device: no cords or plugs; the wall sockets are decor)
+    # rocker torque 0.0095 N m: both faces toggle at 2.75 N (on and off; none at <= 2.5 N), so the 3 N rocker audit and a
+    # 2-4 N press work both ways; 0.011 left the off face at 3.25 N (stuck at 3 N)
+    if _has(m, O.mjOBJ_JOINT, "night_light_rocker") and rocker("night_light_switch", "night_light_rocker", torque=0.0095):
         B.append(dict(name="night_light", type="Lamp", bind=dict(switch=["night_light_switch.on"], light="night_light_glow"), params=dict(zones={"room": 0.5}, watts=0.5)))
     # ---- contents that are only counted: paper towel dispenser (refill only with the cover open; the slot always dispenses), mask box
     if _has(m, O.mjOBJ_JOINT, "paper_towel_box_cover") and frame("paper_towel_box_access", "paper_towel_box", "paper_towel_dispenser", "access"):
@@ -261,7 +299,7 @@ def make(model, data):
         if _has(m, O.mjOBJ_JOINT, lid):
             body = m.body(m.body_parentid[m.jnt_bodyid[m.joint(lid).id]]).name
             frames[f"{name}_opening"] = top_frame(m, d, body, walls=r"_w\d+$")           # the 16 boxes of the cup's wall
-            B.append(dict(name=f"{name}_lid", type="Latch", bind=dict(door=lid)))  # only reads the lid opening; no latch, spring or port that writes the joint
+            B.append(dict(name=f"{name}_lid", type="Latch", bind=dict(door=lid, door_spring=lid), params=dict(magnet_torque=0.4, magnet_range=0.05)))  # magnetic hold >= 2 N at the 88 mm rim
             B.append(dict(name=name, type="LiquidContainer", bind=dict(opening=f"{name}_opening", lid=lid, level=f"{name}_water", steam=f"{name}_steam"), params=params))
         else:
             skipped.append((name, [lid]))
@@ -286,17 +324,25 @@ def make(model, data):
         B.append(dict(name="kettle", type="ElectricKettle", bind=dict(opening="kettle_opening", lid=KE + "lid_joint_00", lever=KE + "switch_joint_00", lever_spring=KE + "switch_joint_00", lever_damping=KE + "switch_joint_00",
                                                                       level="kettle_water", steam="kettle_steam", led="kettle_led"),
                       params=dict(capacity_l=1.5, radius=0.065, height=0.17, volume_l=0.6, temp_c=22.0, lever_torque=0.02)))
+        # the asset's lid opens at 0.2-0.5 N, so it is bolted shut and released by its button (slide -2.31..-0.31 mm, rest at
+        # the -0.31 end: pressed 1.2 mm counts), like the microwave door; the bolt stays out while the lid is open
+        if _has(m, O.mjOBJ_JOINT, KE + "button_joint_00"):
+            B.append(dict(name="kettle_lid_latch", type="Latch", bind=dict(door=KE + "lid_joint_00", handles=[KE + "button_joint_00"], door_range=KE + "lid_joint_00"),
+                          params=dict(release_angle=0.0012, tol=0.03, play=0.004)))
     # ---- procedurally built functional devices
     for j in range(m.njnt):                                        # rotary weekly pillbox: the day it is set to (placed with a random prefix, found by suffix)
         jn = m.joint(j).name
         if jn.endswith("pillbox_rotary_carousel"):
             B.append(dict(name="pillbox_day", type="DetentIndex", bind=dict(joint=jn, vel=jn), params=dict(count=7, sign=-1, labels=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])))
             break
-    # ---- two blackout curtains: joint 0 is gathered (open), the hi end is drawn, so closed="hi"; open_frac = 1.0 at the start.
+    # ---- two blackout curtains: joint 0 is drawn (closed), the hi end is gathered (open), so closed="lo"; open_frac ~0.98 at the start.
     #      Each covers half of the south window (daylight factor 0.0125 each, together the south_window 0.025 of FIELDS); when both
     #      are bound, the light field has no fixed window.
-    curtains = [add(dict(name=f"curtain_drape_{s}", type="Curtain", bind=dict(joint=f"curtains_drape_{s}_slide"), params=dict(zones={"room": 0.0125}, closed="hi")),
-                    [f"curtains_drape_{s}_slide"]) for s in "lr"]
+    #      Kit curtain: the drape panels a / b are bound by their lead slide joint (0 = drawn across the window,
+    #      top = gathered at the side: closed="lo"; measured: the panels meet at x 0 at slide 0); the sheer
+    #      panels s / t are not bound (no task reads them; they let daylight through)
+    curtains = [add(dict(name=f"curtain_drape_{s}", type="Curtain", bind=dict(joint=f"curtains_{p}_seg4_slide"), params=dict(zones={"room": 0.0125}, closed="lo")),
+                    [f"curtains_{p}_seg4_slide"]) for s, p in (("l", "a"), ("r", "b"))]
     fields = FIELDS
     if all(curtains):
         fields = dict(FIELDS, light=dict(FIELDS["light"], windows={}))
@@ -431,20 +477,12 @@ def _fx_s01(m, d, B, frames, skipped, names):
         else:
             B.extend(bs)
 
-    def plugs(P):
-        from .room import plug_fixtures
-        extra_sockets = ("socket_tv",) if P == "fan_heater" else ()
-        fx = [f for f in plug_fixtures(P, extra_sockets) if _has(m, O.mjOBJ_EQUALITY, f["weld"])]
-        for f in fx:
-            frames.update(f["frames"])
-        return fx
-
     if body("mop_bucket_bucket") and body("mop_pole"):
         reg("mop_bucket", "mop_bucket")
         reg("mop", "mop")
         B.extend(types.bindings_bucket())
         B.extend(types.bindings_mop(wetness0=0.30))
-    if body("oxygen_concentrator_body"):                                   # oxygen concentrator: switch, flow knob and float, humidifier bottle, nasal cannula, plug
+    if body("oxygen_concentrator_body"):                                   # oxygen concentrator: switch, flow knob and float, humidifier bottle, nasal cannula
         reg("oxygen_concentrator", "oxygen_concentrator")
         reg("oxygen_humidifier_bottle", "oxygen_humidifier_bottle")
         if body("worn_cannula_head"):
@@ -453,10 +491,19 @@ def _fx_s01(m, d, B, frames, skipped, names):
             frames["nasal_cannula_prongs"] = prongs_frame()
         else:
             reg("nasal_cannula", "nasal_cannula")
-        add(types.bindings_oxygen(fixtures=plugs("oxygen_concentrator"), socket=None, name="oxy", water_l=0.15, on=False), ["oxygen_humidifier_bottle_cup", "nasal_cannula_cannula"])
-    if body("fan_heater_base"):                                   # fan heater: settings, thermostat, tip-over switch, plug
+        # battery-powered, no cord or plug: the power field's battery source (the default), no Plug behaviour
+        add(types.bindings_oxygen(name="oxy", water_l=0.15, on=False), ["oxygen_humidifier_bottle_cup", "nasal_cannula_cannula"])
+        # the screwed-on humidifier cup: held by the layout's oxygen_humidifier_hold weld, released by a 6 N pull and caught again when
+        # put back on the seat (the same DetachableLid as the cannula's connector)
+        if _has(m, O.mjOBJ_EQUALITY, "oxygen_humidifier_hold"):
+            add([dict(name="oxy_cup", type="DetachableLid", bind=dict(force="oxygen_humidifier_hold", lid="oxygen_humidifier_bottle_seat",
+                                                                     seat="oxygen_concentrator_cup_seat", weld="oxygen_humidifier_hold",
+                                                                     capture="oxygen_humidifier_hold"),
+                      params=dict(release_force=6.0, tol=0.008, tol_deg=30.0, rearm=0.025, max_speed=0.12))], ["oxygen_humidifier_bottle_cup"])
+    if body("fan_heater_base"):                                   # fan heater: settings, thermostat, tip-over switch
         reg("fan_heater", "fan_heater")
-        B.extend(types.bindings_heater(fixtures=plugs("fan_heater"), socket=None, name="heater"))
+        # battery-powered, no cord or plug: battery source (the default; powered stays True), the mode knob (index 0 off) is its on/off
+        B.extend(types.bindings_heater(name="heater"))
     if body("commode_frame"):                                    # commode chair: leg height pins, seat ring, armrests, pail and lid (empty)
         for p, a in (("commode", "commode"), ("commode_pail", "commode_pail"), ("commode_pail_lid", "commode_pail_lid")):
             reg(p, a)
@@ -479,10 +526,16 @@ def _fx_s01(m, d, B, frames, skipped, names):
     if body("hearing_aid_case_base"):                             # hearing aid case: both hearing aids inside, lid closed
         reg("hearing_aid_case", "hearing_aid_case")
         add(types.bindings_hearing_case(), ["hearing_aid_left_aid", "hearing_aid_right_aid"])
+        add([dict(name="hearing_case_lid_hold", type="JointFriction", bind=dict(frictionloss=["hearing_aid_case_lid"]), params=dict(value=0.14))], ["hearing_aid_case_base"])   # 2 N at 70 mm
     for P, asset, name in (("tissue_box", "tissue_box", "tissue_box"), ("wet_wipes", "wet_wipes", "wipes")):      # tissue box and wet wipes pack, 60 sheets left in each
         if body(f"{P}_{'box' if asset == 'tissue_box' else 'pack'}"):
             reg(P, asset)
-            B.extend(types.bindings_dispenser(asset, P=P, name=name, count=60))
+            # hold_s 0.01 (default one step): a pull must last 10 ms to take a sheet. A book dropped on the box knocked the exposed sheet
+            # free in most drops (impact spikes of 12-334 N for 1-3 steps); the loose 1.8 g sheet was then pressed up to 7.9 mm into the
+            # box top under the book. A real pull still takes the sheet at the same force.
+            B.extend(types.bindings_dispenser(asset, P=P, name=name, count=60, hold_s=DISPENSER_HOLD_S))
+            if asset == "wet_wipes" and _has(m, mujoco.mjtObj.mjOBJ_JOINT, f"{P}_lid"):
+                B.append(dict(name=f"{name}_lid_hold", type="JointFriction", bind=dict(frictionloss=[f"{P}_lid"]), params=dict(value=0.18)))   # 2 N at 91 mm
     if body("oximeter_base"):                                 # fingertip pulse oximeter: off; reads 96 % / 74 bpm on the resident
         reg("oximeter", "oximeter")
         B.extend(types.bindings_oximeter(values={"resident": [96, 74]}))
@@ -496,9 +549,15 @@ def _fx_s01(m, d, B, frames, skipped, names):
         values = {"forehead": 36.6} if targets else {}
         covers = {"forehead": ["p_forehead", "beanie_body"]} if targets and body("beanie_body") else {}
         B.extend(types.bindings_thermo(targets, values=values, covers=covers))
+    if body("grip_dynamometer_dial_frame"):                           # rehab: dial grip dynamometer (library.vital_signs GripDyno, peak hold); its grip frame `hand` is the palm grip
+        from roboaide.behaviors.library import vital_signs
+        reg("grip_dynamometer_dial", "grip_dynamometer_dial")
+        if "grip_dynamometer_dial_palm_grip" in frames:
+            frames["grip_dynamometer_dial_hand"] = dict(frames["grip_dynamometer_dial_palm_grip"])
+            add(vital_signs.bindings_grip("grip_dynamometer_dial", name="grip"), ["grip_dynamometer_dial_frame", "grip_dynamometer_dial_carriage", "grip_dynamometer_dial_pointer"])
     if body("pillbox_rotary_base"):                                  # rotary weekly pillbox: one tablet and one capsule in each of the seven cells; pillbox_day is bound above by joint suffix
         reg("pillbox_rotary", "pillbox_rotary")
-        pills = {n[:-5]: n for n in names if n.startswith("pillbox_day") and n.endswith("_pill")}
+        pills = {n[:-5]: n for n in sorted(names) if n.startswith("pillbox_day") and n.endswith("_pill")}   # sorted: a set's order changes per process
         if pills:
             regions = description("pillbox_rotary")["regions"]
             B.append(dict(name="pillbox_pills", type="RegionCount", every=10, bind=dict(frames=dict(carousel="pillbox_rotary_carousel"), items=pills),

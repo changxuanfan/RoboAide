@@ -18,7 +18,7 @@ Each tool is described by a small class with the same methods:
                                                                                 when given, are the token counts of the whole run of the process
     session_files(home, cwd, session_id)   the files of a session, to copy into the episode folder
 
-The flags are exercised without a model by the stand-in in tests/harness/fake_model_tool.py. They were run against the real tools
+The flags are exercised without a model by the stand-in in tests/unit/harness/fake_model_tool.py. They were run against the real tools
 with Claude Code 2.1.316, 2.1.332 and 2.1.333 and Codex 0.165.0 and 0.172.0 (the last pair on Node 26.14, the earlier ones on Node 22.12). Two things seen there:
   - Claude Code's stream reports a request's output tokens as they stood when the response began; the final `result` line has the
     true totals, which is why the runner waits for it.
@@ -254,6 +254,7 @@ def probe(spec, binary, home=None, timeout_s=300):
     import subprocess
     import tempfile
     import time
+
     from .util import text as fixed
     tool = make(spec, home)
     folder = tempfile.mkdtemp(prefix="gr-probe-")

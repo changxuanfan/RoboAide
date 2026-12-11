@@ -1,0 +1,79 @@
+meta:
+  schema_version: 1
+  id: s04-prepare-shower
+  title: Prepare the shower for the resident
+  scene: s04
+  class: care
+  split: dev
+  scene_options:
+    setup: prepare-shower
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ffac7be-9ee9-4871-a596-5bc28076b91e
+  persona: wheelchair
+  modifier: hemiplegia
+  posture: wheelchair
+  goal: The shower and supplies are ready for the resident when the caregiver arrives.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ffac7be-9ee9-4871-a596-5bc28076b91e
+  scene_state: wheelchair
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ffac7be-9ee9-4871-a596-5bc28076b91e
+  base_seed: 401
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ffac7be-9ee9-4871-a596-5bc28076b91e
+  task_objects: [bath_towel, clean_clothes, shampoo, body_wash]
+  constants:
+    min_dial_c: {value: 37, unit: '°C', why: Lower graded dial setting around the caregiver's requested 38 °C mark.}
+    max_dial_c: {value: 39, unit: '°C', why: Upper graded dial setting around the caregiver's requested 38 °C mark.}
+  stages:
+    - id: prepare_shower
+      title: Leave the shower and supplies ready for the resident
+      instruction: {source: upfront}
+      success:
+        all:
+          - &seat {obs: {key: '@s04.seat_ready', value: true}}
+          - &handle {obs: {key: '@s04.handle_secure', value: true}}
+          - &temperature
+            all:
+              - {obs: {key: '@s04.dial_c', op: '>=', value: 'const:min_dial_c'}}
+              - {obs: {key: '@s04.dial_c', op: '<=', value: 'const:max_dial_c'}}
+          - &supplies
+            all:
+              - {obs: {key: '@s04.bath_towel_ready', value: true}}
+              - {obs: {key: '@s04.clean_clothes_ready', value: true}}
+              - {obs: {key: '@s04.shampoo_ready', value: true}}
+              - {obs: {key: '@s04.body_wash_ready', value: true}}
+      milestones:
+        - {id: seat, desc: The deployed seat lock is engaged., when: *seat}
+        - {id: handle, desc: The mounted grab handle is physically retained., when: *handle}
+        - {id: temperature, desc: The temperature dial is in the target band., when: *temperature}
+        - {id: supplies, desc: All four released supplies rest securely within the seated right hand's reach., when: *supplies}
+  fail_rules:
+    - id: shower_water
+      desc: The shower water must stay off throughout preparation.
+      when:
+        any:
+          - not: {obs: {key: '@s04.water_on', value: false}}
+          - not: {obs: {key: '@s04.water_started', value: false}}
+          - {event: {src: s04, type: shower_water_started}}
+    - id: wet_floor
+      desc: The bathroom floor must stay dry throughout preparation.
+      when:
+        any:
+          - not: {obs: {key: '@s04.floor_dry', value: true}}
+          - not: {obs: {key: '@s04.floor_wet_seen', value: false}}
+          - {event: {src: s04, type: bathroom_floor_wet}}
+    - id: supply_on_floor
+      desc: Any of the four supplies touching down on the bathroom floor breaks the floor rule.
+      when:
+        any:
+          - not: {obs: {key: '@s04.supply_floor_contact_seen', value: false}}
+          - event:
+              src: s04
+              type: provision_floor_contact
+              where: {obj: [bath_towel, clean_clothes, shampoo, body_wash]}

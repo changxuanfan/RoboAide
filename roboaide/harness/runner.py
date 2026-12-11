@@ -21,9 +21,9 @@ import sys
 import time
 
 from roboaide import paths
-from . import VERSION, RPC_VERSION, rules
+
+from . import RPC_VERSION, VERSION, records, rules
 from .agent import jail as sandbox
-from . import records
 from .agent.util import canon, read_json, sha, sha_file, write_json
 from .episode import WORKSPACE
 
@@ -51,7 +51,7 @@ def code_version():
     try:
         r = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5)
         git = r.stdout.strip() if r.returncode == 0 else None
-    except Exception:                                           # noqa
+    except Exception:
         pass
     return dict(tree_sha=sha(canon(files)), n_files=len(files), git=git, bench_version=VERSION, rpc_version=RPC_VERSION)
 
@@ -84,9 +84,10 @@ def resident_sleep_options(task, options):
 
 
 def scene_options(task, extra=None):
-    """The scene options of this episode: scene_options from the task file, with the caller's on top (e.g. --robot on the command line changes
-    the robot). The result goes into the manifest, and a replay builds from the manifest."""
-    return dict(task.meta.get("scene_options", {}), **(extra or {}))
+    """Resolve scene defaults, task options and caller overrides for the manifest."""
+    from .task import scene_module
+    defaults = getattr(scene_module(task.scene, task.meta.get("adapter")), "DEFAULT_OPTIONS", {})
+    return {**defaults, **task.meta.get("scene_options", {}), **(extra or {})}
 
 
 def episode_budget(overrides=None, budget=None):
@@ -156,7 +157,7 @@ def _mujoco_version():
     try:
         import mujoco
         return mujoco.__version__
-    except Exception:                                           # noqa
+    except Exception:
         return None
 
 
@@ -165,7 +166,8 @@ def build_backend(task, realized, options):
     initial state. build_episode (server, in-process runs, replay, validate --deep) and the opening checks both come through here.
     Returns (backend, the randomisation with the jitter offsets filled in)."""
     from .task import scene_module
-    b = scene_module(task.scene).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
+    options = dict(options or {})
+    b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                        options=resident_sleep_options(task, options))
     C = task.grader.C
     jit = realized.get("jitter")
@@ -183,8 +185,8 @@ def build_episode(run_dir, manifest, log=None, play_opening=True):
     """Build the scene by the manifest, set the initial state, apply the randomisation; returns the Episode (not yet begun). The
     simulation process, in-process runs and replays all come through here. `start_info` on the episode is what the "start" note of
     the log records: what was actually randomised, the scene's own description, the fingerprint of the compiled model."""
-    from .task import Task
     from .episode import Episode
+    from .task import Task
     task = Task(os.path.join(ROOT, manifest["task"]["dir"]))
     h = task.hashes()["task"]
     if h != manifest["task"]["hashes"]["task"]:
@@ -233,7 +235,7 @@ def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
     try:
         ch.send(req)
         res = ch.recv(60)
-    except Exception as e:                                      # noqa
+    except Exception as e:
         res = dict(results=[dict(check="the probe process did not answer", passed=False, detail=f"{type(e).__name__}: {e}")])
     finally:
         proc.wait(timeout=30)
@@ -353,6 +355,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     resume), up to `max_resumes` times in total, waiting resume_wait_s[i] before the i-th. Returns the grade, or
     {"valid": False, "terminated": ...} when it was given up; then the folder is left ready for another call with resume=True."""
     import threading
+
     from .agent import model_tools
     from .agent.rpc import Closed, Timeout
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
@@ -382,7 +385,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     seen = set()
     try:
         tool.prepare(binary, cwd)
-    except Exception as e:                                      # noqa: the tool cannot be set up: nothing is started, the episode stays resumable
+    except Exception as e:                                      # the tool cannot be set up: nothing is started, the episode stays resumable
         records.append_note(run_dir, "model_tool_setup_failed", error=f"{type(e).__name__}: {e}"[:500])
         control = None
 

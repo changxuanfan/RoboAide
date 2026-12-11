@@ -334,7 +334,7 @@ class Attribution:
             for nm in b.robot.state().get("holding", ()):
                 if nm in self.obj_index:
                     s["dirR"][self.obj_index[nm]] = True
-        except Exception:                                       # noqa  the robot layer sometimes cannot give its state from a tool thread; next time
+        except Exception:                                       # the robot layer sometimes cannot give its state from a tool thread; next time
             pass
         s["touch"][s["dirR"]] = t
         # things that moved
@@ -499,7 +499,7 @@ class Attribution:
         s = self.s
         try:
             obs = self.b.sim.observables()
-        except Exception:                                       # noqa
+        except Exception:
             return
         prev = s["obs_prev"]
         if first:
@@ -512,7 +512,6 @@ class Attribution:
         for name, ph in s["cmd"]:
             if ph == "robot":
                 cmd.setdefault(name, R)
-        moved = {}                                          # behavior inputs a party changed in this span
         changed_field = []
         now_beh = []
         for k, v in obs.items():

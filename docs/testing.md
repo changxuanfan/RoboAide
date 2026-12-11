@@ -6,40 +6,38 @@ are not part of it. Its results are stated here so that a reader can judge the e
 ## 1. The test suite
 
 ```
-.venv/bin/python tests/run.py [group ...] [-j N] [--s01]
+pip install -e ".[dev]"
+pytest -n 16                      # everything but the render and stress tests, 16 at a time
+pytest -m "unit or system"        # the fast part: nothing that builds a whole scene
+pytest tests/unit/harness         # one folder
+pytest -m render                  # the render tests (Blender's bpy module and a GPU)
 ```
 
-Every test is a script that prints PASS and FAIL lines; the runner exits non-zero when any test fails. No test needs a model.
+No test needs a model. Most test files are scripts that print PASS and FAIL lines; pytest runs each one as its own process
+(`tests/conftest.py`), once per argument list where a script covers one task, robot or part at a time, and reports the FAIL lines
+when it fails. Under `-n`, tests that share a folder or a port (the harness tests, the system tests, one robot's tests) stay in
+one process. Every test writes only under the system's temporary folder. Known failures are listed in `tests/conftest.py` with
+their reason and reported as xfail.
 
-| Group | What it checks | Scripts | Checks | Time, one after another |
-|---|---|---|---|---|
-| `rules` | the engine imports nothing from the scene, nothing private reaches the model, the public tree holds only what it may (English, no machine paths), the asset pack is complete and every object named by its catalogue row, the table of collisions inside objects fits the objects it names, a clean checkout reads only the repository and the assets | 5 | 27 | 2 min |
-| `harness` | task files and grader, budget and clock, run records, replay, exact resume, isolation, the model-tool route with a stand-in for Claude Code and Codex, hostile tool calls, batches, the connection check before a batch. Toy scene | 13 | 387 | 10 min |
-| `behaviors` | every kind of device (latches, switches, brakes, liquid, heat, power, displays); what a device's write wakes among sleeping bodies; every binding of S01 in the whole room | 5 | 251 | 11 min |
-| `physics` | gyroscopic correction, the monitor, a wheelchair pushed through the room, the room at rest as in an episode in each of the resident's five postures | 8 | 35 | 23 min |
-| `resident` | body mass and proportions, joint ranges, passive dynamics, collision shapes against the skin; nothing sunk in or moving at any task's opening | 14 | 74 | 66 min |
-| `robots` | each robot's model, payload, gripper force, interface against its specification; every camera against its device's data and its mount | 16 | 530 | 6 min |
-| `robots_in_room` | every command of every robot in the whole room, hostile arguments, kill and resume | 8 | 170 | 37 min |
-| `--s01` | each of the 12 tasks built and every predicate evaluated once; each task's hand-written traces through its grader | 13 | 152 | 15 min |
-| `render` | one image from a robot's camera through Blender (needs a GPU; not in the default set) | 1 | 6 | 4 min |
-
-The scripts run in lanes, 12 at a time on a 24-core machine by default (`-j N` changes that). Three ways to run them:
-
-| Run | What | Time (24 cores) | When |
-|---|---|---|---|
-| `tests/run.py quick` | the 31 scripts that do not build the room: 991 of the checks | 2 minutes | after every edit |
-| `tests/run.py --changed` | the quick scripts and those the changed files can affect (one robot, one task, the harness, the renderer); a change to the physics, the resident or the room selects everything | 2 to 10 minutes | when a batch of edits is done |
-| `tests/run.py --s01 -j 22` | everything | see below | before a commit: this is the one that must pass |
-
-`--list` prints what a run would start. The whole default set with `--s01` (82 scripts, 1,626 checks) takes 10 minutes with 22 lanes
-on 24 cores; one after another it is close to three hours.
+| Folder | Marker | What it checks |
+|---|---|---|
+| `tests/system` | `system` | the engine imports nothing from the scene, nothing private reaches the model, the public tree holds only what it may (English, no machine paths), the asset pack is complete and every object named by its catalogue row, a clean checkout reads only the repository and the assets |
+| `tests/unit/harness` | `unit` | task files and grader, budget and clock, run records, replay, exact resume, isolation, the model-tool route with a stand-in for Claude Code and Codex, hostile tool calls, batches, the connection check before a batch (toy scene, `tests/scenes/toy`) |
+| `tests/unit/behaviors` | `unit` | every kind of device (latches, switches, brakes, liquid, heat, power, displays); what a device's write wakes among sleeping bodies; every binding of S01 in the whole room |
+| `tests/unit/physics` | `unit` | gyroscopic correction, the monitor, a wheelchair pushed through the room, the room at rest as in an episode in each of the resident's five postures |
+| `tests/unit/resident` | `unit` | body mass and proportions, joint ranges, passive dynamics, collision shapes against the skin; nothing sunk in or moving at any task's opening |
+| `tests/unit/robots` | `unit` | each robot's model, payload, gripper force, interface against its specification; every camera; every command of every robot in the whole room, hostile arguments, kill and resume |
+| `tests/unit/render` | `render` | camera images through Blender, the render options, the shard cache (needs a GPU; not in the default run) |
+| `tests/scenes/<scene>` | `scene` | one scene of the benchmark (`benchmark/scenes.yaml`): its devices and openings; for S01 each task built with every predicate evaluated once, and each task's hand-written traces through its grader |
+| `tests/stress` | `stress` | the brute-force drop tests below (long; not in the default run) |
 
 `python -m roboaide.harness validate --deep benchmark/s01/tasks` builds each task and evaluates every predicate;
 `synthetic benchmark/s01/tasks` runs each task's hand-written traces through its grader.
 
 Two brute-force tests look for what would end or spoil an episode: a numerical failure, an engine warning, a speed above 30 m/s,
-a thing going through what it lands on, a thing left sunk into another. They are not part of the set above; run them after a
-change to the physics, to an object or to the furniture. Both use 22 processes and exit non-zero on a finding.
+a thing going through what it lands on, a thing left sunk into another. They are not part of the default run; run them after a
+change to the physics, to an object or to the furniture (`python tests/stress/objects.py -j N`, `python tests/stress/room.py -j N`).
+Both exit non-zero on a finding.
 
 | Test | What | Time (24 cores) |
 |---|---|---|

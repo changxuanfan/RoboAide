@@ -66,7 +66,9 @@ def place(model, data, prefix="", pose=None, stow=True, gripper_pct=0.0):
                     d.qpos[m.jnt_qposadr[m.joint(prefix + n).id]] = value / 4
             else:
                 d.qpos[m.jnt_qposadr[m.joint(prefix + name).id]] = value
-        from .native import StretchGripper              # gripper: angle of both fingers = 10 × slide (equality constraint in the model)
+        from .native import (
+            StretchGripper,  # gripper: angle of both fingers = 10 × slide (equality constraint in the model)
+        )
         slide = StretchGripper.pct_to_slide(max(0.0, gripper_pct))
         d.qpos[m.jnt_qposadr[m.joint(prefix + "joint_gripper_slide").id]] = slide
         for f in ("joint_gripper_finger_left_open", "joint_gripper_finger_right_open"):
@@ -153,7 +155,7 @@ class Driver:
         return st
 
     def _state_raw(self):
-        m, d, n = self.m, self.d, self.native
+        d, n = self.d, self.native
         b = n.base.status
         body = n.base_body
         joints = {}
@@ -248,7 +250,7 @@ class Driver:
             try:
                 positions = list(positions)
             except TypeError:
-                raise ValueError(f"positions must be a list or {{joint name: value}}, got {positions!r}")
+                raise ValueError(f"positions must be a list or {{joint name: value}}, got {positions!r}") from None
             if len(positions) != len(names):
                 raise ValueError(f"{group} has {len(names)} joints {names}, got {len(positions)} values")
             targets = dict(zip(names, positions))

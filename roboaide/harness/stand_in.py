@@ -13,6 +13,14 @@ _S = lambda **props: dict(type="object", properties=props, required=[k for k in 
 _STR = dict(type="string", maxLength=80)
 
 
+def mocap_xml(x, y, z_base=0.9, z_gripper=1.5):
+    """The stand-in's two mocap blocks (robot_dummy, robot_gripper) at (x, y), for a scene's world XML."""
+    return (f'<body name="robot_dummy" mocap="true" pos="{x} {y} {z_base}"><geom name="robot_dummy_box" type="box" size="0.12 0.12 0.45" '
+            f'rgba="0.2 0.4 0.9 1" group="3" contype="0" conaffinity="0"/></body>'
+            f'<body name="robot_gripper" mocap="true" pos="{x} {y} {z_gripper}"><geom name="robot_gripper_box" type="box" '
+            f'size="0.03 0.03 0.02" rgba="0.9 0.5 0.1 1" group="3" contype="0" conaffinity="0"/></body>')
+
+
 class ScriptedRobot:
     """The teleporting stand-in, for tests only; see the module docstring. It has one tool profile: standin_skills."""
     PROFILE = "standin_skills"
@@ -50,7 +58,7 @@ class ScriptedRobot:
                  parameters=_S(object=dict(type="string", enum=sorted(N["docks"])), to=_STR)),
             dict(name="wipe", description="Wipe a named floor region dry.", parameters=_S(region=dict(type="string", enum=sorted(N["regions"])))),
             dict(name="press_resident", test_only=True, description="[tests only] Pretend to press on his trunk with force_n newtons for seconds seconds "
-                                                                 "(the toy scene's capsule resident reports it as contact force, to test contact judged by force).",
+                                                                 "(a test scene's capsule resident reports it as contact force, to test contact judged by force).",
                  parameters=_S(force_n=dict(type="number", minimum=0, maximum=200), seconds=dict(type="number", minimum=0.1, maximum=30))),
         ]
 
@@ -75,7 +83,7 @@ class ScriptedRobot:
         return self.s["holding"] == obj
 
     def press_force(self):
-        """The force (N) while press_resident is pressing on him, else None. Used only by the toy scene's capsule resident to report contact force."""
+        """The force (N) while press_resident is pressing on him, else None. Used by a test scene's capsule resident to report contact force."""
         return self.s.get("press")
 
     def result(self):

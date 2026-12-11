@@ -11,11 +11,21 @@ ImpedanceControlCommandBuilder, GravityCompensationCommandBuilder, SE2VelocityCo
 FinishCode; SimRobot(driver, step).send_command(rc).get() advances the simulation until the command ends.
 The model patches and the source of every number are in patch.py; the specifications are in rby1a/specs.yaml.
 """
-from .patch import build, HOME, JOINTS, GROUPS, CAMERA            # noqa: F401
-from .driver import Driver                                         # noqa: F401
-from . import native                                               # noqa: F401
-from .native import (SimRobot, RobotCommandBuilder, ComponentBasedCommandBuilder, BodyComponentBasedCommandBuilder,   # noqa: F401
-                     JointPositionCommandBuilder, CartesianCommandBuilder, ImpedanceControlCommandBuilder,
-                     GravityCompensationCommandBuilder, SE2VelocityCommandBuilder, CommandHeaderBuilder, RobotCommandFeedback)
+from . import native
+from .driver import Driver
+from .native import (
+                     BodyComponentBasedCommandBuilder,
+                     CartesianCommandBuilder,
+                     CommandHeaderBuilder,
+                     ComponentBasedCommandBuilder,
+                     GravityCompensationCommandBuilder,
+                     ImpedanceControlCommandBuilder,
+                     JointPositionCommandBuilder,
+                     RobotCommandBuilder,
+                     RobotCommandFeedback,
+                     SE2VelocityCommandBuilder,
+                     SimRobot,
+)
+from .patch import CAMERA, GROUPS, HOME, JOINTS, build
 
 NAME = "rby1a"

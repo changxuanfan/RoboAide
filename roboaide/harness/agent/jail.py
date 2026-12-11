@@ -150,7 +150,7 @@ def detect():
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
             return r.returncode == 0, (r.stderr or r.stdout).strip().splitlines()[-1:] or [""]
-        except Exception as e:                                 # noqa
+        except Exception as e:
             return False, [str(e)]
     if out["bwrap"]["path"]:
         okk, note = trial(["bwrap", "--ro-bind", "/", "/", "--unshare-net", "--dev", "/dev", "--proc", "/proc", "true"])

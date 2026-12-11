@@ -14,11 +14,28 @@ import os
 import mujoco
 import numpy as np
 
-from .model import build, scene, attach, PREFIX, VENDOR, PROJECT, CAMERA, LASER, FT, PATCHES, SIDES, WHEELS
-from .model import JOINTS, WHEEL_JOINTS, WHEEL_MAX_RAD_S, limits
-from . import controllers as C
-
 from roboaide.paths import ROOT
+
+from . import controllers as C
+from .model import (
+    CAMERA,
+    FT,
+    JOINTS,
+    LASER,
+    PATCHES,
+    PREFIX,
+    PROJECT,
+    SIDES,
+    VENDOR,
+    WHEEL_JOINTS,
+    WHEEL_MAX_RAD_S,
+    WHEELS,
+    attach,
+    build,
+    limits,
+    scene,
+)
+
 GROUPS = ("arm_left", "arm_right", "torso", "head", "hand_left", "hand_right")
 CONTROLLER_OF = dict(arm_left="arm_left_controller", arm_right="arm_right_controller", torso="torso_controller", head="head_controller",
                      hand_left="gripper_left_controller", hand_right="gripper_right_controller")
@@ -70,7 +87,7 @@ def _numbers(name, values, n=None):
     try:
         arr = np.asarray(values, dtype=float).ravel()
     except (TypeError, ValueError):
-        raise ValueError(f"{name} must be numbers, got {values!r}")
+        raise ValueError(f"{name} must be numbers, got {values!r}") from None
     if n is not None and arr.size != n:
         raise ValueError(f"{name} needs {n} numbers, got {arr.size}: {values!r}")
     if not np.isfinite(arr).all():
@@ -226,7 +243,7 @@ class Driver:
         )
 
     def state(self):
-        m, d = self.m, self.d
+        d = self.d
         pos = d.xpos[self.base_body].copy()
         rot = d.xmat[self.base_body].reshape(3, 3)
         yaw = math.atan2(rot[1, 0], rot[0, 0])

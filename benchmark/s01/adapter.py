@@ -1,4 +1,4 @@
-"""S01 (a single room in a Chinese care home) for the benchmark framework: name tables, named frames and regions, the resident adapter, build().
+"""S01 (a single room in a care home) for the benchmark framework: name tables, named frames and regions, the resident adapter, build().
 
 The room is benchmark/s01/room.py; the resident is the passive physical body of roboaide/resident/person.py (he does not act or speak).
 The frames, regions, levels and parking spots registered here belong next to the scene data (with the behaviour bindings in
@@ -10,16 +10,19 @@ Robot (options["robot"]):
   g1 / stretch3 / tiago_dual / rby1a   the four robots through the one robot tool (robots/lineup_layer.py). Sleeping of resting bodies is on
                                        by default on this path (sim_speed.setup, tolerance 5e-3), stepping with sim_speed.step.
 """
-from roboaide import paths
-from roboaide.physics.asset import description
 import os
 from math import acos, degrees
+
+import mujoco
 import numpy as np
+
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
-from . import setups
-import mujoco
+from roboaide.physics import speed as sim_speed
+from roboaide.physics.asset import description
 from roboaide.resident.person import Resident
+
+from . import setups
 
 SCENE_STATES = ["lying", "semi", "edge", "armchair", "wheelchair"]
 POSTURES = ["floor"] + SCENE_STATES          # what resident.Resident.current_posture() can read from the body
@@ -81,7 +84,6 @@ NAMES['obs_prefixes'].extend(['pillbox_day.',
  'oxy.',
  'oxy_tube.',
  'heater.',
- 'heater_plug.',
  'thermos.',
  'thermos_cork.',
  'thermos_cap.',
@@ -136,7 +138,23 @@ class S01Backend(MujocoBackend):
                     floor_items.add(name)
                 else:
                     supporting.add(support)
-        return [name for name in candidates if name in floor_items and name not in supporting]
+        # Nothing inside a bin either. The wastebasket's paper balls lie on its thin bottom close to the floor and read as
+        # standing on the floor; jittered on their own they were pushed 2.3-2.6 mm into the crushed cup beside them
+        inside = set()
+        for reg in ("wastebasket/inside", "pedal_bin/inside"):
+            R = self.reg.regions.get(reg)
+            if not R:
+                continue
+            if R.get("body"):
+                bid = self.model.body(R["body"]).id
+                p0, Rm = self.data.xpos[bid], self.data.xmat[bid].reshape(3, 3)
+            else:                                     # a region in world coordinates (the pedal bin is fixed)
+                p0, Rm = np.zeros(3), np.eye(3)
+            for name in candidates:
+                q = Rm.T @ (self.data.xpos[self.objects[name]["body"]] - p0)
+                if np.all(q >= np.array(R["lo"])) and np.all(q <= np.array(R["hi"])):
+                    inside.add(name)
+        return [name for name in candidates if name in floor_items and name not in supporting and name not in inside]
 
     def obs_keys(self):
         keys = set(super().obs_keys()) | set(self.MOBILITY_OBS)
@@ -171,7 +189,10 @@ class S01Backend(MujocoBackend):
             return bool(np.all(np.abs(angles) <= np.radians(5.0)))
         if key == "@s01.walker_latches_engaged":
             read = super().obs
-            return all(read(f"walker_latch_{side}.locked") is True for side in ("left", "right"))
+            locks = [read(f"walker_latch_{side}.locked") for side in ("left", "right")]
+            if all(v is None for v in locks):          # the walker asset has no fold-lock joints: unfolded is the locked state
+                return self.obs("@s01.walker_unfolded")
+            return all(v is True for v in locks)
         if key == "@s01.wheelchair_travelled":
             start = getattr(self, "_wheelchair_start_xy", None)
             current = self.data.xpos[self.objects["wheelchair"]["body"], :2]
@@ -249,8 +270,8 @@ class ResidentPort:
 
 
 def registry(model, data):
-    from benchmark.s01 import specs as s01_specs
     from benchmark.s01 import room as s01
+    from benchmark.s01.devices import specs as s01_specs
     r = Registry()
     bed_y, bed_top = s01.BED_Y, s01.BED_TOP
     def near_bed(b):                                       # the corner of the bedside table top next to the bed and his upper body (7 cm margin)
@@ -334,8 +355,6 @@ def registry(model, data):
     # The camera assets (cam_dome, cam_bullet_*) give the optical centre and look-at point in the camera field of their description;
     # the numbers above are only a fallback when it cannot be read. A camera body in view would be hidden by the 2 cm near clip in
     # the render process (render/blender_worker.py); nothing is done about it here.
-    import json
-    import os
     cam_assets = dict(overhead="cam_dome", ceiling_ne="cam_bullet_ne", ceiling_sw="cam_bullet_sw", door="cam_bullet_door", bed_wall="cam_bullet_bed")
     for spot, asset in cam_assets.items():
         try:
@@ -359,7 +378,7 @@ def build(scene_state="lying", persona=None, options=None):
       images          images for the robot model: "blender" (default with a real robot) or "mujoco" (default with the stand-in; with a real robot only for tests that do not look at the images: the room is black)
       render_device   "auto" (OptiX when the GPU offers it, else CUDA), "optix" or "cuda": which one the render process tries first
       render_cache    folder where the render process stores the room's models; default out/runtime/render-cache in the repository
-      render_cache_gb how much the stored model files may take (one is about 2 GB); beyond it the ones used longest ago go; default 80
+      render_cache_gb how much the shard libraries may take; beyond it the ones used longest ago go; default 80
       speculative     MuJoCo's speculative contacts inside a step
       worn_cannula    semi-reclined opening with the nasal cannula worn
       lighting_time   Blender lighting preset
@@ -400,15 +419,15 @@ def build(scene_state="lying", persona=None, options=None):
     if opt["robot"] == "standin":
         from roboaide.physics.model import build as build_model
 
-        def compile_standin(scene, humans, robot):
+        def compile_standin(scene, humans):
             prepare_scene(scene)
-            return build_model(scene, humans, robot)
+            return build_model(scene, humans)
 
         model, data, res, scene = room_with_resident(scene_state, dummy=True, build=compile_standin, **scene_setup)
     else:
         model, data, res, scene, rob = _make_with_lineup(opt["robot"], opt["robot_pose"], scene_state, prepare_scene=prepare_scene, **scene_setup)
-    from roboaide.behaviors import World as SimWorld
     from benchmark.s01 import bindings as s01_bindings
+    from roboaide.behaviors import World as SimWorld
     B_, FR_, FL_, _ = s01_bindings.make(model, data)
     sim = SimWorld(model, data, B_, frames=FR_, fields=FL_)
     if opt["walker_docked"]:
@@ -456,7 +475,8 @@ def build(scene_state="lying", persona=None, options=None):
         b.scene_look = dict(b.scene_look, skins={**b.scene_look.get("skins", {}), **skins},
                             machine=dict(cache_dir=render_cache, cache_gb=float(opt["render_cache_gb"]), device=str(opt["render_device"])))
     if opt["sleep"]:                                   # the setting for real episodes: sleeping of resting bodies, tolerance 5e-3; off for settling and acceptance scripts
-        b.enable_sleep(5e-3, threads=int(opt["threads"]))
+        b.enable_sleep(sim_speed.SLEEP_TOL, threads=int(opt["threads"]))
+        sim_speed.passive_trees_may_sleep(model)       # the shared rule (no sleep on tendon-tied trees)
     b.info = dict(scene="s01", lite=bool(opt["lite"]), state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), standin_robot=rob is None,
                   robot=opt["robot"], sleep=bool(opt["sleep"]), threads=int(opt["threads"]) if opt["sleep"] else 0, objects_used=len(scene.get("used", ())), images=opt["images"])
     if opt.get("mobility_stool_at"):
@@ -475,13 +495,14 @@ LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")      # the four robots
 
 def _make_with_lineup(robot_name, base_pose, scene_state, *, prepare_scene, **kw):
     """S01 with a robot of the new line-up (lineup.attach); default start pose = the entrance pose. Placed again after the scene's settled state is written."""
-    from roboaide.robots.interface import ENTRANCE
-    from roboaide.robots import tool_layer as lineup_layer
     import math
+
+    from roboaide.robots import tool_layer as lineup_layer
+    from roboaide.robots.interface import ENTRANCE
     box = {}
     pose = tuple(base_pose or ENTRANCE)
 
-    def build_(scene, humans=(), robot=None):
+    def build_(scene, humans=()):
         prepare_scene(scene)
         model, data, rob = lineup_layer.build(scene, humans, robot_name, pose)
         box["rob"] = rob
@@ -499,10 +520,10 @@ def _make_with_lineup(robot_name, base_pose, scene_state, *, prepare_scene, **kw
 # physics checks)
 
 
-def room_with_resident(state="semi", lite=True, robot=None, extra_world="", build=None, extras=(), walker_folded=False, worn_cannula=False,
+def room_with_resident(state="semi", lite=True, extra_world="", build=None, extras=(), walker_folded=False, worn_cannula=False,
          asleep=None, hands=("L", "R"), dummy=False):
     """Build S01 with the passive resident: returns (model, data, resident, scene).
-    build=function(scene, [human], robot) -> (model, data) replaces the compile step (the framework uses it to put the robot in the model).
+    build=function(scene, [human]) -> (model, data) replaces the compile step (the framework uses it to put the robot in the model).
     extras=[(asset, (x, y), yaw_deg, prefix[, dict(fixed=, z=, mass=, equality=)]), ...] adds task-specific procedural assets.
     dummy=True adds two mocap boxes (robot_dummy, robot_gripper) for the scripted stand-in robot of the framework tests."""
     from benchmark.s01 import room as s01
@@ -524,17 +545,15 @@ def room_with_resident(state="semi", lite=True, robot=None, extra_world="", buil
         Sc.lite = lite0
         scene.update(assets=Sc.mesh, world=Sc.world, contact=Sc.contact, equality=Sc.equality, actuator=Sc.actuator)
     if dummy:
-        extra_world += ('<body name="robot_dummy" mocap="true" pos="1.2 1.6 0.9"><geom name="robot_dummy_box" type="box" size="0.12 0.12 0.45" '
-                        'rgba="0.2 0.4 0.9 1" group="3" contype="0" conaffinity="0"/></body>'
-                        '<body name="robot_gripper" mocap="true" pos="1.2 1.6 1.5"><geom name="robot_gripper_box" type="box" size="0.03 0.03 0.02" '
-                        'rgba="0.9 0.5 0.1 1" group="3" contype="0" conaffinity="0"/></body>')
+        from roboaide.harness.stand_in import mocap_xml
+        extra_world += mocap_xml(1.2, 1.6)
     if extra_world:
         scene["world"] = scene["world"] + extra_world
     if worn_cannula:
         from benchmark.s01 import room as s01_cannula
         s01_cannula.add_route(scene)
     human = s01.make_resident(state, asleep=asleep)
-    model, data = build(scene, [human], robot)
+    model, data = build(scene, [human])
     s01.apply_state(model, data, human, state)
     if walker_folded:
         from roboaide.behaviors.devices import set_folded_start

@@ -1,6 +1,6 @@
 """The batch configuration: what to run and how to run it on this machine. Read, validate, freeze.
 
-A batch is described by one YAML file (see batch.yaml at the top of the repository):
+A batch is described by one YAML file (see batch.example.yaml at the top of the repository):
 
     name: pilot-01
     scene: s01
@@ -38,8 +38,8 @@ MACHINE_DEFAULTS = dict(
     threads=1,                      # simulation threads per episode (bit-identical to one thread)
     gpu=0,                          # GPU index for rendering, or a list of indices to spread the episodes over
     render_device="auto",
-    render_cache="out/runtime/render-cache",     # the room's models stored for the render process: about 2 GB, made once in a few minutes, used by every episode
-    render_cache_gb=80,             # how much the stored model files may take; beyond it the ones used longest ago are removed
+    render_cache="out/runtime/render-cache",     # the room's models as per-shard libraries for the render process, made once, used by every episode
+    render_cache_gb=80,             # how much the shard libraries may take; beyond it the ones used longest ago are removed
     runs_dir="runs",                # relative paths are relative to the repository
     cache_dir=".cache",
     claude="claude",                # where the Claude Code command is
@@ -189,7 +189,7 @@ def _machine(mach_raw, problems):
     if m["motion"] not in MOTION_TIERS:
         problems.append(("machine.motion", f"must be one of {', '.join(MOTION_TIERS)}"))
     if not (isinstance(m["render_cache_gb"], (int, float)) and not isinstance(m["render_cache_gb"], bool) and m["render_cache_gb"] >= 4):
-        problems.append(("machine.render_cache_gb", "must be a number of gigabytes, at least 4 (two stored model files)"))
+        problems.append(("machine.render_cache_gb", "must be a number of gigabytes, at least 4"))
     for k in ("runs_dir", "cache_dir", "render_cache", "claude", "codex"):
         if not (isinstance(m[k], str) and m[k]):
             problems.append((f"machine.{k}", "must be a path or a command name"))

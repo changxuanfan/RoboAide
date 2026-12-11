@@ -1,0 +1,35 @@
+# The benchmark's scenes. The id is what task files, run records and batch files use; it never changes.
+#   name      a short descriptive name (docs, reports)
+#   title     the room as a person would describe it
+#   adapter   the module that builds the scene and lists its names (build(), NAMES)
+#   tasks     the folder of the scene's tasks, relative to this file
+s01:
+  name: care_room
+  title: Care room (a single room in a care home)
+  adapter: benchmark.s01.adapter
+  tasks: s01/tasks
+s02:
+  name: kitchen_dining
+  title: Kitchen and dining room
+  adapter: benchmark.s02.adapter
+  tasks: s02/tasks
+s03:
+  name: living_foyer
+  title: Living room, foyer, balcony and entry porch
+  adapter: benchmark.s03.adapter
+  tasks: s03/tasks
+s04:
+  name: care_bathroom
+  title: Accessible bathroom
+  adapter: benchmark.s04.adapter
+  tasks: s04/tasks
+s05:
+  name: child_room
+  title: Child's room
+  adapter: benchmark.s05.adapter
+  tasks: s05/tasks
+s06:
+  name: nursery
+  title: Nursery
+  adapter: benchmark.s06.adapter
+  tasks: s06/tasks

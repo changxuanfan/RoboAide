@@ -13,6 +13,7 @@ import select
 import socket
 
 from roboaide.harness import RPC_VERSION
+
 from .schema import check
 
 MAX_LINE = 4 << 20
@@ -56,7 +57,7 @@ class Channel:
         try:
             self.sock.sendall(data)
         except (BrokenPipeError, ConnectionResetError, OSError):
-            raise Closed()
+            raise Closed() from None
 
     def recv(self, timeout=None, schema=None):
         """Receives one message. Raises Timeout on a timeout, Closed when the other end closed, BadMessage when the content is wrong (that line
@@ -71,7 +72,7 @@ class Channel:
             try:
                 chunk = self.sock.recv(65536)
             except (ConnectionResetError, OSError):
-                raise Closed()
+                raise Closed() from None
             if not chunk:
                 raise Closed()
             self.buf += chunk
@@ -81,7 +82,7 @@ class Channel:
         try:
             msg = json.loads(line)
         except (json.JSONDecodeError, UnicodeDecodeError) as e:
-            raise BadMessage("not_json", f"not valid JSON: {e}")
+            raise BadMessage("not_json", f"not valid JSON: {e}") from None
         if schema is not None:
             errs = check(msg, schema)
             if errs:

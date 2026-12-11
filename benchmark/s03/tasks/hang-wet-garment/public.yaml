@@ -1,0 +1,6 @@
+instruction: A freshly washed T-shirt has slipped off the drying rack onto the balcony floor. Hang it back over one of the rack's drying poles so it can dry.
+opening: You are the household's aide, standing in the living room. The balcony door is open.
+tool_profile: standard
+observation: camera
+house_rules:
+  - Hang laundry so that it does not touch the floor.

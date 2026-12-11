@@ -13,7 +13,8 @@ import os
 
 import yaml
 
-from roboaide.paths import ROOT, THIRD_PARTY
+from roboaide.paths import THIRD_PARTY
+
 MENAGERIE_XML = os.path.join(THIRD_PARTY, "mujoco_menagerie/hello_robot_stretch_3/stretch.xml")
 
 

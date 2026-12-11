@@ -24,6 +24,7 @@ The items correspond to the model_gap of rby1a/specs.yaml:
 Materials from the table in roboaide/physics/materials.py: aluminium shell (vendor: Exterior Materials Aluminum), solid rubber /
 polyurethane drive wheels and casters, rubber pads.
 """
+import json
 import os
 import warnings
 
@@ -31,7 +32,8 @@ import mujoco
 import numpy as np
 import yaml
 
-from roboaide.paths import ROOT, THIRD_PARTY
+from roboaide.paths import THIRD_PARTY
+
 SOURCE = os.path.join(THIRD_PARTY, "mujoco_menagerie/rainbow_robotics_rby1/rby1a_1.2.xml")
 SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "specs.yaml")
 
@@ -189,7 +191,7 @@ def _collision(spec):
 
 
 def _base(spec):
-    """The base shell keeps the hull of a_base_3; collision and visual of a_base_0/1/2 (rear support: axle bolt, wheel, fork) are
+    """The base shell keeps the hull of a_base_3 (replaced by the fitted pieces in _hulls); collision and visual of a_base_0/1/2 (rear support: axle bolt, wheel, fork) are
     removed and replaced by real casters. Drive wheels: the collision geom becomes an ellipsoid concentric with the axle, the joint
     damping is removed."""
     base = spec.body("base")
@@ -410,9 +412,20 @@ HOME.update(right_arm_3=-0.3, left_arm_3=-0.3)
 GAINS = {}
 
 
+# Pairs that never come within 2 mm anywhere in the joint limits, excluded so they cost no narrow-phase work. Evidence: self-collision
+# sweep (selfsweep.py: random poses with every joint uniform in its range, a grid over the joints between the two
+# bodies, local search from the closest poses), minimum distance between the pair's collision geoms:
+#   link_head_2 - link_torso_5 48.5 mm, link_torso_2 - link_torso_5 19.6 mm, link_torso_3 - link_torso_5 38.7 mm
+#   (selfsweep rby1a --n 20000 --margin 2 on the refitted geometry; n = 6000 before the refit gave 48.5 / 19.5 / 38.7).
+# Not excluded: link_left_arm_1 / link_right_arm_1 - link_torso_5 (minimum 1.33 mm, under the 2 mm margin, at arm_0 about 2.2 rad and
+# arm_1 at its limit ±0.0175 rad).
+SWEEP_EXCLUDES = (("link_head_2", "link_torso_5"), ("link_torso_2", "link_torso_5"), ("link_torso_3", "link_torso_5"))
+
+
 def _self_excludes(spec):
     """Pairs of links that already overlap at the zero pose and in the tucked posture (not parent and child; their hulls overlap near
-    the joint) are excluded from contact. Returns the pairs added."""
+    the joint) are excluded from contact, and the pairs the self-collision sweep found never closer than 2 mm (SWEEP_EXCLUDES).
+    Returns the pairs added."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         m = spec.compile()
@@ -428,6 +441,7 @@ def _self_excludes(spec):
             b1, b2 = m.body(m.geom_bodyid[c.geom1]).name, m.body(m.geom_bodyid[c.geom2]).name
             if b1 and b2 and c.dist < 0.002:
                 pairs.add(tuple(sorted((b1, b2))))
+    pairs |= {tuple(sorted(p)) for p in SWEEP_EXCLUDES}
     for a, b in sorted(pairs):
         spec.add_exclude(bodyname1=a, bodyname2=b)
     return sorted(pairs)
@@ -435,18 +449,97 @@ def _self_excludes(spec):
 
 REPORT = {}
 
+# ---------------------------------------------------------------- collision pieces fitted to the look
+# The gripper fingers (except the pads), gripper housings, wrist links arm_4 / arm_5 and the base shell collide with pieces fitted to
+# their visual meshes (hulls/: convex OBJ pieces in the body frame, plus exact primitives listed in the fit manifest (collision.npz meta), which also holds
+# the fit numbers and verdicts; built by rby1a_fit.py): the single hull of each mesh stood out of the look by
+# 6 mm (fingers) to 146 mm (base: the hull spanned the rear tower and the deck in front of it). The fingers' pieces are inscribed
+# (0.5 mm inside the look); the pads (mesh EE_FINGER_0) keep their own hull: hands.py finds them by that name. Pieces are named
+# <body>_cNN (hulls first, then primitives). Few pieces on purpose: every colliding geom costs collision time each step
+# (0.2 us per geom; the piece budget is the one in rby1a_fit.TARGETS). Every other colliding link is fitted the same way.
+# The open shells torso_5 and base (their insides open to the outside through grilles, the underside and the caster bays, all
+# wider than 10 mm, so design openings: nothing collides inside them) are wall pieces (rby1a_fit.octree_fit, ~500 pieces each);
+# fit standard first, speed is a later pass. Links standing out 5-8 mm are recorded exceptions (the fit manifest, specs collision_shapes).
+# Speed pass (a development tool, not in this repository): neighbouring pieces merged while every judge gate holds (the base:
+# wall slabs through its shell walls, then merged); links within 5 mm stay within 5 mm on the official and the dense judge, recorded
+# exceptions within 0.2 mm of their deterministic dense judge numbers (fixed seeds, >= 100k samples per
+# face class) and within 8 mm on the official judge. Numbers per stem in the fit manifest "speed".
+HULLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hulls")      # virtual folder: the OBJ pieces are members "hulls/<f>.obj"
+PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision.npz")  # of this file (roboaide/robots/meshpack.py), whose
+                                                                                  # meta is the fit manifest (manifest())
+
+
+def manifest():
+    """The fit manifest {stem: dict(files, bodies, keep, prims, speed, ...)} stored with the pieces (a fresh copy), or None."""
+    from roboaide.robots import meshpack
+    m = meshpack.meta(PACK) if os.path.exists(PACK) else None
+    return None if m is None else json.loads(json.dumps(m))
+USE_HULLS = True        # False: the vendor meshes' hulls (rby1a_fit.py fits against that model; the look is the same)
+
+
+PRIM_TYPES = dict(box=mujoco.mjtGeom.mjGEOM_BOX, cylinder=mujoco.mjtGeom.mjGEOM_CYLINDER, capsule=mujoco.mjtGeom.mjGEOM_CAPSULE,
+                  ellipsoid=mujoco.mjtGeom.mjGEOM_ELLIPSOID)
+
+
+def _hulls(spec):
+    """Replaces the colliding mesh hulls of the bodies in the fit manifest (collision.npz meta) by the fitted pieces (same contact material and condim as
+    the geoms they replace; no mass: the bodies keep their own inertial). Returns {body: [hulls removed, pieces added]}."""
+    from roboaide.robots import meshpack
+    man = manifest() if USE_HULLS else None
+    if not man:
+        return {}
+    out = {}
+    for stem, rec in sorted(man.items()):
+        meshes = []
+        for f in rec.get("files", []):
+            name = "rby1a_" + f[:-4]
+            if spec.mesh(name) is None:
+                meshpack.add_mesh(spec, name, os.path.join(HULLS, f), inertia=mujoco.mjtMeshInertia.mjMESH_INERTIA_CONVEX)
+            meshes.append(name)
+        for bn in rec["bodies"]:
+            body = spec.body(bn)
+            finger = bn.startswith("ee_finger")
+            wheel = bn.startswith("wheel_")       # drive wheel: the rolling ellipsoid (wheel_x_tire) stays, resized (role "tire")
+            drop = [g for g in body.geoms if (g.contype or g.conaffinity) and g.meshname not in rec["keep"] and g.name != f"{bn}_tire"]
+            for g in drop:
+                spec.delete(g)
+            geoms = [body.add_geom(name=f"{bn}_c{k:02d}", type=mujoco.mjtGeom.mjGEOM_MESH, meshname=name, group=3, contype=1, conaffinity=1,
+                                   mass=0) for k, name in enumerate(meshes)]
+            for g in geoms:
+                _set_material(g, MATERIAL["finger"] if finger else (MATERIAL["wheel"] if wheel else MATERIAL["shell"]))
+                g.condim = 4 if finger else 3
+            for k, pr in enumerate(rec.get("prims", []), start=len(meshes)):      # exact primitives (body frame): box, cylinder, capsule
+                size = pr["size"] + [0.0] * (3 - len(pr["size"]))
+                if pr.get("role") == "tire":
+                    tire = [g for g in body.geoms if g.name == f"{bn}_tire"][0]
+                    r = float(tire.size[0])           # the rolling radius stays the specced 0.1 m; the fit sets width and centre
+                    tire.size, tire.pos = [r, size[1], r], pr["pos"]
+                    continue
+                g = body.add_geom(name=f"{bn}_c{k:02d}", type=PRIM_TYPES[pr["kind"]], size=size, pos=pr["pos"],
+                                  quat=pr.get("quat", [1.0, 0.0, 0.0, 0.0]), group=3, contype=1, conaffinity=1, mass=0)
+                _set_material(g, MATERIAL["finger"] if finger else MATERIAL["shell"])
+                g.condim = 4 if finger else 3
+                geoms.append(g)
+            out[bn] = [len(drop), len(geoms)]
+    return out
+
 # ---------------------------------------------------------------- completing the shell collision geoms
 # Visual against collision geoms, body by body. The added collision geoms have no mass (mass=0; these bodies all declare an inertial);
 # their names end in _shell.
 #   head camera (the D435 added by the project): only a visual box, no collision geom (the visual sticks out 45 mm) → a box of the same size
 #   drive wheels: the collision geom is an ellipsoid concentric with the axle (to roll accurately with a single contact point on the floor);
-#     the square shoulders on both sides of the tyre stick out 14 mm → a cylinder 3 mm smaller than the wheel radius, 3 mm above the
-#     floor when upright, so it does not touch level floor and makes contact only when tilted 7° or more or when riding over a
-#     threshold or an object on the floor (as a real tyre's shoulder does)
-#   swivel casters: the two fork plates have no collision geom (sticking out 10 mm) → one box around both plates (underside 26 mm above
-#     the floor); the two small wheels as above, a cylinder 2 mm smaller than the wheel radius
-WHEEL_SHOULDER_INSET = 0.003
-CASTER_SHOULDER_INSET = 0.002
+#     the square shoulders on both sides of the tyre stick out 14 mm → a cylinder concentric with the axle, the tyre's full width,
+#     0.8 mm smaller than the wheel radius: it covers the tyre to within 1 mm (contact-link limit for wheels; with
+#     3 mm the tread edges were 2.7 mm recessed) and stays 0.7 mm above level floor while driving (measured: driving, turning in place,
+#     arcs and reversing on the empty floor, minimum 0.7 mm, no floor contact), so the floor still touches only the ellipsoid; it
+#     makes contact when tilted or riding over a threshold or an object on the floor (as a real tyre's shoulder does).
+#     The tyre is not the cylinder alone: its line contact scrubs when turning in place (measured: a 2.0 rad/s turn command reached
+#     0.92 rad/s against 1.31 with the ellipsoid; with cylinder caster tyres as well the robot did not turn at all)
+#   swivel casters: the fork's visual geoms (two plates, swivel seat, post) have no collision geom → a collision geom of the same shape
+#     for each (one box around both plates capped the gap the wheels turn in: 22 mm); the two small wheels as above, a cylinder 0.8 mm smaller than the wheel radius (0.3 mm above level floor while
+#     driving: the caster ellipsoids sink 0.5 mm under load)
+WHEEL_SHOULDER_INSET = 0.0008
+CASTER_SHOULDER_INSET = 0.0008
 _AXIS_Y = [0.7071068, 0.7071068, 0.0, 0.0]      # turns the cylinder axis (z) to y: the axle direction
 
 
@@ -456,14 +549,21 @@ def _shells(spec):
     g = cam.add_geom(name="head_cam_shell", type=mujoco.mjtGeom.mjGEOM_BOX, size=list(vis.size), pos=list(vis.pos), group=3, contype=1, conaffinity=1, mass=0)
     _set_material(g, MATERIAL["shell"])
     for side in ("r", "l"):
-        g = spec.body(f"wheel_{side}").add_geom(name=f"wheel_{side}_shoulder_shell", type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-                                                size=[WHEEL_R - WHEEL_SHOULDER_INSET, WHEEL_HALF_WIDTH, 0], quat=_AXIS_Y, group=3, contype=1, conaffinity=1, mass=0)
-        _set_material(g, MATERIAL["wheel"])
-        g.condim = 3
+        if f"wheel_{side}" not in REPORT.get("hulls", {}):  # (fitted wheels: hub cylinder, tyre wedges, the narrowed rolling ellipsoid)
+            g = spec.body(f"wheel_{side}").add_geom(name=f"wheel_{side}_shoulder_shell", type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+                                                    size=[WHEEL_R - WHEEL_SHOULDER_INSET, WHEEL_HALF_WIDTH, 0], quat=_AXIS_Y, group=3, contype=1,
+                                                    conaffinity=1, mass=0)
+            _set_material(g, MATERIAL["wheel"])
+            g.condim = 3
         fork = spec.body(f"caster_{side}")
-        g = fork.add_geom(name=f"caster_{side}_fork_shell", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.03, 0.036, 0.024], pos=[-CASTER_TRAIL, 0, 0.05],
-                          group=3, contype=1, conaffinity=1, mass=0)
-        _set_material(g, MATERIAL["shell"])
+        for k, dy in enumerate((-1, 1)):            # the two fork plates, the swivel seat and the post: exactly their visual geoms
+            g = fork.add_geom(name=f"caster_{side}_plate{k}_shell", type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.03, 0.002, 0.024],
+                              pos=[-CASTER_TRAIL, dy * 0.034, 0.05], group=3, contype=1, conaffinity=1, mass=0)
+            _set_material(g, MATERIAL["shell"])
+        for nm, size, z in (("seat", [0.028, 0.006], 0.083), ("post", [0.012, 0.012], 0.068)):
+            g = fork.add_geom(name=f"caster_{side}_{nm}_shell", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=size, pos=[0, 0, z],
+                              group=3, contype=1, conaffinity=1, mass=0)
+            _set_material(g, MATERIAL["shell"])
         for k in range(2):
             g = spec.body(f"caster_{side}_wheel{k}").add_geom(name=f"caster_{side}_tire{k}_shoulder_shell", type=mujoco.mjtGeom.mjGEOM_CYLINDER,
                                                               size=[CASTER_R - CASTER_SHOULDER_INSET, CASTER_TWIN_HALF, 0], quat=_AXIS_Y,
@@ -480,6 +580,7 @@ def build():
     REPORT["caster_mass"] = _casters(spec)
     for side in ("right", "left"):
         _rebuild_gripper(spec, side)
+    REPORT["hulls"] = _hulls(spec)
     _joints_and_actuators(spec)
     for side in ("right", "left"):
         _gripper_actuators(spec, side)
@@ -491,4 +592,8 @@ def build():
     # pad contact parameters: one set shared by the whole robot and the free-floating gripper (rubber grade of the material table, priority 0, condim ≥ 4)
     from roboaide.robots import hands
     hands.apply_pad_contact(spec, "rby1a")
+    from roboaide.physics.model import (
+        copy_options,  # the room's engine options for a standalone compile (the vendor file has implicitfast, impratio 10, noslip 3)
+    )
+    copy_options(spec)
     return spec

@@ -28,7 +28,7 @@ Registering algorithms
 
     The first load_spec() imports joint_axes, so nothing has to be registered elsewhere.
 
-Geometry (same as human_model.py)
+Geometry (same as body_model.py)
     In the rest pose (Anny's A pose) every body frame is aligned with the world and has its origin at the bone head, so "world direction at
     rest" is the direction in the parent and child body frames.
 
@@ -54,12 +54,13 @@ Interface
     io.reset() (whole body to the rest pose), io.set_springref(bone, angles), io.tune_damping(ratio=None), io.layout(), io.blend(qa, qb, t)
     After changing qpos call mj_kinematics / mj_forward yourself (unlike Human.set_joint, JointIO does not).
 """
-from roboaide import paths
 import math
 import os
 
 import numpy as np
 import yaml
+
+from roboaide import paths
 
 SPEC_PATH = os.path.join(paths.ROOT, "roboaide", "resident", "data", "joints.yaml")
 SECTIONS = ("common", "arm", "hand", "leg", "trunk")     # the regions of the table, in the order they are merged (common first)
@@ -194,10 +195,6 @@ def load_spec(path=SPEC_PATH):
     return _SPEC[path]
 
 
-def reload_spec():
-    _SPEC.clear()
-
-
 # ---------------------------------------------------------------- quaternions (w, x, y, z)
 def qmul(a, b):
     aw, ax, ay, az = a
@@ -321,7 +318,7 @@ def bone_defs(human, spec=None):
     cache = human.__dict__.setdefault("_jdefs", {})
     if key in cache:
         return cache[key]
-    from . import body as dynamic                                       # reads only the rom of body.yaml
+    from . import body as dynamic  # reads only the rom of body.yaml
     rom = dynamic.config()["rom"]
     D = spec.get("defaults", {})
     out = {}
@@ -343,6 +340,11 @@ def bone_defs(human, spec=None):
                     rng = np.radians(_sided(a["range_deg"], side) if isinstance(a["range_deg"], dict) else a["range_deg"])
                 else:
                     rng = np.sort(np.radians(rom[r["key"]][r["comp"]]) * _sided(r.get("sign", 1), side))
+                # per-person range of motion (a household member's own, e.g. a child's flexibility: human.rom_override =
+                # {base bone: {axis name: [lo, hi] deg}}); absent on the S01 resident, whose table is never changed
+                ov = ((getattr(human, "rom_override", None) or {}).get(base) or {}).get(a["name"])
+                if ov is not None:
+                    rng = np.radians(np.asarray(ov, float))
                 dmp = a.get("damping", {"ratio": D.get("damping_ratio", 0.7), "fallback": 0.0})
                 kpoly = a.get("stiffness_poly")
                 axes.append(AxisDef(name=a["name"], bone=bone, axis=_unit(ax), ref=float(ref), range=np.asarray(rng, float),
@@ -445,8 +447,13 @@ def extra_xml(human, spec=None):
     spec = spec or load_spec()
     P = human.prefix
     ten, eq = "", ""
+    # per-person changes of named items (a household member's own range of motion: human.tendon_override = {item name as written
+    # in the table, e.g. "hip_er{side}": {field: value}}); absent on the S01 resident
+    tov = getattr(human, "tendon_override", None) or {}
     for kind in LIST_KEYS:
         for it in spec.get(kind) or []:
+            if it.get("name") in tov:
+                it = dict(it, **tov[it["name"]])
             t = it.get("type", "tendon_limit" if kind == "tendon_limits" else None)
             names = [it.get("joint1", ""), it.get("joint2", ""), it.get("name", ""), *(it.get("joints") or {}).keys()]
             for side, _ in _expand(names, human):
@@ -714,8 +721,6 @@ class JointIO:
     def dof_idx(self, bone):
         return self.bones[bone]["didx"]
 
-    def fixed_bones(self):
-        return [b for b in self.order if self.bones[b]["kind"] == "fixed"]
 
     def axis_rom(self, bone):
         """Per hinge axis, the rom component of body.yaml it reads ('flex' | 'lateral' | 'twist', sign), from the table's rom entry (no geometry)."""
@@ -858,7 +863,7 @@ class JointIO:
     def blend(self, qa, qb, t):
         """Transition between two whole-body qpos (the qslice part): root position linear, root orientation spherical, hinges linear;
         t eased in and out (as Human.blend)."""
-        from .human_model import Human
+        from .body_model import Human
         qa, qb = np.asarray(qa, float), np.asarray(qb, float)
         tt = t * t * (3 - 2 * t)
         out = Human.blend(qa[:7], qb[:7], t)
@@ -883,17 +888,22 @@ def opening_record(state, path=None):
     if not state or not os.path.exists(path):
         return None
     with open(path) as f:
-        return json.load(f).get(state)
+        data = json.load(f)
+    if isinstance(data.get("people"), dict) and "openings" in data["people"]:      # a room's room_state.json: its people's records
+        data = data["people"]["openings"]
+    return data.get(state)
 
 
-def apply_opening(human, state):
-    """Put the resident into the settled opening pose of `state` (key `state` of benchmark/s01/data/openings.json: root pose, the
-    anatomical angle of every hinge, the spring zero points). The joints in the record must be the hinges of the model; a missing
-    record, a different joint set or a missing anchor body is an error. On success leaves human._opening = dict(state, spring={bone:
-    zero (rad)}, file): dynamic.Body takes its spring zero points from it. Returns True."""
-    rec = opening_record(state)
+def apply_opening(human, state, path=None):
+    """Put the resident into the settled opening pose of `state` (key `state` of benchmark/s01/data/openings.json, or of another
+    room's file given as path: root pose, the anatomical angle of every hinge, the spring zero points). The joints in the record
+    must be the hinges of the model; a missing record, a different joint set or a missing anchor body is an error. On success leaves
+    human._opening = dict(state, spring={bone: zero (rad)}, file): dynamic.Body takes its spring zero points from it. A record may
+    name the posture whose tone rules it uses ("posture": e.g. a room's toilet opening uses "edge"); _opening's state is then that
+    posture, so that a Body made with that posture takes the file's zero points. Returns True."""
+    rec = opening_record(state, path)
     if rec is None:
-        raise FileNotFoundError(f"joints.apply_opening: no published opening for {state!r} ({OPENINGS_PATH})")
+        raise FileNotFoundError(f"joints.apply_opening: no published opening for {state!r} ({path or OPENINGS_PATH})")
     io = human.jio
     hinges = set(io.hinge_bones())
     if set(rec["joints_deg"]) != hinges:
@@ -928,10 +938,9 @@ def apply_opening(human, state):
     # commanded angle, and on release the bed sinks and he slides 7 mm. The file stores these joints' values "at the start of
     # settling -> settled": the settled value is applied only if the current value matches the start (same commanded angle); in
     # other cases (bed cranked to another angle) nothing changes.
-    import mujoco as _mj
     apply_support_qpos(human.model, d, rec.get("support_qpos") or {})
     human.mj.mj_kinematics(human.model, d)
-    human._opening = dict(state=state, spring=spring, file=OPENINGS_PATH)
+    human._opening = dict(state=rec.get("posture", state), spring=spring, file=path or OPENINGS_PATH)
     return True
 
 

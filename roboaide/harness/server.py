@@ -21,10 +21,10 @@ def main(argv=None):
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args(argv)
     os.environ.setdefault("MUJOCO_GL", "egl")
-    from .agent import rpc
     from . import records
-    from .runner import build_episode
+    from .agent import rpc
     from .agent.util import read_json
+    from .runner import build_episode
     run_dir = a.run_dir
     robot = rpc.Channel.from_fd(a.robot_fd) if a.robot_fd is not None else None
     try:
@@ -57,7 +57,7 @@ def main(argv=None):
             serve_listening(ep, a.listen, test_die=not a.resume)
         log.close()
         return 0
-    except Exception:                                           # noqa
+    except Exception:
         print(traceback.format_exc(), file=sys.stderr, flush=True)
         return 2
 
@@ -120,6 +120,7 @@ def serve_listening(ep, path, test_die=False):
     import selectors
     import socket
     import time
+
     from .agent import rpc
     if os.path.exists(path):
         os.unlink(path)

@@ -12,8 +12,8 @@ writes his pose.
     Resident.state()                                        posture name, shoulders, arm length, pelvis, head, displacement
     Resident.proximity()                                    nearest distance from the robot's geoms to his body
 """
-import numpy as np
 import mujoco
+import numpy as np
 
 REACH_BONES = ("upperarm01", "lowerarm01", "wrist")
 SUPPORT = {"lying": "bed_Base", "semi": "bed_Base", "edge": "bed_Base", "armchair": "armchair_chair", "wheelchair": "wheelchair_frame_r"}
@@ -58,7 +58,7 @@ class Resident:
         try:
             w, k = human.heads[human.idx(f"wrist.{side}")], human.heads[human.idx(f"finger3-1.{side}")]
             return float(np.linalg.norm(k - w))
-        except Exception:                                  # noqa  (a skeleton without that bone: reach is measured to the wrist)
+        except Exception:                                  # (a skeleton without that bone: reach is measured to the wrist)
             return 0.0
 
     def _pelvis_in_support(self):

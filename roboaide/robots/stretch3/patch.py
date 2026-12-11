@@ -28,8 +28,9 @@ import warnings
 import mujoco
 import numpy as np
 
-from . import params as P
 from roboaide.physics import materials as MAT
+
+from . import params as P
 
 # Position servo gains (set by the project: the gain units of the manufacturer firmware cannot be converted directly; chosen for
 # "millimetre error under rated load, stable simulation")
@@ -48,7 +49,7 @@ ACT = dict(left_wheel="left_wheel", right_wheel="right_wheel", lift="lift", arm=
 DXL_JOINT = dict(wrist_yaw="joint_wrist_yaw", wrist_pitch="joint_wrist_pitch", wrist_roll="joint_wrist_roll", head_pan="joint_head_pan", head_tilt="joint_head_tilt")
 ARM_JOINTS = ["joint_arm_l0", "joint_arm_l1", "joint_arm_l2", "joint_arm_l3"]
 
-# Output limit of the gripper slide: calibrated by tests/robots/test_stretch3_gripper.py (gripping a fixed rigid block: one-side
+# Output limit of the gripper slide: calibrated by tests/unit/robots/test_stretch3_gripper.py (gripping a fixed rigid block: one-side
 # normal force on a finger face / slide output). The value is measured by calibrate_gripper() and written here; the test measures it
 # again to check
 GRIP_FORCE_PER_SLIDE_N = 0.326             # one-side finger face normal force / slide output (measured, see calibrate_gripper)
@@ -99,7 +100,47 @@ def copy_physics(spec):
 # inertia come from the mass written on the visual geoms, the collision geoms have 0 anyway).
 # drive wheel tyre shoulder: a cylinder 3 mm smaller than the wheel radius that does not touch level floor (floor contact is still
 # only the one point of the ellipsoid); the square shoulders on both sides of the tyre get collision geoms
-WHEEL_SHELL_INSET = 0.003
+WHEEL_SHELL_INSET = 0.0008       # 0.8 mm under the tyre radius: the ellipsoid sinks at most 0.1 mm into level floor (measured at rest,
+                                 # driving 0.3 m/s and turning 1 rad/s), so floor contact stays the ellipsoid's single point; recess ≤ 0.8 mm
+# Self-collision exclusions (body pairs that cannot touch within the joint limits). Evidence: a self-collision sweep
+# (random + grid + local search over the joint ranges, mj_geomDistance; rule: exclude only when the minimum stays above 2 mm), run
+# on the fitted geometry (collision_pieces.json) with --n 20000: DW3 wrist pitch ↔ arm l0 min 7.74 mm, head tilt ↔ lift
+# min 16.04 mm. NOT excluded: nav camera ↔ head pan (min 0.06 mm)
+SELF_EXCLUDES = [("link_DW3_wrist_pitch", "link_arm_l0"), ("link_head_tilt", "link_lift")]
+# Fitted collision pieces (collision_pieces.json, written by a fitting tool not in this repository): the Menagerie collision
+# meshes of these links are hulls of hollow or concave parts (square telescoping tubes capped at their open ends, the finger strips
+# without the inner spring-steel strip, the wrist and gripper housings, the cup-shaped pads as 40 x 40 mm boxes) and stand 10-30 mm out
+# of the look or leave the steel strips 12-26 mm uncovered. Their geoms are kept (mass and inertia unchanged) but no longer collide;
+# the pieces collide instead (mass 0). Recess <= 2 mm on every link. Fingers: covering pieces (octree, recess ~0) whose
+# protrusion is <= 0.5 mm on the grip face and <= 2 mm on backs and sides (grip face = look normal within 45 deg of the
+# closing direction); the pieces holding mostly steel-strip look get its material (groups.steel_strip). Pads:
+# inset hulls on the cup plus 16 rim hulls (the rim is what touches a flat object; flush with the look's top, grip-face protrusion
+# 0.23 mm); the pad's original box stays the primary pad geom (first colliding geom of the body: the tests and the grip rig look it
+# up) and becomes the centre piece of the cup; the sectors follow it. Tubes: one box per wall. Lift and base (open
+# shells, openings over 10 mm stay open; the lift's mast channel is capped): covering pieces within 5 mm. The base keeps its casters
+# and fenders. Head, head pan/tilt and nav camera: covering pieces within 5 mm. The other links: hulls within 5 mm (8 as a recorded
+# exception). Speed pass: neighbouring pieces merged while every judge gate holds
+# (fewer geoms, same fidelity); links within 5 mm stay within 5 mm on the official and the dense judge, recorded exceptions (base,
+# lift, arm l0) within 0.2 mm of their deterministic dense judge numbers; the right finger's 5.6 mm
+# through-hole in the tip plate is open again (grip face 1.09 -> 0.40 mm). Numbers per body in collision_pieces.json "speed".
+REFIT_BODIES = ("link_gripper_finger_left", "link_gripper_finger_right", "link_arm_l0", "link_arm_l1", "link_arm_l2", "link_arm_l3",
+                "link_arm_l4", "link_DW3_wrist_pitch", "link_SG3_gripper_body", "link_wrist_yaw", "rubber_tip_left", "rubber_tip_right",
+                "base", "link_lift", "link_head", "link_head_pan", "link_head_tilt", "link_SE3_head_nav_cam")
+# ArUco tags: their collision geoms are 0.15-0.25 mm thin plates (thin geoms defeat on-demand speculative contacts); each tag lies on
+# its parent link, whose collision covers the tag's look within 2 mm (measured on this geometry, see the report), so they no longer
+# collide (mass and inertia unchanged)
+ARUCO_NONCOLLIDING = ("link_aruco_right_base", "link_aruco_left_base", "link_aruco_top_wrist", "link_aruco_inner_wrist", "link_SG3_aruco_d405",
+                      "link_SG3_gripper_left_finger_aruco", "link_SG3_gripper_right_finger_aruco", "link_aruco_shoulder")
+# geom types a refit replaces (default: the collision meshes); the pads' collision box stays the primary pad geom (first colliding
+# geom of the body, which the tests and the grip rig look up) and becomes the first fitted piece
+REFIT_REPLACES = {"rubber_tip_left": (mujoco.mjtGeom.mjGEOM_BOX,), "rubber_tip_right": (mujoco.mjtGeom.mjGEOM_BOX,)}
+KEEP_PRIMARY = ("rubber_tip_left", "rubber_tip_right")
+# Drive wheel look (measured): tyre r 50.4-50.8 mm over the full 25.4 mm width, hub disc on the outer half (0-12.7 mm), a dish on the
+# inner half (rim r 42-50.8, boss r 11.8), an axle stub r 4 mm reaching 80 mm into the base
+WHEEL_RIM_SECTORS = 8
+WHEEL_TREAD_HALF = 0.0015
+WHEEL = dict(width=0.0254, disc=0.0127, face=0.0035, rim_in=0.0422, boss_r=0.0118, axle_r=0.0040, axle_end=0.080,
+             spokes=6, spoke_deg=dict(left=30.0, right=0.0), spoke_half=0.005)   # 6 spokes at 30 (left) or 0 (right) + 60 k degrees, 3-10 mm wide, from the face plate to 12.7 mm deep
 SHELL_MAXHULLVERT = 48
 _RAW = None
 
@@ -149,6 +190,90 @@ def _hull_geom(spec, body, name, points, material="plastic_hard"):
     return g
 
 
+def _refit(spec):
+    import json
+    import os
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision_pieces.json"), encoding="utf-8") as fh:
+        data = json.load(fh)["bodies"]
+    T = mujoco.mjtGeom
+    for bname in REFIT_BODIES:
+        if bname not in data:      # not fitted yet: keeps its vendor collision (stretch3_fit reads the look from such a model)
+            continue
+        body = spec.body(bname)
+        old = [g for g in body.geoms if (g.contype or g.conaffinity) and g.type in REFIT_REPLACES.get(bname, (T.mjGEOM_MESH,))]
+        for g in old:
+            g.contype, g.conaffinity = 0, 0
+        short = bname.replace("link_", "")
+        strip = set(data[bname].get("groups", {}).get("steel_strip", []))
+        for k, V in enumerate(data[bname]["pieces"]):
+            name = f"{short}_piece{k:02d}"
+            if isinstance(V, dict):
+                kw = dict(type=getattr(T, "mjGEOM_" + V["type"].upper()), size=list(V["size"]), pos=list(V["pos"]), quat=list(V["quat"]))
+                if k == 0 and bname in KEEP_PRIMARY:
+                    # the primary geom keeps its place (first colliding geom of the body) and identity; it becomes the first piece
+                    g = old[0]
+                    g.type, g.size, g.pos, g.quat = kw["type"], kw["size"], kw["pos"], kw["quat"]
+                    g.contype, g.conaffinity = 1, 1
+                    continue
+                g = body.add_geom(name=name, group=3, contype=1, conaffinity=1, mass=0, rgba=[0.9, 0.5, 0.2, 0.4], **kw)
+            else:
+                mesh = spec.add_mesh(name="u1_" + name)
+                mesh.uservert = np.asarray(V, float).ravel().tolist()
+                g = body.add_geom(name=name, type=T.mjGEOM_MESH, meshname="u1_" + name, group=3, contype=1, conaffinity=1, mass=0,
+                                  rgba=[0.9, 0.5, 0.2, 0.4])
+            _material(g, "plastic_hard")
+            if k in strip:
+                # the two spring-steel strips: contype 1 / conaffinity 2 touches everything that has bit 1 in either mask (the room,
+                # the resident's contact body, the rest of the robot) but not the other strip: closed (command 0, the pads just
+                # touching) the rigid strips overlap each other, as their looks do; the real strips flex
+                g.contype, g.conaffinity = 1, 2
+
+
+def _wheel_pieces(spec):
+    """Drive wheel: the ellipsoid (floor contact) and around it the hub's face plate as a short cylinder (3.5 mm deep, inside the tyre
+    envelope: 0.8 mm under the tyre radius), the tyre and rim as 8 sector hulls over the full width, the 6 spokes behind the face
+    plate as boxes, the boss and the axle stub as cylinders. The windows between the spokes stay open (the hub is fitted
+    with a short cylinder inside the tyre envelope rather than dropped: the face plate is flush with the tyre's side face, so the
+    tyre alone does not cover it)."""
+    W = WHEEL
+    r_out = P.BASE["wheel_diameter_m"] / 2 - WHEEL_SHELL_INSET
+    for side in ("left", "right"):
+        wheel = spec.body(f"link_{side}_wheel")
+        ell = [g for g in wheel.geoms if g.type == mujoco.mjtGeom.mjGEOM_ELLIPSOID][0]
+        sz = 1.0 if ell.pos[2] > 0 else -1.0          # the wheel's outer face is at z = 0, its width runs to sz × 25.4 mm
+        # the ellipsoid's own half width (12.5 mm, the whole tyre) would fill the dish of the inner half (13 mm out of the look); the
+        # pieces below hold the tyre's width, so the ellipsoid keeps only a 1.5 mm half width about the same centre plane (same single
+        # floor contact point and radius, so the same drive behaviour)
+        ell.size = [ell.size[0], ell.size[1], WHEEL_TREAD_HALF]
+        sh = spec.geom(f"{side}_wheel_shoulder_shell")
+        sh.size = [r_out, W["face"] / 2, 0]
+        sh.pos = [0.0, 0.0, sz * W["face"] / 2]
+        th = np.linspace(0, 2 * np.pi / WHEEL_RIM_SECTORS, 8)
+        for k in range(WHEEL_RIM_SECTORS):
+            a = th + k * 2 * np.pi / WHEEL_RIM_SECTORS
+            pts = [[r * np.cos(t), r * np.sin(t), sz * z] for r in (W["rim_in"], r_out) for t in a for z in (W["face"] - 0.0005, W["width"])]
+            name = f"{side}_wheel_rim{k}"
+            mesh = spec.add_mesh(name="u1_" + name)
+            mesh.uservert = np.asarray(pts, float).ravel().tolist()
+            g = wheel.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_MESH, meshname="u1_" + name, group=3, contype=1, conaffinity=1, mass=0,
+                               rgba=[0.2, 0.2, 0.2, 0.4])
+            _material(g, "rubber_wheel")
+            g.condim = 3
+        for k in range(W["spokes"]):
+            t = np.radians(W["spoke_deg"][side] + k * 360.0 / W["spokes"])
+            rc, rh = (W["boss_r"] + W["rim_in"]) / 2, (W["rim_in"] - W["boss_r"]) / 2
+            z0, z1 = W["face"] - 0.0005, W["disc"]
+            g = wheel.add_geom(name=f"{side}_wheel_spoke{k}", type=mujoco.mjtGeom.mjGEOM_BOX, size=[rh, W["spoke_half"], (z1 - z0) / 2],
+                               pos=[rc * np.cos(t), rc * np.sin(t), sz * (z0 + z1) / 2], quat=[np.cos(t / 2), 0.0, 0.0, np.sin(t / 2)],
+                               group=3, contype=1, conaffinity=1, mass=0, rgba=[0.2, 0.2, 0.2, 0.4])
+            _material(g, "plastic_hard")
+        for name, r, z0, z1 in ((f"{side}_wheel_boss", W["boss_r"], W["face"] - 0.0005, W["width"]),
+                                (f"{side}_wheel_axle", W["axle_r"], W["width"] - 0.0005, W["axle_end"])):
+            g = wheel.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[r, (z1 - z0) / 2, 0], pos=[0.0, 0.0, sz * (z0 + z1) / 2],
+                               group=3, contype=1, conaffinity=1, mass=0, rgba=[0.2, 0.2, 0.2, 0.4])
+            _material(g, "plastic_hard")
+
+
 def _shells(spec):
     # 1 wrist yaw: in the original, the collision geom of link_DW3_wrist_yaw_bottom (wrist servo housing) lacks the quat="0 1 1 0" of
     #   the visual, so the collision block is rotated elsewhere and the visual sticks out 57 mm (sinking 10-13 mm into walls and
@@ -162,11 +287,10 @@ def _shells(spec):
     _hull_geom(spec, "link_SE3_head_nav_cam", "nav_cam_shell", _visual_body_points("link_SE3_head_nav_cam", "link_SE3_head_nav_cam"))
     # 3 head: the only collision geom is the hull of link_head_10, and the bottom plate of the head shell (link_head_11) is 6 mm lower; the hull of link_head_11 is added
     _hull_geom(spec, "link_head", "head_bottom_shell", _visual_body_points("link_head", "link_head_11"))
-    # 4 the spring-steel strips on the inside of the fingers (link_SG3_gripper_inner_finger) have no collision geom and stand 12-16 mm
-    #   further in than the finger shell (on the gripping side). Not added: 7 hull segments along the length (on child bodies welded to
-    #   the fingers, the two strips excluded from contact with each other) make the strips touch the block too when gripping at a
-    #   130 mm opening and take some of the grip force, so the grip force error of the opening lookup table grows from ≤ 5% to
-    #   8.8-12.7% (the gripper test fails). Adding them would require recalibrating grip_table.json as well
+    # 4 the spring-steel strips on the inside of the fingers (link_SG3_gripper_inner_finger) had no collision geom; they are now
+    #   pieces of the finger refit (_refit, collision_pieces.json group steel_strip, not in contact with each other). They touch the
+    #   block at 125-130 mm openings and take part of the grip force there, so grip_table.json was re-measured on this model
+    #   (stretch3_grip_table.py; rows below 125 mm reproduced unchanged)
     # 5 drive wheel tyre shoulders
     for side in ("left", "right"):
         wheel = spec.body(f"link_{side}_wheel")
@@ -176,6 +300,47 @@ def _shells(spec):
                            group=3, contype=1, conaffinity=1, mass=0, rgba=[0.2, 0.2, 0.2, 0.4])
         _material(g, "rubber_wheel")
         g.condim = 3
+
+
+# Thin look geoms on colliding links (zero-thickness geoms defeat on-demand speculative contacts): the base's
+# light bar, power button and hand-crush sticker decals (0-0.009 mm thick), the head's reflective trims (0.23-0.25 mm) and the D405's
+# lens and front plate (0.1 mm) set their link's thinnest geom to ~0, so every pair of that link was "fast" for the engine (all
+# against all, every step, idle included) and the on-demand switch kept speculative contacts on. They move, unchanged (mesh, pose,
+# material, mass), into a jointless child body <link>_thin_look that has no colliding geom and never enters a body pair; the child
+# is welded to its link, so the link's composite mass and inertia (and the robot's) stay the same.
+THIN_LOOK_M = 5e-4
+
+
+def _thin_look_children(spec):
+    """Move every non-colliding geom thinner than THIN_LOOK_M (smallest half-size of its box) off the links that collide into a
+    welded child body. Returns {link: geoms moved}."""
+    from roboaide.physics import speed as SP
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m = spec.compile()
+    moved = {}
+    for b in list(spec.bodies):
+        if not b.name or b.name == "world":
+            continue
+        bid = m.body(b.name).id
+        g0, n = int(m.body_geomadr[bid]), int(m.body_geomnum[bid])
+        if n <= 0 or not any(m.geom_contype[g0 + i] or m.geom_conaffinity[g0 + i] for i in range(n)):
+            continue
+        gs = list(b.geoms)
+        assert len(gs) == n
+        thin = [g for i, g in enumerate(gs) if not (g.contype or g.conaffinity) and float(m.geom_aabb[g0 + i, 3:].min()) < THIN_LOOK_M]
+        if not thin:
+            continue
+        nb = b.add_body()
+        nb.name = b.name + "_thin_look"
+        for g in thin:
+            name = g.name
+            ng = SP._copy_geom(nb, g)
+            spec.delete(g)
+            if name:
+                ng.name = name
+        moved[b.name] = len(thin)
+    return moved
 
 
 def build(mass_kg=P.MASS_KG):
@@ -268,20 +433,27 @@ def build(mass_kg=P.MASS_KG):
                 g.pos = [0.0, 0.0, TIP_HALF_THICK]
 
     _shells(spec)
+    _wheel_pieces(spec)
+    _refit(spec)
+    for bname in ARUCO_NONCOLLIDING:
+        for g in spec.body(bname).geoms:
+            g.contype, g.conaffinity = 0, 0
+    _thin_look_children(spec)
+    for b1, b2 in SELF_EXCLUDES:
+        spec.add_exclude(bodyname1=b1, bodyname2=b2)
 
     # make the mass up to the official value: the difference goes to the base (the battery is in the base)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         m0 = spec.compile()
     extra = mass_kg - float(m0.body_subtreemass[m0.body("base").id])
-    for g in base.geoms:
-        if g.contype or g.conaffinity:
-            if g.type == mujoco.mjtGeom.mjGEOM_MESH and not math.isnan(g.mass) and g.mass > 1:
-                g.mass = g.mass + extra
-                break
+    for g in base.geoms:           # the shell mesh that carries the base mass (group 3; it no longer collides since the refit)
+        if g.group == 3 and g.type == mujoco.mjtGeom.mjGEOM_MESH and not math.isnan(g.mass) and g.mass > 1:
+            g.mass = g.mass + extra
+            break
 
     # G5: lift, telescoping arm
-    lift = spec.joint("joint_lift")
+    spec.joint("joint_lift")
     _general(spec, "lift", LIFT_KP, LIFT_KV, P.LIFT["force_max_n"], "joint_lift")
     for n in ARM_JOINTS:
         spec.joint(n).damping = [ARM_JOINT_DAMPING, 0, 0]

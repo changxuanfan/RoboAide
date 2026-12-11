@@ -14,20 +14,21 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 
-from .export import Exporter
 from . import RENDER_WORK_DIR
+from .export import Exporter
 
-from roboaide.paths import ROOT
-# The render process needs Blender's module (bpy), which is published for one Python version only (bpy 5.3.0: Python 3.13). When this
-# interpreter has it, the render process runs on this interpreter; otherwise on a second environment at .venv-bpy.
-import importlib.util
-import sys
-BPY_PYTHON = sys.executable if importlib.util.find_spec("bpy") else os.path.join(ROOT, ".venv-bpy/bin/python")
+BPY_PYTHON = sys.executable          # the render process runs on this interpreter, which has Blender's module (pip install -e ".[render]")
 WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_worker.py")
 _TIME = re.compile(r"Time:(\d+):(\d+\.\d+)")
+
+
+def _home_sun(look):
+    from roboaide.render.presets import home_sun
+    return home_sun(look)
 
 
 class BlenderRenderer:
@@ -40,6 +41,20 @@ class BlenderRenderer:
         self.dir = workdir
         self.exp = Exporter(model)
         t = time.time()
+        look = _home_sun(look)                            # one sun direction for every room and the home (presets.SUN_DIR)
+        try:                                              # bodies on a free joint (they can be carried): the render process gives their
+            import mujoco  # linked models shadow twins up front (blender_worker.force_instancing)
+            free = {int(model.jnt_bodyid[j]) for j in range(model.njnt) if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE}
+            moving = set()
+            for b in range(1, model.nbody):                # a free body and everything attached below it (parts that move with it)
+                p = b
+                while p > 0 and p not in free:
+                    p = int(model.body_parentid[p])
+                if p > 0:
+                    moving.add(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b) or "")
+            look = dict(look, free_bodies=sorted(moving))
+        except Exception:
+            pass
         self.exp.write_static(self.dir, look)
         self.verbose = verbose
         self.settings = dict(settings or {})
@@ -121,7 +136,7 @@ class BlenderRenderer:
     def set_look(self, look):
         """Change lights, sun, sky, the view outside the window and the visual target table (the matching keys of look) without
         restarting the process."""
-        look = dict(look)
+        look = _home_sun(dict(look))
         # a whole new lighting set (e.g. day to night): the night look has no sun, so the render process must be told to remove the
         # previous sun
         if "state0" in look and "sun" not in look:

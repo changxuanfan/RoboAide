@@ -5,8 +5,10 @@ they only read and write fields.
   signal  one-shot signals such as a remote control (infrared), delivered on the next step
   power   electricity: source -> socket -> appliance, checked level by level for power, trips on overload
   heat    heat: a network of first-order thermal nodes (water, cups, room air, outdoors)
-  liquid  liquid: one scalar volume per container, poured out by tilt; what is spilled becomes a wet patch
+  liquid  liquid: one scalar volume per container, poured out by tilt; what is spilled becomes a wet patch (on the floor: a spreading
+          film on a 1 cm grid, liquid_grid.py; wet floors lower contact friction, physics/wet.py)
   light   light: one illuminance scalar per zone, from lamps and daylight, affected by curtains
+  sound   sound events: what a person in the room would hear (a click, a beep, a whistle), kept for a while; no audio is played
 
 All state of a field lives in self.s and can be snapshotted/restored; public state quantities are read as '@field.key'. The models
 are small, deterministic and free of random numbers.
@@ -14,7 +16,7 @@ are small, deterministic and free of random numbers.
 import copy
 import math
 
-from .core import Obs, BindingError
+from .core import BindingError, Obs
 
 
 class Field:
@@ -114,19 +116,26 @@ class SignalField(Field):
             s["prev"], s["now"] = s["now"], []
 
 
+BATTERY = "battery"        # power node of battery-powered devices (every device is battery-powered; no cords or plugs)
+
+
 class PowerField(Field):
     """Electricity: nodes form a tree (main supply -> socket -> appliance; a power strip can branch further). A node is powered when it
     is switched on, not tripped and its parent is powered.
     Each node that can supply others has a rating max_w; it trips when the load below it exceeds that (and stays off until reset).
+    The source "battery" (BATTERY) is always there: a root with no rating, so it never trips and carries no load_w / tripped
+    observables. A device connected to it is powered exactly while its own switch is on; it has no charge level.
     Unit W."""
     every = 25
-    defaults = dict(sources={"mains": {"max_w": 8000.0}})
+    defaults = dict(sources={"mains": {"max_w": 8000.0}, BATTERY: {"max_w": None}})
 
     def __init__(self, cfg, world):
         super().__init__(cfg, world)
         self.s["n"] = {}                       # node name -> [parent, on, power W, rating W or None, tripped]
         for n, c in self.p["sources"].items():
             self.add(n, parent=c.get("parent"), on=c.get("live", True), max_w=c.get("max_w", 2500.0), root=c.get("parent") is None)
+        if BATTERY not in self.s["n"]:         # a configuration that names its own sources still has the battery
+            self.add(BATTERY, max_w=None, root=True)
 
     def add(self, name, parent=None, on=True, max_w=None, root=False):
         """Register a node. parent=None with root=False means unplugged. A node with max_w can supply other nodes."""
@@ -388,11 +397,22 @@ class LiquidField(Field):
     goes into it; what does not fit or is not caught is spilled.
     Spilled water forms a wet patch on the surface it lands on: a disc of radius √(volume / (π·film)); adjacent patches on the same
     surface merge. Patches stay (evap sets the evaporation rate) and can be queried with wet_at.
+    Floor grid (grid=True, the default; grid=False is the disc model above, bit for bit): water landing on the floor (hit height below
+    floor_z) goes into a liquid_grid.SpillGrid created at the first floor spill: it spreads as a thin film (viscous-gravity flow with an
+    inertial front cap), stops at the surface's retention film h_s (sealed wood 2.9 mm, R10 tile 2.3 mm, glazed tile 1.85 mm), pools
+    against walls and runs around legs, and soaks into rugs and mats (1.5 L/m²). The grid is stepped every grid_update_s and sleeps when
+    the water has stopped. Floor patches are then summaries of the grid's connected wet regions: x, y the volume centroid, z the surface
+    height, l the litres (film + held in rugs), r = √(wet area / π), plus a (standing-film area, m²), a_wet (wet area incl. rugs), ab_l
+    (litres held in rugs) and gid (the region id); mix / attrs follow the water. wet_at, mop, absorb, absorb_patch, prune_patches and
+    the observables keep their meaning; floor_wet_m2 is the standing-film area (water held in a rug does not count), floor_wet whether
+    there is any. While a film is on the floor, contacts with it get min(μ, μ_wet) (physics/wet.py; wet_friction).
     Contents: every container and patch carries mix ({kind: litres}, summing to the volume) and attrs ({attribute: number}, a volume
     weighted mean, such as steep_s of tea); pouring, stream, overflow and spilling carry the contents along in proportion. kind is the
     largest component of mix (it keeps its last value once the container is empty)."""
     every = 5
-    defaults = dict(tau=0.15, film=0.0015, evap_l_per_m2_h=0.0, max_drop=1.2, floor_z=0.05, mass=True, wake_kg=0.05, density={})
+    defaults = dict(tau=0.15, film=0.0015, evap_l_per_m2_h=0.0, max_drop=1.2, floor_z=0.05, mass=True, wake_kg=0.05, density={},
+                    grid=True, grid_dx=0.01, grid_dx_big=0.02, grid_big_m2=1.0, grid_update_s=0.02, grid_dmin_dt=1e-3, grid_surfaces={},
+                    wet_friction=True)
 
     def __init__(self, cfg, world):
         super().__init__(cfg, world)
@@ -401,6 +421,9 @@ class LiquidField(Field):
         self.static = {}
         self.rho = {**DENSITY, **self.p["density"]}
         self._mb = {}                          # bodies holding liquid: {body name: dict(bid, writer, names, orig, key)}, see _mass_register
+        self._g = None                         # the floor SpillGrid (grid=True), created at the first floor spill
+        self._gacc = 0.0                       # s of field time not yet given to the grid
+        self._gdirty = False                   # patches / cells changed outside the grid's own step: summarise at the next update
 
     # ---------------- weight of the liquid ----------------
     def liquid_kg(self, name):
@@ -458,7 +481,8 @@ class LiquidField(Field):
         and fixed to the body (approximation: when tilted the real surface is slanted and the CoM shifts to the low side, not here; real
         water sloshes and does not turn with the container, so its inertia about the axis is almost 0, here it is a rigid cylinder, which
         overestimates it)."""
-        import numpy as np, mujoco
+        import mujoco
+        import numpy as np
         e = self._mb[body]
         m0, c0, I0 = e["orig"]
         parts, key = [], []
@@ -646,8 +670,13 @@ class LiquidField(Field):
         s = self.s
         body = self.static[source]["body"] if source in self.static else None
         z, surf = self.world.raycast_down(pos, exclude=body) if self.world is not None else (0.0, "world")
+        if self.p["grid"] and self.world is not None and z < self.p["floor_z"] and self._grid_spill(pos, z, surf, liters, mix, attrs, kind):
+            s["spilled_l"] += liters
+            return
         s["spilled_l"] += liters
         for p in s["patches"]:
+            if "gid" in p:
+                continue
             if p["surface"] == surf and abs(p["z"] - z) < 0.03 and math.hypot(p["x"] - pos[0], p["y"] - pos[1]) < p["r"] + 0.03:
                 tot = p["l"] + liters
                 p["x"], p["y"] = (p["x"] * p["l"] + pos[0] * liters) / tot, (p["y"] * p["l"] + pos[1] * liters) / tot
@@ -662,8 +691,14 @@ class LiquidField(Field):
 
     def wet_at(self, p, margin=0.0):
         """Whether point p ([x, y] or [x, y, z]) is on a wet patch. With z, only patches within 15 cm in height count. Returns the patch or
-        None."""
+        None. Grid patches are tested cell by cell (the cells within margin of p)."""
+        if self._g is not None:
+            q = self._grid_wet_at(p, margin)
+            if q is not None:
+                return q
         for q in self.s["patches"]:
+            if "gid" in q:
+                continue
             if math.hypot(q["x"] - p[0], q["y"] - p[1]) <= q["r"] + margin and (len(p) < 3 or abs(q["z"] - p[2]) < 0.15):
                 return q
         return None
@@ -676,6 +711,9 @@ class LiquidField(Field):
         keep, gone = [], 0.0
         for q in self.s["patches"]:
             if math.hypot(q["x"] - p[0], q["y"] - p[1]) <= radius and (len(p) < 3 or abs(q["z"] - p[2]) < 0.15):
+                if "gid" in q and self._g is not None:          # grid patch: its cells are emptied
+                    self._g.take(self._g.lab == q["gid"], float("inf"))
+                    self._gdirty = True
                 gone += q["l"]
             else:
                 keep.append(q)
@@ -689,6 +727,9 @@ class LiquidField(Field):
         not decrease."""
         take = min(liters, q["l"])
         l0 = q["l"]
+        if "gid" in q and self._g is not None:                  # grid patch: taken from its cells in proportion to what they hold
+            self._g.take(self._g.lab == q["gid"], take)
+            self._gdirty = True
         q["l"] -= take
         got = {}
         if l0 > 0 and take > 0:
@@ -696,11 +737,19 @@ class LiquidField(Field):
             for k, v in q["mix"].items():
                 got[k] = v - v * f
                 q["mix"][k] = v * f
-        q["r"] = math.sqrt(max(q["l"], 0.0) * 1e-3 / (math.pi * self.p["film"]))
+        if "gid" not in q:
+            q["r"] = math.sqrt(max(q["l"], 0.0) * 1e-3 / (math.pi * self.p["film"]))
+        elif q["l"] <= 1e-9:
+            q["r"] = q["a"] = q["a_wet"] = 0.0
         return take, got, dict(q["attrs"])
 
     def prune_patches(self):
-        """Delete wet patches with less than 0.001 mL left."""
+        """Delete wet patches with less than 0.001 mL left (a grid patch's cells are emptied)."""
+        if self._g is not None:
+            for q in self.s["patches"]:
+                if "gid" in q and q["l"] <= 1e-6:
+                    self._g.take(self._g.lab == q["gid"], float("inf"))
+                    self._gdirty = True
         self.s["patches"][:] = [q for q in self.s["patches"] if q["l"] > 1e-6]
 
     def absorb(self, p, radius, max_l):
@@ -721,8 +770,17 @@ class LiquidField(Field):
         self.prune_patches()
         return gone, mix, attrs
 
+    def capture_state(self):
+        st = copy.deepcopy(self.s)
+        if self._g is not None:
+            st["grid"] = self._g.state()
+            st["grid_acc"] = self._gacc
+        return st
+
     def restore_state(self, st):
         super().restore_state(st)
+        gs, acc = self.s.pop("grid", None), self.s.pop("grid_acc", 0.0)
+        self._grid_restore(gs, acc)
         for c in self.s["c"].values():         # snapshots saved before contents existed: everything counts as the kind of that time
             if "mix" not in c:
                 c["mix"] = {c.get("kind", "water"): c["V"]} if c["V"] > 0 else {}
@@ -767,15 +825,19 @@ class LiquidField(Field):
             c["pouring"] = True
             self.stream(pp, q, temp, source=n)
         ev = self.p["evap_l_per_m2_h"]
+        if self._g is not None:
+            self._grid_step(dt, ev)
         if ev > 0 and s["patches"]:
             for q in s["patches"]:
+                if "gid" in q:
+                    continue
                 l0 = q["l"]
                 q["l"] -= ev * math.pi * q["r"] ** 2 * dt / 3600.0
                 q["r"] = math.sqrt(max(q["l"], 0.0) * 1e-3 / (math.pi * self.p["film"]))
                 f = max(q["l"], 0.0) / l0 if l0 > 0 else 0.0
                 for k in q["mix"]:
                     q["mix"][k] *= f
-            s["patches"][:] = [q for q in s["patches"] if q["l"] > 1e-6]
+            s["patches"][:] = [q for q in s["patches"] if "gid" in q or q["l"] > 1e-6]
         if self._mb:
             self.sync_mass()
 
@@ -828,6 +890,15 @@ class LiquidField(Field):
                     z = self.world.raycast_down(pp, exclude=st["body"])[0] if self.world is not None else 0.0
                 if pp[2] - z > 0.002:
                     out.append(dict(shape="stream", name=n, kind=c["kind"], top=R(pp), z=round(float(z), 4)))
+        for n, j in sorted(getattr(self, "jets", {}).items()):      # running taps and showers (Faucet fx=True): drawn by water_fx
+            top, into = j["top"], j.get("into")
+            if into and into in self.s["c"] and self.s["c"][into]["pos"] is not None:
+                rb, hb, tb = cavity(into)
+                z, onto = self.s["c"][into]["pos"][2] - (tb + hb - level(into)), ("water" if self.s["c"][into]["V"] > 1e-5 else "solid")
+            else:
+                z, onto = (self.world.raycast_down(top)[0] if self.world is not None else 0.0), "solid"
+            out.append(dict(shape="jet", name=n, kind="water", top=R(top), z=round(float(z), 4), rate_lps=round(float(j["rate_lps"]), 5),
+                            onto=onto, pattern=j.get("pattern", "laminar"), radius=round(float(j.get("radius", 0.011)), 4)))
         for q in self.s["patches"]:
             if q["r"] > 0.002:
                 out.append(dict(shape="patch", kind=max(q["mix"], key=q["mix"].get) if q["mix"] else "water", center=R([q["x"], q["y"], q["z"]]), radius=round(q["r"], 4)))
@@ -836,14 +907,238 @@ class LiquidField(Field):
     def schema(self):
         return dict(spilled_l=Obs("float", "L", "total water spilled so far"), n_patches=Obs("int", "", "number of wet patches"),
                     floor_wet=Obs("bool", "", "whether the floor has a wet patch (slip risk)"),
-                    floor_wet_m2=Obs("float", "m²", "total area of wet patches on the floor"),
+                    floor_wet_m2=Obs("float", "m²", "total area of wet patches on the floor (grid: standing-film area; water held in rugs "
+                                                     "does not count)"),
                     patches=Obs("list", "", "each wet patch: x, y, z (m), surface (body it lies on), l (L), r (m), mix ({kind: L}), "
                                             "attrs ({attribute: number})"))
 
     def observables(self):
         fp = self.floor_patches()
-        return dict(spilled_l=self.s["spilled_l"], n_patches=len(self.s["patches"]), floor_wet=bool(fp),
-                    floor_wet_m2=sum(math.pi * q["r"] ** 2 for q in fp), patches=copy.deepcopy(self.s["patches"]))
+        return dict(spilled_l=self.s["spilled_l"], n_patches=len(self.s["patches"]), floor_wet=any(q["a"] > 0 if "gid" in q else True for q in fp),
+                    floor_wet_m2=sum(q["a"] if "gid" in q else math.pi * q["r"] ** 2 for q in fp), patches=copy.deepcopy(self.s["patches"]))
+
+    # ---------------- floor grid (grid=True) ----------------
+    def _grid_kw(self):
+        p = self.p
+        return dict(dx_big=p["grid_dx_big"], big_m2=p["grid_big_m2"], dmin_dt=p["grid_dmin_dt"], overrides=p["grid_surfaces"])
+
+    def _grid_attach(self):
+        from roboaide.physics import wet
+        if self.p["wet_friction"]:
+            wet.attach(self.world.data, self._g)
+
+    def _grid_spill(self, pos, z, surf, liters, mix, attrs, kind):
+        """Put a floor spill into the grid (created / grown as needed) and book it on the grid patch under it. False when the grid
+        cannot take it (no open cell within 6 cm, window limit): the caller then makes a disc patch."""
+        from .liquid_grid import SpillGrid
+        x, y = float(pos[0]), float(pos[1])
+        g = self._g
+        half = min(0.75, max(0.25, 1.3 * math.sqrt(liters * 1e-3 / (math.pi * 1.85e-3)) + 0.1))
+        if g is None:
+            w = self.world
+            m, d = w.model, w.data
+            import mujoco
+            import numpy as np
+            # floor level: the highest horizontal collision plane at or below the hit (a spill landing on a rug or mat), else the hit
+            planes = [float(d.geom_xpos[gg, 2]) for gg in np.flatnonzero((m.geom_type == mujoco.mjtGeom.mjGEOM_PLANE)
+                                                                          & ((m.geom_contype != 0) | (m.geom_conaffinity != 0)))
+                      if d.geom_xmat[gg, 8] > 0.999 and z - self.p["floor_z"] < float(d.geom_xpos[gg, 2]) <= z + 1e-6]
+            zf = max(planes) if planes else float(z)
+            g = self._g = SpillGrid(m, d, x, y, zf, half=half, dx=self.p["grid_dx"], **self._grid_kw())
+            self.s.setdefault("gid_n", 0)
+            self._grid_attach()
+        elif not g.covers(x, y, 0.05):
+            if not g.grow(x - half, y - half, x + half, y + half):
+                return False
+        r = min(0.05, max(0.01, math.sqrt(liters * 1e-3 / (math.pi * 0.05))))    # a column at most 5 cm high (a mug's footprint for 200 mL)
+        got = g.dump(x, y, liters, r)
+        if got is None:
+            return False
+        W, msk = got
+        lab = g.lab[W]
+        old = lab[msk]
+        old = old[old > 0]
+        q = None
+        if len(old):
+            import numpy as np
+            want = int(np.bincount(old).argmax())
+            q = next((p for p in self.s["patches"] if p.get("gid") == want), None)
+        if q is None:
+            self.s["gid_n"] = self.s.get("gid_n", 0) + 1
+            q = dict(x=x, y=y, z=float(g.zf), surface=surf, l=0.0, r=0.0, mix={}, attrs={}, gid=self.s["gid_n"], a=0.0, a_wet=0.0, ab_l=0.0)
+            self.s["patches"].append(q)
+        self._blend(q["mix"], q["attrs"], q["l"], liters, kind, mix, attrs)
+        q["l"] += liters
+        if q["r"] <= 0.0:
+            q["a_wet"] = float(msk.sum()) * g.dx ** 2
+            q["r"] = math.sqrt(q["a_wet"] / math.pi)
+            q["a"] = q["a_wet"] if g.mat[W][msk].min() != 5 else 0.0
+        lab[msk] = q["gid"]
+        g._refresh()
+        self._gdirty = True
+        return True
+
+    def _grid_step(self, dt, ev):
+        g = self._g
+        self._gacc += dt
+        if self._gacc < self.p["grid_update_s"] - 1e-9:
+            return
+        acc, self._gacc = self._gacc, 0.0
+        need = g.edge_need()
+        if need is not None:
+            g.grow(*need)
+        n = g.step(acc)
+        if ev > 0:
+            n += g.evaporate(ev * 1e-3 / 3600.0, acc) > 0
+        if n or self._gdirty:
+            self._grid_summarise()
+            g._refresh()
+            self._gdirty = False
+
+    def _grid_summarise(self):
+        """Rebuild the grid patches from the connected wet regions. A region keeps the dict (and gid) of the old patch that gave it most
+        of its water; its mix / attrs are the volume-weighted blend of the old patches whose cells it covers."""
+        import numpy as np
+        g = self._g
+        pl = self.s["patches"]
+        old = {q["gid"]: q for q in pl if "gid" in q}
+        lab, n = g.components()
+        if n == 0:
+            g.lab[:] = 0
+            pl[:] = [q for q in pl if "gid" not in q]
+            return
+        W = g._w()
+        L = lab[W].ravel()
+        k = np.flatnonzero(L)
+        L = L[k]
+        h, ab = g.h[W].ravel()[k], g.ab[W].ravel()[k]
+        v = h + ab
+        ol = g.lab[W].ravel()[k]
+        dx2 = g.dx * g.dx
+        jj, ii = np.unravel_index(k, g.h[W].shape)
+        X = g.x0 + (ii + W[1].start + 0.5) * g.dx
+        Y = g.y0 + (jj + W[0].start + 0.5) * g.dx
+        Z = g.z[W].ravel()[k]
+        vol = np.bincount(L, v, n + 1)
+        vs = np.maximum(vol, 1e-300)
+        cx, cy, cz = np.bincount(L, v * X, n + 1) / vs, np.bincount(L, v * Y, n + 1) / vs, np.bincount(L, v * Z, n + 1) / vs
+        film = np.bincount(L, ((h > g.min_film) & (g.cap[W].ravel()[k] == 0)).astype(float), n + 1) * dx2   # standing film; not on rugs
+        wet = np.bincount(L, ((h > g.wet_eps) | (ab > g.wet_eps)).astype(float), n + 1) * dx2
+        abl = np.bincount(L, ab, n + 1) * dx2 * 1e3
+        top = np.lexsort((v, L))                                  # wettest cell of each region (its surface names the patch's surface)
+        last = top[np.r_[np.flatnonzero(np.diff(L[top])), len(top) - 1]]
+        sg = g.sg[W].ravel()[k][last]
+        m = g.model
+        surf = {int(L[c]): (m.body(int(m.geom_bodyid[int(s_)])).name if s_ >= 0 else "world") for c, s_ in zip(last, sg)}
+        has = ol > 0
+        pair = {}
+        if has.any():
+            key = L[has].astype(np.int64) * (int(ol.max()) + 1) + ol[has]
+            uk, inv = np.unique(key, return_inverse=True)
+            wsum = np.bincount(inv, v[has])
+            for kk, ww in zip(uk, wsum):
+                pair.setdefault(int(kk // (int(ol.max()) + 1)), {})[int(kk % (int(ol.max()) + 1))] = float(ww)
+        tot_mix, tot_l = {}, 0.0
+        for q in old.values():
+            for kk, vv in q["mix"].items():
+                tot_mix[kk] = tot_mix.get(kk, 0.0) + vv
+            tot_l += q["l"]
+        claimed, newq, gid_of = set(), {}, np.zeros(n + 1, np.int32)
+        for c in sorted(range(1, n + 1), key=lambda c: -vol[c]):
+            src = pair.get(c, {})
+            ws = sum(src.values())
+            mixf, attrs = {}, {}
+            if ws > 0:
+                for gid, ww in src.items():
+                    q = old.get(gid)
+                    if q is None or q["l"] <= 0:
+                        continue
+                    for kk, vv in q["mix"].items():
+                        mixf[kk] = mixf.get(kk, 0.0) + ww / ws * vv / q["l"]
+                    for kk, vv in q["attrs"].items():
+                        attrs[kk] = attrs.get(kk, 0.0) + ww / ws * vv
+            if not mixf:
+                mixf = {kk: vv / tot_l for kk, vv in tot_mix.items()} if tot_l > 0 else {"water": 1.0}
+            own = [gid for gid, _ in sorted(src.items(), key=lambda t: -t[1]) if gid in old and gid not in claimed]
+            if own:
+                q = old[own[0]]
+                claimed.add(own[0])
+            else:
+                self.s["gid_n"] = self.s.get("gid_n", 0) + 1
+                q = dict(gid=self.s["gid_n"])
+                newq[c] = q
+            l = float(vol[c]) * dx2 * 1e3
+            tot = sum(mixf.values())
+            q.update(x=float(cx[c]), y=float(cy[c]), z=float(cz[c]), surface=surf.get(c, q.get("surface", "world")), l=l,
+                     r=math.sqrt(float(wet[c]) / math.pi), mix={kk: l * vv / tot for kk, vv in mixf.items()} if tot > 0 else {"water": l},
+                     attrs=attrs, a=float(film[c]), a_wet=float(wet[c]), ab_l=float(abl[c]))
+            gid_of[c] = q["gid"]
+        g.lab[:] = 0
+        g.lab[W] = gid_of[lab[W]]
+        pl[:] = [q for q in pl if "gid" not in q or q["gid"] in claimed] + [newq[c] for c in sorted(newq)]
+
+    def _grid_wet_at(self, p, margin):
+        g = self._g
+        if g.bbox is None or (len(p) >= 3 and abs(p[2] - g.zf) >= 0.15):
+            return None
+        import numpy as np
+        j, i = g.cell(p[0], p[1])
+        k = int(math.ceil(margin / g.dx))
+        j0, j1, i0, i1 = max(0, j - k), min(g.ny, j + k + 1), max(0, i - k), min(g.nx, i + k + 1)
+        if j1 <= j0 or i1 <= i0:
+            return None
+        sub = g.lab[j0:j1, i0:i1]
+        Y, X = np.mgrid[j0:j1, i0:i1]
+        cx, cy = g.x0 + (X + 0.5) * g.dx, g.y0 + (Y + 0.5) * g.dx
+        near = (cx - p[0]) ** 2 + (cy - p[1]) ** 2 <= (margin + 0.5 * g.dx) ** 2 if margin > 0 else (X == i) & (Y == j)
+        wet = (g.h[j0:j1, i0:i1] > g.wet_eps) | (g.ab[j0:j1, i0:i1] > g.wet_eps)
+        hit = sub[near & wet & (sub > 0)]
+        if not len(hit):
+            return None
+        gid = int(hit[0])
+        return next((q for q in self.s["patches"] if q.get("gid") == gid), None)
+
+    def _grid_restore(self, gs, acc):
+        from roboaide.physics import wet
+        if gs is None:
+            if self._g is not None and self.world is not None:
+                wet.detach(self.world.data)
+            self._g, self._gacc = None, 0.0
+            return
+        from .liquid_grid import SpillGrid
+        self._g = SpillGrid.from_state(self.world.model, self.world.data, gs, **self._grid_kw())
+        self._gacc = float(acc)
+        self._grid_attach()
+
+
+    def grid_wall(self, segments, half_width=0.0):
+        """A temporary obstacle in the floor grid (a squeegee blade resting on the floor): the cells within max(half_width, dx/2) of the
+        segments [((x0, y0), (x1, y1)), ...] stop passing water until the next call; grid_wall(()) removes it. Water already in those
+        cells stays there. Not part of the snapshot (the caller sets it again on its next sample)."""
+        import numpy as np
+        g = self._g
+        if g is None:
+            return 0
+        old = getattr(g, "_wall", None)
+        if old is not None and old.shape == g.open.shape:          # (a grown / coarsened window has rebuilt open already)
+            g.open[old] = g.mat[old] > 0
+        g._wall = None
+        if not segments:
+            return 0
+        jj, ii = np.mgrid[0:g.ny, 0:g.nx]
+        P = np.stack([g.x0 + (ii + 0.5) * g.dx, g.y0 + (jj + 0.5) * g.dx], -1)
+        w = np.zeros((g.ny, g.nx), bool)
+        r = max(float(half_width), 0.5 * g.dx)
+        for a, b in segments:
+            a, b = np.asarray(a, float), np.asarray(b, float)
+            v = b - a
+            t = np.clip(((P - a) @ v) / max(float(v @ v), 1e-12), 0.0, 1.0)
+            w |= np.linalg.norm(P - (a + t[..., None] * v), axis=-1) <= r
+        w &= g.open
+        g.open[w] = False
+        g._wall = w
+        g.asleep = False if g.bbox is not None else g.asleep
+        return int(w.sum())
 
 
 class LightField(Field):
@@ -914,7 +1209,61 @@ class LightField(Field):
         return out
 
 
-ORDER = (("clock", ClockField), ("signal", SignalField), ("power", PowerField), ("heat", HeatField), ("liquid", LiquidField), ("light", LightField))
+class SoundField(Field):
+    """Sound events (no audio is played): a behaviour emits what a person in the room would hear, such as an appliance clicking on,
+    a kettle clicking off or a call bell ringing. Each event has its source (the emitting behaviour), its kind, the position it comes
+    from (or none), the simulation time and its loudness in dB(A) at 1 m.
+    Events are kept for keep_s seconds (at most max_events, oldest dropped first) and numbered by seq, which never repeats.
+    - Task checks use any_sound(kind=, since=, source=), the predicate any_sound, or the event log: the harness copies every event
+      there as type "sound".
+    - The robot gets the events that are new since its previous tool call as sound_events, beside the call's result."""
+    every = 25
+    defaults = dict(keep_s=30.0, max_events=256)
+
+    def __init__(self, cfg, world):
+        super().__init__(cfg, world)
+        self.s.update(ev=[], n=0)
+
+    def emit(self, source, kind, position=None, time=None, loudness_db=60.0):
+        """Records one sound event; time defaults to the current simulation time. Returns its seq."""
+        s = self.s
+        s["n"] += 1
+        t = float(self.world.data.time) if time is None else float(time)
+        s["ev"].append(dict(seq=s["n"], t=round(t, 4), source=str(source), kind=str(kind),
+                            pos=None if position is None else [round(float(x), 4) for x in position], loudness_db=float(loudness_db)))
+        if len(s["ev"]) > int(self.p["max_events"]):
+            del s["ev"][:len(s["ev"]) - int(self.p["max_events"])]
+        return s["n"]
+
+    def events(self, since=None, after_seq=None, kind=None, source=None):
+        """The kept events (copies, oldest first): at or after time since, with seq above after_seq, of that kind / source (a name or
+        a list of names). None means no condition."""
+        kinds = None if kind is None else ({kind} if isinstance(kind, str) else set(kind))
+        srcs = None if source is None else ({source} if isinstance(source, str) else set(source))
+        return [dict(e) for e in self.s["ev"] if (since is None or e["t"] >= since - 1e-9) and (after_seq is None or e["seq"] > after_seq)
+                and (kinds is None or e["kind"] in kinds) and (srcs is None or e["source"] in srcs)]
+
+    def any_sound(self, kind=None, since=None, source=None):
+        """Whether a kept event matches (see events)."""
+        return bool(self.events(since=since, kind=kind, source=source))
+
+    def step(self, t, dt):
+        ev = self.s["ev"]
+        if ev and ev[0]["t"] < t - float(self.p["keep_s"]):
+            cut = t - float(self.p["keep_s"])
+            self.s["ev"] = [e for e in ev if e["t"] >= cut]
+
+    def schema(self):
+        return dict(count=Obs("int", "events", "sound events emitted since the start"),
+                    last_seq=Obs("int", "", "seq of the newest event, 0 before the first"),
+                    events=Obs("list", "", "the kept events, oldest first: {seq, t, source, kind, pos, loudness_db}"))
+
+    def observables(self):
+        ev = self.s["ev"]
+        return dict(count=self.s["n"], last_seq=self.s["n"], events=[dict(e) for e in ev])
+
+
+ORDER = (("clock", ClockField), ("signal", SignalField), ("power", PowerField), ("heat", HeatField), ("liquid", LiquidField), ("light", LightField), ("sound", SoundField))
 
 
 def make(cfg, world):

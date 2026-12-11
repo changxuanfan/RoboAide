@@ -1,0 +1,39 @@
+meta:
+  schema_version: 1
+  id: s03-tap-left-running
+  title: The balcony tap was left running
+  scene: s03
+  class: general
+  split: dev
+  role_tag: chore
+  scene_options:
+    robot: stretch3
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  persona: P2
+  posture: empty
+  goal: The old person is in his room; the utility tap on the balcony's west wall is running into the basin because nobody turned it off.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  scene_state: empty
+  # the tap's quarter-turn lever fully open (90 deg = 1.5708 rad): the Faucet behaviour runs 0.12 L/s
+  joints: {utility_basin_lever: open, shell_balcony_slider_door: open}
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  base_seed: 7301
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  stages:
+    - id: tap
+      title: The tap is off
+      instruction: {source: upfront}
+      success:
+        all:
+          - &off {obs: {key: utility_tap.flowing, value: false}}
+      milestones:
+        - {id: tap_off, desc: "The utility tap's lever is turned back to closed; no water runs.", when: *off}

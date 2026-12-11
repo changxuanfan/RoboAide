@@ -10,13 +10,10 @@ give the grader. benchmark/s01/adapter.py applies them; a task picks its setup b
 
 Each setup is a class used as a namespace (its functions are static methods). The helpers several setups share come first.
 """
-import math
 
 import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
-
-
 
 # ---------------------------------------------------------------------------------------------- shared helpers
 TABLE_BOARD = "overbed_table_top_c2"          # the overbed table's board (collision geom)
@@ -125,12 +122,14 @@ class OverbedTable:
     TRAY = "tray"
     TRAY_CONTENTS = ("bowl", "plate_small", "spoon")
     BREAKFAST_CABINET_STORAGE = (
-        (("kettle",), (1.61, -1.01, 0.002)),
+        (("kettle",), (1.55, -1.01, 0.002)),     # x 1.55, not 1.61: at 1.61 the kettle stood 42 mm into the floor lamp's base
         (("thermos_flask", "thermos_flask_cork", "thermos_flask_cap"), (1.61, -0.81, 0.002)),
         (("enamel_mug_lidded", "enamel_mug_lid"), (1.68, -2.512, 0.752)),
         # the top there is at 0.741; in_nut_bowl_*: all the dried fruit that fill puts in the bowl (matched by prefix, not by
         # fixed names)
-        (("blue_bowl", "in_nut_bowl_*"), (1.82, -1.742, 0.741)),
+        # kept_in_nut_bowl_*: the full room's names for the same fruit (left behind, they sink into the tray)
+        # z 0.748, not 0.7445: the cabinet top's collision stands higher and at 0.7445 the bowl is 2.4 mm in
+        (("blue_bowl", "in_nut_bowl_*", "kept_in_nut_bowl_*"), (1.82, -1.742, 0.748)),     # about 1 mm above the top (at 0.741 the bowl stood 2.8 mm in)
     )
 
     @staticmethod
@@ -225,7 +224,19 @@ class OverbedTable:
             low, high = backend.aabb(anchor)
             offset = np.asarray(target) - np.array([*(low[:2] + high[:2]) / 2, low[2]])
             members = tuple(n for name in group for n in ([k for k in backend.objects if k.startswith(name[:-1])] if name.endswith("*") else [name]) if n in backend.objects)
+            # a prefix ("*") member outside the anchor's footprint (its centre, 5 mm margin) is the overflow of a casual fill
+            # (e.g. in_nut_bowl/walnut, peanut_2, jujube_2), resting on the tray beside the bowl: it moves with the group
+            # (left behind it sinks into the tray) and is then seated on what is under it (moved by the bowl's offset alone it
+            # ends 14-19 mm inside the cabinet top)
+            def _inside(n):
+                lo_, hi_ = backend.aabb(n)
+                c = (lo_[:2] + hi_[:2]) / 2
+                return bool(np.all(c >= low[:2] - 0.005) and np.all(c <= high[:2] + 0.005))
+            starred = {n for name in group if name.endswith("*") for n in backend.objects if n.startswith(name[:-1])}
+            overflow = [n for n in members if n in starred and not _inside(n)]
             move_opening_objects(backend, members, offset)
+            for n in overflow:
+                move_opening_objects(backend, (n,), np.array([0.0, 0.0, OverbedTable.seat_gap(backend, n, gap=0.001, shrink=0.5)]))
             moved_groups.append(members)
         low, high = backend.aabb(TRAY)
         # The tray is 18 mm deeper than the cabinet top and is shifted 25 mm west to leave the plate a margin from the wall.
@@ -234,6 +245,11 @@ class OverbedTable:
         target = np.array([1.7825, 0.210, 0.3412])
         offset = target - np.array([*(low[:2] + high[:2]) / 2, low[2]])
         move_opening_objects(backend, (TRAY,), offset)
+        # backend.aabb is the union of the pieces' rotated bounding boxes: its bottom lies 5-10 mm below the tray's real underside,
+        # by an amount that depends on how the collision is cut into pieces. Seat the real underside 1 mm above the cabinet's
+        # collision top instead (rays down through the tray's footprint, the tray itself excluded).
+        lift = OverbedTable.seat_gap(backend, TRAY, gap=0.001)
+        move_opening_objects(backend, (TRAY,), np.array([0.0, 0.0, lift]))
         tray_low, tray_high = backend.aabb(TRAY)
         tray_xy = (tray_low[:2] + tray_high[:2]) / 2
         # Bowl, plate and spoon each take a corner of the tray, so the plate does not rest on the tray's east rim.
@@ -244,6 +260,34 @@ class OverbedTable:
         OverbedTable.place_dish(backend, "spoon", plate_xy, plate_high[2], "plate_small")
         for members in moved_groups:                            # after the tray has moved: a group that landed on something already there (the mug on the sweets) finds a free spot nearby
             resolve_overlap(backend, members, lift=False)
+
+    @staticmethod
+    def seat_gap(backend, name, gap=0.001, n=7, shrink=1.0):
+        """Vertical move that puts the object's real lowest collision point `gap` above whatever collides below its footprint.
+        shrink < 1: sample only that central fraction of the footprint (an aabb much larger than the real shape reaches over
+        neighbours: the first-aid pouch's reached over the tray and was lifted to the tray's height)."""
+        m, d = backend.model, backend.data
+        o = backend.objects[name]
+        zlow = np.inf
+        for g in o["geoms"]:
+            R = d.geom_xmat[g].reshape(3, 3)
+            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+                mid = m.geom_dataid[g]
+                V = m.mesh_vert[m.mesh_vertadr[mid]:m.mesh_vertadr[mid] + m.mesh_vertnum[mid]]
+                zlow = min(zlow, float((d.geom_xpos[g] + V @ R.T)[:, 2].min()))
+            else:
+                zlow = min(zlow, float(d.geom_xpos[g][2] - np.abs(R[2]) @ m.geom_aabb[g, 3:]))
+        lo, hi = backend.aabb(name)
+        mid, half = (lo + hi) / 2, (hi - lo) / 2 * shrink
+        top = -np.inf
+        gid = np.full(1, -1, dtype=np.int32)
+        for x in np.linspace(mid[0] - half[0], mid[0] + half[0], n)[1:-1]:
+            for y in np.linspace(mid[1] - half[1], mid[1] + half[1], n)[1:-1]:
+                h = mujoco.mj_ray(m, d, np.array([x, y, hi[2] + 0.03]), np.array([0.0, 0.0, -1.0]), np.array([0, 0, 0, 1, 0, 0], dtype=np.uint8),
+                                  1, int(o["body"]), gid)
+                if h >= 0:
+                    top = max(top, hi[2] + 0.03 - h)
+        return 0.0 if not np.isfinite(top) else float(top + gap - zlow)
 
     @staticmethod
     def place_dish(backend, name, xy, upper_z, support):
@@ -329,6 +373,32 @@ class Glasses:
         ):
             center = drawer + [x, y, -0.0665 + 0.005]       # raised 5 mm so the glasses case and plaster box do not sink into the drawer bottom
             Glasses._put_on(b, name, center, center[2], Rotation.from_euler("z", yaw, degrees=True))
+        Glasses._clear(b, Glasses.CASE)
+
+    @staticmethod
+    def _clear(b, name, tries=3):
+        """Push a placed item horizontally out of whatever loose drawer item it was put into (along the contact normal, depth + 1 mm),
+        at most `tries` times. Example: the settled thermometer in the top drawer reaches 1.9 mm into the case's spot."""
+        m, d = b.model, b.data
+        root = int(m.body_rootid[b.objects[name]["body"]])
+        for _ in range(tries):
+            mujoco.mj_forward(m, d)
+            worst, push = 0.0, None
+            for i in range(d.ncon):
+                c = d.contact[i]
+                r1, r2 = int(m.body_rootid[m.geom_bodyid[c.geom1]]), int(m.body_rootid[m.geom_bodyid[c.geom2]])
+                if root not in (r1, r2) or r1 == r2 or c.dist >= -0.0005 or c.dist >= worst:
+                    continue
+                n = np.array(c.frame[:3]) * (-1.0 if r1 == root else 1.0)      # the frame normal points from geom1 to geom2
+                n[2] = 0.0
+                if np.linalg.norm(n) < 1e-6:
+                    continue
+                worst, push = c.dist, n / np.linalg.norm(n) * (-c.dist + 0.001)
+            if push is None:
+                return
+            q = d.qpos[b.objects[name]["qadr"]:b.objects[name]["qadr"] + 3]
+            q += push
+        mujoco.mj_forward(m, d)
 
     @staticmethod
     def configure(b, setup=None):
@@ -344,9 +414,10 @@ class Glasses:
             raise ValueError("glasses_setup needs the full S01 room")
 
         if setup == "morning":
-            for side in "lr":
-                joint = b.model.joint(f"curtains_drape_{side}_slide")
-                Glasses._set_joint(b, joint, joint.range[1])
+            for panel in "ab":            # kit curtain: closed = every slide segment of the panel at its low end (they are coupled i/K)
+                for k in range(1, 5):
+                    joint = b.model.joint(f"curtains_{panel}_seg{k}_slide")
+                    Glasses._set_joint(b, joint, joint.range[0])
         else:
             Glasses._set_drawer_contents(b)
 
@@ -407,16 +478,33 @@ class Bedside:
         b.reg.regions[Bedside.TISSUE_DRAWER] = dict(body=drawer.name, lo=[-0.42, -0.193, -0.124], hi=[-0.03, 0.193, 0.06])
         # The spare takes the southern part of the deep drawer. The soft first-aid
         # pouch goes to the window table; the other drawer items stay in place.
-        Bedside._put_on(b, "in_bedside_drawer_bottom_01_firstaid_soft", np.array([0.015, -2.19, 0.740]), Rotation.from_euler("z", 90, degrees=True))
+        # placed on the window table at its rest spot, origin z 0.7525 (at 0.747 its lowest piece was 5.1 mm into the table; it rests
+        # about 4 mm deep under its own weight, origin 0.746, measured): put on by its aabb
+        # at a nominal 0.740 it sat 10.2 mm into the table, and seated by rays it was lifted 75-89 mm and fell (its aabb and lowest
+        # point do not describe the soft pouch); test_opening_overlap, final pass
+        Bedside._set_free(b, "in_bedside_drawer_bottom_01_firstaid_soft", np.array([0.0, -2.202, 0.7525]), Rotation.from_euler("z", 90, degrees=True))
+        mujoco.mj_forward(b.model, b.data)
         # Leave clear space for the rubbish on the top; the hearing aids stay in their case in the top drawer. The paper cup moves to
         # the inner side of the top.
         case = b.objects["hearing_aid_case"]
         qadr = case["qadr"]
-        location = b.frame("bedside_table/top_drawer_hearing_case")[0] + np.array([0.0, 0.0, 0.006])   # raised 6 mm so the case and the two hearing aids do not sink into the drawer bottom
+        # raised 6 mm so the case and the two hearing aids do not sink into the drawer bottom; 6 mm east so the case's west
+        # end does not sit 2.1 mm into the nail clipper lying west of it in the same drawer
+        location = b.frame("bedside_table/top_drawer_hearing_case")[0] + np.array([0.006, 0.0, 0.006])
         move_opening_objects(b, ("hearing_aid_case", "hearing_aid_left", "hearing_aid_right"),
                              location - d.qpos[qadr:qadr + 3])
         # 66 mm east of the first choice, where the cup's rim reached the lamp base
         b.reg.frames["bedside_table/spot_s"] = lambda _: (np.array([-1.404, -1.454, .87475]), np.eye(3))
+        # the task puts the crushed paper cup from the wastebasket on spot_s keeping its orientation; settled in the basket it
+        # lies on its side and rolled 63 mm off the spot. It goes there in its authored (standing) orientation, placed here already
+        cup = b.objects.get("in_wastebasket_rubbish_00_paper_cup_crushed")
+        if cup is not None:
+            ca = cup["qadr"]
+            d.qpos[ca + 3:ca + 7] = m.qpos0[ca + 3:ca + 7]
+            d.qvel[cup["dadr"]:cup["dadr"] + 6] = 0.0
+            mujoco.mj_forward(m, d)
+            b.place_object("in_wastebasket_rubbish_00_paper_cup_crushed", "bedside_table/spot_s")   # out of the basket at once: turned
+            # upright in the basket it would sit in the bandage and the paper balls until the task moves it
         # south-east corner of the top for the tissue ball in_pedal_bin_05: 3 cm east of the default spot_se, which overlaps the oximeter (about 3 cm
         # from the edge, measured clear on the real geometry)
         b.reg.frames["bedside_table/spot_se"] = lambda _: (np.array([-1.254, -1.612, .876]), np.eye(3))
@@ -508,7 +596,7 @@ class WaterService:
         # east wall.
         low, high = backend.aabb("kettle")
         backend.cabinet_clear_xy = (low[:2] + high[:2]) / 2
-        offset = np.array([1.61, -1.01, 0.002]) - np.r_[backend.cabinet_clear_xy, low[2]]
+        offset = np.array([1.55, -1.01, 0.002]) - np.r_[backend.cabinet_clear_xy, low[2]]     # clear of the floor lamp (was 1.61)
         move_opening_objects(backend, ("kettle",), offset)
 
         # Count only the water from this flask that the target cup actually catches; overflow from a full cup is not counted.
@@ -611,7 +699,9 @@ class Mobility:
         start = backend.data.qpos[qa:qa + 3].copy()
         backend.place_object("wooden_stool", frame)
         delta = backend.data.qpos[qa:qa + 3] - start
-        for name in ("newspaper1", "yarn_ball", "beanie"):
+        for name in ("newspaper1", "beanie", "grip_dynamometer_dial"):   # the ball of yarn that used to lie on it is no longer in the room
+            if name not in backend.objects:
+                continue
             item = backend.objects[name]
             qa, va = item["qadr"], item["dadr"]
             backend.data.qpos[qa:qa + 3] += delta

@@ -1,0 +1,522 @@
+"""Floor spills on a 2-D height-field grid.
+
+The liquid field (fields.LiquidField, grid=True) hands every spill that lands on the floor (hit height below floor_z) to one SpillGrid,
+created lazily at the first such spill. Elevated surfaces (tables, trays, seats) keep the field's disc patches.
+
+State per cell (size dx, 1 cm; 2 cm once the window exceeds about 1 m^2): material code (0 = blocked), surface height z, surface geom,
+film depth h (m, standing water), absorbed depth ab (m of water held inside an absorbing surface). Volume of a cell = (h + ab) dx^2.
+
+Flow, per face between two open cells, donor = the cell with the higher free surface eta = z + h:
+  depth-averaged velocity  u = min( g h^2 |grad eta| / (3 nu),  Fr sqrt(g h) )
+    first term: viscous-gravity (lubrication) flux g h^3 grad(eta) / (3 nu) of Huppert 1982 (J. Fluid Mech. 121, 43-58);
+    second term: inertial front law (gravity-current / dam-break front speed Fr sqrt(g h), Fr 1.2; Benjamin 1968, Huppert & Simpson
+    1980), which bounds the early inertia-dominated phase where the viscous velocity would be unphysically large.
+  volume through a face in a sub-step dV = u h dx dt, limited to |d eta| dx^2 / 4 (monotone, no overshoot) and, per donor, to its mobile
+  volume max(h - h_s, 0) dx^2: retention, a cell at or below its surface's retention film h_s passes nothing (puddles stop spreading).
+  Faces touching a blocked cell carry nothing (water pools and runs along walls, around legs). Absorbing surfaces (rugs, mats, cloths)
+  soak water up to their capacity and never release it; above that they carry a film with their own h_s.
+  Sub-step dt = min(remaining, 0.5 dx / u_max, max(dmin_dt, dx^2 / (4 D_eff))) with D_eff = u h dx / |d eta| on flowing faces.
+  Transfers are antisymmetric (added to one cell, removed from its neighbour): volume is conserved to rounding.
+  The grid sleeps when no cell holds more than 20 um above its retention film; asleep it costs nothing.
+
+Validation of the model (prototype, same equations): 200 mL on open floor reaches 90 % of its final area in 0.3-0.5 s (dump) or 1.4-1.5 s
+(0.15 L/s pour); final area within 6-7 % of V/h_s; late spreading slope 0.122 against Huppert's 1/8 with h_s = 0; nothing enters blocked
+cells; a rug takes 1.5 L/m^2 and nothing passes through.
+
+Occupancy (raster): no rays. For the cells of the window, from the colliding geoms' oriented local boxes (geom_aabb) at the current pose:
+  surface  the topmost thin layer under the cell (top within 3 cm of the floor level: floor slabs, planes, rugs, mats, thin objects);
+           water cannot climb a step higher than its own depth, so a thin object acts as a low wall;
+  blocked  a taller colliding geom whose box reaches into the slab 5 / 12 / 19 mm above the floor (walls, cabinet plinths, legs),
+           or no surface below. Robot and people geoms never block (they move; robot/resident names: prefixes robot / p_).
+  Mesh geoms use their local bounding box, so concave bases over-block slightly. The window is rasterised when created and when it grows;
+  cells already holding water are never re-blocked.
+
+Wet friction: the per-cell wet coefficient (SURFACES mu_wet) where the film is deeper than min_film, read by roboaide.physics.wet."""
+import math
+
+import mujoco
+import numpy as np
+
+G, NU = 9.81, 1.0e-6                                   # m/s^2; kinematic viscosity of water at 20 C, m^2/s
+GAMMA, RHO = 0.072, 1000.0                             # surface tension of water N/m (20-25 C), density kg/m^3
+L_C = math.sqrt(GAMMA / (RHO * G))                     # capillary length of water, 2.71 mm
+
+
+def h_ret(theta_deg):
+    """Retention (static puddle) thickness from the advancing contact angle theta: h = 2 l_c sin(theta / 2) (de Gennes, Brochard-Wyart
+    & Quere, "Capillarity and Wetting Phenomena", 2004, ch. 2: thickness of a large puddle)."""
+    return 2.0 * L_C * math.sin(math.radians(theta_deg) / 2.0)
+
+
+# Surface classes. h_s retention film (m); cap absorbing capacity (m of water = L/m^2 / 1000); mu_wet sliding friction on the wet film
+# (None: water does not change friction there); src: sources.
+SURFACES = {
+    "blocked":     dict(code=0, h_s=0.0, cap=0.0, mu_wet=None, src="no flow"),
+    "tile_glazed": dict(code=1, h_s=h_ret(40.0), cap=0.0, mu_wet=0.25,
+                        src="advancing angle of water on glazed ceramic ~40 deg -> 1.85 mm; wet glazed tile pendulum PTV 10-25 (UK Slip "
+                            "Resistance Group guidelines 2016; HSE 'Assessing the slip resistance of flooring' 2012: PTV < 25 high slip "
+                            "potential), mu ~0.1-0.25 -> 0.25"),
+    "tile_r10":    dict(code=2, h_s=h_ret(50.0), cap=0.0, mu_wet=0.40,
+                        src="R10/R11 textured tile (dry 0.6-0.8, materials.tile_antislip), advancing angle ~50 deg -> 2.29 mm; wet DCOF "
+                            ">= 0.42 required for level interior wet floors (ANSI A326.3-2017), R10 ramp 10-19 deg (DIN 51130) -> 0.40"),
+    "wood_sealed": dict(code=3, h_s=h_ret(65.0), cap=0.0, mu_wet=0.25,
+                        src="sealed wood / laminate (dry 0.3-0.4), lacquer advancing angle ~65 deg -> 2.91 mm; wet laminate / varnished "
+                            "wood with shoe or hard object 0.2-0.3 (HSE slip assessment tool data; Chang et al. 2001, Ergonomics 44(13)) "
+                            "-> 0.25"),
+    "stone":       dict(code=4, h_s=h_ret(45.0), cap=0.0, mu_wet=0.25,
+                        src="polished stone / terrazzo (dry 0.35-0.5), advancing angle ~45 deg -> 2.07 mm; wet polished stone PTV "
+                            "10-30 (UKSRG 2016) -> 0.25, estimate"),
+    "carpet":      dict(code=5, h_s=2.0e-3, cap=1.5e-3, mu_wet=None,
+                        src="rug / bath mat / cloth: soaks 1.5 L/m^2 (low-pile rug and cotton bath mat retention 1-5 L/m^2, low end; "
+                            "phase-1 report), never released; then a 2 mm film on the saturated pile; friction of fabric unchanged"),
+    "other":       dict(code=6, h_s=h_ret(60.0), cap=0.0, mu_wet=None,
+                        src="other hard surfaces at floor level (thin objects, plates): 60 deg -> 2.71 mm; friction unchanged"),
+}
+BY_CODE = {v["code"]: k for k, v in SURFACES.items()}
+NCODE = max(BY_CODE) + 1
+_LUT_HS = np.array([SURFACES[BY_CODE[c]]["h_s"] for c in range(NCODE)])
+_LUT_CAP = np.array([SURFACES[BY_CODE[c]]["cap"] for c in range(NCODE)])
+_LUT_MU = np.array([np.nan if SURFACES[BY_CODE[c]]["mu_wet"] is None else SURFACES[BY_CODE[c]]["mu_wet"] for c in range(NCODE)])
+
+THIN = 0.03                  # m: a layer whose top is within this of the floor level is a surface (rug, mat, slab), not a blocker
+PROBES = (0.005, 0.012, 0.019)   # m above the floor level: a taller geom whose box reaches into these blocks the cell
+NOBLOCK_PREFIXES = ("robot", "p_")
+
+
+def classify(model, g, overrides=None):
+    """Surface class of geom g (see SURFACES). overrides: {geom or body name prefix: class name}, longest prefix first.
+    Static floor geoms (planes, world-welded slabs) by their dry friction: >= 0.6 R10 tile (materials.tile_antislip 0.70), 0.38-0.6 stone /
+    other hard, 0.31-0.38 sealed wood / laminate (laminate_floor, wood_finished 0.35), below glazed tile / metal. Soft thin layers with
+    fabric-like friction (0.45-0.85; contact time constant >= 8 ms or direct form) absorb (rugs, mats, cloths). Anything else: other."""
+    if overrides:
+        gn, bn = model.geom(g).name, model.body(int(model.geom_bodyid[g])).name
+        for k in sorted(overrides, key=len, reverse=True):
+            if gn.startswith(k) or bn.startswith(k):
+                return overrides[k]
+    mu = float(model.geom_friction[g, 0])
+    sr = float(model.geom_solref[g, 0])
+    soft = sr < 0 or sr >= 0.008
+    if soft and 0.45 <= mu < 0.85:
+        return "carpet"
+    static = model.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE or int(model.body_weldid[int(model.geom_bodyid[g])]) == 0
+    if not static:
+        return "other"
+    if mu >= 0.6:
+        return "tile_r10"
+    if mu >= 0.38:
+        return "stone"
+    if mu >= 0.31:
+        return "wood_sealed"
+    return "tile_glazed"
+
+
+def raster(model, data, x0, y0, nx, ny, dx, zf, overrides=None, noblock=None):
+    """Occupancy of the window (x0, y0, nx, ny, dx) around floor level zf: (code int8, z float, surface geom int32), each (ny, nx)."""
+    xs = x0 + (np.arange(nx) + 0.5) * dx
+    ys = y0 + (np.arange(ny) + 0.5) * dx
+    x1, y1 = x0 + nx * dx, y0 + ny * dx
+    R = data.geom_xmat.reshape(-1, 3, 3)
+    c_loc, h_loc = model.geom_aabb[:, :3], model.geom_aabb[:, 3:]
+    cw = data.geom_xpos + np.einsum("gij,gj->gi", R, c_loc)
+    hw = np.einsum("gij,gj->gi", np.abs(R), h_loc)
+    lo, hi = cw - hw, cw + hw
+    coll = (model.geom_contype != 0) | (model.geom_conaffinity != 0)
+    if noblock is not None:
+        coll = coll & ~noblock
+    plane = model.geom_type == mujoco.mjtGeom.mjGEOM_PLANE
+    z = np.full((ny, nx), np.nan)
+    sg = np.full((ny, nx), -1, np.int32)
+    for g in np.flatnonzero(coll & plane & (R[:, 2, 2] > 0.999) & (np.abs(data.geom_xpos[:, 2] - zf) < THIN)):
+        zz = float(data.geom_xpos[g, 2])
+        m = np.isnan(z) | (z < zz)
+        z[m], sg[m] = zz, g
+    win = ~plane & (hi[:, 0] > x0) & (lo[:, 0] < x1) & (hi[:, 1] > y0) & (lo[:, 1] < y1)
+    X, Y = np.meshgrid(xs, ys)
+
+    def inside(g, zc, tol=0.0):
+        i0, i1 = max(0, int((lo[g, 0] - x0) / dx)), min(nx, int((hi[g, 0] - x0) / dx) + 1)
+        j0, j1 = max(0, int((lo[g, 1] - y0) / dx)), min(ny, int((hi[g, 1] - y0) / dx) + 1)
+        if i1 <= i0 or j1 <= j0:
+            return None, None
+        P = np.stack([X[j0:j1, i0:i1], Y[j0:j1, i0:i1], np.full((j1 - j0, i1 - i0), zc)], -1) - data.geom_xpos[g]
+        L = P @ R[g] - c_loc[g]
+        return (slice(j0, j1), slice(i0, i1)), (np.abs(L) <= h_loc[g] + tol).all(-1)
+
+    surf = np.flatnonzero(coll & win & (hi[:, 2] <= zf + THIN) & (hi[:, 2] >= zf - THIN))
+    for g in surf[np.argsort(hi[surf, 2], kind="stable")]:              # ascending top: the topmost layer wins
+        W, m = inside(g, cw[g, 2], 1e-9)
+        if W is None or not m.any():
+            continue
+        zz = float(hi[g, 2])
+        sub, sgs = z[W], sg[W]
+        put = m & (np.isnan(sub) | (sub <= zz))
+        sub[put], sgs[put] = zz, g
+    code = np.zeros((ny, nx), np.int8)
+    for g in np.unique(sg[sg >= 0]):
+        code[sg == g] = SURFACES[classify(model, int(g), overrides)]["code"]
+    blocked = np.isnan(z)
+    for g in np.flatnonzero(coll & win & (hi[:, 2] > zf + THIN) & (lo[:, 2] < zf + PROBES[-1] + 1e-3)):
+        hit = None
+        for dz in PROBES:
+            W, m = inside(g, zf + dz)
+            if W is None:
+                break
+            hit = m if hit is None else (hit | m)
+        if hit is not None and hit.any():
+            blocked[W] |= hit
+    code[blocked] = 0
+    z[np.isnan(z)] = zf
+    return code, z, sg
+
+
+class SpillGrid:
+    """The floor water of one room (see the module docstring). Coordinates: cell (j, i) has centre (x0 + (i + 0.5) dx, y0 + (j + 0.5) dx)."""
+
+    def __init__(self, model, data, x, y, zf, half=0.3, dx=0.01, dx_big=0.02, big_m2=1.0, max_m2=40.0, fr=1.2, cfl=0.5, dmin_dt=1e-3,
+                 wet_eps=1e-5, min_film=5e-5, overrides=None):
+        self.model, self.data = model, data
+        self.zf, self.dx, self.dx_big, self.big_m2, self.max_m2 = float(zf), float(dx), float(dx_big), float(big_m2), float(max_m2)
+        self.fr, self.cfl, self.dmin_dt, self.wet_eps, self.min_film = fr, cfl, dmin_dt, wet_eps, min_film
+        self.overrides = dict(overrides or {})
+        nb = np.array([model.body(int(model.geom_bodyid[g])).name.startswith(NOBLOCK_PREFIXES) for g in range(model.ngeom)], bool)
+        self.noblock = nb
+        self.added, self.t, self.nsub, self.asleep = 0.0, 0.0, 0, True
+        self.bbox = None
+        k = max(2, int(math.ceil(half / self.dx)))
+        i, j = int(math.floor(x / self.dx)), int(math.floor(y / self.dx))
+        self._alloc((j - k) * self.dx, (i - k) * self.dx, 2 * k + 1, 2 * k + 1)    # lattice anchored at multiples of dx
+        self._refresh()
+
+    # ------------------------------------------------------------------ window
+    def _alloc(self, y0, x0, ny, nx):
+        self.x0, self.y0, self.nx, self.ny = float(x0), float(y0), int(nx), int(ny)
+        self.mat, self.z, self.sg = raster(self.model, self.data, self.x0, self.y0, self.nx, self.ny, self.dx, self.zf, self.overrides, self.noblock)
+        self.h = np.zeros((self.ny, self.nx))
+        self.ab = np.zeros((self.ny, self.nx))
+        self.lab = np.zeros((self.ny, self.nx), np.int32)
+        self._luts()
+
+    def _luts(self):
+        self.open = self.mat > 0
+        self.hs = _LUT_HS[self.mat]
+        self.cap = _LUT_CAP[self.mat]
+        gm = np.zeros(self.model.ngeom + 1, bool)                  # +1: index -1 (flex contacts) reads False
+        for g in np.unique(self.sg[self.open & np.isfinite(_LUT_MU[self.mat])]):
+            gm[int(g)] = True
+        self.gmask = gm
+
+    def area_m2(self):
+        return self.nx * self.ny * self.dx * self.dx
+
+    def covers(self, x, y, margin=0.0):
+        return (self.x0 + margin <= x < self.x0 + self.nx * self.dx - margin) and (self.y0 + margin <= y < self.y0 + self.ny * self.dx - margin)
+
+    def grow(self, x0, y0, x1, y1):
+        """Enlarge the window to cover [x0, x1] x [y0, y1] (snapped to the lattice); new cells are rasterised, old ones keep their
+        occupancy and water. Returns False when the window would exceed max_m2."""
+        dx = self.dx
+        i0 = min(0, int(math.floor((x0 - self.x0) / dx)))
+        j0 = min(0, int(math.floor((y0 - self.y0) / dx)))
+        i1 = max(self.nx, int(math.ceil((x1 - self.x0) / dx)))
+        j1 = max(self.ny, int(math.ceil((y1 - self.y0) / dx)))
+        if (i1 - i0) * (j1 - j0) * dx * dx > self.max_m2:
+            return False
+        if i0 == 0 and j0 == 0 and i1 == self.nx and j1 == self.ny:
+            return True
+        old = (self.mat, self.z, self.sg, self.h, self.ab, self.lab)
+        oy, ox, ony, onx = -j0, -i0, self.ny, self.nx
+        self._alloc(self.y0 + j0 * dx, self.x0 + i0 * dx, j1 - j0, i1 - i0)
+        W = (slice(oy, oy + ony), slice(ox, ox + onx))
+        for a, b in zip((self.mat, self.z, self.sg, self.h, self.ab, self.lab), old):
+            a[W] = b
+        self._luts()
+        if self.bbox is not None:
+            b = self.bbox
+            self.bbox = [b[0] + oy, b[1] + oy, b[2] + ox, b[3] + ox]
+        if self.dx < self.dx_big and self.area_m2() > self.big_m2:
+            self.coarsen()
+        self._refresh()
+        return True
+
+    def coarsen(self):
+        """Switch to dx_big (an integer multiple of dx): the window is rasterised again at the coarse size; water volumes of the fine cells
+        are summed into the coarse cell (volume exact); a coarse cell that came out blocked but holds water is opened with the material
+        of its wettest fine cell."""
+        f = int(round(self.dx_big / self.dx))
+        ny, nx = -(-self.ny // f) * f, -(-self.nx // f) * f
+        pad = lambda a: np.pad(a, ((0, ny - self.ny), (0, nx - self.nx)))
+        Vh = pad(self.h).reshape(ny // f, f, nx // f, f).sum((1, 3)) * self.dx ** 2
+        Va = pad(self.ab).reshape(ny // f, f, nx // f, f).sum((1, 3)) * self.dx ** 2
+        L = pad(self.lab).reshape(ny // f, f, nx // f, f).max((1, 3))
+        fm = pad(self.mat.astype(np.int32)).reshape(ny // f, f, nx // f, f)
+        wv = pad(self.h + self.ab).reshape(ny // f, f, nx // f, f)
+        self.dx = self.dx * f
+        self.mat, self.z, self.sg = raster(self.model, self.data, self.x0, self.y0, nx // f, ny // f, self.dx, self.zf, self.overrides, self.noblock)
+        self.nx, self.ny = nx // f, ny // f
+        wet = (Vh + Va) > 0
+        fix = wet & (self.mat == 0)
+        if fix.any():
+            k = wv.transpose(0, 2, 1, 3).reshape(self.ny, self.nx, f * f).argmax(-1)
+            sub = fm.transpose(0, 2, 1, 3).reshape(self.ny, self.nx, f * f)
+            mm = np.take_along_axis(sub, k[..., None], -1)[..., 0]
+            self.mat[fix] = np.where(mm[fix] > 0, mm[fix], SURFACES["other"]["code"])
+        self.h, self.ab, self.lab = Vh / self.dx ** 2, Va / self.dx ** 2, np.where(wet, L, 0).astype(np.int32)
+        self._luts()
+        self.bbox = None
+        if wet.any():
+            nz = np.nonzero(wet)
+            self.bbox = [int(nz[0].min()), int(nz[0].max()) + 1, int(nz[1].min()), int(nz[1].max()) + 1]
+
+    def edge_need(self, edge=3, step=0.3):
+        """Bounds the window should grow to when water came within `edge` cells of its border, or None."""
+        if self.bbox is None:
+            return None
+        j0, j1, i0, i1 = self.bbox
+        if j0 > edge and i0 > edge and j1 < self.ny - edge and i1 < self.nx - edge:
+            return None
+        x0, y0 = self.x0 + i0 * self.dx, self.y0 + j0 * self.dx
+        x1, y1 = self.x0 + i1 * self.dx, self.y0 + j1 * self.dx
+        return (x0 - step if i0 <= edge else self.x0, y0 - step if j0 <= edge else self.y0,
+                x1 + step if i1 >= self.nx - edge else self.x0 + self.nx * self.dx, y1 + step if j1 >= self.ny - edge else self.y0 + self.ny * self.dx)
+
+    # ------------------------------------------------------------------ input
+    def cell(self, x, y):
+        return int(math.floor((y - self.y0) / self.dx)), int(math.floor((x - self.x0) / self.dx))
+
+    def open_near(self, x, y, reach=0.06):
+        """The open cell at (x, y), or the nearest open one within reach (m); None if there is none."""
+        j, i = self.cell(x, y)
+        if 0 <= j < self.ny and 0 <= i < self.nx and self.open[j, i]:
+            return j, i
+        k = int(math.ceil(reach / self.dx))
+        j0, j1, i0, i1 = max(0, j - k), min(self.ny, j + k + 1), max(0, i - k), min(self.nx, i + k + 1)
+        if j1 <= j0 or i1 <= i0:
+            return None
+        sub = self.open[j0:j1, i0:i1]
+        if not sub.any():
+            return None
+        J, I = np.nonzero(sub)
+        d2 = (J + j0 - j) ** 2 + (I + i0 - i) ** 2
+        n = int(np.argmin(d2))
+        if d2[n] > k * k:
+            return None
+        return int(J[n] + j0), int(I[n] + i0)
+
+    def dump(self, x, y, liters, radius=0.01):
+        """Put liters as a uniform column on the open cells of a disc of radius (m) at (x, y) (at least the nearest open cell).
+        Returns the (window, mask) written, or None when no open cell is near."""
+        c = self.open_near(x, y)
+        if c is None:
+            return None
+        j, i = c
+        k = max(0, int(math.ceil(radius / self.dx)))
+        j0, j1, i0, i1 = max(0, j - k), min(self.ny, j + k + 1), max(0, i - k), min(self.nx, i + k + 1)
+        Y, X = np.mgrid[j0:j1, i0:i1]
+        m = (((X - i) ** 2 + (Y - j) ** 2) * self.dx ** 2 <= max(radius, 0.5 * self.dx) ** 2) & self.open[j0:j1, i0:i1]
+        m[j - j0, i - i0] = True
+        W = (slice(j0, j1), slice(i0, i1))
+        self.h[W][m] += liters * 1e-3 / (int(m.sum()) * self.dx ** 2)
+        self.added += liters * 1e-3
+        b = self.bbox
+        self.bbox = [j0, j1, i0, i1] if b is None else [min(b[0], j0), max(b[1], j1), min(b[2], i0), max(b[3], i1)]
+        self.asleep = False
+        return W, m
+
+    # ------------------------------------------------------------------ dynamics
+    def step(self, dt, max_sub=1000):
+        """Advance dt seconds with limited sub-steps. Returns the number of sub-steps (0 when asleep)."""
+        if self.asleep or self.bbox is None:
+            self.t += dt
+            return 0
+        dx, done, n = self.dx, 0.0, 0
+        while done < dt - 1e-12 and n < max_sub:
+            j0, j1, i0, i1 = self.bbox
+            j0, j1, i0, i1 = max(0, j0 - 1), min(self.ny, j1 + 1), max(0, i0 - 1), min(self.nx, i1 + 1)   # water moves <= 1 cell / sub-step
+            self.bbox = [j0, j1, i0, i1]
+            W = (slice(j0, j1), slice(i0, i1))
+            h, op, hs = self.h[W], self.open[W], self.hs[W]
+            eta = self.z[W] + h
+            mob = np.maximum(h - hs, 0.0)
+            dex = eta[:, :-1] - eta[:, 1:]
+            dey = eta[:-1, :] - eta[1:, :]
+            px, py = dex > 0, dey > 0
+            hdx = np.where(px, h[:, :-1], h[:, 1:]); mdx = np.where(px, mob[:, :-1], mob[:, 1:])
+            hdy = np.where(py, h[:-1, :], h[1:, :]); mdy = np.where(py, mob[:-1, :], mob[1:, :])
+            adx, ady = np.abs(dex), np.abs(dey)
+            ux = np.minimum(G * hdx ** 2 * adx / (3 * NU * dx), self.fr * np.sqrt(G * hdx))
+            uy = np.minimum(G * hdy ** 2 * ady / (3 * NU * dx), self.fr * np.sqrt(G * hdy))
+            ux[~(op[:, :-1] & op[:, 1:]) | (mdx <= 0)] = 0.0
+            uy[~(op[:-1, :] & op[1:, :]) | (mdy <= 0)] = 0.0
+            umax = max(float(ux.max(initial=0.0)), float(uy.max(initial=0.0)))
+            dts = dt - done if umax <= 0 else min(dt - done, self.cfl * dx / umax)
+            gx, gy = adx > 1e-5, ady > 1e-5
+            dmax = max(float(((ux * hdx * dx)[gx] / adx[gx]).max(initial=0.0)), float(((uy * hdy * dx)[gy] / ady[gy]).max(initial=0.0)))
+            if dmax > 0:
+                dts = min(dts, max(self.dmin_dt, 0.25 * dx * dx / dmax))
+            fx = np.minimum(ux * hdx * dx * dts, adx * dx * dx / 4.0)
+            fy = np.minimum(uy * hdy * dx * dts, ady * dx * dx / 4.0)
+            out = np.zeros_like(h)
+            out[:, :-1] += np.where(px, fx, 0.0); out[:, 1:] += np.where(px, 0.0, fx)
+            out[:-1, :] += np.where(py, fy, 0.0); out[1:, :] += np.where(py, 0.0, fy)
+            avail = mob * dx * dx
+            s = np.where(out > avail, avail / np.maximum(out, 1e-30), 1.0)
+            fx *= np.where(px, s[:, :-1], s[:, 1:]); fy *= np.where(py, s[:-1, :], s[1:, :])
+            Fx = np.where(px, fx, -fx); Fy = np.where(py, fy, -fy)
+            dV = np.zeros_like(h)
+            dV[:, :-1] -= Fx; dV[:, 1:] += Fx
+            dV[:-1, :] -= Fy; dV[1:, :] += Fy
+            h += dV / (dx * dx)
+            cap = self.cap[W]
+            if cap.any():
+                ab = self.ab[W]
+                take = np.minimum(h, np.maximum(cap - ab, 0.0))
+                ab += take; h -= take
+            done += dts; n += 1
+            if umax <= 0:
+                break
+        self.t += dt
+        self.nsub += n
+        if n > 0:
+            j0, j1, i0, i1 = self.bbox
+            W = (slice(j0, j1), slice(i0, i1))
+            h = self.h[W]
+            if float(np.maximum(h - self.hs[W], 0.0).max(initial=0.0)) < 2e-5:      # absorption completes within the sub-step
+                self.asleep = True
+            nz = np.nonzero((h > 0) | (self.ab[W] > 0))
+            if len(nz[0]):
+                self.bbox = [j0 + int(nz[0].min()), j0 + int(nz[0].max()) + 1, i0 + int(nz[1].min()), i0 + int(nz[1].max()) + 1]
+            else:
+                self.bbox, self.asleep = None, True
+        return n
+
+    def evaporate(self, m_per_s, dt):
+        """Evaporation from the wet surface (standing film first, then what a rug holds), m of water per second."""
+        if self.bbox is None or m_per_s <= 0:
+            return 0.0
+        j0, j1, i0, i1 = self.bbox
+        W = (slice(j0, j1), slice(i0, i1))
+        h, ab = self.h[W], self.ab[W]
+        wet = (h > 0) | (ab > 0)
+        e = m_per_s * dt
+        v0 = float(h.sum() + ab.sum())
+        th = np.minimum(h, e)
+        h -= th
+        ab -= np.minimum(ab, np.where(wet, e - th, 0.0))
+        h[h < 1e-12] = 0.0
+        ab[ab < 1e-12] = 0.0
+        gone = (v0 - float(h.sum() + ab.sum())) * self.dx ** 2
+        self.added -= gone
+        return gone
+
+    # ------------------------------------------------------------------ outputs
+    def volume(self):
+        """(standing m^3, absorbed m^3, net m^3 put in: dumped minus taken out and evaporated; standing + absorbed equals it to rounding)."""
+        return float(self.h.sum()) * self.dx ** 2, float(self.ab.sum()) * self.dx ** 2, self.added
+
+
+    def _w(self):
+        j0, j1, i0, i1 = self.bbox
+        return (slice(j0, j1), slice(i0, i1))
+
+    def _refresh(self):
+        """Per-cell wet friction (nan: dry or unchanged) and the wet flag, read by the contact hook. Called after every change."""
+        mu = np.full((self.ny, self.nx), np.nan)
+        if self.bbox is not None:
+            W = self._w()
+            film = self.h[W] > self.min_film
+            mu[W] = np.where(film, _LUT_MU[self.mat[W]], np.nan)
+        self.mu = mu
+        self.wet = bool(np.isfinite(mu).any())
+
+    def mu_wet_at(self, xyz):
+        """Wet friction under contact points xyz (n, 3): the cell's mu_wet where its film is deeper than min_film and the point is within
+        2 cm of the surface; nan elsewhere (dry, rug, blocked, off the grid)."""
+        p = np.asarray(xyz, float).reshape(-1, 3)
+        i = np.floor((p[:, 0] - self.x0) / self.dx).astype(int)
+        j = np.floor((p[:, 1] - self.y0) / self.dx).astype(int)
+        ok = (i >= 0) & (i < self.nx) & (j >= 0) & (j < self.ny)
+        out = np.full(len(p), np.nan)
+        k = np.flatnonzero(ok)
+        if len(k):
+            jj, ii = j[k], i[k]
+            near = np.abs(p[k, 2] - self.z[jj, ii]) < 0.02
+            out[k[near]] = self.mu[jj[near], ii[near]]
+        return out
+
+    def apply_wet_friction(self, model, data):
+        """Contact hook body (roboaide.physics.wet): mu = min(mu_pair, mu_wet) for contacts touching a wettable floor geom inside the film.
+        Writes both sliding coefficients (friction[0:2]; torsion and rolling unchanged). Returns the number of contacts changed."""
+        if not self.wet or data.ncon == 0:
+            return 0
+        con = data.contact
+        g = con.geom
+        sel = np.flatnonzero(self.gmask[g[:, 0]] | self.gmask[g[:, 1]])
+        if not len(sel):
+            return 0
+        mu = self.mu_wet_at(con.pos[sel])
+        f = con.friction
+        cur = f[sel, 0]
+        w = np.isfinite(mu) & (mu < cur)
+        if not w.any():
+            return 0
+        idx = sel[w]
+        f[idx, 0] = mu[w]
+        f[idx, 1] = np.minimum(f[idx, 1], mu[w])
+        return int(len(idx))
+
+    def components(self):
+        """Connected regions of cells holding any water (4-connected; every drop belongs to one, so the patches' litres add up to the
+        grid's volume). Returns (labels (ny, nx) int32 with 1..n, n)."""
+        from scipy import ndimage
+        if self.bbox is None:
+            return np.zeros((self.ny, self.nx), np.int32), 0
+        W = self._w()
+        wet = (self.h[W] > 0) | (self.ab[W] > 0)
+        sub, n = ndimage.label(wet)
+        lab = np.zeros((self.ny, self.nx), np.int32)
+        lab[W] = sub
+        return lab, int(n)
+
+    def take(self, mask, liters):
+        """Remove liters (at most what is there) from the cells of mask (standing water and what rugs hold, in proportion).
+        Returns the litres removed."""
+        v = (self.h[mask] + self.ab[mask])
+        tot = float(v.sum()) * self.dx ** 2 * 1e3
+        if tot <= 0 or liters <= 0:
+            return 0.0
+        f = min(1.0, liters / tot)
+        if f >= 1.0:
+            self.h[mask] = 0.0
+            self.ab[mask] = 0.0
+        else:
+            self.h[mask] *= (1.0 - f)
+            self.ab[mask] *= (1.0 - f)
+        self.added -= tot * f * 1e-3
+        if f < 1.0:
+            self.asleep = False if (self.h[mask] > self.hs[mask] + 2e-5).any() else self.asleep
+        return tot * f
+
+    # ------------------------------------------------------------------ snapshot
+    def state(self):
+        return dict(x0=self.x0, y0=self.y0, nx=self.nx, ny=self.ny, dx=self.dx, zf=self.zf, mat=self.mat.copy(), z=self.z.copy(),
+                    sg=self.sg.copy(), h=self.h.copy(), ab=self.ab.copy(), lab=self.lab.copy(), added=self.added, t=self.t,
+                    nsub=self.nsub, asleep=self.asleep, bbox=None if self.bbox is None else list(self.bbox))
+
+    @classmethod
+    def from_state(cls, model, data, st, **kw):
+        g = cls.__new__(cls)
+        g.model, g.data = model, data
+        g.zf, g.dx = float(st["zf"]), float(st["dx"])
+        g.dx_big, g.big_m2, g.max_m2 = float(kw.get("dx_big", 0.02)), float(kw.get("big_m2", 1.0)), float(kw.get("max_m2", 40.0))
+        g.fr, g.cfl, g.dmin_dt = kw.get("fr", 1.2), kw.get("cfl", 0.5), kw.get("dmin_dt", 1e-3)
+        g.wet_eps, g.min_film = kw.get("wet_eps", 1e-5), kw.get("min_film", 5e-5)
+        g.overrides = dict(kw.get("overrides") or {})
+        g.noblock = np.array([model.body(int(model.geom_bodyid[q])).name.startswith(NOBLOCK_PREFIXES) for q in range(model.ngeom)], bool)
+        g.x0, g.y0, g.nx, g.ny = float(st["x0"]), float(st["y0"]), int(st["nx"]), int(st["ny"])
+        for k in ("mat", "z", "sg", "h", "ab", "lab"):
+            setattr(g, k, np.array(st[k]))
+        g.added, g.t, g.nsub, g.asleep = float(st["added"]), float(st["t"]), int(st["nsub"]), bool(st["asleep"])
+        g.bbox = None if st["bbox"] is None else list(st["bbox"])
+        g._luts()
+        g._refresh()
+        return g

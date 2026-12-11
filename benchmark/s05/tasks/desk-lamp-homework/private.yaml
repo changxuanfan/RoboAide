@@ -1,0 +1,37 @@
+meta:
+  schema_version: 1
+  id: s05-desk-lamp-homework
+  title: Desk lamp on for homework
+  scene: s05
+  class: general
+  split: dev
+  role_tag: chore
+  scene_options:
+    robot: stretch3
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  persona: P2
+  posture: absent
+  goal: The child is about to do homework; the desk lamp on his desk is off.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  scene_state: absent
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  base_seed: 7501
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73
+  stages:
+    - id: lamp
+      title: The desk lamp is on
+      instruction: {source: upfront}
+      success:
+        all:
+          - &lit {obs: {key: desk_lamp.lit, value: true}}
+      milestones:
+        - {id: lamp_on, desc: "The desk lamp's push button was pressed once: the lamp is lit.", when: *lit}

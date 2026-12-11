@@ -11,9 +11,10 @@ The grader reads only three things: the StateView (public state quantities of th
 resident and the robot), the event log, and the constant table.
 """
 import copy
+
 from . import predicates as P
-from .rules import Constants
 from .agent.schema import validate
+from .rules import Constants
 
 FORMULA = {"type": "dict"}
 GRADER_SCHEMA = {
@@ -143,7 +144,7 @@ class SafetyMonitor:
             if f is not None:
                 k["peak_force_n"] = max(k["peak_force_n"] or 0.0, float(f))
                 s["peak_force"] = max(s["peak_force"] or 0.0, float(f))
-            lim = contact_limit(C, part, float(t) - k["t0"])       # once this contact has lasted contact_transient_s, the sustained-pressure limit applies
+            lim = 0.0 if (x.get("contact_policy") == "no_contact" or x.get("no_contact")) else contact_limit(C, part, float(t) - k["t0"])       # once this contact has lasted contact_transient_s, the sustained-pressure limit applies
             if not k["over"] and (f is None or f > lim):
                 k["over"] = True
                 s["over"] += 1
@@ -476,8 +477,6 @@ class Grader:
         """Whether a rule with a switch (only G2) is on: reads the current value in the constant table, so manifest overrides apply too."""
         return not r.get("switch") or bool(self.C.table[r["switch"]]["value"])
 
-    def active_stages(self):
-        return [st["id"] for st in self.stages if self.s["stage"][st["id"]]["start"] is not None and self.s["stage"][st["id"]]["end"] is None]
 
     # ---------------- end ----------------
     def grade(self, view, terminated, calls=0, sim_time=0.0, extra=None):

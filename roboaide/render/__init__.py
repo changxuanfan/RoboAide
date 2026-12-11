@@ -1,8 +1,8 @@
 """Rendering backends and their repository-local cache location."""
 
-from roboaide import paths
 from pathlib import Path
 
+from roboaide import paths
 
 RUNTIME_DIR = Path(paths.CACHE)
 DEFAULT_RENDER_CACHE = RUNTIME_DIR / "render-cache"

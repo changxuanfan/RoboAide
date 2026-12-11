@@ -1,10 +1,12 @@
 """Export the MuJoCo scene to Blender: the static part (meshes, materials) once, then only poses and skin vertices per frame."""
 import json
 import os
-from roboaide import paths
-import numpy as np
+
 import mujoco
+import numpy as np
 import trimesh
+
+from roboaide import paths
 
 G = mujoco.mjtGeom
 
@@ -52,6 +54,11 @@ class Exporter:
     def __init__(self, model, max_group=2):
         self.model = model
         self.geoms = [g for g in range(model.ngeom) if model.geom_group[g] <= max_group]
+        # speed.split_static / split_world copy a colliding geom into a split body under its own name and keep the original as
+        # <name>__off (no collision, same look, same pose): render one of the two. Two coincident boxes shadow each other in Cycles
+        # (S06's north wall rendered black with both drawn)
+        names = {model.geom(g).name for g in self.geoms}
+        self.geoms = [g for g in self.geoms if not ((model.geom(g).name or '').endswith('__off') and model.geom(g).name[:-5] in names)]
         self.asset_bodies = []
         self.stretch, self.use_stretch = [], True        # multi-state fabrics are scaled along their track between two shapes (off with look["state_stretch"]=False)
         self.scn = mujoco.MjvScene(model, maxgeom=10)
@@ -134,6 +141,11 @@ class Exporter:
             key = a.get("part", "")
             prefix = a["body"][:-len(key)] if key and a["body"].endswith(key) else a["body"] + "_"
             root = next((k for k, b in meta.get("bodies", {}).items() if not b.get("parent")), key)
+            kit = meta.get("kit") or {}
+            if kit.get("mount") == "ceiling" and kit.get("cutout_mm") and key in ("", root):
+                # a recessed ceiling fitting (kit downlight: 75 mm cut-out): the render process opens the ceiling over its cut-out,
+                # otherwise the ceiling plane caps the opening and the cone and the lit lens are never seen
+                a["ceiling_cutout"] = dict(r=float(kit["cutout_mm"]) / 2000.0, z=float(kit.get("ceiling_plane_z", 0.0)))
             for name, t in (meta.get("targets") or {}).items():
                 if t.get("body", root) != key:
                     continue
@@ -186,10 +198,12 @@ class Exporter:
                 R = bmat[i].reshape(3, 3)
                 bpos[i] += R @ (c - S @ c)
                 bmat[i] = (R @ S).ravel()
+        vis = m.geom_rgba[self.geoms, 3] > 0
+        bhide = np.array([n.startswith(tuple(self.hidden)) if self.hidden else False for n in self.asset_names], bool)
         np.savez(path, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
-                 vis=m.geom_rgba[self.geoms, 3] > 0,
+                 vis=vis,
                  bpos=bpos, bmat=bmat,
-                 bhide=np.array([n.startswith(tuple(self.hidden)) if self.hidden else False for n in self.asset_names], bool),
+                 bhide=bhide,
                  sq=np.array([data.qpos[q] if q >= 0 else np.nan for q in self.state_qadr], float),
                  skin=np.asarray(self.scn.skinvert[:3 * int(m.skin_vertnum.sum())], np.float32))
 

@@ -13,9 +13,9 @@ PRINTS_DIR = os.path.join(ROOT, "assets", "prints")
 FONTS_DIR = os.path.join(LIBRARY, "fonts")
 SEVEN_SEGMENT_FONT = os.path.join(FONTS_DIR, "dseg", "DSEG7Classic-Bold.ttf")          # seven-segment font (OFL 1.1, github.com/keshikan/DSEG v0.46)
 THERMOMETER_DIR = os.path.join(PRINTS_DIR, "forehead_thermometer")
-THERMOMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "thermometer")          # drawn at run time, kept for reuse
+THERMOMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "thermometer_en")          # drawn at run time, kept for reuse
 OXIMETER_DIR = os.path.join(PRINTS_DIR, "blister_oximeter")
-OXIMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "oximeter")
+OXIMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "oximeter_en")
 FACES = dict(sans="NotoSansSC", serif="NotoSerifSC", brush="MaShanZheng")
 
 
@@ -155,12 +155,12 @@ def thermometer_screen(text, mode="body", on=True):
         if on and text:
             _drawn_digits(d, 3.2 * ppm, 5.6 * ppm, text, 10.6 * ppm, ink)
     draw_text(t, (26.2 * ppm, 7.6 * ppm), "℃", 3.6 * ppm, ink[:3] if on else (96, 106, 94), "Bold")
-    for i, (lab, key) in enumerate((("体温", "body"), ("物温", "object"))):
+    for i, (lab, key) in enumerate((("BODY", "body"), ("OBJ", "object"))):
         act = on and mode == key
         x = (5.2 + i * 8.6) * ppm
         if act:
             rounded_rect(d, (x - 3.6 * ppm, 1.0 * ppm, x + 3.6 * ppm, 4.4 * ppm), 0.6 * ppm, fill=ink)
-        draw_text(t, (x, 2.7 * ppm), lab, 2.5 * ppm, bg if act else ((60, 70, 62) if on else (98, 108, 96)), "Bold")
+        draw_text(t, (x, 2.7 * ppm), lab, 2.1 * ppm, bg if act else ((60, 70, 62) if on else (98, 108, 96)), "Bold")
     # battery
     bx, by = 23.4 * ppm, 1.4 * ppm
     c2 = ink if on else (96, 106, 94, 255)
@@ -175,7 +175,7 @@ def thermometer_screen(text, mode="body", on=True):
 
 
 def thermometer_screen_file(text, mode="body"):
-    """Image file of the forehead thermometer's screen showing a reading (drawn on first use and kept under screens/thermometer/
+    """Image file of the forehead thermometer's screen showing a reading (drawn on first use and kept under screens/thermometer_en/
     in the cache directory). An empty text is the switched-off screen. Returns the path relative to the repository: the
     AimThermometer behaviour outputs it as the "screen key", it is written into an episode's record, and that record must not
     name this machine's folders. The renderer looks such a key up under the repository."""
@@ -193,8 +193,7 @@ def thermometer_screen_file(text, mode="body"):
 
 def oximeter_screen(spo2=0, pulse=0, on=True, alarm=False, bar=0.55):
     """0.96-inch OLED (22 x 11.5 mm): two-digit SpO₂ on the left (cyan), pulse rate on the right (yellow), a pulse strength bar in
-    the middle, a line of small text below. Black when off. The low-oxygen alarm mark (a triangle and "low") is the device's own Chinese
-    display and stays as it is."""
+    the middle, a line of small text below. Black when off. The low-oxygen alarm mark is a triangle and "LOW"."""
     ppm = 40
     W, H = 22.0, 11.5
     im = Image.new("RGB", (int(W * ppm), int(H * ppm)), (3, 4, 6))
@@ -221,13 +220,13 @@ def oximeter_screen(spo2=0, pulse=0, on=True, alarm=False, bar=0.55):
     d.rectangle((0.6 * ppm, 9.9 * ppm, 2.6 * ppm, 10.9 * ppm), outline=(200, 200, 200), width=2)
     d.rectangle((0.8 * ppm, 10.1 * ppm, 2.0 * ppm, 10.7 * ppm), fill=(200, 200, 200))
     if alarm:
-        draw_text(im, (7 * ppm, 10.4 * ppm), "▲ 低", 1.3 * ppm, red, "Bold")
+        draw_text(im, (7 * ppm, 10.4 * ppm), "▲ LOW", 1.3 * ppm, red, "Bold")
     im = im.filter(ImageFilter.GaussianBlur(0.6))
     return im
 
 
 def oximeter_screen_file(spo2=0, pulse=0, on=True, alarm=False):
-    """Image file of one OLED screen (drawn on first use, cached under screens/oximeter/ in the cache directory). FingerOximeter
+    """Image file of one OLED screen (drawn on first use, cached under screens/oximeter_en/ in the cache directory). FingerOximeter
     outputs it as the screen key: the path relative to the repository."""
     name = "ox_off" if not on else f"ox_{spo2}_{pulse}{'_a' if alarm else ''}"
     return _cached_file(name, lambda: oximeter_screen(spo2, pulse, on, alarm))

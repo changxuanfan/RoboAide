@@ -49,7 +49,8 @@ import warnings
 import xml.etree.ElementTree as ET
 
 from roboaide.paths import ROOT
-TABLE = os.path.join(ROOT, "benchmark", "s01", "data", "selfcollide.json")      # the S01 table; moves into the per-asset descriptions later
+
+TABLE = os.path.join(ROOT, "benchmark", "s01", "data", "selfcollide.json")      # S01's table; every room has its own (room_tables)
 RULE_VERSION = 5
 
 TOUCH = 0.00002         # an overlap deeper than 0.02 mm at rest or in the travel counts as overlapping. With 0.3 mm the zip flap of the
@@ -63,6 +64,12 @@ TRUNC_OK = 0.03         # stop: the collision may cut at most 3 % off the end of
 REST_TOUCH = 0.000001   # any static overlap deeper than 1 um counts as overlapping at rest (tote-bag flap at -0.009 mm held its zip lip 0.33 N off its rest)
 ALIGN_MIN = 0.3        # a contact whose separation direction is within ~17 deg of perpendicular to the joint's motion at that point cannot stop
                         # the joint: its normal force only loads the joint and its friction locks it (stapler handle past its limit: 1180 N, stuck)
+SETTLE_CONTACT = 0.00005  # two roots of one object (rel "free": nothing but contact holds one on the other) that overlap only at the pose
+                          # they settled at in the room, by less than 0.05 mm, are in resting contact (the engine's penetration under load),
+                          # not overlapping by design: the pair is judged by its overlap at qpos0 instead. Seen 2 um (study chair seat and
+                          # footrest on their frame), 5 um (diaper-pail liner in its bin). Without this the rest rule excludes the chair's
+                          # frame/seat and frame/footrest and both plates fall through the frame (S05). Jointed pairs keep the
+                          # rest rule: there the joint holds the part and a contact at its rest fights it (tote-bag flap, REST_TOUCH)
 GRAZE = 0.25            # a pair within 0.1 mm over >= 25 % of a joint's samples that never goes deeper than TOUCH is a sliding fit (bath-door lock
                         # bolt in the leaf): it can only add friction along the joint, never block it -> excluded like the bearing case
 
@@ -75,14 +82,44 @@ PAIR_SOLREF = None      # one solref for every explicit self pair; None = the mi
 _T = {}
 
 
-def table(path=TABLE):
-    if path not in _T:
-        if os.path.exists(path):
-            with open(path) as f:
-                _T[path] = json.load(f)
+def room_tables():
+    """Every room's table: benchmark/<room>/data/selfcollide.json, S01's first. A room adds rows for its own objects in its own file;
+    S01's file is never written by another room."""
+    bench = os.path.join(ROOT, "benchmark")
+    rooms = sorted(d for d in os.listdir(bench) if os.path.isfile(os.path.join(bench, d, "data", "selfcollide.json"))) if os.path.isdir(bench) else []
+    paths = [os.path.join(bench, d, "data", "selfcollide.json") for d in rooms]
+    return sorted(paths, key=lambda p: p != TABLE)
+
+
+def table(path=None):
+    """One table file (path given), or the union of every room's table (path None: what scenes use). In the union an object has at
+    most one row: a row for the same object in two rooms' files is an error, so no room can change another room's rules (S01's
+    rows stay as they are)."""
+    key = path or "<all rooms>"
+    if key not in _T:
+        if path is not None:
+            if os.path.exists(path):
+                with open(path) as f:
+                    _T[key] = json.load(f)
+            else:
+                _T[key] = {"assets": {}}
         else:
-            _T[path] = {"assets": {}}
-    return _T[path]
+            merged, where = {"assets": {}}, {}
+            for p in room_tables():
+                t = table(p)
+                if "meta" in t:
+                    if "meta" not in merged:
+                        merged["meta"] = t["meta"]
+                    elif t["meta"].get("rule_version") != merged["meta"].get("rule_version"):
+                        raise ValueError(f"selfcollide: {p} was made with rule version {t['meta'].get('rule_version')}, "
+                                         f"{where.get('meta')} with {merged['meta'].get('rule_version')}")
+                    where.setdefault("meta", p)
+                for name, row in t["assets"].items():
+                    if name in merged["assets"]:
+                        raise ValueError(f"selfcollide: {name} has a row in both {where[name]} and {p}")
+                    merged["assets"][name], where[name] = row, p
+            _T[key] = merged
+    return _T[key]
 
 
 def signature(meta):
@@ -124,6 +161,21 @@ def weld_groups(meta, fixed):
     return out
 
 
+def world_filter_excludes(meta, fixed):
+    """The root / direct-child body pairs of an object whose root is welded to the world (fixed=True). MuJoCo's parent filter skips
+    a pair whose parent has weldid 0 (welded to the world), so with fixed=True a sash collides with its frame, a door with its
+    carcass, a drawer with its case; parts modelled 10-12 mm inside the frame then jam at about 1e7 N. Asset.contact_xml() already
+    excludes every parent-child pair and every room builder adds it, so in a room these are duplicates (no change, measured
+    over all jointed assets of s01-s06 and the shared pack); they protect a bench or test that adds only this fragment.
+    Wider weld-group excludes (a moving part against bodies welded to the root) were measured and left out: they remove the
+    contact that holds door_slider's damper_close at rest and the rest contacts of door_glass_kitchen's leaves on their stops.
+    Returns sorted (root, child) pairs; empty for a free object (the engine's filter applies)."""
+    if not fixed:
+        return []
+    B = meta["bodies"]
+    return sorted(tuple(sorted((b["parent"], k))) for k, b in B.items() if b["parent"] and not B[b["parent"]]["parent"])
+
+
 def old_excluded(meta, a, b):
     """Whether this body pair is excluded under the whole-object rule (the fallback without a table row): True = no collision
     (parent and child, the whole-object exclusion of objects with 3–40 bodies, collide_exclude in the meta)."""
@@ -161,6 +213,8 @@ def derive(scan):
     for p in scan["pairs"]:
         b1, b2, rel = p["b1"], p["b2"], p["rel"]
         rest, sweep, twin = mm(p.get("rest")), mm(p.get("sweep")), mm(p.get("twin"))
+        if rel == "free" and rest is not None and p.get("rest_at") not in (None, "qpos0") and -rest < SETTLE_CONTACT:
+            rest = mm(p.get("rest0"))                     # resting contact at a settled pose: the overlap at qpos0 counts (None = none within reach)
         was_off = old_excluded(meta, b1, b2)
         if frozenset((b1, b2)) in meta_excl:
             cls = "keep"                                  # exclusion registered by the asset itself (radio antenna): as is
@@ -357,12 +411,13 @@ def _fmt(v):
     return " ".join(f"{x:.6g}" for x in v)
 
 
-def contact_xml(asset, prefix, fixed=False, body_xml="", path=TABLE):
+def contact_xml(asset, prefix, fixed=False, body_xml="", path=None):
     """Used by Scene.put. Returns the fragment to append to <contact> (exclude and pair).
     asset: Asset; prefix: instance prefix (without underscore); fixed: whether the root is welded to the world; body_xml: the <body>
     fragment this instance just wrote (read for the pieces' contact attributes).
     When the object is not in the table or its fingerprint does not match (the asset changed), falls back to excluding the whole
-    object, with a warning."""
+    object, with a warning. A self_collide object falls back to no table rules (only the parent filter); a fingerprint mismatch
+    warns for it too, a missing row does not."""
     meta = asset.meta
     B = meta["bodies"]
     P = prefix + "_"
@@ -370,19 +425,34 @@ def contact_xml(asset, prefix, fixed=False, body_xml="", path=TABLE):
         return ""
     row = table(path)["assets"].get(asset.name)
     if row is None or row.get("signature") != signature(meta):
+        if row is not None and meta.get("self_collide"):
+            # A self_collide object keeps colliding with itself on a void row, but the row's rules (jam / seat / design / stop
+            # excludes and pairs) are dropped; say so, as for any other object (a missing row stays silent: most self_collide
+            # objects have none on purpose).
+            warnings.warn(f"selfcollide: {asset.name} differs in structure from its table row (the asset changed; rerun the scan and table)"
+                          f", self_collide: no table rules applied", stacklevel=2)
         if 2 < len(B) <= 40 and not meta.get("self_collide"):
             warnings.warn(f"selfcollide: {asset.name} {'is not in the table' if row is None else 'differs in structure from its table row (the asset changed; rerun the scan and table)'}"
-                          f", excluded as a whole")
+                          f", excluded as a whole", stacklevel=2)
             ks = list(B)
-            return "".join(f'<exclude body1="{P}{ks[i]}" body2="{P}{ks[k]}"/>' for i in range(len(ks)) for k in range(i + 1, len(ks))
-                           if B[ks[i]]["parent"] != ks[k] and B[ks[k]]["parent"] != ks[i])
-        return ""
+            pairs = [(ks[i], ks[k]) for i in range(len(ks)) for k in range(i + 1, len(ks))
+                     if B[ks[i]]["parent"] != ks[k] and B[ks[k]]["parent"] != ks[i]]
+        else:
+            pairs = []
+        have = {tuple(sorted(x)) for x in pairs}
+        pairs += [x for x in world_filter_excludes(meta, fixed) if x not in have]      # the parent filter a fixed root loses
+        return "".join(f'<exclude body1="{P}{a}" body2="{P}{b}"/>' for a, b in pairs)
     gb = geom_names(meta)
     weld = weld_groups(meta, fixed)
     gp = _geom_params(body_xml) if body_xml else {}
     out = []
+    have = set()
     for a, b, _ in row["exclude_bodies"]:
         out.append(f'<exclude body1="{P}{a}" body2="{P}{b}"/>')
+        have.add(tuple(sorted((a, b))))
+    for a, b in world_filter_excludes(meta, fixed):             # the parent filter a fixed root loses; explicit pairs below still act
+        if (a, b) not in have:
+            out.append(f'<exclude body1="{P}{a}" body2="{P}{b}"/>')
     for g1, g2, _ in row["pairs"]:
         if weld[gb[g1]] == weld[gb[g2]]:                 # between two roots fixed to the world, or parts welded together: neither moves, skipped
             continue
@@ -397,22 +467,3 @@ def contact_xml(asset, prefix, fixed=False, body_xml="", path=TABLE):
     return "".join(out)
 
 
-def sync_pairs(model):
-    """When the contact parameters of collision pieces (geom_friction / solref / solimp / condim) were changed after compiling,
-    recompute the explicit pairs by the mixing rule. Returns how many were updated."""
-    import numpy as np
-    m = model
-    n = 0
-    for i in range(m.npair):
-        g1, g2 = int(m.pair_geom1[i]), int(m.pair_geom2[i])
-        a = dict(priority=int(m.geom_priority[g1]), condim=int(m.geom_condim[g1]), friction=tuple(m.geom_friction[g1]), solref=tuple(m.geom_solref[g1]),
-                 solimp=tuple(m.geom_solimp[g1]), solmix=float(m.geom_solmix[g1]), margin=float(m.geom_margin[g1]), gap=float(m.geom_gap[g1]))
-        b = dict(priority=int(m.geom_priority[g2]), condim=int(m.geom_condim[g2]), friction=tuple(m.geom_friction[g2]), solref=tuple(m.geom_solref[g2]),
-                 solimp=tuple(m.geom_solimp[g2]), solmix=float(m.geom_solmix[g2]), margin=float(m.geom_margin[g2]), gap=float(m.geom_gap[g2]))
-        c = mix(a, b)
-        m.pair_dim[i] = c["condim"]
-        m.pair_friction[i] = c["friction"]
-        m.pair_solref[i] = c["solref"]
-        m.pair_solimp[i] = c["solimp"]
-        n += 1
-    return n

@@ -26,12 +26,12 @@ uses it when robot names one of these robots.
 import inspect
 import json
 import math
-import time
 
 import mujoco
 import numpy as np
 
 from roboaide.harness.agent.util import text as prompt
+
 from . import cameras as CAM
 from . import interface as lineup
 
@@ -45,7 +45,7 @@ def depth_cameras(name):
 
 # G1's body odometry (rt/odommodestate: position, velocity, euler, yaw_speed, quaternion). The official Odometer Service Interface
 # states that it depends on the built-in locomotion control and is not available in development mode, and our GR00T configuration
-# releases the built-in locomotion control (roboaide/robots/g1/official_docs_2026-11-26.yaml odometer_service_interface.limit).
+# releases the built-in locomotion control (roboaide/robots/g1/official_docs.yaml odometer_service_interface.limit).
 # The legs are treated as the manufacturer's walking interface layer, and at that layer the real robot has body odometry, so it is
 # given. The real algorithm is an estimate from leg kinematics plus IMU; the simulation uses the true pose relative to the start pose
 # (ideal value, a known difference).
@@ -55,12 +55,17 @@ def depth_cameras(name):
 # nearest m, farthest m, model[, vertical field of view in deg, given when it is the colour camera but with a different field of view]).
 # Out-of-range pixels are invalid (NaN).
 def housing(m, ci):
-    """The body a depth camera does not see: its own housing. That is the body the camera is in, or, when that body is a bare frame
-    (no geometry, no joint), the body it is fixed to (the Stretch 3's D405 is a frame inside the link that carries the device's shell)."""
+    """The bodies a depth camera does not see: its own housing, first, then the housing's welded look children. The housing is the
+    body the camera is in, or, when that body is a bare frame (no geometry, no joint), the body it is fixed to (the Stretch 3's D405
+    is a frame inside the link that carries the device's shell). The look children are the jointless bodies <housing>_thin_look that
+    the speed split puts a link's sub-millimetre look geoms in (stretch3/patch.py: the D405's lens and front plate, 0.1 mm, sit in
+    front of the camera; seen, every ray stopped on them nearer than the device's 0.07 m and the picture was all invalid)."""
     b = int(m.cam_bodyid[ci])
     if m.body_geomnum[b] == 0 and m.body_jntnum[b] == 0 and m.body_parentid[b] > 0:
         b = int(m.body_parentid[b])
-    return b
+    look = m.body(b).name + "_thin_look"
+    kids = tuple(k for k in range(m.nbody) if int(m.body_parentid[k]) == b and int(m.body_jntnum[k]) == 0 and m.body(k).name == look)
+    return (b, *kids)
 
 
 DEPTH_THREADS = 4           # the rays of one depth picture are cast in up to this many threads (the scene option depth_threads); the picture does not depend on the number
@@ -68,7 +73,9 @@ _RAY_DATA = [None, []]      # the model the copies below belong to, and one copy
 
 
 def cast_rays(m, d, origin, directions, exclude, cutoff, threads=None):
-    """Distance along each unit direction from `origin` to the first geom (-1: none within `cutoff`), not counting the body `exclude`.
+    """Distance along each unit direction from `origin` to the first geom (-1: none within `cutoff`), not counting the body `exclude`
+    (a body id, or housing()'s tuple: the first body is excluded, a hit on one of the others counts as a miss and the ray goes on
+    from just past it).
     One ray in the whole room takes 40 microseconds (19,000 geoms, whatever the cutoff): 4 s for a 424 x 240 picture, 16 s for
     848 x 480. So the rays are split over threads. mj_multiRay uses the state's stack, so each thread casts on its own copy of the
     state; the result is identical to a single call."""
@@ -77,9 +84,22 @@ def cast_rays(m, d, origin, directions, exclude, cutoff, threads=None):
     n = len(directions)
     nt = max(1, min(int(threads or DEPTH_THREADS), os.cpu_count() or 1, n // 2000 or 1))
 
+    body, past = (int(exclude[0]), set(int(x) for x in exclude[1:])) if isinstance(exclude, (tuple, list)) else (int(exclude), set())
+
     def cast(dd, vec):
+        vec = np.ascontiguousarray(vec, dtype=float).reshape(-1, 3)
         dist, gid = np.full(len(vec), -1.0), np.full(len(vec), -1, np.int32)
-        mujoco.mj_multiRay(m, dd, origin, np.ascontiguousarray(vec).reshape(-1), None, 1, exclude, gid, dist, None, len(vec), cutoff)
+        mujoco.mj_multiRay(m, dd, origin, vec.reshape(-1), None, 1, body, gid, dist, None, len(vec), cutoff)
+        for _ in range(16 if past else 0):     # rays stopped on a look child of the housing (lens, front plate...): on from 0.1 mm past the hit, until clear
+            again = np.flatnonzero((gid >= 0) & np.isin(m.geom_bodyid[np.maximum(gid, 0)], list(past))) if past else []
+            if not len(again):
+                break
+            g1 = np.full(1, -1, np.int32)
+            for i in again:
+                start = np.asarray(origin, float) + (dist[i] + 1e-4) * vec[i]
+                h = mujoco.mj_ray(m, dd, start, vec[i], None, 1, body, g1)
+                hit = h >= 0 and dist[i] + 1e-4 + h <= cutoff
+                dist[i], gid[i] = (dist[i] + 1e-4 + h, g1[0]) if hit else (-1.0, -1)
         return dist
     if nt == 1:
         return cast(d, directions)
@@ -156,6 +176,10 @@ def build(scene, humans, name, base_pose):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         lineup.attach(spec, lname, prefix=PREFIX, pose=(x, y, math.radians(yd)))
+        from roboaide.physics import (
+            drag as _drag,  # air drag: fillers for geomless massive bodies (no-op without proxies)
+        )
+        _drag.prepare_spec(spec)
         model = spec.compile()
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
@@ -462,7 +486,7 @@ class LineupLayer:
         try:
             from roboaide.harness.observe import SIZES
             return SIZES.get(getattr(self.b, "obs_condition", "camera"), SIZES["camera"])
-        except Exception:                                       # noqa
+        except Exception:
             return CAM.DEFAULT_COLOUR_SIZE
 
     def _camera_info(self, cid, cam=None):
@@ -552,7 +576,7 @@ class LineupLayer:
             vw = np.array(b["vel_world"])
             roll, pitch = math.atan2(R[2, 1], R[2, 2]), math.asin(max(-1.0, min(1.0, -R[2, 0])))
             yaw = (b["yaw"] - a0 + math.pi) % (2 * math.pi) - math.pi
-            cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+            _cy, _sy = math.cos(yaw / 2), math.sin(yaw / 2)
             base["odom"] = dict(position=[c * dx + s * dy, -s * dx + c * dy, b["pos"][2]], velocity=[c * vw[0] + s * vw[1], -s * vw[0] + c * vw[1], vw[2]],
                                 euler=[roll, pitch, yaw], yaw_speed=b["wz"], quaternion=_quat_rpy(roll, pitch, yaw),
                                 frame="start pose (x points along the heading at the start); position[2] is the pelvis height above the ground",
@@ -763,7 +787,7 @@ class LineupLayer:
                 self.rob.driver.cancel(None)
             elif op == "native":
                 self.rob.driver.native.stop()
-        except Exception as e:                                  # noqa
+        except Exception as e:
             rec["stop_error"] = repr(e)
         rec.update(execution_status="failed", stop_reason=why, t_end=round(float(self.d.time), 4))
 
@@ -984,14 +1008,16 @@ class LineupLayer:
         if getattr(self, "_touch_t", None) == t:
             return self._touch
         out = {s: {} for s in self._pads}
-        for i in range(self.d.ncon):
-            c = self.d.contact[i]
-            g1, g2 = int(c.geom1), int(c.geom2)
-            for side, pads in self._pads.items():
-                if g2 in pads:
-                    out[side].setdefault(g1, set()).add(int(self.m.geom_bodyid[g2]))
-                elif g1 in pads:
-                    out[side].setdefault(g2, set()).add(int(self.m.geom_bodyid[g1]))
+        pairs = self.d.contact.geom
+        for side, pads in self._pads.items():
+            matches = np.isin(pairs, list(pads))
+            # Keep the later geom when both belong to the same hand,
+            # matching the original precedence of the second contact side.
+            for i in np.flatnonzero(matches.any(axis=1)):
+                pad_side = int(matches[i, 1])
+                other_geom = int(pairs[i, 1 - pad_side])
+                pad_geom = int(pairs[i, pad_side])
+                out[side].setdefault(other_geom, set()).add(int(self.m.geom_bodyid[pad_geom]))
         self._touch_t, self._touch = t, out
         return out
 
@@ -1025,12 +1051,6 @@ class LineupLayer:
     def released(self, obj):
         return not self.holds(obj)
 
-    def gripper_near(self, point, radius=0.3, max_speed=0.05):
-        p = np.asarray(point, float)
-        for side, e in self._ee_world().items():
-            if np.linalg.norm(np.asarray(e["pos"]) - p) < radius and self.state()["speed"] < max_speed:
-                return True
-        return False
 
     def capture_state(self):
         """The record of actions, as plain data. The drivers' internal state (targets, controller memory, the walking policy's history)

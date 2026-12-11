@@ -6,8 +6,8 @@ targets) and does not change state variables.
 It does not override the physics: wheel speeds, joint velocities and accelerations are planned within the limits of the official URDF
 (which is what the real controller does itself); on contact execution continues as usual and the output is limited by the actuator limits.
 """
-import numpy as np
 import mujoco
+import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from . import patch

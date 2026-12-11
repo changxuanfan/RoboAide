@@ -1,0 +1,1149 @@
+{
+ "note": "Soft goods in storage and decor as static children of their support (soft-goods rule). Poses in the support body's frame after the settle.",
+ "rows": [
+  {
+   "instance": "onesie_0",
+   "object": "onesie_folded",
+   "body": "onesie_0_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    -0.390487,
+    -0.112488,
+    0.350217
+   ],
+   "quat": [
+    0.9999619,
+    6.7e-06,
+    1.5e-06,
+    0.0087305
+   ]
+  },
+  {
+   "instance": "drawer_bodysuit_ls",
+   "object": "bodysuit_longsleeve_folded",
+   "body": "drawer_bodysuit_ls_body",
+   "support": "drawer_leggings_body",
+   "pos": [
+    -0.000146,
+    -8.4e-05,
+    0.025277
+   ],
+   "quat": [
+    0.999391,
+    -1.4e-06,
+    -2.51e-05,
+    0.034895
+   ]
+  },
+  {
+   "instance": "drawer_vest",
+   "object": "vest_knit_folded",
+   "body": "drawer_vest_body",
+   "support": "sleepsuit_0_body",
+   "pos": [
+    0.002583,
+    -0.001325,
+    0.032389
+   ],
+   "quat": [
+    0.9988108,
+    -0.0409996,
+    -0.0020336,
+    0.0263037
+   ]
+  },
+  {
+   "instance": "bib_0",
+   "object": "bib_sage",
+   "body": "bib_0_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    -0.12011,
+    -0.11504,
+    0.34868
+   ],
+   "quat": [
+    1.0,
+    8.8e-06,
+    8.8e-06,
+    -0.0
+   ]
+  },
+  {
+   "instance": "bib_1",
+   "object": "bib_sage",
+   "body": "bib_1_body",
+   "support": "bib_0_body",
+   "pos": [
+    -0.0,
+    -1e-05,
+    0.006435
+   ],
+   "quat": [
+    0.9996573,
+    4.33e-05,
+    -3.2e-06,
+    0.0261769
+   ]
+  },
+  {
+   "instance": "drawer_bandana_bib",
+   "object": "bandana_bib",
+   "body": "drawer_bandana_bib_body",
+   "support": "bib_1_body",
+   "pos": [
+    -0.003914,
+    0.025634,
+    0.006404
+   ],
+   "quat": [
+    0.9969184,
+    7.47e-05,
+    2.59e-05,
+    0.0784451
+   ]
+  },
+  {
+   "instance": "socks_a",
+   "object": "socks_rolled",
+   "body": "socks_a_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    -0.149861,
+    0.104825,
+    0.34834
+   ],
+   "quat": [
+    0.9970487,
+    -0.0767459,
+    0.0019703,
+    3.85e-05
+   ]
+  },
+  {
+   "instance": "socks_b",
+   "object": "socks_rolled",
+   "body": "socks_b_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    -0.049819,
+    0.104868,
+    0.348318
+   ],
+   "quat": [
+    0.9887641,
+    -0.0730069,
+    -0.0082012,
+    0.1301856
+   ]
+  },
+  {
+   "instance": "cardigan",
+   "object": "cardigan_folded",
+   "body": "cardigan_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    0.27121,
+    -0.03248,
+    0.350083
+   ],
+   "quat": [
+    1.0,
+    1.1e-06,
+    9e-07,
+    -1e-07
+   ]
+  },
+  {
+   "instance": "swaddle_0",
+   "object": "swaddle_folded",
+   "body": "swaddle_0_body",
+   "support": "changing_dresser_drawer_bottom",
+   "pos": [
+    -0.348581,
+    -0.034867,
+    0.090368
+   ],
+   "quat": [
+    1.0,
+    1.2e-06,
+    -1.8e-06,
+    2e-07
+   ]
+  },
+  {
+   "instance": "hooded_towel_0",
+   "object": "hooded_towel_folded",
+   "body": "hooded_towel_0_body",
+   "support": "changing_dresser_drawer_bottom",
+   "pos": [
+    0.07258,
+    -0.034378,
+    0.090046
+   ],
+   "quat": [
+    0.9999985,
+    -7e-06,
+    1.73e-05,
+    0.00173
+   ]
+  },
+  {
+   "instance": "hooded_towel_1",
+   "object": "hooded_towel_folded",
+   "body": "hooded_towel_1_body",
+   "support": "hooded_towel_0_body",
+   "pos": [
+    -0.001386,
+    -0.000398,
+    0.047451
+   ],
+   "quat": [
+    0.9987033,
+    0.050582,
+    0.0007378,
+    -0.0057215
+   ]
+  },
+  {
+   "instance": "muslin_drawer",
+   "object": "muslin_patch",
+   "body": "muslin_drawer_body",
+   "support": "changing_dresser_drawer_bottom",
+   "pos": [
+    0.371319,
+    -0.043763,
+    0.087682
+   ],
+   "quat": [
+    0.7253856,
+    -0.0041672,
+    0.0043182,
+    0.6883165
+   ]
+  },
+  {
+   "instance": "muslin_drawer_b",
+   "object": "muslin_patch",
+   "body": "muslin_drawer_b_body",
+   "support": "muslin_drawer_body",
+   "pos": [
+    -0.002702,
+    -0.001155,
+    0.025481
+   ],
+   "quat": [
+    0.9998206,
+    0.0060907,
+    -0.0007622,
+    0.017918
+   ]
+  },
+  {
+   "instance": "burp_cloths",
+   "object": "burp_cloths_check",
+   "body": "burp_cloths_body",
+   "support": "feeding_cabinet_drawer_low",
+   "pos": [
+    -0.329253,
+    -0.130686,
+    0.105957
+   ],
+   "quat": [
+    0.7130521,
+    -0.0113811,
+    0.0037623,
+    0.7010086
+   ]
+  },
+  {
+   "instance": "washcloth_linen",
+   "object": "washcloth_linen",
+   "body": "washcloth_linen_body",
+   "support": "feeding_cabinet_drawer_low",
+   "pos": [
+    -0.140442,
+    -0.147043,
+    0.105788
+   ],
+   "quat": [
+    0.7012265,
+    -0.0073624,
+    0.0038716,
+    0.7128901
+   ]
+  },
+  {
+   "instance": "bib_feeding",
+   "object": "bib_sage",
+   "body": "bib_feeding_body",
+   "support": "feeding_cabinet_drawer_high",
+   "pos": [
+    -0.32004,
+    -0.119122,
+    0.35569
+   ],
+   "quat": [
+    0.7071207,
+    -2.1e-06,
+    3.2e-06,
+    0.7070928
+   ],
+   "collide": false,
+   "note": "6 mm cloth bib laid in the feeding cabinet's drawer: decor only (no collision), things rest on the drawer floor (stress: drops went through it)"
+  },
+  {
+   "instance": "washcloth_olive",
+   "object": "washcloth_olive",
+   "body": "washcloth_olive_body",
+   "support": "feeding_cabinet_drawer_low",
+   "pos": [
+    -0.329973,
+    0.070881,
+    0.105593
+   ],
+   "quat": [
+    0.7070715,
+    -0.0078221,
+    0.007885,
+    0.7070548
+   ]
+  },
+  {
+   "instance": "shelf_swaddle",
+   "object": "swaddle_folded",
+   "body": "shelf_swaddle_body",
+   "support": "wardrobe_carcass",
+   "pos": [
+    0.25142,
+    -0.04488,
+    0.899831
+   ],
+   "quat": [
+    1.0,
+    7.7e-06,
+    -8.1e-06,
+    -0.0
+   ]
+  },
+  {
+   "instance": "shelf_swaddle_b",
+   "object": "swaddle_folded",
+   "body": "shelf_swaddle_b_body",
+   "support": "shelf_swaddle_body",
+   "pos": [
+    1e-06,
+    1e-06,
+    0.025957
+   ],
+   "quat": [
+    1.0,
+    -0.0001431,
+    0.0002554,
+    -0.0
+   ]
+  },
+  {
+   "instance": "shelf_towel_b",
+   "object": "towel_damask",
+   "body": "shelf_towel_b_body",
+   "support": "shelf_towel_body",
+   "pos": [
+    0.000447,
+    0.000175,
+    0.075271
+   ],
+   "quat": [
+    0.9987294,
+    -0.0048234,
+    -0.0501493,
+    -0.0012112
+   ]
+  },
+  {
+   "instance": "drawer_cardigan_r",
+   "object": "cardigan_folded",
+   "body": "drawer_cardigan_r_body",
+   "support": "wardrobe_drawer_r",
+   "pos": [
+    0.221216,
+    0.069689,
+    0.108073
+   ],
+   "quat": [
+    1.0,
+    -8.7e-06,
+    1.1e-06,
+    0.0002022
+   ]
+  },
+  {
+   "instance": "basket_blanket_a",
+   "object": "knit_blanket_folded",
+   "body": "basket_blanket_a_body",
+   "support": "blanket_basket_basket",
+   "pos": [
+    1.8e-05,
+    0.000437,
+    0.030697
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    1e-07,
+    -0.0001201
+   ]
+  },
+  {
+   "instance": "drawer_beanie",
+   "object": "infant_beanie",
+   "body": "drawer_beanie_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    0.049471,
+    0.087282,
+    0.366678
+   ],
+   "quat": [
+    0.87812,
+    0.1390364,
+    0.4437796,
+    0.1124
+   ]
+  },
+  {
+   "instance": "shelf_knit_blanket",
+   "object": "knit_blanket_folded",
+   "body": "shelf_knit_blanket_body",
+   "support": "shelf_swaddle_b_body",
+   "pos": [
+    -0.001365,
+    0.000233,
+    0.02487
+   ],
+   "quat": [
+    1.0,
+    -7.2e-06,
+    8.1e-06,
+    -0.0001101
+   ]
+  },
+  {
+   "instance": "basket_swaddle",
+   "object": "swaddle_folded",
+   "body": "basket_swaddle_body",
+   "support": "clean_laundry_basket_body",
+   "pos": [
+    0.00071,
+    -0.00033,
+    0.014234
+   ],
+   "quat": [
+    0.9998593,
+    -2.2e-06,
+    -3.4e-06,
+    0.0167771
+   ]
+  },
+  {
+   "instance": "basket_onesie_a",
+   "object": "onesie_folded",
+   "body": "basket_onesie_a_body",
+   "support": "basket_swaddle_body",
+   "pos": [
+    -0.001682,
+    0.002397,
+    0.025858
+   ],
+   "quat": [
+    0.9993908,
+    -3.86e-05,
+    -1.6e-05,
+    -0.0348993
+   ]
+  },
+  {
+   "instance": "basket_cardigan",
+   "object": "cardigan_folded",
+   "body": "basket_cardigan_body",
+   "support": "basket_onesie_a_body",
+   "pos": [
+    0.001627,
+    5.2e-05,
+    0.024129
+   ],
+   "quat": [
+    0.9998381,
+    -0.0106688,
+    -0.0115041,
+    -0.0088134
+   ]
+  },
+  {
+   "instance": "basket_hooded_towel",
+   "object": "hooded_towel_folded",
+   "body": "basket_hooded_towel_body",
+   "support": "basket_cardigan_body",
+   "pos": [
+    -0.000269,
+    -0.001849,
+    0.036846
+   ],
+   "quat": [
+    0.9996678,
+    -7.8e-05,
+    -5.98e-05,
+    0.0257729
+   ]
+  },
+  {
+   "instance": "drawer_dress_r",
+   "object": "dress_folded",
+   "body": "drawer_dress_r_body",
+   "support": "drawer_sleepsuit_r_body",
+   "pos": [
+    0.002437,
+    -0.001496,
+    0.032224
+   ],
+   "quat": [
+    0.9991464,
+    -0.041192,
+    -0.0031019,
+    0.0002943
+   ]
+  },
+  {
+   "instance": "shelf_cellular_blanket",
+   "object": "cellular_blanket_folded",
+   "body": "shelf_cellular_blanket_body",
+   "support": "shelf_knit_blanket_body",
+   "pos": [
+    -0.00013,
+    0.002531,
+    0.076389
+   ],
+   "quat": [
+    1.0,
+    -6.9e-06,
+    -2.8e-05,
+    0.0
+   ]
+  },
+  {
+   "instance": "hamper_old_sheet",
+   "object": "crib_sheet_stripped",
+   "body": "hamper_old_sheet_body",
+   "support": "laundry_hamper_body",
+   "pos": [
+    -0.002196,
+    0.006934,
+    0.027992
+   ],
+   "quat": [
+    0.9687591,
+    -1.94e-05,
+    2.35e-05,
+    0.2480036
+   ]
+  },
+  {
+   "instance": "basket_socks_00",
+   "object": "socks_rolled",
+   "body": "basket_socks_00_body",
+   "support": "shelf_basket_small_basketMini_01_obj_00",
+   "pos": [
+    -0.023869,
+    -0.039222,
+    0.006852
+   ],
+   "quat": [
+    0.7075401,
+    -0.0397551,
+    0.044844,
+    0.7041275
+   ]
+  },
+  {
+   "instance": "basket_socks_01",
+   "object": "socks_rolled",
+   "body": "basket_socks_01_body",
+   "support": "shelf_basket_small_basketMini_01_obj_00",
+   "pos": [
+    0.024107,
+    -0.037095,
+    0.005597
+   ],
+   "quat": [
+    0.7061847,
+    -0.0325342,
+    0.031149,
+    0.7065936
+   ]
+  },
+  {
+   "instance": "basket_socks_02",
+   "object": "socks_rolled",
+   "body": "basket_socks_02_body",
+   "support": "shelf_basket_small_basketMini_01_obj_00",
+   "pos": [
+    -0.02327,
+    0.033884,
+    0.004934
+   ],
+   "quat": [
+    0.704105,
+    0.0105785,
+    -0.0083031,
+    0.7099685
+   ]
+  },
+  {
+   "instance": "basket_socks_03",
+   "object": "socks_rolled",
+   "body": "basket_socks_03_body",
+   "support": "shelf_basket_small_basketMini_01_obj_00",
+   "pos": [
+    0.024127,
+    0.03655,
+    0.005194
+   ],
+   "quat": [
+    0.7056192,
+    0.0256272,
+    -0.022578,
+    0.7077676
+   ]
+  },
+  {
+   "instance": "shelf_onesie_0",
+   "object": "onesie_folded",
+   "body": "shelf_onesie_0_body",
+   "support": "shelf_swaddle_wrap_body",
+   "pos": [
+    0.002141,
+    0.000477,
+    0.030735
+   ],
+   "quat": [
+    -0.6948538,
+    -2.82e-05,
+    0.0001462,
+    0.719151
+   ]
+  },
+  {
+   "instance": "shelf_onesie_1",
+   "object": "onesie_folded",
+   "body": "shelf_onesie_1_body",
+   "support": "shelf_onesie_0_body",
+   "pos": [
+    -0.000616,
+    -0.000396,
+    0.024315
+   ],
+   "quat": [
+    0.9988715,
+    -0.01147,
+    -0.0109556,
+    0.0447679
+   ]
+  },
+  {
+   "instance": "shelf_onesie_2",
+   "object": "onesie_folded",
+   "body": "shelf_onesie_2_body",
+   "support": "shelf_onesie_1_body",
+   "pos": [
+    -4.6e-05,
+    -0.000414,
+    0.024355
+   ],
+   "quat": [
+    0.9995635,
+    -0.0108193,
+    -0.0117827,
+    -0.0248367
+   ]
+  },
+  {
+   "instance": "washcloth_linen_1",
+   "object": "washcloth_linen",
+   "body": "washcloth_linen_1_body",
+   "support": "washcloth_linen_body",
+   "pos": [
+    8e-05,
+    -0.000317,
+    0.028582
+   ],
+   "quat": [
+    0.9999432,
+    -0.0084976,
+    -0.0064252,
+    0.0003906
+   ]
+  },
+  {
+   "instance": "washcloth_olive_1",
+   "object": "washcloth_olive",
+   "body": "washcloth_olive_1_body",
+   "support": "washcloth_olive_body",
+   "pos": [
+    -0.000964,
+    0.00015,
+    0.029537
+   ],
+   "quat": [
+    0.9997794,
+    0.0105272,
+    0.0179853,
+    -0.0026107
+   ]
+  },
+  {
+   "instance": "drawer_jumper",
+   "object": "jumper_knit_folded",
+   "body": "drawer_jumper_body",
+   "support": "drawer_dress_r_body",
+   "pos": [
+    8.8e-05,
+    -0.003435,
+    0.020675
+   ],
+   "quat": [
+    0.7068876,
+    4e-07,
+    3.4e-06,
+    0.7073259
+   ]
+  },
+  {
+   "instance": "drawer_shorts",
+   "object": "shorts_folded",
+   "body": "drawer_shorts_body",
+   "support": "drawer_pyjamas_body",
+   "pos": [
+    -8.3e-05,
+    -2e-06,
+    0.033407
+   ],
+   "quat": [
+    0.7071166,
+    0.0,
+    -2e-06,
+    -0.707097
+   ]
+  },
+  {
+   "instance": "drawer_swim_nappy",
+   "object": "swim_nappy_folded",
+   "body": "drawer_swim_nappy_body",
+   "support": "drawer_cube_l_body",
+   "pos": [
+    0.001172,
+    0.001271,
+    0.287157
+   ],
+   "quat": [
+    0.9999622,
+    -3.22e-05,
+    -0.0084589,
+    0.0020234
+   ]
+  },
+  {
+   "instance": "drawer_sun_romper",
+   "object": "sun_romper_folded",
+   "body": "drawer_sun_romper_body",
+   "support": "drawer_swim_nappy_body",
+   "pos": [
+    -0.000103,
+    0.000168,
+    0.01856
+   ],
+   "quat": [
+    0.9994021,
+    4.8e-06,
+    -3.07e-05,
+    0.0345749
+   ]
+  },
+  {
+   "instance": "shelf_tights",
+   "object": "tights_rolled",
+   "body": "shelf_tights_body",
+   "support": "wardrobe_carcass",
+   "pos": [
+    0.11991,
+    -0.21994,
+    0.898153
+   ],
+   "quat": [
+    1.0,
+    -1e-06,
+    2e-07,
+    -0.0
+   ]
+  },
+  {
+   "instance": "shelf_scarf",
+   "object": "scarf_rolled",
+   "body": "shelf_scarf_body",
+   "support": "wardrobe_carcass",
+   "pos": [
+    0.30001,
+    -0.22015,
+    0.898114
+   ],
+   "quat": [
+    1.0,
+    -6e-07,
+    -0.0,
+    0.0
+   ]
+  },
+  {
+   "instance": "shelf_cot_sheet",
+   "object": "cot_sheet_spare_folded",
+   "body": "shelf_cot_sheet_body",
+   "support": "shelf_sleep_sack_body",
+   "pos": [
+    -0.001756,
+    0.021198,
+    0.049348
+   ],
+   "quat": [
+    0.7075233,
+    -3.13e-05,
+    -0.0,
+    0.70669
+   ]
+  },
+  {
+   "instance": "shelf_swaddle_wrap",
+   "object": "swaddle_wrap_velcro",
+   "body": "shelf_swaddle_wrap_body",
+   "support": "shelf_box_low_body",
+   "pos": [
+    -0.001865,
+    -0.002184,
+    0.15525
+   ],
+   "quat": [
+    0.7066505,
+    -0.0122764,
+    0.0022115,
+    0.7074528
+   ]
+  },
+  {
+   "instance": "drawer_mittens",
+   "object": "mittens_pair",
+   "body": "drawer_mittens_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    0.060034,
+    -0.111141,
+    0.348743
+   ],
+   "quat": [
+    0.9999983,
+    0.0018196,
+    -0.0002804,
+    -0.0001088
+   ],
+   "note": "clothes; softfix 747633a's whole-word match misses 'mittens'"
+  },
+  {
+   "instance": "drawer_pyjamas",
+   "object": "pyjamas_folded",
+   "body": "drawer_pyjamas_body",
+   "support": "drawer_cardigan_r_body",
+   "pos": [
+    -0.001184,
+    -0.001225,
+    0.035448
+   ],
+   "quat": [
+    0.7072327,
+    2.65e-05,
+    -7.34e-05,
+    0.7069809
+   ],
+   "note": "clothes; softfix 747633a's whole-word match misses 'pyjamas'"
+  },
+  {
+   "instance": "shelf_raincoat",
+   "object": "raincoat_folded",
+   "body": "shelf_raincoat_body",
+   "support": "shelf_snowsuit_body",
+   "pos": [
+    -8e-05,
+    -0.00024,
+    0.073298
+   ],
+   "quat": [
+    0.9996573,
+    -3.99e-05,
+    7.14e-05,
+    0.026177
+   ],
+   "note": "clothes; softfix 747633a's whole-word match misses 'raincoat'"
+  },
+  {
+   "instance": "basket_blanket_b",
+   "object": "blanket_fold",
+   "body": "basket_blanket_b_blanket",
+   "support": "blanket_basket_basket",
+   "pos": [
+    0.001264,
+    0.005078,
+    0.267933
+   ],
+   "quat": [
+    0.9999953,
+    0.0003542,
+    0.001217,
+    0.0027797
+   ],
+   "note": "proposed for deletion (10.7 mm into the basket wall); attached instead: as a static child of the basket the overlap makes no force (parent-child contacts are filtered), the big blanket stays pressed into the tapered basket and keeps carrying the plush lamb"
+  },
+  {
+   "instance": "drawer_leggings",
+   "object": "leggings_folded",
+   "body": "drawer_leggings_body",
+   "support": "onesie_0_body",
+   "pos": [
+    0.000515,
+    -0.002431,
+    0.022859
+   ],
+   "quat": [
+    0.9996572,
+    -0.0001699,
+    -0.0002363,
+    -0.0261805
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "sleepsuit_0",
+   "object": "sleepsuit_folded",
+   "body": "sleepsuit_0_body",
+   "support": "changing_dresser_drawer_mid",
+   "pos": [
+    -0.3826,
+    0.09641,
+    0.349843
+   ],
+   "quat": [
+    1.0,
+    4.4e-06,
+    2e-07,
+    0.0
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "drawer_liners",
+   "object": "changing_liners_stack",
+   "body": "drawer_liners_body",
+   "support": "swaddle_0_body",
+   "pos": [
+    -0.004309,
+    0.001589,
+    0.024492
+   ],
+   "quat": [
+    1.0,
+    6.3e-06,
+    5e-06,
+    -2e-07
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "drawer_sleepsuit_r",
+   "object": "sleepsuit_folded",
+   "body": "drawer_sleepsuit_r_body",
+   "support": "wardrobe_drawer_r",
+   "pos": [
+    0.2174,
+    -0.12359,
+    0.107842
+   ],
+   "quat": [
+    1.0,
+    5.8e-06,
+    3e-07,
+    0.0
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "shelf_sleep_sack",
+   "object": "sleep_sack_folded",
+   "body": "shelf_sleep_sack_body",
+   "support": "shelf_towel_b_body",
+   "pos": [
+    -0.014078,
+    -0.000619,
+    0.055838
+   ],
+   "quat": [
+    0.7070765,
+    0.0003039,
+    0.0117726,
+    -0.707039
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "ledge_booties",
+   "object": "knit_booties_pair",
+   "body": "ledge_booties_body",
+   "support": "shoe_ledge_ledge",
+   "pos": [
+    -0.075119,
+    -0.061942,
+    -7.3e-05
+   ],
+   "quat": [
+    0.9999933,
+    -0.0022115,
+    -0.002926,
+    -1.56e-05
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "cart_knit_hat",
+   "object": "knit_animal_hat",
+   "body": "cart_knit_hat_body",
+   "support": "care_cart_cart",
+   "pos": [
+    0.103424,
+    0.0001,
+    0.124001
+   ],
+   "quat": [
+    0.9984699,
+    0.0183948,
+    -0.0521382,
+    -0.001015
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "drawer_nursing_cover",
+   "object": "nursing_cover_folded",
+   "body": "drawer_nursing_cover_body",
+   "support": "drawer_sun_romper_body",
+   "pos": [
+    -0.000624,
+    -0.001468,
+    0.02141
+   ],
+   "quat": [
+    0.9980299,
+    1.59e-05,
+    -3.67e-05,
+    -0.0627402
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "shelf_snowsuit",
+   "object": "snowsuit_folded",
+   "body": "shelf_snowsuit_body",
+   "support": "shelf_cellular_blanket_body",
+   "pos": [
+    -1.3e-05,
+    -0.002814,
+    0.039298
+   ],
+   "quat": [
+    1.0,
+    3.3e-06,
+    -5.4e-06,
+    0.0001101
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "shelf_travel_mat",
+   "object": "travel_change_mat_folded",
+   "body": "shelf_travel_mat_body",
+   "support": "shelf_raincoat_body",
+   "pos": [
+    0.000165,
+    0.000159,
+    0.031187
+   ],
+   "quat": [
+    0.7253744,
+    1.54e-05,
+    -5.26e-05,
+    0.6883545
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "shelf_mattress_protector",
+   "object": "mattress_protector_folded",
+   "body": "shelf_mattress_protector_body",
+   "support": "shelf_cot_sheet_body",
+   "pos": [
+    0.003267,
+    -0.001602,
+    0.03124
+   ],
+   "quat": [
+    0.9999995,
+    -2.5e-06,
+    -2.3e-06,
+    -0.0009493
+   ],
+   "note": "folded or laid cloth missed by softfix 747633a (bottom of a stack, or a name its kinds do not match); pose from the settled room"
+  },
+  {
+   "instance": "burp_cloth_arm",
+   "object": "",
+   "body": "burp_cloth_arm_body",
+   "support": "glider_seat",
+   "pos": [
+    -0.269519,
+    -0.00037,
+    0.655979
+   ],
+   "quat": [
+    0.7051214,
+    0.0255478,
+    0.0404664,
+    0.7074698
+   ],
+   "note": "burp cloth folded over the glider's arm (non-glider openings only), static on it; pose from the settled mother=standing opening"
+  }
+ ],
+ "skipped": [
+  {
+   "instance": "chest_cloth_book",
+   "why": "a cloth book is a toy (children's tasks tidy it), kept free like the plush toys"
+  },
+  {
+   "instance": "comforter",
+   "why": "a muslin comforter (lovey) is a soft toy, kept free; its support is one spring column of the crib mattress"
+  },
+  {
+   "instance": "drawer_silicone_bib",
+   "why": "silicone, not fabric: stays free on the attached bib stack"
+  }
+ ],
+ "hung_kept": [
+  "rail_dress",
+  "rail_jacket",
+  "rail_romper"
+ ],
+ "delete_proposed": [],
+ "deleted": []
+}

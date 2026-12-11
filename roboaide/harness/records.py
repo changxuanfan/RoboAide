@@ -24,8 +24,8 @@ opening a file for appending cuts it off, and readers stop before it. Writers ca
 when a tool call ends: what a finished call wrote survives a power cut.
 """
 import gzip
-import io
 import hashlib
+import io
 import json
 import os
 import pickle
@@ -34,9 +34,9 @@ import struct
 import tarfile
 import zlib
 
-from roboaide.paths import ROOT
-
 import numpy as np
+
+from roboaide.paths import ROOT
 
 # ---------------------------------------------------------------------------------------------------------------- log.jsonl
 # A line is  {"crc":"<8 hex digits>","rec":<the record as compact JSON>}\n  and the CRC-32 is of the bytes of <the record ...> exactly as

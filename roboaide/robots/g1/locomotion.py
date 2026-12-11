@@ -10,7 +10,8 @@ import mujoco
 import numpy as np
 import yaml
 
-from roboaide.paths import ROOT, THIRD_PARTY
+from roboaide.paths import THIRD_PARTY
+
 ARM_MOTORS = list(range(15, 29))        # motor index: left arm 15-21, right arm 22-28
 
 
@@ -118,8 +119,3 @@ class G1WalkerGroot:
         tau = self.kp * (target - d.qpos[self.qadr]) - self.kd * d.qvel[self.vadr]
         d.ctrl[self.act] = tau
 
-    def base_state(self):
-        d = self.d
-        rot = d.xmat[self.pelvis].reshape(3, 3)
-        return dict(pos=d.xpos[self.pelvis].copy(), vel_body=rot.T @ d.qvel[self.free_v:self.free_v + 3], yaw_rate=float(d.qvel[self.free_v + 5]),
-                    tilt_deg=float(np.degrees(np.arccos(np.clip(rot[2, 2], -1, 1)))))

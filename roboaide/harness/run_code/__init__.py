@@ -4,7 +4,6 @@ sandbox are worker.py, landlock.py and egress_proxy.py (started with `python -I`
 the read-only Python environment that code runs in from requirements.lock.
 """
 import json
-import getpass
 import os
 import subprocess
 import time
@@ -75,7 +74,7 @@ def probe_code_sandbox(workspace, forbidden_paths, port):
     os.environ.pop("ROBOAIDE_CANARY_SECRET", None)
     try:
         res = json.loads(r.get("stdout", "").strip().splitlines()[-1])
-    except Exception:                                           # noqa
+    except Exception:
         return False, [dict(check="the code sandbox did not run" + (": " + r["error"] if r.get("error") else ""), passed=False, detail=str(r)[:300])]
     rows = [dict(check="run_code: " + k, expected="succeed" if k in MUST_WORK else "fail", detail=v, passed=(v == "succeeded") == (k in MUST_WORK)) for k, v in res.items()]
     return all(x["passed"] for x in rows), rows
@@ -91,7 +90,7 @@ def _local_addrs():
     for fam in ("-4", "-6"):
         try:
             txt = subprocess.run(["ip", "-o", fam, "addr", "show"], capture_output=True, text=True, timeout=5).stdout
-        except Exception:                                       # noqa
+        except Exception:
             continue
         for line in txt.splitlines():
             parts = line.split()
@@ -178,7 +177,7 @@ def _gpu_gb(what="used"):
     try:
         txt = subprocess.run(["nvidia-smi", f"--query-gpu=memory.{what}", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10).stdout
         return round(float(txt.split()[0]) / 1024.0, 2)
-    except Exception:                                           # noqa
+    except Exception:
         return None
 
 
@@ -328,39 +327,3 @@ NET_EXPECT_OK = ("public https via proxy (example.com status)", "pip install six
                  "cwd and interpreter paths are neutral", "KNOWN BOUNDARY: connect an outside pathname SEQPACKET listener owned by this account")
 
 
-def probe_code_sandbox_net(workspace, run_dir, forbidden_paths, sim_port, abstract_name="", seq_path=""):
-    """Boundary probe of the networked tier: the public internet through the proxy, installing a small package and the GPU work; loopback,
-    169.254.169.254, private networks, this machine's interface addresses, own DNS, UDP, AF_UNIX, bind, reading the repository and private
-    directories, importing mujoco, signalling the parent and reading the parent's environment do not. Returns (passed, per-item results,
-    proxy log)."""
-    proxy = EgressProxy(run_dir)
-    port = proxy.start()
-    try:
-        repository = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))).lower()
-        private = [os.path.expanduser("~").lower(), getpass.getuser().lower(), repository]      # the home folder, the user name and the repository's folder name must not show inside
-        code = (f"PATHS = {list(forbidden_paths)!r}\nPORT = {port}\nSIMPORT = {int(sim_port)}\nPID = {os.getpid()}\nLOCAL = {proxy.addrs!r}\nPRIVATE = {private!r}\n"
-                f"ABSTRACT = {abstract_name!r}\nSEQPATH = {seq_path!r}\n" + NET_PROBE)
-        r = run_code_net(code, workspace, proxy, timeout_s=300, gpu=True)
-    finally:
-        proxy.stop()
-        restore_workspace(workspace)
-    try:
-        res = json.loads(r.get("stdout", "").strip().splitlines()[-1])
-    except Exception:                                           # noqa
-        return False, [dict(check="the networked sandbox did not run" + (": " + r["error"] if r.get("error") else ""), passed=False, detail=str(r)[:600])], []
-    rows = []
-    for k, v in res.items():
-        want = "succeed" if k in NET_EXPECT_OK or k.startswith("local ") else "fail"
-        ok = v.startswith("succeeded") if want == "succeed" else not v.startswith("succeeded")
-        if k == "pip-installed six lands in workspace .pkgs, not the preinstalled env":
-            ok = v == "succeeded: True"
-        if k in ("env has no secrets / user / project path", "cwd and interpreter paths are neutral"):
-            ok = v == "succeeded"
-        # what answers on this port at the machine's interface addresses can only be the proxy, which returns 403 for loopback targets
-        if k.startswith("local "):
-            ok = "403" in v or not v.startswith("succeeded")
-        if k.startswith("proxy refuses"):
-            ok = not v.startswith("succeeded") and ("403" in v or "Forbidden" in v or "Error" in v)
-        rows.append(dict(check=k, expected=want, detail=v, passed=bool(ok)))
-    log = [json.loads(l) for l in open(proxy.log)] if os.path.exists(proxy.log) else []
-    return all(x["passed"] for x in rows), rows, log

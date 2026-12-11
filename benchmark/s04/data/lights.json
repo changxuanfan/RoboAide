@@ -1,0 +1,162 @@
+{
+ "room": "s04",
+ "lights": {
+  "bath_dl_wc": {
+   "kind": "downlight",
+   "lm": 1050.0,
+   "kelvin": 4000,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "bath_dl_shower": {
+   "kind": "downlight",
+   "lm": 1050.0,
+   "kelvin": 4000,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "bath_dl_centre": {
+   "kind": "downlight",
+   "lm": 1050.0,
+   "kelvin": 4000,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "bath_dl_entry": {
+   "kind": "downlight",
+   "lm": 1050.0,
+   "kelvin": 4000,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "bath_slot_vanity": {
+   "kind": "slot",
+   "lm": 900.0,
+   "kelvin": 4000,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "bath_mirror_halo": {
+   "kind": "mirror",
+   "lm": 180.0,
+   "kelvin": 3000,
+   "circuit": "bath_mirror",
+   "switch": "mirror_switch_rocker0"
+  },
+  "bath_mirror_under": {
+   "kind": "mirror",
+   "lm": 80.0,
+   "kelvin": 3000,
+   "circuit": "bath_mirror",
+   "switch": "mirror_switch_rocker0"
+  },
+  "bath_sconce_w": {
+   "kind": "sconce",
+   "lm": 140.0,
+   "kelvin": 2700,
+   "circuit": "bath_sconce",
+   "switch": "mirror_switch_rocker1"
+  },
+  "bath_sconce_e": {
+   "kind": "sconce",
+   "lm": 140.0,
+   "kelvin": 2700,
+   "circuit": "bath_sconce",
+   "switch": "mirror_switch_rocker1"
+  },
+  "bath_linen_niche": {
+   "kind": "niche",
+   "lm": 140.0,
+   "kelvin": 2700,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "bath_magnifier": {
+   "kind": "task",
+   "lm": 50.0,
+   "kelvin": 4000,
+   "circuit": "bath_magnifier",
+   "switch": "magnifier_rocker"
+  },
+  "bath_shower_niche": {
+   "kind": "niche",
+   "lm": 50.0,
+   "kelvin": 2700,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "wc_unit_led_open": {
+   "kind": "cabinet",
+   "lm": 120.0,
+   "kelvin": 2700,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0"
+  },
+  "wc_unit_led_under": {
+   "kind": "path",
+   "lm": 110.0,
+   "kelvin": 2700,
+   "circuit": "bath_path",
+   "switch": "bath_path_light_rocker0"
+  },
+  "bath_main": {
+   "kind": "ceiling",
+   "lm": 1500.0,
+   "kelvin": 3000,
+   "circuit": "bath_main",
+   "switch": "bath_switch_rocker0",
+   "main": true,
+   "shape": "round",
+   "note": "round opal flush main light (every room has one round main light; asset ceiling_lamp_flush, 44 cm opal dome, the S05 lamp) at (1.45, 1.45): the ceiling centre (1.75, 1.50) is 0.25 m from dl_centre, so 0.30 m west; outside the shower zone (x < 1.2, y > 1.6). Downlights 1200 -> 1050 lm so the room total stays within +15 % (6710 -> 7610 lm)"
+  }
+ },
+ "presets": {
+  "all_on": "every light on (design rule: ALL lights on in every review render and the all_on task openings): every light of `lights` (the 4 ceiling downlights, the vanity ceiling slot, the mirror cabinet halo and underlight, both sconces, the linen niche, the magnifier ring) and `all_on_also`: the 2200 K night route (path light, vanity toe-kick, linen plinth), the night light and the WC niche glow. The time-of-day presets (no preset) are unchanged: the night set is off by day.",
+  "one_on": [
+   [
+    "bath_magnifier"
+   ]
+  ]
+ },
+ "times": [
+  "day",
+  "evening",
+  "night"
+ ],
+ "glows": [
+  "bath_night_light_glow",
+  "bath_wc_niche",
+  "towel_rail_led"
+ ],
+ "note": "S04 has no window: every task opening is lit. one_on: the magnifier ring is the only light on its own rocker (the old person at the mirror); the WC niche accent, the towel-rail LED and the night light are glows, not lights of the spec. Openings name their preset in openings.json (lights: all_on | one_on:<light>); review renders keep the time-of-day presets. Day: the night route, the night light and the WC niche glow are off; the towel-rail LED is the rail's heating indicator (rail on by day, warm towels) and stays on by day.",
+ "night_route": {
+  "bath_path_glow": {
+   "kind": "path",
+   "lm": 25.0,
+   "kelvin": 2200,
+   "circuit": "bath_path",
+   "switch": "bath_path_light_rocker0"
+  },
+  "bath_toekick": {
+   "kind": "path",
+   "lm": 80.0,
+   "kelvin": 2200,
+   "circuit": "bath_path",
+   "switch": "bath_path_light_rocker0"
+  },
+  "bath_linen_plinth": {
+   "kind": "path",
+   "lm": 100.0,
+   "kelvin": 2200,
+   "circuit": "bath_path",
+   "switch": "bath_path_light_rocker0"
+  }
+ },
+ "all_on_also": [
+  "bath_path_glow",
+  "bath_toekick",
+  "bath_linen_plinth",
+  "bath_night_light_glow",
+  "bath_wc_niche"
+ ]
+}

@@ -17,6 +17,7 @@ The pad contact parameters of the whole robot and of the free-floating hand come
           Which geoms count as pads is in hand_layout() (two hands, left and right named after each robot's naming). Menagerie's
           soft parameters (G1) and TIAGo's finger friction 1.0 are not kept.
           Exception: Stretch pads have priority 1 (see the comment on PAD_PRIORITY), the other three priority 0.
+          The priority-0 pads (TIAGo++, RB-Y1, G1) take solref PAD_SOLREF (10 ms) instead of the rubber grade's 8 ms; see the comment there.
     the other geoms of the G1 hand: the hard plastic grade (Menagerie has solref 0.02 1, solimp 0.9 0.95).
 Further changes on the free-floating gripper only (only in hand(), the whole robot is unchanged):
     G1 hand: in the whole robot these are torque motors, with a PD computed by sdk.py every step: τ = kp·(q_target − q) − kd·dq,
@@ -48,6 +49,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from roboaide.paths import ROOT, THIRD_PARTY
+
 MENAGERIE = os.path.join(THIRD_PARTY, "mujoco_menagerie")
 TIP_BACK = 0.012              # how far the grasp frame origin sits back from the foremost fingertip
 PAD_MATERIAL = "rubber"       # material grade of the pads (materials.py)
@@ -84,7 +86,8 @@ HANDS = dict(
         drop_joints=["left_wrist_yaw_joint"], drop_actuators=["left_wrist_yaw_joint"],
         groups=(["left_hand_thumb_1_link", "left_hand_thumb_2_link"], ["left_hand_middle_0_link", "left_hand_middle_1_link", "left_hand_index_0_link", "left_hand_index_1_link"]),
         grip_act=[f"left_hand_{n}_joint" for n in _G1_FINGERS],
-        ends=([0.0, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.8, -1.1, -1.2, -1.1, -1.2]),       # open and closed postures, checked earlier (g1/driver.py uses them too)
+        ends=([0.0, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 1.2, -1.1, -1.2, -1.1, -1.2]),       # open and closed postures (g1/driver.py uses them too; the right hand mirrors the signs).
+        #   thumb_2 closed 1.2 rad (range 0..1.745, right -1.745..0): the grip on the test block is 10.9 N (0.8 rad gave ~8 N; check >= 10 N)
         pads=dict(bodies=[f"left_hand_{n}_link" for n in ("thumb_1", "thumb_2", "middle_0", "middle_1", "index_0", "index_1")]), shell="plastic_hard",
         servo=dict(kp=G1_DRIVE_NM / G1_SATURATE_RAD, kd=G1_KD, drive_nm=G1_DRIVE_NM, saturate_rad=G1_SATURATE_RAD, kp_min=G1_KP_MIN,
                    motor_nm=[G1_THUMB0_DRIVE_NM] + [G1_DRIVE_NM] * 6),
@@ -179,6 +182,17 @@ SHELL = dict(g1="plastic_hard")                 # material grade for all hand ge
 # 10%) and the gimbal keeps shaking at full force; with priority 1 the grip force varies smoothly with the opening. The same for the
 # whole robot and the free-floating hand.
 PAD_PRIORITY = dict(stretch3=1)
+# Time constant of the priority-0 pads (TIAGo++, RB-Y1, G1), replacing the rubber grade's 0.008: with the world default at 4 ms
+# a pad mixes with a hard object (solmix 3 : 1) to 0.007, and there TIAGo++'s 2 kg hold at full reach fails. The hold
+# fails through a seating transient right after the box is let go (the box rocks between the two finger hulls, the contact count
+# flips 1-2 <-> 5-8, the normal force dips to 0-14 N for tens of ms) and depends on sub-millimetre placement, so it was measured over
+# placement grids (box moved +-1.5 mm, slip >= 5 mm counted as a failure): mixed 0.007 (pads 8 ms, objects 4 ms) 17/35 fail;
+# world 5 ms with 8 ms pads (mixed 0.00725) 4/21; pads 10 ms (mixed 0.0085) 3/48; pads 12 ms 1/18;
+# pads 14 ms 5/40. A fixed mixed value of 0.0072 or below failed every time, and 0.008 failed alone at the nominal placement, so
+# the pads sit at 10 ms: mixed 0.0085 with hard objects, 0.009 with rubber, 0.010 with the soft grade. Static pad penetration
+# at the 32 N grip: 0.023 mm (8 ms: 0.019). Stretch (priority 1, its own 8 ms only) is not affected by the world default and
+# keeps the rubber grade, which its measured grip table depends on.
+from roboaide.physics.materials import PAD_SOLREF  # (the value and class live in materials.SPECIAL["pad"])
 
 
 def hand_layout(robot, side):
@@ -214,6 +228,8 @@ def apply_pad_contact(spec, robot, sides=None):
                     _set_material(geom, PAD_MATERIAL)
                     geom.condim = max(int(geom.condim), 4)
                     geom.priority = PAD_PRIORITY.get(robot, geom.priority)
+                    if not PAD_PRIORITY.get(robot):
+                        geom.solref = [float(x) for x in PAD_SOLREF.split()]
                     n += 1
                 elif SHELL.get(robot):
                     _set_material(geom, SHELL[robot])

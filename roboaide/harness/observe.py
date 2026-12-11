@@ -12,14 +12,17 @@ import io
 import os
 import time
 
+from roboaide.render.presets import AGENT as _AGENT
+
 MAX_IMAGES_PER_CALL = 4
-JPEG_QUALITY = 90
-SIZES = {"camera": (960, 540), "camera_lowres": (320, 180), "ground_truth": (960, 540)}       # observation condition -> image size
+JPEG_QUALITY = _AGENT["jpeg_quality"]           # the robot's view preset (presets.AGENT): 85; also for MuJoCo pictures and upright turns
+SIZES = {"camera": tuple(_AGENT["res"]), "camera_lowres": (320, 180), "ground_truth": tuple(_AGENT["res"])}   # observation condition -> image size (854 x 480)
 OBSERVATIONS = tuple(SIZES)
 
 
 class MujocoImages:
-    """Image backend: MuJoCo offscreen rendering. Another backend implements the same render(backend, cam, size) -> JPEG bytes."""
+    """Image backend: MuJoCo offscreen rendering. Another backend implements the same render(backend, cam, size) -> JPEG bytes.
+    A camera's lens shift (shift_x / shift_y) is not applied here (MuJoCo's free camera has none): the picture is the unshifted view."""
 
     def __init__(self):
         self.r = {}
@@ -47,6 +50,9 @@ class MujocoImages:
             m.vis.global_.fovy = cam.get("fovy", 60.0)
             r.update_scene(d, camera=c)
             m.vis.global_.fovy = old
+        draw = getattr(backend, "draw_camera_geometry", None)
+        if draw is not None:
+            draw(r.scene)
         buf = io.BytesIO()
         Image.fromarray(r.render()).save(buf, "JPEG", quality=JPEG_QUALITY)
         return buf.getvalue()
@@ -67,7 +73,7 @@ class BlenderImages:
             from roboaide.render import presets
             from roboaide.render.agent_view import BlenderImages as Impl
             self.impl = Impl(look_fn=lambda b: presets.s01_look(b.scene_look, self.preset, time=self.time))
-        return self.impl.render(backend, {k: v for k, v in cam.items() if k in ("pos", "look_at", "up", "fovy", "mj_camera")}, size)
+        return self.impl.render(backend, {k: v for k, v in cam.items() if k in ("pos", "look_at", "up", "fovy", "mj_camera", "shift_x", "shift_y")}, size)
 
     def unresolved(self):
         """What the render process could not show in its latest image: visual targets or screen pictures it did not find."""
@@ -86,6 +92,7 @@ IMAGE_BACKENDS = {"mujoco": MujocoImages, "blender": BlenderImages}
 def _turned(jpeg, quarter_turns):
     """The JPEG turned by quarter turns counter-clockwise; returns (bytes, width, height)."""
     import io
+
     from PIL import Image
     im = Image.open(io.BytesIO(jpeg)).transpose({1: Image.Transpose.ROTATE_90, 2: Image.Transpose.ROTATE_180, 3: Image.Transpose.ROTATE_270}[quarter_turns % 4]) if quarter_turns % 4 else Image.open(io.BytesIO(jpeg))
     out = io.BytesIO()
@@ -118,11 +125,12 @@ class Cameras:
         import math
         w, h = SIZES[self.observation]
 
-        def K(fovy):                                        # pinhole intrinsics (pixels): square pixels, principal point at the image center; vertical field of view fovy
-            f = (h / 2) / math.tan(math.radians(fovy) / 2)
-            return dict(fx=round(f, 2), fy=round(f, 2), cx=w / 2, cy=h / 2, width=w, height=h)
+        def K(fovy, sx=0.0, sy=0.0):                        # pinhole intrinsics (pixels): square pixels, vertical field of view fovy; principal point at the
+            f = (h / 2) / math.tan(math.radians(fovy) / 2)  # image center, moved by a lens shift (fractions of the larger side, Blender's convention)
+            return dict(fx=round(f, 2), fy=round(f, 2), cx=w / 2 - sx * max(w, h), cy=h / 2 + sy * max(w, h), width=w, height=h)
         return dict(fixed=[dict(name=n, pos=c["pos"], look_at=c["look_at"], up=[0, 0, 1] if abs(c["pos"][0] - c["look_at"][0]) + abs(c["pos"][1] - c["look_at"][1]) > 1e-6 else [1, 0, 0],
-                                fovy=c.get("fovy", 60.0), intrinsics=K(c.get("fovy", 60.0)), desc=c.get("desc", "")) for n, c in sorted(self.fixed.items())],
+                                fovy=c.get("fovy", 60.0), intrinsics=K(c.get("fovy", 60.0), c.get("shift_x", 0.0), c.get("shift_y", 0.0)), desc=c.get("desc", ""),
+                                **{k: c[k] for k in ("shift_x", "shift_y") if c.get(k)}) for n, c in sorted(self.fixed.items())],
                     robot=[dict(name=n, mount=c["mount"], image_size=list(self._given(n)), **({"note": "mounted on its side; the picture is given upright"} if self.turns.get(n, 0) % 2 else {}),
                                 **({"note": "moves with the hand; the picture is turned to the quarter turn nearest to upright, so width and height may be exchanged"} if n in self.hand else {}))
                            for n, c in sorted(self.robot.items())], image_size=list(SIZES[self.observation]), max_per_call=MAX_IMAGES_PER_CALL)

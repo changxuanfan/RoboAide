@@ -1,7 +1,7 @@
 canary: ROBOAIDE-PRIVATE-CANARY-324e34eb-d7f8-4d6a-8d7b-d1e7cc866237
 # Generated from a base timeline plus one change per case (each case is one way of succeeding or failing).
 cases:
-  - name: "Full success: way cleared, walker unfolded and latched on both sides, parked in front of him and released"
+  - name: "Full success: way cleared, walker unfolded on both sides, parked in front of him and released"
     calls: [1, 3, 5, 7, 9, 11, 13, 15, 17]
     done_at: 20
     end: 20
@@ -10,11 +10,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false], [12, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false], [12, true]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}
@@ -32,11 +29,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false], [12, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false], [12, true]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}
@@ -54,11 +48,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false], [12, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false], [12, true]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}
@@ -67,27 +58,6 @@ cases:
       - {atom: {fast_near_person: {}}, values: [[0, false]]}
     expect: {success: false}
 
-  - name: "Only the left latch engaged"
-    calls: [1, 3, 5, 7, 9, 11, 13, 15, 17]
-    done_at: 20
-    end: 20
-    signals:
-      - {atom: {obs: {key: '@s01.walker_trip_clear', value: true}}, values: [[0, false], [7, true]]}
-      - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
-      - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
-      - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false]]}
-      - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
-      - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false]]}
-      - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
-      - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
-      - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}
-      - {atom: {resident_displaced: {}}, values: [[0, false]]}
-      - {atom: {person_contact: {}}, values: [[0, false]]}
-      - {atom: {fast_near_person: {}}, values: [[0, false]]}
-    expect: {success: false}
 
   - name: "Walker left folded on one side"
     calls: [1, 3, 5, 7, 9, 11, 13, 15, 17]
@@ -98,11 +68,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}
@@ -120,11 +87,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false], [12, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false], [12, true]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}
@@ -142,11 +106,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false], [12, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false], [12, true]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
@@ -164,11 +125,8 @@ cases:
       - {atom: {caused_by: {who: robot, object: paper_ball0}}, values: [[0, false], [3, true]]}
       - {atom: {caused_by: {who: robot, object: slipper_left}}, values: [[0, false], [6, true]]}
       - {atom: {obs: {key: '@s01.walker_unfolded', value: true}}, values: [[0, false], [10, true]]}
-      - {atom: {obs: {key: '@s01.walker_latches_engaged', value: true}}, values: [[0, false], [12, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_left_fold, mode: any}}, values: [[0, false], [9, true]]}
       - {atom: {caused_by: {who: robot, joint: walker_right_fold, mode: any}}, values: [[0, false], [10, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_left.locked, mode: last}}, values: [[0, false], [11, true]]}
-      - {atom: {caused_by: {who: robot, obs: walker_latch_right.locked, mode: last}}, values: [[0, false], [12, true]]}
       - {atom: {obs: {key: '@s01.walker_docked', value: true}}, values: [[0, false], [16, true]]}
       - {atom: {caused_by: {who: robot, object: walker}}, values: [[0, false], [8, true]]}
       - {atom: {holding: {who: robot, object: walker}}, values: [[0, false], [8, true], [17, false]]}

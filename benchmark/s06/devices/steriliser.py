@@ -1,0 +1,127 @@
+"""S06 electric steam steriliser, functional prototype (placeholder look).
+
+Base unit (radius 0.105 m) with a water reservoir on its heating plate, a removable rack with six pegs (bottles and parts stand
+mouth-down on the pegs), a hinged hood (`<p>_hood`, opens to its 95 deg stop and rests there; `StopDetent` holds it shut or open), and a start button on the
+front (`<p>_button`, `SpringReturnButton`). `S06SteriliserCycle` starts a cycle on a press only when the hood is shut, the reservoir
+holds at least `min_l` and it is powered (battery by default); otherwise it records why it refused. Running: the indicator is on for `cycle_s`
+(6 min, the design value of common electric steam sterilisers; tasks wait for it with the wait tool), then `done` until the hood is
+opened. The reservoir is a `LiquidContainer` (`<p>_reservoir`), filled by pouring (the fill line is 0.09 L, design value).
+"""
+import math
+
+from roboaide.behaviors.core import Behavior, In, Obs, Out, register
+
+from .common import LIMIT, NC, WHITE, box, cyl, published, quat_z, ring, v
+
+ASSET = "steriliser"
+
+R_UNIT, BASE_H = 0.105, 0.090
+RES_R, RES_DEPTH = 0.080, 0.014
+HOOD_R, HOOD_H = 0.100, 0.245
+PEGS = [(0.045 * math.cos(a), 0.045 * math.sin(a)) for a in (math.radians(30 + 60 * k) for k in range(6))]
+
+
+def parts(p="steriliser", pos=(0, 0, 0), yaw=0.0, fixed=False):
+    """(world fragment, mesh assets, contact) of the published asset `steriliser` (final look, same joint names as the prototype
+    below; root body <p>_unit, the rack its own free root <p>_rack)."""
+    frag, mesh, contact = published(ASSET, p, pos, yaw, fixed)
+    return frag, mesh, contact
+
+
+def xml(p="steriliser", pos=(0, 0, 0), yaw=0.0):
+    """First prototype (placeholder look, root body <p>); kept for reference, the room and tests use parts()."""
+    base = (cyl(f"{p}_housing", (0, 0, BASE_H / 2), R_UNIT, BASE_H / 2, WHITE)
+            + ring(f"{p}_reservoir_wall", (0, 0), RES_R, 0.004, BASE_H, BASE_H + RES_DEPTH, n=16, rgba=WHITE))
+    button = (f'<body name="{p}_button_body" pos="0 {-R_UNIT - 0.002} 0.050">'
+              f'<inertial pos="0 0 0" mass="0.006" diaginertia="1e-7 1e-7 1e-7"/>'
+              f'<joint name="{p}_button" type="slide" axis="0 1 0" range="0 0.003" {LIMIT} damping="0.05" armature="0.02"/>'
+              + box(f"{p}_button_cap", (0, -0.003, 0), (0.012, 0.004, 0.008), "0.55 0.75 0.62 1") + "</body>")
+    led = f'<geom name="{p}_led" type="box" pos="0 {-R_UNIT + 0.001} 0.072" size="0.006 0.002 0.003" rgba="0.14 0.22 0.17 1" {NC}/>'
+    hz = BASE_H + RES_DEPTH
+    hood = (f'<body name="{p}_hood_body" pos="0 {R_UNIT} {hz}">'
+            f'<inertial pos="0 {-R_UNIT} 0.13" mass="0.35" diaginertia="0.004 0.004 0.002"/>'
+            f'<joint name="{p}_hood" type="hinge" axis="-1 0 0" range="0 95" {LIMIT} damping="0.15" armature="0.001"/>'
+            + ring(f"{p}_hood_wall", (0, -R_UNIT), HOOD_R, 0.004, 0.0, HOOD_H, n=16, rgba="0.92 0.94 0.95 1")
+            + cyl(f"{p}_hood_top", (0, -R_UNIT, HOOD_H + 0.004), HOOD_R + 0.004, 0.004, "0.92 0.94 0.95 1")
+            + box(f"{p}_hood_handle", (0, -2 * R_UNIT - 0.012, HOOD_H - 0.03), (0.025, 0.008, 0.012), WHITE) + "</body>")
+    rack = (f'<body name="{p}_rack" pos="{v(pos[0], pos[1], pos[2] + BASE_H + 0.0005)}" quat="{quat_z(yaw)}"><freejoint name="{p}_rack_free"/>'
+            f'<inertial pos="0 0 0.01" mass="0.18" diaginertia="0.0003 0.0003 0.0005"/>'
+            + cyl(f"{p}_rack_plate", (0, 0, 0.002), 0.076, 0.002, WHITE)
+            + "".join(cyl(f"{p}_rack_peg{i}", (x, y, 0.039), 0.007, 0.035, WHITE) for i, (x, y) in enumerate(PEGS))
+            + cyl(f"{p}_rack_post", (0, 0, 0.06), 0.006, 0.056, WHITE) + "</body>")
+    body = (f'<body name="{p}" pos="{v(*pos)}" quat="{quat_z(yaw)}"><freejoint name="{p}_free"/>'
+            f'<inertial pos="0 0 0.04" mass="2.0" diaginertia="0.0075 0.0075 0.011"/>' + base + led + button + hood + "</body>")
+    return body + rack
+
+
+def bindings(p="steriliser", min_l=0.08, cycle_s=360.0):
+    specs = [
+        dict(name=f"{p}_hood_stay", type="StopDetent", bind=dict(joint=f"{p}_hood", spring=f"{p}_hood"),
+             params=dict(stops=[0.0, math.radians(95.0)], labels=["shut", "open"], torque=0.36)),
+        dict(name=f"{p}_button", type="SpringReturnButton", bind=dict(joint=f"{p}_button", spring=f"{p}_button", damping=f"{p}_button"),
+             params=dict(force=2.4)),
+        dict(name=f"{p}_reservoir", type="LiquidContainer", bind=dict(opening=f"{p}_reservoir_mouth", closed=f"{p}.hood_shut"),
+             params=dict(radius=RES_R, height=RES_DEPTH, capacity_l=0.25, volume_l=0.0)),
+        dict(name=p, type="S06SteriliserCycle", bind=dict(press=f"{p}_button.press_count", hood=f"{p}_hood", water=f"{p}_reservoir.volume_l",
+                                                          indicator=f"{p}_led"), params=dict(min_l=min_l, cycle_s=cycle_s)),
+    ]
+    frames = {f"{p}_reservoir_mouth": dict(body=f"{p}_unit", pos=(0, 0, BASE_H + RES_DEPTH))}
+    return specs, frames
+
+
+@register
+class S06SteriliserCycle(Behavior):
+    """Timed steam cycle started by the physical button; refuses (and says why) with the hood open, too little water or no power."""
+    every = 5
+    fields = ("power",)
+    contract = "Hood hinge (0 = shut), a press counter observable (SpringReturnButton.press_count), a water volume observable (LiquidContainer.volume_l)."
+    inputs = dict(press=In("observable", "button press counter"), hood=In("joint_pos", "hood hinge"), water=In("observable", "reservoir volume (L)"),
+                  t=In("time"))
+    outputs = dict(indicator=Out("emission", "front LED: off, steady green running, white done"))
+    params = dict(cycle_s=(360.0, "s", "cycle duration (design value)"), min_l=(0.08, "L", "least water to start"),
+                  shut_deg=(2.0, "°", "hood within this of 0 counts as shut"), watts=(500.0, "W", "draw while running"),
+                  socket=("battery", "", "power node; 'battery' (default): battery powered (no cords or plugs)"))
+    observables = dict(hood_shut=Obs("bool", "", "hood shut"), water_ok=Obs("bool", "", "reservoir holds at least min_l"),
+                       running=Obs("bool", "", "cycle running"), done=Obs("bool", "", "a cycle finished and the hood has not been opened since"),
+                       started_count=Obs("int", "times", "accepted starts"), refused=Obs("str", "", "why the last press was refused: hood_open, no_water, no_power, running or empty"),
+                       elapsed_s=Obs("float", "s", "running time of this cycle"), remaining_s=Obs("float", "s", "time left in this cycle"))
+
+    def setup(self, info):
+        self.f["power"].add(self.name, parent=self.p["socket"])
+        self.s.update(hood_shut=True, water_ok=False, running=False, done=False, started_count=0, refused="", elapsed_s=0.0, remaining_s=0.0,
+                      _press=0, _t0=0.0)
+        return dict(indicator=0.0)
+
+    def step(self, inp, dt):
+        s, p = self.s, self.p
+        shut = abs(math.degrees(inp["hood"])) <= p["shut_deg"]
+        water_ok = inp["water"] >= p["min_l"]
+        powered = self.f["power"].powered(self.name)
+        press = int(inp["press"])
+        was = (s["running"], s["done"])
+        if press > s["_press"]:
+            if s["running"]:
+                s["refused"] = "running"
+            elif not shut:
+                s["refused"] = "hood_open"
+            elif not water_ok:
+                s["refused"] = "no_water"
+            elif not powered:
+                s["refused"] = "no_power"
+            else:
+                s.update(running=True, done=False, refused="", _t0=inp["t"], elapsed_s=0.0, started_count=s["started_count"] + 1)
+        s["_press"] = press
+        if s["running"]:
+            if not shut or not powered:                 # opening the hood or losing power aborts the cycle
+                s.update(running=False, done=False)
+            else:
+                s["elapsed_s"] = inp["t"] - s["_t0"]
+                if s["elapsed_s"] >= p["cycle_s"]:
+                    s.update(running=False, done=True)
+        elif not shut:
+            s["done"] = False
+        s["remaining_s"] = max(p["cycle_s"] - s["elapsed_s"], 0.0) if s["running"] else 0.0
+        s.update(hood_shut=bool(shut), water_ok=bool(water_ok))
+        self.f["power"].set_draw(self.name, p["watts"] if s["running"] else 0.0)
+        if (s["running"], s["done"]) != was:
+            return dict(indicator=[0.36, 0.94, 0.53, 1.0] if s["running"] else ([1.0, 1.0, 0.95, 0.6] if s["done"] else 0.0))

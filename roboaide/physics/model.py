@@ -1,11 +1,7 @@
-"""Assemble the scene, the resident and the robot into one MuJoCo model."""
-from roboaide import paths
-import os
+"""Assemble the scene and its people into one MuJoCo model."""
 import mujoco
-from scipy.spatial.transform import Rotation as R
 
-from roboaide.paths import ROOT, THIRD_PARTY
-STRETCH = os.path.join(THIRD_PARTY, "mujoco_menagerie/hello_robot_stretch_3/stretch.xml")
+from roboaide import paths
 
 # Global physics settings, with the reason for each value and what happens with others (docs/physics.md has the measurements).
 PHYSICS = dict(
@@ -29,8 +25,11 @@ PHYSICS = dict(
                                # body weight). With 1e-12 the peak is 116 N, 1e-14 12.8 N, 1e-15 4.7 N with the total within ±2% of body
                                # weight every step; raising only the iteration limit does not help. Speed: 2% slower with sleep off, unchanged
                                # with sleep on; 0 (never stop early) is 38% slower
-    solref="0.005 1.5",        # default contact: time constant 5 ms (hard materials), damping ratio 1.5 (overdamped, no bounce on landing, no
-                               # long rattling). Soft materials get their own in CONTACT of roboaide/physics/materials.py
+    solref="0.004 1.5",        # default contact: time constant 4 ms (hard materials; two timesteps, the lower bound), damping ratio 1.5
+                               # (overdamped, no bounce on landing, no long rattling). Soft materials get their own in CONTACT of
+                               # roboaide/physics/materials.py. Compared with 5 ms, falls sink about 12% less (1.0 m/s
+                               # into a board: 12.0 mm instead of 13.9 mm), so thin boards are less often passed through; the grip pads
+                               # are softened to match (hands.PAD_SOLREF)
     solimp="0.99 0.999 0.001 0.5 2",   # impedance 0.99: the constraint lets through only 1% of the applied force (another source of creep);
                                        # grasp tests become unstable at 0.995
     sleep=False,               # sleep off by default: settling and acceptance must see the real drift and overlaps. Real runs switch it on
@@ -56,6 +55,20 @@ def head(physics=None, flags=""):
 
 HEAD = head()
 
+# The engine options a robot or rig compiled on its own copies from the room (copy_options), so a standalone compile behaves as the
+# room does; attached to a scene the scene's options apply anyway.
+OPTION_FIELDS = ("timestep", "integrator", "cone", "impratio", "noslip_iterations", "noslip_tolerance", "solver", "iterations", "tolerance",
+                 "sleep_tolerance", "enableflags", "disableflags")
+
+
+def copy_options(spec, physics=None):
+    """Copy every engine option of head(physics) onto an MjSpec (a vendor model keeps its own <option> otherwise: RB-Y1 ships
+    implicitfast, impratio 10, noslip 3). Returns the spec."""
+    ref = mujoco.MjSpec.from_string(head(physics) + "<worldbody/></mujoco>")
+    for k in OPTION_FIELDS:
+        setattr(spec.option, k, getattr(ref.option, k))
+    return spec
+
 
 def scene_spec(scene, humans=()):
     """The MjSpec of a scene: scene = {'assets', 'world', optional 'equality', 'actuator', 'contact', 'memory'} plus the residents' bodies, skins,
@@ -77,26 +90,35 @@ def scene_spec(scene, humans=()):
     try:
         spec = mujoco.MjSpec.from_string(xml)
     except ValueError as e:                        # keep the XML that did not parse: seen twice ("unknown error in attribute 'quat'") and not reproduced
-        import os, re, time
+        import os
+        import re
+        import time
         d = os.path.join(paths.CACHE, "failed_builds")
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, f"{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}.xml")
         open(f, "w").write(xml)
         bad = re.findall(r'<[^<>]*(?:nan|inf)[^<>]*>', xml)[:3]
         raise ValueError(f"{e}; the XML is kept at {f}" + (f"; elements with nan/inf: {bad}" if bad else "")) from e
+    from . import table_rules as table_rules
+    if scene.get("physics_rules"):                 # a room's own rule switches (room_state.json "physics_rules"), on its own elements
+        with table_rules.scoped(scene["physics_rules"]):
+            table_rules.apply_spec(spec, names=scene.get("physics_rules_names"))
+    elif table_rules.any_on():                           # process-wide switches (off by default; off = untouched spec)
+        table_rules.apply_spec(spec)
     from . import speed as sim_speed
     sim_speed.split_static(spec)                   # big static bodies into <= 32-geom pieces (physics unchanged)
+    if sim_speed.SPLIT_WORLD:                      # the world body's look skins and collision into small static bodies (unchanged too)
+        sim_speed.split_world(spec)
     return spec
 
 
-def build(scene, humans=(), robot=None):
-    """scene: {'assets','world'}; robot: (x, y, heading in degrees) or None. Returns (model, data)."""
+def build(scene, humans=()):
+    """scene: {'assets','world'}. Returns (model, data)."""
     spec = scene_spec(scene, humans)
-    if robot is not None:
-        rs = mujoco.MjSpec.from_file(STRETCH)
-        fr = spec.worldbody.add_frame(pos=[robot[0], robot[1], 0],
-                                      quat=R.from_euler("z", robot[2], degrees=True).as_quat(scalar_first=True))
-        spec.attach(rs, prefix="robot/", frame=fr)
+    from roboaide.physics import (
+        drag as _drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
+    )
+    _drag.prepare_spec(spec)
     model = spec.compile()
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)

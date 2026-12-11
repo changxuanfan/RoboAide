@@ -20,8 +20,13 @@ import re
 import sys
 import time
 from pathlib import Path
+
 import numpy as np
+import thread_limit  # machine.threads: Blender's task scheduler limited to this process's thread share, before bpy starts (beside this file)
+
+THREAD_STAT = thread_limit.early(sys.argv)
 import bpy
+import gpu_handoff  # the first-frame flag (beside this file)
 from mathutils import Euler, Matrix, Vector
 
 T_START = time.time()
@@ -39,25 +44,171 @@ scene_dir = sys.argv[1]
 spec = json.load(open(os.path.join(scene_dir, "static.json")))
 arr = np.load(os.path.join(scene_dir, "static.npz"))
 look = spec.get("look", {})
-SCENE_VERSION = "10"              # increment when the scene-building code changes; stored models become invalid
+SCENE_VERSION = "10"              # increment when the scene-building code changes; cached models become invalid
 GLB_VERSION = "9"                 # the same for the per-file glTF libraries (glb_cache_path)
 REPOSITORY = str(Path(__file__).resolve().parents[2])
 DEFAULT_RENDER_CACHE = Path(REPOSITORY) / "out" / "runtime" / "render-cache"
-MACHINE = look.get("machine", {})                   # the machine's settings for rendering, from the scene options (the batch file's machine section);
+MACHINE = look.get("machine", {})
+if MACHINE.get("allow_profiler"):                    # let a sampling profiler (py-spy) that is not our parent attach (Yama ptrace_scope 1)
+    try:
+        import ctypes
+        ctypes.CDLL(None).prctl(0x59616D61, ctypes.c_ulong(-1), 0, 0, 0)     # PR_SET_PTRACER, PR_SET_PTRACER_ANY
+    except Exception:
+        pass                   # the machine's settings for rendering, from the scene options (the batch file's machine section);
 CACHE_DIR = MACHINE.get("cache_dir") or str(DEFAULT_RENDER_CACHE)      # look["render"] is something else: the picture settings of the preset
-# The external models of a scene (S01: 858 of them, the same for every robot and all but one or two for every task) take two and a
-# half minutes to load from their files and 45 s to read back from one stored .blend of about 2 GB. So they are stored once: a
-# scene opens the stored file that shares most models with it, removes the few it does not have and loads the few that are
-# missing. What MuJoCo exports (the robot, plain geoms, the resident's skin) is built anew every time, in about a second. Beyond
-# the limit the files used longest ago are removed.
+# The external models of a scene (S01: 858 of them) come from per-shard libraries in the cache folder (roboaide/render/shards.py),
+# built once and linked by every scene that uses them. What MuJoCo exports (the robot, plain geoms, the resident's skin) is built
+# anew every time, in about a second. Beyond cache_gb the libraries used longest ago are removed.
 CACHE_GB = float(MACHINE.get("cache_gb", 80))
-USE_CACHE = not look.get("no_cache")
 ASSETS = look.get("assets", [])
+# "--shard JOB" makes this process build one shard library and exit.
+SHARD_JOB = json.load(open(sys.argv[3])) if len(sys.argv) > 3 and sys.argv[2] == "--shard" else None
+SHARD_STAT = {}
+# Threads (design rule: a job's threads <= the cores the job was given, always). machine.threads is this process's share of its
+# job's cores (the caller splits its cores, e.g. review.py thread_budget); a shard build process gets its share in its job ("threads",
+# shards.build). Without a cap every bpy process runs Blender's task scheduler (TBB: depsgraph evaluation, modifiers, mesh work,
+# Cycles' scene sync, CPU denoising / BVH) on one thread per CPU (e.g. 91 usable on a 96-core host): a cold build given 12 cores
+# peaked at 340 runnable threads (12 shard processes x up to 91). thread_limit.py does the capping.
+THREADS = int((SHARD_JOB or {}).get("threads") or MACHINE.get("threads") or THREAD_STAT.get("threads")   # capped at the top
+              or thread_limit.budget())     # (thread_limit.early, before bpy); nothing given: the default budget (min(16, usable - 1))
+
+
+# How the cache knows a file (machine.cache_keys): "path" (default) by its path, modification time and size, so a cache serves one
+# checkout; "content" by the SHA-1 of its bytes, so one cache folder serves every checkout and worktree holding the same files (a
+# caller sets this together with a shared cache_dir). In "content" mode the external images of models read back from the
+# cache are pointed at this checkout's asset pack (remap_images), so a model stored by another checkout shows this one's textures.
+CACHE_KEYS = str(MACHINE.get("cache_keys", "path"))
+_HASHES = {}
+
+
+def _content_hash(f):
+    """SHA-1 of a file's bytes, remembered in the cache folder by (path, inode, mtime, size) so each file is read once."""
+    st = os.stat(f)
+    memo_key = hashlib.sha1(f"{os.path.realpath(f)}:{st.st_ino}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()
+    if memo_key in _HASHES:
+        return _HASHES[memo_key]
+    memo = os.path.join(CACHE_DIR, "hash", memo_key[:2], memo_key)
+    try:
+        with open(memo) as fh:
+            h = fh.read().strip()
+        if len(h) == 40:
+            _HASHES[memo_key] = h
+            return h
+    except OSError:
+        pass
+    d = hashlib.sha1()
+    with open(f, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 22), b""):
+            d.update(chunk)
+    h = d.hexdigest()
+    _HASHES[memo_key] = h
+    try:
+        os.makedirs(os.path.dirname(memo), exist_ok=True)
+        tmp = f"{memo}.tmp{os.getpid()}"
+        with open(tmp, "w") as fh:
+            fh.write(h)
+        os.replace(tmp, memo)
+    except OSError:
+        pass
+    return h
 
 
 def _file_id(f):
+    if CACHE_KEYS == "content" and os.path.exists(f):
+        return "sha1:" + _content_hash(f)
     st = os.stat(f) if os.path.exists(f) else None
     return f"{f}:{st.st_mtime_ns if st else 0}:{st.st_size if st else 0}"
+
+
+def _asset_root():
+    """The asset pack this scene's models come from (the folder holding objects/), the most common one among them."""
+    from collections import Counter
+    roots = Counter()
+    for a in ASSETS:
+        f = a.get("blend") or a.get("file") or ""
+        i = f.rfind("/objects/")
+        if i > 0:
+            roots[f[:i]] += 1
+    return roots.most_common(1)[0][0] if roots else None
+
+
+# Lean look files: a published look.blend keeps its collision helpers (c_<part>_#, hidden
+# from render) in the same collection as the look; S03's library props carry up to 1,500 of them each (89 % of all objects of the
+# room). The worker appends them and never shows them (obj_hidden0), but every object in the scene makes each later append slower
+# (Blender's append walks the scene), so a room of 700 models took an hour to load. So the first use of a look file
+# writes a copy without hidden mesh leaves to the cache (keyed like the models), and the scene appends that copy. What renders is
+# the same: those objects are never rendered.
+LEAN_VERSION = "1"
+LEAN_STATS = dict(made=0, used=0, dropped=0)
+
+
+def _lean_path(blend):
+    key = hashlib.sha1(f"{LEAN_VERSION}:{_file_id(blend)}".encode()).hexdigest()[:20]
+    return os.path.join(CACHE_DIR, "lean", key[:2], key + ".blend")
+
+
+def make_lean_copies(files=None):
+    """Before the scene is built: write the lean copy of every look file of this scene (or of `files`) that has none yet. Each file
+    is read into an emptied Blender session, so it costs what the file costs alone (the slow part of appending is the size of the
+    scene appended into)."""
+    todo = {}
+    for a in ASSETS:
+        f = a.get("blend")
+        if files is not None and f not in files:
+            continue
+        if f and f not in todo and os.path.exists(f):
+            p = _lean_path(f)
+            if not os.path.exists(p):
+                todo[f] = p
+    for blend, path in todo.items():
+        try:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            with bpy.data.libraries.load(blend, link=False) as (src, dst):
+                dst.collections = list(src.collections)
+            drop = [o for o in bpy.data.objects if o.hide_render and o.type == "MESH" and not o.children]
+            for o in drop:
+                bpy.data.objects.remove(o, do_unlink=True)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path[:-6] + f".tmp{os.getpid()}.blend"
+            bpy.data.libraries.write(tmp, set(bpy.data.collections), path_remap="ABSOLUTE", fake_user=True)
+            os.replace(tmp, path)
+            LEAN_STATS["made"] += 1
+            LEAN_STATS["dropped"] += len(drop)
+        except Exception as e:
+            print("making the lean look file failed, the original is used:", blend, e)
+    if todo:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def lean_blend(blend):
+    """The lean copy of a look file when there is one, else the file itself."""
+    p = _lean_path(blend)
+    if os.path.exists(p):
+        LEAN_STATS["used"] += 1
+        return p
+    return blend
+
+
+def remap_images():
+    """Content-keyed cache only: external images of models read back from the cache that live in another checkout's asset pack are
+    pointed at the same file of this checkout's pack (when it exists). Returns how many were remapped."""
+    if CACHE_KEYS != "content" or not ASSET_ROOT:
+        return 0
+    n = 0
+    for im in bpy.data.images:
+        if im.library is not None or im.packed_file is not None or im.source not in ("FILE", "TILED", "SEQUENCE") or not im.filepath:
+            continue
+        p = bpy.path.abspath(im.filepath)
+        if p.startswith(ASSET_ROOT + "/"):
+            continue
+        i = p.rfind("/assets/")
+        if i < 0:
+            continue
+        cand = os.path.join(ASSET_ROOT, p[i + len("/assets/"):])
+        if os.path.exists(cand):
+            im.filepath = cand
+            n += 1
+    return n
 
 
 def plan_assets():
@@ -89,6 +240,11 @@ def plan_assets():
                         states.append((f"{k}:{j}", cname))
             plan[i] = dict(key=key, main=main, states=states)
     ids = {}
+    files = list(dict.fromkeys(q["key"][1] if q["key"][0] == "glb" else q["key"][0] for q in plan))
+    if CACHE_KEYS == "content" and len(files) > 16:     # content keys: hash the files in threads (hashlib releases the GIL)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(min(int(MACHINE.get("hash_threads") or 16), THREADS or 16)) as ex:
+            ids.update(zip(files, ex.map(_file_id, files)))
     for q in plan:
         f = q["key"][1] if q["key"][0] == "glb" else q["key"][0]
         if f not in ids:
@@ -100,48 +256,154 @@ def plan_assets():
 def glb_cache_path(path):
     """Cache of a single glTF: after one import the objects are saved as a .blend library and read directly next time (the glTF
     importer takes about 0.5 s per file, and S01 has over three hundred)."""
-    if not USE_CACHE:
-        return None
-    st = os.stat(path)
-    k = hashlib.sha1(f"{GLB_VERSION}:{path}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()[:20]
+    if CACHE_KEYS == "content":
+        k = hashlib.sha1(f"{GLB_VERSION}:{_file_id(path)}".encode()).hexdigest()[:20]
+    else:
+        st = os.stat(path)
+        k = hashlib.sha1(f"{GLB_VERSION}:{path}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()[:20]
     return os.path.join(CACHE_DIR, "glb", k[:2], k + ".blend")
 
 
-def stored_models(sigs):
-    """The stored file that shares most models with this scene: (path, how many of this scene's models it holds), or (None, 0) when
-    none holds half of them. Each stored file has a list of its models' fingerprints beside it (.json)."""
-    from collections import Counter
-    need, best = Counter(sigs), (None, 0)
-    if not USE_CACHE or not os.path.isdir(CACHE_DIR):
-        return best
-    for name in sorted(os.listdir(CACHE_DIR)):
-        if not name.endswith(".json"):
-            continue
-        try:
-            side = json.load(open(os.path.join(CACHE_DIR, name)))
-        except Exception:
-            continue
-        blend = os.path.join(CACHE_DIR, name[:-5] + ".blend")
-        if side.get("version") != SCENE_VERSION or not os.path.exists(blend):
-            continue
-        n = sum((need & Counter(side["models"])).values())
-        if n > best[1]:
-            best = (blend, n)
-    return best if best[1] * 2 >= len(sigs) and best[1] else (None, 0)
+def prepare_shards():
+    """Before the scene is opened: plan the shard libraries, build the missing ones in parallel processes, read their
+    records and decide the dynamic models (shards.py). Returns the plan the later steps use (CP)."""
+    import shards as SH  # beside this file (no bpy)
+    t0 = time.time()
+    here = os.path.dirname(os.path.abspath(__file__))
+    code = SH.code_digest([os.path.abspath(__file__), os.path.join(here, "shards.py")])
+    flags = {k: look.get(k, True if k == "glass_shadows" else None) for k in SH.FLAGS}
+    plan = SH.plan(ASSETS, PLAN, ASSET_ROOT, CACHE_DIR, flags, code, n=int(MACHINE.get("shards", SH.DEFAULT_SHARDS)),
+                   extra=[SCENE_VERSION, GLB_VERSION, LEAN_VERSION, CACHE_KEYS, True])
+    procs = int(MACHINE.get("shard_procs") or THREADS or 8)   # shard builders while this process waits: its thread share (machine.threads)
+    if THREADS:
+        procs = min(procs, THREADS)
+    dyn0, why0 = SH.dynamic(ASSETS, PLAN, {}, look)      # dynamic by the look alone: built as one file, opened by this process
+    dshard = SH.dyn_shard(sorted(dyn0), PLAN, CACHE_DIR, code, flags, extra=[SCENE_VERSION, GLB_VERSION, LEAN_VERSION, CACHE_KEYS, True,
+                                                                                 os.path.realpath(ASSET_ROOT or "")]) if dyn0 and not why0 else None
+    ljobs = []
+    if dshard and not SH.ready(dshard):          # cold start: the dynamic file's lean copies in parallel jobs first (its long pole)
+        dfiles = {ASSETS[i].get("blend") for i in dyn0} - {None}
+        ljobs = SH.lean_jobs({f: _lean_path(f) for f in dfiles if os.path.exists(f) and not os.path.exists(_lean_path(f))}, CACHE_DIR)
+        dshard["after"] = [j["key"] for j in ljobs]
+    rec = SH.build(plan + ljobs + ([dshard] if dshard else []), scene_dir, os.path.abspath(__file__), PLAN, procs,
+                   os.path.join(CACHE_DIR, "shards", "logs"))
+    SHARD_STAT.update(shards=len(plan), built=rec["built"], reused=rec["reused"], by_other=rec["by_other"],
+                     built_keys=sorted(k for k, r in rec["shards"].items() if r.get("reused") is False), s_shards=rec["wall"], procs=procs,
+                     slowest=max([r.get("seconds", 0) for r in rec["shards"].values()] or [0]), workers=rec["workers"],
+                     utilisation=rec["utilisation"], lean_jobs=len(ljobs))
+    side = {}
+    for s_ in plan:
+        with open(s_["side"]) as f:
+            side.update(json.load(f)["models"])
+    dyn, why = SH.dynamic(ASSETS, PLAN, side, look)
+    SHARD_STAT.update(dynamic_by_look=len(dyn0), dynamic_shard=bool(dshard))
+    if why:
+        print("shards: every model is dynamic:", why, flush=True)
+    SHARD_STAT["evicted"] = SH.evict(CACHE_DIR, CACHE_GB, keep={s_["path"] for s_ in plan})
+    SHARD_STAT["s_prepare"] = round(time.time() - t0, 1)
+    return dict(plan=plan, side=side, dyn=dyn, base=dshard["path"] if dshard else None,
+                files={ASSETS[i].get("blend") for i in dyn} - {None})
 
 
-PLAN = plan_assets()
-BASE, N_STORED = stored_models([q["sig"] for q in PLAN])
+def place_models():
+    """After the scene is opened (the dynamic models' file, shards.dyn_shard, when there is one): the stragglers appended
+    (dynamic models found only by the shards' records), then one empty per static model as its holder; the empties get their
+    linked collections in link_shards, after the scene's own edits (force_instancing, material fx, thin glass), so those never
+    evaluate or walk the 17 k linked objects. Appending before linking matters: making an appended datablock local walks every
+    datablock the file already holds (BKE_lib_id_clear_library_data: quadratic, 21 s for 1.6 k objects into an empty file, 188 s
+    for 2.3 k more into 6 k), linked ones included. Returns (models placed, 0)."""
+    dyn = CP["dyn"]
+    t1 = time.time()
+    n_dyn, _ = build_assets(only=dyn) if dyn else (0, 0)
+    n = 0
+    for i, a in enumerate(ASSETS):
+        if i in dyn:
+            continue
+        h = bpy.data.objects.new("asset_" + a["body"], None)
+        h.instance_type = "COLLECTION"
+        h["holder_index"], h["asset_sig"], h["linked_model"] = i, PLAN[i]["sig"], 1
+        coll.objects.link(h)
+        n += 1
+    SHARD_STAT.update(linked=n, dynamic=len(dyn), s_dynamic=round(time.time() - t1, 1))
+    return n + n_dyn, 0
+
+
+def link_shards():
+    """Link the shard libraries (one read each, only the static models' collections) and give each static holder its
+    model's collection to instance."""
+    t0 = time.time()
+    plan, side, dyn = CP["plan"], CP["side"], CP["dyn"]
+    colls = {}
+    for s_ in plan:
+        want = sorted({side[PLAN[i]["sig"]]["collection"] for i in s_["indices"] if i not in dyn})
+        if not want:
+            continue
+        with bpy.data.libraries.load(s_["path"], link=True) as (src, dst):
+            dst.collections = list(want)
+        for c in dst.collections:
+            colls[c.name] = c
+    t1 = time.time()
+    uses = {}
+    for i, h in enumerate(holders):
+        if h is not None and h.get("linked_model"):
+            h.instance_collection = colls[side[PLAN[i]["sig"]]["collection"]]
+            for ob in h.instance_collection.all_objects:
+                if ob.type == "MESH" and ob.data is not None:
+                    uses[ob.data] = uses.get(ob.data, 0) + 1
+    t2 = time.time()
+    # force_instancing's shadow twins for the linked meshes too. A linked mesh instanced once has one user in Cycles, which then bakes
+    # its transform into world-space vertices; twins keep every mesh instanced (object space). Without them the AO-node crevice
+    # darkening of thin profiles (window sashes, cube shelves, 12 mm) is lost at sub-mm joints. The twins are local objects using
+    # the linked meshes (no copy).
+    n_tw = 0
+    tw_coll = next((c for c in bpy.data.collections if c.name == "skin_twins" and c.library is None), None)
+    if tw_coll is None:
+        tw_coll = bpy.data.collections.new("skin_twins")
+        sc.collection.children.link(tw_coll)
+    for me, k in uses.items():
+        if k > 1 or len(me.polygons) == 0:
+            continue
+        _make_twin(me, tw_coll)
+        n_tw += 1
+    SHARD_STAT.update(linked_collections=len(colls), libraries=len(bpy.data.libraries), s_link=round(t1 - t0, 1),
+                     s_instance=round(t2 - t1, 1), linked_twins=n_tw, s_twins=round(time.time() - t2, 1),
+                     dynamic_objects=sum(1 for o in bpy.data.objects if o.library is None and o.name != "skin_twin" and not o.name.startswith("skin_twin.")))
+    return n_tw
+
+
+ASSET_ROOT = _asset_root()
+if SHARD_JOB is not None:                         # the main process's plan rows for this shard's models
+    PLAN = [None] * len(ASSETS)
+    for _i, _q in SHARD_JOB["plan"].items():
+        PLAN[int(_i)] = dict(_q, key=tuple(_q["key"]))
+else:
+    PLAN = plan_assets()
+stage("keys")
+if SHARD_JOB is not None and SHARD_JOB.get("kind") == "lean":   # "copy dynamic models" job (shards.lean_jobs): lean copies only
+    make_lean_copies(set(SHARD_JOB["files"]))
+    print("@@LEAN", json.dumps(dict(key=SHARD_JOB["key"], lean=dict(LEAN_STATS), seconds=round(time.time() - T_START, 1))), flush=True)
+    sys.exit(0)
+if SHARD_JOB is not None:                         # a shard: its own files' lean copies
+    make_lean_copies({ASSETS[int(i)].get("blend") for i in SHARD_JOB["plan"]} - {None})
+else:                                             # the shards (built here when missing) made every file's lean copy
+    stage("lean_copies")
+    CP = prepare_shards()
+    stage("shards")
+    make_lean_copies(CP["files"])
+stage("lean_copies")
+BASE, N_STORED = None, 0
+if SHARD_JOB is None and CP.get("base"):          # the dynamic models, built beside the shards: opened, no append (shards.dyn_shard)
+    BASE, N_STORED = CP["base"], len(CP["dyn"])
 if BASE:
     try:
         bpy.ops.wm.open_mainfile(filepath=BASE, load_ui=False)
         os.utime(BASE)
     except Exception as e:
-        print("reading the stored models failed, building them again:", e)
+        print("reading the dynamic models' file failed, building them again:", e)
         BASE, N_STORED = None, 0
 if not BASE:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-CACHE_HIT = bool(BASE)            # reported in the timings: the models came from a stored file
+N_REMAPPED = remap_images() if BASE else 0
 sc = bpy.context.scene
 coll = sc.collection
 stage("open")
@@ -174,7 +436,12 @@ def material(name, rgba):
         sc_ = tex.get("scale", 1.0)
         mp.inputs["Scale"].default_value = (sc_, sc_, sc_)
         mp.inputs["Rotation"].default_value = tex.get("rot", (0, 0, 0))
-        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        if tex.get("loc"):                # optional offset in texture units: composes a designed panel (a mural) on its wall; absent = unchanged
+            mp.inputs["Location"].default_value = tuple(tex["loc"])
+        if tex.get("space") == "world":   # one mapping origin for every piece of a surface (the shell's walls split by openings); z = 0 is the floor
+            nt.links.new(nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"], mp.inputs["Vector"])
+        else:
+            nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
 
         def img(path, colorspace):
             node = nt.nodes.new("ShaderNodeTexImage")
@@ -355,12 +622,25 @@ def skin_material(name, L):
     b = nt.nodes["Principled BSDF"]
     kind = L.get("kind", "cloth")
     col = None
+    uvec = None
+    if L.get("uv_scale"):                                 # a fabric scan tiled at its real size (household members' clothes): texture coordinates scaled
+        um = nt.nodes.new("ShaderNodeUVMap")
+        um.uv_map = "uv"
+        mp = nt.nodes.new("ShaderNodeMapping")
+        sc_ = float(L["uv_scale"])
+        mp.inputs["Scale"].default_value = (sc_, sc_, 1.0)
+        nt.links.new(um.outputs["UV"], mp.inputs["Vector"])
+        uvec = mp.outputs["Vector"]
     if L.get("diffuse"):
         d = nt.nodes.new("ShaderNodeTexImage")
         d.image = bpy.data.images.load(L["diffuse"], check_existing=True)
+        if uvec is not None:
+            nt.links.new(uvec, d.inputs["Vector"])
         col = d.outputs["Color"]
         if "sat" in L or "tint" in L:
             hs = nt.nodes.new("ShaderNodeHueSaturation")
+            if "hue" in L:
+                hs.inputs["Hue"].default_value = L["hue"]
             hs.inputs["Saturation"].default_value = L.get("sat", 1.0)
             hs.inputs["Value"].default_value = L.get("gain", 1.0)
             nt.links.new(col, hs.inputs["Color"])
@@ -379,6 +659,8 @@ def skin_material(name, L):
         n = nt.nodes.new("ShaderNodeTexImage")
         n.image = bpy.data.images.load(L["normal"], check_existing=True)
         n.image.colorspace_settings.name = "Non-Color"
+        if uvec is not None:
+            nt.links.new(uvec, n.inputs["Vector"])
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nm.inputs["Strength"].default_value = L.get("normal_strength", 1.0)
         nt.links.new(n.outputs["Color"], nm.inputs["Color"])
@@ -463,7 +745,18 @@ def skin_material(name, L):
             r = nt.nodes.new("ShaderNodeTexImage")
             r.image = bpy.data.images.load(L["rough_map"], check_existing=True)
             r.image.colorspace_settings.name = "Non-Color"
-            nt.links.new(r.outputs["Color"], b.inputs["Roughness"])
+            if uvec is not None:
+                nt.links.new(uvec, r.inputs["Vector"])
+            rr = r.outputs["Color"]
+            if "rough_gain" in L:                           # a scanned roughness map moved towards the fabric's own roughness
+                mr = nt.nodes.new("ShaderNodeMath")
+                mr.operation = "MULTIPLY_ADD"
+                mr.inputs[1].default_value = float(L["rough_gain"][0])
+                mr.inputs[2].default_value = float(L["rough_gain"][1])
+                mr.use_clamp = True
+                nt.links.new(rr, mr.inputs[0])
+                rr = mr.outputs[0]
+            nt.links.new(rr, b.inputs["Roughness"])
     return mat
 
 
@@ -514,10 +807,10 @@ def _under(holder_set):
     return out
 
 
-def build_assets():
+def build_assets(only=None):
     """External models (collections in a .blend, or glTF): look only, following the pose of the matching MuJoCo body.
     Each .blend is opened once; a collection / file placed several times is read once and the rest are copies sharing meshes.
-    With a stored file open (BASE), the models it holds are taken over, those this scene does not have are removed, and only the
+    With the dynamic models' file open (BASE), the models it holds are taken over, those this scene does not have are removed, and only the
     missing ones are loaded. Returns (models loaded or copied now, models removed)."""
     assets = ASSETS
     holders = [None] * len(assets)
@@ -544,7 +837,7 @@ def build_assets():
                 h.name, h["holder_index"] = "asset_" + assets[i]["body"], i
                 if PLAN[i]["main"]:
                     first.setdefault(PLAN[i]["key"], (h, [o for o in kept[h] if o.get("asset_own")]))
-    todo = [i for i, h in enumerate(holders) if h is None]
+    todo = [i for i, h in enumerate(holders) if h is None and (only is None or i in only)]
     for i in todo:
         h = bpy.data.objects.new("asset_" + assets[i]["body"], None)
         h["holder_index"], h["asset_sig"] = i, PLAN[i]["sig"]
@@ -578,7 +871,7 @@ def build_assets():
         want = list(dict.fromkeys(want))
         cmap = {}
         if want:
-            with bpy.data.libraries.load(blend, link=False) as (src, dst):
+            with bpy.data.libraries.load(lean_blend(blend), link=False) as (src, dst):
                 have = [n for n in want if n in src.collections]
                 dst.collections = list(have)
             cmap = dict(zip(have, dst.collections))
@@ -635,54 +928,85 @@ def build_assets():
     return len(todo), n_removed
 
 
-def store_models():
-    """Save the models as they are now (before anything of this scene's own is built) with the list of their fingerprints, and
-    remove what the folder holds beyond its limit or from an earlier version."""
-    sigs = sorted(q["sig"] for q in PLAN)
-    path = os.path.join(CACHE_DIR, hashlib.sha1(json.dumps([SCENE_VERSION, sigs]).encode()).hexdigest()[:20] + ".blend")
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    bpy.context.preferences.filepaths.save_version = 0          # no .blend1 backups
-    tmp = path[:-6] + f".tmp{os.getpid()}.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=tmp, copy=True, compress=False, relative_remap=False)
-    os.replace(tmp, path)                                        # write a temporary file, then rename: processes preparing the same scene at once never read half a file
-    with open(path[:-6] + f".tmp{os.getpid()}.json", "w") as f:
-        json.dump(dict(version=SCENE_VERSION, models=sigs), f)
-    os.replace(path[:-6] + f".tmp{os.getpid()}.json", path[:-6] + ".json")
-    files = sorted((os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR) if f.endswith(".blend") and ".tmp" not in f), key=os.path.getmtime, reverse=True)
-    total, cap = 0, CACHE_GB * 1e9
-    for f in files:
-        side = f[:-6] + ".json"
+if SHARD_JOB is not None:                          # one shard library: one copy of each of its models
+    N_LOADED, N_REMOVED = build_assets(only=set(SHARD_JOB["reps"]))
+else:
+    N_LOADED, N_REMOVED = place_models()
+
+
+def curves_to_meshes():
+    """Every local CURVE / SURFACE / FONT object becomes a plain mesh object (same name, parent, transform,
+    collections, materials, visibility flags and custom properties). A curve is tessellated again whenever the depsgraph
+    re-evaluates it (its holder moved): Cycles then sees new geometry and rebuilds the attributes of the whole scene (+3-5 s per
+    frame). The asset pipeline converts them in the look files; this does it at build time for look files not converted yet
+    (a no-op once they are)."""
+    obs = [o for o in bpy.data.objects if o.type in ("CURVE", "SURFACE", "FONT") and o.library is None]
+    if not obs:
+        return 0
+    dg = bpy.context.evaluated_depsgraph_get()
+    n = 0
+    for ob in obs:
         try:
-            current = json.load(open(side)).get("version") == SCENE_VERSION
-        except Exception:
-            current = False
-        total += os.path.getsize(f) if current else 0
-        if f != path and (not current or total > cap):
-            os.remove(f)
-            if os.path.exists(side):
-                os.remove(side)
+            me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+        except Exception as e:
+            print("curve to mesh failed, kept as a curve:", ob.name, e, flush=True)
+            continue
+        new = bpy.data.objects.new(ob.name + ".rp_mesh", me)
+        for c in ob.users_collection:
+            c.objects.link(new)
+        new.parent, new.parent_type = ob.parent, ob.parent_type
+        if ob.parent_type == "BONE":
+            new.parent_bone = ob.parent_bone
+        new.matrix_parent_inverse = ob.matrix_parent_inverse.copy()
+        new.matrix_basis = ob.matrix_basis.copy()
+        for k, sl in enumerate(ob.material_slots):
+            if k < len(new.material_slots) and sl.link == "OBJECT":
+                new.material_slots[k].link = "OBJECT"
+                new.material_slots[k].material = sl.material
+        for a in ("hide_render", "hide_viewport", "visible_camera", "visible_diffuse", "visible_glossy", "visible_transmission",
+                  "visible_volume_scatter", "visible_shadow", "is_holdout", "is_shadow_catcher", "pass_index"):
+            try:
+                setattr(new, a, getattr(ob, a))
+            except Exception:
+                pass
+        for k in ob.keys():
+            try:
+                new[k] = ob[k]
+            except Exception:
+                pass
+        for ch in list(ob.children):              # the new object has the same world matrix: children keep theirs
+            ch.parent = new
+        name, data = ob.name, ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        new.name = name
+        if data is not None and data.users == 0:
+            try:
+                bpy.data.curves.remove(data)          # curve, surface and text data all live in bpy.data.curves
+            except Exception:
+                pass
+        n += 1
+    return n
 
 
-N_LOADED, N_REMOVED = build_assets()
+N_CURVES = curves_to_meshes()
+STAGES["curves_to_mesh"] = N_CURVES
+if N_LOADED:
+    N_REMAPPED += remap_images()                   # lean copies made by another checkout point at its pack
+STAGES["lean"] = dict(LEAN_STATS)
 stage("assets")
-# stored when loading took long: a scene of a few objects builds in seconds and a stored file would only take space; a stored file
-# that needed only a few more models is left as it is
-if USE_CACHE and STAGES["assets"] >= 15.0:
-    try:
-        store_models()
-    except Exception as e:
-        print("storing the models failed:", e)
-    stage("cache_save")
-build_geoms()
-stage("geoms")
-build_skins()
-stage("skins")
+if SHARD_JOB is None:
+    build_geoms()
+    stage("geoms")
+    build_skins()
+    stage("skins")
 
 # ---- after building or reading back: find the objects again by their tags
 geoms = [None] * len(spec["objects"])
 skins = [None] * len(spec["skins"])
 holders = [None] * len(look.get("assets", []))
 for ob in bpy.data.objects:
+    if ob.library is not None:                     # objects inside linked shard libraries are no holders of this scene
+        continue
     if "geom_index" in ob:
         geoms[ob["geom_index"]] = ob
     elif "skin_index" in ob:
@@ -690,11 +1014,16 @@ for ob in bpy.data.objects:
     elif "holder_index" in ob:
         holders[ob["holder_index"]] = ob
 skins = [(ob, s["nvert"]) for ob, s in zip(skins, spec["skins"])]
-import resident_detail  # noqa: E402  the resident's head detail: per-frame head registration, expression, strand poses
-HEAD_FX = resident_detail.bl_setup(skins, look.get("skins", {}))
+import resident_detail  # the resident's head detail: per-frame head registration, expression, strand poses
+import water_fx  # running water of taps and showers (water_fx.py)
+
+# a shard build process makes no skins (build_skins runs in the render process only): its skins list holds None
+HEAD_FX = resident_detail.bl_setup(skins, look.get("skins", {})) if SHARD_JOB is None else {}
 h_index = {h: i for i, h in enumerate(holders)}
 h_objs = [[] for _ in holders]                 # all objects under each holder
 for ob in bpy.data.objects:
+    if ob.library is not None:                 # inside a linked model (its holder instances it whole)
+        continue
     p = ob
     while p.parent is not None:
         p = p.parent
@@ -714,6 +1043,47 @@ for objs in h_objs:
 stage("index")
 
 
+TWIN = dict(coll=None, users={}, lazy=False, done=set(), n_lazy=0, linked=set())
+
+
+def _make_twin(me, coll):
+    tw = bpy.data.objects.new("skin_twin", me)
+    tw.location = (0.0, 0.0, -500.0)
+    tw.scale = (1e-4, 1e-4, 1e-4)
+    tw.visible_camera = False
+    tw.visible_glossy = False
+    tw.visible_transmission = False
+    coll.objects.link(tw)
+
+
+def twin_holder(i):
+    """Give holder i's single-user meshes their twins the first time it moves (one mesh re-export now
+    instead of one every frame it moves)."""
+    if i in TWIN["done"]:
+        return 0
+    TWIN["done"].add(i)
+    n = 0
+    h = holders[i]
+    if h is not None and h.instance_type == "COLLECTION" and h.instance_collection is not None:
+        # a linked model placed once (from a shard): its meshes have one user, so Cycles bakes the transform into them and
+        # re-exports them on every move (3-6 s per frame while a robot carries it); a twin makes them instances
+        coll = h.instance_collection
+        if sum(1 for x in holders if x is not None and x.instance_collection == coll) == 1:
+            for o in coll.all_objects:
+                if o.type == "MESH" and o.data not in TWIN["linked"] and o.data.users <= 1 and len(o.data.polygons):   # link_shards may have twinned it
+                    TWIN["linked"].add(o.data)
+                    _make_twin(o.data, TWIN["coll"])
+                    n += 1
+    for o in h_objs[i]:
+        me = o.data if o.type == "MESH" and o.library is None else None
+        if me is not None and TWIN["users"].get(me, 0) == 1 and len(me.polygons):
+            TWIN["users"][me] = 2
+            _make_twin(me, TWIN["coll"])
+            n += 1
+    TWIN["n_lazy"] += n
+    return n
+
+
 def force_instancing():
     """Make every mesh an "instance" in Cycles.
     For final renders Cycles uses a static BVH: a mesh used by a single object has its transform baked into the vertices and
@@ -726,7 +1096,9 @@ def force_instancing():
     sc.collection.children.link(twins)
     # objects with modifiers (bevel, subdivision) recompute their mesh every frame and cannot share it: apply the modifiers to plain meshes first
     skin_obs = {ob for ob in bpy.data.objects if "skin_index" in ob}
-    mods = [ob for ob in bpy.data.objects if ob.type == "MESH" and len(ob.modifiers) and ob not in skin_obs]
+    mods = [ob for ob in bpy.data.objects if ob.type == "MESH" and len(ob.modifiers) and ob not in skin_obs and ob.library is None]
+    if SHARD_JOB is not None and SHARD_JOB.get("raw"):  # the dynamic models' file: left exactly as build_assets made it
+        mods = []
     if mods:
         try:
             dg = bpy.context.evaluated_depsgraph_get()
@@ -736,27 +1108,96 @@ def force_instancing():
                 ob.data = me
         except Exception as e:
             print("applying modifiers failed (rendering is unaffected; these objects only sync more slowly when they move):", e)
+    if SHARD_JOB is not None:                       # a shard library: modifiers applied, twins are the scene's business
+        return 0
+    # Without twins a steady robot-camera view is 0.25-0.35 s faster, but every move of a model costs 5-6 s (Cycles bakes the
+    # transform of a single-user mesh into its vertices and re-exports it: "Computing attributes").
     users = {}
     for ob in bpy.data.objects:
-        if ob.type == "MESH":
+        if ob.type == "MESH" and ob.library is None:   # models in linked libraries are instances already
             users[ob.data] = users.get(ob.data, 0) + 1
+    TWIN.update(coll=twins, users=users, lazy=True)        # linked models placed once get their twins on their first move
     n = 0
     for me, k in users.items():
         if k > 1 or len(me.polygons) == 0:
             continue
-        tw = bpy.data.objects.new("skin_twin", me)
-        tw.location = (0.0, 0.0, -500.0)
-        tw.scale = (1e-4, 1e-4, 1e-4)
-        tw.visible_camera = False
-        tw.visible_glossy = False
-        tw.visible_transmission = False
-        twins.objects.link(tw)
+        users[me] = 2
+        _make_twin(me, twins)
         n += 1
     return n
 
 
-N_TWINS = force_instancing() if look.get("instancing", True) else 0
+N_TWINS = force_instancing()
 stage("instancing")
+
+
+def thin_glass(thin=0.1):
+    """Thin glass (look["thin_glass"]): panes, shower screens, glazed doors and glass shelves are seen by
+    camera and glossy rays as the refracting glass they are, but by diffuse and shadow rays as a tinted transparent sheet (for a
+    thin flat slab the light passes almost undeviated, so this is close to exact). Why: refractive caustics are off, so Cycles drops
+    every path that crosses the glass after a diffuse bounce; fix_glass_shadow lets shadow rays through, but the indirect light and
+    the BSDF-sampled share of lamp light behind a pane were still lost, and a shower screen between the lamps and the shower corner
+    read 30-50 % too dark (S04; caustics on as the reference). Objects: mesh objects with a transmissive material
+    (Principled transmission >= 0.5 or driven) whose bounding box is thin (smallest side under `thin` of the middle one).
+    Glassware (cups, bottles, lenses) is not thin and keeps full refraction. Returns the names of the objects treated."""
+    if not look.get("thin_glass") or (SHARD_JOB is not None and SHARD_JOB.get("raw")):
+        return []
+    trans = set()
+    for mat in bpy.data.materials:
+        if mat.library is not None:                     # a linked shard's materials were treated when the shard was built
+            continue
+        for b in principled(mat):
+            tw = b.inputs["Transmission Weight"]
+            if tw.is_linked or tw.default_value >= 0.5:
+                trans.add(mat.name)
+                break
+    if not trans:
+        return []
+    is_thin, users = {}, {}
+    for ob in bpy.data.objects:
+        if ob.type != "MESH" or not ob.data or ob.library is not None or len(ob.data.vertices) < 4:
+            continue
+        mats = [s.material for s in ob.material_slots if s.material is not None and s.material.library is None and s.material.name in trans]
+        if not mats:
+            continue
+        if ob.data not in is_thin:
+            co = np.empty(3 * len(ob.data.vertices), np.float32)
+            ob.data.vertices.foreach_get("co", co)
+            is_thin[ob.data] = np.ptp(co.reshape(-1, 3), axis=0)
+        ext = np.sort(is_thin[ob.data] * np.abs(np.asarray(ob.scale)))      # the object's own scale on its local axes
+        flat = bool(ext[1] > 0 and ext[0] <= thin * ext[1])
+        for mt in mats:
+            users.setdefault(mt.name, []).append((ob, flat))
+    done = []
+    for name, obs in users.items():
+        thin_obs = [ob for ob, t in obs if t]
+        if not thin_obs:
+            continue
+        mat = next(m for m in bpy.data.materials if m.name == name and m.library is None)
+        if len(thin_obs) < len(obs):                    # shared with glassware: the panes get their own copy
+            mat2 = mat.copy()
+            for ob in thin_obs:
+                for sl in ob.material_slots:
+                    if sl.material is mat:
+                        sl.material = mat2
+            mat = mat2
+        if not fix_glass_shadow(mat) and not mat.get("glass_shadow_set"):
+            continue
+        nt = mat.node_tree
+        lp = next((n for n in nt.nodes if n.type == "LIGHT_PATH"), None)
+        mix = next((n for n in nt.nodes if n.type == "MIX_SHADER" and n.inputs[0].is_linked and n.inputs[0].links[0].from_node == lp), None)
+        if lp is None or mix is None:
+            continue
+        mx = nt.nodes.new("ShaderNodeMath")
+        mx.operation = "MAXIMUM"
+        nt.links.new(lp.outputs["Is Shadow Ray"], mx.inputs[0])
+        nt.links.new(lp.outputs["Is Diffuse Ray"], mx.inputs[1])
+        nt.links.new(mx.outputs[0], mix.inputs[0])
+        mat["thin_glass"] = True
+        done.extend(ob.name for ob in thin_obs)
+    return done
+
+
 
 
 # ====================================================================== material fixes (in the render process only; asset files are not changed)
@@ -919,7 +1360,7 @@ def _match(name, pat):
 def scoped_objects(body=None):
     """body is a MuJoCo body name, * wildcards allowed. Without it, all objects."""
     if not body:
-        return [o for o in bpy.data.objects if o.type == "MESH"]
+        return [o for o in bpy.data.objects if o.type == "MESH" and o.library is None]
     out = []
     for a, objs in zip(look.get("assets", []), h_objs):
         if _match(a["body"], body):
@@ -960,12 +1401,14 @@ def apply_material_fx():
     glass layer), mirror=1 (mirror). Scenes can add more with look["material_fx"] = [dict(body=..., material=...,
     smudge=0.3 | screen=True | mirror=True | set={input name: value})]."""
     n = dict(glass=0, smudge=0, screen=0, mirror=0)
+    if SHARD_JOB is not None and SHARD_JOB.get("raw"):
+        return n
     if look.get("glass_shadows", True):
         for m in bpy.data.materials:
-            if m.use_nodes and m.node_tree and fix_glass_shadow(m):
+            if m.library is None and m.use_nodes and m.node_tree and fix_glass_shadow(m):
                 n["glass"] += 1
     for m in bpy.data.materials:
-        if not (m.use_nodes and m.node_tree):
+        if m.library is not None or not (m.use_nodes and m.node_tree):     # linked shards were treated when built
             continue
         if m.get("mirror"):
             make_mirror(m); n["mirror"] += 1
@@ -973,7 +1416,7 @@ def apply_material_fx():
             make_screen(m); n["screen"] += 1
         if m.get("smudge"):
             n["smudge"] += bool(add_smudge(m, float(m["smudge"])))
-    for fx in look.get("material_fx", []):
+    for fx in ([] if SHARD_JOB is not None else look.get("material_fx", [])):     # the scene's own: dynamic models only (shards.py)
         for m in scoped_materials(fx.get("body"), fx.get("material", "*"), fx.get("object", "*"), own=fx.get("own", False)):
             if fx.get("mirror"):
                 make_mirror(m, fx.get("rough", 0.0)); n["mirror"] += 1
@@ -1118,6 +1561,8 @@ def build_look(L):
         lo.visible_camera = bool(Ld.get("visible", False))
         if not Ld.get("glossy", True):
             lo.visible_glossy = False
+        if "transmission" in Ld:
+            lo.visible_transmission = bool(Ld["transmission"])
         if Ld.get("unblock"):                           # bulb inside a shade: the shade (objects of these bodies) does not block this light, and keeps only a little glow for the eye
             try:
                 bc = bpy.data.collections.new(f"unblock_{name}")
@@ -1187,6 +1632,52 @@ def build_look(L):
 
 FX_COUNT = apply_material_fx()
 stage("material_fx")
+THIN_GLASS = thin_glass()
+stage("thin_glass")
+
+
+
+
+def finish_shard():
+    """A shard library: each model (holder at the origin and everything below it) in its own collection, saved; beside it the
+    models' records for the scene that links it (collection, vt_ names, states)."""
+    models, _own = {}, {}
+    for h in ([] if SHARD_JOB.get("raw") else [ob for ob in bpy.data.objects if "holder_index" in ob]):
+        i = int(h["holder_index"])
+        sig = PLAN[i]["sig"]
+        c = bpy.data.collections.new("cp_" + sig)
+        objs = [h] + h_objs[h_index[h]]
+        for o in objs:
+            c.objects.link(o)
+            for uc in list(o.users_collection):
+                if uc is not c:
+                    uc.objects.unlink(o)
+        del h["holder_index"]
+        h["shard_model"] = i
+        c.use_fake_user = True
+        names = [strip_suffix(o.name) for o in objs]
+        mats = sorted({strip_suffix(sl.material.name) for o in objs for sl in o.material_slots if sl.material is not None})
+        models[sig] = dict(collection=c.name, index=i, objects=len(objs), vt=any(n.startswith("vt_") for n in names + mats),
+                           states=any(o.get("state_slot") is not None for o in objs))
+    os.makedirs(os.path.dirname(SHARD_JOB["out"]), exist_ok=True)
+    bpy.context.preferences.filepaths.save_version = 0
+    tmp = SHARD_JOB["out"][:-6] + f".tmp{os.getpid()}.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=tmp, copy=True, compress=False, relative_remap=False)
+    os.replace(tmp, SHARD_JOB["out"])
+    stat = dict(key=SHARD_JOB["key"], models=len(models), objects=len(bpy.data.objects), stages=STAGES, lean=dict(LEAN_STATS),
+                remapped=N_REMAPPED, fx=FX_COUNT, thin_glass=len(THIN_GLASS), seconds=round(time.time() - T_START, 1))
+    tmp = SHARD_JOB["side"][:-5] + f".tmp{os.getpid()}.json"
+    with open(tmp, "w") as f:
+        json.dump(dict(models=models, stat=stat), f)
+    os.replace(tmp, SHARD_JOB["side"])
+    print("@@SHARD", json.dumps(stat), flush=True)
+
+
+if SHARD_JOB is not None:
+    finish_shard()
+    sys.exit(0)
+N_TWINS += link_shards()
+stage("link")
 build_look(look)
 stage("look")
 
@@ -1212,7 +1703,7 @@ DEFAULTS = dict(
     clamp_direct=0.0, clamp_indirect=10.0, caustics=False, blur_glossy=1.0, light_tree=True, guiding=False,
     texture_limit="OFF",             # "OFF" / "4096" / "2048" / "1024"...: largest texture edge
     filter_width=1.5,
-    view="AgX", look="AgX - Medium High Contrast", exposure=None, gamma=1.0,
+    view="AgX", look="AgX - Base Contrast", exposure=None, gamma=1.0,   # Base Contrast (not Medium High): window clip 7-17% -> 0-5%, interior metering unchanged (exposure check)
     white_balance=None,              # (colour temperature K, tint); None: no white balance
     dof=None,                        # dict(fstop=2.8, focus="auto" | distance (m) | [x, y, z])
     motion_blur=0.0,                 # shutter (fraction of a frame); rigid bodies and camera only, the request must carry the previous frame (see prev in render)
@@ -1226,12 +1717,19 @@ DEFAULTS = dict(
     color_depth="8", file_format="PNG",   # "JPEG" writes JPEG directly (observations for the model: no PNG compression and re-encoding)
     jpeg_quality=90, png_compression=15,
     eevee_samples=32, eevee_raytracing=True, eevee_gi=True,
+    viewport_off=False,              # True (agent presets): the scene's content is disabled in viewports, so the viewport depsgraph that
+    #                                  every bpy.ops call updates no longer evaluates it (0.6-0.9 s per view in the whole home;
+    #                                  renders are unchanged: they evaluate their own depsgraph). Costs a few seconds when switched.
     auto_exposure=None,              # auto exposure is done in the client (agent_view.AgentView); the render process ignores this key.
     #                                  Reason: reading an image back or changing samples / resolution for a pre-render in the render
     #                                  process makes Cycles resync the scene (3–5 s more per frame); changing only the exposure does not
 )
 cur = {}                           # settings currently in effect
+_SETTINGS_TAG = [0]
+_SELF_TAGGING = {"exposure", "view", "look", "gamma", "white_balance", "file_format", "jpeg_quality", "png_compression", "color_depth",
+                 "dof", "viewport_off", "auto_exposure", "vignette", "grain"}   # changing these needs no scene tag (apply_settings)
 DEVICE = "?"
+DEVICE_NAMES = []                  # the devices Cycles renders on (reported in the start-up timings)
 
 
 def setup_devices():
@@ -1255,6 +1753,7 @@ def setup_devices():
     for d in prefs.devices:
         d.use = d.type == prefs.compute_device_type
     DEVICE = prefs.compute_device_type
+    DEVICE_NAMES[:] = [d.name for d in prefs.devices if d.use]
     sc.cycles.device = "GPU"
 
 
@@ -1403,6 +1902,9 @@ def apply_settings(req_settings, samples):
         except Exception:
             pass
     _try(sc.render, "use_persistent_data", bool(s["persistent"]))
+    if MACHINE.get("render_threads") or THREADS:      # Cycles' host threads: the job's cores (machine.render_threads / threads), not every core
+        _try(sc.render, "threads_mode", "FIXED")
+        _try(sc.render, "threads", max(1, min(int(MACHINE.get("render_threads") or THREADS), THREADS or 10 ** 6)))
     _try(sc.render, "use_simplify", s["simplify_subdiv"] is not None)
     if s["simplify_subdiv"] is not None:
         _try(sc.render, "simplify_subdivision_render", int(s["simplify_subdiv"]))
@@ -1410,7 +1912,6 @@ def apply_settings(req_settings, samples):
     _try(vs, "view_transform", s["view"])
     if not _try(vs, "look", s["look"] or "None"):
         _try(vs, "look", "None")
-    _try(vs, "exposure", s["exposure"])
     _try(vs, "gamma", s["gamma"])
     wb = s["white_balance"]
     if hasattr(vs, "use_white_balance"):
@@ -1418,20 +1919,18 @@ def apply_settings(req_settings, samples):
         if wb is not None:
             _try(vs, "white_balance_temperature", float(wb[0]))
             _try(vs, "white_balance_tint", float(wb[1]))
-    _try(sc.render.image_settings, "file_format", s["file_format"])
-    if s["file_format"] == "JPEG":
-        _try(sc.render.image_settings, "quality", int(s["jpeg_quality"]))
-        _try(sc.render.image_settings, "color_mode", "RGB")
-    else:
-        _try(sc.render.image_settings, "color_mode", "RGBA" if s["file_format"] == "PNG" and sc.render.film_transparent else "RGB")
-        _try(sc.render.image_settings, "color_depth", str(s["color_depth"]))
-        _try(sc.render.image_settings, "compression", int(s["png_compression"]))
     _try(sc.render, "use_motion_blur", s["motion_blur"] > 0)
     if s["motion_blur"] > 0:
         _try(sc.render, "motion_blur_shutter", s["motion_blur"])
         _try(c, "motion_blur_position", "END")
     if not cur or any(cur.get(k) != s[k] for k in ("denoise_mix", "bloom", "distortion", "denoise")):
         build_compositor(s)
+    # Cycles' own settings (sc.cycles: seed, samples, bounces, ...) are add-on properties: setting them does not tag the scene, and
+    # a persistent-data render keeps using the old values until something else does. When one of them changed, change the filepath once (an ordinary scene update, 0.4-0.7 s in the whole home;
+    # scene.update_tag() would make Cycles rebuild every object: 50 s). Colour management and image settings tag by themselves.
+    if not cur or any(cur.get(k) != v for k, v in s.items() if k not in _SELF_TAGGING):
+        _SETTINGS_TAG[0] += 1
+        sc.render.filepath = "//rp_settings_%d" % _SETTINGS_TAG[0]
     cur.clear()
     cur.update(s)
     return s
@@ -1626,25 +2125,36 @@ def _emit_mask(mat, strength_socket, mask):
         tc = nt.nodes.new("ShaderNodeTexCoord")
         sep = nt.nodes.new("ShaderNodeSeparateXYZ")
         nt.links.new(tc.outputs["Object"], sep.inputs[0])
-        mr = nt.nodes.new("ShaderNodeMapRange")
-        lo, hi = float(mask.get("min", -1e9)), float(mask.get("max", 1e9))
-        soft = float(mask.get("soft", 0.01))
-        mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = lo - soft, lo + soft
-        nt.links.new(sep.outputs["XYZ".index(mask.get("axis", "z").upper())], mr.inputs["Value"])
-        mr2 = nt.nodes.new("ShaderNodeMapRange")
-        mr2.inputs["From Min"].default_value, mr2.inputs["From Max"].default_value = hi - soft, hi + soft
-        mr2.inputs["To Min"].default_value, mr2.inputs["To Max"].default_value = 1.0, 0.0
-        nt.links.new(sep.outputs["XYZ".index(mask.get("axis", "z").upper())], mr2.inputs["Value"])
-        mul = nt.nodes.new("ShaderNodeMath")
-        mul.operation = "MULTIPLY"
-        nt.links.new(mr.outputs[0], mul.inputs[0])
-        nt.links.new(mr2.outputs[0], mul.inputs[1])
-        mul2 = nt.nodes.new("ShaderNodeMath")
-        mul2.operation = "MULTIPLY"
-        nt.links.new(mul.outputs[0], mul2.inputs[0])
-        nt.links.new(val.outputs[0], mul2.inputs[1])
-        nt.links.new(mul2.outputs[0], strength_socket)
+        ramps = _mask_ramps(mask)
+        coord = sep.outputs["XYZ".index(mask.get("axis", "z").upper())]
+        out = val.outputs[0]
+        for f0, f1, t0, t1 in ramps:       # one Map Range per bound the mask gives; a missing bound is open (no node)
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = f0, f1
+            mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = t0, t1
+            nt.links.new(coord, mr.inputs["Value"])
+            mul = nt.nodes.new("ShaderNodeMath")
+            mul.operation = "MULTIPLY"
+            nt.links.new(out, mul.inputs[0])
+            nt.links.new(mr.outputs[0], mul.inputs[1])
+            out = mul.outputs[0]
+        nt.links.new(out, strength_socket)
     return val
+
+
+def _mask_ramps(mask):
+    """The Map Range ramps of an emission mask {"axis", "min", "max", "soft"} (object coordinates): a rising ramp at min and a falling
+    ramp at max, each only when that bound is given. A missing bound used to be +-1e9, where bound +- soft rounds to the same float32
+    and Cycles' Map Range then returns 0, so a mask without "max" (or "min") never glowed (S01)."""
+    soft = float(mask.get("soft", 0.01))
+    ramps = []
+    if mask.get("min") is not None:
+        lo = float(mask["min"])
+        ramps.append((lo - soft, lo + soft, 0.0, 1.0))
+    if mask.get("max") is not None:
+        hi = float(mask["max"])
+        ramps.append((hi - soft, hi + soft, 1.0, 0.0))
+    return ramps
 
 
 def _new_image_node(mat, obj, e):
@@ -2060,6 +2570,10 @@ def _set_liquids(shapes):
     """Show the liquid shapes of this moment; objects are kept and reused, those not needed are hidden. A container whose asset has
     a water surface of its own (its level target is in the target table) is left to that."""
     shapes = [s for s in (shapes or ()) if not (s["shape"] == "body" and s.get("target") and targets.get(s["target"]))]
+    jets = [s for s in shapes if s["shape"] == "jet"]
+    shapes = [s for s in shapes if s["shape"] != "jet"]
+    if jets or water_fx.ACTIVE:                        # running water (roboaide/render/water_fx.py); absent when no tap runs with fx on
+        water_fx.set_jets(jets, coll)
     for i, s in enumerate(shapes):
         if i == len(_liquid_objs):
             ob = bpy.data.objects.new(f"liquid_{i}", _liquid_cylinder())
@@ -2138,6 +2652,8 @@ def apply_visual_state(state):
 
 def refresh_holder(i, base_hidden):
     hide = bool(base_hidden) or bool(h_hide[i])
+    if holders[i] is not None and holders[i].instance_type == "COLLECTION":     # a linked model, shown or hidden whole
+        holders[i].hide_render = hide
     for o in h_objs[i]:
         st = o.get("state_slot")
         o.hide_render = hide or obj_hidden0[o] or o in obj_hide or (st is not None and f"{i}/{st}" not in state_show)
@@ -2150,6 +2666,13 @@ for i, a in enumerate(look.get("assets", [])):
         state_slots.append((i, k, np.asarray(st["values"], float)))
         state_show.add(f"{i}/{k}:{int(np.argmin(np.abs(np.asarray(st['values'], float) - st.get('initial', 0.0))))}")
 
+if TWIN["lazy"] and look.get("free_bodies"):
+    # linked models on a free joint (look["free_bodies"]: they can be carried) get their shadow twins now, once the models are linked
+    # (after force_instancing): made on the first move they cost that frame 16-17 s (new objects resync the scene)
+    for _b in set(look["free_bodies"]):
+        _i = body_holder.get(_b)
+        if _i is not None and holders[_i] is not None and holders[_i].instance_type == "COLLECTION":
+            TWIN["n_free"] = TWIN.get("n_free", 0) + twin_holder(_i)
 build_registry()
 stage("registry")
 setup_devices()
@@ -2197,6 +2720,8 @@ def update_frame(fr):
         pos, mat = fr["bpos"], fr["bmat"]
         ch = np.ones(len(holders), bool) if last["bpos"] is None else (np.abs(pos - last["bpos"]).max(1) > 1e-7) | (np.abs(mat - last["bmat"]).max(1) > 1e-7)
         for i in np.flatnonzero(ch):
+            if TWIN["lazy"] and last["bpos"] is not None:
+                n["twinned"] = n.get("twinned", 0) + twin_holder(i)
             if cur.get("motion_blur", 0) > 0 and last["bpos"] is not None:
                 prev_pose[i] = holders[i].matrix_world.copy()
             set_matrix(holders[i], pos[i], mat[i], h_local[i])
@@ -2241,9 +2766,127 @@ def update_frame(fr):
     return n
 
 
+CUTOUTS_DONE = [False]
+
+
+def ceiling_cutouts():
+    """Open the ceiling over every recessed ceiling fitting (assets whose description has kit.mount "ceiling" and kit.cutout_mm;
+    export.py passes them as ceiling_cutout). The scene's ceilings are plain slabs at the fitting's ceiling plane, so they cap the
+    cut-out: the trim ring shows, the cone and the lit lens never do. One cutter object (a cylinder of the cut-out's radius per
+    fitting, from 5 mm below the ceiling plane to 90 mm above it, the depth of the fitting) and a Boolean (difference) on each
+    static mesh it touches; the fittings' own parts are never cut. Render only: MuJoCo's ceiling stays whole. Run once, after the
+    first pose (the fittings are fixed)."""
+    import bmesh
+    cuts = []
+    for i, a in enumerate(look.get("assets", [])):
+        c = a.get("ceiling_cutout")
+        if c and holders[i] is not None:
+            cuts.append((holders[i].matrix_world @ h_local[i], float(c["r"]), float(c.get("z", 0.0))))
+    if not cuts:
+        return 0
+    bm = bmesh.new()
+    boxes = []
+    for M, r, z in cuts:
+        T = M @ Matrix.Translation((0.0, 0.0, z + 0.0425))
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=r, radius2=r, depth=0.095, matrix=T)
+        p = M @ Vector((0.0, 0.0, z))
+        boxes.append((p, r + 0.002))
+    me = bpy.data.meshes.new("qa_ceiling_cutters")
+    bm.to_mesh(me)
+    bm.free()
+    cutter = bpy.data.objects.new("qa_ceiling_cutters", me)
+    bpy.context.scene.collection.objects.link(cutter)
+    cutter.hide_render = True
+    cutter.hide_viewport = True
+    n = 0
+    for ob in geoms:
+        if ob is None or ob.type != "MESH":
+            continue
+        corners = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+        lo = [min(c[k] for c in corners) for k in range(3)]
+        hi = [max(c[k] for c in corners) for k in range(3)]
+        if not any(all(lo[k] - rr <= p[k] <= hi[k] + rr for k in range(3)) for p, rr in boxes):
+            continue
+        mod = ob.modifiers.new("qa_ceiling_cutout", "BOOLEAN")
+        mod.operation = "DIFFERENCE"
+        mod.object = cutter
+        _try(mod, "solver", "EXACT")
+        n += 1
+    print(f"ceiling cut-outs: {len(cuts)} fittings, {n} meshes opened", flush=True)
+    return n
+
+
+VP_OFF = {}                        # viewport_off in effect: {collection name: its own hide_viewport before}
+
+
+def viewport_off(on):
+    """Disable (on) or restore the scene's content in viewports. Objects linked directly to the scene collection (except the
+    camera) move into a collection of their own so that they can be disabled with it; they stay there when restored."""
+    if bool(on) == bool(VP_OFF):
+        return False
+    if on:
+        loose = [o for o in sc.collection.objects if o is not cam]
+        if loose:
+            rp = bpy.data.collections.get("rp_viewport_off") or bpy.data.collections.new("rp_viewport_off")
+            if rp.name not in sc.collection.children:
+                sc.collection.children.link(rp)
+            for o in loose:
+                rp.objects.link(o)
+                sc.collection.objects.unlink(o)
+        for c in sc.collection.children:
+            VP_OFF[c.name] = c.hide_viewport
+            c.hide_viewport = True
+    else:
+        for c in sc.collection.children:
+            if c.name in VP_OFF:
+                c.hide_viewport = VP_OFF[c.name]
+        VP_OFF.clear()
+    return True
+
+
+def _colour_settings(col, s, exposure):
+    """Colour management (from the render scene) with this exposure, and the image settings of s, on scene col."""
+    vs, cv = sc.view_settings, col.view_settings
+    _try(col.display_settings, "display_device", sc.display_settings.display_device)
+    for a in ("view_transform", "look", "gamma"):
+        _try(cv, a, getattr(vs, a))
+    if hasattr(vs, "use_white_balance"):
+        _try(cv, "use_white_balance", vs.use_white_balance)
+        for a in ("white_balance_temperature", "white_balance_tint"):
+            if hasattr(vs, a):
+                _try(cv, a, getattr(vs, a))
+    _try(cv, "exposure", float(exposure))
+    im = col.render.image_settings
+    _try(im, "file_format", s["file_format"])
+    if s["file_format"] == "JPEG":
+        _try(im, "quality", int(s["jpeg_quality"]))
+    else:
+        _try(im, "compression", int(s["png_compression"]))
+        _try(im, "color_depth", str(s["color_depth"]))
+    _try(im, "color_mode", "RGB")
+    return col
+
+
+def _view_exposure(v, s):
+    e = v["camera"].get("exposure")
+    return float(s["exposure"] if e is None else e)
+
+
+def _direct_out(path, s):
+    """True when a view can be saved from the Render Result without setting scene.render.filepath: the path names its file
+    exactly (no frame number pattern) with the extension of the file format, as write_still would write it."""
+    ext = {"JPEG": (".jpg", ".jpeg"), "PNG": (".png",), "OPEN_EXR": (".exr",)}.get(s.get("file_format"))
+    return bool(ext) and "#" not in path and path.lower().endswith(ext)
+
+
 def set_camera(c, s):
     set_matrix(cam, c["pos"], c["mat"])
     cam_data.angle_y = math.radians(c["fovy"])
+    if c.get("ortho"):                        # orthographic (top views, plans): ortho is the view's width in metres
+        cam_data.type, cam_data.ortho_scale = "ORTHO", float(c["ortho"])
+    elif cam_data.type != "PERSP":
+        cam_data.type = "PERSP"
+    cam_data.shift_x, cam_data.shift_y = float(c.get("shift_x", 0.0)), float(c.get("shift_y", 0.0))   # level review cameras frame with lens shift
     dof = c.get("dof", s.get("dof"))
     _try(cam_data.dof, "use_dof", bool(dof))
     if dof:
@@ -2254,6 +2897,8 @@ def set_camera(c, s):
         elif isinstance(f, (list, tuple)):
             cam_data.dof.focus_distance = max(0.05, (Vector(f) - cam.matrix_world.translation).dot(-(cam.matrix_world.to_3x3() @ Vector((0, 0, 1)))))
         else:                                              # autofocus: cast a ray at the image centre
+            if viewport_off(False):                        # the ray needs the content in the viewport depsgraph
+                cur.clear()
             dg = bpy.context.evaluated_depsgraph_get()
             o = cam.matrix_world.translation
             d = -(cam.matrix_world.to_3x3() @ Vector((0, 0, 1)))
@@ -2306,6 +2951,40 @@ def _render_stats(*a):
         pass
 
 
+def _stamp(tag):
+    def h(*a):
+        PHASES.append((time.time(), "@" + tag))
+    return h
+
+
+def frame_split(phases, t_call, t_ret):
+    """Where one bpy.ops.render.render call's time went (s): pre (call -> render_pre: depsgraph evaluation for the render),
+    sync (render_pre -> first sample status: Blender -> Cycles synchronisation and device update incl. BVH), trace (path
+    tracing), denoise, write (finish -> render_write: colour management + JPEG encode + file write), post (rest until return)."""
+    marks = {}
+    for t, s in phases:
+        k = None
+        if s.startswith("@"):
+            k = s[1:]
+        else:
+            low = s.split("|")[-1].strip().lower()
+            if low.startswith("sample") or "path tracing" in low:
+                k = "sample"
+            elif "sample" in marks and "denois" in low and "loading" not in low:     # "Loading denoising kernels" is sync
+                k = "denoise"
+            elif "sample" in marks and low.startswith("finish"):
+                k = "finish"
+        if k and k not in marks:
+            marks[k] = t
+    pre = marks.get("pre", t_call)
+    smp = marks.get("sample", pre)
+    den = marks.get("denoise", marks.get("finish", smp))
+    fin = marks.get("finish", den)
+    wr = marks.get("write", fin)
+    return dict(pre=round(pre - t_call, 3), sync=round(smp - pre, 3), trace=round(den - smp, 3), denoise=round(fin - den, 3),
+                write=round(wr - fin, 3), post=round(t_ret - wr, 3))
+
+
 def phase_summary():
     """Collapse the status lines Cycles reports into {phase: seconds} (BVH build, mesh sync, sampling, denoising, ...), keeping
     only those above 0.2 s."""
@@ -2321,10 +3000,14 @@ def phase_summary():
 
 try:
     bpy.app.handlers.render_stats.append(_render_stats)
+    bpy.app.handlers.render_pre.append(_stamp("pre"))
+    bpy.app.handlers.render_write.append(_stamp("write"))
 except Exception:
     pass
-print("@@STAT", json.dumps(dict(startup=round(time.time() - T_START, 2), cache_hit=CACHE_HIT, models=dict(stored=N_STORED, loaded=N_LOADED, removed=N_REMOVED), stages=STAGES, objects=len(bpy.data.objects), meshes=len(bpy.data.meshes),
-                                 materials=len(bpy.data.materials), images=len(bpy.data.images), fx=FX_COUNT, targets=len(targets), twins=N_TWINS, device=DEVICE)), flush=True)
+print("@@STAT", json.dumps(dict(startup=round(time.time() - T_START, 2), models=dict(stored=N_STORED, loaded=N_LOADED, removed=N_REMOVED), stages=STAGES, objects=len(bpy.data.objects), meshes=len(bpy.data.meshes),
+                                 materials=len(bpy.data.materials), images=len(bpy.data.images), fx=FX_COUNT, targets=len(targets), twins=N_TWINS, device=DEVICE,
+                                 devices=DEVICE_NAMES, thin_glass=len(THIN_GLASS), cache=dict(keys=CACHE_KEYS, dir=CACHE_DIR, base=BASE, remapped=N_REMAPPED),
+                                 shards=SHARD_STAT, threads=THREAD_STAT)), flush=True)
 print("@@READY", flush=True)
 for line in sys.stdin:
     line = line.strip()
@@ -2355,13 +3038,19 @@ for line in sys.stdin:
             continue
         t0 = time.time()
         s = apply_settings(req.get("settings"), req.get("samples", 96))
-        stat = dict(update={})
+        stat = dict(update={}, t_settings=round(time.time() - t0, 3))
         if resident_detail.FALLBACK:                         # the resident's head detail fell back to the plain look: reported every frame (production renders fail on it)
             stat["headfx_fallback"] = list(resident_detail.FALLBACK)
         if req.get("frame"):
             stat["update"] = update_frame(np.load(req["frame"]))
+        stat["t_frame"] = round(time.time() - t0, 3)
+        if not CUTOUTS_DONE[0]:                       # recessed fittings: open the ceiling over their cut-outs (once, after the first pose)
+            CUTOUTS_DONE[0] = True
+            stat["ceiling_cutouts"] = ceiling_cutouts()
+        stat["t_cutouts"] = round(time.time() - t0, 3)
         if req.get("state") is not None:
             stat["state_changed"] = apply_visual_state(req["state"])
+        stat["t_state"] = round(time.time() - t0, 3)
         if h_dirty:                                   # the visual state changed visibility but this request carries no pose file
             for i in list(h_dirty):
                 refresh_holder(i, last["bhide"][i] if last["bhide"] is not None else False)
@@ -2370,9 +3059,12 @@ for line in sys.stdin:
         _try(sc.render, "resolution_x", int(rx))
         _try(sc.render, "resolution_y", int(ry))
         _try(sc.render, "resolution_percentage", 100)
+        if viewport_off(s.get("viewport_off")):      # after the pose, state and ceiling cut-outs, which read objects' world matrices
+            stat["viewport_off"] = bool(VP_OFF)
         views = req.get("views") or [dict(camera=req["camera"], out=req["out"])]
         stat["t_update"] = round(time.time() - t0, 3)
         stat["views"] = []
+        PHASES.clear()                                # the phases of the renders of this request only (split per view)
         for v in views:
             t1 = time.time()
             set_camera(v["camera"], s)
@@ -2383,22 +3075,55 @@ for line in sys.stdin:
                         h_hide[i] = True
                         refresh_holder(i, last["bhide"][i] if last["bhide"] is not None else False)
                         hid.append(i)
+            cam_off = []                                       # hide_camera: bodies left out of camera rays only (they still cast light,
+            for pat in v["camera"].get("hide_camera", ()):     # shadows and emission); lights_camera=False: light objects unseen by camera
+                for bname, i in body_holder.items():
+                    if _match(bname, pat):
+                        h = holders[i]
+                        if h is not None and h.instance_type == "COLLECTION" and h.visible_camera:   # a linked model has no
+                            h.visible_camera = False           # objects of its own (h_objs empty): Cycles ANDs the instancer's ray visibility
+                            cam_off.append(h)
+                        for o in h_objs[i]:
+                            if getattr(o, "visible_camera", False):
+                                o.visible_camera = False
+                                cam_off.append(o)
+            if v["camera"].get("lights_camera") is False:
+                for o in bpy.data.objects:
+                    if o.type == "LIGHT" and getattr(o, "visible_camera", False):
+                        o.visible_camera = False
+                        cam_off.append(o)
             if s["motion_blur"] > 0 and (prev_pose or v.get("camera_prev")):
                 key_motion(v.get("camera_prev"))
-            sc.render.filepath = v["out"]
+            direct = _direct_out(v["out"], s)
+            if direct:                                 # the Render Result saves only through its own scene: exposure and image
+                _colour_settings(sc, s, _view_exposure(v, s))   # settings there (exposure: before the render, as it always was)
+            if not direct:
+                sc.render.filepath = v["out"]
             if "border" in v:                          # render only part of the image [x0, x1, y0, y1] (0–1)
                 sc.render.use_border, sc.render.use_crop_to_border = True, True
                 sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = v["border"]
             else:
                 _try(sc.render, "use_border", False)
-            bpy.ops.render.render(write_still=True)
+            n_ph = len(PHASES)
+            t_call = time.time()
+            if direct:                                 # the same file write_still writes (scene image settings, view transform)
+                bpy.ops.render.render(write_still=False)
+                os.makedirs(os.path.dirname(os.path.abspath(v["out"])), exist_ok=True)
+                bpy.data.images["Render Result"].save_render(v["out"], scene=sc)
+                PHASES.append((time.time(), "@write"))
+            else:
+                bpy.ops.render.render(write_still=True)
             t2 = time.time()
+            split = frame_split(PHASES[n_ph:], t_call, t2)
+            PHASES[n_ph:] = [p for p in PHASES[n_ph:] if not p[1].startswith("@")]
             for i in hid:
                 h_hide[i] = False
                 refresh_holder(i, last["bhide"][i] if last["bhide"] is not None else False)
+            for o in cam_off:
+                o.visible_camera = True
             if s["vignette"] > 0 or s["grain"] > 0:
                 post_image(v["out"], s["vignette"], s["grain"], N_FRAME + int(s["seed"]))
-            stat["views"].append(dict(render=round(t2 - t1, 3), post=round(time.time() - t2, 3)))
+            stat["views"].append(dict(render=round(t2 - t1, 3), post=round(time.time() - t2, 3), split=split))
 
         if s["motion_blur"] > 0:
             clear_motion()
@@ -2408,6 +3133,7 @@ for line in sys.stdin:
         if unresolved:
             stat["unresolved"] = sorted(unresolved)
         print("@@STAT", json.dumps(stat), flush=True)
+        gpu_handoff.first_frame_done(MACHINE.get("first_frame_flag"))     # a scheduler may share the card from now on
         print("@@DONE", views[-1]["out"], flush=True)
     except Exception:
         import traceback

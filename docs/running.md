@@ -58,11 +58,11 @@ a request's output tokens as they stood when the response began, so the per-requ
 ## Running a batch
 
 ```
-python -m roboaide.harness run batch.yaml --dry-run     # check the file, print the plan, check the model tools
-python -m roboaide.harness run batch.yaml               # start the batch, or continue it
+python -m roboaide.harness run batch.example.yaml --dry-run     # check the file, print the plan, check the model tools
+python -m roboaide.harness run batch.example.yaml               # start the batch, or continue it
 ```
 
-`batch.yaml` at the repository root is a commented example. Its sections:
+`batch.example.yaml` at the repository root is a commented example. Its sections:
 
 | Section | Content | May change after the batch has started |
 |---|---|---|
@@ -79,7 +79,7 @@ depth picture are cast in up to four threads (the machine's cores divided by `ma
 depend on the number), and the model's own code may start threads of its own. The plan printed before a batch has a line for it.
 
 **GPU memory.** Every episode keeps a render process that holds about 18 GB of GPU memory from its first image on (S01 at
-1280 x 720 with OptiX: 14 to 16.5 GB measured; pictures are 960 x 540 now). The plan printed before a batch says what the episodes running at a time take on
+1280 x 720 with OptiX: 14 to 16.5 GB measured; pictures are 854 x 480 now, presets.AGENT). The plan printed before a batch says what the episodes running at a time take on
 each GPU and how much is free; choosing `machine.parallel` is up to you (one 80 GB GPU takes four, leaving little for anything
 else). A render process that does not get its memory ends its episode as a harness fault: the episode is not counted and resumes
 at the next start of the batch. The code a model runs with `run_code` uses the same GPU and is never refused for memory; each of
@@ -235,3 +235,15 @@ replay and after an interruption.
 
 Both kinds together are retried `machine.max_resumes` times (default 3), waiting `machine.resume_wait_s` before each. After that
 the episode is left in its folder, not graded as failed; starting the batch again resumes it.
+
+## Render process options
+
+The render process (`roboaide/render/blender_worker.py`) takes these options in the look.
+
+| Key | Meaning |
+|---|---|
+| `machine.cache_dir` | where the render process stores converted models (default `out/runtime/render-cache` in the checkout) |
+| `machine.cache_keys` | `"path"` (default): a model file is known by its path, modification time and size; `"content"`: by the SHA-1 of its bytes (remembered per path, inode, mtime and size), so one cache folder serves every checkout that holds the same files. Models read back from such a cache have their external images pointed at this checkout's asset pack |
+| `machine.cache_gb` | how much the shard libraries in the cache may take (default 80); beyond it the ones used longest ago are removed |
+| `thin_glass` | thin transmissive meshes (panes, screens, glazed doors, glass shelves) are refracting glass for camera and glossy rays and a tinted transparent sheet for diffuse and shadow rays; with refractive caustics off, light behind a pane is otherwise lost (a shower screen between the lamps and the shower read 25-30 % too dark) |
+

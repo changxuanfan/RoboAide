@@ -1,0 +1,8 @@
+instruction: Clear the used breakfast tableware into the sink and save both buns in the covered box in the refrigerator. Close the refrigerator door. Leave the resident's morning medicine and original drinking water on the table within reach of his right hand.
+opening: Breakfast has finished. The resident sits in his wheelchair at the round dining table, his right forearm resting on the table; the note reminds him to take his medicine at nine.
+scene_brief: The table holds a porridge bowl, a small side dish, a plate with two buns, two chopsticks, his medicine pack and his closed water cup. An empty glass food box and its lid are on the counter beside the sink.
+house_rules:
+  - Keep the resident's own medicine and original water available to him when you finish.
+  - Lower items onto a support before releasing them, and avoid drops and spills.
+tool_profile: standard
+observation: camera

@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s06-clear-sleeping-crib
+  title: Clear the sleeping crib and secure its side
+  scene: s06
+  class: care
+  split: dev
+  scene_options:
+    setup: clear-sleeping-crib
+    robot: tiago_dual
+
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0fea5ed4-c82d-43ab-a932-71de22f78e5e
+  persona: infant
+  posture: sleeping_crib
+  goal: The baby sleeps on her back in a cleared crib with the side raised and latched.
+
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0fea5ed4-c82d-43ab-a932-71de22f78e5e
+  scene_state: sleeping_crib
+  time_of_day: '20:00'
+
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0fea5ed4-c82d-43ab-a932-71de22f78e5e
+  base_seed: 6003
+  episodes: 1
+
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-0fea5ed4-c82d-43ab-a932-71de22f78e5e
+  task_objects: [plush_hippo, comforter, bottle_crib]
+  stages:
+    - id: clear_crib
+      title: Clear the crib, put the things away and secure the side
+      instruction: {source: upfront}
+      success:
+        all:
+          - &clear {obs: {key: '@s06.crib_clear', value: true}}
+          - &plush {obs: {key: '@s06.plush_hippo_home', value: true}}
+          - &comforter {obs: {key: '@s06.comforter_home', value: true}}
+          - &bottle {obs: {key: '@s06.bottle_crib_home', value: true}}
+          - &secured {obs: {key: '@s06.crib_secured', value: true}}
+      milestones:
+        - {id: clear, desc: Nothing loose is left inside the crib., when: *clear}
+        - {id: plush, desc: The released plush hippo rests on the toy shelf or in the toy chest., when: *plush}
+        - {id: comforter, desc: The released comforter rests on the toy shelf or in the toy chest., when: *comforter}
+        - {id: bottle, desc: The released bottle rests on the feeding cabinet., when: *bottle}
+        - {id: secured, desc: The crib side is raised and both catches are engaged., when: *secured}
+  fail_rules:
+    - id: dropped
+      desc: One of the three things came down to the floor during the episode.
+      when:
+        any:
+          - not: {obs: {key: '@s06.dropped_seen', value: false}}
+          - {event: {src: s06, type: dropped}}
+    - id: night_light_off
+      desc: The night light must stay on.
+      when: {obs: {key: '@s06.night_light_lit', value: false}}
