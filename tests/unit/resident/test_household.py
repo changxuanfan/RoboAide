@@ -4,7 +4,7 @@ backend's view of several people. Small scenes only, a few minutes.
     PYTHONPATH=. .venv/bin/python tests/unit/resident/test_household.py [part ...]
 
 Parts (default: all four, in this order, one process): members | openings | openings:K/N | three | backend. The parts are
-independent (each builds its own small scenes), so tests/run.py runs them as separate lanes: members, the openings in 8 shares
+independent (each builds its own small scenes), so they can run as separate lanes: members, the openings in 8 shares
 (openings:K/8 = the published openings whose names, sorted, have index i with i % 8 == K; an opening takes ~7-35 s), and three +
 backend; the verdict lines are the same as in one process (all PASS/FAIL lines, details included).
 
@@ -32,9 +32,7 @@ sys.path.insert(0, ROOT)
 import mujoco
 import numpy as np
 
-from roboaide.resident import contact_body
-from roboaide.resident import household as hh
-from roboaide.resident import household_poses as ho
+from roboaide.resident import contact_body, household, household_poses
 from tests.unit.behaviors.rig import Check
 
 # targets (role table) and how far the built body may be from them
@@ -46,18 +44,18 @@ def check_members(c):
     s01_file = contact_body.SHAPES
     t0 = os.path.getmtime(s01_file)
     targets = {"mother": 1.60, "child": 1.28, "baby": 0.69}
-    for role in hh.ROLES:
-        sc = ho.small_scene("stand", [role])
+    for role in household.ROLES:
+        sc = household_poses.small_scene("stand", [role])
         m, d = sc["model"], sc["data"]
         h = sc["people"][0][0]
         where, _ = contact_body._files(h)            # SHAPES (the S01 resident's file) or (BODIES, <quantized hash>): its row
         path, key = (where, None) if isinstance(where, str) else where
         c.ok(f"{role}: published contact shapes", os.path.exists(path) and contact_body._stored(h, "rest", contact_body.VERSION) is not None,
                 [os.path.basename(path), key])
-        H = hh.stature(h)
+        H = household.stature(h)
         c.ok(f"{role}: stature {H:.3f} m (target {targets[role]:.2f})", abs(H - targets[role]) <= STATURE_TOL_M)
-        b = hh.member_body(m, d, h, "m_stand", record_forces=False)
-        c.ok(f"{role}: mass {b.total_mass:.2f} kg (role {hh.ROLES[role]['mass_kg']})", abs(b.total_mass - hh.ROLES[role]["mass_kg"]) <= MASS_TOL_KG)
+        b = household.member_body(m, d, h, "m_stand", record_forces=False)
+        c.ok(f"{role}: mass {b.total_mass:.2f} kg (role {household.ROLES[role]['mass_kg']})", abs(b.total_mass - household.ROLES[role]["mass_kg"]) <= MASS_TOL_KG)
         if role in HEAD_SHARE:
             lo, hi = HEAD_SHARE[role]
             f = h.segment_fractions["head_neck"]
@@ -67,23 +65,23 @@ def check_members(c):
         c.ok(f"{role}: hinges within range at rest", not bad, bad[:5])
     c.ok("S01 published contact shapes untouched", os.path.getmtime(s01_file) == t0)
     # the child's pyjamas variant builds
-    pj = hh.make_member("child", "mc_", variant="pyjamas")
-    c.ok("child pyjamas variant: same body, own clothes", contact_body._skin_qhash(pj) == contact_body._skin_qhash(hh.make_member("child", "md_"))
+    pj = household.make_member("child", "mc_", variant="pyjamas")
+    c.ok("child pyjamas variant: same body, own clothes", contact_body._skin_qhash(pj) == contact_body._skin_qhash(household.make_member("child", "md_"))
          and "pants" in [p["name"] for p in pj.parts])
 
 
 def check_openings(c, only=None):
-    recs = ho.load_openings()
+    recs = household_poses.load_openings()
     done = set()
     for key, rec in sorted(recs.items()):
         role, op = key.split("/")
-        spec = ho.OPENINGS[op]
+        spec = household_poses.OPENINGS[op]
         roles = tuple(spec["roles"]) if spec.get("pair") else (role,)
         if (op, roles) in done or (only and op not in only):
             continue
         done.add((op, roles))
-        sc = ho.opening_scene(op, list(roles))
-        rep = ho.check(sc["model"], sc["data"], sc["people"], sc["advance"])
+        sc = household_poses.opening_scene(op, list(roles))
+        rep = household_poses.check(sc["model"], sc["data"], sc["people"], sc["advance"])
         for h, _ in sc["people"]:
             r = rep[h.prefix]
             ok = r["drift_deg"] <= 1.0 and r["pen_furniture_mm"] <= 3.0 and r["pen_person_mm"] <= 3.0 and r["hand_clip_mm"] <= 3.0
@@ -96,31 +94,31 @@ def three_people(c):
     infant on the play mat in front of her and the child standing beside them. The child is the room's main resident (slot None:
     the resident's collision bits), the other two the two member slots. Released 5 s with the opening checks; ms/step reported."""
     from roboaide.physics.model import build
-    recs = ho.load_openings()
+    recs = household_poses.load_openings()
     lap = "mother/lap" in recs and "baby/lap" in recs
-    chair_xml, chair = ho.furniture_xml(ho.OPENINGS["lap"]["furniture"][0][0] if lap else "chair", (0.0, 0.0), 0.0)
-    mat_xml, mat = ho.furniture_xml("mat", (0.0, -1.15), 0.0)
+    chair_xml, chair = household_poses.furniture_xml(household_poses.OPENINGS["lap"]["furniture"][0][0] if lap else "chair", (0.0, 0.0), 0.0)
+    mat_xml, mat = household_poses.furniture_xml("mat", (0.0, -1.15), 0.0)
     if lap:
-        a = hh.make_member("mother", "ma_")
-        i = hh.make_member("baby", "mb_")
+        a = household.make_member("mother", "ma_")
+        i = household.make_member("baby", "mb_")
         plan = [(a, "mother/lap", chair, "m_sit"), (i, "baby/lap", chair, "m_lap")]
-        world = ho.FLOOR + chair_xml
+        world = household_poses.FLOOR + chair_xml
     else:
-        a = hh.make_member("mother", "ma_")
-        i = hh.make_member("baby", "mb_")
+        a = household.make_member("mother", "ma_")
+        i = household.make_member("baby", "mb_")
         plan = [(a, "mother/sit_chair", chair, "m_sit"), (i, "baby/mat", mat, "m_lie")]
-        world = ho.FLOOR + chair_xml + mat_xml
-    child = hh.make_member("child", "mc_")
+        world = household_poses.FLOOR + chair_xml + mat_xml
+    child = household.make_member("child", "mc_")
     plan.append((child, "child/stand", ((0.9, 0.0, 0.0), 0.0), "m_stand"))
     model, data = build(dict(assets="", world=world), [p[0] for p in plan])
     for h, key, frame, _ in plan:
-        ho.apply_member_opening(h, key, frame)
+        household_poses.apply_member_opening(h, key, frame)
     mujoco.mj_forward(model, data)
     people = [(h, posture) for h, _, _, posture in plan]
-    bodies = [hh.member_body(model, data, h, p, slot=k if k < 2 else None) for k, (h, p) in enumerate(people)]
-    adv = ho._stepper(model, data, bodies)
+    bodies = [household.member_body(model, data, h, p, slot=k if k < 2 else None) for k, (h, p) in enumerate(people)]
+    adv = household_poses._stepper(model, data, bodies)
     t = time.time()
-    rep = ho.check(model, data, people, adv)
+    rep = household_poses.check(model, data, people, adv)
     ms = (time.time() - t) / (5.0 / model.opt.timestep) * 1000
     for h, _ in people:
         r = rep[h.prefix]
@@ -167,10 +165,10 @@ def backend(c):
 
         def state(self):
             return {}
-    sc = ho.opening_scene("mat")
+    sc = household_poses.opening_scene("mat")
     m, d = sc["model"], sc["data"]
     h, posture = sc["people"][0]
-    port = hh.MemberPort("baby", m, d, h, sc["bodies"][0], posture, support=None)
+    port = household.MemberPort("baby", m, d, h, sc["bodies"][0], posture, support=None)
     b = MujocoBackend("test", m, d, Sim(), Res(), Registry(), human_prefix="p_", members=[port])
     mine = b.person_bodies["baby"]
     c.ok("backend: the member's bodies are people", mine and mine <= b.human and not any(o["body"] in mine for o in b.objects.values()))
@@ -193,7 +191,7 @@ def opening_share(part):
     if ":" not in part:
         return None
     k, n = (int(x) for x in part.split(":", 1)[1].split("/"))
-    ops = sorted({key.split("/")[1] for key in ho.load_openings()})
+    ops = sorted({key.split("/")[1] for key in household_poses.load_openings()})
     return {op for i, op in enumerate(ops) if i % n == k}
 
 

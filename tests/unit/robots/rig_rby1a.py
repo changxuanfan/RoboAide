@@ -6,7 +6,7 @@ import mujoco
 from scipy.spatial.transform import Rotation
 
 from roboaide.physics import materials
-from tests.unit.behaviors import rig as testkit
+from tests.unit.behaviors import rig
 
 PREFIX = "rby1a/"
 
@@ -19,7 +19,7 @@ def floor_xml(size=20.0):
 def scene(extra_world="", extra_asset="", pose=(0.0, 0.0, 0.0), prefix=PREFIX, home=True, robot_spec=None):
     """Returns (model, data, driver). pose = (x, y, heading in degrees). extra_world is extra content for <worldbody>."""
     from roboaide.robots.rby1a import Driver, build, patch
-    xml = (testkit.HEAD + "<asset>" + extra_asset + "</asset><worldbody>" + floor_xml() + extra_world + "</worldbody></mujoco>")
+    xml = (rig.HEAD + "<asset>" + extra_asset + "</asset><worldbody>" + floor_xml() + extra_world + "</worldbody></mujoco>")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         spec = mujoco.MjSpec.from_string(xml)

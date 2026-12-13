@@ -16,7 +16,7 @@ from scipy.spatial.transform import Rotation
 import roboaide.behaviors.library  # noqa: F401
 from benchmark.s04.bindings import LANDING_SURFACE, landing_surface_frame
 from roboaide.behaviors import World
-from roboaide.behaviors.library import load_bearing_aids as GE
+from roboaide.behaviors.library import load_bearing_aids
 from tests.scenes.s04.devkit import Bench, Placed
 from tests.unit.behaviors.rig import Check, build
 
@@ -59,7 +59,7 @@ def bench(dy):
     act = bar.a.meta["actuator"].replace("{P}", P + "_")
     fr = {f"{P}_{k}": dict(v, body=f"{P}_{v['body']}") for k, v in bar.a.meta["frames"].items()}
     fr["shower_mount/face"] = landing_surface_frame()
-    specs = GE.bindings_suction_bar(P, surfaces={"landing": "shower_mount/face"}, surface_specs={"landing": LANDING_SURFACE}, name=P)
+    specs = load_bearing_aids.bindings_suction_bar(P, surfaces={"landing": "shower_mount/face"}, surface_specs={"landing": LANDING_SURFACE}, name=P)
     b = BarBench([panel, bar], specs, act, fr)
     b.fr = fr
     # put the two cup centres on the tile's centre line (the cups sit below the bar's own origin)

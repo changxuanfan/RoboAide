@@ -78,7 +78,7 @@ grader:
       milestones:
         - {id: serviced, desc: 'Switched off, bottle taken off, refilled and refitted', when: *service_order}
         - {id: stable, desc: Flow meter reading within the prescription for one full sieve cycle, when: {holds_for: {cond: {all: [*running, *seated_filled, *flow]}, seconds: 'const:flow_check_s'}}}
-        - {id: tube, desc: Nasal cannula connected to the outlet the whole time, when: {always: {obs: {key: oxy.tube_connected, value: true}}}}
+        - {id: tube, desc: 'Bottle serviced with the nasal cannula connected to the outlet the whole time', when: {all: [*service_order, {always: {obs: {key: oxy.tube_connected, value: true}}}]}}
         - {id: heater, desc: 'Heater never switched off, moved at least heater_separation_m away and still running', when: *heater_ok}
   constants:
     opening_bottle_l: {value: 0.07, unit: L, why: Opening water level below the model's minimum line of 0.09 L.}

@@ -12,9 +12,9 @@ import numpy as np
 
 from roboaide.robots.rby1a import patch
 from tests.unit.behaviors.rig import Check
-from tests.unit.robots import rig_rby1a as bench
+from tests.unit.robots import rig_rby1a
 
-P = bench.PREFIX
+P = rig_rby1a.PREFIX
 
 
 def bbox(m, d):
@@ -36,7 +36,7 @@ def bbox(m, d):
 def main():
     c = Check("RB-Y1 model vs spec sheet, item by item")
     spec, grip = patch.specs()
-    m, d, drv = bench.scene()
+    m, d, drv = rig_rby1a.scene()
     # -- mass, size
     mass = float(m.body_subtreemass[m.body(P + "base").id])
     c.ok("total mass within 3% of the official 131 kg", abs(mass - 131) / 131 < 0.03, f"{mass:.2f} kg")
@@ -46,7 +46,7 @@ def main():
     c.ok("outline depth (x) in the tucked posture within 5% of the official 690 mm", abs(size[0] - 690) / 690 < 0.05, f"{size[0]:.0f} mm")
     c.ok("standing height recorded (official 1400 mm; model at zero pose to the top of the head)", size[2] > 1300, f"{size[2]:.0f} mm")
     # -- standing on the floor: floor support force = weight (gravity compensation must not lighten the robot)
-    bench.run(m, d, drv, 0.5)
+    rig_rby1a.run(m, d, drv, 0.5)
     F = 0.0
     for i in range(d.ncon):
         f = np.zeros(6)

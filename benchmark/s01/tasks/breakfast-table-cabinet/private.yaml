@@ -72,8 +72,8 @@ grader:
           desc: The robot lifted the tray off the low cabinet and set it on the table before the table left its parking spot
           when: {all: [*picked, *transfer_order]}
         - id: intact
-          desc: Tray and bowl stayed upright; bowl, plate and spoon stayed on the tray
-          when: *kept_intact
+          desc: The robot moved the tray onto the table, and tray and bowl stayed upright; bowl, plate and spoon stayed on the tray
+          when: {all: [*picked, *kept_intact]}
     - id: serve
       title: Loaded table in place over his lap, brakes locked, bowl and spoon within his reach
       complete_when:

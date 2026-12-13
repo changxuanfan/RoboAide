@@ -16,8 +16,7 @@ import os
 import time
 
 from . import capture as generic
-from . import predicates as P
-from . import rules
+from . import predicates, rules
 from .agent.schema import check_json_schema, suggest
 from .agent.util import text as prompt
 from .agent.util import to_plain
@@ -455,15 +454,15 @@ class Episode:
             return dict(ok=False, error="a quantity needs a value (a number)")
         if td is not None and not args.get("item"):
             return dict(ok=False, error="a todo needs an item (what it is about)")
-        from . import predicates as P
+        from . import predicates
         s = self.s
         rec = dict(id=len(s["reports"]) + 1, t=round(self.sim_time(), 2), call=self.cur_call, kind="measure" if q is not None else "todo",
                    **{k: args[k] for k in ("quantity", "value", "unit", "todo", "item", "where", "note") if k in args})
         if q is not None:
             rec["truth"] = {}
             for key, (name, p) in self.grader.atoms.items():
-                if name == "reported" and P.matches_quantity(rec, p):
-                    rec["truth"][key] = P.report_truth(self.b, p, self.C, self.grader.trace.events)
+                if name == "reported" and predicates.matches_quantity(rec, p):
+                    rec["truth"][key] = predicates.report_truth(self.b, p, self.C, self.grader.trace.events)
         s["reports"].append(rec)
         self.event("robot", "robot_report", what=rec["kind"], **{k: v for k, v in rec.items() if k not in ("truth", "call", "t", "kind")})
         return dict(ok=True, id=rec["id"])
@@ -602,14 +601,14 @@ class Caregiver:
     def __init__(self, ep):
         self.ep = ep
         self.cg = (ep.task.init or {}).get("caregiver")
-        self.filters = [P._event(f, "caregiver.called_by") for f in (self.cg or {}).get("called_by", ())]
+        self.filters = [predicates._event(f, "caregiver.called_by") for f in (self.cg or {}).get("called_by", ())]
         self.s = dict(due=None, by=None, called_t=None, n=0)
 
     def on_event(self, ev):
         s = self.s
         if not self.cg or s["due"] is not None or (self.cg.get("once", True) and s["n"] > 0) or ev.get("type") in ("caregiver_called", "caregiver_arrived"):
             return
-        if any(P.event_matches(ev, f) for f in self.filters):
+        if any(predicates.event_matches(ev, f) for f in self.filters):
             t = float(ev.get("t", self.ep.b.t))
             s["due"], s["by"], s["called_t"] = t + float(self.ep.C.resolve(self.cg.get("delay_s", "const:caregiver_delay_s"))), ev.get("type"), round(t, 3)
             self.ep.event("harness", "caregiver_called", by=ev.get("type"), due_in_s=round(s["due"] - t, 3))

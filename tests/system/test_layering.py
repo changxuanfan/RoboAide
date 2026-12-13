@@ -27,8 +27,9 @@ TOPS = ("roboaide", "benchmark", "workshop", "tests")
 ALLOWED = {}          # (file, imported module): reason. No exceptions.
 STANDARD = ("MUJOCO_GL", "CUDA_VISIBLE_DEVICES", "PYTHONPATH", "XDG_CACHE_HOME")      # other software's variables (XDG: the user cache folder)
 INTERNAL = ("ROBOAIDE_CANARY_SECRET",             # a value planted in the harness's own environment: the sandbox check proves the model's side cannot read it
-            "ROBOAIDE_TEST_DIE_AFTER_CALL")       # a test tells the simulation process it starts to die after some calls (kill and resume)
-ENV_NAME = re.compile(r"""(?:os\.environ(?:\.get|\.setdefault|\.pop)?\s*[\[(]|os\.getenv\(|\bCANARY_ENV\s*=)\s*["']([A-Za-z0-9_]+)["']""")
+            "ROBOAIDE_TEST_DIE_AFTER_CALL",       # a test tells the simulation process it starts to die after some calls (kill and resume)
+            "ROBOAIDE_CORES")                     # run --cores N hands the count to the batch's worker processes (roboaide/cores.py ENV)
+ENV_NAME = re.compile(r"""(?:os\.environ(?:\.get|\.setdefault|\.pop)?\s*[\[(]|os\.getenv\(|\b(?:CANARY_)?ENV\s*=)\s*["']([A-Za-z0-9_]+)["']""")
 
 
 def modname(p):

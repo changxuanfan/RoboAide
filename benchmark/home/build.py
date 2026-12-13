@@ -25,8 +25,9 @@ import time as _time
 import mujoco
 import numpy as np
 
+from benchmark.common import load_home
 from roboaide import paths
-from roboaide.physics.model import scene_spec
+from roboaide.physics.model import compile_scene, scene_spec
 
 from . import rooms as RM
 
@@ -34,11 +35,6 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 CAMERAS = os.path.join(HERE, "data", "cameras.json")
 ORDER = ("s02", "s03", "s04", "s05", "s06")
 JOINT_DEFAULTS = {"shell_kitchen_opening_leaf0": "hi", "shell_kitchen_opening_leaf1": "hi", "shell_kitchen_opening_leaf2": "hi"}
-
-
-def load_home():
-    from .shell import load_home as lh
-    return lh()
 
 
 def cameras():
@@ -65,7 +61,7 @@ def _room_selfcollide():
     assets, e.g. dosing_cap_laundry_liquid) and HOME's own (rows moved from the rooms, e.g. S03's skirting)."""
     out = []
     for r in tuple(ORDER) + ("shared", "home"):
-        p = os.path.join(paths.ROOT, "benchmark", r, "data", "selfcollide.json")
+        p = paths.room_data(r, "selfcollide.json")
         if os.path.exists(p):
             out.append(p)
     return out
@@ -183,18 +179,18 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
                 carried.append(f"{r}/{a}|{b}")
     meta["carried_excludes"] = carried
     if robot is not None:
-        from roboaide.robots import interface as _RI
+        from roboaide.robots import interface
         rb = robot_args(robot)
-        _RI.attach(spec, rb["name"], prefix=rb["prefix"], pose=rb["pose"])
+        interface.attach(spec, rb["name"], prefix=rb["prefix"], pose=rb["pose"])
         meta["robot"] = rb
     if extra_spec is not None:
         extra_spec(spec)
     t3 = _time.time()
     from roboaide.physics import (
-        drag as _drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
+        drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
     )
-    _drag.prepare_spec(spec)
-    model = spec.compile()
+    drag.prepare_spec(spec)
+    model = compile_scene(spec)
     meta["rolling_floors"] = rolling_floors(model)
     data = mujoco.MjData(model)
     for h in humans:
@@ -211,13 +207,15 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
     placed = PP.place(model, data, plan, cast, home, meta) if cast else {}
     worlds = {}
     if behaviours:                                        # the rooms' behaviours on the home model, primed (benchmark/home/behaviors.py)
-        from benchmark.home import behaviors as BH
+        from benchmark.home import behaviors
         tb = _time.time()
-        worlds, meta["behaviours"] = BH.attach(model, data, locs, dict(time=time, lights=lights, openings=openings,
+        worlds, meta["behaviours"] = behaviors.attach(model, data, locs, dict(time=time, lights=lights, openings=openings,
                                                                         wiring=(sh.get("meta") or {}).get("wiring")), rooms=("s01",) + tuple(rooms))
         meta["timing"]["behaviours_s"] = round(_time.time() - tb, 2)
     meta["sleep_allowed"] = allow_sleep(model)
     look = _look(model, s01, sh, locs, home, time, shell_looks=S.looks)
+    if plan_cut:                                          # the renderer cuts every mesh at this height too (blender_worker.plan_cut):
+        look["plan_cut"] = float(plan_cut)                # assets without a plan variant (S01's shell, tall furniture) lose what is above
     if lamps and lamps != time:
         meta["lamps"] = _add_lamps(model, look, home, tuple(locs), lamps)
     meta["lights"] = {r: L.get("lights") for r, L in [("s01", s01)] + list(locs.items()) if L.get("lights")}
@@ -239,7 +237,7 @@ def apply_home_settled(model, data, tol=1e-4, path=None):
     """benchmark/home/data/settled.json "default": {free joint: [pose at build, settled pose]}; a pair is applied only while the body
     starts at its build pose (within tol), so a room's later change is never overridden. Returns dict(applied, stale, missing)."""
     # path (build(settled=...), --settled): another settled file, e.g. a replay of a run made before a re-settle
-    p = path or os.path.join(paths.ROOT, "benchmark", "home", "data", "settled.json")
+    p = path or paths.room_data("home", "settled.json")
     out = dict(applied=0, stale=0, missing=0)
     if not os.path.exists(p):
         return out
@@ -330,7 +328,7 @@ def room_cameras(home=None, rooms=("s01",) + ORDER, purposes=("review",)):
     home = home or load_home()
     out = {}
     for r in rooms:
-        p = os.path.join(paths.ROOT, "benchmark", r, "data", "layout.json")
+        p = paths.room_data(r, "layout.json")
         if not os.path.exists(p):
             continue
         ox, oy = (0.0, 0.0) if r == "s01" else home["rooms"][r]["origin"]
@@ -579,7 +577,7 @@ def asleep_except(model, data, active, keep_awake=()):
     from roboaide.physics import speed
     if not speed.sleep_enabled(model):
         speed.setup(model, data)
-        speed.enable_sleep(model, speed.SLEEP_TOL)      # play's tolerance (5e-3), as the rooms' backend; the compiled 1e-3 is for checks
+        speed.enable_sleep(model, speed.SLEEP_TOL)      # play's tolerance, as the rooms' backend
     P = mujoco.mjtSleepPolicy
     active = set(active)                               # the shell's doors, sashes and switches sleep too and wake on contact
     keep = {int(model.body_treeid[model.body(n).id]) for n in keep_awake}

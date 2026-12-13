@@ -32,18 +32,19 @@ c.ok("a call record has the request, the response, simulated and wall time, the 
 res = records.read_result(d1)
 c.ok("result.json: state, grade, and the size and hash of the other record files", res["state"] == "finished" and res["grade"] == g1
      and res["files"]["log.jsonl"]["bytes"] == os.path.getsize(os.path.join(d1, "log.jsonl")) and len(res["files"]["motion.bin"]["sha256"]) == 64, sorted(res))
-c.ok("the log notes the start (what was randomised, the model fingerprint) and the boundary probe", len(notes(d1, "start")) == 1 and notes(d1, "start")[0]["model_fingerprint"]
+c.ok("the log notes the start (what was randomised, the model fingerprint, the asset digest) and the boundary probe", len(notes(d1, "start")) == 1
+     and notes(d1, "start")[0]["model_fingerprint"] and notes(d1, "start")[0]["assets_digest"] == runner.assets_digest()
      and notes(d1, "probe")[0]["passed"], [n["what"] for n in records.records(d1, "note")])
 
 # ---- 2. replay
 rep = runner.replay(d1)
 c.ok("replay from the log: same grade, every state hash matches", rep["match"] and not rep["state_hash_mismatches"] and rep["calls"] == len(script) - 1, rep["grade_diffs"][:3])
-from roboaide.harness import predicates as P
+from roboaide.harness import predicates
 from roboaide.harness.grader import Grader
 
 gr = Grader(Task(CHAIN).grader_spec)
-gr.trace = P.Trace.from_json(notes(d1, "grading_history")[0]["trace"])
-ok = all(P.truth(P.evaluate(st["success"], gr.trace, s0["t_start"] is not None and gr.trace.t.index(next(t for t in gr.trace.t if t >= s0["t_start"] - 1e-6)) or 0)[0], gr.trace) == s0["success"]
+gr.trace = predicates.Trace.from_json(notes(d1, "grading_history")[0]["trace"])
+ok = all(predicates.truth(predicates.evaluate(st["success"], gr.trace, s0["t_start"] is not None and gr.trace.t.index(next(t for t in gr.trace.t if t >= s0["t_start"] - 1e-6)) or 0)[0], gr.trace) == s0["success"]
          for st, s0 in zip(gr.stages, g1["stages"]))
 c.ok("the stages can be graded again from the log's grading history alone, without the simulation", ok)
 
@@ -71,6 +72,12 @@ mm = read_json(os.path.join(d4, "manifest.json"))
 mm["task"]["hashes"]["task"] = "0" * 64
 write_json(os.path.join(d4, "manifest.json"), mm)
 c.raises("a task file that no longer matches the manifest's hash: replay refuses", lambda: runner.replay(d4), RuntimeError, ["do not match the hash"])
+d5 = os.path.join(runs, "other_pack")
+shutil.copytree(d1, d5)
+rewrite_log(d5, lambda recs: next(r for r in recs if r["k"] == "note" and r["what"] == "start").update(assets_digest="0" * 20))
+rep = runner.replay(d5)
+c.ok("an episode run on another asset pack (its digest in the start note differs): the replay reports a scene change",
+     rep["scene_changed"] and rep["assets_digest"]["logged"] == "0" * 20 and rep["assets_digest"]["replayed"] == runner.assets_digest(), rep["assets_digest"])
 
 # ---- 3. motion and what the room shows
 header, frames = records.read_motion(d1)

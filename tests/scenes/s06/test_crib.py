@@ -77,7 +77,7 @@ for f in (30.0, 32.0, 35.0, 40.0, 50.0):
     if bb.obs("crib.secured"):
         need = f
         break
-REPORT["rail_lift_force_n"] = need
+REPORT["side_raise_force_n"] = need
 C.ok("a steady lift of <= 50 N raises the side and it latches on both catches (weight 29.4 N)", need is not None, f"least tried force that worked: {need} N")
 C.ok("after release the side rests on the tongues: travel within 4.5 mm of the top", need is not None and bb.j("crib_rail") >= crib.RAIL_TRAVEL - 0.0045,
      f"rail {bb.j('crib_rail'):.4f} m")
@@ -149,25 +149,25 @@ C.ok("9 kg on the mattress at height 0: base stays at 0, locked, sag <= 4 mm", b
      f"base_z {1000 * b.j('crib_base_z'):.1f} mm")
 
 # ---- 10. the spring-column mattress (firm infant mattress, k_area 2.5e5 N/m^3)
-from roboaide.physics import soft_surface as SS
+from roboaide.physics import soft_surface
 
 info = crib.mattress("crib")["info"]
 b = bench(base_idx=2)
 b.run(0.5)
-adr = SS.column_qadr(b.m, info)
+adr = soft_surface.column_qadr(b.m, info)
 mid = info["grid"][(5, 3)]
 z_top = crib.MATTRESS_TOP + crib.PITCH * 2
 hand = (f'<body name="palm" pos="{0.05} {0.0} {z_top + 0.03}"><freejoint/>'
         f'<geom type="box" size="0.045 0.045 0.01" mass="0.4" rgba="0.9 0.7 0.6 1"/></body>')
 b = bench(base_idx=2, extra=hand)
 b.run(1.0)
-rest = 1000 * float(SS.column_sink(b.m, b.d, info).max())
+rest = 1000 * float(soft_surface.column_sink(b.m, b.d, info).max())
 b.point_force = [("palm", b.point("palm", (0, 0, 0)), (0, 0, -50.0))]
 b.run(1.5)
-sink50 = 1000 * float(SS.column_sink(b.m, b.d, info).max())
+sink50 = 1000 * float(soft_surface.column_sink(b.m, b.d, info).max())
 b.point_force = []
 b.run(1.5)
-back = 1000 * float(SS.column_sink(b.m, b.d, info).max())
+back = 1000 * float(soft_surface.column_sink(b.m, b.d, info).max())
 REPORT["mattress_palm_50n_sink_mm"] = round(sink50, 1)
 C.ok("mattress: a 50 N palm (9 x 9 cm) sinks 8-30 mm (firm infant mattress)", 8 <= sink50 <= 30, f"{sink50:.1f} mm (palm resting alone {rest:.1f} mm)")
 C.ok("mattress: released, the columns come back within 2 mm in 1.5 s", back <= 2.0, f"{back:.2f} mm")
@@ -175,7 +175,7 @@ inf = (f'<body name="baby_box" pos="0 0 {z_top + 0.07}"><freejoint/>'
        f'<geom type="capsule" fromto="-0.25 0 0 0.25 0 0" size="0.07" mass="8.5" rgba="0.9 0.8 0.7 1"/></body>')
 b = bench(base_idx=2, extra=inf)
 b.run(2.5)
-sinki = 1000 * float(SS.column_sink(b.m, b.d, info).max())
+sinki = 1000 * float(soft_surface.column_sink(b.m, b.d, info).max())
 zc = float(b.d.xpos[b.m.body("baby_box").id][2])
 REPORT["mattress_baby_8kg_sink_mm"] = round(sinki, 1)
 C.ok("mattress: an 8.5 kg baby-sized capsule sinks 2-15 mm and rests (no bounce)", 2 <= sinki <= 15 and abs(b.d.qvel[b.m.body("baby_box").dofadr[0] + 2]) < 0.01,
@@ -183,7 +183,7 @@ C.ok("mattress: an 8.5 kg baby-sized capsule sinks 2-15 mm and rests (no bounce)
 heavy = ('<body name="heavy" pos="0 0 1.2"><freejoint/><geom type="box" size="0.10 0.10 0.05" mass="40" rgba="0.6 0.6 0.6 1"/></body>')
 b = bench(base_idx=2, extra=heavy)
 b.run(2.5)
-sinkh = 1000 * float(SS.column_sink(b.m, b.d, info).max())
+sinkh = 1000 * float(soft_surface.column_sink(b.m, b.d, info).max())
 C.ok("overload: 40 kg on 20 x 20 cm stays within the 80 mm travel (no push-through) and the base holds at height 2",
      sinkh <= 80.5 and b.obs("crib.base_idx") == 2 and b.obs("crib.base_locked"), f"{sinkh:.1f} mm, base idx {b.obs('crib.base_idx')}")
 

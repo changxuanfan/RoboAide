@@ -13,6 +13,8 @@
 7. The tables of collisions between the parts of one object (benchmark/<room>/data/selfcollide.json, S01's and each room's) fit the objects: a row was made
    for the structure the object has now, and an object of three or more parts has a row. Without one the room excludes every
    collision inside the object and only warns, so a change to a description could switch an object's rules off unnoticed.
+8. No file of the pack carries a builder's machine: its bytes (a .blend also unpacked from zstd, a .npz from its zip) hold no home,
+   scratch or mount path, not even the fragment a .blend's saved user interface keeps (home/<user> without its leading slash).
 """
 import json
 import os
@@ -29,6 +31,8 @@ LICENCES = {"CC-BY-4.0", "CC0-1.0", "Apache-2.0", "CC-BY-NC-4.0"}
 NC_CREDIT = "Built with Qwen"
 CODES = re.compile(r"(^|_)(it|gn|gen|gso|oo|ph|abo|fx|tr|cn|v\d+|s\d\d)(_|$)")          # prefixes and suffixes of sources, batches and versions
 STRAY = re.compile(r"/home/|/datadisk|assets_cache|meta\.json|\.venv")
+# the machine-path pattern of test_public_tree, in bytes, also without the leading slash (a .blend's file-browser record keeps "home/<user>")
+MACHINE_BYTES = re.compile(rb"(?<![A-Za-z0-9._])/?(?:home|Users)/[a-z][a-z0-9._-]{0,31}(?=[/\x00])|(?<![A-Za-z0-9._])/(?:datadisk|scratch|mnt)/|/var/tmp/pyenv-[0-9a-f]{6}")
 
 
 def compose(row):
@@ -50,6 +54,46 @@ def strings(value):
             yield from strings(v)
     elif isinstance(value, str):
         yield value
+
+
+def png_texts(b):
+    """The text of a PNG's tEXt, zTXt and iTXt chunks (keyword and text, decompressed)."""
+    import struct
+    import zlib
+    out, i = [], 8
+    while i + 8 <= len(b):
+        n = struct.unpack(">I", b[i:i + 4])[0]
+        t, data = b[i + 4:i + 8], b[i + 8:i + 8 + n]
+        if t == b"tEXt":
+            out.append(data)
+        elif t == b"zTXt":
+            k, rest = data.split(b"\x00", 1)
+            out.append(k + b"\x00" + zlib.decompress(rest[1:]))
+        elif t == b"iTXt":
+            k, rest = data.split(b"\x00", 1)
+            flag, lang_tr_text = rest[0], rest[2:]
+            lang, tr, text = lang_tr_text.split(b"\x00", 2)
+            out.append(k + b"\x00" + lang + b"\x00" + tr + b"\x00" + (zlib.decompress(text) if flag == 1 else text))
+        i += 12 + n
+    return out
+
+
+def machine_bytes(path):
+    """The machine paths in one pack file's bytes (a zstd stream unpacked, a zip's members read, a PNG's text chunks read: its
+    compressed pixel data is not text and can hold any byte sequence, e.g. b"/mnt/" by chance)."""
+    import io
+    import zipfile
+    b = open(path, "rb").read()
+    bufs = [b]
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        bufs = png_texts(b)
+    elif b[:4] == b"\x28\xb5\x2f\xfd":
+        import zstandard
+        bufs.append(zstandard.ZstdDecompressor().stream_reader(io.BytesIO(b), read_across_frames=True).read())
+    elif b[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(b)) as z:
+            bufs += [z.read(n) for n in z.namelist()]
+    return [m.group()[:40] for x in bufs for m in MACHINE_BYTES.finditer(x)]
 
 
 def main():
@@ -109,6 +153,13 @@ def main():
     c.ok("every row of the self-collision table was made for the structure its object has now", not stale, sorted(stale))
     c.ok("every object of three or more parts has a row in the self-collision table", not missing, sorted(missing))
     c.ok("no row of the self-collision table is for an object that is not in the pack", not set(rows) - folders, sorted(set(rows) - folders)[:5])
+    leaks = []
+    for dp, _, fn in os.walk(paths.ASSETS):
+        for f in fn:
+            hit = machine_bytes(os.path.join(dp, f))
+            if hit:
+                leaks.append((os.path.relpath(os.path.join(dp, f), paths.ASSETS), hit[0]))
+    c.ok("no file of the pack carries a builder's machine path or user name (bytes, .blend and .npz unpacked)", not leaks, leaks[:5])
     c.done()
 
 

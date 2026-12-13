@@ -5,12 +5,15 @@ import sys
 import mujoco
 import numpy as np
 
+from roboaide.physics import materials
 from roboaide.physics.model import head as _room_head
+
 
 # Small models use the same engine settings as the whole room (integrator, friction cone, contact softness from PHYSICS in
 # roboaide/physics/model.py), so forces measured in fixture unit tests match those in the room.
-HEAD = (_room_head().replace("<mujoco>", '<mujoco><compiler angle="radian"/>', 1)
-        .replace('<default class="humancap">', '<default class="nc"><geom contype="0" conaffinity="0"/></default><default class="humancap">', 1))
+def _head_rad():
+    return (_room_head().replace("<mujoco>", '<mujoco><compiler angle="radian"/>', 1)
+            .replace('<default class="humancap">', '<default class="nc"><geom contype="0" conaffinity="0"/></default><default class="humancap">', 1))
 
 
 # Angle units:
@@ -22,11 +25,20 @@ HEAD = (_room_head().replace("<mujoco>", '<mujoco><compiler angle="radian"/>', 1
 #     with both assets and hand-written radian parts (euler, joint ranges), write the asset in radians with body_xml(..., angle="radian").
 #   The output of Asset.body_xml starts with a comment <!--asset name angle=degree or radian-->; build() raises an error when that unit
 #   does not match the compile unit, so limits do not silently disappear again.
-HEAD_DEG = HEAD.replace('<compiler angle="radian"/>', '<compiler angle="degree"/>', 1)
 
 
 def head(angle="radian"):
-    return HEAD if angle == "radian" else HEAD_DEG
+    """HEAD or HEAD_DEG, built from PHYSICS now (see __getattr__)."""
+    h = _head_rad()
+    return h if angle == "radian" else h.replace('<compiler angle="radian"/>', '<compiler angle="degree"/>', 1)
+
+
+def __getattr__(name):
+    """rig.HEAD / rig.HEAD_DEG are built from PHYSICS when read, so a change of PHYSICS["timestep"] after import applies (a string made
+    at import kept the old values: a timestep A/B in one process silently ran everything at the import-time step)."""
+    if name in ("HEAD", "HEAD_DEG"):
+        return head("radian" if name == "HEAD" else "degree")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def build(world_xml, equality="", actuator="", contact="", angle="radian", asset=""):
@@ -43,6 +55,7 @@ def build(world_xml, equality="", actuator="", contact="", angle="radian", asset
     xml = (head(angle) + "<asset>" + asset + "</asset>" + '<worldbody><geom name="floor" type="plane" size="5 5 .1"/>' + world_xml + "</worldbody><equality>" + equality
            + "</equality><actuator>" + actuator + "</actuator><contact>" + contact + "</contact></mujoco>")
     m = mujoco.MjModel.from_xml_string(xml)
+    materials.constraint_floor(m)                       # as a room's compile (model.compile_scene)
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     return m, d

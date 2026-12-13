@@ -1,8 +1,6 @@
-"""Load-bearing aids: wall-mounted fold-down shower seat, suction grab bar, bed safety rail.
+"""Load-bearing aids: suction grab bar, bed safety rail.
 
 What is real physics and what is computed:
-    FoldSeat      real: the seat flipping, the four-bar linkage bringing the legs down, the spring pins in their holes, the catch's
-                  roller, the foot pads' forces on the floor. Computed: state only (deployed, level, legs on the floor, safe to sit).
     SuctionCup    real: suction is a normal force on the cup lip's contact points (a MuJoCo adhesion actuator); what load it takes once
                   sealed, and which way it slides or peels first, is contact and friction; the lever is a real joint. Computed: the
                   vacuum. Whether the cup lies on a surface when the lever is pressed home, and what surface (smooth tile, over a grout
@@ -11,70 +9,11 @@ What is real physics and what is computed:
     GrabBarState  computed: the two cups' states combined into "the bar holds", plus mounting height and orientation.
     RailLatch     real: the rail turning, the lock pin entering the index plate's holes, the pull knob's spring. Computed: state only
                   (locked, lowered, how fast it fell).
-The seat legs' spring pins use PinLatch of roboaide.behaviors.devices.
 """
 import math
 
-from roboaide.behaviors import devices as types  # noqa: F401  PinLatch
-from roboaide.behaviors.core import Behavior, BindingError, In, Obs, Out, _tilt, need_stable, register
-
-
-@register
-class FoldSeat(Behavior):
-    """State of a wall-mounted folding seat (shower seat, corridor flip-down seat). Every mechanism is real; this only reads: seat
-    angle, whether the seat is level, whether both feet press on the floor, whether the legs' pins are engaged.
-    "Safe to sit" = deployed + level + both feet on the floor + both pins engaged + both legs on the same step."""
-    every = 2
-    contract = ("Seat hinge (0 = flat, positive = flipped up); seat body; one contact force [foot body, floor body] per foot; a PinLatch "
-                "behaviour per leg (its pin_engaged and height_idx); optional: the catch's slide joint.")
-    inputs = dict(seat=In("joint_pos", "seat hinge"), seat_vel=In("joint_vel", "seat hinge (drop speed)", required=False), seat_body=In("body_pose", "seat body (its tilt)"),
-                  feet=In("contact_force", "contact force between each foot and the floor: [[foot body, floor body], ...]", many=True),
-                  pins=In("observable", "PinLatch.pin_engaged of each leg", many=True, required=False),
-                  idx=In("observable", "PinLatch.height_idx of each leg", many=True, required=False), t=In("time"))
-    params = dict(deployed_deg=(8.0, "deg", "seat angle (absolute) below this is deployed"), stowed_deg=(88.0, "deg", "above this is stowed"), level_tol_deg=(2.5, "deg", "seat within this of horizontal is level"),
-                  foot_force_min=(4.0, "N", "a foot pressing on the floor with more than this is down (about 14 N per foot with the seat empty)"), front_radius=(0.35, "m", "hinge to the seat's front edge (angular to linear speed)"))
-    observables = dict(angle_deg=Obs("float", "deg", "seat angle: 0 flat, about 90 stowed, negative = tipped forward (legs not down)"), deployed=Obs("bool", "", "seat down"), stowed=Obs("bool", "", "seat up against the wall"),
-                       level_deg=Obs("float", "deg", "seat angle to the horizontal"), level=Obs("bool", "", "seat level"), legs_on_floor=Obs("bool", "", "both feet press on the floor"),
-                       feet_force_n=Obs("float", "N", "sum of the feet's forces on the floor (with a person seated about 55 % of body weight, the rest on the wall bracket)"), pins_engaged=Obs("bool", "", "both legs' pins in their holes"),
-                       legs_even=Obs("bool", "", "both legs on the same step"), safe_to_sit=Obs("bool", "", "deployed, level, both feet down, pins engaged: safe to sit"),
-                       peak_drop_speed=Obs("float", "m/s", "largest drop speed of the seat's front edge during the last lowering"), deploy_count=Obs("int", "", "times lowered onto the floor"),
-                       stow_count=Obs("int", "", "times stowed"))
-
-    def setup(self, info):
-        self.s.update(angle_deg=math.degrees(info["seat"]["pos"]), deployed=False, stowed=False, level_deg=0.0, level=False, legs_on_floor=False, feet_force_n=0.0,
-                      pins_engaged=True, legs_even=True, safe_to_sit=False, peak_drop_speed=0.0, deploy_count=0, stow_count=0, _was_safe=False, _was_stowed=False, _first=True, _armed=False)
-
-    def step(self, inp, dt):
-        s, p = self.s, self.p
-        a = math.degrees(inp["seat"])
-        ff = [float(f) for f in inp["feet"]]
-        lvl = _tilt(inp["seat_body"][1])
-        pins = all(inp["pins"]) if "pins" in inp else True
-        idx = list(inp["idx"]) if "idx" in inp else []
-        even = (len(set(idx)) <= 1 and (not idx or idx[0] >= 0)) if idx else True
-        dep, stow = abs(a) < p["deployed_deg"], a > p["stowed_deg"]
-        on = all(f > p["foot_force_min"] for f in ff)
-        safe = dep and lvl <= p["level_tol_deg"] and on and pins and even
-        if "seat_vel" in inp:
-            v = -inp["seat_vel"] * p["front_radius"]
-            if stow:
-                s["peak_drop_speed"] = 0.0
-            elif not dep and v > s["peak_drop_speed"]:
-                s["peak_drop_speed"] = v
-        if s["_first"]:                                    # the first step only records the initial state (not a deploy or stow)
-            s["_first"] = False
-            s["_armed"] = not dep
-        else:
-            if abs(a) > 2 * p["deployed_deg"]:
-                s["_armed"] = True                         # far enough from flat: the next landing counts as a deploy (a bounce of the feet just after lifting does not)
-            if dep and on and s["_armed"]:
-                s["deploy_count"] += 1
-                s["_armed"] = False
-            if stow and not s["_was_stowed"]:
-                s["stow_count"] += 1
-        s.update(angle_deg=a, deployed=dep, stowed=stow, level_deg=lvl, level=lvl <= p["level_tol_deg"], legs_on_floor=on, feet_force_n=sum(ff), pins_engaged=pins, legs_even=even,
-                 safe_to_sit=safe, _was_safe=dep and on, _was_stowed=stow)
-
+from roboaide.behaviors import devices  # noqa: F401  PinLatch
+from roboaide.behaviors.core import Behavior, BindingError, In, Obs, Out, need_stable, register
 
 SURFACE_KINDS = dict(                       # surface kind -> (vacuum fraction drawn when the lever is pressed home, leak time constant s; 0 = no leak)
     tile=(1.0, 0.0),                        # glazed tile face: full vacuum, no leak
@@ -99,7 +38,7 @@ class SuctionCup(Behavior):
         peel_tol_deg, or slid from where it was pressed by more than slip_tol loses it at once (lift the lever and press again).
       - suction = f_full x vacuum, written to the actuator; the indicator goes to green at vacuum >= green_frac, else back to red;
         the lever's bistable spring (heavier when pressed against a surface)."""
-    every = 1
+    every_s = 0.0
     contract = ("Lever hinge (0 = pressed home, the other end of the travel = up); frame at the centre of the cup face (z out of the cup); an "
                 "adhesion actuator (control = suction force, N); surface frames (origin on the surface, z its outward normal, x and y along "
                 "the grout lines), each with half, kind, tile, grout in params.surface_specs. Optional: indicator slide joint, lever spring.")
@@ -244,7 +183,7 @@ class SuctionCup(Behavior):
 @register
 class GrabBarState(Behavior):
     """A grab bar with a suction cup at each end: the two SuctionCup states combined, plus mounting height and bar orientation."""
-    every = 5
+    every_s = 0.01
     contract = "Two SuctionCup behaviours (their sealed, surface_ok, vacuum); grip frame (x along the bar)."
     inputs = dict(sealed=In("observable", "the two cups' sealed: [left, right]", many=True), ok=In("observable", "the two cups' surface_ok: [left, right]", many=True),
                   hold=In("observable", "the two cups' hold_n: [left, right]", many=True), grip=In("frame_pose", "frame at the middle of the bar (x along the bar)"), t=In("time"))
@@ -273,7 +212,7 @@ class GrabBarState(Behavior):
 class RailLatch(Behavior):
     """Flip rail released by a pull knob and self-locking when raised (bed safety rail, commode armrest). Pin in hole is real contact;
     this only reads the state and records the drop speed."""
-    every = 2
+    every_s = 0.004
     contract = "Rail hinge (0 = upright locked); lock pin / pull knob slide joint (0 = pin in its hole, towards the other end = pulled)."
     inputs = dict(rail=In("joint_pos", "rail hinge"), rail_vel=In("joint_vel", "rail hinge (the same)"), pin=In("joint_pos", "lock pin joint"), t=In("time"))
     params = dict(lock_tol_deg=(3.0, "deg", "within this of upright with the pin in its hole is locked (a 250 N side load deflects the rail about 2 deg)"), down_deg=(160.0, "deg", "turned past this is lowered (the hinge has dry friction; falling on its own it stops near 170 deg)"), seated_m=(0.0015, "m", "pin displacement below this is in its hole"),

@@ -13,7 +13,9 @@ it after about 2 cm of travel. Closing pushes the hook up and it drops behind th
 """
 import math
 
+from roboaide import paths
 from roboaide.behaviors.core import Behavior, In, Obs, register
+from roboaide.physics.materials import spring_damping
 
 from .common import LIMIT, METAL, NC, WOOD, WOOD_DARK, box, column_tendons, published, quat_z, v
 
@@ -69,7 +71,7 @@ def _latch(p):
     """Hook on a hinge (axis +x) under the low divider rail; 0 = hanging, positive = tip swung inward/up. The lower limit at 0 stops the
     tip from swinging outward, so a strike pulled against it from inside is blocked."""
     return (f'<body name="{p}_latch_body" pos="0 -0.235 0.296"><inertial pos="0 0 -0.02" mass="0.012" diaginertia="2e-6 2e-6 2e-6"/>'
-            f'<joint name="{p}_latch" type="hinge" axis="1 0 0" range="0 70" {LIMIT} stiffness="0.02" springref="-10" damping="0.002" armature="1e-5"/>'
+            f'<joint name="{p}_latch" type="hinge" axis="1 0 0" range="0 70" {LIMIT} stiffness="0.02" springref="-10" damping="{spring_damping(0.002, 0.02):g}" armature="1e-5"/>'
             f'<geom name="{p}_latch_arm" type="box" pos="0 0 -0.018" size="0.004 0.003 0.016" rgba="{METAL}" {NC}/>'
             f'<geom name="{p}_latch_tip" type="capsule" fromto="-0.012 0 -0.036 0.012 0 -0.036" size="0.004" rgba="{METAL}"/>'
             f'<geom name="{p}_latch_tab" type="box" pos="0 -0.012 0.002" size="0.008 0.008 0.002" rgba="0.85 0.3 0.25 1" {NC}/>'
@@ -79,7 +81,7 @@ def _latch(p):
 def parts(p="changing_dresser", pos=(0, 0, 0), yaw=0.0, fixed=True):
     """(world fragment, mesh assets, contact) of the published dresser, anchored to the wall, with the pad's spring columns on the
     carcass."""
-    from roboaide.physics import soft_surface as SS
+    from roboaide.physics import soft_surface
     frag, mesh, contact = published(ASSET, p, pos, yaw, fixed=True)
     c = PAD_COLUMNS
     from .common import columns_on, slab_geom
@@ -90,7 +92,7 @@ def parts(p="changing_dresser", pos=(0, 0, 0), yaw=0.0, fixed=True):
         frag = frag[:k] + slab_geom(f"{p}_pad_slab", ((c["x"][0] + c["x"][1]) / 2, (c["y"][0] + c["y"][1]) / 2, c["top"]),
                                     ((c["x"][1] - c["x"][0]) / 2, (c["y"][1] - c["y"][0]) / 2, c["depth"] / 2), c["friction"]) + frag[k:]
         return frag, mesh, contact + catch_pair(p, frag)
-    col = SS.column_surface(f"{p}_pad", [dict(body=f"{p}_carcass", pos=((c["x"][0] + c["x"][1]) / 2, 0.0, c["top"]), quat=(1.0, 0.0, 0.0, 0.0),
+    col = soft_surface.column_surface(f"{p}_pad", [dict(body=f"{p}_carcass", pos=((c["x"][0] + c["x"][1]) / 2, 0.0, c["top"]), quat=(1.0, 0.0, 0.0, 0.0),
                                               x=((c["x"][0] - c["x"][1]) / 2, (c["x"][1] - c["x"][0]) / 2), y=c["y"], depth=c["depth"])],
                             c["ny"], c["pitch_x"], c["k_area"], tau=c["tau"], mass_area=c["mass_area"], couple=0.0, travel=c["travel"],
                             friction=c["friction"], priority=1, condim=3)
@@ -101,10 +103,10 @@ def parts(p="changing_dresser", pos=(0, 0, 0), yaw=0.0, fixed=True):
     # so the neighbour tendons stay inside it and the tree may sleep. Columns straight on the fixed carcass were 32 trees joined by
     # passive tendons, which the engine keeps awake (AUTO_NEVER) and refuses to let sleep (setFixed FatalError)
     base = (f'<body name="{p}_pad_base"><joint name="{p}_pad_base" type="slide" axis="0 0 1" range="-0.0002 0.0002" limited="true" '
-            f'stiffness="200000" damping="2000" armature="0.01" {LIMIT}/>'
+            f'stiffness="200000" damping="{spring_damping(2000, 200000):g}" armature="0.01" {LIMIT}/>'
             f'<inertial pos="{(c["x"][0] + c["x"][1]) / 2:.4f} 0 {c["top"]:.4f}" mass="0.2" diaginertia="0.003 0.003 0.003"/>')
     frag = frag[:k] + base + col["inserts"][f"{p}_carcass"] + "</body>" + frag[k:]
-    contact += SS.column_excludes(col["info"], [f"{p}_carcass", f"{p}_drawer_top"])
+    contact += soft_surface.column_excludes(col["info"], [f"{p}_carcass", f"{p}_drawer_top"])
     contact += column_tendons(col["info"])                  # neighbour coupling, couple 2.0 as the crib
     contact += catch_pair(p, frag)
     return frag, mesh + col["asset"], contact
@@ -121,8 +123,7 @@ def catch_geoms():
     """The (strike piece, hook piece) of the catch: the scan's `travel passes through part` entry between the bottom drawer and the
     latch in this room's self-collision table (piece numbers change whenever the builder adds pieces)."""
     import json
-    import os
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "selfcollide.json")
+    path = paths.room_data("s06", "selfcollide.json")
     try:
         row = json.load(open(path, encoding="utf-8"))["assets"][ASSET]
         for r in row.get("review", []):
@@ -134,12 +135,12 @@ def catch_geoms():
 
 
 def catch_pair(p, frag):
-    from roboaide.physics import selfcollide as SC
-    gp = SC._geom_params(frag)
+    from roboaide.physics import selfcollide
+    gp = selfcollide._geom_params(frag)
     a, b = (f"{p}_{g}" for g in catch_geoms())
-    c = SC.mix(gp[a], gp[b])
-    return (f'<pair geom1="{a}" geom2="{b}" condim="{c["condim"]}" friction="{SC._fmt(c["friction"])}" solref="{SC._fmt(c["solref"])}" '
-            f'solimp="{SC._fmt(c["solimp"])}" margin="{c["margin"]:.6g}" gap="{c["gap"]:.6g}"/>')
+    c = selfcollide.mix(gp[a], gp[b])
+    return (f'<pair geom1="{a}" geom2="{b}" condim="{c["condim"]}" friction="{selfcollide._fmt(c["friction"])}" solref="{selfcollide._fmt(c["solref"])}" '
+            f'solimp="{selfcollide._fmt(c["solimp"])}" margin="{c["margin"]:.6g}" gap="{c["gap"]:.6g}"/>')
 
 
 def xml(p="dresser", pos=(0, 0, 0), yaw=0.0):
@@ -156,7 +157,7 @@ def bindings(p="dresser"):
 @register
 class S06Dresser(Behavior):
     """Open distance of each drawer and the child-latch state of the bottom drawer."""
-    every = 5
+    every_s = 0.01
     contract = "Slide joints <p>_drawer_top/mid/bottom (0 closed, + open) and the latch hinge <p>_latch (0 hanging)."
     inputs = dict(drawer_top=In("joint_pos", "top drawer"), drawer_mid=In("joint_pos", "middle drawer"), drawer_bottom=In("joint_pos", "bottom drawer"),
                   latch=In("joint_pos", "latch hook"))

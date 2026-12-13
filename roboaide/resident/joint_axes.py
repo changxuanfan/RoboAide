@@ -8,9 +8,20 @@ trunk_neutral_angles, set_leg_neutral / set_trunk_neutral. _unit is the one of r
 """
 import numpy as np
 
-from .joints import _unit, bone_dir, midline_sign, qaxis, qconj, qmul, qrot, register_axis, register_zero, signed_angle
-from .joints import register_pose_hook as _reg_pose
-from .joints import register_spring_hook as _reg
+from .joints import (
+    _unit,
+    bone_dir,
+    midline_sign,
+    qaxis,
+    qconj,
+    qmul,
+    qrot,
+    register_axis,
+    register_pose_hook,
+    register_spring_hook,
+    register_zero,
+    signed_angle,
+)
 
 # ====================================================================================================
 # ARM  (definition table: section arm of roboaide/resident/data/joints.yaml)
@@ -296,7 +307,7 @@ def girdle_follow(jio, sides=(".L", ".R"), spec=None, e0_deg=None):
     return out
 
 
-@_reg_pose
+@register_pose_hook
 def _girdle_hook(jio):
     if any(b.startswith(("clavicle", "shoulder01")) and jio.kind(b) == "hinge" for b in jio.bones):
         girdle_follow(jio)
@@ -1033,4 +1044,4 @@ def posture_metrics(human, model, data, angles=None):
         out["TK"] = REF_YOUNG["TK"] + float(angles["spine01"][0])
         out["LL"] = REF_YOUNG["LL"] - float(angles["spine05"][0] + angles["spine03"][0])
     return out
-_reg(sync_coupling)
+register_spring_hook(sync_coupling)

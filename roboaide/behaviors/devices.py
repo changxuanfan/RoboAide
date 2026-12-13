@@ -18,21 +18,20 @@ Index (class - what it models):
   DetentIndex         index reading: which detent position a rotary joint with evenly spaced detents is in
   Display             screen (hygrometer, thermometer, glucometer): shows a number as text, continuously or after a triggered measurement
   DrainValve          push-pull drain valve: pulled open, water flows from the source container out of the outlet
-  ElectricKettle      electric kettle: a liquid container with a bistable switch lever that heats when down, on its base, powered and with water
-  FanHeater           fan heater with a tip-over switch: powered (battery by default), standing, not overheated and mode not off -> fan runs, heats below the set temperature
+  ElectricKettle      electric kettle: a liquid container with a bistable switch lever that heats when down, on its base and with water
+  FanHeater           fan heater with a tip-over switch: standing, not overheated and mode not off -> fan runs, heats below the set temperature
   FingerOximeter      finger-clip oximeter: power key on, shows SpO2 and pulse of the finger clamped in it, switches itself off
   FollowValue         drives a joint to follow a public value (water-level float, indicator) with a spring
   Hanging             an item hanging on hooks by a breakable weld: lifted or yanked it comes off, brought back to a hook it hangs again
   Heater              heater: valve opening or switch sets the power, into a heat node (radiator) or a heating surface
   Inventory           countable contents (pill organizer cells, boxes): items are counted, not simulated; take and put by command
-  Lamp                lamp: lit when switched on and powered; adds illuminance to the light field and power to the power field
+  Lamp                lamp: lit when switched on; adds illuminance to the light field
   Latch               door latch, magnetic catch or door closer
   LiquidContainer     liquid container: a volume in the liquid field and a temperature in the heat field; pours when tilted past its level
   NeckedFlask         necked bottle (vacuum flask liner): a liquid container whose capacity when tilted follows a straight body with a narrow neck
   OneWayDrive         one-way drive (ratchet): the input drives the output forward; when the input stops the output freewheels on
-  OxygenConcentrator  household oxygen concentrator: runs when switched on and powered; flow set by the needle valve lifts the flowmeter ball
+  OxygenConcentrator  household oxygen concentrator: runs when switched on; flow set by the needle valve lifts the flowmeter ball
   PinLatch            spring-pin telescopic tube (cane, walker or chair legs): reads locked and the hole position; optional locking collar
-  Plug                plug: plugged in when its tip frame is close enough to a socket face, which connects the appliance to that socket
   PressFitPlug        press-fit stopper (cork, rubber plug) held by a weld: pulled out past release_force; put back and still for settle_s, seated again
   PushLatch           push-to-open door: press once and it springs open a gap, push it back and press again to latch
   RegionCount         region count: in which named region each of a set of small bodies (beans, pills) lies
@@ -40,11 +39,10 @@ Index (class - what it models):
   SealedCap           a cap not opened yet: tight rotary friction until it is turned past loosen (seal broken), hand-tight after re-tightening
   SeatedLid           a loose lid: counts as on when its lid frame matches the container's seat frame within tolerance
   SheetDispenser      sheets pulled one by one (wipes pack, tissue box): an Inventory whose top sheet is a real body held by a weld
-  Socket              socket: a node of the power field that can supply power, optionally with its own switch
   SpinMop             spin mop head wetness and its effects (soaking, spinning dry, wringing, wiping), all through the liquid field
   SpringReturnButton  spring-return button: springs back when released; counts a press past press_frac, a release inside release_frac
   StopDetent          knob or lever detents: a spring pulls the joint to the nearest stop; past the midpoint it falls into the next one
-  Television          television: aimed remote signals change power, channel and volume; the channel picks the screen image
+  Television          television: remote signals within range change power, channel and volume; the channel picks the screen image
   ThreadedCap         threaded cap: after `turns` turns the jointed cap is released and replaced by a free twin; put back on, it engages again
   TwistLock           twist-collar telescopic pole (mop handle): collar turned tight raises the friction of the slide
   WalkerFoldLatch     walker fold latch: latched only when the side frame is unfolded and the lock pin is seated
@@ -56,6 +54,8 @@ import math
 
 import mujoco
 import numpy as np
+
+from roboaide.physics.materials import HAND_REACH, ROLES
 
 from .core import (
     Behavior,
@@ -72,6 +72,7 @@ from .core import (
     _tilt,
     need_stable,
     register,
+    stable_gain,
     travel,
 )
 from .fields import hhmm
@@ -96,7 +97,7 @@ def _angle(a, b):
 class _Attach(Behavior):
     """Shared by DetachableLid and Hanging: a weld constraint joins the "item" and the "seat"; it breaks by constraint force, and joins
     again when the item's frame comes back close to the seat's frame."""
-    every = 2
+    every_s = 0.004
     outputs = dict(weld=Out("equality_active", "weld constraint joining item and seat"),
                    capture=Out("equality_capture", "the same weld: on re-joining, locks the relative pose of that moment so nothing jumps", required=False))
 
@@ -134,11 +135,12 @@ class _Attach(Behavior):
 
 
 class _Receiver(Behavior):
-    """Shared part of appliances that receive remote control signals."""
+    """Shared part of appliances that receive remote control signals: a code is received when the remote is within range, in room
+    and home mode alike; aiming is not checked (fields.SignalField)."""
 
     def _commands(self, inp):
         pos = inp["receiver"][0] if "receiver" in inp else None
-        return self.f["signal"].receive(self.p["channel"], pos, self.p["half_angle"], self.p["range"])
+        return self.f["signal"].receive(self.p["channel"], pos, self.p["range"])
 
 
 @register
@@ -148,7 +150,7 @@ class LiquidContainer(Behavior):
     When covered (closed is true, or the lid joint is in its closed position) no water comes out and it loses heat more slowly. Command
     drink(liters) drinks some; fill(liters, temp_c, kind="water") adds water (kind is the kind of liquid added).
     What is inside (kind, mix_ml, attrs) follows the liquid field: tea poured in from another container is still tea."""
-    every = 5
+    every_s = 0.01
     fields = ("liquid", "heat")
     contract = ("The container needs a frame opening: origin at the centre of the opening, z axis pointing out of the opening (up when "
                 "upright). The cavity is a straight cylinder whose radius and inner height are given in the parameters.")
@@ -281,6 +283,96 @@ class LiquidContainer(Behavior):
 
 
 # Infrared forehead thermometer that reads the target it is aimed at
+def below_plane(r, h, top, axis, z, n=32):
+    """Volume (m3) below the horizontal plane at height z inside a straight cylinder of radius r and height h (mouth centre `top`,
+    axis pointing out of the mouth, world frame). Cut into n slices along the axis; each is a circle cut by the plane into a
+    segment of area r^2 (pi - acos(d/r)) + d sqrt(r^2 - d^2), d the signed distance from the centre to the cut."""
+    az = float(axis[2])
+    b0 = float(top[2]) - h * az                # height of the bottom centre
+    s = math.sqrt(max(1.0 - az * az, 0.0))     # sine of the axis' angle to the vertical
+    if s < 1e-4:                               # upright or upside down: the surface is parallel to the bottom
+        lo = min(b0, float(top[2]))
+        return math.pi * r * r * min(max(z - lo, 0.0), h)
+    t = (np.arange(n) + 0.5) * (h / n)
+    d = np.clip((z - (b0 + t * az)) / s, -r, r)
+    return float(np.sum(r * r * (math.pi - np.arccos(d / r)) + d * np.sqrt(r * r - d * d)) * (h / n))
+
+
+def surface_z(r, h, top, axis, vol, n=32, iters=20):
+    """World height of the water surface when the cylinder holds vol (m3). Bisection."""
+    az = float(axis[2])
+    b0 = float(top[2]) - h * az
+    s = math.sqrt(max(1.0 - az * az, 0.0))
+    lo, hi = min(b0, float(top[2])) - r * s, max(b0, float(top[2])) + r * s
+    for _ in range(iters):
+        mid = (lo + hi) / 2
+        if below_plane(r, h, top, axis, mid, n) < vol:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+class SpoutPour:
+    """The way out through a spout, for any water vessel (a LiquidContainer) whose asset has a spout: frames `spout` (the spout's
+    lower lip, where water leaves) and preferably `root` (the inlet at the spout root in the body wall). Spout and body are
+    communicating vessels: when the water surface (the horizontal plane of the equivalent cylinder in its current pose) is above
+    both the spout's lower lip and the inlet at the spout root, water leaves over the lip at min(the amount that brings the
+    surface down to the lip, Cd A sqrt(2 g head), spout_q_max). It carries the vessel's contents and temperature and the liquid
+    field takes it on (into the container below, or a spill). The lid closes the rim (LiquidContainer's closed), not the spout.
+    Tipped the other way (spout up) the spout pours nothing. Filled above the lip while upright, the excess runs out of the spout
+    too. A vessel bound without a spout pours over its rim only."""
+    SPOUT_INPUTS = dict(spout=In("frame_pose", "frame at the spout's lower lip (spout_tip)", required=False),
+                        root=In("frame_pose", "frame at the spout-root inlet (spout_root)", required=False))
+    SPOUT_PARAMS = dict(spout_bore=(0.009, "m", "spout bore radius"), spout_cd=(0.6, "", "discharge coefficient"),
+                        spout_q_max=(0.10, "L/s", "largest spout flow"),
+                        spout_start=(0.001, "m", "surface must be this far above the lip to flow (surface tension; no dripping at the boundary)"))
+    SPOUT_OBS = dict(spout_pouring=Obs("bool", "", "the spout is pouring"),
+                     spout_out_l=Obs("float", "L", "total poured from the spout"), rim_out_l=Obs("float", "L", "total poured over the rim"),
+                     head_mm=Obs("float", "mm", "surface above the spout lip (negative: below; 0 when empty)"),
+                     spout_into=Obs("str", "", "container the spout's water goes into now (empty when not caught)"))
+
+    def _spout_setup(self):
+        self.s.update(spout_pouring=False, spout_out_l=0.0, rim_out_l=0.0, head_mm=0.0, spout_into="")
+        self._key, self._zw = None, 0.0
+
+    def _spout_step(self, inp, dt, out):
+        s, p, lq = self.s, self.p, self.f["liquid"]
+        c = lq.s["c"][self.name]
+        pouring, into, head = False, "", 0.0
+        if "spout" in inp:
+            top, axis = inp["opening"][0], inp["opening"][1][:, 2]
+            tip = inp["spout"][0]
+            gate = max(float(tip[2]), float(inp["root"][0][2])) if "root" in inp else float(tip[2])
+            V = c["V"]
+            if V > 1e-6:
+                key = (V, float(axis[0]), float(axis[1]), float(axis[2]), float(top[2]))
+                if key != self._key:                       # the same volume and pose exactly (a resting vessel): not computed again. Exact, so
+                    #                                        the result does not depend on when it was last computed (restore -> replay is bit-identical)
+                    self._key, self._zw = key, surface_z(p["radius"], p["height"], top, axis, V * 1e-3)
+                head = self._zw - gate
+                if head > p["spout_start"]:
+                    keep = below_plane(p["radius"], p["height"], top, axis, gate) * 1e3
+                    q = min(max(V - keep, 0.0), p["spout_cd"] * math.pi * p["spout_bore"] ** 2 * math.sqrt(2 * G * head) * 1e3 * dt, p["spout_q_max"] * dt)
+                    if q > 1e-9:
+                        T = lq.temp(self.name)
+                        got = lq.remove(self.name, q)
+                        s["spout_out_l"] += got
+                        into = lq.stream([float(tip[0]), float(tip[1]), float(tip[2])], got, T, source=self.name) or ""
+                        pouring = True
+                        self._key = None
+        v = lq.volume(self.name)
+        s.update(spout_pouring=pouring, spout_into=into, head_mm=head * 1e3, rim_out_l=c["out_l"], poured_out_l=c["out_l"] + s["spout_out_l"],
+                 pouring=bool(c["pouring"] or pouring), volume_l=v, fill_frac=v / p["capacity_l"])
+        if "level" in out:
+            out["level"] = round(s["fill_frac"], 2)
+        out["stream"] = pouring
+
+    def restore_state(self, st):
+        super().restore_state(st)
+        self._key = None
+
+
 @register
 class AimThermometer(Behavior):
     """Infrared forehead thermometer: pull the trigger and after measure_s the screen shows the temperature of the target the probe is
@@ -297,7 +389,7 @@ class AimThermometer(Behavior):
     (the same convention as Display's set).
     The screen switches off hold_s seconds after a reading. Backlight: in body mode normally green, orange from fever_c, red from high_c;
     white in object mode."""
-    every = 5
+    every_s = 0.01
     contract = ("The gun needs a trigger joint (with limits and return spring) and a frame probe (origin at the front face of the probe, z "
                 "axis the measuring direction). Targets are a set of frames {name: frame}: origin on the measured surface, z axis its outward "
                 "normal (the resident's forehead, the water surface in a cup). Optional: a mode slide joint (the end far from qpos0 is object "
@@ -480,20 +572,19 @@ class AimThermometer(Behavior):
 class AirConditioner(_Receiver):
     """Air conditioner: the remote switches power, mode, set point and swing. When on, thermostat logic (with hysteresis) sends cold or
     heat into the room air node; the louvre is pulled to its target angle by a spring; the panel shows the set point."""
-    fields = ("signal", "power", "heat")
-    contract = "The louvre needs a hinge joint with limits (closed position is the limit nearest qpos0); a frame receiver is recommended."
+    fields = ("signal", "heat")
+    contract = "The louvre needs a hinge joint with limits (closed position is the limit nearest qpos0); a frame receiver is recommended (without it, range is not checked)."
     inputs = dict(receiver=In("frame_pose", "receiver window frame", required=False), louvre=In("joint_pos", "louvre joint", required=False))
     outputs = dict(louvre_spring=Out("joint_spring", "louvre joint (a spring pulls it to the target angle)", required=False),
                    display=Out("text", "text shown on the panel"), led=Out("emission", "running indicator"))
-    params = dict(socket=("mains", "", "power node"), channel=("ac", "", "remote signal channel"), setpoint=(26.0, "°C", "initial set point"),
+    params = dict(channel=("ac", "", "remote signal channel"), setpoint=(26.0, "°C", "initial set point"),
                   t_min=(16.0, "°C", ""), t_max=(30.0, "°C", ""),
                   modes=(["cool", "heat", "fan"], "", "modes cycled by the mode key"), thermal_w=(2600.0, "W", "cooling/heating capacity"),
-                  elec_w=(800.0, "W", "electric power while the compressor runs"),
-                  fan_w=(40.0, "W", "electric power in fan-only mode"), node=("room_air", "", "heat node acted on"), deadband=(1.0, "°C", "thermostat hysteresis"),
+                  node=("room_air", "", "heat node acted on"), deadband=(1.0, "°C", "thermostat hysteresis"),
                   open_frac=(0.7, "", "louvre opening when switched on (fraction of travel)"), swing=([0.4, 1.0], "", "travel fraction range of the swing"),
                   louvre_rate=(0.25, "1/s", "fraction of travel the louvre moves per second"),
-                  louvre_stiffness=(2.0, "N·m/rad", "stiffness of the spring pulling the louvre"), half_angle=(45.0, "°", ""), range=(8.0, "m", ""))
-    observables = dict(on=Obs("bool", "", "whether it is on"), powered=Obs("bool", "", "whether it has power"), mode=Obs("str", "", "mode cool/heat/fan"),
+                  louvre_stiffness=(2.0, "N·m/rad", "stiffness of the spring pulling the louvre"), range=(8.0, "m", "remote range"))
+    observables = dict(on=Obs("bool", "", "whether it is on"), powered=Obs("bool", "", "always true: appliances are always powered"), mode=Obs("str", "", "mode cool/heat/fan"),
                        setpoint_c=Obs("float", "°C", "set point"), swing=Obs("bool", "", "whether it is swinging"),
                        louvre_frac=Obs("float", "", "target louvre opening (fraction of travel)"),
                        display_text=Obs("str", "", "text shown on the panel"), room_temp_c=Obs("float", "°C", "room temperature it senses"),
@@ -501,7 +592,6 @@ class AirConditioner(_Receiver):
 
     def setup(self, info):
         p = self.p
-        self.f["power"].add(self.name, parent=p["socket"])
         self.lv = travel(info["louvre"], "auto", self.name) if "louvre" in info else None
         if (self.lv is None) != ("louvre_spring" not in self._bind):
             raise BindingError(f"behaviour {self.name} (AirConditioner): bind both louvre and louvre_spring (same joint) or neither")
@@ -518,11 +608,8 @@ class AirConditioner(_Receiver):
         if not cmds and s["_acc"] < 0.05:              # without commands compute only every 50 ms
             return None
         dt, s["_acc"] = s["_acc"], 0.0
-        pw, heat = self.f["power"], self.f["heat"]
-        powered = pw.powered(self.name)
-        if not powered:
-            s["on"] = False
-        for c in cmds if powered else ():
+        heat = self.f["heat"]
+        for c in cmds:
             if c == "power":
                 s["on"] = not s["on"]
             elif not s["on"]:
@@ -543,7 +630,6 @@ class AirConditioner(_Receiver):
         run = s["on"] and s["mode"] != "fan" and (err > p["deadband"] / 2 or (s["_run"] and err > -p["deadband"] / 2))
         w = (-p["thermal_w"] if s["mode"] == "cool" else p["thermal_w"]) if run else 0.0
         heat.set_power(p["node"], w, self.name)
-        pw.set_draw(self.name, (p["elec_w"] if run else p["fan_w"]) if s["on"] else 0.0)
         out = {}
         if self.lv:
             f = s["louvre_frac"]
@@ -560,7 +646,7 @@ class AirConditioner(_Receiver):
                 s["louvre_frac"] = f
                 out["louvre_spring"] = (p["louvre_stiffness"], self.lv[0] + f * (self.lv[1] - self.lv[0]))
         txt = f"{ {'cool': 'Cool', 'heat': 'Heat', 'fan': 'Fan'}.get(s['mode'], s['mode'])} {s['setpoint_c']:.0f}°C" if s["on"] else ""
-        s.update(powered=powered, _run=run, thermal_w=w, room_temp_c=T, display_text=txt)
+        s.update(powered=True, _run=run, thermal_w=w, room_temp_c=T, display_text=txt)
         out.update(display=txt, led=[1.0, 0.2, 1.0, 0.3] if s["on"] else 0.0)
         return out
 
@@ -571,7 +657,7 @@ class AirPump(Behavior):
     (one full stroke gives dose_l); it falls straight down from `outlet` into the container below, or is spilt when nothing catches it,
     at the temperature of the source. Nothing comes out on the return stroke. It works only with the top lid closed, the inner stopper
     seated and the water above the end of the dip tube. The lock ring has no effect here: when locked, its lug really blocks the button."""
-    every = 2
+    every_s = 0.004
     fields = ("liquid",)
     contract = ("A slide joint for the pump button (with limits and a return spring) and a frame `outlet` at the spout; `source` names a container "
                 "of the liquid field. Optional: the lid joint (not closed: air leaks, no water), the frames of the stopper and its seat (further "
@@ -661,19 +747,17 @@ class AirPump(Behavior):
 @register
 class BedHandset(Behavior):
     """Electric bed handset: while a key is held, the matching bed section moves that way at a fixed speed and stops on release (it
-    changes the target of the position actuator the bed already has); it stops at the limits. No power, no motion."""
-    every = 5
-    fields = ("power",)
+    changes the target of the position actuator the bed already has); it stops at the limits."""
+    every_s = 0.01
     contract = ("Each key of the handset needs its own button joint (each with a SpringReturnButton), key names written <axis>_up / "
                 "<axis>_down; each adjustable axis of the bed needs a joint and a position actuator holding it (<prefix>_<joint>_hold added by S.hold).")
     inputs = dict(buttons=In("observable", "{'<axis>_up' or '<axis>_down': pressed of the button}", many=True), joints=In("joint_pos", "{axis: bed joint}", many=True))
     outputs = dict(actuators=Out("actuator_target", "{axis: position actuator holding that joint}", many=True))
     params = dict(speeds=({"backrest": 0.05, "knee": 0.04, "height": 0.017}, "rad/s or m/s", "speed of each axis (backrest about 2.9°/s, knee about 2.3°/s, height 1.7 cm/s)"),
                   default_speed=(0.04, "rad/s or m/s", "used for axes not in speeds"), limits=({}, "rad or m", "{axis: [lower, upper]}, joint limits if not given"),
-                  lead=(0.03, "rad or m", "how far the target may lead the actual position at most (so it does not pile up when a section is blocked)"),
-                  socket=("mains", "", "power node"), watts=(120.0, "W", "power while an actuator runs"))
+                  lead=(0.03, "rad or m", "how far the target may lead the actual position at most (so it does not pile up when a section is blocked)"))
     observables = dict(moving=Obs("str", "", "action in progress (such as backrest_up), empty if none"), targets=Obs("dict", "rad or m", "target position of each axis"),
-                       positions=Obs("dict", "rad or m", "actual position of each axis"), powered=Obs("bool", "", "whether it has power"),
+                       positions=Obs("dict", "rad or m", "actual position of each axis"), powered=Obs("bool", "", "always true: appliances are always powered"),
                        travel_s=Obs("float", "s", "total running time"))
 
     def setup(self, info):
@@ -688,31 +772,27 @@ class BedHandset(Behavior):
                 raise BindingError(f"behaviour {self.name} (BedHandset): key name {k!r} must be <axis>_up or <axis>_down (axis: one of {sorted(j)})")
             self.fn[k] = (ax, 1.0 if d == "up" else -1.0)
         self.lim = {ax: tuple(p["limits"].get(ax, info["joints"][ax]["range"])) for ax in j}
-        self.f["power"].add(self.name, parent=p["socket"])
         self.s.update(moving="", targets={ax: info["actuators"][ax]["ctrl"] for ax in j}, positions={ax: info["joints"][ax]["pos"] for ax in j},
                       powered=False, travel_s=0.0)
 
     def step(self, inp, dt):
         s, p = self.s, self.p
         s["positions"] = pos = inp["joints"]
-        s["powered"] = powered = self.f["power"].powered(self.name)
+        s["powered"] = True
         out, moving = {}, ""
-        if powered:
-            for k, v in inp["buttons"].items():
-                if not v:
-                    continue
-                ax, d = self.fn[k]
-                lo, hi = self.lim[ax]
-                t = s["targets"][ax] + d * p["speeds"].get(ax, p["default_speed"]) * dt
-                t = min(max(t, lo, pos[ax] - p["lead"]), hi, pos[ax] + p["lead"])
-                if t != s["targets"][ax]:
-                    s["targets"][ax] = out[ax] = t
-                    moving = k
+        for k, v in inp["buttons"].items():
+            if not v:
+                continue
+            ax, d = self.fn[k]
+            lo, hi = self.lim[ax]
+            t = s["targets"][ax] + d * p["speeds"].get(ax, p["default_speed"]) * dt
+            t = min(max(t, lo, pos[ax] - p["lead"]), hi, pos[ax] + p["lead"])
+            if t != s["targets"][ax]:
+                s["targets"][ax] = out[ax] = t
+                moving = k
         if moving:
             s["travel_s"] += dt
-        if moving != s["moving"]:
-            s["moving"] = moving
-            self.f["power"].set_draw(self.name, p["watts"] if moving else 0.0)
+        s["moving"] = moving
         return dict(actuators=out) if out else None
 
 
@@ -720,12 +800,17 @@ class BedHandset(Behavior):
 class BistableRocker(Behavior):
     """Rocker switch with two stable positions. The spring's equilibrium sits on the limit of the current side; once the rocker is pushed
     past the middle the equilibrium moves to the other side and the rocker snaps to the end."""
+    bind_defaults = dict(frictionloss="spring")   # it owns the joint's spring, so it owns its dry friction too: a fitted joint friction comparable to the
+                                                  # spring torque would hold the joint anywhere (oxygen concentrator rocker: 0.018 N·m friction vs 0.018 N·m snap)
     contract = "The asset needs a rocker joint with limits; the two limits are the two stable positions."
     inputs = dict(joint=In("joint_pos", "rocker joint"), t=In("time"))
     outputs = dict(spring=Out("joint_spring", "bistable spring, bound to the same joint"),
                    damping=Out("joint_damping", "overrides the joint damping, bound to the same joint", required=False),
                    frictionloss=Out("joint_frictionloss", "overrides the joint dry friction, bound to the same joint", required=False))
-    params = dict(torque=(0.05, "N·m or N", "largest torque to overcome to push past the middle"),
+    params = dict(torque=(0.05, "N·m or N", "largest torque to overcome to push past the middle; \"band\": the middle of the press band times the "
+                                            "hand's lever on a hinge (band x HAND_REACH x the rocker's reach)"),
+                  role=("rocker", "", "the joint's force role (materials.ROLES): its band in N is checked at the hand's lever on a hinge, a band "
+                                      "in N m against the torque itself; outside it is a binding error (a lock lever is 'lever', a twist head 'knob')"),
                   over=(0.0, "", "how far the equilibrium lies beyond the limit, as a fraction of half the travel. Above 0 there is a holding "
                                  "torque torque·over/(1+over) at the limit, but a light rocker sinks into the soft limit, so the default is 0"),
                   on_side=("hi", "", "which end counts as on: hi / lo"), hyst=(0.1, "", "hysteresis of the side change as a fraction of half the travel"),
@@ -740,6 +825,17 @@ class BistableRocker(Behavior):
         travel(j, "lo", self.name)
         lo, hi = j["range"]
         self.mid, self.half = (lo + hi) / 2, (hi - lo) / 2
+        if p["role"] not in ROLES or "band" not in ROLES[p["role"]]:
+            raise BindingError(f"behaviour {self.name} (BistableRocker): role {p['role']!r} has no force band in materials.ROLES")
+        b_lo, b_hi, unit = ROLES[p["role"]]["band"]
+        lever = HAND_REACH * j["reach"] if j.get("reach") and unit == "N" else (1.0 if unit != "N" else None)
+        if p["torque"] == "band":
+            if not lever:
+                raise BindingError(f"behaviour {self.name} (BistableRocker): torque 'band' needs a hinge with a reach")
+            p["torque"] = (b_lo + b_hi) / 2 * lever
+        if lever and not b_lo <= p["torque"] / lever <= b_hi:
+            raise BindingError(f"behaviour {self.name} (BistableRocker): torque {p['torque']} needs {p['torque'] / lever:.3g} {unit} at the hand's "
+                               f"lever ({lever * 1000:.1f} mm), outside the {p['role']} band {b_lo}-{b_hi} {unit}; use torque 'band' or the joint's role")
         self.k = p["torque"] / ((1 + p["over"]) * self.half)
         if p["initial"] not in ("auto", "on", "off"):
             raise BindingError(f"behaviour {self.name} (BistableRocker): initial must be auto / on / off")
@@ -793,7 +889,7 @@ class BlisterPop(Behavior):
     of a cell with a contact force above force_n for hold_s, that cell's foil breaks: the pill's weld switches off (the pill falls
     through the hole in the card by gravity) and the look changes to a crushed dome and torn foil. Breaking is permanent (kept in
     snapshots)."""
-    every = 1
+    every_s = 0.0
     contract = ("One dome frame cell<i> per cell on the card (present in the card asset); one weld per pill (body1 the card, body2 the "
                 "pill). Pressers: contact force {name: [its body, card body]}, plus its tip frame (to tell which cell is pressed).")
     inputs = dict(press=In("contact_force", "{presser: [its body, card body]}", many=True), tips=In("frame_pose", "{presser: tip frame}", many=True),
@@ -891,7 +987,7 @@ class CallSystem(Behavior):
     tone) whose source is the key's name in the call binding; the cancel emits cancel_sound_kind when that is not empty.
     One CallSystem can take the keys of every room: bindings_call_system builds it from the call panels, pendants and pull cords
     found in the model (the home-wide call system)."""
-    every = 5
+    every_s = 0.01
     fields = ("sound",)
     inputs = dict(call=In("observable", "pressed of the call keys (list, or {source: key})", many=True),
                   cancel=In("observable", "pressed of the cancel key", required=False, many=True), t=In("time"))
@@ -960,7 +1056,7 @@ class CaseLid(Behavior):
     into "closed or not, open or not, how many times opened".
     closed: lid angle below closed_deg (the catch ball is passed and the lid is down); open: angle above open_deg; in between is
     "ajar" (the lid rests on the catch ball without being pressed down, or is moving)."""
-    every = 2
+    every_s = 0.004
     contract = ("A flip lid joint with limits; the closed position is the limit nearest qpos0. Optional: the catch ball's slide joint "
                 "(only to publish how far it is pushed aside).")
     inputs = dict(lid=In("joint_pos", "flip lid joint"), catch=In("joint_pos", "catch ball slide joint", required=False), t=In("time"))
@@ -1000,7 +1096,7 @@ class CaseLid(Behavior):
 class Clock(Behavior):
     """Clock: reads the shared clock and outputs hour and minute hand angles (degrees, clockwise from 12) and the time text. offset_min
     makes a clock run a few minutes fast or slow."""
-    every = 50
+    every_s = 0.1
     fields = ("clock",)
     outputs = dict(hour_hand=Out("value", "hour hand"), minute_hand=Out("value", "minute hand"), text=Out("text", "digital display"))
     params = dict(offset_min=(0.0, "min", "how many minutes ahead of the shared clock"))
@@ -1030,7 +1126,7 @@ class CommodeChair(Behavior):
       · ready_to_use = safe_to_sit + seat lid flipped open + pail in place + pail lid removed.
       · Arms: down with the pin out counts as locked; flipped beyond up_deg counts as up; down with the pin not in its hole is
         arm_unlatched (not pushed home; it comes up when lifted)."""
-    every = 2
+    every_s = 0.004
     contract = ("Hinge joints of the seat ring and seat lid (0 is flat/closed, positive flips up); the frame body; per arm one hinge joint "
                 "(0 is down) and its lock pin slide joint (0 is out); per foot one contact force [foot body, body the floor belongs to]; per "
                 "leg one bound PinLatch behaviour (reads pin_engaged and height_idx). Optional: a frame base on the pail and a frame "
@@ -1166,7 +1262,7 @@ class CoupledJoints(Behavior):
 class Curtain(Behavior):
     """Curtain: the position of a slide joint along the track becomes the open fraction, written as the transmission of the part of the
     window it covers in the light field."""
-    every = 25
+    every_s = 0.05
     fields = ("light",)
     contract = "Each curtain panel has a slide joint along the track, with limits; the rest position (qpos0) is closed, the other end open."
     inputs = dict(joint=In("joint_pos", "curtain slide joint"))
@@ -1276,7 +1372,7 @@ class Display(Behavior):
     measurement starts, shows "---", and after measure_s freezes on the value of that moment.
     The number comes from source (a public state quantity of another behaviour or field); unbound, the parameter value is used, which
     the command set(value=...) changes (the resident's temperature and blood pressure are set by the resident side)."""
-    every = 25
+    every_s = 0.05
     inputs = dict(source=In("observable", "quantity to show (a number or a list of numbers)", required=False),
                   trigger=In("observable", "press_count of the button that starts a measurement", required=False),
                   power_button=In("observable", "press_count of the power key (each press toggles on/off)", required=False), t=In("time"))
@@ -1342,7 +1438,7 @@ class Display(Behavior):
 class DrainValve(Behavior):
     """Push-pull drain valve: with the plug pulled out beyond open_frac, water from the source container falls vertically from outlet at
     q_l_s (into a container or drain right below, otherwise forming a wet patch on the floor)."""
-    every = 5
+    every_s = 0.01
     fields = ("liquid",)
     contract = ("The plug is a slide (or hinge) joint with limits whose rest position is closed; frame outlet is the outlet. source is a "
                 "container name in the liquid field (it must come before this behaviour).")
@@ -1378,33 +1474,35 @@ class DrainValve(Behavior):
 
 
 @register
-class ElectricKettle(LiquidContainer):
+class ElectricKettle(SpoutPour, LiquidContainer):
     """Electric kettle: itself a water container. The switch lever is bistable; it heats (power into the kettle's node in the heat field)
-    only when the lever is down, the kettle sits on its base, there is power and there is water.
+    only when the lever is down, the kettle sits on its base and there is water.
     When the water boils (reaches boil_c and stays boil_hold_s), boils dry (water below min_l) or the kettle is lifted off the base, the
     lever springs back and heating stops. Steams when the water is hot enough.
     Every move of the switch makes a "click" sound event (sound field) at the opening: switched on, switched off by hand, and the
     automatic switch-off (boil / dry / lifted), so a task can check that the kettle was heard to click off."""
-    fields = ("liquid", "heat", "power", "sound")
-    contract = ("The kettle body needs a frame opening (spout mouth, z outward) and a switch lever joint (with limits; the end far from "
-                "qpos0 is \"on\"). To tell whether it sits on the base, kettle body and base must be two bodies (base_contact binds [body, "
-                "base]); unbound, it always counts as on the base.")
-    inputs = dict(LiquidContainer.inputs, lever=In("joint_pos", "switch lever joint"), base_contact=In("contact_force", "[kettle body, base body]", required=False), t=In("time"))
-    outputs = dict(LiquidContainer.outputs, lever_spring=Out("joint_spring", "lever joint (bistable and spring-back)"), led=Out("emission", "heating indicator"),
+    fields = ("liquid", "heat", "sound")
+    contract = ("The kettle body needs a frame opening (the mouth under the lid, z outward; radius / height are the body's equivalent "
+                "cylinder below it) and a switch lever joint (with limits; the end far from qpos0 is \"on\"). With a frame spout (and "
+                "root) it pours from the spout (SpoutPour). To tell whether it sits on the base, kettle body and base must be two bodies "
+                "(base_contact binds [body, base]); unbound, it always counts as on the base.")
+    inputs = dict(LiquidContainer.inputs, **SpoutPour.SPOUT_INPUTS, lever=In("joint_pos", "switch lever joint"), base_contact=In("contact_force", "[kettle body, base body]", required=False), t=In("time"))
+    outputs = dict(LiquidContainer.outputs, stream=Out("visible", "the stream from the spout", required=False),
+                   lever_spring=Out("joint_spring", "lever joint (bistable and spring-back)"), led=Out("emission", "heating indicator"),
                    lever_damping=Out("joint_damping", "overrides the lever joint damping (for a lever of a few grams whose asset damping cannot hold "
                                                       "the spring), bound to the same joint", required=False))
     params = dict(LiquidContainer.params, capacity_l=(1.5, "L", "capacity"), radius=(0.07, "m", "cavity radius"), height=(0.18, "m", "cavity height"),
                   c_dry=(400.0, "J/K", "heat capacity of the empty kettle"),
                   loss_w_per_k=(1.5, "W/K", "heat loss coefficient"), closed_loss_w_per_k=(1.2, "W/K", "heat loss coefficient when covered"),
                   q_max=(0.08, "L/s", "largest spout flow"),
-                  socket=("battery", "", "power node the base connects to; 'battery' (default): battery powered, powered while its switch is on, no mains rating, no trips; None: through a Plug behaviour"), watts=(1500.0, "W", "heating power"),
+                  watts=(1500.0, "W", "heating power"),
                   boil_c=(99.5, "°C", "water counts as boiling at this temperature"),
                   boil_hold_s=(2.0, "s", "trips this long after boiling"), min_l=(0.05, "L", "water below this counts as boiling dry"),
                   dry_s=(1.0, "s", "trips after boiling dry this long"),
                   lever_torque=(0.08, "N·m", "torque to overcome to flip the lever"), contact_min=(0.2, "N", "contact force between kettle and base above this counts as on the base"),
-                  click_db=(55.0, "dB(A)", "loudness of the switch click at 1 m (empty kind: none)"))
-    observables = dict(LiquidContainer.observables, heating=Obs("bool", "", "whether heating"), lever_down=Obs("bool", "", "whether the lever is in the \"on\" position"),
-                       on_base=Obs("bool", "", "whether it sits on the base"), powered=Obs("bool", "", "whether the base has power"),
+                  click_db=(55.0, "dB(A)", "loudness of the switch click at 1 m (empty kind: none)"), **SpoutPour.SPOUT_PARAMS)
+    observables = dict(LiquidContainer.observables, **SpoutPour.SPOUT_OBS, heating=Obs("bool", "", "whether heating"), lever_down=Obs("bool", "", "whether the lever is in the \"on\" position"),
+                       on_base=Obs("bool", "", "whether it sits on the base"), powered=Obs("bool", "", "always true: appliances are always powered"),
                        boil_count=Obs("int", "times", "times it boiled and switched off by itself"),
                        off_reason=Obs("str", "", "reason of the latest automatic switch-off: boil / dry / lifted, empty if none"),
                        last_off_time=Obs("float", "s", "time of the latest automatic switch-off, -1 if none"))
@@ -1412,11 +1510,11 @@ class ElectricKettle(LiquidContainer):
     def setup(self, info):
         super().setup(info)
         p = self.p
-        self.f["power"].add(self.name, parent=p["socket"])
         self.l0, self.l1 = travel(info["lever"], "auto", self.name)
         self.half = (self.l1 - self.l0) / 2
         self.k = p["lever_torque"] / abs(self.half)
         self.s.update(heating=False, lever_down=False, on_base=True, powered=False, boil_count=0, off_reason="", last_off_time=-1.0, _hold=0.0, _dry=0.0, _pop=0.0)
+        self._spout_setup()
         c = 3.0 * 4.0 * self.k * info["dt"] if "lever_damping" in self._bind else None      # 1.5 × the stability floor 2·k·dt, for the stiffer spring-back
         need_stable(f"behaviour {self.name} (ElectricKettle)", info["lever"], 4.0 * self.k, info["dt"], c)
         return dict(lever_spring=self._spring(False), **({"lever_damping": c} if c is not None else {}))
@@ -1430,6 +1528,7 @@ class ElectricKettle(LiquidContainer):
 
     def step(self, inp, dt):
         out = super().step(inp, dt)
+        self._spout_step(inp, dt, out)
         s, p = self.s, self.p
         x = (inp["lever"] - (self.l0 + self.l1) / 2) / self.half
         down = s["lever_down"]
@@ -1445,12 +1544,12 @@ class ElectricKettle(LiquidContainer):
                 self._click(inp)
         s["lever_down"] = down = new
         s["on_base"] = on_base = inp["base_contact"] > p["contact_min"] if "base_contact" in inp else True
-        s["powered"] = powered = self.f["power"].powered(self.name)
+        s["powered"] = True
         reason = ""
         if down:
             if not on_base:
                 reason = "lifted"
-            elif powered:
+            else:
                 s["_dry"] = s["_dry"] + dt if s["volume_l"] < p["min_l"] else 0.0
                 s["_hold"] = s["_hold"] + dt if s["temp_c"] >= p["boil_c"] else 0.0
                 reason = "dry" if s["_dry"] >= p["dry_s"] else "boil" if s["_hold"] >= p["boil_hold_s"] else ""
@@ -1459,11 +1558,10 @@ class ElectricKettle(LiquidContainer):
             out["lever_spring"] = self._spring(False, pop=True)
             down = False
             self._click(inp)
-        heating = down and on_base and powered
+        heating = down and on_base
         if heating != s["heating"]:
             s["heating"] = heating
             self.f["heat"].set_power(self.name, p["watts"] if heating else 0.0, self.name)
-            self.f["power"].set_draw(self.name, p["watts"] if heating else 0.0)
         out["led"] = [1.0, 1.0, 0.3, 0.1] if heating else 0.0
         return out
 
@@ -1471,25 +1569,22 @@ class ElectricKettle(LiquidContainer):
 # Fan heater
 @register
 class FanHeater(Behavior):
-    """Fan heater with a tip-over switch. Power chain: powered (battery by default, or plug live) -> the tip-over switch plunger is pressed in by the floor -> overheat
+    """Fan heater with a tip-over switch. Power chain: the tip-over switch plunger is pressed in by the floor -> overheat
     protection not tripped -> mode not "off"; only then the fan runs. The heating wire is powered only in low/high heat and while the
     room is colder than the thermostat knob's setting. Heat goes into the room air heat node.
     A bundle of rays is cast forward from the outlet to see what is in front: very close (within block_range) counts as a blocked
     outlet, and with the wire powered and the outlet blocked long enough the overheat protection trips (it resets after cooling down).
     Things within hot_range accumulate a "heat dose" while blown at (faster when closer); above scorch_dose it is logged as a risk. A
     dirty or badly seated filter also counts as poor airflow."""
-    every = 25
-    fields = ("power", "heat")
+    every_s = 0.05
+    fields = ("heat",)
     contract = ("The asset needs: a mode knob (handled by StopDetent; its index is read here: 0 off, 1 fan, 2 low heat, 3 high heat), a "
                 "thermostat knob joint (with limits), a slide joint of the tip-over switch plunger (0 is out, positive pushed in), a frame "
-                "outlet (centre of the outlet, z axis the airflow direction). Optional: a slide joint of the filter (0 is seated). "
-                "Battery powered by default (socket 'battery'); with socket None a separate Plug behaviour connects it (appliance names "
-                "this behaviour, which must come before the Plug).")
+                "outlet (centre of the outlet, z axis the airflow direction). Optional: a slide joint of the filter (0 is seated).")
     inputs = dict(mode=In("observable", "mode (index of the StopDetent)"), thermo=In("joint_pos", "thermostat knob joint"), tip=In("joint_pos", "tip-over switch plunger joint"),
                   outlet=In("frame_pose", "outlet frame, z axis in the airflow direction"), filter=In("joint_pos", "slide joint of the intake filter", required=False), t=In("time"))
     outputs = dict(glow=Out("emission", "heating wire"), lamp=Out("emission", "power indicator"), airflow=Out("visible", "airflow"))
-    params = dict(socket=("battery", "", "power node it connects to; 'battery' (default): battery powered, powered while its switch is on, no mains rating, no trips; None: through a Plug behaviour"),
-                  watts=([0.0, 28.0, 1000.0, 2000.0], "W", "electric power of the four modes: off, fan, low heat, high heat"),
+    params = dict(watts=([0.0, 28.0, 1000.0, 2000.0], "W", "electric power of the four modes: off, fan, low heat, high heat"),
                   node=("room_air", "", "heat node the heat goes to"), sense=("room_air", "", "heat node whose temperature the thermostat senses"),
                   t_lo=(5.0, "°C", "temperature at the thermostat knob's lower limit"),
                   t_hi=(35.0, "°C", "temperature at the thermostat knob's upper limit"), hyst=(1.0, "°C", "thermostat hysteresis"),
@@ -1505,7 +1600,7 @@ class FanHeater(Behavior):
                   target_frac=(0.25, "", "fraction of the power received right at the outlet"),
                   ignore=(["world"], "", "bodies not counted as risks (walls and floor); they still block the outlet"))
     observables = dict(level=Obs("int", "", "mode: 0 off, 1 fan, 2 low heat, 3 high heat"), level_name=Obs("str", "", "off / fan / low / high"),
-                       powered=Obs("bool", "", "whether the plug has power"),
+                       powered=Obs("bool", "", "always true: appliances are always powered"),
                        tip_switch=Obs("bool", "", "whether the tip-over switch is closed (plunger pressed in by the floor)"), tip_mm=Obs("float", "mm", "how far the plunger is pushed in"),
                        trip_count=Obs("int", "times", "times the tip-over switch opened while running (knocked over, lifted)"), fan_on=Obs("bool", "", "whether the fan runs"),
                        heating=Obs("bool", "", "whether the heating wire is powered"),
@@ -1529,7 +1624,6 @@ class FanHeater(Behavior):
         if len(p["watts"]) != 4:
             raise BindingError(f"behaviour {self.name} (FanHeater): watts must give four modes")
         self.th = travel(info["thermo"], "lo", self.name)
-        self.f["power"].add(self.name, parent=p["socket"])
         for n in [p["node"], p["sense"]] + list(p["heat_targets"].values()):
             if n and n not in self.f["heat"].s["T"]:
                 raise BindingError(f"behaviour {self.name} (FanHeater): the heat field has no node {n!r}; existing: {sorted(self.f['heat'].s['T'])}")
@@ -1570,9 +1664,8 @@ class FanHeater(Behavior):
         return near, who, hits
 
     def step(self, inp, dt):
-        s, p, pw, ht = self.s, self.p, self.f["power"], self.f["heat"]
+        s, p, ht = self.s, self.p, self.f["heat"]
         lvl = int(min(max(int(inp["mode"]), 0), 3))
-        powered = pw.powered(self.name)
         x = inp["tip"]
         tip = x > p["tip_on"] if not s["tip_switch"] else x > p["tip_off"]
         pos, R = inp["outlet"]
@@ -1586,7 +1679,7 @@ class FanHeater(Behavior):
         clear = near > p["block_range"]
         blocked = (not clear) or s["filter_clog"] >= p["clog_block"]
         was_fan = s["fan_on"]
-        fan = powered and tip and lvl >= 1 and not s["overheat"]
+        fan = tip and lvl >= 1 and not s["overheat"]
         if was_fan and not tip and s["tip_switch"]:
             s["trip_count"] += 1
         heating = fan and lvl >= 2 and want
@@ -1604,7 +1697,6 @@ class FanHeater(Behavior):
                 s["overheat"] = False
         w_el = (p["watts"][1] if fan else 0.0) + ((p["watts"][lvl] - p["watts"][1]) if heating else 0.0)
         w_heat = w_el if fan else 0.0
-        pw.set_draw(self.name, w_el)
         # Things in the hot zone accumulate heat dose; those registered with a heat node take part of the power
         ign = set(p["ignore"])
         exposed = sorted(n for n in hits if n not in ign)
@@ -1623,7 +1715,7 @@ class FanHeater(Behavior):
         rb = sorted(n for n, v in s["dose"].items() if v > p["scorch_dose"])
         if fan:
             s["filter_clog"] = min(1.0, s["filter_clog"] + p["clog_per_h"] * dt / 3600.0)
-        s.update(level=lvl, level_name=self.NAMES[lvl], powered=powered, tip_switch=tip, tip_mm=x * 1000.0, fan_on=fan, heating=heating, output_w=w_heat, draw_w=w_el,
+        s.update(level=lvl, level_name=self.NAMES[lvl], powered=True, tip_switch=tip, tip_mm=x * 1000.0, fan_on=fan, heating=heating, output_w=w_heat, draw_w=w_el,
                  setpoint_c=sp, room_c=room, thermostat_on=want, clearance_m=near, blocked_by=who if near < p["hot_range"] else "", outlet_clear=clear, blocked=blocked,
                  exposed=exposed, risk=bool(rb), risk_bodies=rb, filter_seated=seated, pitch_deg=math.degrees(math.asin(max(-1.0, min(1.0, float(R[2, 2]))))),
                  energy_wh=s["energy_wh"] + w_el * dt / 3600.0, heat_s=s["heat_s"] + (dt if heating else 0.0))
@@ -1635,7 +1727,7 @@ class FanHeater(Behavior):
         if gq != s["_gq"]:
             s["_gq"] = gq
             out["glow"] = gq
-        lamp = 1.0 if (powered and lvl >= 1 and tip and not s["overheat"]) else 0.0
+        lamp = 1.0 if (lvl >= 1 and tip and not s["overheat"]) else 0.0
         if lamp != s["_lamp"]:
             s["_lamp"] = lamp
             out["lamp"] = lamp
@@ -1664,7 +1756,7 @@ class Faucet(Behavior):
     """Tap, water dispenser or press pump. The opening of the valve joint (or a button) sets the flow; the water falls straight down
     from the outlet frame into the container below, or onto the surface it reaches. With dose_l > 0 it is a press pump: one dose per
     press. With from_container the water is drawn from that container and has its temperature."""
-    every = 5
+    every_s = 0.01
     fields = ("liquid",)
     contract = "A frame `outlet`; a valve or handle joint with limits (closed is the limit nearest to qpos0), or a button."
     inputs = dict(outlet=In("frame_pose", "frame of the outlet"), valve=In("joint_pos", "valve or handle joint", required=False),
@@ -1734,7 +1826,7 @@ class FingerOximeter(Behavior):
     fingertip frame is in the clamp region and the upper shell presses on the finger (opening angle within clamp_deg) for measure_s
     seconds in a row, it shows that person's SpO2 and pulse rate; off_s seconds after the finger is removed it switches off. Readings come
     from values (the resident's profile) and can be changed with the command set."""
-    every = 5
+    every_s = 0.01
     contract = ("The asset needs a hinge joint of the upper shell (0 is closed), a power key joint and a clamp frame mouth (z axis the "
                 "direction the finger goes in). The resident side supplies fingertip frames (origin at the middle of the finger pad).")
     inputs = dict(lid=In("joint_pos", "upper shell hinge"), button=In("joint_pos", "power key"), mouth=In("frame_pose", "clamp frame"),
@@ -1840,7 +1932,7 @@ class FingerOximeter(Behavior):
 class FollowValue(Behavior):
     """Make a joint follow a public value: value in [lo, hi] maps linearly to the two ends of the joint's travel, and a spring pulls the
     joint there (water-level window float, indicator flag)."""
-    every = 5
+    every_s = 0.01
     contract = "A slide or hinge joint with limits (lo maps to the end nearer qpos0); the joint itself needs enough damping."
     inputs = dict(value=In("observable", "value to follow (a number)"), joint=In("joint_pos", "driven joint"))
     outputs = dict(spring=Out("joint_spring", "bound to the same joint"))
@@ -1919,12 +2011,11 @@ class Hanging(_Attach):
 class Heater(Behavior):
     """Heater: valve opening or a switch sets the output power. With node it heats that heat node directly (radiator -> room air);
     with surface bound it is a heating surface (cup warmer, hot plate) whose heat goes to the containers whose bottom is on it.
-    An electric one (electric=True) needs power to work.
     power_level (a number, e.g. an induction hob zone's 0-9 level) sets the output as power_level / level_max. A list observable
     (the hob's levels / active lists) is read at position index, for switch and power_level alike. The glow follows the output
     fraction (0-1)."""
-    every = 25
-    fields = ("heat", "power")
+    every_s = 0.05
+    fields = ("heat",)
     contract = ("Valve joint with limits (closed position is the limit nearest qpos0); a heating surface needs a frame surface (centre of "
                 "the surface, z up).")
     inputs = dict(valve=In("joint_pos", "valve/knob joint", required=False), switch=In("observable", "switch state (bool, or a list read at index)", required=False),
@@ -1932,8 +2023,8 @@ class Heater(Behavior):
                   surface=In("frame_pose", "frame surface at the centre of the heating surface", required=False))
     outputs = dict(glow=Out("emission", "indicator/heating element"))
     params = dict(watts=(1000.0, "W", "heat output fully open"), node=(None, "", "heat node heated directly (e.g. room_air)"), radius=(0.06, "m", "heating surface radius"),
-                  height=(0.04, "m", "a container bottom within this height above the surface counts as on it"), electric=(False, "", "whether it uses electricity"),
-                  socket=("mains", "", "power node"), level_max=(9.0, "", "power_level at full output"),
+                  height=(0.04, "m", "a container bottom within this height above the surface counts as on it"),
+                  level_max=(9.0, "", "power_level at full output"),
                   index=(None, "", "position to read in list observables (switch, power_level)"),
                   min_level=(0.0, "", "dead band: a valve opening below this fraction counts as closed (a valve that creeps a hair does not "
                                       "switch the heater on)"))
@@ -1946,8 +2037,6 @@ class Heater(Behavior):
         if not any(k in self._bind for k in ("valve", "switch", "power_level")):
             raise BindingError(f"behaviour {self.name} (Heater): bind at least one of valve, switch and power_level")
         self.v = travel(info["valve"], "auto", self.name) if "valve" in info else None
-        if p["electric"]:
-            self.f["power"].add(self.name, parent=p["socket"])
         self.s.update(on=False, level=0.0, output_w=0.0)
 
     def _pick(self, v):
@@ -1966,11 +2055,7 @@ class Heater(Behavior):
             lvl *= min(max(float(self._pick(inp["power_level"]) or 0.0) / float(p["level_max"]), 0.0), 1.0)
         if "switch" in inp and not self._pick(inp["switch"]):
             lvl = 0.0
-        if p["electric"] and not self.f["power"].powered(self.name):
-            lvl = 0.0
         w = p["watts"] * lvl
-        if p["electric"]:
-            self.f["power"].set_draw(self.name, w)
         if p["node"]:
             self.f["heat"].set_power(p["node"], w, self.name)
         else:
@@ -1984,7 +2069,7 @@ class Inventory(Behavior):
     """Countable contents (pill organizer cells, pill bottles, tissue boxes): small things such as pills are not bodies, only counted.
     Taken out with World.command(name, 'take', compartment=..., item=..., n=1, by='robot'): the cell's lid must be open and the taker's
     frame must reach the cell's frame. put puts things back."""
-    every = 5
+    every_s = 0.01
     contract = ("Each cell should have a lid joint (rest position counts as closed) and a frame access (at the cell opening); each taker "
                 "(gripper tip, the resident's hand) supplies a frame. Conditions that are not bound are not checked.")
     inputs = dict(lids=In("joint_pos", "{cell: lid joint}", required=False, many=True), access=In("frame_pose", "{cell: frame access at the opening}", required=False, many=True),
@@ -2054,29 +2139,26 @@ def _vals(x):
 
 @register
 class Lamp(Behavior):
-    """Lamp: lit when switched on and powered. When lit it adds illuminance to the light field and power to the power field, and
-    outputs its emission.
+    """Lamp: lit when switched on. When lit it adds illuminance to the light field and outputs its emission.
     Several bound switches combine by XOR (two-way switching); button binds a button's press_count, each press cycling off -> each
     brightness level -> off. With both bound, both must hold.
     dim (optional) binds a continuous dimmer reading, e.g. DetentIndex.angle_deg of a dimmer knob with dim_max=270: the brightness
     is multiplied by dim_min + (1 - dim_min) * clip(dim / dim_max, 0, 1). Unbound, nothing changes (bit-identical)."""
-    every = 5
-    fields = ("power", "light")
+    every_s = 0.01
+    fields = ("light",)
     inputs = dict(switch=In("observable", "on of the rocker switch(es) (one or more)", required=False, many=True),
                   button=In("observable", "press_count of the button", required=False),
                   dim=In("observable", "dimmer reading (number); scaled by dim_max to 0..1", required=False))
     outputs = dict(light=Out("emission", "name of the bulb/shade emitter"))
-    params = dict(socket=("battery", "", "power node it connects to; 'battery' (default): battery powered, powered while its switch is on, no mains rating, no trips; None: through a Plug behaviour"), watts=(9.0, "W", "electric power at full brightness"),
-                  zones=({}, "lux", "{zone: illuminance added to this zone at full brightness}"), levels=([1.0], "", "brightness of each level (0–1)"),
+    params = dict(zones=({}, "lux", "{zone: illuminance added to this zone at full brightness}"), levels=([1.0], "", "brightness of each level (0–1)"),
                   color=([1.0, 0.9, 0.75], "", "light colour r,g,b"), initial_on=(False, "", "initial state when only button is bound"),
                   dim_max=(1.0, "", "dimmer reading at full brightness (270 for a knob angle in degrees)"),
                   dim_min=(0.1, "", "brightness at the dimmer's minimum (real dimmers do not go to zero)"))
-    observables = dict(on=Obs("bool", "", "whether the switch is in the on state (regardless of power)"), powered=Obs("bool", "", "whether it has power"),
+    observables = dict(on=Obs("bool", "", "whether the switch is in the on state"), powered=Obs("bool", "", "always true: appliances are always powered"),
                        lit=Obs("bool", "", "whether it is lit"), brightness=Obs("float", "", "current brightness 0–1"))
 
     def setup(self, info):
         p = self.p
-        self.f["power"].add(self.name, parent=p["socket"])
         self.f["light"].add_lamp(self.name, p["zones"])
         if "switch" not in self._bind and "button" not in self._bind:
             raise BindingError(f"behaviour {self.name} (Lamp): bind at least one of switch and button")
@@ -2097,24 +2179,20 @@ class Lamp(Behavior):
         if "dim" in inp and inp["dim"] is not None:
             f = min(max(float(inp["dim"]) / float(p["dim_max"]), 0.0), 1.0)
             b = b * (float(p["dim_min"]) + (1.0 - float(p["dim_min"])) * f)
-        pw = self.f["power"]
-        powered = pw.powered(self.name)
-        lit = on and powered
+        lit = on
         b = b if lit else 0.0
-        if b != s["brightness"] or on != s["on"] or powered != s["powered"]:
-            s.update(on=on, powered=powered, lit=lit, brightness=b)
-            pw.set_draw(self.name, p["watts"] * b)
+        if b != s["brightness"] or on != s["on"] or not s["powered"]:
+            s.update(on=on, powered=True, lit=lit, brightness=b)
             self.f["light"].set_level(self.name, b)
             return dict(light=[b] + list(p["color"]))
 
 
 @register
 class OnOffAppliance(Behavior):
-    """Battery or mains appliance with one on/off control (a fan, a radio, a white-noise machine, a cooker hood, an exhaust fan).
+    """Appliance with one on/off control (a fan, a radio, a white-noise machine, a cooker hood, an exhaust fan).
     - Controls: several bound rocker switches combine by XOR, like Lamp. A bound button's press_count toggles it on each press. With
       both bound, both must hold.
-    - While running (on and powered) it draws watts from the power field. socket=None means battery powered: always powered, with
-      no charge level and no load on the mains.
+    - While running (it is on: appliances are always powered) its watts observable reports the power it uses.
     - Optional spinning part, either a velocity actuator (spin: its ctrl is set to rpm in rad/s while running, 0 when stopped), or a
       plain hinge (spin_force: a torque drives it towards rpm, at most torque_max; needs spin_vel). When it stops, the part
       coasts on its own joint damping.
@@ -2126,8 +2204,9 @@ class OnOffAppliance(Behavior):
     - sound_running (not empty): while running, a sound event of that kind every sound_period_s (a radio, a white-noise machine, a
       fan's hum): first at the start, or one period after the start sound if there is one. Its loudness goes from running_db_min to running_db with the volume input over 0..volume_max
       (a volume knob's DetentIndex.angle_deg); unbound, running_db."""
-    every = 5
-    fields = ("power", "sound")
+    every_s = 0.01
+    feedback = ("spin_force",)
+    fields = ("sound",)
     contract = ("Needs a control: the on of rocker switch(es) or the press_count of a button. A spinning part needs a hinge joint; "
                 "with a velocity actuator on it bind spin, otherwise spin_force and spin_vel to the hinge.")
     inputs = dict(switch=In("observable", "on of the rocker switch(es) (one or more)", required=False, many=True),
@@ -2138,8 +2217,7 @@ class OnOffAppliance(Behavior):
     outputs = dict(spin=Out("actuator_target", "velocity actuator of the spinning part (target rad/s)", required=False),
                    spin_force=Out("joint_force", "hinge of the spinning part with no actuator: drive torque", required=False),
                    light=Out("emission", "indicator / display emitter, lit while running", required=False))
-    params = dict(socket=(None, "", "power node it is plugged into; None or 'battery' means battery powered (always powered, no charge level)"),
-                  watts=(20.0, "W", "power drawn while running"), rpm=(0.0, "rpm", "speed of the spinning part while running"),
+    params = dict(watts=(20.0, "W", "power drawn while running"), rpm=(0.0, "rpm", "speed of the spinning part while running"),
                   torque_max=(0.05, "N·m", "largest drive torque (spin_force only)"),
                   gain=(0.002, "N·m·s/rad", "drive torque per rad/s of speed error (spin_force only)"),
                   initial_on=(False, "", "initial state when only button is bound"), color=([1.0, 1.0, 1.0], "", "indicator colour r,g,b"),
@@ -2151,8 +2229,8 @@ class OnOffAppliance(Behavior):
                   sound_period_s=(5.0, "s", "interval of the running sound events"),
                   running_db=(55.0, "dB(A)", "running sound at full volume, at 1 m"), running_db_min=(30.0, "dB(A)", "running sound at the lowest volume"),
                   volume_max=(1.0, "", "volume reading at full volume (270 for a knob angle in degrees)"))
-    observables = dict(on=Obs("bool", "", "whether the control is in the on state (regardless of power)"), powered=Obs("bool", "", "whether it has power"),
-                       running=Obs("bool", "", "on and powered"), rpm=Obs("float", "rpm", "speed of the spinning part (measured with spin_vel, else the target)"),
+    observables = dict(on=Obs("bool", "", "whether the control is in the on state"), powered=Obs("bool", "", "always true: appliances are always powered"),
+                       running=Obs("bool", "", "on"), rpm=Obs("float", "rpm", "speed of the spinning part (measured with spin_vel, else the target)"),
                        watts=Obs("float", "W", "power drawn now"), level=Obs("int", "", "current step, 0 when off (1..len(levels))"),
                        loudness_db=Obs("float", "dB(A)", "running sound now (0 when silent)"))
 
@@ -2164,10 +2242,6 @@ class OnOffAppliance(Behavior):
             raise BindingError(f"behaviour {self.name} (OnOffAppliance): spin_force needs spin_vel bound to the same hinge")
         if "spin" in b and "spin_force" in b:
             raise BindingError(f"behaviour {self.name} (OnOffAppliance): bind spin (actuator) or spin_force (plain hinge), not both")
-        if p["socket"] is None or p["socket"] == "battery":
-            self.f["power"].add(self.name, root=True)
-        else:
-            self.f["power"].add(self.name, parent=p["socket"])
         self.s.update(on=False, powered=False, running=False, rpm=0.0, watts=0.0, level=0, loudness_db=0.0,
                       _lvl=1 if p["initial_on"] else 0, _n=None, _w=0.0, _next=-1.0)
         out = {}
@@ -2189,9 +2263,7 @@ class OnOffAppliance(Behavior):
             on = lvl > 0
         if "switch" in inp:
             on = on and _xor(_vals(inp["switch"]))
-        pw = self.f["power"]
-        powered = pw.powered(self.name)
-        run = bool(on and powered)
+        run = bool(on)
         frac = float(p["levels"][lvl - 1]) if run else 0.0
         w_target = float(p["rpm"]) * frac * TWO_PI / 60.0
         out = {}
@@ -2202,10 +2274,11 @@ class OnOffAppliance(Behavior):
         else:
             s["rpm"] = float(p["rpm"]) * frac
         if "spin_force" in b:
-            out["spin_force"] = max(-p["torque_max"], min(p["torque_max"], p["gain"] * (w_target - s["_w"]))) if run else 0.0
+            g = stable_gain(p["gain"], inp.get("spin_force.m_eff"), dt)   # within what the spinning part's inertia allows at this rate
+            out["spin_force"] = max(-p["torque_max"], min(p["torque_max"], g * (w_target - s["_w"]))) if run else 0.0
         pos = inp["at"][0] if "at" in inp else None
         level = lvl if run else 0
-        if run != s["running"] or on != s["on"] or powered != s["powered"] or level != s["level"]:
+        if run != s["running"] or on != s["on"] or not s["powered"] or level != s["level"]:
             if run != s["running"]:
                 kind = p["sound_on"] if run else p["sound_off"]
                 if kind:
@@ -2215,8 +2288,7 @@ class OnOffAppliance(Behavior):
                 out["spin"] = w_target
             if "light" in b and run != s["running"]:
                 out["light"] = [1.0 if run else 0.0] + list(p["color"])
-            s.update(on=bool(on), powered=bool(powered), running=run, level=level, watts=float(p["watts"]) * frac)
-            pw.set_draw(self.name, s["watts"])
+            s.update(on=bool(on), powered=True, running=run, level=level, watts=float(p["watts"]) * frac)
         if p["sound_running"] and run:
             v = 1.0
             if "volume" in inp and inp["volume"] is not None:
@@ -2451,7 +2523,7 @@ class OneWayDrive(Behavior):
     moves its lower limit to the tooth just passed (one tooth is 360°/teeth, leaving backlash of return), and from then on the drive is
     MuJoCo's own joint limit (solved implicitly, hard). While the relative angle keeps growing (freewheeling) nothing is written, so
     with body sleep on it does not keep waking things."""
-    every = 1
+    every_s = 0.0
     contract = ("Needed: a clutch joint (angle of output relative to input, positive = output ahead; give it a very large travel in the "
                 "asset, e.g. -1°…1e9°) and the output's own joint to the frame (for the speed). Optional: a pedal/crank joint (with limits, "
                 "to count complete strokes). How the input is coupled to the pedal (gear ratio) is an equality constraint in the asset, not "
@@ -2528,21 +2600,20 @@ class OneWayDrive(Behavior):
 # Oxygen concentrator
 @register
 class OxygenConcentrator(Behavior):
-    """Household molecular-sieve oxygen concentrator. It runs when switched on and powered: the flow is set by the opening of the needle
+    """Household molecular-sieve oxygen concentrator. It runs when switched on: the flow is set by the opening of the needle
     valve knob, and the gas lifts the ball in the flowmeter. The ball is a real body; on every step this only applies the gas's lift to
     its joint, F = m·g·(Q / Q_eq(h))², Q_eq(h) = q_fs·(h + h0)/(H + h0) (the tapered tube widens upwards, so the same flow lifts less);
     the height where the lift balances the ball's weight (real gravity, which changes if the machine tilts) is the reading. After
     power on the tank takes a few seconds to build pressure (the ball rises slowly), and each sieve tower switch every cycle_s makes the
     flow falter slightly (the ball dips with it).
-    Oxygen passes the humidifier bottle (which must be seated, water between the two lines) to the nasal cannula. Power use goes to the
-    power field, waste heat to the heat field, and the humidifier water slowly decreases with the gas delivered."""
-    every = 1
-    fields = ("power", "heat", "liquid")
+    Oxygen passes the humidifier bottle (which must be seated, water between the two lines) to the nasal cannula. Waste heat goes to
+    the heat field, and the humidifier water slowly decreases with the gas delivered."""
+    every_s = 0.0
+    fields = ("heat", "liquid")
     contract = ("The asset needs: a power rocker (handled by BistableRocker; its on is read here), a flow knob joint (with limits, the lower "
                 "limit closed), a slide joint of the ball (with limits, axis up, lower limit at the ball seat). To judge the humidifier: frames "
                 "cup_seat on the machine and seat on the cup (coinciding with x axes aligned when seated). For water use, parameter bottle "
-                "names the cup's LiquidContainer. Battery powered by default (socket 'battery'); with socket None a separate Plug behaviour "
-                "connects it (appliance names this behaviour, which must come before the Plug).")
+                "names the cup's LiquidContainer.")
     inputs = dict(switch=In("observable", "on of the power rocker"), knob=In("joint_pos", "flow knob joint"), ball=In("joint_pos", "ball joint"),
                   body=In("body_pose", "machine body (for tilt)", required=False), seat=In("frame_pose", "cup_seat on the machine", required=False),
                   bottle=In("frame_pose", "seat on the humidifier cup", required=False),
@@ -2551,8 +2622,7 @@ class OxygenConcentrator(Behavior):
                    led_low=Out("emission", "low water / low concentration indicator"),
                    led_alarm=Out("emission", "alarm indicator"), rocker_lamp=Out("emission", "illuminated rocker"), lcd=Out("text", "hour meter"),
                    bubbles=Out("visible", "bubbles in the humidifier"))
-    params = dict(socket=("battery", "", "power node it connects to; 'battery' (default): battery powered, powered while its switch is on, no mains rating, no trips; None: through a Plug behaviour"),
-                  watts=(350.0, "W", "input power while running (320–400 W for a 5 L machine)"),
+    params = dict(watts=(350.0, "W", "input power while running (320–400 W for a 5 L machine)"),
                   heat_node=("room_air", "", "heat node the waste heat goes to; None for none"), heat_frac=(0.9, "", "fraction of input power that becomes waste heat in the room"),
                   q_max=(5.5, "L/min", "flow with the knob fully open"), q_fs=(5.5, "L/min", "flow at which the ball reaches the top of its travel"),
                   h0=(0.008, "m", "how far below the ball seat the virtual zero of the tapered tube lies (sets the smallest readable flow)"),
@@ -2569,8 +2639,8 @@ class OxygenConcentrator(Behavior):
                   period=(120.0, "°", "repeat period of the bayonet (120° for three starts)"), turn_lo=(-102.5, "°", "the angle is normalised to [turn_lo, turn_lo + period)"),
                   hours0=(0.0, "h", "initial value of the hour meter"), slow=(25, "steps", "logic other than the flow runs once every this many physics steps"),
                   tilt_max=(30.0, "°", "body tilted beyond this counts as not standing straight"))
-    observables = dict(on=Obs("bool", "", "whether the power switch is on"), powered=Obs("bool", "", "whether it has power (battery: always; through a Plug: plugged in and the socket live)"),
-                       running=Obs("bool", "", "whether the compressor runs (on and powered)"),
+    observables = dict(on=Obs("bool", "", "whether the power switch is on"), powered=Obs("bool", "", "always true: appliances are always powered"),
+                       running=Obs("bool", "", "whether the compressor runs (switched on)"),
                        flow_set_lpm=Obs("float", "L/min", "flow set by the knob opening (whether running or not)"), flow_lpm=Obs("float", "L/min", "flow actually passing the flowmeter now"),
                        reading_lpm=Obs("float", "L/min", "scale reading at the ball's height (the number people and cameras see)"), ball_mm=Obs("float", "mm", "height of the ball above its seat"),
                        bottle_seated=Obs("bool", "", "whether the humidifier cup is screwed tight on its cap (always true without a humidifier bound)"),
@@ -2581,7 +2651,7 @@ class OxygenConcentrator(Behavior):
                        delivering=Obs("bool", "", "whether oxygen goes to the nasal cannula: running, flow ≥ 0.4, humidifier screwed tight, tube connected"),
                        delivered_l=Obs("float", "L", "total gas delivered to the nasal cannula"),
                        purity_pct=Obs("float", "%", "oxygen concentration of the output"),
-                       alarm=Obs("str", "", "the most important alarm: '' / power_fail / no_bottle / low_water / no_tube / over_fill / warming"),
+                       alarm=Obs("str", "", "the most important alarm: '' / no_bottle / low_water / no_tube / over_fill / warming"),
                        alarms=Obs("list", "", "all current alarms"), hours=Obs("float", "h", "total running time"), run_s=Obs("float", "s", "how long it has run since this power on"),
                        tilt_deg=Obs("float", "°", "body tilt"), tilted=Obs("bool", "", "tilt beyond tilt_max"), start_count=Obs("int", "times", "total power-ons"),
                        log=Obs("list", "", "events: [time s, event name] (start / stop / alarm name / clear)"))
@@ -2595,7 +2665,6 @@ class OxygenConcentrator(Behavior):
         self.H = self.b1 - self.b0
         if ("seat" in info) != ("bottle" in info):
             raise BindingError(f"behaviour {self.name} (OxygenConcentrator): bind both seat and bottle or neither")
-        self.f["power"].add(self.name, parent=p["socket"])
         self.s.update(on=False, powered=False, running=False, flow_set_lpm=0.0, flow_lpm=0.0, reading_lpm=0.0, ball_mm=0.0, bottle_seated="seat" not in info,
                       bottle_turn_deg=-999.0, water_l=-1.0, water_level="none", bubbling=False, tube_connected=True, delivering=False, delivered_l=0.0, purity_pct=21.0,
                       alarm="", alarms=[], hours=float(p["hours0"]), run_s=0.0, tilt_deg=0.0, tilted=False, start_count=0, log=[],
@@ -2648,19 +2717,17 @@ class OxygenConcentrator(Behavior):
         return out
 
     def _slow(self, inp, dt):
-        s, p, pw = self.s, self.p, self.f["power"]
+        s, p = self.s, self.p
         t = inp["t"]
         on = bool(inp["switch"])
-        powered = pw.powered(self.name)
-        running = on and powered
+        running = on
         if running != s["running"]:
             s["log"].append([round(t, 2), "start" if running else "stop"])
             if running:
                 s["start_count"] += 1
                 s["run_s"] = 0.0
-        s.update(on=on, powered=powered, running=running)
+        s.update(on=on, powered=True, running=running)
         s["flow_set_lpm"] = p["q_max"] * _frac(inp["knob"], self.k0, self.k1)
-        pw.set_draw(self.name, p["watts"] if running else 0.0)
         if p["heat_node"]:
             self.f["heat"].set_power(p["heat_node"], p["watts"] * p["heat_frac"] if running else 0.0, self.name)
         if running:
@@ -2695,8 +2762,6 @@ class OxygenConcentrator(Behavior):
             s["delivered_l"] += s["flow_lpm"] * dt / 60.0
         # Alarms (ordered by importance)
         al = []
-        if on and not powered:
-            al.append("power_fail")
         if running and not s["bottle_seated"]:
             al.append("no_bottle")
         if running and s["water_level"] in ("empty", "low"):
@@ -2716,17 +2781,16 @@ class OxygenConcentrator(Behavior):
             del s["log"][:-60]
             s["alarms"] = al
         s["alarm"] = al[0] if al else ""
-        # Indicators: green = running; yellow = low water / not seated / no tube / concentration not up yet; red = power failure alarm
-        # (powered by the internal battery, blinking at 1 Hz)
-        blink = 1.0 if (t % 1.0) < 0.5 else 0.0
+        # Indicators: green = running; yellow = low water / not seated / no tube / concentration not up yet; red (power failure) stays
+        # dark: appliances are always powered
         led = [1.0 if running else 0.0, 1.0 if any(a in al for a in ("no_bottle", "low_water", "no_tube", "over_fill", "warming")) else 0.0,
-               blink if "power_fail" in al else 0.0, 1.0 if running else 0.0]
+               0.0, 1.0 if running else 0.0]
         out = {}
         for i, key in enumerate(("led_power", "led_low", "led_alarm", "rocker_lamp")):
             if led[i] != s["_led"][i]:
                 s["_led"][i] = led[i]
                 out[key] = led[i]
-        txt = f"{s['hours']:07.1f}" if (powered and s["on"]) else ""      # dark while switched off
+        txt = f"{s['hours']:07.1f}" if s["on"] else ""      # dark while switched off
         if txt != s["_lcd"]:
             s["_lcd"] = txt
             out["lcd"] = txt
@@ -2743,7 +2807,7 @@ class PinLatch(Behavior):
     With a locking collar bound, turning the collar beyond collar_tight raises the telescopic joint's dry friction to friction_tight
     (the clamping effect of the thread), and loosening restores it.
     With body bound it also publishes whether the whole thing is upright."""
-    every = 2
+    every_s = 0.004
     contract = ("Telescopic slide joint (0 is step 0, pitch per step); pin slide joint (0 is out, towards the other limit is pressed); "
                 "optional locking collar hinge joint and root body.")
     inputs = dict(slide=In("joint_pos", "telescopic joint"), pin=In("joint_pos", "spring pin joint"), collar=In("joint_pos", "locking collar joint", required=False),
@@ -2794,44 +2858,6 @@ class PinLatch(Behavior):
             if tight != s["collar_tight"]:
                 s["collar_tight"] = tight
                 return dict(slide_friction=p["friction_tight"] if tight else p["friction_loose"])
-
-
-@register
-class Plug(Behavior):
-    """Plug: plugged in when the frame at the plug tip is close enough to a socket face frame, which connects the appliance to that
-    socket; pulled out, the power is cut. It only decides whether power flows; the plugging resistance is not here."""
-    every = 5
-    fields = ("power",)
-    contract = ("The plug body needs a frame plug_tip; every socket needs a frame socket_face. The behaviour of the appliance must come "
-                "before this behaviour.")
-    inputs = dict(plug=In("frame_pose", "frame plug_tip at the plug tip"), sockets=In("frame_pose", "{power field node (socket): socket face frame socket_face}", many=True))
-    params = dict(appliance=(None, "", "appliance this plug belongs to (power field node name, usually the appliance behaviour's name)"),
-                  tol=(0.012, "m", "how close the plug tip must be to the socket face to count as plugged in"))
-    observables = dict(plugged=Obs("bool", "", "whether plugged in"), socket=Obs("str", "", "socket it is plugged into, empty if not plugged in"))
-
-    def setup(self, info):
-        pw, a = self.f["power"], self.p["appliance"]
-        if not isinstance(self._bind["sockets"], dict):
-            raise BindingError(f"behaviour {self.name} (Plug): sockets must be a dict {{socket node name: frame name}}")
-        for n in [a] + list(self._bind["sockets"]):
-            if n not in pw.s["n"]:
-                raise BindingError(f"behaviour {self.name} (Plug): the power field has no node {n!r} (behaviours of appliances and sockets must come "
-                                   f"before the Plug); existing: {sorted(pw.s['n'])}")
-        self.s.update(plugged=False, socket="")
-        self._update(info["plug"]["pos"], {k: (v["pos"], None) for k, v in info["sockets"].items()})
-
-    def _update(self, p, sockets):
-        best, bd = "", self.p["tol"]
-        for n, (ps, _) in sockets.items():
-            d = float(np.linalg.norm(p - ps))
-            if d < bd:
-                best, bd = n, d
-        if best != self.s["socket"]:
-            self.s.update(plugged=bool(best), socket=best)
-            self.f["power"].connect(self.p["appliance"], best or None)
-
-    def step(self, inp, dt):
-        self._update(inp["plug"][0], inp["sockets"])
 
 
 @register
@@ -2992,7 +3018,7 @@ class RegionCount(Behavior):
     """Region count: in which named region each of a set of small bodies (beans, pills) lies. A region is a box or a sector cylinder
     attached to a frame and moves with it (when a drawer is carried away, the beans in it still count for that drawer). Something in
     several regions at once counts for the one written first in regions."""
-    every = 25
+    every_s = 0.05
     contract = ("Each region needs a frame (a name in the frames table, a site or a body name); each counted thing is a body. Kinds come "
                 "from params.classes or from the name prefix class_prefix.")
     inputs = dict(frames=In("frame_pose", "{frame code: frame}; frame in regions refers to these codes", many=True),
@@ -3061,14 +3087,14 @@ class RegionCount(Behavior):
 
 @register
 class RemoteControl(Behavior):
-    """Remote control: each physical key is a button behaviour; a press sends a signal in the direction of the remote's front end. Keys
+    """Remote control: each physical key is a button behaviour; a press sends a signal from the remote's front end. Keys
     in repeat auto-repeat while held (volume)."""
-    every = 5
+    every_s = 0.01
     fields = ("signal",)
-    contract = ("Each key of the remote needs its own button joint (each with a SpringReturnButton); the front end needs a frame emitter, "
-                "z axis in the emitting direction. Without emitter, aiming is not checked.")
+    contract = ("Each key of the remote needs its own button joint (each with a SpringReturnButton); the front end should have a frame "
+                "emitter, where the signal starts. Remote aiming is not checked; without emitter, range is not checked either.")
     inputs = dict(buttons=In("observable", "{command name: pressed of the button}", many=True),
-                  emitter=In("frame_pose", "emitter frame at the front end, z axis forward", required=False), t=In("time"))
+                  emitter=In("frame_pose", "emitter frame at the front end (its position is used)", required=False), t=In("time"))
     params = dict(channel=("tv", "", "signal channel, the same as the receiving appliance's"),
                   repeat=(["vol_up", "vol_down", "temp_up", "temp_down"], "", "commands that auto-repeat while held"),
                   repeat_s=(0.3, "s", "repeat interval"))
@@ -3092,8 +3118,7 @@ class RemoteControl(Behavior):
                     fire, s["_held"][cmd] = True, 0.0
             s["_prev"][cmd] = bool(v)
             if fire:
-                pos, d = (inp["emitter"][0], inp["emitter"][1][:, 2]) if "emitter" in inp else (None, None)
-                self.f["signal"].emit(p["channel"], cmd, pos, d, self.name)
+                self.f["signal"].emit(p["channel"], cmd, inp["emitter"][0] if "emitter" in inp else None, self.name)
                 s.update(last_command=cmd, command_count=s["command_count"] + 1)
                 s["log"].append([inp["t"], cmd])
 
@@ -3105,7 +3130,7 @@ class SealedCap(Behavior):
     After opening, turning it back near the stop (within retighten) counts as retightened and the friction returns to hand_tight (the
     torque of hand tightening, lower than the factory's). Only the dry friction of the rotary joint changes; how far it turns and whether
     it comes off is handled by another behaviour (ThreadedCap)."""
-    every = 1
+    every_s = 0.0
     contract = ("The cap's rotary joint (0 is the tightened stop, positive unscrews). Optional engaged: whether the cap is still on the bottle "
                 "(engaged of ThreadedCap); once off, the friction is no longer changed.")
     inputs = dict(turn=In("joint_pos", "cap rotary joint"), engaged=In("observable", "whether the cap is still on the bottle", required=False), t=In("time"))
@@ -3151,7 +3176,7 @@ class SealedCap(Behavior):
 class SeatedLid(Behavior):
     """A loose lid: counts as on when frame lid on the lid matches frame seat on the container mouth (position difference below tol,
     z-axis angle below tol_deg)."""
-    every = 5
+    every_s = 0.01
     contract = ("The lid is a separate body with a freejoint, with only contact (no constraint) to the container. Frame lid (on the lid) and "
                 "seat (on the container mouth) coincide with z axes aligned when the lid is on; if the object's description lacks these frames, "
                 "the two body names can be bound directly (their origins must coincide when the lid is on).")
@@ -3199,7 +3224,7 @@ class SheetDispenser(Inventory):
     resident's hand has no grasping physics) and only changes the count.
     It computes every step (every = 1): the gripper is a very stiff position servo, and while a sheet is held the pull can grow by
     several tenths of a newton per step; sampling every other step would let the force at release overshoot the threshold more."""
-    every = 1
+    every_s = 0.0
     contract = ("The dispenser needs a frame slot (centre of the slot, z outward); each sheet is a separate free body with one weld "
                 "constraint (body1 = dispenser, body2 = sheet, relpose the pose of the sheet in the slot). The four lists forces / welds / "
                 "collide / sheets are written in the same order; park is written {index string: freejoint of the sheet}.")
@@ -3212,7 +3237,7 @@ class SheetDispenser(Inventory):
                   release_force_full=(0.0, "N", "pull needed when full (sheets packed tight); 0 means the same as release_force"),
                   full_count=(100, "sheets", "number of sheets when full (only for interpolating between the two pulls)"),
                   lateral=(0.5, "", "fraction of a sideways yank counted into the pull"),
-                  hold_s=(0.002, "s", "the pull must exceed the threshold this long to release (one simulation step; longer and a fast gripper overshoots the threshold several times)"),
+                  hold_s=(0.001, "s", "the pull must exceed the threshold this long to release (one simulation step; longer and a fast gripper overshoots the threshold several times)"),
                   rearm=(0.05, "m", "the next sheet sticks out once the pulled one (its origin) is this far from the slot; must exceed the sheet length, "
                                     "otherwise the new sheet overlaps the previous one and is pushed out (the binding template uses sheet length + 1 cm)"))
     observables = dict(Inventory.observables, exposed=Obs("bool", "", "whether a sheet sticks out now"),
@@ -3342,26 +3367,6 @@ class SheetDispenser(Inventory):
         return super().command(verb, inp, **kw)
 
 
-@register
-class Socket(Behavior):
-    """Socket: a node of the power field that can supply power. It may have a switch (switched socket, power strip)."""
-    every = 25
-    fields = ("power",)
-    inputs = dict(switch=In("observable", "state of the socket switch (bool)", required=False))
-    params = dict(parent=("mains", "", "parent power node"), max_w=(2500.0, "W", "rated power; trips beyond it"), live=(True, "", "whether live at the start"))
-    observables = dict(live=Obs("bool", "", "whether the socket is live now"), load_w=Obs("float", "W", "power of the load it carries"), tripped=Obs("bool", "", "whether it tripped"))
-
-    def setup(self, info):
-        self.f["power"].add(self.name, parent=self.p["parent"], on=self.p["live"], max_w=self.p["max_w"])
-        self.s.update(live=False, load_w=0.0, tripped=False)
-
-    def step(self, inp, dt):
-        pw = self.f["power"]
-        if "switch" in inp:
-            pw.set_on(self.name, inp["switch"])
-        self.s.update(live=pw.powered(self.name), load_w=pw.load(self.name), tripped=pw.s["n"][self.name][4])
-
-
 def _lens(d, r1, r2):
     """Overlap area of two circles (radii r1, r2, centre distance d)."""
     if d >= r1 + r2:
@@ -3392,7 +3397,7 @@ class SpinMop(Behavior):
                 patch grows instead.
     Wetness also sets the spread of the hanging strand bundles (dry ones fluff out, wet ones cling together): it writes the spring
     rest angle of the strand bundle joints."""
-    every = 2
+    every_s = 0.004
     fields = ("liquid",)
     contract = ("The mop needs: frames pad (centre of the head's underside, z towards the strands) and head (middle of the hanging strands); "
                 "the head's spin joint; the strand bundle hinges (0 = vertical, positive = outward). Optional: frame seat on the head and frame "
@@ -3614,6 +3619,8 @@ class SpinMop(Behavior):
 class SpringReturnButton(Behavior):
     """Spring-return button: springs back when released; a press past press_frac of the travel counts once, and only back within
     release_frac counts as released (hysteresis)."""
+    bind_defaults = dict(frictionloss="spring")   # it owns the joint's spring, so it owns its dry friction too: a fitted joint friction comparable to the
+                                                  # spring torque would hold the joint anywhere (oxygen concentrator rocker: 0.018 N·m friction vs 0.018 N·m snap)
     contract = ("The asset needs a button joint with limits (slide or small-angle hinge). The rest position defaults to qpos0; pressing "
                 "goes towards the farther end.")
     inputs = dict(joint=In("joint_pos", "button joint"), t=In("time"))
@@ -3665,11 +3672,15 @@ class StopDetent(Behavior):
     neighbouring stops the equilibrium moves to the next stop and the joint falls into it.
     The spring stiffness follows from "torque needed past the midpoint": k = torque ÷ (half the smallest stop spacing). There is no pawl
     contact (a real pawl jitters and jams)."""
+    bind_defaults = dict(frictionloss="spring")   # it owns the joint's spring, so it owns its dry friction too: a fitted joint friction comparable to the
+                                                  # spring torque would hold the joint anywhere (oxygen concentrator rocker: 0.018 N·m friction vs 0.018 N·m snap)
     contract = ("A hinge or slide joint with limits; the stops are given in parameter stops (in the joint's own unit, rad or m) and must lie "
                 "within the travel. The joint damping must be able to hold this spring (setup checks it).")
     inputs = dict(joint=In("joint_pos", "knob joint"), t=In("time"))
     outputs = dict(spring=Out("joint_spring", "detent spring, bound to the same joint"),
-                   damping=Out("joint_damping", "overrides the joint damping (zeta times critical damping), bound to the same joint", required=False))
+                   damping=Out("joint_damping", "overrides the joint damping (zeta times critical damping), bound to the same joint", required=False),
+                   frictionloss=Out("joint_frictionloss", "overrides the joint dry friction (1% of torque: the detent, not friction, gives the "
+                                    "feel; a role band's friction would hold the knob between stops), bound to the same joint", required=False))
     params = dict(stops=([0.0], "rad or m", "position of each stop, ascending"), labels=([], "", "name of each stop (optional)"),
                   torque=(0.04, "N·m or N", "largest torque to overcome at the midpoint between two stops"),
                   hyst=(0.04, "", "hysteresis of the stop change as a fraction of the stop spacing"),
@@ -3695,7 +3706,7 @@ class StopDetent(Behavior):
         need_stable(f"behaviour {self.name} (StopDetent)", j, self.k, info["dt"], c if "damping" in self._bind else None)
         i = int(np.argmin([abs(j["pos"] - x) for x in st]))
         self.s.update(index=i, label=self._label(i), settled=True, change_count=0, last_change_time=-1.0)
-        return dict(spring=(self.k, st[i]), damping=c)
+        return dict(spring=(self.k, st[i]), damping=c, frictionloss=0.01 * p["torque"])
 
     def _label(self, i):
         return str(self.p["labels"][i]) if self.p["labels"] else ""
@@ -3717,60 +3728,53 @@ class StopDetent(Behavior):
 
 @register
 class Television(_Receiver):
-    """Television: remote signals aimed at it change power, channel and volume. The channel number maps to a picture key, recorded in
-    the visual timeline for the renderer to swap the texture. Power loss switches it off; when power returns it is on standby."""
-    fields = ("signal", "power")
-    contract = "The TV should have a frame receiver (infrared window); without it, remote aiming is not checked."
+    """Television: remote signals within range change power, channel and volume. The channel number maps to a picture key, recorded in
+    the visual timeline for the renderer to swap the texture."""
+    fields = ("signal",)
+    contract = "The TV should have a frame receiver (infrared window); without it, range is not checked. Remote aiming is not checked."
     inputs = dict(receiver=In("frame_pose", "receiver window frame", required=False))
     outputs = dict(screen=Out("image", "screen name; the value is a picture key, 'off' is a black screen"), led=Out("emission", "standby indicator"),
                    osd=Out("text", "text overlaid on the screen (channel, volume)"))
-    params = dict(socket=("battery", "", "power node; 'battery' (default): battery powered, powered while its switch is on, no mains rating, no trips; None: through a Plug behaviour"), channel=("tv", "", "remote signal channel"), channels=(["ch1", "ch2", "ch3"], "", "picture key of each channel"),
+    params = dict(channel=("tv", "", "remote signal channel"), channels=(["ch1", "ch2", "ch3"], "", "picture key of each channel"),
                   start_on=(False, "", "whether on at the start"), start_channel=(1, "", "initial channel number (from 1)"), volume=(12, "", "initial volume"), max_volume=(30, "", "largest volume"),
-                  watts=(80.0, "W", "power when on"), standby_w=(0.5, "W", "standby power"), half_angle=(40.0, "°", "remote within this many degrees off axis is received"),
                   range=(8.0, "m", "remote range"))
-    observables = dict(on=Obs("bool", "", "whether it is on"), powered=Obs("bool", "", "whether it has power"), channel=Obs("int", "", "channel number (from 1)"),
+    observables = dict(on=Obs("bool", "", "whether it is on"), powered=Obs("bool", "", "always true: appliances are always powered"), channel=Obs("int", "", "channel number (from 1)"),
                        image=Obs("str", "", "picture key shown on the screen now, off when off"), volume=Obs("int", "", "volume"), muted=Obs("bool", "", "whether muted"),
                        command_count=Obs("int", "times", "number of commands received and executed"), last_command=Obs("str", "", "latest command executed"))
 
     def setup(self, info):
         p = self.p
-        self.f["power"].add(self.name, parent=p["socket"])
         self.s.update(on=bool(p["start_on"]), powered=False, channel=int(p["start_channel"]), image="off", volume=int(p["volume"]), muted=False,
                       command_count=0, last_command="", _dirty=True)
 
     def step(self, inp, dt):
         s, p = self.s, self.p
         cmds = self._commands(inp)
-        powered = self.f["power"].powered(self.name)
-        if not cmds and powered == s["powered"] and not s["_dirty"]:
+        if not cmds and s["powered"] and not s["_dirty"]:
             return None
         n = len(p["channels"])
-        if powered:
-            for c in cmds:
-                if c == "power":
-                    s["on"] = not s["on"]
-                elif not s["on"]:
-                    continue
-                elif c == "ch_up":
-                    s["channel"] = s["channel"] % n + 1
-                elif c == "ch_down":
-                    s["channel"] = (s["channel"] - 2) % n + 1
-                elif c == "vol_up":
-                    s["volume"] = min(s["volume"] + 1, p["max_volume"])
-                elif c == "vol_down":
-                    s["volume"] = max(s["volume"] - 1, 0)
-                elif c == "mute":
-                    s["muted"] = not s["muted"]
-                elif c.isdigit() and 1 <= int(c) <= n:
-                    s["channel"] = int(c)
-                else:
-                    continue
-                s.update(command_count=s["command_count"] + 1, last_command=c)
-        else:
-            s["on"] = False
-        s.update(powered=powered, image=p["channels"][s["channel"] - 1] if s["on"] else "off", _dirty=False)
-        self.f["power"].set_draw(self.name, p["watts"] if s["on"] else p["standby_w"])
-        return dict(screen=s["image"], led=[1.0, 1.0, 0.1, 0.1] if powered and not s["on"] else 0.0,
+        for c in cmds:
+            if c == "power":
+                s["on"] = not s["on"]
+            elif not s["on"]:
+                continue
+            elif c == "ch_up":
+                s["channel"] = s["channel"] % n + 1
+            elif c == "ch_down":
+                s["channel"] = (s["channel"] - 2) % n + 1
+            elif c == "vol_up":
+                s["volume"] = min(s["volume"] + 1, p["max_volume"])
+            elif c == "vol_down":
+                s["volume"] = max(s["volume"] - 1, 0)
+            elif c == "mute":
+                s["muted"] = not s["muted"]
+            elif c.isdigit() and 1 <= int(c) <= n:
+                s["channel"] = int(c)
+            else:
+                continue
+            s.update(command_count=s["command_count"] + 1, last_command=c)
+        s.update(powered=True, image=p["channels"][s["channel"] - 1] if s["on"] else "off", _dirty=False)
+        return dict(screen=s["image"], led=[1.0, 1.0, 0.1, 0.1] if not s["on"] else 0.0,
                     osd=f"CH {s['channel']}  VOL {'MUTE' if s['muted'] else s['volume']}" if s["on"] else "")
 
 
@@ -3862,7 +3866,7 @@ class ThreadedCap(Behavior):
 class TwistLock(Behavior):
     """Telescopic pole locked by a twist collar (mop handle, selfie stick, clothes pole): a collar angle within tight_frac counts as
     tight and raises the telescopic joint's dry friction to friction_tight; loosening restores friction_loose."""
-    every = 5
+    every_s = 0.01
     contract = ("The collar is a hinge joint with limits; which end is tight is given by tight_end ('lo' or 'hi'); the telescope is a slide "
                 "joint with limits.")
     inputs = dict(collar=In("joint_pos", "locking collar joint"), slide=In("joint_pos", "telescopic joint"))
@@ -3921,23 +3925,39 @@ class WalkerFoldLatch(Behavior):
 @register
 class WheelBrake(Behavior):
     """Wheel brake (one behaviour per wheel): with the lever past engage_deg, the wheel joint gets high damping and dry friction (the
-    brake shoe presses on the tyre)."""
-    contract = "The asset needs a brake lever joint and its wheel joint."
+    brake shoe presses on the tyre). The lever is over-centre (a detent, as on a real push-lock brake): a spring holds it at the end of
+    the side it is on, pushed past engage_deg it snaps to the other end. It stays because of the spring, not because of friction."""
+    contract = "The asset needs a brake lever joint with limits (engage_deg between them) and its wheel joint."
     inputs = dict(lever=In("joint_pos", "brake lever joint"), wheel=In("joint_vel", "wheel joint (reads the speed)", required=False))
     outputs = dict(wheel_damping=Out("joint_damping", "wheel joint"), wheel_frictionloss=Out("joint_frictionloss", "wheel joint"),
-                   lever_frictionloss=Out("joint_frictionloss", "lever joint: friction holds it where it was pushed", required=False))
-    params = dict(engage_deg=(18.0, "°", "lever past this angle counts as braked"), damping=(40.0, "N·m·s/rad", "wheel damping when braked"),
-                  frictionloss=(25.0, "N·m", "wheel dry friction when braked"), lever_friction=(1.5, "N·m", "dry friction of the lever"))
+                   lever_spring=Out("joint_spring", "lever joint: over-centre spring, its rest at the end of the current side", required=False))
+    params = dict(engage_deg=(18.0, "°", "lever past this angle counts as braked (the dead point of the detent)"), damping=(40.0, "N·m·s/rad", "wheel damping when braked"),
+                  frictionloss=(25.0, "N·m", "wheel dry friction when braked"),
+                  lever_torque=(1.0, "N·m", "torque to push the lever over its dead point (either way)"),
+                  over=(0.2, "", "how far the spring rest lies beyond the end, as a fraction of the longer side: the torque holding the lever at its end"))
     observables = dict(locked=Obs("bool", "", "whether this wheel is braked"), lever_deg=Obs("float", "°", "lever angle"),
                        wheel_speed=Obs("float", "rad/s", "wheel speed (0 when wheel is unbound)"))
 
     def setup(self, info):
         on = math.degrees(info["lever"]["pos"]) > self.p["engage_deg"]
         self.s.update(locked=on, lever_deg=math.degrees(info["lever"]["pos"]), wheel_speed=0.0)
-        out = dict(lever_frictionloss=self.p["lever_friction"])
-        if on:
-            out.update(wheel_damping=self.p["damping"], wheel_frictionloss=self.p["frictionloss"])
+        out = dict(wheel_damping=self.p["damping"], wheel_frictionloss=self.p["frictionloss"]) if on else {}
+        if "lever_spring" in self._bind:
+            j = info["lever"]
+            travel(j, "lo", self.name)
+            self.lo, self.hi = (float(x) for x in j["range"])
+            e = math.radians(self.p["engage_deg"])
+            if not self.lo < e < self.hi:
+                raise BindingError(f"behaviour {self.name} (WheelBrake): engage_deg {self.p['engage_deg']} is not inside the lever range")
+            self.side = max(e - self.lo, self.hi - e)
+            self.k = self.p["lever_torque"] / ((1 + self.p["over"]) * self.side)
+            need_stable(f"behaviour {self.name} (WheelBrake)", j, self.k, info["dt"])
+            out["lever_spring"] = self._spring(on)
         return out
+
+    def _spring(self, on):
+        o = self.p["over"] * self.side
+        return self.k, (self.hi + o) if on else (self.lo - o)
 
     def step(self, inp, dt):
         s = self.s
@@ -3947,7 +3967,10 @@ class WheelBrake(Behavior):
         on = deg > self.p["engage_deg"]
         if on != s["locked"]:
             s["locked"] = on
-            return dict(wheel_damping=self.p["damping"], wheel_frictionloss=self.p["frictionloss"]) if on else dict(wheel_damping=None, wheel_frictionloss=None)
+            out = dict(wheel_damping=self.p["damping"], wheel_frictionloss=self.p["frictionloss"]) if on else dict(wheel_damping=None, wheel_frictionloss=None)
+            if "lever_spring" in self._bind:
+                out["lever_spring"] = self._spring(on)
+            return out
 
 
 @register
@@ -3955,7 +3978,7 @@ class WheelchairState(Behavior):
     """State summary of a manual folding wheelchair. Every mechanism is real; this only reads joint angles and the cushion position.
     "Safe to transfer" (transfer_ready) = both brakes locked + cushion in place + the armrest on the transfer side flipped up + both
     footplates flipped up or both hangers swung aside + not folded."""
-    every = 5
+    every_s = 0.01
     contract = ("Hinge joints of the two brake push levers (0 released, positive pushes to lock); hinge joints of the two armrests, two "
                 "footrest hangers, two footplates and two anti-tip bars; the push-button lock plungers (slide) of the two anti-tip bars; "
                 "the folding slide joint; poses of the right side frame body (root) and the cushion body.")
@@ -4255,34 +4278,15 @@ def bindings_hearing_case(P="hearing_aid_case", name="hearing_case", aids=None):
                  params=dict(regions={"slot_l": dict(frame="l", box=box), "slot_r": dict(frame="r", box=box)}, classes={k: f"aid_{k}" for k in aids}))]
 
 
-def _plug_bindings(P, name, fixtures, release_force=18.0):
-    """Plug (power or not: plug tip within 12 mm of the socket face) and one PressFitPlug per socket (the weld joins when the plug is
-    fully in, aligned and still in the socket for 0.3 s; pulling out harder than release_force detaches it).
-    PressFitPlug locks only once the plug rests still in the socket, which matches the friction fit of a real plug. A DetachableLid
-    would lock while the plug is still 3.7 mm from the socket face and the hand is still pushing; the next millimetre of pushing drives
-    the constraint force past 18 N, the plug comes off at once and never locks again."""
-    if not fixtures:
-        return []
-    b = [dict(name=f"{name}_plug", type="Plug", bind=dict(plug=f"{P}_plug_tip", sockets={f["node"]: f["face"] for f in fixtures}), params=dict(appliance=name))]
-    for f in fixtures:
-        b.append(dict(name=f"{name}_plug_hold_{f['node']}", type="PressFitPlug",
-                      bind=dict(force=f["weld"], lid=f"{P}_plug_tip", seat=f["seat"], weld=f["weld"], capture=f["weld"]),
-                      params=dict(release_force=release_force, tol=0.006, tol_deg=20.0, still_speed=0.01, settle_s=0.3)))
-    return b
-
-
-def bindings_heater(P="fan_heater", fixtures=(), name="heater", socket="battery", **params):
-    """Binding table of the fan heater. Battery powered by default (socket "battery": no cords or plugs). fixtures is a list
-    of plug_fixture() results: given, the heater is powered through its plug (the socket is then None)."""
-    if fixtures and socket == "battery":
-        socket = None
+def bindings_heater(P="fan_heater", name="heater", **params):
+    """Binding table of the fan heater (always powered: no cords or plugs)."""
     st = [math.radians(a) for a in (0.0, 50.0, 100.0, 150.0)]
     b = [dict(name=f"{name}_mode", type="StopDetent", bind=dict(joint=f"{P}_mode", spring=f"{P}_mode"), params=dict(stops=st, labels=["off", "fan", "low", "high"], torque=0.045)),
          dict(name=f"{name}_thermo_hold", type="JointFriction", bind=dict(frictionloss=[f"{P}_thermo"]), params=dict(value=0.08)),   # without it the thermostat knob turned at <0.025 N m
          dict(name=name, type="FanHeater", bind=dict(mode=f"{name}_mode.index", thermo=f"{P}_thermo", tip=f"{P}_tip", outlet=f"{P}_outlet", filter=f"{P}_filter",
-                                                     glow=f"{P}_glow", lamp=f"{P}_lamp"), params=dict(socket=socket, **params))]      # airflow unbound: no airflow
+                                                     glow=f"{P}_glow", lamp=f"{P}_lamp"), params=dict(params))]      # airflow unbound: no airflow
     # mesh in the asset (the visual timeline still has the key '<name>.airflow')
-    return b + _plug_bindings(P, name, list(fixtures))
+    return b
 
 
 def bindings_mop(P="mop", bucket_P="mop_bucket", bucket="bucket", wetness0=0.0, name="mop", n_strands=18):
@@ -4321,14 +4325,10 @@ def bindings_oximeter(fingers=None, values=None, P="oximeter", name="oximeter", 
     return [dict(name=name, type="FingerOximeter", bind=bind, params=dict(values=dict(values or {}), **params))]
 
 
-def bindings_oxygen(P="oxygen_concentrator", bottle="oxygen_humidifier_bottle", cannula="nasal_cannula", fixtures=(), name="oxy", water_l=0.15, water_c=22.0, on=False,
-                    hours=1263.4, socket="battery", **params):
+def bindings_oxygen(P="oxygen_concentrator", bottle="oxygen_humidifier_bottle", cannula="nasal_cannula", name="oxy", water_l=0.15, water_c=22.0, on=False,
+                    hours=1263.4, **params):
     """Binding table of the oxygen concentrator. Frames must be registered first as '<prefix>_<name>' (frames in the description). bottle /
-    cannula None means that piece is not in the scene.
-    Battery powered by default (socket "battery": no cords or plugs). fixtures is a list of plug_fixture() results (sockets
-    it can be plugged into): given, it is powered through its plug (the socket is then None)."""
-    if fixtures and socket == "battery":
-        socket = None
+    cannula None means that piece is not in the scene. Always powered: no cords or plugs."""
     b = [dict(name=f"{name}_switch", type="BistableRocker", bind=dict(joint=f"{P}_rocker", spring=f"{P}_rocker", damping=f"{P}_rocker"),
               params=dict(torque=0.018, on_side="hi", initial="on" if on else "off"))]      # 0.018 N·m past the middle: about 3.3 N on the key face,
     # below the machine's rolling resistance (about 5 N), so pressing the switch does not push the machine away
@@ -4338,14 +4338,14 @@ def bindings_oxygen(P="oxygen_concentrator", bottle="oxygen_humidifier_bottle", 
         bind.update(seat=f"{P}_cup_seat", bottle=f"{bottle}_seat")
     if cannula:
         bind["tube"] = f"{name}_tube.attached"
-    b.append(dict(name=name, type="OxygenConcentrator", bind=bind, params=dict(socket=socket, bottle=f"{name}_bottle" if bottle else None, hours0=hours, **params)))
+    b.append(dict(name=name, type="OxygenConcentrator", bind=bind, params=dict(bottle=f"{name}_bottle" if bottle else None, hours0=hours, **params)))
     if bottle:
         b.append(dict(name=f"{name}_bottle", type="LiquidContainer", bind=dict(opening=f"{bottle}_opening", closed=f"{name}.bottle_seated", level=f"{bottle}_water"),
                       params=dict(capacity_l=0.25, radius=0.0285, height=0.098, volume_l=water_l, temp_c=water_c, c_dry=60.0, loss_w_per_k=0.5, closed_loss_w_per_k=0.3, q_max=0.12)))
     if cannula:
         b.append(dict(name=f"{name}_tube", type="DetachableLid", bind=dict(force=f"{cannula}_hold", lid=f"{cannula}_connector", seat=f"{P}_outlet", weld=f"{cannula}_hold", capture=f"{cannula}_hold"),
                       params=dict(release_force=6.0, tol=0.008, tol_deg=30.0, rearm=0.025, max_speed=0.12)))
-    return b + _plug_bindings(P, name, list(fixtures))
+    return b
 
 
 def bindings_pail(P="commode_pail", lid="commode_pail_lid", name="pail", volume_l=0.0, kind="water", temp_c=22.0):
@@ -4500,10 +4500,10 @@ def bindings_wheelchair(P="wheelchair", cushion="wheelchair_cushion", name="whee
 
 
 # Templates of bindings and constraints
-def blister_equality(card, pills, kind="a", solref="0.004 1"):
+def blister_equality(card, pills, kind="a", solref=None):
     """Welds between a blister card and its 10 pills. card: the card's prefix in the scene; pills: the prefixes of the 10 pills (by cell
     index). A pill's body name is '<prefix>_pill'."""
-    return "".join(f'<weld name="{card}_w{i}" body1="{card}_card" body2="{pp}_pill" solref="{solref}" solimp="0.99 0.999 0.001 0.5 2"/>' for i, pp in enumerate(pills))
+    return "".join(f'<weld name="{card}_w{i}" body1="{card}_card" body2="{pp}_pill"{f' solref="{solref}"' if solref else ""} solimp="0.99 0.999 0.001 0.5 2"/>' for i, pp in enumerate(pills))
 
 
 def dispenser_equality(asset, P, n=None):
@@ -4520,31 +4520,6 @@ def fill_initial(world, init):
     for it in init:
         if it["liters"] > 0:
             lq.add(it["container"], it["liters"], it["temp_c"], kind=it["kind"])
-
-
-# Keeping the plug in the socket: one weld + one DetachableLid per socket
-def _flip(quat):
-    """Rotate a frame 180° about its own x axis (z reversed): the socket face's z points out and the plug's z points in, and the
-    alignment check needs both z axes in the same direction."""
-    w, x, y, z = quat
-    return [float(-x), float(w), float(z), float(-y)]          # q * (0, 1, 0, 0)
-
-
-def plug_fixture(P, node, socket_body, face_frame, tip_pos, tag=None):
-    """Set up what holds "the plug of appliance P" in "one socket". face_frame is the definition dict(body, pos, quat) of the socket face
-    frame (z outward, e.g. socket_face_3pin of wall_socket).
-    tip_pos is frames["plug_tip"]["pos"] from the appliance's description (position of the pin roots in plug body coordinates): the weld
-    anchor must be placed there. The origin of the plug body is at the appliance's placement origin, more than half a metre from the
-    plug itself; without the anchor the constraint "twists" about that distant point, and a tiny angle error lets the plug droop by
-    several centimetres.
-    Returns dict(equality=weld to add to the scene, frames={the two frames}, face=name of the socket face frame, seat=name of the frame at
-    the same position with z inward, weld=constraint name, node=power field node name)."""
-    tag = tag or node
-    face, seat, weld = f"{P}_sock_{tag}_face", f"{P}_sock_{tag}_seat", f"{P}_plug_in_{tag}"
-    return dict(equality=f'<weld name="{weld}" body1="{socket_body}" body2="{P}_plug" anchor="{tip_pos[0]:.5f} {tip_pos[1]:.5f} {tip_pos[2]:.5f}" active="false" solref="0.006 1"/>',
-                frames={face: dict(body=socket_body, pos=list(face_frame["pos"]), quat=list(face_frame["quat"])),
-                        seat: dict(body=socket_body, pos=list(face_frame["pos"]), quat=_flip(face_frame["quat"]))},
-                face=face, seat=seat, weld=weld, node=node)
 
 
 def set_folded_start(model, data, prefix="walker"):

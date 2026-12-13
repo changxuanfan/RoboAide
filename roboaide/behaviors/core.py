@@ -6,7 +6,7 @@ A behaviour's step(inputs, dt) receives only the inputs it declares and returns 
 writes them into MuJoCo or records them in the visual timeline.
 
 Call order: every physics step runs mj_step first, then world.step(). Contact and constraint forces exist only after mj_step;
-limits, springs and targets a behaviour writes take effect on the next physics step (one step late, 2 ms). Pose inputs are those at
+limits, springs and targets a behaviour writes take effect on the next physics step (one step late, 1 ms). Pose inputs are those at
 the start of mj_step, so they are one step old as well.
 """
 import bisect
@@ -20,10 +20,39 @@ from functools import partial
 import mujoco
 import numpy as np
 
+from roboaide.names import UnknownName, resolve
+from roboaide.physics import speed
+
+
+def _targets(binding):
+    """The names in a port's binding value: one name, or the values of a list or dict (a many-port)."""
+    return list(binding.values()) if isinstance(binding, dict) else list(binding) if isinstance(binding, (list, tuple)) else [binding]
+from roboaide.physics import contacts
+
 # ====================================================================================================
 # Ports, public state quantities and the binding error: the most basic definitions (kept ahead of the fields import so that core and
 # fields do not import each other in a cycle).
 
+
+
+def _reach(m, d, j):
+    """A hinge's reach: the farthest point of the part it moves (its body and everything under it) from the axis, from the geoms' box
+    corners (materials.joint_measure measures it the same way); None for other joints or a part without geoms."""
+    if m.jnt_type[j] != mujoco.mjtJoint.mjJNT_HINGE:
+        return None
+    under = np.zeros(m.nbody, bool)
+    under[m.jnt_bodyid[j]] = True
+    for b in range(int(m.jnt_bodyid[j]) + 1, m.nbody):           # a body's parent comes before it
+        under[b] = under[m.body_parentid[b]]
+    sub = np.flatnonzero(under[m.geom_bodyid])
+    if not len(sub):
+        return None
+    ax, p = d.xaxis[j], d.xanchor[j]
+    sg = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
+    box = m.geom_aabb[sub]
+    loc = box[:, None, :3] + sg[None] * box[:, None, 3:]
+    gp = np.einsum("gij,gkj->gki", d.geom_xmat[sub].reshape(-1, 3, 3), loc) + (d.geom_xpos[sub] - p)[:, None]
+    return float(np.linalg.norm(gp - (gp @ ax)[..., None] * ax, axis=-1).max())
 
 class BindingError(Exception):
     """The binding table is wrong: a required joint/frame is missing, a name is not in the model, or two behaviours claim the same output."""
@@ -54,30 +83,59 @@ from . import fields as F  # after the basic definitions above: fields imports t
 # even without a behaviour. The compile-time values are kept here (per model); a body_collide binding that takes "the original values"
 # looks here first, so parking before binding still restores the compile-time values when the twin is released.
 _PARKED = weakref.WeakKeyDictionary()
-PARK_DAMPING = 1e7      # N·s/m (rotation N·m·s/rad): damping of a twin's free joint. A 10 g twin without contact sinks only 5e-8 m in 5 s;
-                        # it acts only on the twin's own degrees of freedom and couples to nothing else
+PARK_DAMPING = 1e7      # N·s/m (rotation N·m·s/rad): damping of a twin's free joint; it acts only on the twin's own degrees of freedom
+                        # and couples to nothing else
+# A parked body with degrees of freedom is also held still: its velocity is zeroed and roboaide.physics.speed.hold keeps it where it
+# is (asleep with sleeping on, its weight carried back with sleeping off); releasing it (body_collide on) gives back the applied forces
+# recorded at the first park.
+
+
+def _subtree(m, b):
+    return [k for k in range(b, m.nbody) if k == b or _under(m, k, b)]
+
+
+def _under(m, k, b):
+    while k > 0:
+        k = int(m.body_parentid[k])
+        if k == b:
+            return True
+    return False
+
+
+def _hold(m, d, P, on):
+    """Hold the parked body of record P still (on) or let it go, giving back the applied forces recorded when it was first parked (off)."""
+    if not len(P["dofs"]):
+        return
+    if on:
+        d.qvel[P["dofs"]] = 0.0
+        speed.hold(m, d, P["sub"], True)
+    else:
+        speed.hold(m, d, P["sub"], False)
+        d.xfrc_applied[P["sub"]] = P["xfrc"]
 
 
 def park_body(m, d, body, qpos=None):
-    """Park body (name or id): zero its geoms' collision bits and alpha, and add PARK_DAMPING to its degrees of freedom; with qpos (7
-    numbers) also put its free joint at that pose and zero its velocity. The first call records the compile-time values (calling again is
-    fine). A body without degrees of freedom (an instance welded in place) only gets collision and display switched off."""
+    """Park body (name or id): zero its geoms' collision bits and alpha, add PARK_DAMPING to its degrees of freedom and hold it exactly
+    in place (_hold: zero velocity, its weight carried back); with qpos (7 numbers) also put its free joint at that pose first. The first
+    call records the compile-time values (calling again is fine). A body without degrees of freedom (an instance welded in place) only
+    gets collision and display switched off."""
     b = body if isinstance(body, (int, np.integer)) else mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, body)
     if b < 0:
         raise BindingError(f"park_body: no body {body!r}")
-    from roboaide.physics.speed import body_geoms
-    gs = body_geoms(m, b)                     # with the pieces split_static cut off a static body (an instance welded in place)
-    dofs = np.arange(m.body_dofadr[b], m.body_dofadr[b] + m.body_dofnum[b]) if m.body_dofnum[b] else np.zeros(0, int)
+    gs = speed.body_geoms(m, b)              # with the pieces split_static cut off a static body (an instance welded in place)
+    sub = np.array(_subtree(m, b), int)       # the body and what it carries: all of it is held still
+    dofs = np.concatenate([np.arange(m.body_dofadr[k], m.body_dofadr[k] + m.body_dofnum[k]) for k in sub]).astype(int)
     reg = _PARKED.setdefault(m, {})
     if b not in reg:
         reg[b] = dict(gs=gs, ct=m.geom_contype[gs].copy(), ca=m.geom_conaffinity[gs].copy(), a=m.geom_rgba[gs, 3].copy(),
-                      bct=int(m.body_contype[b]), bca=int(m.body_conaffinity[b]), dofs=dofs, damp=m.dof_damping[dofs].copy())
+                      bct=int(m.body_contype[b]), bca=int(m.body_conaffinity[b]), dofs=dofs, damp=m.dof_damping[dofs].copy(),
+                      sub=sub, xfrc=d.xfrc_applied[sub].copy())
     m.geom_contype[gs], m.geom_conaffinity[gs], m.geom_rgba[gs, 3] = 0, 0, 0
     m.dof_damping[dofs] = PARK_DAMPING
     if qpos is not None and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == mujoco.mjtJoint.mjJNT_FREE:
         j = m.body_jntadr[b]
         d.qpos[m.jnt_qposadr[j]:m.jnt_qposadr[j] + 7] = qpos
-        d.qvel[m.jnt_dofadr[j]:m.jnt_dofadr[j] + 6] = 0.0
+    _hold(m, d, reg[b], True)
     return b
 
 
@@ -125,13 +183,29 @@ OUT_VIS = {
 }
 # Model arrays a behaviour may change, by output kind; a snapshot stores only the ones in use
 MODEL_ARRAYS = {
-    "joint_range": ("jnt_range", "jnt_limited"), "joint_spring": ("jnt_stiffness", "qpos_spring"),
+    "joint_range": ("jnt_range", "jnt_limited"), "joint_spring": ("jnt_stiffness", "qpos_spring", "dof_damping"),
     "joint_damping": ("dof_damping",), "joint_frictionloss": ("dof_frictionloss",),
     "equality_capture": ("eq_data",), "body_collide": ("geom_contype", "geom_conaffinity", "geom_rgba", "body_contype", "body_conaffinity"),
     "body_inertial": ("body_mass", "body_ipos", "body_iquat", "body_inertia"),   # derived quantities (subtree mass, inverse weights, M0) are
                                                                                   # recomputed from these by _flush_inertial on restore
 }
 STATE = mujoco.mjtState.mjSTATE_INTEGRATION
+
+
+FEEDBACK_ALPHA = 0.5     # fraction of the stability limit a sampled feedback gain may use (see stable_gain)
+
+
+def stable_gain(gain, m_eff, period, order=1, alpha=FEEDBACK_ALPHA):
+    """The gain a feedback law on a joint may use: at most alpha x the stability limit of an explicit, sampled law. A torque
+    g x (speed error) recomputed every period T on a joint of effective inertia M diverges when g T / M > 2 (each sample overshoots
+    the target by more than it corrects); a stiffness k x (position error) when k T^2 / M exceeds about 2. So the gain is capped
+    at alpha M / T (order 1, a speed gain) or alpha M / T^2 (order 2, a position gain): a motor controlled at a sample rate cannot
+    have a bandwidth above what that rate allows. Continuous in M; a gain under the cap is returned unchanged (the same number).
+    m_eff None (the joint not bound): gain unchanged."""
+    if m_eff is None:
+        return gain
+    cap = alpha * float(m_eff) / float(period) ** order
+    return gain if gain <= cap else cap
 
 
 class Behavior:
@@ -141,9 +215,12 @@ class Behavior:
     it from there. A public state quantity is the key of the same name in self.s.
     """
     inputs, outputs, observables, params, fields = {}, {}, {}, {}, ()
-    every = 1            # compute once every this many physics steps
+    every_s = 0.0        # simulated seconds between computations (0: every physics step); see steps_of
     bind_defaults = {}   # optional role -> role whose binding value it takes when it is not bound itself (same joint, other kind)
     contract = ""        # requirements on the asset (which joints and frames), written into the generated documentation
+    feedback = ()        # joint_force outputs computed by a feedback law (a torque from the joint's own speed or position): for each one
+                         # bound to a single joint, inp["<role>.m_eff"] is that joint's live effective inertia (mass matrix diagonal,
+                         # armature included) and inp["<role>.damping"] its viscous damping; see stable_gain
 
     def __init__(self, name, params):
         self.name, self.s, self.f = name, {}, {}
@@ -239,10 +316,20 @@ class _Pending:
         return self.last is not None
 
 
+_PORT_MASKS = weakref.WeakKeyDictionary()      # World -> the body masks of its contact-force ports stacked (derived, not checkpointed)
+
+
+def steps_of(every_s, dt):
+    """The physics steps between two computations of a behaviour or field that runs every `every_s` simulated seconds: at least 1, so
+    0 means every step. The cadence is the same in simulated time at any timestep (every_s = 0.05: 25 steps at 2 ms, 50 at 1 ms); the
+    step itself is given the elapsed time (dt x steps)."""
+    return max(1, int(round(float(every_s) / float(dt))))
+
+
 class World:
     """Connects a binding table to a compiled model.
 
-    bindings: [{"name":..., "type":..., "bind": {role: target}, "params": {...}, "every": n}, ...]
+    bindings: [{"name":..., "type":..., "bind": {role: target}, "params": {...}, "every_s": seconds}, ...]
     frames: {frame name: {"body": body name, "pos": [x,y,z], "quat": [w,x,y,z]}}, adds named frames to assets that have no site
     fields: {field name: config}, see fields.py
     """
@@ -252,15 +339,17 @@ class World:
         self.frames = dict(frames or {})
         self.k = 0
         self._wake, self._wlast, self.wake_count = False, {}, 0      # sleep handling: see _waking
+        self._qheld = {}                                              # behaviour name -> its joint_qpos outputs written last time: see _hold_ended
         self.dt = float(model.opt.timestep)
         self.timeline = Timeline()
         self.visual_state = self.timeline.state
         self.fields = F.make(fields or {}, self)
         self._fsteps = list(self.fields.values())
+        for f in self._fsteps:
+            f.every = steps_of(f.every_s, self.dt)     # the field's cadence in steps at this timestep (read by step())
         self.behaviors, self.bindings = {}, []
         self._writers_seen, self._arrays, self._orig = {}, set(), {}
-        self._cports, self._con_k, self._eq_k = [], -1, -1
-        self._buf6 = np.zeros(6)
+        self._cports = []
         self._idirty, self._imod, self._iorig, self._d0 = set(), {}, None, None      # changed body masses: see _flush_inertial
         self._iconst, self._igeo, self._need_full = {}, {}, False
         for b in bindings:
@@ -276,15 +365,11 @@ class World:
         self._flush_inertial()                             # masses written in setup (containers that start with water)
 
     # ---------------- binding ----------------
-    def _id(self, obj, name, what, who):
-        i = mujoco.mj_name2id(self.model, obj, name) if isinstance(name, str) else -1
-        if i < 0:
-            n = {mujoco.mjtObj.mjOBJ_JOINT: self.model.njnt, mujoco.mjtObj.mjOBJ_BODY: self.model.nbody, mujoco.mjtObj.mjOBJ_ACTUATOR: self.model.nu,
-                 mujoco.mjtObj.mjOBJ_EQUALITY: self.model.neq, mujoco.mjtObj.mjOBJ_SITE: self.model.nsite}[obj]
-            names = [mujoco.mj_id2name(self.model, obj, j) or "" for j in range(n)]
-            near = difflib.get_close_matches(str(name), names, 5, 0.5)
-            raise BindingError(f"{who}: the model has no {what} {name!r}" + (f"; similar names: {near}" if near else f" (the model has {n} {what}s)"))
-        return i
+    def _id(self, kind, name, who):
+        try:
+            return resolve(self.model, kind, name)
+        except UnknownName as e:
+            raise BindingError(f"{who}: {e}") from None
 
     def _construct(self, b):
         name, tname = b.get("name"), b.get("type")
@@ -309,7 +394,9 @@ class World:
                 raise BindingError(f"behaviour {name} ({tname}) lacks the required binding {r!r} ({p.kind}: {p.doc}). {cls.contract}")
         for fn in cls.fields:
             beh.f[fn] = self.fields[fn]
-        beh._every = int(b.get("every", cls.every))
+        if "every" in b:
+            raise BindingError(f"behaviour {name} ({tname}): the binding key 'every' (a step count) is now 'every_s' (simulated seconds)")
+        beh._every = steps_of(b.get("every_s", cls.every_s), self.dt)
         beh._bind = bind
         self.behaviors[name] = beh
         self.bindings.append(b)
@@ -357,6 +444,16 @@ class World:
             else:
                 writers[r] = lambda v, got=got: [w(x) for w, x in zip(got, v)]
             info.setdefault(r, self._each(p, bind[r], lambda t, p=p: self._info(p.kind, t)))
+        for r in beh.feedback:                             # the live effective inertia of a feedback-driven joint: the diagonal of the mass
+            p = beh.outputs[r]                             # matrix (data.M, lower-triangular CSR: a row's last entry), armature included
+            if r in bind and p.kind == "joint_force" and not p.many:
+                j = self._id("joint", bind[r], f"{who} output {r}")
+                v = int(self.model.jnt_dofadr[j])
+                readers.append((f"{r}.m_eff", partial(self.data.M.item, int(self.model.M_rowadr[v] + self.model.M_rownnz[v] - 1))))
+                readers.append((f"{r}.damping", partial(self.model.dof_damping.item, v)))
+        m = self.model
+        beh._qtrees = {r: tuple(sorted({int(m.body_treeid[m.jnt_bodyid[self._id("joint", t, who)]]) for t in _targets(bind[r])}))
+                       for r, p in beh.outputs.items() if p.kind == "joint_qpos" and r in bind}
         beh._readers, beh._writers, beh._inp = readers, writers, {}
         for r, v in (beh.setup(info) or {}).items():       # setup may return one-off static outputs (stiffness of a return spring and the like)
             if r in writers:
@@ -372,7 +469,7 @@ class World:
                         limited=bool(m.jnt_limited[j]), qpos0=m.qpos0[a:a + n].tolist() if n > 1 else float(m.qpos0[a]),
                         pos=d.qpos[a:a + n].tolist() if n > 1 else float(d.qpos[a]), damping=float(m.dof_damping[v]),
                         frictionloss=float(m.dof_frictionloss[v]), stiffness=float(m.jnt_stiffness[j]), inertia=float(m.dof_M0[v]),
-                        axis=m.jnt_axis[j].tolist(), body=m.body(m.jnt_bodyid[j]).name)
+                        axis=m.jnt_axis[j].tolist(), body=m.body(m.jnt_bodyid[j]).name, reach=_reach(m, d, j))
         if kind == "actuator_target":
             a = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, t)
             return dict(name=t, ctrl=float(d.ctrl[a]), ctrlrange=tuple(m.actuator_ctrlrange[a]), limited=bool(m.actuator_ctrllimited[a]))
@@ -389,7 +486,7 @@ class World:
         m, d = self.model, self.data
         if t in self.frames:
             fr = self.frames[t]
-            b = self._id(mujoco.mjtObj.mjOBJ_BODY, fr["body"], "body", f"{who} (body that frame {t} is attached to)")
+            b = self._id("body", fr["body"], f"{who} (body that frame {t} is attached to)")
             lp, lR = np.asarray(fr.get("pos", (0, 0, 0)), float), _mat(fr.get("quat", (1, 0, 0, 0)))
             xp, xm = d.xpos[b], d.xmat[b].reshape(3, 3)
             return (lambda: (xp + xm @ lp, xm @ lR)), b
@@ -407,7 +504,7 @@ class World:
 
     def _subtree(self, name, who):
         m = self.model
-        b = self._id(mujoco.mjtObj.mjOBJ_BODY, name, "body", who)
+        b = self._id("body", name, who)
         mask = np.zeros(m.nbody, bool)
         mask[b] = True
         for i in range(b + 1, m.nbody):                    # bodies are numbered depth first: every child has a larger id than its parent
@@ -418,15 +515,15 @@ class World:
         return mask
 
     def _reader(self, kind, t, who):
-        m, d, J = self.model, self.data, mujoco.mjtObj
+        m, d = self.model, self.data
         if kind == "joint_pos":
-            j = self._id(J.mjOBJ_JOINT, t, "joint", who)
+            j = self._id("joint", t, who)
             return partial(d.qpos.item, int(m.jnt_qposadr[j])), self._info(kind, t)
         if kind == "joint_vel":
-            j = self._id(J.mjOBJ_JOINT, t, "joint", who)
+            j = self._id("joint", t, who)
             return partial(d.qvel.item, int(m.jnt_dofadr[j])), self._info(kind, t)
         if kind == "body_pose":
-            b = self._id(J.mjOBJ_BODY, t, "body", who)
+            b = self._id("body", t, who)
             tup = (d.xpos[b], d.xmat[b].reshape(3, 3))
             return (lambda: tup), self._info(kind, t)
         if kind == "frame_pose":
@@ -468,41 +565,44 @@ class World:
             self._cports.append((self._subtree(t[0], who), self._subtree(t[1], who)))
             return partial(self._contact, len(self._cports) - 1), dict(name=list(t))
         if kind == "constraint_force":
-            e = self._id(J.mjOBJ_EQUALITY, t, "constraint", who)
+            e = self._id("equality", t, who)
             if int(m.eq_type[e]) != int(mujoco.mjtEq.mjEQ_WELD):
                 raise BindingError(f"{who}: constraint {t!r} is not a weld, so no 3-D constraint force can be read")
             return partial(self._eqforce, e), self._info(kind, t)
         raise BindingError(f"{who}: no input port kind {kind!r}; available: {sorted(IN_KINDS)}")
 
     def _contact(self, i):
-        d = self.data
-        n = d.ncon
-        if n == 0:
+        T = contacts.table(self.model, self.data)           # live and asleep contacts alike (roboaide/physics/contacts.py)
+        if T.n == 0:
             return 0.0
-        if self._con_k != self.k:                          # read the contact table only once per step
-            self._cb = self.model.geom_bodyid[d.contact.geom[:n]]
-            self._con_k = self.k
-        A, B = self._cports[i]
-        b0, b1 = self._cb[:, 0], self._cb[:, 1]
-        f = 0.0
-        for c in np.flatnonzero((A[b0] & B[b1]) | (B[b0] & A[b1])):
-            mujoco.mj_contactForce(self.model, d, int(c), self._buf6)
-            f += self._buf6[0]
+        held = T.__dict__.setdefault("_port_rows", {})      # kept on the table: valid for its step, never part of a checkpoint
+        rows = held.get(id(self))
+        if rows is None:
+            rows = held[id(self)] = self._port_rows(T)
+        f = 0.0                                             # as Table.normal_between: the rows in table order, summed one by one
+        for r in rows[i]:
+            f += T.normal(r)
         return float(f)
 
+    def _port_rows(self, T):
+        """The contact rows of each contact-force port (Table.rows_between of its two body masks), for all ports in one pass: only the
+        rows with a port body on either side are looked at, in table order, so each port gets the same rows in the same order."""
+        masks = _PORT_MASKS.get(self)
+        if masks is None or len(masks[0]) != len(self._cports):
+            PA = np.array([a for a, _ in self._cports], bool)
+            PB = np.array([b for _, b in self._cports], bool)
+            masks = _PORT_MASKS[self] = (PA, PB, (PA | PB).any(0))
+        PA, PB, U = masks
+        b0, b1 = T.body[:, 0], T.body[:, 1]
+        ok = (b0 >= 0) & (b1 >= 0)
+        b0, b1 = np.where(ok, b0, 0), np.where(ok, b1, 0)
+        sel = np.flatnonzero(ok & (U[b0] | U[b1]))
+        s0, s1 = b0[sel], b1[sel]
+        M = (PA[:, s0] & PB[:, s1]) | (PB[:, s0] & PA[:, s1])
+        return [sel[row] for row in M]
+
     def _eqforce(self, e):
-        d = self.data
-        if not d.eq_active[e] or d.ne == 0:
-            return (0.0, 0.0, 0.0)
-        if self._eq_k != self.k:
-            self._eq_ids = d.efc_id[:d.ne].copy()
-            self._eq_k = self.k
-        rows = np.flatnonzero(self._eq_ids == e)
-        if len(rows) < 3:
-            return (0.0, 0.0, 0.0)
-        r = int(rows[0])
-        f = d.efc_force
-        return (-f.item(r), -f.item(r + 1), -f.item(r + 2))    # efc_force acts on body1; negate it for the force on body2
+        return contacts.weld_force(self.model, self.data, e)
 
     def _keep(self, kind):
         for a in MODEL_ARRAYS.get(kind, ()):
@@ -540,7 +640,7 @@ class World:
         return tuple(trees) or None
 
     def _writer0(self, kind, t, who, role):
-        m, d, J = self.model, self.data, mujoco.mjtObj
+        m, d = self.model, self.data
         if kind in OUT_VIS:
             if not isinstance(t, str):
                 raise BindingError(f"{who} output {role}: the target of a visual output must be a name, got {t!r}")
@@ -556,7 +656,7 @@ class World:
             rec = self.timeline.record
             return lambda v: rec(d.time, key, v)
         if kind.startswith("joint_"):
-            j = self._id(J.mjOBJ_JOINT, t, "joint", who)
+            j = self._id("joint", t, who)
             a, v = int(m.jnt_qposadr[j]), int(m.jnt_dofadr[j])
             if kind == "joint_range":
                 o = m.jnt_range[j].copy(), int(m.jnt_limited[j])
@@ -568,10 +668,8 @@ class World:
             if kind == "joint_spring":
                 if m.jnt_type[j] not in (2, 3):
                     raise BindingError(f"{who}: joint {t!r} is neither a slide nor a hinge joint and cannot take a spring")
-
-                def w(x):
-                    m.jnt_stiffness[j], m.qpos_spring[a] = x
-                return w
+                from roboaide.physics import materials
+                return materials.spring_writer(m, j)      # the spring's k·dt comes off the joint's damping (materials.spring_damping)
             if kind in ("joint_damping", "joint_frictionloss"):
                 arr = m.dof_damping if kind == "joint_damping" else m.dof_frictionloss
                 o = float(arr[v])
@@ -593,13 +691,13 @@ class World:
                     d.qvel[v:v + nv] = 0
                 return w
         if kind == "actuator_target":
-            i = self._id(J.mjOBJ_ACTUATOR, t, "actuator", who)
+            i = self._id("actuator", t, who)
 
             def w(x):
                 d.ctrl[i] = x
             return w
         if kind in ("equality_active", "equality_capture"):
-            e = self._id(J.mjOBJ_EQUALITY, t, "constraint", who)
+            e = self._id("equality", t, who)
             if kind == "equality_active":
                 def w(x):
                     d.eq_active[e] = 1 if x else 0
@@ -619,9 +717,8 @@ class World:
                 m.eq_data[e, 6:10] = q
             return w
         if kind == "body_collide":
-            b = self._id(J.mjOBJ_BODY, t, "body", who)
-            from roboaide.physics.speed import body_geoms
-            gs = body_geoms(m, b)              # with the pieces split_static cut off a static body
+            b = self._id("body", t, who)
+            gs = speed.body_geoms(m, b)       # with the pieces split_static cut off a static body
             P = parked(m, b)        # a twin parked during scene setup: take the values recorded before parking (compile time), not the current 0
             o = (P["ct"], P["ca"], P["a"]) if P else (m.geom_contype[gs].copy(), m.geom_conaffinity[gs].copy(), m.geom_rgba[gs, 3].copy())
             ob = (P["bct"], P["bca"]) if P else (int(m.body_contype[b]), int(m.body_conaffinity[b]))
@@ -629,8 +726,9 @@ class World:
 
             def w(x):
                 m.geom_contype[gs], m.geom_conaffinity[gs], m.geom_rgba[gs, 3] = (o if x else (0, 0, 0))
-                if P is not None:     # parked twin: on restores the damping so it can fall freely; off parks it again
+                if P is not None:     # parked twin: on restores the damping and the applied forces so it can fall freely; off parks it again
                     m.dof_damping[P["dofs"]] = P["damp"] if x else PARK_DAMPING
+                    _hold(m, d, P, not x)
                 if x:
                     # The broad phase uses the body-level masks (ORed from the body's own geoms at compile time). mj_setConst recomputes
                     # them from the geoms' current masks: if anyone calls it while collision is off, the body-level mask becomes 0, and a
@@ -640,9 +738,10 @@ class World:
                 rec(d.time, vkey, bool(x))
             return w
         if kind == "body_inertial":
-            b = self._id(J.mjOBJ_BODY, t, "body", who)
+            b = self._id("body", t, who)
             if self._iorig is None:
-                self._iorig = {a: getattr(m, a).copy() for a in ("body_mass", "body_subtreemass", "body_invweight0", "dof_invweight0", "dof_M0", "actuator_acc0")}
+                self._iorig = {a: getattr(m, a).copy() for a in ("body_mass", "body_subtreemass", "body_invweight0", "dof_invweight0", "dof_M0", "actuator_acc0",
+                                                                  "tendon_invweight0")}
             o = float(m.body_mass[b]), m.body_ipos[b].copy(), m.body_iquat[b].copy(), m.body_inertia[b].copy()
             # The compiler sets shortcut flags for things that coincide with the inertial frame, and later copies poses from that frame:
             # with body_sameframe=1, xipos is taken straight from xpos (a changed CoM has no effect); with geom/site_sameframe=2 (INERTIA)
@@ -796,7 +895,7 @@ class World:
 
     def body_simple(self, body):
         """Whether this body is compiled as a simple body (its CoM and principal axes cannot change at run time, see the body_inertial port)."""
-        return bool(self.model.body_simple[self._id(mujoco.mjtObj.mjOBJ_BODY, body, "body", "body_simple")])
+        return bool(self.model.body_simple[self._id("body", body, "body_simple")])
 
     def writer(self, kind, target, who, role="out"):
         """For fields: a function that writes a physical output (same mechanism as behaviour output ports; one writer per target)."""
@@ -833,8 +932,13 @@ class World:
         · when every body of a tree has its original values, the derived quantities are copied back from the compile-time values;
         · trees to compute get all their subtree masses written first, then M is computed once for all (mj_comPos uses the subtree mass
           to place the reference point of cinert; writing it late changes the floating-point result).
-        If the model has tendons, transmissions other than joints (tendon, site, body), or actuators on free/ball joints, a full
-        mj_setConst runs every time (still on the separate MjData), which likewise depends only on the current masses.
+        Tendons and the other transmissions (tendon, site, body, slider-crank, actuators on free/ball joints) follow mj_setConst's own
+        formulas for the ones whose Jacobian (moment arm) at qpos0 reaches a computed tree: tendon_invweight0 = J M⁻¹ Jᵀ, actuator_acc0 =
+        ‖M⁻¹ · moment arm‖ (M is block diagonal by tree, so the others keep their values); copied back from the compile-time values when every
+        tree they reach has its original values. Before MuJoCo 4.1 a model with any tendon ran a full mj_setConst at every flush: on S01
+        (716 tendons) 183 ms per call, and the oxygen humidifier's water, whose mass is written every few steps, made the build 27 s
+        slower and every step 3.7 ms slower on average. A model with flexes (flexedge_invweight0), or with an actuator of more than one
+        force output (nout != nu), still runs a full mj_setConst (on the separate MjData), which likewise depends only on the current masses.
         stat.meaninertia (scaling of the solver's convergence criterion) keeps its compile-time value: 1 L of water hardly affects it, and
         it must not depend on history.
         With sleep on, sleep is switched off temporarily while computing on the separate MjData, so sleeping trees are not skipped."""
@@ -849,15 +953,34 @@ class World:
             return
         if self._d0 is None:
             self._d0 = mujoco.MjData(m)
-            self._full = bool(m.ntendon) or any(int(m.actuator_trntype[u]) not in (0, 1) or int(m.jnt_type[m.actuator_trnid[u, 0]]) in (0, 1) for u in range(m.nu))
-            self._act_of_tree = {}
+            self._full = bool(m.nflex) or int(m.nout) != m.nu
+            self._act_of_tree, self._ten_of_tree, self._gen_of_tree, self._reach = {}, {}, {}, {}
             if not self._full:
-                for u in range(m.nu):
+                dtree = m.body_treeid[m.dof_bodyid]
+                plain = [u for u in range(m.nu) if int(m.actuator_trntype[u]) in (0, 1) and int(m.jnt_type[m.actuator_trnid[u, 0]]) not in (0, 1)]
+                for u in plain:
                     self._act_of_tree.setdefault(int(m.body_treeid[m.jnt_bodyid[m.actuator_trnid[u, 0]]]), []).append(u)
+                # the trees each tendon and each other actuator reaches: the columns of its Jacobian / moment arm at qpos0 (setConst's configuration)
+                z = self._d0
+                z.qpos[:] = m.qpos0
+                mujoco.mj_kinematics(m, z)
+                mujoco.mj_comPos(m, z)
+                mujoco.mj_tendon(m, z)
+                mujoco.mj_transmission(m, z)
+                for i in range(m.ntendon):
+                    a, n = int(m.ten_J_rowadr[i]), int(m.ten_J_rownnz[i])
+                    self._reach[("t", i)] = R = sorted({int(t) for t in dtree[m.ten_J_colind[a:a + n]] if t >= 0})
+                    for t in R:
+                        self._ten_of_tree.setdefault(t, []).append(i)
+                for u in sorted(set(range(m.nu)) - set(plain)):
+                    a, n = int(z.moment_rowadr[u]), int(z.moment_rownnz[u])
+                    self._reach[("u", u)] = R = sorted({int(t) for t in dtree[z.moment_colind[a:a + n]] if t >= 0})
+                    for t in R:
+                        self._gen_of_tree.setdefault(t, []).append(u)
         d0 = self._d0
         sleep = int(mujoco.mjtEnableBit.mjENBL_SLEEP)
         flags = m.opt.enableflags
-        m.opt.enableflags = flags & ~sleep
+        m.opt.enableflags = flags & ~sleep              # one thread per model assumed (see physics/contacts.py, Contacts._seed)
         try:
             if self._full or self._need_full:
                 if _BATCH is not None:                     # building: one full setConst at the end of the batch (batched_flushes)
@@ -891,7 +1014,18 @@ class World:
                         m.dof_M0[v:v + 6] = np.r_[[m.body_mass[b]] * 3, m.body_inertia[b]] + m.dof_armature[v:v + 6]
                 todo.append((T, bodies, a, n, acts))
             self._iconst_update(changed)
-            if not todo:
+            # tendons and other actuators reaching a computed tree: copied back when every tree they reach has its original values
+            modt = {int(m.body_treeid[b]) for b in self._imod}
+            other = []
+            for key in sorted({("t", i) for T in trees for i in self._ten_of_tree.get(T, ())} | {("u", u) for T in trees for u in self._gen_of_tree.get(T, ())}):
+                if modt.isdisjoint(self._reach[key]):
+                    if key[0] == "t":
+                        m.tendon_invweight0[key[1]] = O["tendon_invweight0"][key[1]]
+                    else:
+                        m.actuator_acc0[key[1]] = O["actuator_acc0"][key[1]]
+                else:
+                    other.append(key)
+            if not todo and not other:
                 return
             d0.qpos[:] = m.qpos0
             mujoco.mj_kinematics(m, d0)
@@ -899,6 +1033,24 @@ class World:
             mujoco.mj_makeM(m, d0)
             mujoco.mj_factorM(m, d0)
             nv = m.nv
+            if other:                                      # mj_setConst's formulas (engine_setconst.c setInertia0)
+                mujoco.mj_tendon(m, d0)
+                mujoco.mj_transmission(m, d0)
+                Y = np.zeros((len(other), nv))
+                for r, (kind, i) in enumerate(other):
+                    if kind == "t":
+                        a, n = int(m.ten_J_rowadr[i]), int(m.ten_J_rownnz[i])
+                        Y[r, m.ten_J_colind[a:a + n]] = d0.ten_J[a:a + n]
+                    else:
+                        a, n = int(d0.moment_rowadr[i]), int(d0.moment_rownnz[i])
+                        Y[r, d0.moment_colind[a:a + n]] = d0.actuator_moment[a:a + n]
+                X = np.zeros_like(Y)
+                mujoco.mj_solveM(m, d0, X, Y)
+                for r, (kind, i) in enumerate(other):
+                    if kind == "t":
+                        m.tendon_invweight0[i] = float(np.dot(Y[r], X[r]))
+                    else:
+                        m.actuator_acc0[i] = float(np.linalg.norm(X[r]))
             res = np.zeros(nv)
             for T, bodies, a, n, acts in todo:
                 nb, na = len(bodies), len(acts)
@@ -964,17 +1116,25 @@ class World:
     # ---------------- every step ----------------
     def step(self):
         """Called once per physics step after mj_step."""
+        cs = contacts.update(self.model, self.data)
         self.k = k = self.k + 1
         dt = self.dt
-        for beh, every, readers, writers, inp in self._order:
-            if k % every:
-                continue
-            for r, f in readers:
-                inp[r] = f()
-            out = beh.step(inp, dt * every)
-            if out:
-                for r, v in out.items():
-                    writers[r](v)
+        cs._scope = cs._held = True                    # the contact queries of the readers below sync once until a writer runs
+        try:
+            for beh, every, readers, writers, inp in self._order:
+                if k % every:
+                    continue
+                for r, f in readers:
+                    inp[r] = f()
+                out = beh.step(inp, dt * every)
+                if out:
+                    cs._held = False
+                    for r, v in out.items():
+                        writers[r](v)
+                if beh._qtrees:
+                    self._hold_ended(beh, out or {})
+        finally:
+            cs._scope = cs._held = False
         if self._wake:
             self._do_wake()
         t = self.data.time
@@ -993,11 +1153,11 @@ class World:
             self._d0 = mujoco.MjData(m)
         sleep = int(mujoco.mjtEnableBit.mjENBL_SLEEP)
         flags = m.opt.enableflags
-        m.opt.enableflags = flags & ~sleep
+        m.opt.enableflags = flags & ~sleep              # one thread per model assumed (see physics/contacts.py, Contacts._seed)
         try:
             mi = m.stat.meaninertia
-            from roboaide.physics import drag as _drag  # re-masks the air-drag rows setConst recomputes
-            _drag.set_const(m, self._d0)
+            from roboaide.physics import drag  # re-masks the air-drag rows setConst recomputes
+            drag.set_const(m, self._d0)
             m.stat.meaninertia = mi
         finally:
             m.opt.enableflags = flags
@@ -1017,12 +1177,22 @@ class World:
 
     def _do_wake(self):
         self._wake = False
-        m = self.model
-        if m.opt.enableflags & int(mujoco.mjtEnableBit.mjENBL_SLEEP):
-            m.opt.enableflags &= ~int(mujoco.mjtEnableBit.mjENBL_SLEEP)
-            mujoco.mj_forward(m, self.data)        # one pass with sleep off brings every kinematic tree back awake
-            m.opt.enableflags |= int(mujoco.mjtEnableBit.mjENBL_SLEEP)
+        if speed.sleep_enabled(self.model):
+            speed.wake_all(self.model, self.data)
             self.wake_count += 1
+
+    def _hold_ended(self, beh, out):
+        """A joint_qpos output is a hold while the behaviour writes it at every one of its steps (a parked twin, a parked tablet): the
+        tree can fall asleep under it. When the behaviour leaves it out, the hold ends; if a held tree sleeps then, it is woken
+        (physics.speed.wake: MuJoCo does not notice an unchanged pose that stops being written). A hold that ends with a new pose
+        (the cap let go where it is) was woken by MuJoCo already, and nothing happens."""
+        now = tuple(r for r in beh._qtrees if r in out)
+        was = self._qheld.get(beh.name, ())
+        if now != was:
+            self._qheld[beh.name] = now
+            gone = [t for r in was if r not in now for t in beh._qtrees[r]]
+            if gone and speed.wake(self.model, self.data, gone):
+                self.wake_count += 1
 
     def advance(self, n=1):
         """Advance n physics steps (mj_step + step). Used by tests and scripts without the resident."""
@@ -1064,7 +1234,7 @@ class World:
         behs = {}
         for b in self.bindings:
             beh = self.behaviors[b["name"]]
-            behs[b["name"]] = dict(type=b["type"], bind=b.get("bind", {}), params=beh.p, every=beh._every,
+            behs[b["name"]] = dict(type=b["type"], bind=b.get("bind", {}), params=beh.p, every_s=b.get("every_s", type(beh).every_s), every_steps=beh._every,
                                    observables={k: dict(type=o.type, unit=o.unit, doc=o.doc) for k, o in beh.observables.items()})
         flds = {fn: dict(doc=(type(f).__doc__ or "").strip().split("\n")[0], params=f.p,
                          observables={k: dict(type=o.type, unit=o.unit, doc=o.doc) for k, o in f.schema().items()}) for fn, f in self.fields.items()}
@@ -1078,7 +1248,7 @@ class World:
         return dict(k=self.k, mj=st, model={a: getattr(m, a).copy() for a in self._arrays},
                     behaviors={n: b.capture_state() if hasattr(b, "capture_state") else copy.deepcopy(b.s) for n, b in self.behaviors.items()},
                     fields={n: f.capture_state() for n, f in self.fields.items()},
-                    visual=copy.deepcopy(self.timeline.state), n_events=len(self.timeline.events), wlast=dict(self._wlast), inertial=sorted(self._imod))
+                    visual=copy.deepcopy(self.timeline.state), n_events=len(self.timeline.events), wlast=dict(self._wlast), qheld=dict(self._qheld), inertial=sorted(self._imod))
 
     def restore_state(self, st):
         m, d = self.model, self.data
@@ -1101,20 +1271,21 @@ class World:
         self.k = st["k"]
         self._wlast.clear()
         self._wlast.update(st.get("wlast", {}))
+        self._qheld = dict(st.get("qheld", {}))
         self._flush_inertial()                         # restoring the fields rewrote the masses from the snapshot's water amounts (same values)
         self._wake = False
         self.timeline.state.clear()
         self.timeline.state.update(copy.deepcopy(st["visual"]))
         del self.timeline.events[st["n_events"]:]
-        self._con_k = self._eq_k = -1
         mujoco.mj_forward(m, d)                # recompute only derived quantities such as poses and contacts; the integration state is untouched
+        contacts.Contacts.of(m, d).reset()     # a restored state: the contact records start over (backend.restore wakes every tree)
 
 
 def describe_types():
     """Contract table of all behaviour types (needs no model); the documentation is generated from it."""
     out = {}
     for n, c in sorted(TYPES.items()):
-        out[n] = dict(doc=(c.__doc__ or "").strip(), contract=c.contract, every=c.every, fields=list(c.fields),
+        out[n] = dict(doc=(c.__doc__ or "").strip(), contract=c.contract, every_s=c.every_s, fields=list(c.fields),
                       inputs={r: dict(kind=p.kind, required=p.required, many=p.many, doc=p.doc) for r, p in c.inputs.items()},
                       outputs={r: dict(kind=p.kind, required=p.required, many=p.many, doc=p.doc) for r, p in c.outputs.items()},
                       params={k: dict(default=v[0], unit=v[1], doc=v[2]) for k, v in c.params.items()},

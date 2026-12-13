@@ -26,22 +26,22 @@ def child(plan, max_batch, out, cold):
 
     from tests.stress import common
     common.HOME_CACHE = not cold
-    from roboaide.physics import model_cache as SC
-    from tests.stress import room as R
-    R.ROOM, R.STATE = "home", None
-    rm = R.Room(None)
+    from roboaide.physics import model_cache
+    from tests.stress import room
+    room.ROOM, room.STATE = "home", None
+    rm = room.Room(None)
     cases = json.load(open(plan))["cases"]["home"]
     sample = dict(cases=dict(home=cases), max_batch=max_batch)
-    bs = R.room_cases(rm, "home", sample)
+    bs = room.room_cases(rm, "home", sample)
     share = [sum(cases[c]["support"].startswith("s05/") for c in ids) / max(1, len(ids)) for _, _, ids in bs]
     s05 = max(range(len(bs)), key=lambda b: (share[b], -b))            # the batch with the most S05 supports
     other = min(range(len(bs)), key=lambda b: (share[b], b))           # the batch with the fewest
     strip = lambda fs: sorted(json.dumps({k: v for k, v in f.items() if k not in ("trace", "seconds", "t")}, sort_keys=True, default=str)
                               for f in fs)
-    res = dict(build=getattr(rm.B, "build_info", None), model=SC.model_digest(rm.m), qpos0=float(np.abs(rm.qpos0).sum()),
-               data=SC.data_digest(rm.d), supports=[list(s) for s in rm.supports], objects=[o[0] for o in rm.objects], batches={})
+    res = dict(build=getattr(rm.B, "build_info", None), model=model_cache.model_digest(rm.m), qpos0=float(np.abs(rm.qpos0).sum()),
+               data=model_cache.data_digest(rm.d), supports=[list(s) for s in rm.supports], objects=[o[0] for o in rm.objects], batches={})
     for name, b in (("s05", s05), ("home", other)):
-        k, f = R.run_batch(rm, b)
+        k, f = room.run_batch(rm, b)
         res["batches"][name] = dict(batch=b, cases=k, findings=strip(f))
     json.dump(res, open(out, "w"))
 

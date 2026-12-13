@@ -969,7 +969,7 @@ class Room:
             else:
                 c = d.geom_xpos[g] + R @ m.geom_aabb[g, :3]
                 h = np.abs(R) @ m.geom_aabb[g, 3:]
-                if m.geom_type[g] in (mujoco.mjtGeom.mjGEOM_ELLIPSOID, mujoco.mjtGeom.mjGEOM_SPHERE):
+                if int(m.geom_type[g]) in (mujoco.mjtGeom.mjGEOM_ELLIPSOID, mujoco.mjtGeom.mjGEOM_SPHERE):
                     h = np.sqrt((R * R) @ (m.geom_size[g] if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_ELLIPSOID else np.full(3, m.geom_size[g, 0])) ** 2)
                 lo, hi = np.minimum(lo, c - h), np.maximum(hi, c + h)
         self.top = float(hi[2])

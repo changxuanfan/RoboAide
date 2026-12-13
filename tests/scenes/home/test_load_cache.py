@@ -36,7 +36,7 @@ def _modstate(m=None, d=None):
     left out: they come from the code), bound to the model and data (a cache keyed by id(model) digests the same in both processes)."""
     import types
 
-    from roboaide.physics import model_cache as SC
+    from roboaide.physics import model_cache
     out = {}
     for name, mod in sorted(sys.modules.items()):
         if mod is None or name.split(".")[0] not in ("roboaide", "benchmark") or name in ("benchmark.home.cache", "roboaide.physics.model_cache"):
@@ -47,7 +47,7 @@ def _modstate(m=None, d=None):
             if f"{name}:{k}" in EXCLUDED:
                 continue
             try:
-                out[f"{name}.{k}"] = SC.graph_digest(v, m, d)[:16]
+                out[f"{name}.{k}"] = model_cache.graph_digest(v, m, d)[:16]
             except Exception as e:
                 out[f"{name}.{k}"] = f"no digest: {type(e).__name__}"
     return out
@@ -57,32 +57,29 @@ def role(a):
     import mujoco
     import numpy as np
 
-    from benchmark.home import behaviors as BH
-    from benchmark.home import build as HB
-    from benchmark.home import cache as HC
+    from benchmark.home import behaviors, build, cache
     from benchmark.home import people as PP
-    from roboaide.physics import model_cache as SC
-    from roboaide.physics import speed
+    from roboaide.physics import model_cache, speed
     ppl = None if a.people == "none" else a.people
     t = time.time()
     if a.role in ("write", "load", "load_active"):
-        H = HC.build(people=ppl)
+        H = cache.build(people=ppl)
     else:
-        H = HB.build(people=ppl)
+        H = build.build(people=ppl)
         H["cache"] = dict(hit=False, stored=False, reason="plain cold build")
     build_s = time.time() - t
     m, d = H["model"], H["data"]
     rec = dict(role=a.role, build_s=round(build_s, 2), cache={k: v for k, v in H["cache"].items() if k != "write"},
                write=H["cache"].get("write"))
-    rec["model"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in SC._arrays(m, SC.MODEL_STRUCTS)}
-    rec["data"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in SC._arrays(d)}
+    rec["model"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in model_cache._arrays(m, model_cache.MODEL_STRUCTS)}
+    rec["data"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in model_cache._arrays(d)}
     rec["data_scalars"] = {k: getattr(d, k) for k in ("time", "ncon", "ne", "nf", "nl", "nefc", "nisland", "ntree_awake", "nbody_awake")}
     rest = {k: v for k, v in H.items() if k not in ("model", "data", "cache")}
-    rec["python_state"] = SC.graph_digest(rest, m, d)
-    rec["python_parts"] = {k: SC.graph_digest(v, m, d)[:16] for k, v in rest.items()}
+    rec["python_state"] = model_cache.graph_digest(rest, m, d)
+    rec["python_parts"] = {k: model_cache.graph_digest(v, m, d)[:16] for k, v in rest.items()}
     rec["modstate"] = _modstate(m, d)
     if a.role.endswith("active"):
-        rec["asleep"] = HB.asleep_except(m, d, ("s01",))
+        rec["asleep"] = build.asleep_except(m, d, ("s01",))
     else:
         speed.setup(m, d)
         speed.enable_sleep(m, speed.SLEEP_TOL)
@@ -94,7 +91,7 @@ def role(a):
     for i in range(a.steps):
         step()
         if worlds:
-            BH.step(worlds)
+            behaviors.step(worlds)
         h = hashlib.sha256()
         for x in (d.qpos, d.qvel, d.act, np.array([d.time])):
             h.update(np.ascontiguousarray(x).tobytes())
@@ -104,9 +101,9 @@ def role(a):
     rec["traj"] = traj.hexdigest()
     rec["per_step"] = per
     rec["awake_end"] = int(d.ntree_awake)
-    rec["worlds_end"] = SC.graph_digest(dict(worlds=worlds, people=H.get("people")), m, d)
-    rec["end_parts"] = {**{f"world:{k}": SC.graph_digest(v, m, d)[:16] for k, v in worlds.items()},
-                        **{f"person:{k}": SC.graph_digest(v, m, d)[:16] for k, v in (H.get("people") or {}).items()}}
+    rec["worlds_end"] = model_cache.graph_digest(dict(worlds=worlds, people=H.get("people")), m, d)
+    rec["end_parts"] = {**{f"world:{k}": model_cache.graph_digest(v, m, d)[:16] for k, v in worlds.items()},
+                        **{f"person:{k}": model_cache.graph_digest(v, m, d)[:16] for k, v in (H.get("people") or {}).items()}}
     rec["modstate_end"] = _modstate(m, d)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(rec, f, default=str)
@@ -138,13 +135,13 @@ def stale_checks(C, people):
     """Without building: a changed input, a changed code file and a flipped switch each make the stored entry unusable."""
     import shutil
 
-    from benchmark.home import cache as HC
-    from roboaide.physics import model_cache as SC
-    args = HC._arguments(dict(people=None if people == "none" else people))
-    sc = HC._load_statcache()
-    key, _ = HC.static_key(args, sc)
-    man = json.load(open(os.path.join(HC._entry(key), "manifest.json"), encoding="utf-8"))
-    C.ok("stale: the entry's inputs check clean as stored", HC.check_inputs(man, sc) is None)
+    from benchmark.home import cache
+    from roboaide.physics import model_cache
+    args = cache._arguments(dict(people=None if people == "none" else people))
+    sc = cache._load_statcache()
+    key, _ = cache.static_key(args, sc)
+    man = json.load(open(os.path.join(cache._entry(key), "manifest.json"), encoding="utf-8"))
+    C.ok("stale: the entry's inputs check clean as stored", cache.check_inputs(man, sc) is None)
     pick = next(p for p in sorted(man["inputs"]) if p.endswith("object.json"))
     tmp = tempfile.mkdtemp(prefix="mjload_stale_")
     try:
@@ -155,45 +152,45 @@ def stale_checks(C, people):
         man2["inputs"][cp] = man["inputs"][pick]
         with open(cp, "a", encoding="utf-8") as f:
             f.write(" ")
-        why = HC.check_inputs(man2, sc)
+        why = cache.check_inputs(man2, sc)
         C.ok("stale: one edited input misses", why is not None and cp in why, why)
         os.utime(cp, ns=(os.stat(pick).st_atime_ns, os.stat(pick).st_mtime_ns))       # same mtime, other content: ctime still differs
-        why = HC.check_inputs(man2, dict(sc))
+        why = cache.check_inputs(man2, dict(sc))
         C.ok("stale: an edit that keeps the mtime misses too", why is not None, why)
         # a file added beside an input: the folder listing changes
         man3 = json.loads(json.dumps(man))
-        man3["dirs"][tmp] = [SC._stat_key(os.stat(tmp)), SC.listing_digest(tmp)]
+        man3["dirs"][tmp] = [model_cache._stat_key(os.stat(tmp)), model_cache.listing_digest(tmp)]
         open(os.path.join(tmp, "new.json"), "w").close()
-        why = HC.check_inputs(man3, sc)
+        why = cache.check_inputs(man3, sc)
         C.ok("stale: a file added beside an input misses", why is not None and "listing" in why, why)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # a code file changed: the static key changes (a copy of the code list with one digest changed)
-    real = HC.code_files
+    real = cache.code_files
     extra = tempfile.NamedTemporaryFile("w", suffix=".py", dir=os.path.join(ROOT, "benchmark", "home"), delete=False)
     try:
         extra.write("X = 1\n"); extra.close()
-        key2, _ = HC.static_key(args, sc)
+        key2, _ = cache.static_key(args, sc)
         C.ok("stale: a new code file changes the key", key2 != key)
         with open(extra.name, "a") as f:
             f.write("X = 2\n")
-        key3, _ = HC.static_key(args, sc)
+        key3, _ = cache.static_key(args, sc)
         C.ok("stale: an edited code file changes the key", key3 not in (key, key2))
     finally:
         os.unlink(extra.name)
-        HC.code_files = real
-    C.ok("stale: the key is back once the code is back", HC.static_key(args, sc)[0] == key)
+        cache.code_files = real
+    C.ok("stale: the key is back once the code is back", cache.static_key(args, sc)[0] == key)
     # a process-wide switch flipped
     from roboaide.physics import drag
     old = drag.ENABLED
     drag.ENABLED = not old
     try:
-        why = HC.check_inputs(man, sc)
+        why = cache.check_inputs(man, sc)
         C.ok("stale: a flipped switch (drag.ENABLED) misses", why is not None and "drag.ENABLED" in why, why)
     finally:
         drag.ENABLED = old
     args2 = dict(args, time="night")
-    C.ok("stale: other arguments give another key", HC.static_key(args2, sc)[0] != key)
+    C.ok("stale: other arguments give another key", cache.static_key(args2, sc)[0] != key)
 
 
 def main():
@@ -218,10 +215,10 @@ def main():
     if a.fresh:
         import shutil
 
-        from benchmark.home import cache as HC
-        args = HC._arguments(dict(people=None if a.people == "none" else a.people))
-        key, _ = HC.static_key(args, HC._load_statcache())
-        shutil.rmtree(HC._entry(key), ignore_errors=True)
+        from benchmark.home import cache
+        args = cache._arguments(dict(people=None if a.people == "none" else a.people))
+        key, _ = cache.static_key(args, cache._load_statcache())
+        shutil.rmtree(cache._entry(key), ignore_errors=True)
 
     def run(r, wait=True):
         p = subprocess.Popen([PY, os.path.abspath(__file__), "--role", r, "--people", a.people, "--steps", str(a.steps),

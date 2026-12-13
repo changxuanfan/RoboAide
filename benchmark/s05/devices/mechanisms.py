@@ -6,13 +6,14 @@ geometry, masses and looks changed.
     p = bed("bed", pos=(x, y, 0))          # Proto: assets, world, contact, bindings, info (as the prototypes)
 """
 import math
+import os
 
 from benchmark.s05.devices import room_behaviors  # noqa: F401
 from benchmark.s05.devices.mechanisms_spec import Proto, body, box, free
 from roboaide import paths  # noqa: F401
-from roboaide.physics import selfcollide as SC
-from roboaide.physics import soft_surface as SS
+from roboaide.physics import selfcollide, soft_surface
 from roboaide.physics.asset import Asset
+from roboaide.physics.materials import spring_damping
 
 SELFCOLLIDE = None          # None = what the room reads (benchmark/s05/room.py SELFCOLLIDE_READ: the union of the room tables)
 LOOKS = {}                  # {instance name: the renderer's look entries}, filled by _place
@@ -22,7 +23,7 @@ def _place(name, prefix, pos=(0, 0, 0), yaw=0.0, fixed=True, mass=None):
     a = Asset(name)
     xml = a.body_xml(pos=pos, yaw=yaw, fixed=fixed, prefix=prefix, mass=mass)
     LOOKS[prefix] = a.look_assets()
-    contact = a.contact_xml() + SC.contact_xml(a, prefix, fixed=fixed, body_xml=xml, path=_selfcollide())
+    contact = a.contact_xml() + selfcollide.contact_xml(a, prefix, fixed=fixed, body_xml=xml, path=_selfcollide())
     eq = (a.meta.get("equality") or "").replace("{P}", prefix + "_")
     return a, xml, contact, eq
 
@@ -64,7 +65,7 @@ def bed_mattress(a, P, params=MATTRESS):
     def ks(s, i, j):
         return params["edge_scale"] if (i < 1 or i >= nx - 1 or j < 2 or j >= ny - 2) else 1.0
     q = (math.cos(math.pi / 4), 0.0, 0.0, math.sin(math.pi / 4))          # surface x along the bed's length (asset +y)
-    cs = SS.column_surface(f"{P}_mat", [dict(body=base, pos=(cx, cy, top), quat=q, x=(-sy / 2, sy / 2), y=(-sx / 2, sx / 2), depth=t, nx=nx)],
+    cs = soft_surface.column_surface(f"{P}_mat", [dict(body=base, pos=(cx, cy, top), quat=q, x=(-sy / 2, sy / 2), y=(-sx / 2, sx / 2), depth=t, nx=nx)],
                            ny=ny, pitch_x=params["pitch"], k_area=params["k_area"], tau=params["tau"], mass_area=params["mass_area"],
                            couple=0.0, travel=params["travel"], k_scale=ks, priority=1, contype=1, conaffinity=1, group=3)
     info = cs["info"]
@@ -72,19 +73,18 @@ def bed_mattress(a, P, params=MATTRESS):
         f'<fixed name="{P}_mat_t{x}_{y}" stiffness="{kc:.6g}" damping="{params["couple_tau"] * kc:.6g}" springlength="0">'
         f'<joint joint="{info["cols"][x]["joint"]}" coef="1"/><joint joint="{info["cols"][y]["joint"]}" coef="-1"/></fixed>'
         for x, y in info["neighbors"] for kc in [params["couple"] * 0.5 * (info["cols"][x]["k"] + info["cols"][y]["k"])])
-    inner = (f'<body name="{base}"><joint name="{base}_z" type="slide" axis="0 0 1" stiffness="1e7" damping="2e4" limited="false"/>'
+    inner = (f'<body name="{base}"><joint name="{base}_z" type="slide" axis="0 0 1" stiffness="1e7" damping="{spring_damping(2e4, 1e7):g}" limited="false"/>'
              f'<inertial pos="{cx} {cy} {top - t}" mass="0.5" diaginertia="0.05 0.05 0.05"/>' + cs["inserts"][base] + "</body>")
-    contact = SS.column_excludes(info, [frame, base]) + f"</contact><tendon>{tendon}</tendon><contact>"
+    contact = soft_surface.column_excludes(info, [frame, base]) + f"</contact><tendon>{tendon}</tendon><contact>"
     return dict(asset=cs["asset"], inner=inner, frame=frame, contact=contact, info=info)
 
 
 def bed(P="bed", pos=(0.0, 0.0, 0.0), yaw=0.0, mattress=True, loads=True, bedding=False):
-    """The finished bed (asset bed_single_rail), fixed to the floor. Loads as on the prototype bench: a folded winter quilt (10 kg)
+    """The finished bed (asset bed_single), fixed to the floor. Loads as on the prototype bench: a folded winter quilt (10 kg)
     in drawer 0, three pairs of socks in drawer 1."""
-    a, xml, contact, eq = _place("bed_single_rail", P, pos, yaw, fixed=True)
+    a, xml, contact, eq = _place("bed_single", P, pos, yaw, fixed=True)
     assets = a.asset_xml
-    info = dict(drawers=[f"{P}_drawer_0_slide", f"{P}_drawer_1_slide"], rail=f"{P}_rail_lift", release=f"{P}_rail_release_btn",
-                body=f"{P}_frame", asset="bed_single_rail")
+    info = dict(drawers=[f"{P}_drawer_0_slide", f"{P}_drawer_1_slide"], body=f"{P}_frame", asset="bed_single")
     if mattress:
         mt = bed_mattress(a, P)
         xml = _insert(xml, mt["frame"], mt["inner"])
@@ -112,8 +112,6 @@ def bed(P="bed", pos=(0.0, 0.0, 0.0), yaw=0.0, mattress=True, loads=True, beddin
         info.update(load="bed_winter_quilt", socks=[f"bed_socks_{i}" for i in range(3)])
     b = [dict(name=f"{P}_drawer_{k}", type="Latch", bind=dict(door=f"{P}_drawer_{k}_slide", door_spring=f"{P}_drawer_{k}_slide"),
               params=dict(magnet_torque=3.0, magnet_range=0.01, open_tol=0.02)) for k in range(2)]
-    b.append(dict(name=f"{P}_rail", type="Latch", bind=dict(door=f"{P}_rail_lift", handles=[f"{P}_rail_release_btn"], door_range=f"{P}_rail_lift"),
-                  params=dict(closed="hi", release_angle=0.005, tol=0.004, play=0.002, open_tol=0.02)))
     return Proto("bed", world=world, equality=eq, contact=contact, bindings=b, info=info, assets=assets)
 
 
@@ -175,7 +173,7 @@ def bed_bedding(P, pos, yaw, mt, params=PILLOW, folded=False):
         return min(crown * (1 - f(u, v)), crown - 0.01)
     q = (math.cos(math.pi / 4), 0.0, 0.0, math.sin(math.pi / 4))
     depth = top - (bottom + 0.002)
-    cs = SS.column_surface(f"{P}_pil", [dict(body=base, pos=(cx, cy, top), quat=q, x=(-hb, hb), y=(-ha, ha), depth=depth, nx=nx)],
+    cs = soft_surface.column_surface(f"{P}_pil", [dict(body=base, pos=(cx, cy, top), quat=q, x=(-hb, hb), y=(-ha, ha), depth=depth, nx=nx)],
                            ny=ny, pitch_x=params["pitch"], k_area=params["k_area"], tau=params["tau"], mass_area=params["mass_area"],
                            couple=0.0, travel=0.05, priority=1, contype=1, conaffinity=1, group=3, drop=drop, short_base=0.0)
     info = cs["info"]
@@ -183,11 +181,11 @@ def bed_bedding(P, pos, yaw, mt, params=PILLOW, folded=False):
         f'<fixed name="{P}_pil_t{x}_{y}" stiffness="{kc:.6g}" damping="{params["couple_tau"] * kc:.6g}" springlength="0">'
         f'<joint joint="{info["cols"][x]["joint"]}" coef="1"/><joint joint="{info["cols"][y]["joint"]}" coef="-1"/></fixed>'
         for x, y in info["neighbors"] for kc in [params["couple"] * 0.5 * (info["cols"][x]["k"] + info["cols"][y]["k"])])
-    contact = (SS.column_excludes(info, [mt["frame"], base, f"{P}_pillow_pillow"]) + _second_ring_excludes(info)
+    contact = (soft_surface.column_excludes(info, [mt["frame"], base, f"{P}_pillow_pillow"]) + _second_ring_excludes(info)
                + f"</contact><tendon>{tendon}</tendon><contact>")
     contact += pcon + qcon
     qb = f"{P}_quilt_quilt"
-    others = [mt["frame"], base, f"{P}_mattress", f"{P}_rail", f"{P}_rail_release", f"{P}_drawer_0", f"{P}_drawer_1", f"{P}_pillow_pillow"]
+    others = [mt["frame"], base, f"{P}_mattress", f"{P}_drawer_0", f"{P}_drawer_1", f"{P}_pillow_pillow"]
     contact += "".join(f'<exclude body1="{qb}" body2="{b}"/>' for b in others)
     contact += "".join(f'<exclude body1="{qb}" body2="{c["body"]}"/>' for c in info["cols"] + mt["info"]["cols"])
     return dict(inner=cs["inserts"][base], world=pxml + qxml, assets=cs["asset"] + pa.asset_xml + qa.asset_xml, contact=contact,
@@ -211,7 +209,7 @@ def star_projector(P="star_projector", pos=(0.0, 0.0, 0.5), yaw=0.0):
     lamp); the pierced sphere turns by hand on dome_spin."""
     a, xml, contact, eq = _place("star_projector", P, pos, yaw, fixed=False)
     b = [dict(name=f"{P}_button", type="SpringReturnButton", bind=dict(joint=f"{P}_button_press", spring=f"{P}_button_press"), params=dict(force=2.0)),
-         dict(name=P, type="Lamp", bind=dict(button=f"{P}_button.press_count", light=f"{P}_led"), params=dict(zones={"room": 5.0}, watts=1.0))]
+         dict(name=P, type="Lamp", bind=dict(button=f"{P}_button.press_count", light=f"{P}_led"), params=dict(zones={"room": 5.0}))]
     return Proto("star_projector", world=xml, equality=eq, contact=contact, bindings=b, assets=a.asset_xml,
                  info=dict(button=f"{P}_button_press", dome=f"{P}_dome_spin", body=f"{P}_base", asset="star_projector"))
 
@@ -221,7 +219,7 @@ def desk_lamp(P="desk_lamp", pos=(0.0, 0.0, 0.7), yaw=0.0):
     """The finished desk lamp (asset desk_lamp), a free object standing on the desk; button presses toggle it."""
     a, xml, contact, eq = _place("desk_lamp", P, pos, yaw, fixed=False)
     b = [dict(name=f"{P}_button", type="SpringReturnButton", bind=dict(joint=f"{P}_button_press", spring=f"{P}_button_press"), params=dict(force=2.5)),
-         dict(name=P, type="Lamp", bind=dict(button=f"{P}_button.press_count", light=f"{P}_bulb"), params=dict(zones={"room": 300.0}, watts=5.0))]
+         dict(name=P, type="Lamp", bind=dict(button=f"{P}_button.press_count", light=f"{P}_bulb"), params=dict(zones={"room": 300.0}))]
     return Proto("desk_lamp", world=xml, equality=eq, contact=contact, bindings=b, assets=a.asset_xml,
                  info=dict(button=f"{P}_button_press", joints=[f"{P}_shoulder", f"{P}_elbow", f"{P}_head_tilt"], body=f"{P}_base",
                            asset="desk_lamp"))
@@ -305,9 +303,54 @@ def wardrobe(P="wardrobe", pos=(0.0, 0.0, 0.0), yaw=0.0):
     return _fixed("wardrobe_sliding", "wardrobe", P, pos, yaw, b, dict(doors=[f"{P}_door_a_slide", f"{P}_door_b_slide"], drawer=f"{P}_drawer_slide"))
 
 
+def bolt_engaged(a, bolt, drawer, frac=0.5):
+    """Bolt travel at which a crossbolt counts as engaged, from the asset's rest geometry (all in the asset frame).
+    The keeper is the drawer's parent body's prims that lie ahead of the bolt's tip part along the drawer's opening direction, overlap
+    it across, and start beyond the tip along the bolt's axis: the travel at which the tip first passes over the keeper (entry) is the
+    least that holds the drawer, the bolt's range end the most. Engaged = entry + frac of that overlap at full throw (frac 0.5: the
+    tip at least half its full overlap into the keeper). ValueError if no keeper part lies ahead of the thrown bolt (no real lock)."""
+    import numpy as np
+    from scipy.spatial.transform import Rotation as Rot
+
+    from roboaide.physics import collision_pack as CP
+    B = a.meta["bodies"]
+    def T(k):
+        return np.asarray(B[k]["T_world"], float)
+    def boxes(k):
+        t, out = T(k), []
+        for p in B[k].get("prims", []):
+            if p["type"] != "box":
+                continue
+            r = Rot.from_quat(p.get("quat", (1.0, 0.0, 0.0, 0.0)), scalar_first=True).as_matrix()
+            c = np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]) * p["size"]
+            out.append((c @ r.T + p["pos"]) @ t[:3, :3].T + t[:3, 3])
+        return out
+    pieces = {p.name: p.verts for p in CP.read(os.path.join(a.dir, "collision.npz"))[0]}
+    t = T(bolt)
+    pts = np.vstack(boxes(bolt) + [np.asarray(pieces[f"{c}.obj"], float) @ t[:3, :3].T + t[:3, 3] for c in B[bolt]["collision"]])
+    jb, jd = B[bolt]["joint"], B[drawer]["joint"]
+    u = t[:3, :3] @ np.asarray(jb["axis"], float)
+    v = T(drawer)[:3, :3] @ np.asarray(jd["axis"], float) * (1 if jd["range"][1] > 0 else -1)
+    w = np.cross(u, v)
+    tip, hi = float((pts @ u).max()), float(jb["range"][1])
+    entry = None
+    for q in boxes(B[drawer]["parent"]):
+        e = float((q @ u).min())
+        part = pts[pts @ u + hi >= e]                       # the bolt points that pass over this part at full throw
+        if (e > tip and len(part) and (q @ v).min() >= (part @ v).max() - 1e-6
+                and (q @ w).min() < (part @ w).max() and (q @ w).max() > (part @ w).min()):
+            entry = e - tip if entry is None else min(entry, e - tip)
+    if entry is None or entry >= hi:
+        raise ValueError(f"{a.name}: no keeper ahead of the thrown bolt {bolt}: the lock would not hold the drawer")
+    return round(entry + frac * (hi - entry), 5)
+
+
 def craft_cabinet(P="craft_cabinet", pos=(0.0, 0.0, 0.0), yaw=0.0):
-    """The finished craft cabinet (asset craft_cabinet): the drawer's child-proof crossbolt (S05BoltLatch, prototype values)."""
-    b = [dict(name=f"{P}_lock", type="S05BoltLatch", bind=dict(drawer=f"{P}_drawer_slide", bolt=f"{P}_bolt_slide"))]
+    """The finished craft cabinet (asset craft_cabinet): the drawer's child-proof crossbolt. The bolt's tip slides behind a keeper
+    bar on the carcass outside the drawer's width, so a thrown bolt holds the drawer by contact; S05BoltLatch reads it, with the
+    engaged travel from the keeper geometry (bolt_engaged)."""
+    eng = bolt_engaged(Asset("craft_cabinet"), "bolt", "drawer")
+    b = [dict(name=f"{P}_lock", type="S05BoltLatch", bind=dict(drawer=f"{P}_drawer_slide", bolt=f"{P}_bolt_slide"), params=dict(engaged=eng))]
     return _fixed("craft_cabinet", "craft_cabinet", P, pos, yaw, b, dict(drawer=f"{P}_drawer_slide", bolt=f"{P}_bolt_slide"))
 
 
@@ -343,7 +386,7 @@ def aquarium(P="aquarium", pos=(0.0, 0.0, 0.644), yaw=0.0, feeder=True):
     if "light_button" in a.meta["bodies"]:      # shared_elec_s05_switches: the hood light's push button on the lid
         j = f"{P}_light_button"
         b += [dict(name=j, type="SpringReturnButton", bind=dict(joint=j, spring=j, damping=j, frictionloss=j)),
-              dict(name=f"{P}_light", type="Lamp", bind=dict(button=f"{j}.press_count", light="aquarium_light"), params=dict(watts=5.0))]
+              dict(name=f"{P}_light", type="Lamp", bind=dict(button=f"{j}.press_count", light="aquarium_light"))]
     fr = {f"{P}_opening": dict(body=f"{P}_tank", pos=[0.0, 0.0, AQ.H], quat=[1, 0, 0, 0]),
           f"{P}_frame": dict(body=f"{P}_tank", pos=[0.0, 0.0, 0.0], quat=[1, 0, 0, 0])}
     world, act = xml, ""

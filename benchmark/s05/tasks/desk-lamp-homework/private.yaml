@@ -8,6 +8,7 @@ meta:
   role_tag: chore
   scene_options:
     robot: stretch3
+    time: evening                 # "it is getting dark": the evening look (by day every lamp would start on)
 
 role_card:
   canary: ROBOAIDE-PRIVATE-CANARY-6a3f0c2e-5d1b-4f7e-9b0a-0c3f5e2d1a73

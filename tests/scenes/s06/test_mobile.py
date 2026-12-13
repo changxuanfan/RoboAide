@@ -84,7 +84,8 @@ C.ok("negative: lifting with the clamp tight does not take it off (<= 3 mm), sti
 b.point_force = []
 b.run(0.5)
 def hold_and_turn(b, where, knob_target, seconds=2.0):
-    """One hand holds the mobile where it is, the other turns the clamp knob (an outside torque on the knob alone)."""
+    """One hand holds the mobile where it is, the other turns the clamp knob (an outside torque on the knob alone, up to 0.15 N m: the
+    middle of the knob role's band 0.05-0.3 N m, whose friction floor is 0.06 N m)."""
     bid, jid = b.m.body("mobile_base").id, b.m.joint("mobile_knob").id
     m = b.m.body_subtreemass[bid]
 
@@ -92,7 +93,7 @@ def hold_and_turn(b, where, knob_target, seconds=2.0):
         hold = grip(bb, bid, where, m)
         axis = bb.d.xmat[bb.m.body("mobile_knob_body").id].reshape(3, 3) @ bb.m.jnt_axis[jid]
         err = knob_target - bb.j("mobile_knob")
-        tau = max(-0.05, min(0.05, 0.05 * err)) - 0.001 * bb.d.qvel[bb.m.jnt_dofadr[jid]]
+        tau = max(-0.15, min(0.15, 1.5 * err)) - 0.001 * bb.d.qvel[bb.m.jnt_dofadr[jid]]
         bb.body_torque = [("mobile_base", hold)] + ([("mobile_knob_body", axis * tau)] if abs(err) > math.radians(3) else [])
     b.run(seconds, each)
     b.body_torque = []

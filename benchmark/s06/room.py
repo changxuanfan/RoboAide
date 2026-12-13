@@ -14,21 +14,16 @@ import re
 
 from benchmark.common import load_home
 from roboaide import paths
-from roboaide.physics import materials as MT
-from roboaide.physics import selfcollide as SC
-from roboaide.physics import table_rules as _rule_switches
+from roboaide.physics import materials, selfcollide, table_rules
 from roboaide.physics.asset import Asset
 
-DATA = os.path.join(paths.ROOT, "benchmark", "s06", "data")
+DATA = paths.room_data("s06")
 LAYOUT = os.path.join(DATA, "layout.json")
-
-
-_home = load_home
 
 
 def _geometry():
     """Room size, door and windows in the local frame, from the home table (the only source)."""
-    home = _home()
+    home = load_home()
     r = home["rooms"]["s06"]
     (x0, y0), (x1, y1) = r["interior"]
     ox, oy = r["origin"]
@@ -131,7 +126,7 @@ class Scene:
         act = a.meta.get("actuator")                      # scene actuators an asset declares (the door closer's spring and dampers,
         if act:                                           # for example), as roboaide/layout/rows.py and S05 do; without them it does not close
             self.actuator += act.replace("{P}", key + "_")
-        self.contact += SC.contact_xml(a, key, fixed=fixed, body_xml=frag)
+        self.contact += selfcollide.contact_xml(a, key, fixed=fixed, body_xml=frag)
         self.looks.extend(a.look_assets())
         for fname, f in (a.meta.get("frames") or {}).items():          # the asset's named frames (an AC's IR receiver, a remote's emitter)
             if f.get("body") in a.meta["bodies"]:
@@ -236,7 +231,8 @@ class Scene:
 
     def light_factor(self, row):
         """The preset factor of a light row in this opening: 0 when off."""
-        preset = row.get("presets", {}).get(self.opening.get("time", "day"), True)
+        from benchmark.home.rooms import lamp_on
+        preset = lamp_on(row, self.opening.get("time", "day"))   # by day on; S06's default otherwise: on
         mode = self.opening.get("lights", "time")
         if mode != "time" and row["light"] in SPEC_LIGHTS:
             preset = True if (mode == "all_on" or mode == row["light"]) else False
@@ -347,7 +343,7 @@ def temp_enclosure(S, wall=None, plaster=(0.93, 0.88, 0.84, 1), floor=(0.72, 0.5
             kit = fin["walls"][name.split("_")[2]]["finish"]
         mat = _finish(S, kit, rgba)
         # friction of the material class: the floor laminate (0.35), walls and ceiling painted wall (0.50)
-        mu = " ".join(f"{v:g}" for v in MT.friction(MT.FLOOR if name == "tmp_shell_floor" else MT.WALL))
+        mu = " ".join(f"{v:g}" for v in materials.friction(materials.FLOOR if name == "tmp_shell_floor" else materials.WALL))
         S.world += (f'<geom name="{name}" type="box" pos="{pos[0]:.4f} {pos[1]:.4f} {pos[2]:.4f}" '
                     f'size="{size[0]:.4f} {size[1]:.4f} {size[2]:.4f}" material="{mat}" group="1" '
                     f'friction="{mu}"/>')
@@ -425,7 +421,7 @@ LIGHT_EXPOSURE = 1.5            # S01 day base e (presets.DAY["exposure"])
 def daylight(look, time):
     from roboaide.render import presets
     k = _preset(time)
-    look["hdri"] = os.path.join(presets.HDRI_DIR, "residential_garden.hdr")
+    look["hdri"] = os.path.join(presets.HDRI_DIR, "residential_garden.exr")
     look["hdri_rot"], look["hdri_strength"], look["hdri_tint"], look["hdri_view"] = 200.0, k["sky"], SKY_TINT[time], 1.0
     look["hdri_hsv"] = (0.47, 0.85, 1.0)
     look["exposure"] = k["exposure"]
@@ -521,9 +517,9 @@ def attach_static(world, rows=None, enabled=True):
                 body.remove(ch)
         for k in ("euler", "axisangle", "xyaxes", "zaxis"):
             body.attrib.pop(k, None)
-        hard = MT.CONTACT["hard"]                         # static decor cloth: the hard contact class (the soft fabric tier let drops
+        hard = materials.CONTACT["hard"]                         # static decor cloth: the hard contact class (the soft fabric tier let drops
         for g in body.findall("geom"):                    # through); from the class table, so it follows the 4 ms default
-            for k in ("solref", "solimp", "solmix"):
+            for k in ("solref", "solimp"):
                 g.set(k, str(hard[k]))
         if r.get("collide") is False:                     # thin cloth laid in a drawer: decor only, things rest on the drawer floor
             for g in body.iter("geom"):
@@ -539,7 +535,7 @@ def attach_static(world, rows=None, enabled=True):
     return out, moved
 
 
-@_rule_switches.room_build("s06")
+@table_rules.room_build("s06")
 def build(extra_rows=(), states=None, **opening):
     """The room of one opening: fragments for the model compiler and the look for the renderer. extra_rows: a task set-up's own
     rows (setups.py: the things it puts in the room); states: {device: state} over the opening's (e.g. the crib side lowered)."""
@@ -548,8 +544,8 @@ def build(extra_rows=(), states=None, **opening):
         if k not in OPTIONS or v not in OPTIONS[k]:
             raise ValueError(f"S06 opening option {k}={v!r}; allowed: {OPTIONS.get(k)}")
     S = Scene(op)
-    from .devices import common as device_common
-    device_common.COLUMNS = op["columns"] == "on"
+    from .devices import common
+    common.COLUMNS = op["columns"] == "on"
     base = list(layout(**op))
     S.light_rows = {r["light"]: r for r in base if "light" in r}
     for row in base + anchor(list(extra_rows), host_poses(base)):
@@ -559,22 +555,27 @@ def build(extra_rows=(), states=None, **opening):
     S.world, S.attached = attach_static(S.world, enabled=op["softfix"] == "on")
     look = daylight(dict(lights=S.lights, ambient=0.0, assets=S.looks, exposure=0.8, textures=S.textures, targets=dict(S.targets)), op["time"])
     return dict(assets=S.mesh, world=S.world, look=look, contact=S.contact, equality=S.equality, actuator=S.actuator, qinit=S.qinit,
-                used=S.used, info=S.info, cameras=S.cameras, bindings=S.bindings, frames=S.frames, devices=S.devices, scene=S)
+                used=S.used, info=S.info, cameras=S.cameras, bindings=S.bindings, frames=S.frames, devices=S.devices, scene=S,
+                task_states=sorted(states or {}))
 
 
-def apply_device_states(model, data, scene):
-    """Write the opening state of each mechanism prototype (crib side up and base height, ...) after compiling."""
+def apply_device_states(model, data, scene, only=None):
+    """Write the opening state of each mechanism prototype (crib side up and base height, ...) after compiling. only: these devices
+    alone, and not the qinit table (a task set-up's states, written again over the settled room poses, which were settled in the base
+    opening: the crib side lowered for clear-sleeping-crib, not the base room's raised side)."""
     import math
 
     import mujoco
 
     from . import devices
-    for jn, val in (scene.get("qinit") or {}).items():
+    for jn, val in (scene.get("qinit") or {}).items() if only is None else ():
         j = model.joint(jn).id
         data.qpos[model.jnt_qposadr[j]] = math.radians(val) if int(model.jnt_type[j]) == int(mujoco.mjtJoint.mjJNT_HINGE) else val
-    if scene.get("qinit"):
+    if scene.get("qinit") and only is None:
         mujoco.mj_forward(model, data)
     for name, d in scene["devices"].items():
+        if only is not None and name not in only:
+            continue
         mod = getattr(devices, d["kind"])
         if hasattr(mod, "set_state") and d["state"] is not None:
             mod.set_state(model, data, name, **d["state"])

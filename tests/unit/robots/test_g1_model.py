@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.path.insert(0, ROOT)
 
 from roboaide.robots import g1
-from roboaide.robots.g1 import model as M
+from roboaide.robots.g1 import model
 from tests.unit.behaviors.rig import Check
 
 
@@ -44,18 +44,18 @@ def main():
          and top["waist_yaw_joint"] == other["waist_yaw"] and top["waist_roll_joint"] == other["waist_roll_pitch"], {k: top[k] for k in ("left_knee_joint", "left_ankle_pitch_joint", "waist_pitch_joint")})
     c.ok("Dex3 finger joint torque limit 1.37 N·m (official F-1515-108 back-driven maximum), thumb base 2.45", all(abs(top[j] - (2.45 if "thumb_0" in j else 1.37)) < 1e-9 for j in top if "_hand_" in j))
     fl = [float(m.dof_frictionloss[m.jnt_dofadr[j]]) for j in range(m.njnt) if "_hand_" in m.joint(j).name]
-    c.ok("finger joint friction 0.05 N·m (0.3 would eat 60% of the active output of 0.49)", np.allclose(fl, M.FINGER_FRICTIONLOSS), sorted(set(fl)))
+    c.ok("finger joint friction 0.05 N·m (0.3 would eat 60% of the active output of 0.49)", np.allclose(fl, model.FINGER_FRICTIONLOSS), sorted(set(fl)))
 
     # Dex3 joint ranges match the official example
     for side in ("left", "right"):
-        lo = np.array([m.jnt_range[m.joint(j).id][0] for j in M.HAND_JOINTS[side]])
-        hi = np.array([m.jnt_range[m.joint(j).id][1] for j in M.HAND_JOINTS[side]])
+        lo = np.array([m.jnt_range[m.joint(j).id][0] for j in model.HAND_JOINTS[side]])
+        hi = np.array([m.jnt_range[m.joint(j).id][1] for j in model.HAND_JOINTS[side]])
         vlo, vhi = np.array(grip["joint_limits_rad"][f"{side}_min"]), np.array(grip["joint_limits_rad"][f"{side}_max"])
         diff = max(np.abs(lo - vlo).max(), np.abs(hi - vhi).max())
         c.ok(f"{side} hand: ranges of the 7 motors (Dex3 motor order) within 0.02 rad of the official example", diff <= 0.02, f"largest difference {diff:.4f} (right thumb 1 upper limit: model 0.7243 / example 0.742)")
 
     # model_gap 2: cameras
-    for name, cfg in M.CAMERAS.items():
+    for name, cfg in model.CAMERAS.items():
         cam = m.cam(name).id
         w, h = m.cam_resolution[cam]
         fx, fy = m.cam_intrinsic[cam][:2] / m.cam_sensorsize[cam] * [w, h]
@@ -63,7 +63,7 @@ def main():
         c.ok(f"{name}: {cfg['model']} {cfg['resolution']}, field of view {cfg['fov_deg']}", (w, h) == tuple(cfg["resolution"]) and abs(hfov - cfg["fov_deg"][0]) < 0.1 and abs(vfov - cfg["fov_deg"][1]) < 0.1,
              f"{w}×{h}, {hfov:.1f}°×{vfov:.1f}°")
     cam = m.cam("head_depth").id
-    c.ok("depth camera on torso_link at the official d435_link position", m.cam_bodyid[cam] == m.body("torso_link").id and np.allclose(m.cam_pos[cam], M.D435_POS))
+    c.ok("depth camera on torso_link at the official d435_link position", m.cam_bodyid[cam] == m.body("torso_link").id and np.allclose(m.cam_pos[cam], model.D435_POS))
     fwd = d.cam_xmat[cam].reshape(3, 3) @ [0, 0, -1]
     c.ok("depth camera pitched down about 47.6° (URDF pitch 0.831 rad)", abs(np.degrees(np.arcsin(-fwd[2])) - np.degrees(0.8308)) < 1.0, f"{np.degrees(np.arcsin(-fwd[2])):.1f}°")
     c.ok("lidar mount mid360 on torso_link (upside down)", m.site_bodyid[m.site("mid360").id] == m.body("torso_link").id and d.site_xmat[m.site("mid360").id].reshape(3, 3)[2, 2] < -0.99)

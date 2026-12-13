@@ -49,19 +49,19 @@ def _modstate(m=None, d=None):
     cache's own modules nor the globals the cache does not store on purpose, benchmark/home/cache.GLOBAL_EXCLUDE)."""
     import types
 
-    from benchmark.home import cache as HC
-    from roboaide.physics import model_cache as SC
+    from benchmark.home import cache
+    from roboaide.physics import model_cache
     out = {}
     for name, mod in sorted(sys.modules.items()):
-        if mod is None or name.split(".")[0] not in ("roboaide", "benchmark") or name in HC.GLOBAL_EXCLUDE:
+        if mod is None or name.split(".")[0] not in ("roboaide", "benchmark") or name in cache.GLOBAL_EXCLUDE:
             continue
         for k, v in sorted(vars(mod).items()):
             if k.startswith("__") or isinstance(v, (types.ModuleType, types.FunctionType, type, types.BuiltinFunctionType)):
                 continue
-            if f"{name}:{k}" in HC.GLOBAL_EXCLUDE:
+            if f"{name}:{k}" in cache.GLOBAL_EXCLUDE:
                 continue
             try:
-                out[f"{name}.{k}"] = SC.graph_digest(v, m, d)[:16]
+                out[f"{name}.{k}"] = model_cache.graph_digest(v, m, d)[:16]
             except Exception as e:
                 out[f"{name}.{k}"] = f"no digest: {type(e).__name__}"
     return out
@@ -78,9 +78,9 @@ def _kw(a):
 def _robot(name):
     import math
 
-    from roboaide.robots import interface as RI
-    x, y, yaw = RI.ENTRANCE
-    return dict(name=name, prefix=RI.PREFIX, pose=(x, y, math.radians(yaw)))
+    from roboaide.robots import interface
+    x, y, yaw = interface.ENTRANCE
+    return dict(name=name, prefix=interface.PREFIX, pose=(x, y, math.radians(yaw)))
 
 
 def role(a):
@@ -88,12 +88,10 @@ def role(a):
     import mujoco
     import numpy as np
 
-    from benchmark.home import behaviors as BH
-    from benchmark.home import build as HB
-    from benchmark.home import cache as HC
-    from roboaide.physics import model_cache as SC
-    from roboaide.robots import interface as RI
-    HC.CACHE_DIR = a.cache_dir
+    from benchmark.home import behaviors, build, cache
+    from roboaide.physics import model_cache
+    from roboaide.robots import interface
+    cache.CACHE_DIR = a.cache_dir
     rb = _robot(a.robot)
     if a.start:                                       # start together with the other processes of the group
         while time.time() < a.start:
@@ -101,24 +99,24 @@ def role(a):
     t0 = time.time()
     kw = _kw(a)
     if a.role == "old":
-        H = HB.build(extra_spec=lambda spec: RI.attach(spec, rb["name"], prefix=rb["prefix"], pose=rb["pose"]), **kw)
+        H = build.build(extra_spec=lambda spec: interface.attach(spec, rb["name"], prefix=rb["prefix"], pose=rb["pose"]), **kw)
     elif a.role == "cold":
-        H = HB.build(robot=rb, **kw)
+        H = build.build(robot=rb, **kw)
     else:
-        H = HC.build(robot=rb, **kw)
+        H = cache.build(robot=rb, **kw)
     t1 = time.time()
     m, d = H["model"], H["data"]
     rec = dict(role=a.role, t0=t0, t1=t1, build_s=round(t1 - t0, 2), cache={k: v for k, v in (H.get("cache") or {}).items() if k != "write"},
                write=(H.get("cache") or {}).get("write"))
-    rec["model"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in SC._arrays(m, SC.MODEL_STRUCTS)}
+    rec["model"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in model_cache._arrays(m, model_cache.MODEL_STRUCTS)}
     buf = np.empty(mujoco.mj_sizeModel(m), np.uint8)
     mujoco.mj_saveModel(m, None, buf)
     rec["mjb"] = hashlib.sha256(buf.tobytes()).hexdigest()
-    rec["data"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in SC._arrays(d)}
+    rec["data"] = {n: hashlib.sha256(np.ascontiguousarray(x).tobytes()).hexdigest()[:16] for n, x in model_cache._arrays(d)}
     rec["data_scalars"] = {k: getattr(d, k) for k in ("time", "ncon", "ne", "nf", "nl", "nefc", "nisland", "ntree_awake", "nbody_awake")}
     rest = {k: v for k, v in H.items() if k not in ("model", "data", "cache")}
-    rec["python_parts"] = {k: SC.graph_digest(v, m, d)[:16] for k, v in rest.items()}
-    rec["stable_meta"] = SC.graph_digest({k: v for k, v in HC.stable_meta(H["meta"]).items() if k != "robot"}, m, d)[:16]
+    rec["python_parts"] = {k: model_cache.graph_digest(v, m, d)[:16] for k, v in rest.items()}
+    rec["stable_meta"] = model_cache.graph_digest({k: v for k, v in cache.stable_meta(H["meta"]).items() if k != "robot"}, m, d)[:16]
     rec["people"] = sorted(H.get("people") or {})
     rec["meta_robot"] = (H.get("meta") or {}).get("robot")
     rec["modstate"] = _modstate(m, d)
@@ -126,8 +124,8 @@ def role(a):
     rec["robot_actuators"] = len(acts)
     worlds = H.get("worlds") or {}
     if H.get("people"):
-        from benchmark.home import people as PP
-        step = PP.stepper(m, d, H["people"])
+        from benchmark.home import people
+        step = people.stepper(m, d, H["people"])
     else:
         step = lambda: mujoco.mj_step(m, d)
     traj, per = hashlib.sha256(), []
@@ -137,15 +135,15 @@ def role(a):
             d.ctrl[u] = lo + (hi - lo) * (0.5 + 0.25 * np.sin(0.02 * i + 0.7 * j))
         step()
         if worlds:
-            BH.step(worlds)
+            behaviors.step(worlds)
         h = hashlib.sha256()
         for x in (d.qpos, d.qvel, d.act, np.array([d.time])):
             h.update(np.ascontiguousarray(x).tobytes())
         per.append(h.hexdigest()[:16])
         traj.update(h.digest())
     rec["traj"], rec["per_step"] = traj.hexdigest(), per
-    rec["end_parts"] = {**{f"world:{k}": SC.graph_digest(v, m, d)[:16] for k, v in worlds.items()},
-                        **{f"person:{k}": SC.graph_digest(v, m, d)[:16] for k, v in (H.get("people") or {}).items()}}
+    rec["end_parts"] = {**{f"world:{k}": model_cache.graph_digest(v, m, d)[:16] for k, v in worlds.items()},
+                        **{f"person:{k}": model_cache.graph_digest(v, m, d)[:16] for k, v in (H.get("people") or {}).items()}}
     rec["modstate_end"] = _modstate(m, d)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(rec, f, default=str)
@@ -153,14 +151,13 @@ def role(a):
 
 # ------------------------------------------------------------------------------------------------------------------------ 1. key
 def key_checks(C):
-    from benchmark.home import build as HB
-    from benchmark.home import cache as HC
-    from roboaide.robots import interface as RI
-    sc = HC._load_statcache()
+    from benchmark.home import build, cache
+    from roboaide.robots import interface
+    sc = cache._load_statcache()
 
     def key(robot, **kw):
-        args = HC._arguments(dict(kw, robot=None if robot is None else HB.robot_args(robot)))
-        return HC.static_key(args, sc)[0]
+        args = cache._arguments(dict(kw, robot=None if robot is None else build.robot_args(robot)))
+        return cache.static_key(args, sc)[0]
     base = dict(name="stretch3", pose=(0.8, 1.8, -1.5707963267948966), prefix="robot/")
     k0 = key(base)
     C.ok("key: the same robot twice gives the same key", key(dict(base)) == k0)
@@ -173,18 +170,18 @@ def key_checks(C):
     C.ok("key: another pose gives another key", key(dict(base, pose=(0.8, 1.8, 0.0))) != k0 and key(dict(base, pose=(0.81, 1.8, -1.5707963267948966))) != k0)
     C.ok("key: another prefix gives another key", key(dict(base, prefix="r2/")) != k0)
     C.ok("key: other build arguments with the robot give another key", key(base, time="night") != k0 and key(base, people="default") != k0)
-    C.raises("robot: an unknown key is refused", lambda: HB.robot_args(dict(name="g1", colour="red")), ValueError, ("unknown keys",))
-    C.raises("robot: a pose that is not (x, y, yaw) is refused", lambda: HB.robot_args(dict(name="g1", pose=(1, 2))), ValueError)
-    C.raises("robot: an unknown robot's sources are refused", lambda: RI.source_files("r2d2"), ValueError)
+    C.raises("robot: an unknown key is refused", lambda: build.robot_args(dict(name="g1", colour="red")), ValueError, ("unknown keys",))
+    C.raises("robot: a pose that is not (x, y, yaw) is refused", lambda: build.robot_args(dict(name="g1", pose=(1, 2))), ValueError)
+    C.raises("robot: an unknown robot's sources are refused", lambda: interface.source_files("r2d2"), ValueError)
     # the robot's source folder: a temporary copy stands in for it
     kg1 = key(dict(base, name="g1"))
     tmp = tempfile.mkdtemp(prefix="homecache_src_")
-    old = RI.SOURCES["stretch3"]
+    old = interface.SOURCES["stretch3"]
     try:
         src = os.path.join(tmp, "stretch")
         from roboaide import paths
         shutil.copytree(os.path.join(paths.THIRD_PARTY, old[0]), src)
-        RI.SOURCES["stretch3"] = (src,)
+        interface.SOURCES["stretch3"] = (src,)
         k1 = key(base)
         C.ok("sources: the key names the source files' content (a copy in another place gives another key: paths are part of it)",
              k1 != k0)
@@ -206,7 +203,7 @@ def key_checks(C):
         C.ok("sources: removing it again gives the previous key", key(base) == k3)
         C.ok("sources: another robot's key does not depend on this robot's sources", key(dict(base, name="g1")) == kg1)
     finally:
-        RI.SOURCES["stretch3"] = old
+        interface.SOURCES["stretch3"] = old
         shutil.rmtree(tmp, ignore_errors=True)
     C.ok("sources: the real folder gives the first key again", key(base) == k0)
     # environment
@@ -235,15 +232,15 @@ def key_checks(C):
 # -------------------------------------------------------------------------------------------------------------------- 2. sources
 def source_checks(C):
     from roboaide import paths
-    from roboaide.physics import model_cache as SC
-    from roboaide.robots import interface as RI
+    from roboaide.physics import model_cache
+    from roboaide.robots import interface
     prefix = (os.path.realpath(sys.prefix) + os.sep, os.path.realpath(sys.base_prefix) + os.sep)   # the environment and its interpreter
-    for name in RI.NAMES:
-        roots = [os.path.realpath(os.path.join(paths.THIRD_PARTY, d)) for d in RI.SOURCES[name]]
+    for name in interface.NAMES:
+        roots = [os.path.realpath(os.path.join(paths.THIRD_PARTY, d)) for d in interface.SOURCES[name]]
         pkg = os.path.realpath(os.path.join(paths.ROOT, "roboaide", "robots", name))
-        under = [os.path.realpath(p) for p in RI.source_files(name)]
-        with SC.Tracer() as tr:
-            spec = RI.build(name)
+        under = [os.path.realpath(p) for p in interface.source_files(name)]
+        with model_cache.Tracer() as tr:
+            spec = interface.build(name)
         names = set()
         for coll in ("meshes", "textures", "hfields", "skins"):
             for x in getattr(spec, coll):
@@ -337,14 +334,13 @@ def heavy(C, a):
                 only = sorted(set(ref["modstate"]) ^ set(X["modstate"]))
                 C.ok(f"identity {lab} vs cold: same modules and globals loaded", not only, only[:10])
         # staleness without building
-        from benchmark.home import build as HB
-        from benchmark.home import cache as HC
-        HC.CACHE_DIR = cache_dir
-        args = HC._arguments(dict(_kw(a), robot=HB.robot_args(_robot(a.robot))))
-        sc = HC._load_statcache()
-        key, _ = HC.static_key(args, sc)
-        man = json.load(open(os.path.join(HC._entry(key), "manifest.json"), encoding="utf-8"))
-        C.ok("stale: the stored entry's key is the key of these arguments and its inputs check clean", HC.check_inputs(man, sc) is None)
+        from benchmark.home import build, cache
+        cache.CACHE_DIR = cache_dir
+        args = cache._arguments(dict(_kw(a), robot=build.robot_args(_robot(a.robot))))
+        sc = cache._load_statcache()
+        key, _ = cache.static_key(args, sc)
+        man = json.load(open(os.path.join(cache._entry(key), "manifest.json"), encoding="utf-8"))
+        C.ok("stale: the stored entry's key is the key of these arguments and its inputs check clean", cache.check_inputs(man, sc) is None)
         flips = sorted(k for k in man["config"] if k.startswith("roboaide.robots."))
         C.ok(f"stale: the entry records the robot packages' switches ({len(flips)})", bool(flips), flips[:5])
         if flips:
@@ -354,7 +350,7 @@ def heavy(C, a):
             old = getattr(mod, var)
             try:
                 setattr(mod, var, ("flipped", old))
-                why = HC.check_inputs(man, sc)
+                why = cache.check_inputs(man, sc)
                 C.ok(f"stale: a flipped robot switch ({flips[0]}) makes the entry stale", why is not None and flips[0] in why, why)
             finally:
                 setattr(mod, var, old)

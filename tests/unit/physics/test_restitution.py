@@ -21,6 +21,11 @@ Regression (one per defect found in whole-home drop runs):
 9. An isolated bounce is still released.
 7. The impulse's energy is bounded by the measured approach energy of the struck pairs (sum of e^2 x 1/2 v_in^2 / A_nn), not by the
    energy the whole group lost to anything (r283: the toy box's loss against the sponge paid for the bottle's 0.53 J).
+10. A driven body pushes what it strikes (s01 side_table, s02 run_west_oak drawer_a1 slammed at 250 N: the guard held the soap and
+   the cutlery it pushed at their pre-event energy, so the box walls went through them): a 3 kg plate on a slide joint driven at 250 N
+   strikes a 0.3 kg box and carries it along (box speed >= 95 % of the plate's 150 ms on, plate-box penetration <= 5 mm).
+11. The guard still takes back energy no outside body supplied: the box struck by the driven plate gets a spurious +2 m/s upward kick
+   inside its open event (as a recovered penetration would give it); the guard trips and the kick is gone (|vz| <= 0.05 m/s after).
 
     PYTHONPATH=. .venv/bin/python tests/unit/physics/test_restitution.py
 """
@@ -30,10 +35,7 @@ import sys
 import mujoco
 import numpy as np
 
-from roboaide.physics import materials as MT
-from roboaide.physics import model as world
-from roboaide.physics import restitution as R
-from roboaide.physics import step as stepper
+from roboaide.physics import materials, model, restitution, step
 
 FAILS = []
 
@@ -50,7 +52,7 @@ MATS = ("rubber", "plastic_hard", "wood_finished", "glass", "ceramic", "cardboar
 
 
 def _xml(bodies, floor="laminate_floor", extra=""):
-    return (world.HEAD + f'<worldbody><geom name="floor" type="plane" size="3 3 0.1" {MT.geom_attr(floor)}/>' + bodies + extra
+    return (model.HEAD + f'<worldbody><geom name="floor" type="plane" size="3 3 0.1" {materials.geom_attr(floor)}/>' + bodies + extra
             + "</worldbody></mujoco>")
 
 
@@ -58,14 +60,14 @@ def _body(name, shape, mat, pos, mass=0.3, euler=None, margin=None):
     e = f' euler="{euler}"' if euler else ""
     mg = f' margin="{margin}"' if margin is not None else ""
     return (f'<body name="{name}" pos="{pos[0]} {pos[1]} {pos[2]}"{e}><freejoint name="{name}_j"/>'
-            f'<geom name="{name}" {SHAPES[shape]} mass="{mass}" {MT.geom_attr(mat)}{mg}/></body>')
+            f'<geom name="{name}" {SHAPES[shape]} mass="{mass}" {materials.geom_attr(mat)}{mg}/></body>')
 
 
 def _make(xml, mats):
     m = mujoco.MjModel.from_xml_string(xml)
     d = mujoco.MjData(m)
-    R.uninstall()
-    R.install(m, d, geom_material=mats)
+    restitution.uninstall()
+    restitution.install(m, d, geom_material=mats)
     mujoco.mj_forward(m, d)
     return m, d
 
@@ -103,7 +105,7 @@ def drop(shape, mat, h, T=1.6):
     vz_prev = 0.0
     nwin = int(round(0.1 / m.opt.timestep))
     for k in range(int(T / m.opt.timestep)):
-        stepper.step(m, d)
+        step.step(m, d)
         mujoco.mj_forward(m, d)
         E = _energy(m, d)
         Emax_over = max(Emax_over, E - E0)
@@ -116,7 +118,7 @@ def drop(shape, mat, h, T=1.6):
         if v_in is not None and k - k_in < int(0.05 / m.opt.timestep):
             v_out = max(v_out or 0.0, vz)                   # the rebound speed: largest upward speed in the 50 ms after the impact
         vz_prev = vz
-    rr = R.room(d)
+    rr = restitution.room(d)
     ratio = (v_out / v_in) ** 2 if v_in and v_out else 0.0
     return dict(ratio=ratio, E_over=Emax_over, peak_over=peak_over, stats=dict(rr.stats) if rr else None)
 
@@ -127,7 +129,7 @@ def test_bounce():
         for mat in MATS:
             for h in (0.5, 1.0):
                 r = drop(shape, mat, h)
-                e = R.e_object(mat)
+                e = restitution.e_object(mat)
                 want = e * e
                 if e > 0:
                     ok = abs(r["ratio"] - want) <= 0.10 * want + 0.003
@@ -153,15 +155,15 @@ def test_off_identical_and_rest():
     for mode in ("none", "off"):
         m = mujoco.MjModel.from_xml_string(xml)
         d = mujoco.MjData(m)
-        R.uninstall()
+        restitution.uninstall()
         if mode == "off":
-            R.install(m, d, geom_material={"o": "plastic_hard"})
-            R.ENABLED = False
+            restitution.install(m, d, geom_material={"o": "plastic_hard"})
+            restitution.ENABLED = False
         try:
             for _ in range(600):
-                stepper.step(m, d)
+                step.step(m, d)
         finally:
-            R.ENABLED = True
+            restitution.ENABLED = True
         out.append(d.qpos.copy())
     check(np.array_equal(out[0], out[1]), "off: ENABLED = False is bit for bit the run without the module")
     # resting: placed on the floor (lowest point at 0), 2 s: no event, and bit for bit as without the module
@@ -170,12 +172,12 @@ def test_off_identical_and_rest():
     for on in (False, True):
         m = mujoco.MjModel.from_xml_string(xml)
         d = mujoco.MjData(m)
-        R.uninstall()
+        restitution.uninstall()
         if on:
-            R.install(m, d, geom_material={"o": "plastic_hard"})
+            restitution.install(m, d, geom_material={"o": "plastic_hard"})
         for _ in range(1000):
-            stepper.step(m, d)
-        res.append((d.qpos.copy(), R.room(d).stats["opened"] if on else 0))
+            step.step(m, d)
+        res.append((d.qpos.copy(), restitution.room(d).stats["opened"] if on else 0))
     check(res[1][1] == 0 and np.array_equal(res[0][0], res[1][0]), f"rest: a box resting on the floor opens no event "
           f"({res[1][1]}) and runs bit for bit as without the module")
 
@@ -187,7 +189,7 @@ class Spy:
         self.post_dq = []
         self.rows = []
         self.logs = []
-        self._post, self._rows = R.Room.post, R.Room._rows
+        self._post, self._rows = restitution.Room.post, restitution.Room._rows
         spy = self
 
         def post(room, m, d):
@@ -210,10 +212,10 @@ class Spy:
                 spy.rows.append(dict(t=float(d.time), pairs=pairs, b=[tuple(sorted(x)) for x in zip(r["b1"].tolist(), r["b2"].tolist())],
                                      dist=r["dist"].tolist(), nvirt=int(r.get("nvirt", 0)), imargin=imargin, true=true))
             return r
-        R.Room.post, R.Room._rows = post, rows
+        restitution.Room.post, restitution.Room._rows = post, rows
 
     def close(self):
-        R.Room.post, R.Room._rows = self._post, self._rows
+        restitution.Room.post, restitution.Room._rows = self._post, self._rows
 
 
 def test_no_impulse_at_distance():
@@ -228,14 +230,14 @@ def test_no_impulse_at_distance():
     for _ in range(200):                                     # B settles on the floor, A held above it
         d.qpos[qa:qa + 7] = [0, 0, 0.06 + 0.03 + 0.0005, 1, 0, 0, 0]
         d.qvel[ja:ja + 6] = 0
-        stepper.step(m, d)
+        step.step(m, d)
     d.qvel[ja + 2] = -1.5                                    # A comes down on B at 1.5 m/s
     spy = Spy()
     try:
-        rr = R.room(d)
+        rr = restitution.room(d)
         moved = False
         for k in range(60):
-            stepper.step(m, d)
+            step.step(m, d)
             if not moved and rr.events:
                 d.qpos[qa:qa + 3] += (0.5, 0.0, -0.04)
                 mujoco.mj_forward(m, d)
@@ -258,7 +260,7 @@ def test_rows_struck_pair():
     spy = Spy()
     try:
         for _ in range(150):
-            stepper.step(m, d)
+            step.step(m, d)
     finally:
         spy.close()
     rows = spy.rows
@@ -271,7 +273,7 @@ def test_rows_touching_not_predicted():
     """6: boxes hit a 10 mm board at 6 m/s: the engine's predicted contacts claim 55-90 mm depth where the true penetration is a few
     mm. No row is a contact apart (dist > includemargin), none is a virtual row, and none claims more depth than the true distance
     between its geoms (mj_geomDistance, the deepest point of the pair) + 1 mm."""
-    plate = f'<geom name="plate" type="box" size="0.3 0.3 0.005" pos="0 0 0.3" {MT.geom_attr("wood_finished")}/>'
+    plate = f'<geom name="plate" type="box" size="0.3 0.3 0.005" pos="0 0 0.3" {materials.geom_attr("wood_finished")}/>'
     apart = virt = pred = n = 0
     for euler in ("0 12 20", "5 30 0", "20 8 45", "0 0 0", "40 10 10"):
         bodies = _body("A", "box", "plastic_hard", (0, 0, 0.36), mass=0.6, euler=euler)
@@ -280,7 +282,7 @@ def test_rows_touching_not_predicted():
         spy = Spy(check_true=True)
         try:
             for _ in range(100):
-                stepper.step(m, d)
+                step.step(m, d)
         finally:
             spy.close()
         for r in spy.rows:
@@ -295,42 +297,49 @@ def test_rows_touching_not_predicted():
 
 
 def _pushed_box(floor, press=0.0):
-    wall = f'<geom name="wall" type="box" size="0.01 0.3 0.3" pos="0.2 0 0.3" {MT.geom_attr("painted_wall")}/>'
-    R.LOG = True
-    slow = n_rel = 0
+    wall = f'<geom name="wall" type="box" size="0.01 0.3 0.3" pos="0.2 0 0.3" {materials.geom_attr("painted_wall")}/>'
+    restitution.LOG = True
+    slow = n_rel = n_wedge = n_rel_wedged = 0
     vmin = None
     try:
         m, d = _make(_xml(_body("A", "box", "plastic_hard", (0.2 - 0.01 - 0.05 - 0.002, 0, 0.031), mass=0.3), floor=floor, extra=wall),
                      {"A": "plastic_hard", "wall": "painted_wall", "floor": floor})
         for _ in range(100):
-            stepper.step(m, d)
+            step.step(m, d)
         d.qvel[0] = 1.0
-        rr = R.room(d)
-        rel0 = R.Room._release
+        rr = restitution.room(d)
+        rel0 = restitution.Room._release
+
+        gf, gw = m.geom("floor").id, m.geom("wall").id
 
         def rel(room, m_, d_):
-            nonlocal slow, n_rel
+            nonlocal slow, n_rel, n_rel_wedged
             rel0(room, m_, d_)
             con = d_.contact
-            for i in range(d_.ncon):
-                if con.solimp[i, 0] == R.MINIMP and con.efc_address[i] >= 0 and vmin is not None:
+            act = [i for i in range(d_.ncon) if con.efc_address[i] >= 0]
+            held = any(gf in con.geom[i] and con.solimp[i, 0] != restitution.MINIMP for i in act)   # an unreleased floor contact
+            for i in act:
+                if con.solimp[i, 0] == restitution.MINIMP and vmin is not None:
                     n_rel += 1
+                    n_rel_wedged += int(held)
                     if float(d_.efc_vel[con.efc_address[i]]) <= vmin:
                         slow += 1
-        R.Room._release = rel
+        restitution.Room._release = rel
         try:
             for _ in range(400):
                 d.qfrc_applied[0] = 20.0
                 d.qfrc_applied[2] = -press                          # pressed onto the floor too (the foam case: keeps the floor contact)
-                stepper.step(m, d)
+                step.step(m, d)
+                act = [i for i in range(d.ncon) if d.contact.efc_address[i] >= 0]
+                n_wedge += int(any(gf in d.contact.geom[i] for i in act) and any(gw in d.contact.geom[i] for i in act))   # wall and floor
                 if vmin is None and rr.log:
                     L = rr.log[0]
                     vmin = 0.5 * L["scale"] * min(L["e"]) * L["v_in"]
         finally:
-            R.Room._release = rel0
+            restitution.Room._release = rel0
     finally:
-        R.LOG = False
-    return vmin, slow, n_rel
+        restitution.LOG = False
+    return vmin, slow, n_rel, n_wedge, n_rel_wedged
 
 
 def test_release_only_while_bouncing():
@@ -338,28 +347,30 @@ def test_release_only_while_bouncing():
     wall with 20 N bounces off it at e v_in and is pushed back. On a laminate floor (whose contacts are struck and released too) the
     wall contacts get the minimum impedance only while they separate faster than half the rebound speed given; on a foam floor
     (e = 0: never struck, never released), pressed onto it with 30 N, the box touches another body that keeps pressing, a wedge:
-    nothing is released (first-aid
-    box s04 r38: wall contacts released at 1 cm/s while a shower bar pressed it against the wall, +0.40 J)."""
-    vmin, slow, n_rel = _pushed_box("laminate_floor")
+    nothing is released while the floor holds it (first-aid box s04 r38: wall contacts released at 1 cm/s while a shower bar
+    pressed it against the wall, +0.40 J). The wall impact lifts the box off the foam for a few steps (7 ms at 1 ms; with the
+    module off too), and its wall contacts, then alone, may be released: only steps with an unreleased floor contact count, and
+    the wedge must have happened."""
+    vmin, slow, n_rel, _, _ = _pushed_box("laminate_floor")
     check(vmin is not None, f"release: the box bounced off the wall (rebound target {2 * (vmin or 0):.3f} m/s)")
     check(slow == 0, f"release: {n_rel} released contact-steps, {slow} of them separating slower than half the rebound speed")
-    vmin, slow, n_rel = _pushed_box("foam", press=30.0)
-    check(vmin is not None and n_rel == 0, f"release: on a foam floor (another, unreleased contact: a wedge) no wall contact is "
-          f"released ({n_rel} contact-steps)")
+    vmin, slow, n_rel, n_wedge, n_rel_wedged = _pushed_box("foam", press=30.0)
+    check(vmin is not None and n_wedge > 0 and n_rel_wedged == 0, f"release: on a foam floor (another, unreleased contact: a wedge, "
+          f"{n_wedge} steps) no contact is released while the floor holds the box ({n_rel_wedged} of {n_rel} released contact-steps)")
 
 
 def test_release_isolated_bounce():
     """9: an isolated bounce (a ball onto the floor, nothing else touching) still gets its contacts released while it separates."""
     m, d = _make(_xml(_body("o", "sphere", "rubber", (0, 0, 0.1))), {"o": "rubber", "floor": "laminate_floor"})
     for _ in range(500):
-        stepper.step(m, d)
-    w = R.room(d).stats["released_writes"]
+        step.step(m, d)
+    w = restitution.room(d).stats["released_writes"]
     check(w > 0, f"release: an isolated rubber ball bounce releases its floor contact ({w} writes)")
 
 
 def test_bound_by_approach():
     """7: every impulse's energy <= sum over struck pairs of e^2 x 1/2 v_in^2 / A_nn (logged per close as allowed_pairs)."""
-    R.LOG = True
+    restitution.LOG = True
     worst = 0.0
     n = 0
     try:
@@ -367,8 +378,8 @@ def test_bound_by_approach():
             xml = _xml(_body("o", shape, mat, (0, 0, 0.8), euler="10 20 0"))
             m, d = _make(xml, {"o": mat, "floor": "laminate_floor"})
             for _ in range(800):
-                stepper.step(m, d)
-            for L in R.room(d).log:
+                step.step(m, d)
+            for L in restitution.room(d).log:
                 n += 1
                 ap = L.get("allowed_pairs")
                 if ap is None:
@@ -376,9 +387,60 @@ def test_bound_by_approach():
                 else:
                     worst = max(worst, L["dKE"] - ap)
     finally:
-        R.LOG = False
+        restitution.LOG = False
     check(n > 0 and worst <= 1e-9, f"bound: {n} impulses, each within e^2 x the struck pairs' approach energy "
           f"(largest excess {worst if math.isfinite(worst) else 'no allowed_pairs logged'})")
+
+
+def _plate_and_box():
+    plate = (f'<body name="P" pos="0 0 0.06"><joint name="px" type="slide" axis="1 0 0"/>'
+             f'<geom name="P" type="box" size="0.01 0.1 0.05" mass="3" {materials.geom_attr("wood_finished")}/></body>')
+    m, d = _make(_xml(plate + _body("B", "box", "plastic_hard", (0.075, 0, 0.031), mass=0.3)),
+                 {"P": "wood_finished", "B": "plastic_hard", "floor": "laminate_floor"})
+    for _ in range(200):
+        step.step(m, d)
+    return m, d
+
+
+def test_driven_push_carries():
+    """10: a plate driven at 250 N strikes a box 5 mm ahead of it and carries it along; nothing holds the box back."""
+    m, d = _plate_and_box()
+    gP, gB = m.geom("P").id, m.geom("B").id
+    deep = 0.0
+    for _ in range(150):
+        d.qfrc_applied[0] = 250.0
+        step.step(m, d)
+        for c in d.contact[:d.ncon]:
+            if {int(c.geom1), int(c.geom2)} == {gP, gB}:
+                deep = max(deep, -float(c.dist))
+    ratio = float(d.qvel[1] / d.qvel[0])
+    check(ratio >= 0.95 and deep <= 0.005, f"driven push: box speed {ratio:.3f} of the plate's, plate-box penetration {1000 * deep:.2f} mm")
+
+
+def test_guard_takes_back_injection():
+    """11: a spurious +2 m/s upward kick given to the struck box inside its open event is taken back by the guard."""
+    m, d = _plate_and_box()
+    post0 = restitution.Room.post
+    kick = {}
+
+    def post(room, m_, d_):
+        if not kick and room.events:
+            kick["g0"] = room.stats["guarded"]
+            d_.qvel[3] += 2.0                                       # the box's free-joint vz (dof 0 is the plate's slide)
+        post0(room, m_, d_)
+    restitution.Room.post = post
+    vz = []
+    try:
+        for _ in range(150):
+            d.qfrc_applied[0] = 250.0
+            step.step(m, d)
+            if kick and len(vz) < 30:
+                vz.append(abs(float(d.qvel[3])))
+    finally:
+        restitution.Room.post = post0
+    g = restitution.room(d).stats["guarded"] - kick.get("g0", 0)
+    check(bool(kick) and g > 0 and max(vz) <= 0.05, f"guard: a spurious kick inside an open event tripped the guard {g} times, "
+          f"|vz| after <= {max(vz) if vz else float('nan'):.3f} m/s")
 
 
 if __name__ == "__main__":
@@ -386,6 +448,6 @@ if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and (not only or name in only):
             fn()
-    R.uninstall()
+    restitution.uninstall()
     print(f"{'FAIL' if FAILS else 'PASS'} test_restitution: {len(FAILS)} failed", flush=True)
     sys.exit(1 if FAILS else 0)

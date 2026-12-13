@@ -19,6 +19,8 @@ proxies themselves change nothing while the medium is off (non-colliding, massle
 geom, so the on-demand speculative threshold is unchanged).
 AWAKE_ONLY: a post-step hook (physics/step.py register_post_hook) keeps opt.density at 0 while every proxy body sleeps, so a resting
 room pays nothing (measured S01/S03/S05 idle -0.2..+0.5 %, an item falling +0.6..+5 % over 3 s; always-on: +2.5..+4.8 % idle).
+The switch is history (the hook sets it after each step for the next one) and lives in the model, outside the engine's state: install()
+registers it with step.register_state, so a room restored from a checkpoint steps with the medium the saved room had.
 Use: spec -> prepare_spec(spec) -> compile -> install(model, data) (harness: Backend.__init__)."""
 import weakref
 
@@ -33,7 +35,7 @@ FILLER_NAME = "_fluidfill"  # filler geom name suffix (prepare_spec)
 MOVING_ONLY = True          # ... and only while one of them moves (|v| > V_ON or |w| > W_ON on its tree's free joint).
                             # A paper item lying awake gets ~0 drag anyway (quadratic, no viscosity); the medium costs ~1.4 ms/step in
                             # S05 with every tree awake (inertia-box/ellipsoid evaluation on every body), so it stays off until a proxy moves.
-                            # Onset: a released sheet reaches V_ON after one 2 ms step (g dt = 0.0196 m/s), then drag applies.
+                            # Onset: a released sheet reaches V_ON after two 1 ms steps (g dt = 0.0098 m/s per step), then drag applies.
 V_ON = 0.01                 # m/s
 W_ON = 0.1                  # rad/s
 AWAKE_ONLY = True           # the medium is on only while a proxy body is awake (post-step hook): idle rooms pay nothing. Exact:
@@ -47,6 +49,7 @@ def _on():
 
 
 _STATE = weakref.WeakKeyDictionary()     # model -> dict(rows=geom ids zeroed, heads=geom ids with interaction 1, result=str)
+_ROOMS = {}                              # id(data) -> (weakref data, weakref model): the rooms whose medium switch goes into checkpoints
 
 
 def _spec_geoms(spec):
@@ -112,11 +115,13 @@ def proxies(model):
 
 def install(model, data=None):
     """Turn the medium on for the proxies only. Nothing happens when ENABLED is off or the model has no proxy. Idempotent (a second
-    call returns the first result). data is not used (kept for the extras interface). Returns a short result text."""
+    call returns the first result). data, when given, is the room whose medium switch is saved in checkpoints. Returns a short result
+    text."""
     if not _on():
         return "off"
     st = _STATE.get(model)
     if st is not None:
+        _remember(model, data)
         return st["result"]
     prox = proxies(model)
     if not prox:
@@ -148,10 +153,38 @@ def install(model, data=None):
     reapply(model)
     model.opt.density, model.opt.viscosity = DENSITY, VISCOSITY
     if AWAKE_ONLY:
-        from roboaide.physics import step as _step
-        _step.register_post_hook(_awake_hook)
+        from roboaide.physics import step
+        step.register_post_hook(_awake_hook)
     st["result"] = f"on: {len(prox)} proxies, {len(heads)} bodies masked"
+    _remember(model, data)
     return st["result"]
+
+
+def _remember(model, data):
+    if data is None or not AWAKE_ONLY:
+        return
+    for k in [k for k, (d, m) in _ROOMS.items() if d() is None or m() is None]:
+        del _ROOMS[k]
+    _ROOMS[id(data)] = (weakref.ref(data), weakref.ref(model))
+    from roboaide.physics import step
+    step.register_state("drag_medium", _capture, _restore)
+
+
+def _room_model(data):
+    r = _ROOMS.get(id(data))
+    return r[1]() if r is not None and r[0]() is data else None
+
+
+def _capture(data):
+    """Checkpoint item: the medium switch (opt.density) the next step will use."""
+    m = _room_model(data)
+    return None if m is None else float(m.opt.density)
+
+
+def _restore(data, saved):
+    m = _room_model(data)
+    if m is not None and saved is not None:
+        m.opt.density = saved
 
 
 def _awake_hook(model, data):

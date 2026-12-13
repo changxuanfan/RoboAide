@@ -6,6 +6,7 @@ the parent bone} (projected onto the axes).
 The skin uses MuJoCo's own skin; the capsules are only for geometric distance queries, not for physics.
 Coordinates: Z up, the person faces -Y, .L is at +X.
 """
+import contextlib
 import glob
 import hashlib
 import os
@@ -16,6 +17,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 
 from roboaide import paths
+from roboaide.names import resolve
 
 warnings.filterwarnings("ignore")
 
@@ -58,7 +60,7 @@ RESIDENT_MALE = dict(
     skin_diffuse=os.path.join(paths.ASSETS, "resident", "skin.png"),
     wear=[
         *_OWN_CLOTHES,
-        ("shoes04", dict(kind="cloth", rough=0.6, layer=0.5)),
+        ("shoes04", dict(kind="cloth", rough=0.6, layer=0.5, rigid=True)),
         # Grey-white hair: texture brightness mapped between dark grey and white, strand AO, anisotropic highlight, edge alpha pulled
         # in a little (render/blender_worker.skin_material). short04 is short hair combed back with the forehead free.
         # The short04.mhclo header says "explicitly released as CC0", and the asset pack index makehuman_system_assets.json says CC0.
@@ -73,7 +75,7 @@ RESIDENT_MALE = dict(
 RESIDENT_MALE_BAREFOOT = dict(RESIDENT_MALE, wear=[w for w in RESIDENT_MALE["wear"] if not w[0].startswith("shoes")])
 # out of bed: black cloth shoes (the leather shoes in the library look western; these strapped cloth shoes are close to traditional Beijing
 # cloth shoes)
-RESIDENT_MALE_CLOTH_SHOES = dict(RESIDENT_MALE, wear=[(("toigo_mj_cloth_shoes", dict(kind="cloth", sat=0.0, tint=(0.10, 0.10, 0.11), gain=1.0, rough=0.9, layer=0.5)) if w[0].startswith("shoes") else w)
+RESIDENT_MALE_CLOTH_SHOES = dict(RESIDENT_MALE, wear=[(("toigo_mj_cloth_shoes", dict(kind="cloth", sat=0.0, tint=(0.10, 0.10, 0.11), gain=1.0, rough=0.9, layer=0.5, rigid=True)) if w[0].startswith("shoes") else w)
                                                 for w in RESIDENT_MALE["wear"]])
 # no glasses when asleep lying down (the glasses are in their case on the bedside table)
 RESIDENT_MALE_ASLEEP = dict(RESIDENT_MALE, wear=[w for w in RESIDENT_MALE["wear"] if not w[0].startswith("shoes") and "glasses" not in w[0]])
@@ -91,11 +93,134 @@ def _s01_vertices():
     return _S01_V
 
 
+# Anny runs on torch (~0.5 GB resident once imported). Only arrays are read from it, so it runs in a child process and this
+# process never imports torch: the child builds the model once, then answers one request per phenotype (length-prefixed pickles on
+# its pipes, no files). Within anny_session() (a scene build: several residents) one child serves them all and ends with the
+# session; outside a session every request has its own child. Nothing outlives the session or the request.
+# skinning "lbs" (torch): only the rest outputs are read here, and they are identical bit for bit; left unset, Anny picks its
+# Warp kernel, whose CUDA start costs ~6 s and ~110 MB per process
+_ANNY_CHILD = """import pickle, struct, sys
+out, sys.stdout = sys.stdout.buffer, sys.stderr
+import anny
+m = anny.create_fullbody_model(remove_unattached_vertices=False, all_phenotypes=True, skinning_method="lbs")
+a = lambda v: v.numpy() if hasattr(v, "numpy") else list(v)
+static = {k: a(getattr(m, k)) for k in sys.argv[1:]}
+while h := sys.stdin.buffer.read(8):
+    kw = pickle.loads(sys.stdin.buffer.read(struct.unpack("<Q", h)[0]))
+    r = m(phenotype_kwargs=kw) if kw is not None else {}
+    b = pickle.dumps((static, {k: r[k].numpy() for k in ("rest_vertices", "rest_bone_heads", "rest_bone_tails") if k in r}), 5)
+    out.write(struct.pack("<Q", len(b)) + b)
+    out.flush()
+"""
+_ANNY_TIMEOUT_S = 600
+_STATIC = ("bone_labels", "bone_parents", "vertex_bone_indices", "vertex_bone_weights", "faces", "face_texture_coordinate_indices",
+           "texture_coordinates")
+_child = None
+_session = 0
+
+
+class _AnnyChild:
+    """The child process. A failure (exit, timeout, closed pipe) kills it and raises with its stderr; nothing falls back."""
+    def __init__(self):
+        import subprocess
+        import sys
+        import threading
+        self.p = subprocess.Popen([sys.executable, "-c", _ANNY_CHILD, *_STATIC], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE)
+        self.err = bytearray()
+        self.t = threading.Thread(target=self._drain, daemon=True)  # stderr read all along: a chatty child never blocks on it
+        self.t.start()
+
+    def _drain(self):
+        for line in self.p.stderr:
+            self.err += line
+            del self.err[:-8000]
+
+    def ask(self, kw):
+        import pickle
+        import struct
+        b = pickle.dumps(kw)
+        try:
+            self.p.stdin.write(struct.pack("<Q", len(b)) + b)
+            self.p.stdin.flush()
+        except BrokenPipeError:
+            self._fail(f"exited with {self.p.wait()}")
+        return pickle.loads(self._read(struct.unpack("<Q", self._read(8))[0]))
+
+    def _read(self, n):
+        import select
+        import time
+        buf, end = b"", time.monotonic() + _ANNY_TIMEOUT_S
+        while len(buf) < n:
+            if not select.select([self.p.stdout], [], [], max(0.0, end - time.monotonic()))[0]:
+                self._fail(f"timed out after {_ANNY_TIMEOUT_S} s")
+            c = os.read(self.p.stdout.fileno(), n - len(buf))
+            if not c:
+                self._fail(f"exited with {self.p.wait()}")
+            buf += c
+        return buf
+
+    def _fail(self, what):
+        self.p.kill()
+        self.p.wait()
+        self.t.join(5)
+        raise RuntimeError(f"Anny child process {what}: {bytes(self.err).decode(errors='replace')[-4000:]}")
+
+    def close(self):
+        self.p.stdin.close()
+        self.p.wait()
+        self.t.join(5)
+
+
+@contextlib.contextmanager
+def anny_session():
+    """One Anny child process for every resident built inside (a scene build); it ends when the session ends."""
+    global _child, _session
+    _session += 1
+    try:
+        yield
+    finally:
+        _session -= 1
+        if not _session and _child is not None:
+            _child, c = None, _child
+            c.close()
+
+
+class _Arr(np.ndarray):
+    def numpy(self):
+        return np.asarray(self)
+
+
+class _AnnyArrays:
+    """The arrays of Anny's full-body model that the resident reads; calling it evaluates one phenotype (in the child)."""
+    def __getattr__(self, k):                 # a static array before any phenotype was evaluated
+        if k not in _STATIC:
+            raise AttributeError(k)
+        self._eval(None)
+        return self.__dict__[k]
+
+    def __call__(self, phenotype_kwargs):
+        return self._eval(phenotype_kwargs)
+
+    def _eval(self, kw):
+        global _child
+        c = _child or _AnnyChild()
+        if _session:
+            _child = c
+        try:
+            static, out = c.ask(kw)
+        finally:
+            if not _session:
+                c.close()
+        for k, v in static.items():
+            setattr(self, k, v.view(_Arr) if isinstance(v, np.ndarray) else v)
+        return {k: v.view(_Arr) for k, v in out.items()}
+
+
 def _anny():
     global _model
     if _model is None:
-        import anny
-        _model = anny.create_fullbody_model(remove_unattached_vertices=False, all_phenotypes=True)
+        _model = _AnnyArrays()
     return _model
 
 
@@ -113,7 +238,7 @@ class Human:
 
     def __init__(self, prefix, age=0.9, gender=0.0, muscle=0.3, weight=0.4, height=0.4,
                  outfit=None, asian=1.0, caucasian=0.0, morph=None):
-        from . import makehuman as mh
+        from . import makehuman
         # joint structure: single-axis joints for the whole body from roboaide/resident/data/joints.yaml (roboaide/resident/joints.py)
         m = _anny()
         out = m(phenotype_kwargs=dict(gender=gender, age=age, muscle=muscle, weight=weight,
@@ -158,21 +283,21 @@ class Human:
         F = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
         FT = np.concatenate([QT[:, [0, 1, 2]], QT[:, [0, 2, 3]]])
         UV = m.texture_coordinates.numpy()[FT]
-        worn = [(mh.load_built(n) if lk.get("built") else mh.load(n), lk) for n, lk in outfit["wear"]]
+        worn = [(makehuman.load_built(n) if lk.get("built") else makehuman.load(n), lk) for n, lk in outfit["wear"]]
         hidden = np.zeros(len(Vf), bool)
         for c, lk in worn:
             hidden |= c["delete"]
         lo = F.min(1)
         skin = (lo < 13380) & ~hidden[F].any(1)
-        skin_tex = mh._mhmat(glob.glob(os.path.join(mh.find(outfit["skin"]), "*.mhmat"))[0])
+        skin_tex = makehuman._mhmat(glob.glob(os.path.join(makehuman.find(outfit["skin"]), "*.mhmat"))[0])
         # a separately saved skin texture (age spots, wrinkles, grey scalp added); the original asset is unchanged
         if outfit.get("skin_diffuse") and os.path.exists(outfit["skin_diffuse"]):
             skin_tex = dict(skin_tex, diffuse=outfit["skin_diffuse"])
-        eye_tex = os.path.join(mh.ROOT, "system_assets/eyes/materials", outfit["eyes"] + "_eye.png")
+        eye_tex = os.path.join(makehuman.ROOT, "system_assets/eyes/materials", outfit["eyes"] + "_eye.png")
         # skin_look: further look parameters of the skin (household members: their own skin tone, resident_detail.bl_skin_material)
         self.parts = [dict(name="skin", V=Vf, F=F[skin], UV=UV[skin], W=Wf, look=dict(kind="skin", **skin_tex, **outfit.get("skin_look", {}))),
                       ]
-        worn.insert(0, (mh.load(os.path.join(mh.ROOT, "system_assets/eyes/high-poly")), dict(kind="eye", diffuse=eye_tex)))
+        worn.insert(0, (makehuman.load(os.path.join(makehuman.ROOT, "system_assets/eyes/high-poly")), dict(kind="eye", diffuse=eye_tex)))
         for c, lk in worn:
             lk = dict(lk)
             # hair a little closer to the scalp: offsets scaled down (only the drawn shape changes)
@@ -184,7 +309,7 @@ class Human:
             # built garments: fitted by bound triangle, weights matched by bone name; they carry real openings (for layering)
             if c.get("built"):
                 lk.pop("built")
-                Vg = mh.fit_built(c, Vf)
+                Vg = makehuman.fit_built(c, Vf)
                 tl = lk.pop("tailor", None)
                 src = None
                 if tl:
@@ -192,15 +317,15 @@ class Human:
                     # onto another (tl["follow"]: the ribbing onto the top) follows that garment
                     from . import garments
                     Fs = F[(F < 13380).all(1)]
-                    src = mh.fit_built(c, _s01_vertices())
+                    src = makehuman.fit_built(c, _s01_vertices())
                     host = next(((q["_src"], q["V"]) for q in self.parts if q["name"] == tl.get("follow") and q.get("_src") is not None), None)
                     inner = [(q["V"], q["F"]) for q in self.parts if q["name"] in tl.get("over", ()) and q.get("_src") is not None]
                     Vg = garments.cached_tailor(c["name"], src, c["faces"], _s01_vertices()[:13380], Vf[:13380], Fs, tl, (PUBLISHED, CACHE), host=host,
                                               inner=inner)
-                self.parts.append(dict(name=c["name"], V=Vg, F=c["faces"], UV=c["uv"], W=mh.weights_built(c, self.labels),
+                self.parts.append(dict(name=c["name"], V=Vg, F=c["faces"], UV=c["uv"], W=makehuman.weights_built(c, self.labels),
                                        look=dict(c["mat"], **lk), open=c["open"], _src=src))
                 continue
-            self.parts.append(dict(name=c["name"], V=mh.fit(c, Vf), F=c["faces"], UV=c["uv"], W=mh.weights(c, Wf),
+            self.parts.append(dict(name=c["name"], V=makehuman.fit(c, Vf), F=c["faces"], UV=c["uv"], W=makehuman.weights(c, Wf),
                                    look=dict(c["mat"], **lk)))
         self.parts[1]["name"] = "eyes"
         self.floor_z = min(p["V"][np.unique(p["F"]), 2].min() for p in self.parts)
@@ -209,11 +334,11 @@ class Human:
     def _layer_clothes(self):
         """Garment layering (roboaide.resident.makehuman.layer_fix): garments whose look parameters have a layer take part; the body
         is layer 0. The result is stored by mesh content: published in assets/resident/, or derived into the user cache."""
-        from . import makehuman as mh
+        from . import makehuman
         lay = [k for k, p in enumerate(self.parts) if k == 0 or "layer" in p["look"]]
         if len(lay) < 2:
             return
-        h = hashlib.sha256(mh.LAYER_VERSION.encode())
+        h = hashlib.sha256(makehuman.LAYER_VERSION.encode())
         for k in lay:
             p = self.parts[k]
             h.update(p["name"].encode())
@@ -222,7 +347,7 @@ class Human:
             h.update(np.ascontiguousarray(p["F"], np.int32).tobytes())
             if p.get("open") is not None:
                 h.update(np.ascontiguousarray(p["open"], bool).tobytes())
-            for key in ("hide_margin", "hide_margin_cloth", "hide_margin_exposed"):
+            for key in ("hide_margin", "hide_margin_cloth", "hide_margin_exposed", "rigid"):
                 if p["look"].get(key):
                     h.update(key.encode() + np.float32(p["look"][key]).tobytes())
         path = _cached(f"layers_{h.hexdigest()[:32]}.npz")
@@ -230,10 +355,11 @@ class Human:
             z = np.load(path)
             res = [dict(keep=z[f"keep{j}"], dV=z[f"dV{j}"], Wset=z[f"W{j}"] if f"W{j}" in z else None) for j in range(len(lay))]
         else:
-            res = mh.layer_fix([dict(V=self.parts[k]["V"], F=self.parts[k]["F"], W=self.parts[k]["W"],
+            res = makehuman.layer_fix([dict(V=self.parts[k]["V"], F=self.parts[k]["F"], W=self.parts[k]["W"],
                                      layer=self.parts[k]["look"].get("layer", 0), open=self.parts[k].get("open"),
                                      margin=self.parts[k]["look"].get("hide_margin"), margin_cloth=self.parts[k]["look"].get("hide_margin_cloth"),
-                                     margin_exposed=self.parts[k]["look"].get("hide_margin_exposed")) for k in lay])
+                                     margin_exposed=self.parts[k]["look"].get("hide_margin_exposed"), rigid=self.parts[k]["look"].get("rigid"))
+                                    for k in lay])
             arrs = {}
             for j, r in enumerate(res):
                 arrs[f"keep{j}"], arrs[f"dV{j}"] = r["keep"], r["dV"].astype(np.float32)
@@ -257,7 +383,7 @@ class Human:
                 p["W"] = np.asarray(r["Wset"], float)
         for p in self.parts:                 # smooth the trouser crotch skin weights (look parameter crotch_smooth)
             if p["look"].get("crotch_smooth"):
-                p["W"] = mh.smooth_crotch(p["V"], p["F"], p["W"], self.idx("upperleg01.L"), self.idx("upperleg01.R"))
+                p["W"] = makehuman.smooth_crotch(p["V"], p["F"], p["W"], self.idx("upperleg01.L"), self.idx("upperleg01.R"))
 
     def idx(self, name):
         return self.labels.index(name)
@@ -397,8 +523,8 @@ class Human:
     def bind(self, model, data):
         import mujoco
         self.model, self.data, self.mj = model, data, mujoco
-        self.root_adr = model.jnt_qposadr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, self.prefix + "root")]
-        self.cap_ids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{self.prefix}cap_{n}") for n in self.capsules]
+        self.root_adr = model.jnt_qposadr[resolve(model, "joint", "root", prefix=self.prefix)]
+        self.cap_ids = [resolve(model, "geom", f"cap_{n}", prefix=self.prefix) for n in self.capsules]
         return self
 
     @property
@@ -446,7 +572,7 @@ class Human:
         return out
 
     def bid(self, name):
-        return self.mj.mj_name2id(self.model, self.mj.mjtObj.mjOBJ_BODY, self.prefix + name)
+        return resolve(self.model, "body", name, prefix=self.prefix)
 
     def set_joint(self, name, rot):
         # projected onto the allowed degrees of freedom; returns the error (degrees)
@@ -556,7 +682,7 @@ class Human:
         (flexion-extension) is solved in one dimension for the distance from the head of up to the head of wr (its other axes, such
         as forearm rotation, stay); then up is rotated as a whole so that wr reaches target with lo toward the pole side.
         Returns (reachable, distance - farthest reach)."""
-        from . import joints as J
+        from . import joints
         io = self.jio
         e = io.bones[lo]
         U = self.heads[self.idx(lo)] - self.heads[self.idx(up)]          # upper arm body frame (aligned with the world at rest)
@@ -567,7 +693,7 @@ class Human:
         def wrist_local(f):
             xx = x.copy()
             xx[0] = f
-            return U + J.qrot(J.quat_of(e["axes"], e["refs"], xx), F0)
+            return U + joints.qrot(joints.quat_of(e["axes"], e["refs"], xx), F0)
 
         grid = np.linspace(lo_f, hi_f, 181)
         dist_of = np.array([np.linalg.norm(wrist_local(f)) for f in grid])

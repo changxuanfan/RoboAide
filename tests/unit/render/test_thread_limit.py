@@ -19,7 +19,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from roboaide.render import shards as SH
+from roboaide.render import shards
 from roboaide.render.blender import BPY_PYTHON
 from tests.helpers import Check
 
@@ -110,12 +110,12 @@ def builds(n_files, procs):
             open(f, "wb").write(b"x" * (100 + i))
             assets.append(dict(body=f"o{i:02d}", blend=f))
             rows.append(dict(sig=f"sig{i:02d}", key=[f, "coll"]))
-        plan = SH.plan(assets, rows, pack, cache, {}, "code", n=8)
+        plan = shards.plan(assets, rows, pack, cache, {}, "code", n=8)
         worker = os.path.join(tmp, "worker.py")
         open(worker, "w").write(WORKER)
         log = os.path.join(tmp, "log.jsonl")
         os.environ["CAP_TEST_LOG"] = log
-        rec = SH.build(plan, tmp, worker, rows, procs, os.path.join(tmp, "logs"))
+        rec = shards.build(plan, tmp, worker, rows, procs, os.path.join(tmp, "logs"))
         jobs = [json.loads(ln) for ln in open(log)]
         return len(plan), rec, jobs
 

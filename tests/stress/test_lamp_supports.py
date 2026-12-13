@@ -52,17 +52,17 @@ class _Toy:
 
 
 def supports(look=None, bindings=None, rows=None):
-    from tests.stress import room as R
-    keep = R.layout_light_bodies
-    R.layout_light_bodies = lambda *a, **k: dict(rows or {})      # the toy has no layout rows unless a check gives some
+    from tests.stress import room
+    keep = room.layout_light_bodies
+    room.layout_light_bodies = lambda *a, **k: dict(rows or {})      # the toy has no layout rows unless a check gives some
     try:
-        return {n for n, *_ in R.Room.find_supports(_Toy(look, bindings))}
+        return {n for n, *_ in room.Room.find_supports(_Toy(look, bindings))}
     finally:
-        R.layout_light_bodies = keep
+        room.layout_light_bodies = keep
 
 
 def unit(c):
-    from tests.stress import room as R
+    from tests.stress import room
     s = supports()
     c.ok("1 no look: the lamp is a support", "lamp" in s and "table" in s, sorted(s))
     s = supports(dict(targets={"pendant": [dict(light="pendant"), dict(body="lamp", object="shade", look_only="camera")]}))
@@ -79,25 +79,25 @@ def unit(c):
     c.ok("6 a layout light row's emitting body (no look, any time of day): lamp out", "lamp" not in s and "table" in s, sorted(s))
     s = supports(rows={"s04": {"lamp_shade"}})
     c.ok("7 the emitting body only: a parent of the emitting body stays a support", "lamp" in s, sorted(s))
-    L = R.layout_light_bodies()
+    L = room.layout_light_bodies()
     c.ok("8 layout rows: S03's pendant_lantern_lamp emits (pendant_main's glow), S04's vanity_top does not (only its toekick's fixture)",
          "pendant_lantern_lamp" in L["s03"] and "vanity_top" not in L["s04"], {k: len(v) for k, v in L.items()})
 
 
 def room_check(c, rname):
-    from tests.stress import room as R
-    R.ROOM, R.STATE = rname, None                     # as the drops build it
-    rm = R.Room(rname if rname != "home" else None)
+    from tests.stress import room
+    room.ROOM, room.STATE = rname, None                     # as the drops build it
+    rm = room.Room(rname if rname != "home" else None)
     m = rm.m
-    fx = R.fixture_bodies(m, rm.B.look, rm.B.bindings)
+    fx = room.fixture_bodies(m, rm.B.look, rm.B.bindings)
     names = {n for n, *_ in rm.supports}
     hit = sorted(n for n in names if mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, n) in fx)
-    keep = R.fixture_bodies
-    R.fixture_bodies = lambda *a, **k: set()          # the support set without the rule, for the record
+    keep = room.fixture_bodies
+    room.fixture_bodies = lambda *a, **k: set()          # the support set without the rule, for the record
     try:
-        old = R.Room.find_supports(rm)
+        old = room.Room.find_supports(rm)
     finally:
-        R.fixture_bodies = keep
+        room.fixture_bodies = keep
     gone = sorted({n for n, *_ in old} - names)
     print(f"{rname}: {len(rm.supports)} support points on {len(names)} bodies (without the rule {len(old)}); fixture bodies {len(fx)}; "
           f"no longer supports: {gone}")

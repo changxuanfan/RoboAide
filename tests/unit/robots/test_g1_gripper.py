@@ -12,6 +12,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check
 from tests.unit.robots.rig_g1 import Sim, contact_force, grip_scene
 
@@ -21,10 +22,11 @@ def squeeze(force):
     drv.robot.mode = "zero_torque"
     r = drv.gripper("left", 0.0, force)
     s, pads = [], []
-    for i in range(500):
+    n = steps(1.0, m.opt.timestep)
+    for i in range(n):                                  # 1 s; the forces are averaged over the last 0.3 s
         drv.step()
         mujoco.mj_step(m, d)
-        if i > 350:
+        if i > n - steps(0.3, m.opt.timestep):
             s.append(contact_force(m, d, block, fingers, split=True))
             pads.append(drv.robot.pad_forces("left").sum())
     th, fi, pa = np.mean(s, axis=0)

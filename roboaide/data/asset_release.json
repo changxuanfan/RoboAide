@@ -1,40 +1,40 @@
 {
- "version": "0.2.0",
- "hf_dataset_url": "https://huggingface.co/datasets/fanchangxuan/roboaide-assets/resolve/v0.2.0/",
+ "version": "0.3.0",
+ "hf_dataset_url": "https://huggingface.co/datasets/fanchangxuan/roboaide-assets/resolve/v0.3.0/",
  "hf_uploaded": true,
  "note": "The asset pack's shards: python -m roboaide.harness fetch downloads them from hf_dataset_url (or --assets-from), checks size and sha256, and unpacks them into assets/.",
  "shards": [
   {
    "name": "objects",
    "file": "objects.tar.zst",
-   "bytes": 1687494650,
-   "sha256": "6779484846a3db8e6f0bf8068971e775ed4596f31aa4ec5966a029f1dccfecc2",
-   "files": 5721,
-   "unpacked_bytes": 2387515823
+   "bytes": 1652094835,
+   "sha256": "7191633e919667c8d72143f2fbfa78f9fcdbb49592c8c31ea3c5eaaad86981e3",
+   "files": 5620,
+   "unpacked_bytes": 2344966992
   },
   {
    "name": "library",
    "file": "library.tar.zst",
-   "bytes": 2594232050,
-   "sha256": "71bc9ac831c1affc22d719e9fc5bd527e9b03d77ee4dfafadb2bddda5bc5ab0d",
+   "bytes": 2581068233,
+   "sha256": "26f5213467adc32a9392dbb871fd9669f57c1363cdf04348ccd4a5d58fbac622",
    "files": 4388,
-   "unpacked_bytes": 2878015776
+   "unpacked_bytes": 2835867212
   },
   {
    "name": "prints",
    "file": "prints.tar.zst",
-   "bytes": 225184517,
-   "sha256": "c0ce1a7beccd10c26d3ea2b20e1f23a35f847ec4472c6a95cd9cb584ae59f21d",
+   "bytes": 225184456,
+   "sha256": "e924e32ec64efe70c1a11af8ccdd2dfa420d72ac23ee4b1e4e875dcd17cdde33",
    "files": 922,
-   "unpacked_bytes": 228939973
+   "unpacked_bytes": 228939775
   },
   {
    "name": "resident",
    "file": "resident.tar.zst",
-   "bytes": 18879113,
-   "sha256": "2cb7bb12a8f17271ed8a6cee4f201effef322ef3fa710a19b0df35f4ac2aaafd",
-   "files": 57,
-   "unpacked_bytes": 21108219
+   "bytes": 19325973,
+   "sha256": "ffb3dc7f9ab33d58b9b2910bf4625432c0e0fac57e7ead0bb6ddcbfcae8d4063",
+   "files": 60,
+   "unpacked_bytes": 21823879
   },
   {
    "name": "wear",

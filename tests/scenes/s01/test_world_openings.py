@@ -19,9 +19,9 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 
 
 def openings():
-    from benchmark.s01 import room as s01
+    from benchmark.s01 import room
     out = [("task", t) for t in sorted(os.listdir(os.path.join(ROOT, "benchmark", "s01", "tasks")))]
-    for st in s01.OPTIONS["state"]:
+    for st in room.OPTIONS["state"]:
         for lite in (False, True):
             out.append(("room", dict(state=st, lite=lite)))
     out.append(("room", dict(state="edge", lite=False, walker_folded=True)))
@@ -44,17 +44,16 @@ def one(unit):
             def adv():
                 b.step()
         else:
-            from benchmark.s01 import bindings as s01_bindings
-            from benchmark.s01 import room as s01
+            from benchmark.s01 import bindings, room
             from roboaide.behaviors import World
             kw = dict(arg)
             m, d, res, scene = adapter.room_with_resident(kw.pop("state"), **kw)
-            B, FR, FL, _ = s01_bindings.make(m, d)
+            B, FR, FL, _ = bindings.make(m, d)
             w = World(m, d, B, frames=FR, fields=FL)
 
             def adv():
                 mujoco.mj_step(m, d)
-                s01.hold(m, d)
+                room.hold(m, d)
                 w.step()
     except Exception as e:
         return label, False, f"World build: {type(e).__name__}: {str(e)[:200]}", time.time() - t0

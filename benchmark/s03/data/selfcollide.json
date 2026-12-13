@@ -442,9 +442,9 @@
 "review": []
 },
 "water_bottle_closed": {
-"signature": "8d5af0e808777a43",
+"signature": "f978e21f33ba2676",
 "n_bodies": 3,
-"n_geoms": 29,
+"n_geoms": 45,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},
@@ -903,49 +903,59 @@
 ]
 },
 "cabinet_curio_oak": {
-"signature": "c7b1407d4095ccc7",
+"signature": "4a965c5cd5484316",
 "n_bodies": 5,
-"n_geoms": 24,
+"n_geoms": 26,
 "exclude_bodies": [],
 "pairs": [
 [
 "case_prim8",
-"door_l_prim0",
+"door_l_r3_0",
 "collide"
 ],
 [
 "case_prim1",
-"door_l_prim0",
+"door_l_r3_0",
 "collide"
 ],
 [
 "case_prim2",
-"door_l_prim0",
-"collide"
-],
-[
-"case_prim5",
-"door_l_prim0",
+"door_l_r3_0",
 "collide"
 ],
 [
 "case_prim8",
-"door_r_prim0",
+"door_l_r3_1",
+"collide"
+],
+[
+"case_prim5",
+"door_l_r3_0",
+"collide"
+],
+[
+"case_prim8",
+"door_r_r3_0",
 "collide"
 ],
 [
 "case_prim1",
-"door_r_prim0",
+"door_r_r3_0",
 "collide"
 ],
 [
 "case_prim2",
-"door_r_prim0",
+"door_r_r3_0",
+"collide"
+],
+[
+"case_prim8",
+"door_r_r3_1",
 "collide"
 ],
 [
 "case_prim6",
-"door_r_prim0",
+"door_r_r3_0",
 "collide"
 ],
 [
@@ -1020,9 +1030,9 @@
 ]
 ],
 "counts": {
-"collide": 22,
+"collide": 24,
 "idle": 14,
-"keep": 10
+"keep": 8
 },
 "review": []
 },
@@ -1763,225 +1773,15 @@
 ]
 },
 "tea_tin_round_2": {
-"signature": "c17d3583b9d0125c",
+"signature": "3e2083b10c8320da",
 "n_bodies": 2,
-"n_geoms": 32,
+"n_geoms": 50,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 55
+"keep": 112
 },
-"review": [
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h15",
-"g2": "lid_h11",
-"depth_mm": 5.64,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h9",
-"g2": "lid_h12",
-"depth_mm": 5.58,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h9",
-"g2": "lid_h15",
-"depth_mm": 5.56,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h5",
-"g2": "lid_h12",
-"depth_mm": 5.54,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h5",
-"g2": "lid_h13",
-"depth_mm": 5.44,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h10",
-"g2": "lid_h14",
-"depth_mm": 5.4,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h14",
-"g2": "lid_h13",
-"depth_mm": 5.32,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h14",
-"g2": "lid_h14",
-"depth_mm": 4.72,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h3",
-"g2": "lid_h5",
-"depth_mm": 4.62,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h3",
-"g2": "lid_h10",
-"depth_mm": 4.62,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h9",
-"g2": "lid_h8",
-"depth_mm": 4.54,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h15",
-"g2": "lid_h8",
-"depth_mm": 4.54,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h10",
-"g2": "lid_h4",
-"depth_mm": 4.49,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h5",
-"g2": "lid_h9",
-"depth_mm": 4.39,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h14",
-"g2": "lid_h7",
-"depth_mm": 4.36,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h14",
-"g2": "lid_h6",
-"depth_mm": 4.25,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h3",
-"g2": "lid_h3",
-"depth_mm": 3.65,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h10",
-"g2": "lid_h1",
-"depth_mm": 3.36,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "tin",
-"b2": "lid",
-"g1": "tin_h14",
-"g2": "lid_h2",
-"depth_mm": 3.23,
-"where": "qpos0",
-"rel": "free",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-}
-]
+"review": []
 },
 "pill_bottle_closed": {
 "signature": "0b44d7ca1b3d479f",
@@ -3431,7 +3231,7 @@
 "review": []
 },
 "storage_basket_small_2": {
-"signature": "463839ff57b790c6",
+"signature": "133191136f1ada61",
 "n_bodies": 3,
 "n_geoms": 27,
 "exclude_bodies": [],
@@ -3442,18 +3242,13 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_lvA_5",
-"handleLeft_01_obj_00_lvA_5",
+"basketMini_01_obj_00_lvA_14",
+"handleLeft_01_obj_00_lvA_1",
 "collide"
 ],
 [
 "basketMini_01_obj_00_lvA_11",
 "handleLeft_01_obj_00_lvA_3",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_14",
-"handleLeft_01_obj_00_lvA_1",
 "collide"
 ],
 [
@@ -3464,11 +3259,6 @@
 [
 "basketMini_01_obj_00_lvA_11",
 "handleLeft_01_obj_00_lvA_1",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_6",
-"handleLeft_01_obj_00_lvA_0",
 "collide"
 ],
 [
@@ -3487,42 +3277,12 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_lvA_2",
-"handleLeft_01_obj_00_lvA_1",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_10",
-"handleLeft_01_obj_00_lvA_3",
-"collide"
-],
-[
 "basketMini_01_obj_00_lvA_13",
 "handleRight_01_obj_00_lvA_1",
 "collide"
 ],
 [
 "basketMini_01_obj_00_lvA_12",
-"handleRight_01_obj_00_lvA_4",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_5",
-"handleRight_01_obj_00_lvA_4",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_6",
-"handleRight_01_obj_00_lvA_1",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_15",
-"handleRight_01_obj_00_lvA_4",
-"collide"
-],
-[
-"basketMini_01_obj_00_lvA_9",
 "handleRight_01_obj_00_lvA_4",
 "collide"
 ],
@@ -3548,16 +3308,20 @@
 ],
 [
 "basketMini_01_obj_00_lvA_15",
-"handleRight_01_obj_00_lvA_2",
+"handleRight_01_obj_00_lvA_4",
+"collide"
+],
+[
+"basketMini_01_obj_00_lvA_9",
+"handleRight_01_obj_00_lvA_4",
 "collide"
 ]
 ],
 "counts": {
-"collide": 23,
+"collide": 16,
 "seat": 2,
 "design": 4,
-"keep": 7,
-"idle": 12
+"idle": 8
 },
 "review": [
 {
@@ -3567,7 +3331,7 @@
 "g1": "basketMini_01_obj_00_lvA_6",
 "g2": "handleLeft_01_obj_00_lvA_3",
 "depth_mm": 1.84,
-"where": "settled:mu_basket",
+"where": "qpos0",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 }

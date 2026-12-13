@@ -21,7 +21,7 @@ from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 class S04ThermoShower(Behavior):
     """Thermostatic bar mixer with a 38 °C safety stop (button to pass), a flow/diverter lever and two outlets."""
 
-    every = 5
+    every_s = 0.01
     fields = ("liquid",)
     contract = ("Asset shower_column_thermostatic: hinge dial (0 = coldest), slide button (0 = out), hinge lever (0 = off, negative "
                 "overhead, positive hand shower); frames head_spray (overhead) and the hand shower's spray, the hand shower's dock point "
@@ -119,9 +119,9 @@ def place_column(scene, row):
     scene.put(HAND, (float(pos[0]), float(pos[1])), 0.0, float(pos[2]), False, None, HAND_PREFIX, True, [float(v) for v in pos] + [float(v) for v in q])
     scene.equality += col.meta["hand_tether"].replace("{P}", COLUMN_PREFIX + "_")     # hose end -> hand shower port
     # the rain head's free twin (ThreadedCap stand-in, c55 descale): same frame as the column, parked on the jointed head
-    from roboaide.physics.asset import Asset as _A
+    from roboaide.physics.asset import Asset
     if "head" in col.meta["bodies"] and os.path.isdir(paths.object_dir(TWIN)):
-        scene.put(_A(TWIN), (ox, oy), yaw, 0.0, False, None, TWIN_PREFIX, True)
+        scene.put(Asset(TWIN), (ox, oy), yaw, 0.0, False, None, TWIN_PREFIX, True)
         for k in ("head", "head_rise", "bar"):
             if k in col.meta["bodies"]:
                 scene.contact += f'<exclude body1="{TWIN_PREFIX}_head" body2="{COLUMN_PREFIX}_{k}"/>'

@@ -121,7 +121,7 @@ def shared_fixtures(room):
     """The shell fixture instances a room's code may bind in home mode: shell_<id> of every opening and window of home.json that
     touches the room (S03 reads the entry door, door_s05/s06, the kitchen opening and the balcony slider; the intercom drives the
     entry door's latch). In room mode these are the room's own shell rows; in home mode the shell places them once, unprefixed."""
-    from benchmark.home.shell import load_home
+    from benchmark.common import load_home
     home = load_home()
     return tuple(sorted("shell_" + o["id"] for o in home["openings"] + home["windows"]
                         if room in (o.get("between") or []) or o.get("room") == room))
@@ -257,7 +257,7 @@ def _make_s04(m, d, loc, ctx):
     opening = (ctx.get("openings") or {}).get("s04", {}).get("opening", "wheelchair")
     lights = ctx.get("lights") if isinstance(ctx.get("lights"), str) else room.openings().get(opening, {}).get("lights")
     mode = room.lighting_mode(ctx.get("time", "day"))
-    return bindings.make(m, mode, lights), bindings.frames(), {"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}}
+    return bindings.make(m, mode, lights), bindings.frames(m), {"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}}
 
 
 def _make_s05(m, d, loc, ctx):

@@ -47,9 +47,10 @@ import re
 import mujoco
 import numpy as np
 
-from roboaide.paths import ROOT
+from roboaide.paths import PACKAGE
+from roboaide.physics import contacts
 
-LIMITS = os.path.join(ROOT, "roboaide", "resident", "data", "force_limits.yaml")
+LIMITS = os.path.join(PACKAGE, "resident", "data", "force_limits.yaml")
 SUPPORT = (r"^bed", r"^pillow", r"mattress", r"quilt", r"^wheelchair", r"^armchair", r"^floor$", r"^world$", r"^s01_room", r"blanket",
            r"cushion", r"^alt", r"^platform", r"wall")
 BASELINE_TAU_S = 0.2
@@ -151,6 +152,7 @@ class Recorder:
         self.baseline = {}                    # (part, support) -> force vector (the share of body weight resting on the support)
         self._f = np.zeros(6)
         self._obj_cache = {}
+        self._support_cache = {}
         self.steps = 0
         self.open_n = max(1, int(round(V3_OPEN_S / model.opt.timestep)))
 
@@ -165,7 +167,10 @@ class Recorder:
         return name
 
     def is_support(self, name):
-        return any(p.search(name) for p in self.support)
+        r = self._support_cache.get(name)
+        if r is None:
+            r = self._support_cache[name] = any(p.search(name) for p in self.support)
+        return r
 
     def step(self):
         """Force bookkeeping of one step. The contacts with the resident on exactly one side are picked with numpy in one pass (by the
@@ -173,42 +178,50 @@ class Recorder:
         all contacts (_step_reference, kept for comparison), in the same order, with bit-identical results. The plain loop walks all
         of about 3700 contacts in Python every step (13.5 ms in the whole room)."""
         m, d = self.m, self.d
-        n = d.ncon
-        if n == 0:
+        T = contacts.table(m, d)                # live and asleep alike: a resident at rest in bed keeps its contact forces
+        if T.n == 0:
             return self._account([], m, d)
-        con = d.contact
-        g = con.geom
-        ea = con.efc_address
-        ok = (g[:, 0] >= 0) & (g[:, 1] >= 0) & (ea >= 0)
+        g = T.geom
+        ok = (g[:, 0] >= 0) & (g[:, 1] >= 0) & T.active
         gb = m.geom_bodyid[np.maximum(g, 0)]
         mi = self.mine[gb]
         idx = np.flatnonzero(ok & (mi[:, 0] != mi[:, 1]))
-        return self._account(idx, m, d, con=con, gb=gb, mi=mi)
+        return self._account(idx, m, d, con=T, gb=gb, mi=mi)
 
     def _account(self, idx, m, d, con=None, gb=None, mi=None):
+        """The contacts idx (in table order): forces from mj_contactForce one by one, the two frame products for all of them at once
+        (a stacked matmul runs the same 3x3 product per row, so the bits equal the per-contact products of _step_reference), then the
+        per-contact bookkeeping in the same order as the plain loop."""
         self.steps += 1
         t = float(d.time)
         dt = m.opt.timestep
         now = {}
-        diagA = efc_diag(d)
-        for i in idx:
-            i = int(i)
-            b1, b2 = int(gb[i, 0]), int(gb[i, 1])
-            g1, g2 = int(con.geom[i, 0]), int(con.geom[i, 1])
-            mine, other, og = (b1, b2, g2) if mi[i, 0] else (b2, b1, g1)
-            mujoco.mj_contactForce(m, d, i, self._f)
-            fn = abs(float(self._f[0]))
-            if fn <= 0:
-                continue
-            fw = con.frame[i].reshape(3, 3).T @ self._f[:3]          # force on geom2 (world frame)
-            if mi[i, 0]:
-                fw = -fw
-            local = d.xmat[mine].reshape(3, 3).T @ (con.pos[i] - d.xipos[mine])
-            self._add(now, mine, other, og, fn, fw, local, int(con.efc_address[i]), d, diagA)
+        k = len(idx)
+        if k:
+            idx = np.asarray(idx, int)
+            F = np.empty((k, 6))
+            for j in range(k):
+                F[j] = con.force(idx[j])
+            mine_first = mi[idx, 0]
+            g = con.geom[idx]
+            b = gb[idx]
+            mine = np.where(mine_first, b[:, 0], b[:, 1])
+            other = np.where(mine_first, b[:, 1], b[:, 0])
+            og = np.where(mine_first, g[:, 1], g[:, 0])
+            fw = np.matmul(con.frame[idx].reshape(k, 3, 3).transpose(0, 2, 1), F[:, :3, None])[:, :, 0]   # force on geom2 (world frame)
+            fw[mine_first] = -fw[mine_first]
+            local = np.matmul(d.xmat[mine].reshape(k, 3, 3).transpose(0, 2, 1), (con.pos[idx] - d.xipos[mine])[:, :, None])[:, :, 0]
+            front = (local[:, 1] < 0).tolist()
+            fn = np.abs(F[:, 0])
+            fnl, mil, otl, ogl, efc = fn.tolist(), mine.tolist(), other.tolist(), og.tolist(), con.efc[idx].tolist()
+            diagA = efc_diag(d)
+            for j in range(k):
+                if fnl[j] <= 0:
+                    continue
+                self._add(now, mil[j], otl[j], ogl[j], fnl[j], fw[j], "front" if front[j] else "back", efc[j], d, diagA)
         self._finish_step(now, t, dt)
 
-    def _add(self, now, mine, other, og, fn, fw, local, a, d, diagA):
-        side = "front" if local[1] < 0 else "back"
+    def _add(self, now, mine, other, og, fn, fw, side, a, d, diagA):
         key = (self.part[mine], self._object(other, og))
         e = now.get(key)
         if e is None:
@@ -218,6 +231,8 @@ class Recorder:
         e["vec"] += fw
         e["bones"][self.bone[mine]] += fn
         e["side"][side] += fn
+        if a < 0:                                   # a sleeping contact: nothing approaches
+            return
         approach = -float(d.efc_vel[a])
         if approach > e["v"]:
             e["v"] = approach
@@ -253,23 +268,24 @@ class Recorder:
         dt = m.opt.timestep
         now = {}
         diagA = efc_diag(d)
-        for i in range(d.ncon):
-            c = d.contact[i]
-            if c.geom1 < 0 or c.geom2 < 0 or c.efc_address < 0:
+        T = contacts.table(m, d)
+        for i in range(T.n):
+            g1, g2 = int(T.geom[i, 0]), int(T.geom[i, 1])
+            if g1 < 0 or g2 < 0 or not T.active[i]:
                 continue
-            b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            b1, b2 = int(m.geom_bodyid[g1]), int(m.geom_bodyid[g2])
             if self.mine[b1] == self.mine[b2]:
                 continue
-            mine, other, og = (b1, b2, c.geom2) if self.mine[b1] else (b2, b1, c.geom1)
-            mujoco.mj_contactForce(m, d, i, self._f)
+            mine, other, og = (b1, b2, g2) if self.mine[b1] else (b2, b1, g1)
+            self._f[:] = T.force(i)
             fn = abs(float(self._f[0]))
             if fn <= 0:
                 continue
-            fw = c.frame.reshape(3, 3).T @ self._f[:3]          # force on geom2 (world frame)
+            fw = T.frame[i].reshape(3, 3).T @ self._f[:3]          # force on geom2 (world frame)
             if self.mine[b1]:
                 fw = -fw
-            local = d.xmat[mine].reshape(3, 3).T @ (c.pos - d.xipos[mine])
-            self._add(now, mine, other, og, fn, fw, local, c.efc_address, d, diagA)
+            local = d.xmat[mine].reshape(3, 3).T @ (T.pos[i] - d.xipos[mine])
+            self._add(now, mine, other, og, fn, fw, "front" if local[1] < 0 else "back", int(T.efc[i]), d, diagA)
         self._finish_step(now, t, dt)
 
     def _accumulate(self, ev, f, t, dt, e=None):

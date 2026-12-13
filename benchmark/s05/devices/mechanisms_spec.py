@@ -8,7 +8,7 @@ Units: metres, kilograms; hinge ranges and euler angles in degrees (the model co
 """
 from dataclasses import dataclass, field
 
-from roboaide.physics import materials as MT
+from roboaide.physics import materials
 
 PLACEHOLDER = dict(wood="0.72 0.58 0.42 1", light="0.86 0.84 0.80 1", dark="0.25 0.26 0.27 1", metal="0.62 0.62 0.60 1",
                    glass="0.75 0.88 0.92 0.25", blue="0.25 0.38 0.62 1", sage="0.62 0.70 0.60 1", red="0.75 0.30 0.25 1",
@@ -21,7 +21,7 @@ COLOR_MATERIAL = dict(wood="wood_finished", metal="stainless", glass="glass")
 
 
 def _friction(material, color, friction):
-    return friction if friction is not None else MT.friction(material or COLOR_MATERIAL.get(color, MT.DEFAULT))
+    return friction if friction is not None else materials.friction(material or COLOR_MATERIAL.get(color, materials.DEFAULT))
 
 
 def f(v):

@@ -13,18 +13,19 @@ import mujoco
 import numpy as np
 
 from roboaide.robots import stretch3
-from tests.unit.behaviors import rig as testkit
-from tests.unit.robots import rig_stretch3 as bench
+from tests.helpers import steps
+from tests.unit.behaviors import rig
+from tests.unit.robots import rig_stretch3
 
 PFX = "robot/"
 STATUSES = {"accepted", "clipped", "unsupported", "rejected"}       # rejected only for "cannot be done in the current state"
 
 
 def fresh():
-    m, d = bench.scene()
+    m, d = rig_stretch3.scene()
     stretch3.place(m, d, PFX, (0, 0, 0))
     drv = stretch3.Driver(m, d, PFX)
-    bench.settle(m, d, drv, 0.3)
+    rig_stretch3.settle(m, d, drv, 0.3)
     return m, d, drv
 
 
@@ -33,7 +34,7 @@ def shape(r):
 
 
 def main():
-    c = testkit.Check("Stretch 3: common interface")
+    c = rig.Check("Stretch 3: common interface")
     sig = {name: list(inspect.signature(getattr(stretch3.Driver, name)).parameters) for name in
            ("__init__", "step", "capabilities", "state", "base_velocity", "joints", "gripper", "busy")}
     want = {"__init__": ["self", "model", "data", "prefix"], "step": ["self"], "capabilities": ["self"], "state": ["self"],
@@ -46,14 +47,14 @@ def main():
     c.ok("state() has base (pos, yaw, vel, wz), joints (q, qd, tau, plus the raw value tau_raw), grippers, ee", {"base", "joints", "grippers", "ee"} <= set(st)
          and {"pos", "yaw", "vel", "wz"} <= set(st["base"]) and all(set(v) == {"q", "qd", "tau", "tau_raw"} for v in st["joints"].values())
          and "right" in st["grippers"] and "right" in st["ee"], str(sorted(st["joints"])))
-    # force readings are 50 ms moving averages: the raw wheel torque changes every step, the average equals the mean of the raw values of the last 25 steps
-    raws = []
-    for _ in range(30):
-        bench.run(m, d, drv, 0.002)
+    # force readings are 50 ms moving averages: the raw wheel torque changes every step, the average equals the mean of the raw values of the steps of the last 50 ms
+    raws, n = [], steps(0.05, m.opt.timestep)
+    for _ in range(n + 5):
+        rig_stretch3.run(m, d, drv, m.opt.timestep)
         raws.append(drv.state()["joints"]["joint_lift"]["tau_raw"])
     st = drv.state()
-    c.ok("forces in state() are 50 ms moving averages (tau = mean of tau_raw over the last 25 steps; grip force and effort percentages also have *_raw)", abs(st["joints"]["joint_lift"]["tau"] - float(np.mean(raws[-25:]))) < 1e-6
-         and "force_n_raw" in st["grippers"]["right"] and st.get("smoothing_s") == 0.05, f"{st['joints']['joint_lift']['tau']:.4f} vs {float(np.mean(raws[-25:])):.4f}")
+    c.ok("forces in state() are 50 ms moving averages (tau = mean of tau_raw over the steps of the last 50 ms; grip force and effort percentages also have *_raw)", abs(st["joints"]["joint_lift"]["tau"] - float(np.mean(raws[-n:]))) < 1e-6
+         and "force_n_raw" in st["grippers"]["right"] and st.get("smoothing_s") == 0.05, f"{st['joints']['joint_lift']['tau']:.4f} vs {float(np.mean(raws[-n:])):.4f}")
 
     cases = [
         ("base_velocity normal", lambda: drv.base_velocity(0.1, 0, 0, 0.5), "accepted", ""),
@@ -115,16 +116,16 @@ def main():
     drv.native.end_of_arm.move_to("stretch_gripper", 0)
     t0 = d.time
     while drv.busy() and d.time - t0 < 20:
-        bench.run(m, d, drv, 0.1)
+        rig_stretch3.run(m, d, drv, 0.1)
     c.ok("the commands above all finish (busy() back to false)", not drv.busy(), f"{d.time - t0:.1f} s")
     drv.base_velocity(0.2, 0, 0, 1.0)
     c.ok("busy() is true after base_velocity", drv.busy())
-    bench.run(m, d, drv, 4.0)
+    rig_stretch3.run(m, d, drv, 4.0)
     c.ok("stops by itself when the duration is over (decelerating to 0), busy() back to false", not drv.busy() and abs(drv.state()["base"]["vel"][0]) < 1e-3, f"{drv.state()['base']['vel'][0]:.4f}")
     drv.joints("torso", [0.8], 4.0)
     t0 = d.time
     while drv.busy() and d.time - t0 < 10:
-        bench.run(m, d, drv, 0.02)
+        rig_stretch3.run(m, d, drv, 0.02)
     dt = d.time - t0
     c.ok("joints(torso, [0.8], 4.0): completes in the duration (4 s ± 0.1) and arrives", abs(dt - 4.0) < 0.1 and abs(drv.state()["joints"]["joint_lift"]["q"] - 0.8) < 1e-3, f"{dt:.2f} s, lift {drv.state()['joints']['joint_lift']['q']:.4f}, contact events {drv.native.lift.status['guarded_event']}, effort {drv.native.lift.status.get('guard_effort_pct')}")
     caps = drv.capabilities()

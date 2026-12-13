@@ -1,16 +1,19 @@
-"""Simulation speed-ups. Only the thread pool (threads) leaves the results unchanged; sleeping (setup + step) is much faster but
-changes the results for small objects, and is only for previews and debugging.
+"""Simulation speed-ups: sleeping and the thread pool. Episodes with a real robot run with sleeping on (the adapters switch it on
+with SLEEP_TOL); stand-in tests, settling, the opening builder and checks run with it off. Threads leave results bit for bit unchanged.
 
 Usage (after the scene is built and the settled poses are set):
     from roboaide.physics import speed as sim_speed
     sim_speed.setup(model, data)                  # switch sleeping on, and let furniture held by position actuators sleep too
     ...
     sim_speed.step(model, data)                   # instead of mujoco.mj_step(model, data)
-Note: on the whole of S01 the results with and without sleeping **do not match**: directly driven things (drawers, doors, bed,
-overbed table) agree, but the final positions of a dozen small objects differ by 1 mm to 6 cm, while in a control run that moves
-an unrelated object by 1 micrometre nothing differs by as much as 1 mm.
-So sleeping is only for previews, debugging and looking at results; settling, checks and real evaluation must not use it. The only
-speed-up that leaves results unchanged is threads().
+What sleeping changes: a sleeping object does not creep. With sleeping off, objects at rest drift slowly (a wheelchair wheel 10 mm,
+a window handle 2 mm over an episode); with it on they stay where they settled. Trajectories after a disturbance are chaotic either
+way (moving one unrelated object by 1 micrometre changes final positions by as much as sleeping does), so an episode with sleeping
+on is a different but equally valid run, and it is deterministic: the same episode gives the same result bit for bit.
+What sleeping must not change: what the task observes. A sleeping tree has no rows in data.contact, so code that reads the engine's
+contact table directly would see a cup resting on a table as unsupported. Every observation, grade and sensor therefore reads contacts
+through roboaide.physics.contacts, which keeps the contacts and forces of a tree from the step it fell asleep (see that module; a test
+forbids direct reads elsewhere).
 
 1. Sleeping (built into MuJoCo 4; off by default in the model's PHYSICS, switched on by setup())
   A kinematic tree (a free object, or a piece of jointed furniture) whose speed stays below sleep_tolerance for a short while "falls
@@ -32,13 +35,20 @@ speed-up that leaves results unchanged is threads().
   the resident) goes into the callback.
 """
 import os
+import weakref
 
 import mujoco
 
+from roboaide.names import resolve
+
 SLEEP = int(mujoco.mjtEnableBit.mjENBL_SLEEP)
-# The sleep tolerance of play (episodes, the bench backend, the home): 5e-3 was 14.2x faster than no sleep, and 1e-3 let 2 items move over
-# 1 mm. The compiled model keeps PHYSICS["sleep_tolerance"] (1e-3) and sleep
-# off; whoever switches sleep on for play passes this, not a literal.
+# The sleep tolerance of play (episodes, the bench backend, the home; the rooms' adapters pass none and get this). Measured against
+# 1e-3 (2026-12-13): on the s05 opening (8 seeds, 5 s asleep, then woken and run 1 s) 5e-3 froze a tree more than 1 mm from rest
+# on every seed (max 6.6 mm, bed_puppets), 1e-3 on none (max 0.43 mm); idle stepping at 1e-3 costs s01 +2.5 %, s02 -0.9 %,
+# s03 +0.1 %, s04 +1.1 %, s05 +19.1 %, s06 +1.0 %. 1e-3 is held back by what stays awake longer at it: 14 assets fail the settle
+# lint (not asleep in its window), ReadingStand's cover chatters, and in the walker room a used tissue creeps 1.8 mm in 10 s.
+# The compiled model keeps PHYSICS["sleep_tolerance"] (1e-3) and sleep off; whoever switches sleep on for play passes this,
+# not a literal.
 SLEEP_TOL = 5e-3
 
 
@@ -88,17 +98,76 @@ def disable_sleep(model, data=None):
     woken as well."""
     model.opt.enableflags &= ~SLEEP
     if data is not None:
+        apply_holds(model, data)
         mujoco.mj_forward(model, data)
 
 
 def wake_all(model, data):
     """Wake everything that sleeps. Call once after changing things the engine does not see, such as gravity, friction, mass or
-    brakes."""
+    brakes. Every tree leaves in the same state, just woken (tree_asleep = -mjMINAWAKE): the pass with sleeping off wakes the sleeping
+    trees but leaves each awake tree's countdown to sleep where its history put it, so two rooms with the same qpos and qvel (one of them
+    restored from a checkpoint) would fall asleep on different steps."""
     if not sleep_enabled(model):
         return
     model.opt.enableflags &= ~SLEEP
     mujoco.mj_forward(model, data)                 # one pass with sleeping off returns every tree to the awake state
     model.opt.enableflags |= SLEEP
+    ta = data.tree_asleep
+    ta[ta < 0] = -mujoco.mjMINAWAKE
+
+
+def wake(model, data, trees=None):
+    """The one wake-up for code that writes the state (qpos, qvel) and then steps on: wakes everything (wake_all) when one of `trees`
+    (kinematic tree ids; None: any tree) is asleep, else does nothing. Returns whether it woke.
+    MuJoCo 4.1 wakes a sleeping tree, and its island, by itself when a write changes its qpos or qvel (measured down to 1e-6). What it
+    cannot see is a hold: a pose written back unchanged every step at zero velocity lets the tree fall asleep under it, and when the
+    writing stops nothing changes, so the tree stays asleep where it was held (a box held 5 cm above a table and let go hovers there).
+    A writer calls this when its hold ends, and every path that places things calls it before stepping on; when MuJoCo has already
+    woken what was written, this does nothing (results unchanged bit for bit)."""
+    if not sleep_enabled(model):
+        return False
+    asleep = data.tree_asleep
+    if not (bool((asleep >= 0).any()) if trees is None else any(asleep[t] >= 0 for t in trees)):
+        return False
+    wake_all(model, data)
+    return True
+
+
+# Parked bodies (behaviors.core.park_body: collision off, PARK_DAMPING, velocity zeroed) are held still by one rule that depends on
+# sleeping. Sleep on: nothing is applied; the damped, contact-free tree falls asleep within the engine's minimum awake steps (it moves
+# about 5e-11 m first) and a sleeping tree is not integrated, so it then stays exactly where it is. Sleep off (checks, settling,
+# stand-in tests): each held body carries its own weight back through data.xfrc_applied (-mass x gravity at its centre of mass, the
+# point gravity acts at), so its acceleration is 0 and it does not move at all (damping alone let it sink at m g / c, 1e-7 m in 10 s).
+# An applied force would keep the tree awake, hence the split. model.body_gravcomp cannot do this at run time: the engine computes
+# gravity compensation only when the compiled model has a gravcomp body. The force is in mjSTATE_INTEGRATION (checkpoints, replay).
+# Re-applied whenever the sleep switch differs from the last application: hold(), setup(data), disable_sleep(data) and every step().
+_HELD = weakref.WeakKeyDictionary()     # model -> dict(f={body: weight force}, sleep=the sleep switch last applied)
+
+
+def hold(model, data, bodies, on=True):
+    """Hold (on) or let go (off) of parked bodies, by the rule above. Letting go only stops holding; the caller restores what was applied
+    before (behaviors.core keeps it)."""
+    H = _HELD.setdefault(model, dict(f={}, sleep=None))
+    for b in bodies:
+        if on:
+            H["f"][int(b)] = -float(model.body_mass[b]) * model.opt.gravity.copy()
+        else:
+            H["f"].pop(int(b), None)
+    H["sleep"] = None
+    apply_holds(model, data)
+
+
+def apply_holds(model, data):
+    H = _HELD.get(model)
+    if not H or not H["f"]:
+        return
+    s = sleep_enabled(model)
+    if H["sleep"] is s:
+        return
+    H["sleep"] = s
+    for b, f in H["f"].items():
+        data.xfrc_applied[b, :3] = 0.0 if s else f
+        data.xfrc_applied[b, 3:] = 0.0
 
 
 _WATCH = {}      # id(model) -> dict(act indices of the watched actuators, last ctrl of the previous step)
@@ -130,15 +199,14 @@ def setup(model, data=None, hold_suffix="_hold", extra_trees=()):
         if t >= 0 and all(a in acts for a in al) and model.tree_sleep_policy[t] == int(P.mjSLEEP_AUTO_NEVER):
             model.tree_sleep_policy[t] = int(P.mjSLEEP_ALLOWED)
             n += 1
-    # S01 bathroom sliding door: the leaf and the two dampers carry actuators (pull-in spring,
-    # one-way damping) and are allowed to sleep too; skipped when the model has no such bodies
-    auto = [n for n in ("bath_door_leaf", "bath_door_damper_n", "bath_door_damper_s") if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n) >= 0]
-    for name in list(extra_trees) + [n for n in auto if n not in extra_trees]:
-        t = int(model.body_treeid[model.body(name).id])
+    for name in extra_trees:
+        t = int(model.body_treeid[resolve(model, "body", name)])
         if t >= 0:
             model.tree_sleep_policy[t] = int(P.mjSLEEP_ALLOWED)
             n += 1
     _WATCH[id(model)] = dict(act=np.array(acts, int), last=None)
+    if data is not None:
+        apply_holds(model, data)
     return n
 
 
@@ -158,6 +226,7 @@ def step(model, data, n=1, each=None):
     everything if so.
     Each step is the room's common roboaide.physics.step.step (the capped step), not mujoco.mj_step directly."""
     from . import step as sim_contact
+    apply_holds(model, data)
     if _ctrl_changed(model, data):
         wake_all(model, data)
     if each is None:
@@ -175,9 +244,11 @@ THREADS = 1                 # default thread count of threads(); callers pass th
 
 def threads(data, n=None):
     """Create a thread pool for this data: constraint islands and collisions are computed in parallel, bit for bit identical to a
-    single thread. Single-threaded by default (without n, THREADS = 1 and no pool is created): for the room's rigid bodies 4 threads
-    are only 1.4–1.5 times faster and more threads add nothing, and connected flex bodies do not benefit at all; spare cores are
-    better used to run several episodes at once. Call once per MjData; no need to call again after mj_resetData."""
+    single thread. Single-threaded by default (without n, THREADS = 1 and no pool is created); the scene option `threads` sets more.
+    Measured on S01 (MuJoCo 4.1, fetch-cup with TIAGo): while the room sleeps 4 threads gain nothing (2.29 vs 2.26 ms per step); with
+    every body awake (2192 contacts) 37.3 -> 27.6 ms per step for 1.43 cores, and 8 threads add little (26.3 ms): the broad phase is
+    serial. Spare cores are usually better used to run several episodes at once. Call once per MjData; no need to call again after
+    mj_resetData."""
     n = THREADS if n is None else int(n)
     if n > 1:
         mujoco.mju_threadpool(data, n)
@@ -228,7 +299,7 @@ WORLD_THIN = 0.003          # a look geom of the world body thinner than this (h
 MAX_GEOMS = 32
 MIN_GEOMS = 48
 _GEOM_COPY = ("type", "size", "meshname", "pos", "quat", "fromto", "friction", "solref", "solimp", "condim", "contype", "conaffinity", "group",
-              "priority", "solmix", "margin", "gap", "rgba", "material", "density", "mass", "typeinertia", "fluid_coefs", "fluid_ellipsoid",
+              "priority", "margin", "gap", "rgba", "material", "density", "mass", "typeinertia", "fluid_coefs", "fluid_ellipsoid",
               "fitscale", "adhesion", "castshadow", "hfieldname", "userdata", "surfacevel")
 _ALT_COPY = ("type", "axisangle", "xyaxes", "zaxis", "euler")
 _OBJ_CACHE = {}
@@ -395,7 +466,7 @@ def body_geoms(model, body):
     """The geoms of a body together with the colliding geoms split_static moved into its pieces (<name>__split<k>): what a switch of
     a body's collision or display must act on (behaviors.core.park_body, the body_collide writer). body: name or id."""
     import numpy as np
-    b = body if isinstance(body, (int, np.integer)) else mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, body)
+    b = body if isinstance(body, (int, np.integer)) else resolve(model, "body", body)
     ids = [int(b)]
     name = model.body(int(b)).name
     if name and int(model.body_weldid[int(b)]) == 0:

@@ -70,6 +70,9 @@ KNOWN_MOVING = [
      "coffee cup on the desk: in the settle cache it rests on a single point on an apple, and after release it tips over and its lid "
      "slides off"),
     (("on_desk_03_peanut_1",), None, "a peanut nudged by the falling coffee cup"),
+    (("in_wastebasket_rubbish_03_apple_core",), ("breakfast-table-cabinet",),
+     "the apple core in the waste basket settles 5.1 mm / 16.6 deg under MuJoCo 4.1 (0 under 4.0.1): the settle data were made "
+     "under 4.0.1; remove when they are regenerated under 4.1"),
 ]
 
 
@@ -85,9 +88,9 @@ def one(task):
     import mujoco
 
     from benchmark.s01 import adapter
-    from roboaide.harness import backend as _bk
+    from roboaide.harness import backend
 
-    orig, orig_step = _bk.MujocoBackend.apply_initial, _bk.MujocoBackend.step
+    orig, orig_step = backend.MujocoBackend.apply_initial, backend.MujocoBackend.step
     snap = {}
 
     def copy(model, data):
@@ -110,8 +113,8 @@ def one(task):
             snap["start"] = copy(self.model, self.data)
         return orig_step(self, *a, **k)
 
-    _bk.MujocoBackend.apply_initial = wrap
-    _bk.MujocoBackend.step = step
+    backend.MujocoBackend.apply_initial = wrap
+    backend.MujocoBackend.step = step
     b, _, _ = adapter.build_opening(task)
     m = b.model
     d = snap.get("start", snap["pre"])

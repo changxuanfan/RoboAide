@@ -251,7 +251,8 @@ def _smooth(x, F, nv, iters, fixed=None):
 
 
 def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.10, back_body=0.02, back_cloth=0.045, gap_cloth=0.006, gap_body=0.003):
-    """parts: [dict(V, F, W, layer)], layer 0 is the body, larger is farther out (only parts with a layer are handled). Returns for
+    """parts: [dict(V, F, W, layer, rigid)], layer 0 is the body, larger is farther out (only parts with a layer are handled); rigid: an
+    item the layers over it leave as it is (shoes). Returns for
     each part dict(keep=faces kept, dV=rest vertex displacement, Wset=(vertex indices, new weights)). Computed once on the rest pose
     (the caller caches the result)."""
     res = [dict(keep=np.ones(len(p["F"]), bool), dV=np.zeros_like(p["V"]), Wset=None) for p in parts]
@@ -274,6 +275,10 @@ def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.
         for ii in order:                   # every layer inside it
             I = parts[ii]
             if I["layer"] >= O["layer"]:
+                continue
+            # a rigid item under a garment (shoes under the trouser hem) keeps its own faces, shape and skin weights: given the hem's shin
+            # weights and pulled in under it, the shoe's upper followed the shin, tore open wherever the ankle bent and showed the foot
+            if I["layer"] > 0 and I.get("rigid"):
                 continue
             # The outer layer says it neither hides nor pulls in the garment under it (the built sweater: the trousers already have a
             # gap at build time): only step 3, the weight swap (both layers follow the same bones)

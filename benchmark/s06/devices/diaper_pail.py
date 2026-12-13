@@ -13,8 +13,9 @@ so the least steady foot force past 60 deg is 20-25 N.
 import math
 
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
+from roboaide.physics.materials import spring_damping
 
-from .common import LIMIT, METAL, WHITE, box, cyl, published, quat_z, ring, v
+from .common import LIMIT, METAL, WHITE, box, cyl, published_parts, quat_z, ring, v
 
 ASSET = "diaper_pail"
 
@@ -25,11 +26,8 @@ LINER_R, LINER_WALL, LINER_TOP, LINER_M = 0.130, 0.002, 0.50, 0.04
 TIE_TRAVEL, CINCH = 0.10, 0.07
 
 
-def parts(p="diaper_pail", pos=(0, 0, 0), yaw=0.0, fixed=False):
-    """(world fragment, mesh assets, contact) of the published asset `diaper_pail` (final look, same joint names as the prototype
-    below; root body <p>_bin, the drawstring liner its own free root <p>_liner)."""
-    frag, mesh, contact = published(ASSET, p, pos, yaw, fixed)
-    return frag, mesh, contact
+parts = published_parts(ASSET, "diaper_pail", "final look, same joint names as the prototype below; root body <p>_bin, the drawstring liner "
+                                              "its own free root <p>_liner.")
 
 
 def xml(p="diaper_pail", pos=(0, 0, 0), yaw=0.0, liner=True):
@@ -47,7 +45,7 @@ def _pail(p="diaper_pail", pos=(0, 0, 0), yaw=0.0):
            + cyl(f"{p}_lid_disk", (0, -R_OUT, 0.006), R_OUT + 0.004, 0.006, WHITE) + "</body>")
     pedal = (f'<body name="{p}_pedal_body" pos="{v(0, -R_OUT + 0.03, 0.045)}">'
              f'<inertial pos="0 -0.05 0" mass="0.15" diaginertia="1e-4 1e-4 1e-4"/>'
-             f'<joint name="{p}_pedal" type="hinge" axis="1 0 0" range="0 25" {LIMIT} stiffness="0.6" springref="-8" damping="0.05" armature="1e-3"/>'
+             f'<joint name="{p}_pedal" type="hinge" axis="1 0 0" range="0 25" {LIMIT} stiffness="0.6" springref="-8" damping="{spring_damping(0.05, 0.6):g}" armature="1e-3"/>'
              + box(f"{p}_pedal_plate", (0, -0.065, 0), (0.06, 0.035, 0.006), METAL, 'friction="0.9 0.005 0.0001"') + "</body>")
     return (f'<body name="{p}" pos="{v(*pos)}" quat="{quat_z(yaw)}"><freejoint name="{p}_free"/>'
             f'<inertial pos="0 0 0.22" mass="2.65" diaginertia="0.06 0.06 0.03"/>' + body + lid + pedal + "</body>")
@@ -68,7 +66,7 @@ def liner_xml(p="diaper_pail", pos=(0, 0, 0), yaw=0.0):
 
 
 def equality(p="diaper_pail"):
-    return f'<joint name="{p}_link" joint1="{p}_lid" joint2="{p}_pedal" polycoef="0 {K} 0 0 0" solref="0.004 1" solimp="0.99 0.999 0.001 0.5 2"/>'   # pedal_bin's link (stiffer than the earlier 0.01)
+    return f'<joint name="{p}_link" joint1="{p}_lid" joint2="{p}_pedal" polycoef="0 {K} 0 0 0" solimp="0.99 0.999 0.001 0.5 2"/>'   # pedal_bin's link (stiffer than the earlier 0.01)
 
 
 def bindings(p="diaper_pail", items=(), liner=True):
@@ -89,7 +87,7 @@ def diaper_xml(name, pos):
 @register
 class S06DiaperPail(Behavior):
     """Lid angle and seal, pedal travel, items inside the bin, open time; the one-way pedal linkage; the liner."""
-    every = 4
+    every_s = 0.008
     contract = "Lid and pedal hinges coupled by an equality; a frame bin at the inside floor centre; items as free bodies."
     inputs = dict(lid=In("joint_pos", "lid hinge"), pedal=In("joint_pos", "pedal hinge"), bin=In("frame_pose", "inside floor centre"),
                   items=In("body_pose", "things that may go in", many=True, required=False), t=In("time"),

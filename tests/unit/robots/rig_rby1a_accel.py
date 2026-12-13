@@ -18,7 +18,7 @@ import numpy as np
 
 from roboaide.robots.rby1a import patch
 
-from . import rig_rby1a as bench
+from . import rig_rby1a
 
 OUT = os.path.join(tempfile.gettempdir(), "roboaide-tests", "robots/rby1a")
 LINEAR = (0.5, 1.0, 2.0, 3.0, 5.0)
@@ -47,7 +47,7 @@ def robot_spec(payload=0.0):
 class Probe:
     def __init__(self, m, d, drv):
         self.m, self.d, self.drv = m, d, drv
-        P = bench.PREFIX
+        P = rig_rby1a.PREFIX
         self.group = {}
         for g in range(m.ngeom):
             n = m.body(m.geom_bodyid[g]).name.replace(P, "")
@@ -119,9 +119,9 @@ def _run(m, d, drv, probe, seconds):
 
 def case(posture, kind, a):
     spec = robot_spec(PAYLOAD if posture == "arms_forward_3kg" else 0.0)
-    m, d, drv = bench.scene(robot_spec=spec, home=False)
+    m, d, drv = rig_rby1a.scene(robot_spec=spec, home=False)
     drv.set_pose(dict(patch.HOME, **(ARMS_FORWARD if posture == "arms_forward_3kg" else {})))
-    bench.run(m, d, drv, 0.5)
+    rig_rby1a.run(m, d, drv, 0.5)
     pr = Probe(m, d, drv)
     if kind == "accelerate":
         drv.set_base_acceleration(a, 1.0)
@@ -131,7 +131,7 @@ def case(posture, kind, a):
     elif kind == "brake":
         drv.set_base_acceleration(1.0, 1.0)
         drv.base_velocity(1.5, 0, 0, 60.0)
-        bench.run(m, d, drv, 2.5)
+        rig_rby1a.run(m, d, drv, 2.5)
         drv.set_base_acceleration(a, 1.0)
         drv.base_velocity(0.0, 0, 0, 1.0)
         pr.reset()

@@ -7,7 +7,8 @@ its behaviours, driven by forces at its named frames like a hand would, with a n
   bar_grab_fold            parked up the room's catch holds it (< 2 deg in 2 s), a 2 N touch does not release it, a push of <= 15 N at
                            its free end does, and it falls to its down stop (> 85 deg) and stays there
   mirror_magnifier_arm     friction holds a swung-out arm (< 1 deg in 2 s)
-  rail_towel_heated        a 2 N and a 3 N press on the rocker's on face switch it on (BistableRocker, on = low end, as the room binds it)
+  rail_towel_heated        a 4 N press on the rocker's on face switches it on, a 2 N brush does not (BistableRocker, on = low end, the
+                           room's torque: about 3.5 N at the face)
   shower_column + twin     the rain head unscrews: after 3 turns ThreadedCap releases it to the free twin (c55 descale)
   cord_pull_emergency      a 6 N pull at the bead pulls the switch > 8 mm and counts a press (SpringReturnButton)
 
@@ -75,10 +76,10 @@ C.ok("unlocked: the door opens > 60 deg", R["unlocked_door_deg"] > 60, R["unlock
 
 # ---- fold-down grab bar: parked up it is held by the room's parking catch (bindings.CATCHES: Latch magnetic catch on the fold joint);
 # a light touch does not release it, a hand pushing the free end down (<= 15 N) does, and then it falls to its down stop by itself
-from benchmark.s04 import bindings as s04b
+from benchmark.s04 import bindings
 
 fb = Asset("bar_grab_fold").meta
-tq, rng = next((t, r) for j, t, r in s04b.CATCHES if j == "wc_bar_fold_fold")
+tq, rng = next((t, r) for j, t, r in bindings.CATCHES if j == "wc_bar_fold_fold")
 catch = [dict(name="fb_catch", type="Latch", bind=dict(door="fb_fold", door_spring="fb_fold"), params=dict(magnet_torque=tq, magnet_range=rng, closed="lo"))]
 b = Bench([Placed("bar_grab_fold", "fb", pos=(0, 0, 0.78))], catch)
 b.run(2.0)
@@ -115,17 +116,17 @@ C.ok("the swung-out arm holds its pose (< 1 deg in 2 s)", R["magnifier_drift_deg
 # ---- towel rail rocker
 tr = Asset("rail_towel_heated").meta
 spec = [dict(name="rail", type="BistableRocker", bind=dict(joint="tr_rocker", spring="tr_rocker", damping="tr_rocker", frictionloss="tr_rocker"),
-             params=dict(initial="off", torque=0.008, on_side=s04b.ROCKER_ON_SIDE["rail_heat"]))]          # as the room binds it
+             params=dict(initial="off", torque=bindings.SMALL_ROCKER_TORQUE["rail_heat"], on_side=bindings.ROCKER_ON_SIDE["rail_heat"]))]  # as the room binds it
 b = Bench([Placed("rail_towel_heated", "tr")], spec)
 b.run(0.3)
 C.ok("rail rocker starts off", not b.obs("rail.on"))
 face = tr["frames"]["rocker_on_face"]["pos"]
-b.point_force = [("tr_rocker", face, (-3.0, 0, 0))]
+b.point_force = [("tr_rocker", face, (-4.0, 0, 0))]
 b.run(0.3)
 b.release()
 b.run(0.3)
 R["rail_on"] = bool(b.obs("rail.on"))
-C.ok("a 3 N press on the rocker switches the heating on", R["rail_on"])
+C.ok("a 4 N press on the rocker switches the heating on", R["rail_on"])
 b = Bench([Placed("rail_towel_heated", "tr")], spec)
 b.run(0.3)
 b.point_force = [("tr_rocker", face, (-2.0, 0, 0))]
@@ -133,7 +134,7 @@ b.run(0.3)
 b.release()
 b.run(0.3)
 R["rail_on_2N"] = bool(b.obs("rail.on"))
-C.ok("a 2 N press switches it on too", R["rail_on_2N"])
+C.ok("a 2 N brush does not switch it (rocker band 1.5-5 N at the hand's lever)", not R["rail_on_2N"])
 
 # ---- rain head unscrews to its free twin (ThreadedCap)
 spec = [dict(name="thread", type="ThreadedCap",

@@ -19,6 +19,7 @@ import subprocess
 import threading
 import time
 
+from .. import cores as cores_
 from . import config, records, runner
 from .agent.util import sha_file
 
@@ -36,7 +37,7 @@ def tool_home(cfg, harness):
     return os.path.join(c if os.path.isabs(c) else os.path.join(ROOT, c), "model_tools", harness)
 
 
-RENDER_GPU_GB = 18.0        # GPU memory one episode's render process holds (S01, 1280 x 720, OptiX on an A100: 14 to 16.5 GB measured)
+RENDER_GPU_GB = 18.0        # GPU memory one episode's render process holds from its prewarm on (S01, 1280 x 720, OptiX on an A100: 14 to 16.5 GB measured)
 
 
 def gpu_table():
@@ -52,9 +53,9 @@ DEPTH_THREADS = 4           # threads one episode may use for the rays of a dept
 
 
 def depth_threads(cfg, cores=None):
-    """Threads an episode of this batch uses for a depth picture: the machine's cores shared among the episodes that run side by
-    side, at most DEPTH_THREADS. The picture does not depend on the number."""
-    cores = int(cores or os.cpu_count() or 1)
+    """Threads an episode of this batch uses for a depth picture: the cores the batch may use (roboaide/cores.py: at most 32, with
+    headroom, of those this process may use) shared among the episodes that run side by side, at most DEPTH_THREADS. The picture does not depend on the number."""
+    cores = int(cores or cores_.cores(quiet=True))
     return max(1, min(DEPTH_THREADS, cores // max(1, int(cfg["machine"]["parallel"]))))
 
 
@@ -62,15 +63,16 @@ def cpu_notes(cfg, cores=None):
     """A line for the plan: what the episodes that run side by side take of the CPU. One episode uses one core while the world
     runs and, while the world stands still, up to depth_threads for a depth picture or what the model's own code starts; the
     render process works on the GPU. Nothing is refused."""
-    cores = int(cores or os.cpu_count() or 1)
+    given = cores
+    cores = int(cores or cores_.cores(quiet=True))
     k = min(int(cfg["machine"]["parallel"]), len(config.episodes(cfg)))
     return [f"CPU: {cores} cores; {k} episode(s) at a time, each one core for the simulation and {depth_threads(cfg, cores)} thread(s) for a depth picture"
-            + (". MORE EPISODES THAN CORES: they will slow each other down" if k > cores else "")]
+            + ("" if given else f" (cores: {cores_.choose()[1]})") + (". MORE EPISODES THAN CORES: they will slow each other down" if k > cores else "")]
 
 
 def gpu_notes(cfg, table=None):
     """Lines for the plan: how much GPU memory the episodes that run side by side take for rendering on each GPU, and what is there.
-    Every episode with Blender images holds about RENDER_GPU_GB for its render process from its first image on. Nothing is refused
+    Every episode with Blender images holds about RENDER_GPU_GB for its render process from its prewarm (while the opening plays) on. Nothing is refused
     here: a render process that does not get its memory ends its episode as a harness fault, which is not counted and can be
     resumed. `table`: as gpu_table() returns it (tests pass their own)."""
     mach, dev = cfg["machine"], cfg["dev"]

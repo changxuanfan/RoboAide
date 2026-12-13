@@ -41,9 +41,10 @@ import os
 import mujoco
 import numpy as np
 
-from roboaide.physics import soft_surface
+from roboaide import paths
+from roboaide.physics import contacts, soft_surface
 
-DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+DATA = paths.room_data("s04")
 SOFT_FILE = os.path.join(DATA, "soft.json")
 NAME = "towel_flex"
 HANG_EQ = "towel_flex_hang"
@@ -149,7 +150,6 @@ class FlexTowel:
         self.bars = [g for g in self.bars if g >= 0]
         self.trees = np.array(sorted({int(model.body_treeid[b]) for b in self.bodies}), int)
         self.weight = float(model.body_mass[self.bodies].sum() * abs(model.opt.gravity[2]))
-        self._f6 = np.zeros(6)
         self._hung_s, self._since = 0.0, 1.0
         self._last = dict(ok=False, share=0.0, bar=-1, coverage=0.0, touched=False, low=False)
 
@@ -209,29 +209,27 @@ class FlexTowel:
 
     def support(self, actor_geoms=None):
         """One reading of the support rule: the vertical force the rail's bars push the towel up with (sum over the bars, from the
-        contact rows), whether a robot / person geom touches it, whether a vertex is near the floor. None while a vertex tree of the
-        towel sleeps (a sleeping tree has no contact rows; the last awake reading stands)."""
+        contact rows), whether a robot / person geom touches it, whether a vertex is near the floor. Contacts come from
+        roboaide/physics/contacts.py, so a sleeping towel reads as it fell asleep."""
         m, d = self.m, self.d
-        if (d.tree_asleep[self.trees] >= 0).any():
-            return None
         P = self.vertices()
         low = bool(P[:, 2].min() < FLOOR_Z)
         load = np.zeros(len(self.bars))
         touched = False
-        n = d.ncon
-        fl = d.contact.flex[:n]
+        T = contacts.table(m, d)                   # a sleeping cloth keeps the contacts it fell asleep with
+        fl = T.flex
         rows = np.flatnonzero((fl[:, 0] == self.flex) | (fl[:, 1] == self.flex))
         if len(rows):
             first = fl[rows, 0] == self.flex
-            other = np.where(first, d.contact.geom[rows, 1], d.contact.geom[rows, 0])
+            other = np.where(first, T.geom[rows, 1], T.geom[rows, 0])
             ok = other >= 0
             rows, first, other = rows[ok], first[ok], other[ok]
             if actor_geoms is not None and len(other):
                 touched = bool(actor_geoms[other].any())
             on_bar = np.isin(other, self.bars)
             for i, fst, g in zip(rows[on_bar], first[on_bar], other[on_bar]):
-                mujoco.mj_contactForce(m, d, int(i), self._f6)
-                fz = float(d.contact.frame[i, 2::3] @ self._f6[:3])     # world z of the force on the second side (frame rows: normal, t1, t2)
+                f6 = T.force(i)
+                fz = float(T.frame[i, 2::3] @ f6[:3])     # world z of the force on the second side (frame rows: normal, t1, t2)
                 load[self.bars.index(int(g))] += -fz if fst else fz
         share = float(load.sum() / self.weight) if self.weight > 0 else 0.0
         k = int(np.argmax(load)) if len(load) else -1

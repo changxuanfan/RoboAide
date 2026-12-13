@@ -1,1 +1,1 @@
-{"physics_rules": "all"}
+{"note": "the room's own physics rule switches (physics_rules, read by physics.table_rules.room_rules); the room has no settled poses", "physics_rules": "all"}

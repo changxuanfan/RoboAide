@@ -148,8 +148,13 @@ class ClaudeCode:
 
     def session_files(self, cwd, session_id):
         home = self.home or os.path.join(os.path.expanduser("~"), ".claude")
-        slug = "".join(ch if ch.isalnum() else "-" for ch in os.path.abspath(cwd))      # how Claude Code names a project folder
-        return sorted(glob.glob(os.path.join(home, "projects", slug, session_id + "*")))
+        found = set()
+        # how Claude Code names a project folder: from its working folder as the process sees it, i.e. with symbolic links resolved;
+        # the folder as given is tried too
+        for path in dict.fromkeys((os.path.realpath(cwd), os.path.abspath(cwd))):
+            slug = "".join(ch if ch.isalnum() else "-" for ch in path)
+            found.update(glob.glob(os.path.join(home, "projects", slug, session_id + "*")))
+        return sorted(found)
 
 
 class Codex:

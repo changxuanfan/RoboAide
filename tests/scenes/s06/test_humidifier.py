@@ -5,7 +5,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-from benchmark.s06.devices import humidifier as hu
+from benchmark.s06.devices import humidifier
 from tests.scenes.s06.devkit import Bench
 from tests.unit.behaviors.rig import Check
 
@@ -14,8 +14,8 @@ CRIB = (1.0, 0.0)
 
 
 def bench():
-    specs, frames = hu.bindings("hum", target=CRIB)
-    w, a, c = hu.parts("hum")
+    specs, frames = humidifier.bindings("hum", target=CRIB)
+    w, a, c = humidifier.parts("hum")
     b = Bench(w, specs, frames, asset=a, contact=c)
     b.run(0.5)
     return b
@@ -33,7 +33,7 @@ def knob(b, idx):
 
 
 def tank_out(b):
-    b.teleport("hum_tank", (0.35, 0.0, 0.001 - hu.BASE_H))    # standing on the floor beside the base
+    b.teleport("hum_tank", (0.35, 0.0, 0.001 - humidifier.BASE_H))    # standing on the floor beside the base
     b.run(1.0)
 
 
@@ -71,10 +71,8 @@ C.ok("high uses 0.35 L/h (+-10 %)", abs(rate - 0.35) <= 0.035, f"{rate:.3f} L/h"
 tank_out(b)
 C.ok("negative: tank taken off while on: mist stops", not b.obs("hum.misting"))
 tank_in(b)
-b.w.fields["power"].set_on("mains", False)
 b.run(1.0)
-C.ok("battery powered: a mains power cut does not stop the mist", b.obs("hum.misting"))
-b.w.fields["power"].set_on("mains", True)
+C.ok("always powered: with the tank back it mists again", b.obs("hum.misting"))
 b.run(1.0)
 
 # ---- nozzle: turned by hand, stays, reports its angle to the crib

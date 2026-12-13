@@ -15,7 +15,6 @@ import os
 from copy import deepcopy
 
 import mujoco
-import numpy as np
 
 from benchmark.common import wheel_rolling
 from roboaide.behaviors import World
@@ -32,8 +31,12 @@ SCENE_STATES = list(room.openings())
 DEFAULT_OPTIONS = dict(massing=False)
 
 # places the stand-in robot can go to (x, y, heading deg) in the room's local frame
-ROBOT_PLACES = {"entry": (4.55, 1.30, 180.0), "work_aisle": (1.20, 1.60, 90.0), "dining": (3.00, 3.25, -20.0)}   # room 5.0 x 4.0;
+ROBOT_PLACES = {"entry": (4.55, 1.30, 180.0), "work_aisle": (1.20, 1.60, 90.0), "dining": (3.00, 3.25, -20.0),   # room 5.0 x 4.0;
+                "entry_north": (4.65, 1.65, 180.0), "entry_south": (4.45, 1.00, 180.0)}
 #   dining = the W approach zone, facing the table (layout.ROBOT_ZONES)
+# the default start per opening: "entry", except where the old person sits in it (the wheelchair is 0.14 m into "entry" in the
+# slider and entry openings; no pose within 0.30 m of it is clear there for every robot)
+DEFAULT_PLACE = {"old_person_entry": "entry_north", "old_person_slider": "entry_south"}
 
 NAMES = dict(objects=list(breakfast.BREAKFAST_ITEMS), fixtures=["s02_shell"], frames=[], regions=[], levels={}, places=sorted(ROBOT_PLACES),
              postures=["floor", *[s for s in SCENE_STATES if s != "empty"]], scene_states=SCENE_STATES, tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"],
@@ -60,8 +63,8 @@ class KitchenBackend(MujocoBackend):
             super().step()
             h.impacts(incoming)
         if self._grips is None:                 # docs/household.md 4a: grips_step after every physics step in scenes with people openings
-            from roboaide.resident import household_poses as HO
-            self._grips = HO.grips_step if any((mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_EQUALITY, e) or "").startswith(HO.GRIP)
+            from roboaide.resident import household_poses
+            self._grips = household_poses.grips_step if any((mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_EQUALITY, e) or "").startswith(household_poses.GRIP)
                                                for e in range(self.model.neq)) else False
         if self._grips:
             self._grips(self.model, self.data)
@@ -105,6 +108,11 @@ class NoResident:
     def contact_parts(self):
         return {}
 
+
+def spawn_floors(model, data):
+    """The geoms a robot start may touch (roboaide.robots.clearance.spawn_pose): the floor slab."""
+    return ("s02_shell_floor",)
+
     def frame(self, name):
         return None
 
@@ -131,61 +139,6 @@ def registry(cameras):
 CHAIR_STALE = ("wheelchair_brake_", "wheelchair_shoe_", "wheelchair_shoearm_", "wheelchair_roller_", "wheelchair_fold",
                "wheelchair_brace_", "wheelchair_sling_", "wheelchair_back_", "wheelchair_cushion")
 PEOPLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "room_state.json")      # its "people"
-
-
-
-
-ROBOT_CLEAR_M = 0.10      # a lineup robot starts at least this far from people, furniture, things and the wheelchair (the floor slab aside)
-
-
-def robot_clearance(model, data, cutoff=ROBOT_CLEAR_M + 0.02, floors=("s02_shell_floor",)):
-    """(distance m, robot body, other body) of the closest pair between the robot's colliding geoms and anything else that collides,
-    the floor slab aside; cutoff when nothing is nearer. The robot geoms' margin is raised to cutoff for one collision pass (restored)."""
-    import mujoco
-    rg = np.array([model.body(int(model.geom_bodyid[g])).name.startswith("robot/") for g in range(model.ngeom)])
-    fl = np.array([model.geom(g).name in floors for g in range(model.ngeom)])
-    keep = model.geom_margin.copy()
-    model.geom_margin[rg] = np.maximum(model.geom_margin[rg], cutoff)
-    try:
-        mujoco.mj_forward(model, data)
-        best = (cutoff, "", "")
-        for i in range(data.ncon):
-            c = data.contact[i]
-            g1, g2 = int(c.geom[0]), int(c.geom[1])
-            if rg[g1] == rg[g2] or fl[g1] or fl[g2]:
-                continue
-            dist = float(mujoco.mj_geomDistance(model, data, g1, g2, cutoff, None))
-            if dist < best[0]:
-                r, o = (g1, g2) if rg[g1] else (g2, g1)
-                best = (dist, model.body(int(model.geom_bodyid[r])).name, model.body(int(model.geom_bodyid[o])).name)
-    finally:
-        model.geom_margin[:] = keep
-        mujoco.mj_forward(model, data)
-    return best
-
-
-def free_robot_pose(rob, model, data, pose, step=0.05, reach=2.0):
-    """The nearest start pose to `pose` (same heading) where the robot is ROBOT_CLEAR_M clear of everything (robot_clearance): the pose
-    itself, then the named places, then rings of `step` around it inside the room. Places the robot there; returns (pose, clearance)."""
-    import math
-
-    import mujoco
-    W, D = room.geometry()["size"]
-    cands = [tuple(pose)] + sorted((tuple(p[:2]) + (pose[2],) for p in ROBOT_PLACES.values()),
-                                   key=lambda p: math.hypot(p[0] - pose[0], p[1] - pose[1]))
-    n = int(round(reach / step))
-    ring = sorted(((i * step, j * step) for i in range(-n, n + 1) for j in range(-n, n + 1) if (i or j)), key=lambda v: math.hypot(*v))
-    cands += [(pose[0] + dx, pose[1] + dy, pose[2]) for dx, dy in ring
-              if 0.25 <= pose[0] + dx <= W - 0.25 and 0.25 <= pose[1] + dy <= D - 0.25]
-    q0, v0 = data.qpos.copy(), data.qvel.copy()
-    for p in cands:
-        data.qpos[:], data.qvel[:] = q0, v0
-        rob.place(p[0], p[1], math.radians(p[2]))
-        mujoco.mj_forward(model, data)
-        c = robot_clearance(model, data)
-        if c[0] >= ROBOT_CLEAR_M:
-            return tuple(round(float(x), 4) for x in p), c
-    raise RuntimeError(f"no start pose within {reach} m of {pose} is {ROBOT_CLEAR_M} m clear for robot {rob.name}")
 
 
 def people_snapshot(state):
@@ -232,6 +185,9 @@ def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
     return Resident(model, data, h, body, "wheelchair")
 
 
+TIME_OPTION = "time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)
+
+
 def build(scene_state="empty", persona=None, options=None):
     """Build an S02 opening. options: robot, robot_pose, massing (planning blocks), gate (design-gate block-out), images ("mujoco" / "blender"), sleep, threads,
     time (day / evening / night, for the look), lights (None: time-of-day presets; "all_on" / "one_on:<light>": task lighting)."""
@@ -244,7 +200,8 @@ def build(scene_state="empty", persona=None, options=None):
         raise KeyError(f"no robot {opt['robot']!r}; available: standin, {', '.join(LINEUP_ROBOTS)}")
     scene = room.build(opening=scene_state, massing=bool(opt["massing"]), time=opt["time"], gate=bool(opt["gate"]),
                        lights=opt["lights"])
-    pose = tuple(opt["robot_pose"] or ROBOT_PLACES["entry"])
+    from roboaide.robots import clearance
+    place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, DEFAULT_PLACE.get(scene_state, "entry"))
     rob = None
     spec = room.openings()[scene_state]
     humans = []
@@ -277,8 +234,8 @@ def build(scene_state="empty", persona=None, options=None):
     if humans:
         resident = _seat_old_person(model, data, humans[0], spec, state=scene_state, snapshot=bool(opt["settled"] and opt["people_snapshot"]))
     robot_clear = None
-    if rob is not None and opt["robot_pose"] is None:   # the default place: moved to the nearest free one (the old person sits at P4/P5
-        pose, robot_clear = free_robot_pose(rob, model, data, pose)     # in the slider / entry openings, 0.14 m into "entry")
+    if rob is not None and place_name is not None:      # the default or a named place: the nearest clear pose within 0.30 m, or an error
+        pose, robot_clear = clearance.spawn_pose(rob, model, data, pose, spawn_floors(model, data), place_name)
     b_rows, frames, fields = bindings.make(model, data, lights=[L["name"] for L in scene["scene"].lights],
                                            wiring=(scene.get("shell") or {}).get("wiring"))
     bf_rows, bf_frames = breakfast.rows(model)
@@ -295,14 +252,17 @@ def build(scene_state="empty", persona=None, options=None):
     if scene_state == "breakfast":                      # clear-breakfast: evidence of the @s02. observations, drop history
         b.evidence = breakfast.Evidence(b)
         b.breakfast = breakfast.History(b)
+    b.light_time = opt["time"]
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
+        from roboaide.resident.render_look import with_people
+        b.scene_look = with_people(b.scene_look, humans)
         b.images = BlenderImages(time=opt["time"])
     elif opt["images"] != "mujoco":
         raise ValueError(f"unknown image backend {opt['images']!r}")
     sleep = opt["sleep"] if opt["sleep"] is not None else rob is not None
     if sleep:
-        b.enable_sleep(5e-3, threads=int(opt["threads"]))
+        b.enable_sleep(threads=int(opt["threads"]))
     b.info = dict(scene=SCENE_ID, state=scene_state, robot=opt["robot"], standin_robot=rob is None, sleep=bool(sleep), images=opt["images"],
                   robot_pose=list(pose), robot_clear=(None if robot_clear is None else [round(robot_clear[0], 4), *robot_clear[1:]]),
                   n_body=int(model.nbody), n_geom=int(model.ngeom), instances=len(scene["info"]), massing=bool(opt["massing"]),

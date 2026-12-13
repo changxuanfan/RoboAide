@@ -11,6 +11,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from roboaide.behaviors import World
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, build, dof
 
 C = Check("threaded cap release")
@@ -28,7 +29,7 @@ m, d = build(XML, EQ)
 w = World(m, d, BIND)
 O = w.observables
 C.ok("rise binding defaults to the rise_spring joint", w.behaviors["cap"]._bind.get("rise_qpos") == "cap_rise" and w.behaviors["cap"]._bind.get("rise") == "cap_rise")
-w.advance(200)
+w.advance(steps(0.4, w.dt))
 grip = m.equality("grip").id
 d.eq_active[grip] = 1                                   # the hand holds the bottle
 t = 0

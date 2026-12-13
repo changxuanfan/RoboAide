@@ -127,12 +127,12 @@ POSTURE_POS = {"lying": [0.0, 0.0, 0.62], "semi": [0.0, 0.0, 0.70], "edge": [0.0
 
 def build(scene_state="lying", persona=None, options=None):
     """Builds the small scene. Returns a MujocoBackend (with the stand-in robot attached)."""
-    from roboaide.behaviors import World as SimWorld
+    from roboaide.behaviors import World
     model = mujoco.MjModel.from_xml_string(XML)
     data = mujoco.MjData(model)
     data.mocap_pos[model.body_mocapid[model.body("p_torso").id]] = POSTURE_POS[scene_state]
     mujoco.mj_forward(model, data)
-    sim = SimWorld(model, data, [], frames={}, fields={})
+    sim = World(model, data, [], frames={}, fields={})
     ref = [None]
     resident = ToyResident(ref, scene_state, persona)
     wid, wg = model.body_mocapid[model.body("wet_patch").id], model.geom("wet_patch_g").id

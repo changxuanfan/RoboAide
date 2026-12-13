@@ -7,11 +7,10 @@ the visual state the renderer reads (the same keys as roboaide.render.presets.NI
     lights.visual_state("one_on", "lamp_bedside")  # only the bedside lamp
 Glows (night light, screens, LEDs) are not lights of the spec and are left as the opening has them."""
 import json
-import os
 
 from roboaide import paths
 
-SPEC = os.path.join(paths.ROOT, "benchmark", "s01", "data", "lights.json")
+SPEC = paths.room_data("s01", "lights.json")
 # light of the spec -> the emission target(s) the renderer switches (presets._lamp_targets / the Lamp behaviours' outputs)
 TARGET = {"ceiling_main": "ceiling_main", "ceiling_bed": "ceiling_bed", "ceiling_armchair": "ceiling_armchair", "ceiling_entry": "ceiling_entry", "ceiling_entry2": "ceiling_entry2",
           "bed_head_light": "bed_head_light", "lamp_bedside": "lamp_bedside_bulb", "floor_lamp": "floor_lamp_bulb"}

@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 import bpy
 
-from roboaide.render import presets as P
+from roboaide.render import presets
 from tests.helpers import Check
 
 N, SIZE, H = 160, 8.0, 1.0           # pixels per side, plane edge (m), light height (m)
@@ -48,7 +48,7 @@ def render(power, typ, cone=None, blend=0.0):
         p = os.path.join(td, "x.exr"); img.save_render(p)
         px = _diffdir(p)
     Y = 0.2126 * px[..., 0] + 0.7152 * px[..., 1] + 0.0722 * px[..., 2]
-    return math.pi * P.LM_PER_W * Y.astype(np.float64)
+    return math.pi * presets.LM_PER_W * Y.astype(np.float64)
 
 
 def _diffdir(path):
@@ -61,21 +61,21 @@ def _diffdir(path):
 C = Check("spot light power from lumens")
 LM, K = 800.0, 4000                   # 4000 K: CCT_RGB white, Y = 1, so lux on the plane = lumens through it / area
 pix = (SIZE / N) ** 2
-for cone, blend in ((80.0, 0.5), (60.0, 0.4), (P.SPOT_CONE_DEFAULT, P.SPOT_BLEND_DEFAULT)):
-    pw = P.power_from_lumens(LM, K, cone=cone, blend=blend)
+for cone, blend in ((80.0, 0.5), (60.0, 0.4), (presets.SPOT_CONE_DEFAULT, presets.SPOT_BLEND_DEFAULT)):
+    pw = presets.power_from_lumens(LM, K, cone=cone, blend=blend)
     E = render(pw, "SPOT", cone, blend)
     flux = float(E.sum() * pix)
     c = N // 2
     on_axis = float(E[c - 2:c + 2, c - 2:c + 2].mean())
-    want_axis = pw * P.LM_PER_W / (4 * math.pi) / H ** 2                  # point-light intensity on the axis
+    want_axis = pw * presets.LM_PER_W / (4 * math.pi) / H ** 2                  # point-light intensity on the axis
     C.ok(f"cone {cone:.0f}° blend {blend}: the plane receives the lamp's lumens (±2%)", abs(flux / LM - 1) < 0.02, f"{flux:.0f} lm of {LM:.0f}")
     C.ok(f"cone {cone:.0f}° blend {blend}: on-axis illuminance = P x 683 / 4π / h² (±2%)", abs(on_axis / want_axis - 1) < 0.02,
          f"{on_axis:.0f} lx, expected {want_axis:.0f}")
 # without the cone, a spot gets point-light power and delivers only its cone's share (the bug this guards)
-pw0 = P.power_from_lumens(LM, K)
+pw0 = presets.power_from_lumens(LM, K)
 E0 = render(pw0, "SPOT", 80.0, 0.5)
 f0 = float(E0.sum() * pix)
 C.ok("spot without cone: only (1 - cos 40°)/2 x 0.75 = 8.8% of the lumens arrive (why every spot must pass its cone)",
-     abs(f0 / LM - P.spot_flux_fraction(80.0, 0.5)) < 0.005, f"{f0:.0f} lm = {f0 / LM:.3f}")
-C.ok("point lights are unchanged (cone None)", P.power_from_lumens(LM, K) == LM / P.LM_PER_W)
+     abs(f0 / LM - presets.spot_flux_fraction(80.0, 0.5)) < 0.005, f"{f0:.0f} lm = {f0 / LM:.3f}")
+C.ok("point lights are unchanged (cone None)", presets.power_from_lumens(LM, K) == LM / presets.LM_PER_W)
 sys.exit(1 if C.fail else 0)

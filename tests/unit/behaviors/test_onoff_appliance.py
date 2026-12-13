@@ -1,5 +1,5 @@
 """OnOffAppliance and the sound field: a rocker or a button toggles an appliance, a spinning part spins up and coasts down, the
-indicator and the power draw follow, and every start and stop is a sound event that task checks can ask for.
+indicator and the watts reading follow, and every start and stop is a sound event that task checks can ask for.
 Run: MUJOCO_GL=egl .venv/bin/python tests/unit/behaviors/test_onoff_appliance.py"""
 import os
 import sys
@@ -8,6 +8,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from roboaide.behaviors import BindingError, World
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, build, push
 
 C = Check("on/off appliance and sound events")
@@ -25,30 +26,29 @@ B = dict(name="btn", type="SpringReturnButton", bind=dict(joint="btn", spring="b
 FAN_A = dict(name="fan_a", type="OnOffAppliance", bind=dict(switch=["rocker.on"], spin="fan_a_motor", spin_vel="fan_a", light="fan_a_led", at="fan_a"),
              params=dict(rpm=600.0, watts=30.0))
 FAN_B = dict(name="fan_b", type="OnOffAppliance", bind=dict(button="btn.press_count", spin_force="fan_b", spin_vel="fan_b"),
-             params=dict(socket="mains", rpm=300.0, watts=12.0, gain=0.01, torque_max=0.2))
+             params=dict(rpm=300.0, watts=12.0, gain=0.01, torque_max=0.2))
 NOISE = dict(name="noise", type="OnOffAppliance", bind=dict(button="btn.press_count"), params=dict(watts=3.0, sound_on="", sound_off="noise_stop"))
 BIND = [R, B, FAN_A, FAN_B, NOISE]
 
 
 def press(w):
     push(w, "btn", 3.0, 0.15)
-    w.advance(150)
+    w.advance(steps(0.3, w.dt))
 
 
 m, d = build(XML, actuator=ACT)
 w = World(m, d, BIND)
 O, snd = w.observables, w.fields["sound"]
-w.advance(200)
+w.advance(steps(0.4, w.dt))
 C.ok("at rest everything is off and silent", not O()["fan_a.running"] and not O()["fan_b.running"] and not O()["noise.running"]
      and O()["fan_a.rpm"] < 1 and O()["@sound.count"] == 0 and O()["@sound.events"] == [])
-C.ok("battery powered (socket None) counts as powered while off; nothing draws", O()["fan_a.powered"] and O()["fan_a.watts"] == 0.0 and O()["@power.mains.load_w"] == 0.0)
+C.ok("always powered: powered while off; reads 0 W", O()["fan_a.powered"] and O()["fan_a.watts"] == 0.0)
 
 push(w, "rocker", 0.09, 0.15)
 t_on = d.time
-w.advance(1000)
+w.advance(steps(2.0, w.dt))
 C.ok("rocker on: fan A runs at its rpm through the velocity actuator", O()["fan_a.running"] and abs(O()["fan_a.rpm"] - 600.0) < 30.0, f"{O()['fan_a.rpm']:.1f} rpm")
-C.ok("its indicator lit and it draws its watts, off the mains (battery)", w.visual_state["emission:fan_a_led"][0] == 1.0 and O()["fan_a.watts"] == 30.0
-     and O()["@power.mains.load_w"] == 0.0)
+C.ok("its indicator lit and it reads its watts", w.visual_state["emission:fan_a_led"][0] == 1.0 and O()["fan_a.watts"] == 30.0)
 ev = snd.events(source="fan_a")
 C.ok("one power_on sound event from fan A, at the fan, at the moment it started", len(ev) == 1 and ev[0]["kind"] == "power_on" and ev[0]["pos"] == [1.0, 0.0, 1.0]
      and t_on - 0.3 <= ev[0]["t"] <= t_on + 0.2 and ev[0]["loudness_db"] == 50.0, ev)
@@ -56,15 +56,15 @@ C.ok("button appliances untouched by the rocker", not O()["fan_b.running"] and n
 
 snap = w.capture_state()
 press(w)
-w.advance(1500)
+w.advance(steps(3.0, w.dt))
 C.ok("button press: fan B toggles on and its hinge is driven towards its rpm (settles a little below against the damping)",
      O()["fan_b.running"] and 250.0 < O()["fan_b.rpm"] <= 305.0, f"{O()['fan_b.rpm']:.1f} rpm")
-C.ok("fan B is plugged into the mains: the mains carries its 12 W", abs(O()["@power.mains.load_w"] - 12.0) < 1e-9)
+C.ok("fan B reads its 12 W", abs(O()["fan_b.watts"] - 12.0) < 1e-9)
 C.ok("the same press started the noise machine with no sound (sound_on empty)", O()["noise.running"] and not snd.any_sound(source="noise"))
 C.ok("fan B emitted power_on", snd.any_sound(kind="power_on", source="fan_b") and O()["@sound.count"] == 2)
 
 push(w, "rocker", -0.09, 0.15)
-w.advance(600)
+w.advance(steps(1.2, w.dt))
 C.ok("rocker off: fan A stops (actuator target 0), indicator out, no draw", not O()["fan_a.running"] and O()["fan_a.rpm"] < 5.0
      and w.visual_state["emission:fan_a_led"][0] == 0.0 and O()["fan_a.watts"] == 0.0, f"{O()['fan_a.rpm']:.1f} rpm")
 C.ok("any_sound: power_off from fan A yes; from fan B no; since a later time no",
@@ -75,7 +75,7 @@ rpm0 = O()["fan_b.rpm"]
 press(w)
 C.ok("second press: fan B off, it coasts (still turning, slower), no torque, no draw; the noise machine stops with noise_stop",
      not O()["fan_b.running"] and 0.0 < O()["fan_b.rpm"] < rpm0 and d.qfrc_applied[m.joint("fan_b").dofadr[0]] == 0.0
-     and O()["@power.mains.load_w"] == 0.0 and snd.any_sound(kind="noise_stop", source="noise"), f"{rpm0:.0f} -> {O()['fan_b.rpm']:.0f} rpm")
+     and O()["fan_b.watts"] == 0.0 and snd.any_sound(kind="noise_stop", source="noise"), f"{rpm0:.0f} -> {O()['fan_b.rpm']:.0f} rpm")
 C.ok("sound events are numbered in order and the observable lists them", [e["seq"] for e in O()["@sound.events"]] == [1, 2, 3, 4, 5]
      and O()["@sound.last_seq"] == 5, [(e["seq"], e["source"], e["kind"]) for e in O()["@sound.events"]])
 

@@ -18,8 +18,8 @@ import os
 
 from roboaide import paths
 
-KIT = os.path.join(paths.ROOT, "benchmark", "home", "data", "kit.json")
-S01_LAYOUT = os.path.join(paths.ROOT, "benchmark", "s01", "data", "layout.json")
+KIT = paths.room_data("home", "kit.json")
+S01_LAYOUT = paths.room_data("s01", "layout.json")
 # openings whose fixture belongs to another room and is placed by the shell only as context in single-room mode
 CONTEXT = {"door_s01": "s01"}
 

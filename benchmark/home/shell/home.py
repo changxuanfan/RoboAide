@@ -24,12 +24,11 @@ import json
 import math
 import os
 
+from benchmark.common import load_home
 from roboaide import paths
 
 from . import fixtures as FX
-from . import geometry as GE
-from . import homeplan as HP
-from . import plan2d
+from . import geometry, homeplan, plan2d
 from .look import environment, fragment
 
 WALL_TOP = 2.82            # top of every shell wall: the public ceiling (2.70) + its slab (0.12); the structural slab sits on it
@@ -49,17 +48,12 @@ def _cap(z1):
     return min(z1, PLAN_CUT) if PLAN_CUT else z1
 CONTEXT_OPENINGS = {"door_s01", "slider_s01_s04", "win_s01_s"}      # S01's own fixtures, placed by S01's layout
 
-GE.RGBA.update({"ext_render_warm": (0.80, 0.77, 0.72), "upper_window": (0.10, 0.11, 0.12), "band_white": (0.90, 0.89, 0.86),
+geometry.RGBA.update({"ext_render_warm": (0.80, 0.77, 0.72), "upper_window": (0.10, 0.11, 0.12), "band_white": (0.90, 0.89, 0.86),
                 "roof_cap": (0.35, 0.35, 0.34), "neighbour_render": (0.82, 0.80, 0.76), "neighbour_window": (0.20, 0.22, 0.24),
                 "bark": (0.30, 0.24, 0.18), "planter_render": (0.74, 0.72, 0.68), "gravel": (0.62, 0.60, 0.56),
                 "paint_sage": (0.80, 0.84, 0.78), "wallpaper_s05_sage": (0.80, 0.84, 0.78), "wallpaper_s06_apricot": (0.93, 0.85, 0.78),
                 "terrazzo_fine": (0.86, 0.84, 0.80), "oak_herringbone": (0.64, 0.49, 0.34), "mural_inkwash": (0.86, 0.85, 0.80),
                 "travertine_honed": (0.86, 0.82, 0.74)})
-
-
-def load_home():
-    from . import load_home as lh
-    return lh()
 
 
 def built_rooms(home):
@@ -126,7 +120,7 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
     kit = FX.load_kit()
     rooms = built_rooms(home)
     specs = specs or {r: load_shell(r) for r in home["rooms"] if not home["rooms"][r].get("exterior")}
-    G = GE.Geo(0.0, 0.0, prefix="shell")
+    G = geometry.Geo(0.0, 0.0, prefix="shell")
     allb = plan2d.boxes(home)
     runs_by = {r: plan2d.runs(home, r) for r in rooms}
     notes, pending, blocked = [], [], []
@@ -176,7 +170,7 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
         else:
             pending.append(dict(opening=o["id"], fixture=None, reason="no fixture in kit.json", by="kit-b"))
     all_runs = [run for r in rooms for run in runs_by[r]]
-    P = HP.Plan(home, all_runs, allb, -GE.FLOOR_T, WALL_TOP)
+    P = homeplan.Plan(home, all_runs, allb, -geometry.FLOOR_T, WALL_TOP)
     # ---- walls
     nwall = _walls(G, P, home, specs)
     _fixed_skins(G, P, home, specs, cut_bath_window=_home_shell_variant())
@@ -190,7 +184,7 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
         for h in run.holes:
             if h.sill == 0 and h.id not in done and h.id not in CONTEXT_OPENINGS:
                 done.add(h.id)
-                GE.threshold(G, run, h, flush=h.id in fx)
+                geometry.threshold(G, run, h, flush=h.id in fx)
     _s01_threshold(G, home)
     # ---- floors and ceilings
     for r in rooms:
@@ -200,10 +194,10 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
         zl = [((z["box"][0][0] + ox, z["box"][0][1] + oy), (z["box"][1][0] + ox, z["box"][1][1] + oy), z["material"]) for z in zones]
         ceil_fin = ((specs.get(r) or {}).get("ceiling") or {}).get("finish", "paint_white")
         for b in [b for b in allb if b.room == r]:
-            GE.floor(G, b.lo, b.hi, default, zl, tag=f"floor_{r}")
+            geometry.floor(G, b.lo, b.hi, default, zl, tag=f"floor_{r}")
             if ceilings:
-                GE.ceiling(G, b.lo, b.hi, R.get("ceiling_m") or 2.7, ceil_fin, tag=f"ceiling_{r}")
-                G.box(f"ceilfill_{r}", (b.lo[0], b.lo[1], (R.get("ceiling_m") or 2.7) + GE.CEIL_T), (b.hi[0], b.hi[1], WALL_TOP), collide=False,
+                geometry.ceiling(G, b.lo, b.hi, R.get("ceiling_m") or 2.7, ceil_fin, tag=f"ceiling_{r}")
+                G.box(f"ceilfill_{r}", (b.lo[0], b.lo[1], (R.get("ceiling_m") or 2.7) + geometry.CEIL_T), (b.hi[0], b.hi[1], WALL_TOP), collide=False,
                       finish="paint_white")
         bh = ((specs.get(r) or {}).get("ceiling") or {}).get("bulkhead")
         if bh and ceilings:
@@ -211,7 +205,7 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
             G.box(f"bulkhead_{r}", (x0 + ox, y0 + oy, z0), (x1 + ox, y1 + oy, z1), finish=ceil_fin)
     # ---- the ground outside, collision only, everywhere (S01's infinite floor plane is a box over S01's room in home mode): a body
     # that falls or is thrown out of the building lands on the garden and goes to sleep instead of falling for ever
-    GE.ground_catch(G)
+    geometry.ground_catch(G)
     # ---- the structural slab over the whole footprint (walls, rooms, the fixed rooms)
     foot = _footprint(P, home, rooms, allb)
     for lo, hi in (foot if ceilings else []):
@@ -257,7 +251,7 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
                                        raw=True, fixed=True))
             else:
                 skirt_missing.append(f"{r}:{name}")
-                GE.skirting_piece(G, sk, "oak_oiled")
+                geometry.skirting_piece(G, sk, "oak_oiled")
     dev_rows, wiring = [], {}
     for r in rooms:
         R = home["rooms"][r]
@@ -302,7 +296,7 @@ OPP = dict(west="east", east="west", south="north", north="south")
 
 def _space_finish(P, home, specs, cell, side):
     """Finish of the face of `cell` on `side`, by the space it sees: a room's wall (its shell.json), the façade, or a reveal."""
-    p = HP._beyond(cell, side)
+    p = homeplan._beyond(cell, side)
     sp = P.space_at(p)
     k = P.cells.get(_idx(P, p))
     if k is not None:                                  # another wall cell (seen through a hole: the reveal)
@@ -332,7 +326,7 @@ def _walls(G, P, home, specs):
             G.box("wall", (c.x0, c.y0, z0), (c.x1, c.y1, z1), collide=True, visual=False)
             vis = {s: P.visible(i, j, s, z0, z1) for s in SIDES}
             dx, dy = c.x1 - c.x0, c.y1 - c.y0
-            dsx, dsy = min(HP.SKIN, dx / 2), min(HP.SKIN, dy / 2)        # skin depth on x-normal faces (across dx) / y-normal faces
+            dsx, dsy = min(homeplan.SKIN, dx / 2), min(homeplan.SKIN, dy / 2)        # skin depth on x-normal faces (across dx) / y-normal faces
             core = [c.x0, c.y0, c.x1, c.y1]
             for s in SIDES:
                 for a, b in vis[s]:
@@ -376,7 +370,6 @@ def _fixed_window(o, obj):
     if meta is None:
         return None
     a, b = o["span"]
-    from . import load_home
     (rx0, ry0), (rx1, ry1) = load_home()["rooms"][o["room"]]["interior"]
     if o["wall"] != "x":
         return None
@@ -412,8 +405,8 @@ def _fixed_skins(G, P, home, specs, cut_bath_window=False):
                     continue
                 label, room, ext = sp
                 fin = FACADE if ext else wall_finish(specs.get(room), room, label, OPP[side])
-                z0 = -GE.FLOOR_T if ext else 0.0
-                n0, n1 = (line, line + sgn * HP.PROUD) if sgn > 0 else (line + sgn * HP.PROUD, line)
+                z0 = -geometry.FLOOR_T if ext else 0.0
+                n0, n1 = (line, line + sgn * homeplan.PROUD) if sgn > 0 else (line + sgn * homeplan.PROUD, line)
                 pieces = [(a, b, z0, _cap(FIXED_SKIN_TOP))]
                 for w, at, span, sill, head in cuts:
                     if (w == "y") != (along == "x") or abs(at - (line - sgn * 0.1)) > 0.11:
@@ -443,7 +436,7 @@ def _fixed_skins(G, P, home, specs, cut_bath_window=False):
         return
     s01 = home["rooms"]["s01"]["interior"]
     (x0, y0), (x1, y1) = s01
-    t = HP.FIXED_WALL
+    t = homeplan.FIXED_WALL
     G.box("fixed_fill", (x0 - t, y0 - t, 2.70), (x1 + t, y1 + t, WALL_TOP), finish=REVEAL, collide=False)
     for lo, hi, rid in P.F:
         if rid == "s01":
@@ -460,14 +453,14 @@ def _s01_threshold(G, home):
     """The floor junction outside S01's door: a flush strip from S01's own door sill (y 2.763) to the living-room floor (y 2.9)."""
     o = next(o for o in home["openings"] if o["id"] == "door_s01")
     a, b = o["span"]
-    y1 = home["rooms"]["s01"]["interior"][1][1] + HP.FIXED_WALL
+    y1 = home["rooms"]["s01"]["interior"][1][1] + homeplan.FIXED_WALL
     G.box("threshold_s01", (a, 2.763, -0.006), (b, y1, 0.0005), finish="bronze_brushed", material="stainless")
 
 
 def _home_skirting():
     """Skirting runs published by the home shell itself (benchmark/home/data/skirting.json; built with the design kit's trims): the runs of
     the rooms that publish none of their own, built with kit-b's trims builder from home.json (R-HOME-04 item 4)."""
-    p = os.path.join(paths.ROOT, "benchmark", "home", "data", "skirting.json")
+    p = paths.room_data("home", "skirting.json")
     if not os.path.exists(p):
         return set()
     return set(json.load(open(p, encoding="utf-8"))["runs"])
@@ -563,25 +556,25 @@ def _porch_home(G, home, roof=True):
     (x0, y0), (x1, y1) = p["interior"]
     h = p.get("ceiling_m") or 2.7
     if roof:
-        GE.ceiling(G, (x0 - 0.15, y0 - 0.3), (x1 + 0.15, y1 + 0.15), h, FACADE, tag="roof_porch")
+        geometry.ceiling(G, (x0 - 0.15, y0 - 0.3), (x1 + 0.15, y1 + 0.15), h, FACADE, tag="roof_porch")
     for cx, cy in ((x1, y0), (x1, y1)):
         G.box("porch_column", (cx - 0.12, cy - 0.06, 0.0), (cx, cy + 0.06, _cap(h)), finish=FACADE, material="painted_wall")
     for i in range(3):
-        G.box("porch_step", (x1 + i * 0.3, y0 + 0.3, GE.PLINTH_Z), (x1 + (i + 1) * 0.3, y1 - 0.3, -0.15 * (i + 1)), finish="paving_stone", material="stone")
-    G.box("floor_porch", (x0, y0, -GE.FLOOR_T), (x1, y1, 0.0), finish="paving_stone", material="stone")
+        G.box("porch_step", (x1 + i * 0.3, y0 + 0.3, geometry.PLINTH_Z), (x1 + (i + 1) * 0.3, y1 - 0.3, -0.15 * (i + 1)), finish="paving_stone", material="stone")
+    G.box("floor_porch", (x0, y0, -geometry.FLOOR_T), (x1, y1, 0.0), finish="paving_stone", material="stone")
 
 
 def _plinth(G, foot, home):
     for lo, hi in foot:
-        G.box("plinth", (lo[0], lo[1], GE.PLINTH_Z), (hi[0], hi[1], -GE.FLOOR_T), finish=FACADE, collide=False)
+        G.box("plinth", (lo[0], lo[1], geometry.PLINTH_Z), (hi[0], hi[1], -geometry.FLOOR_T), finish=FACADE, collide=False)
     for key in ("balcony", "porch"):
         b = home["rooms"].get(key)
         if b:
             (x0, y0), (x1, y1) = b["interior"]
             e = 0.12 if key == "balcony" else 0.0
-            G.box("plinth", (x0 - e, y0, GE.PLINTH_Z), (x1 + e, y1 + e, -GE.FLOOR_T), finish=FACADE, collide=False)
+            G.box("plinth", (x0 - e, y0, geometry.PLINTH_Z), (x1 + e, y1 + e, -geometry.FLOOR_T), finish=FACADE, collide=False)
             if key == "balcony":
-                G.box("floor_balcony", (x0, y0, -GE.FLOOR_T), (x1, y1, 0.0), collide=True, visual=False, material="stone")
+                G.box("floor_balcony", (x0, y0, -geometry.FLOOR_T), (x1, y1, 0.0), collide=True, visual=False, material="stone")
                 G.box("floor_balcony_v", (x0, y0, -0.02), (x1, y1, 0.0), finish="tile_outdoor_terracotta", collide=False)
 
 
@@ -748,7 +741,7 @@ def _near_field(G, home, foot, ground=None):
     Y0 = min(lo[1] for lo, hi in foot)
     Y1 = max(hi[1] for lo, hi in foot)
     cx, cy = (X0 + X1) / 2, (Y0 + Y1) / 2
-    Z = GE.PLINTH_Z
+    Z = geometry.PLINTH_Z
     G.prim("ground", "cylinder", (cx, cy, Z - 0.15), (LAWN_R, 0.15), finish="lawn")
     # the plaza: gravel near the house (less green bounce into the rooms), scattered lawn patches on it, the paved terrace around the
     # building and the porch path on top
@@ -783,9 +776,9 @@ def _near_field(G, home, foot, ground=None):
     # to their visible tops (the porch, the mailbox, the front door and the balcony slider lie within 2 m of the terrace); beyond
     # them the catch plane at the lawn's level (ground_catch), at most 30 mm below the gravel, the lawn patches and the beds
     holes = [tuple(map(tuple, r)) for r in foot] + _exterior_holes(home)
-    GE.ground(G, "terrace", (X0 - apron, Y0 - apron), (X1 + apron, Y1 + apron), Z + 0.015, holes=holes + path)
+    geometry.ground(G, "terrace", (X0 - apron, Y0 - apron), (X1 + apron, Y1 + apron), Z + 0.015, holes=holes + path)
     for lo, hi in path:
-        GE.ground(G, "path", lo, hi, Z + 0.03, holes=holes)
+        geometry.ground(G, "path", lo, hi, Z + 0.03, holes=holes)
 
     def row(a, b, kinds, gap=None):
         """Low shrubs along a line from a to b (garden plants 0.5-0.6 m tall: below every sill seen from inside)."""

@@ -70,7 +70,7 @@ def bindings(p="wipes_warmer", stacks=()):
     specs = [
         dict(name=f"{p}_lid_stay", type="StopDetent", bind=dict(joint=f"{p}_lid", spring=f"{p}_lid"),
              params=dict(stops=[0.0, math.radians(100.0)], labels=["shut", "open"], torque=0.06)),
-        dict(name=f"{p}_power", type="BistableRocker", bind=dict(joint=f"{p}_power", spring=f"{p}_power", damping=f"{p}_power"),
+        dict(name=f"{p}_power", type="BistableRocker", bind=dict(joint=f"{p}_power", spring=f"{p}_power", damping=f"{p}_power", frictionloss=f"{p}_power"),
              params=dict(torque=0.02)),
         dict(name=p, type="S06WipesWarmer", bind=dict(lid=f"{p}_lid", power=f"{p}_power", tray=f"{p}_tray", stacks=list(stacks), led=f"{p}_led")),
     ]
@@ -80,8 +80,8 @@ def bindings(p="wipes_warmer", stacks=()):
 @register
 class S06WipesWarmer(Behavior):
     """Wipes warmer state: power, lid, stacks in the tray (count), wipes temperature, dry-heater warning, LED."""
-    every = 10
-    fields = ("power", "heat")
+    every_s = 0.02
+    fields = ("heat",)
     contract = "Lid hinge (0 shut), power rocker hinge (upper limit = on), a tray frame at the tray floor centre, refill stacks as free bodies."
     inputs = dict(lid=In("joint_pos", "lid hinge"), power=In("joint_pos", "power rocker"), tray=In("frame_pose", "tray floor centre"),
                   stacks=In("body_pose", "refill stacks", many=True, required=False), t=In("time"))
@@ -89,20 +89,19 @@ class S06WipesWarmer(Behavior):
     params = dict(sheets_per_stack=(60, "wipes", "wipes in one refill stack"), target_c=(40.0, "°C", "wipes temperature with the lid shut"),
                   tau_s=(900.0, "s", "warming time constant (design value)"), warm_c=(35.0, "°C", "warm enough to use"),
                   tray_half=((0.112, 0.062, 0.10), "m", "tray inner half-size (x, y, height)"), on_deg=(7.0, "°", "rocker beyond this is on"),
-                  shut_deg=(3.0, "°", "lid within this counts as shut"), socket=("battery", "", "power node; 'battery' (default): battery powered (no cords or plugs)"))
-    observables = dict(power_on=Obs("bool", "", "switched on and powered"), lid_shut=Obs("bool", "", "lid shut"),
+                  shut_deg=(3.0, "°", "lid within this counts as shut"))
+    observables = dict(power_on=Obs("bool", "", "switched on"), lid_shut=Obs("bool", "", "lid shut"),
                        loaded=Obs("bool", "", "at least one stack in the tray"), count=Obs("int", "wipes", "wipes in the tray"),
                        wipes_temp_c=Obs("float", "°C", "temperature of the wipes"), warm=Obs("bool", "", "loaded, lid shut and at least warm_c"),
                        dry_on_s=Obs("float", "s", "time switched on with an empty tray"))
 
     def setup(self, info):
-        self.f["power"].add(self.name, parent=self.p["socket"])
         self.s.update(power_on=False, lid_shut=True, loaded=False, count=0, wipes_temp_c=22.0, warm=False, dry_on_s=0.0)
         return dict(led=0.0)
 
     def step(self, inp, dt):
         s, p = self.s, self.p
-        on = math.degrees(inp["power"]) >= p["on_deg"] and self.f["power"].powered(self.name)
+        on = math.degrees(inp["power"]) >= p["on_deg"]
         shut = abs(math.degrees(inp["lid"])) <= p["shut_deg"]
         pos, R = inp["tray"]
         n = 0
@@ -116,6 +115,5 @@ class S06WipesWarmer(Behavior):
         was = s["power_on"]
         s.update(power_on=bool(on), lid_shut=bool(shut), loaded=n > 0, count=n * int(p["sheets_per_stack"]), wipes_temp_c=float(T),
                  warm=bool(n and shut and T >= p["warm_c"]), dry_on_s=s["dry_on_s"] + dt if (on and not n) else 0.0)
-        self.f["power"].set_draw(self.name, 7.0 if on else 0.0)
         if on != was:
             return dict(led=[1.0, 1.0, 0.55, 0.15] if on else 0.0)

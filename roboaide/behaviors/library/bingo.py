@@ -39,7 +39,7 @@ class BingoDraw(Behavior):
     'Drawn' means a ball went from cage/pocket elsewhere (past the gate). Turns are split at each pass of the home position (pocket
     at the top) and the balls released in that turn are counted. A ball settled in the exit tray (in tray for dwell_s) has its
     number appended to drawn_sequence and is published as ball_at_exit."""
-    every = 5
+    every_s = 0.01
     contract = ("The cage asset: joint cage (forward is positive, 0 = pocket at the top), frames cage_center, tray, chute_top; each "
                 "numbered ball a free body with its origin at the ball centre. Region sizes in the cage asset's description, bingo / regions.")
     inputs = dict(balls=In("body_pose", "{ball name: body} or a list of body names", many=True), center=In("frame_pose", "cage centre (cage_center)"),
@@ -150,7 +150,7 @@ class BingoDraw(Behavior):
 class BingoBoard(Behavior):
     """Master board readings: which ball sits in which hole. A ball whose centre is within tol of a hole's ball seat (horizontally
     and vertically) sits in it. Read-only."""
-    every = 10
+    every_s = 0.02
     contract = "The board asset: body board; parameter holes from its description's bingo_board.holes ({number: [x, y]}, board coordinates), z_ball from bingo_board.z_ball."
     inputs = dict(board=In("frame_pose", "the board body (or a frame at the asset origin)"), balls=In("body_pose", "{ball name: body} or a list of body names", many=True),
                   t=In("time"))

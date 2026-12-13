@@ -15,11 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.path.insert(0, ROOT)
 
 if __name__ == "__main__":
-    from roboaide.resident import comfort
-    from roboaide.resident import household_poses as ho
+    from roboaide.resident import comfort, household_poses
     from tests.unit.behaviors.rig import Check
     c = Check("household comfort")
-    recs = ho.load_openings()
+    recs = household_poses.load_openings()
     for key in sorted(recs):
         bad = comfort.check(recs[key]["joints_deg"], recs[key].get("role"))
         c.ok(f"{key}: every joint inside its comfortable range", not bad,

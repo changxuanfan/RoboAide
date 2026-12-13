@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-from benchmark.s06.devices import diaper_pail as dp
+from benchmark.s06.devices import diaper_pail
 from tests.scenes.s06.devkit import Bench
 from tests.unit.behaviors.rig import Check
 
@@ -15,10 +15,10 @@ ITEMS = ["d0", "d1"]
 
 
 def bench():
-    specs, frames = dp.bindings("pail", items=ITEMS)
-    extra = dp.diaper_xml("d0", (0.5, 0.0, 0.03)) + dp.diaper_xml("d1", (0.5, 0.3, 0.03))
-    w, a, c = dp.parts("pail")
-    b = Bench(w + extra, specs, frames, asset=a, contact=c, equality=dp.equality("pail"))
+    specs, frames = diaper_pail.bindings("pail", items=ITEMS)
+    extra = diaper_pail.diaper_xml("d0", (0.5, 0.0, 0.03)) + diaper_pail.diaper_xml("d1", (0.5, 0.3, 0.03))
+    w, a, c = diaper_pail.parts("pail")
+    b = Bench(w + extra, specs, frames, asset=a, contact=c, equality=diaper_pail.equality("pail"))
     b.run(0.5)
     return b
 
@@ -111,11 +111,18 @@ C.ok("bag change: a hand swings the lid past the pedal linkage (released) and it
      b.obs("pail.lid_deg") >= 90 and not b.obs("pail.linked"), f"lid {b.obs('pail.lid_deg'):.1f} deg, linked {b.obs('pail.linked')}")
 
 
-def lift(bb):
+_lift0 = []
+
+
+def lift(bb):                                   # the hand raises its target to 0.75 m over 1.5 s (a step to 0.75 m flung the liner to 1.4 m)
     lb = bb.m.body("pail_liner").id
     zc = bb.d.xpos[lb][2]
     vz = bb.d.cvel[lb][5]
-    f = 0.35 * 9.81 + 40.0 * (0.75 - zc) - 4.0 * vz
+    if not _lift0:
+        _lift0.extend((bb.d.time, zc))
+    t0, z0 = _lift0
+    target = z0 + (0.75 - z0) * min((bb.d.time - t0) / 1.5, 1.0)
+    f = 0.35 * 9.81 + 40.0 * (target - zc) - 9.0 * vz           # 9 N s/m: about critical damping of the liner with both diapers
     bb.point_force = [("pail_liner", bb.d.xipos[lb].copy(), (0.0, 0.0, max(0.0, f)))]      # straight up: the lid is out of the way
 
 

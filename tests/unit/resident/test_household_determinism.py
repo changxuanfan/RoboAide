@@ -39,7 +39,7 @@ def worker(openings, make):
     import mujoco
     import numpy as np
 
-    from roboaide.resident import household_poses as ho
+    from roboaide.resident import household_poses
     out = {}
     for op, role in openings:
         if op.startswith("old_person:"):
@@ -50,12 +50,12 @@ def worker(openings, make):
                 continue
             sc = old_person_scene.opening_scene(name)
         else:
-            spec = ho.OPENINGS[op]
+            spec = household_poses.OPENINGS[op]
             roles = list(spec["roles"]) if spec.get("pair") else [role or spec["roles"][0]]
-            recs = ho.load_openings()
+            recs = household_poses.load_openings()
             if not all(f"{r}/{op}" in recs for r in roles):
                 continue
-            sc = ho.opening_scene(op, roles)
+            sc = household_poses.opening_scene(op, roles)
         m, d = sc["model"], sc["data"]
         fp = {k: _h(getattr(m, k)) for k in ARRAYS if hasattr(m, k)}
         mujoco.mj_forward(m, d)
@@ -66,7 +66,7 @@ def worker(openings, make):
         fp["qpos_1s"] = _h(d.qpos)
         out[f"{op}/{role}"] = fp
     for op in make or []:
-        sc, recs = ho.make_opening(op, verbose=False)
+        sc, recs = household_poses.make_opening(op, verbose=False)
         out[f"make:{op}"] = {k: hashlib.sha256(json.dumps(dict(r=v["root_rel"], j=v["joints_deg"], s=v["spring_deg"]), sort_keys=True).encode()).hexdigest()[:16]
                              for k, v in sorted(recs.items())}
     return out

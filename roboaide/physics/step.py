@@ -19,9 +19,11 @@ wheels) are bit for bit those of mj_step. The cap works only with the discrete i
 takes effect under it); with another integrator mj_step is called directly.
 """
 import copy
+import math
 import weakref
 
 import mujoco
+import numba
 import numpy as np
 
 ELLIPTIC = int(mujoco.mjtConstraint.mjCNSTR_CONTACT_ELLIPTIC)
@@ -61,6 +63,25 @@ CAP_TAU_N = 0.02
 _CAP_STATE = {}
 
 
+def _history(store, data):
+    """This data's entry in a per-room history store (id(data) -> dict with "ref", a weak reference to the data), or None. An entry
+    whose id now belongs to another MjData (the old one was collected) is not returned."""
+    st = store.get(id(data))
+    return st if st is not None and st["ref"]() is data else None
+
+
+def _new_history(store, data, **fields):
+    """A new entry for data in a history store. Its weak reference removes the entry when the data is collected, so a store holds the
+    history of live rooms only (rebuilding scenes does not keep old data alive or let the store grow)."""
+    k = id(data)
+
+    def gone(ref, k=k, store=store):
+        if store.get(k, {}).get("ref") is ref:
+            del store[k]
+    st = store[k] = dict(ref=weakref.ref(data, gone), **fields)
+    return st
+
+
 def _cap_remember(model, data):
     """After mj_step2: for each kinematic tree, "how much force Coulomb friction can give in total" C = Σ μ·N (over all frictional
     contacts the tree takes part in), exponentially averaged.
@@ -72,11 +93,9 @@ def _cap_remember(model, data):
     slide too far. Measured: a 1 kg box split into 4 / 10 / 30 pieces coasted 1.7 / 4.5 / 13 times the theoretical distance, which
     is why things "slid more and collided more" with the whole room tilted 10°. All contact points of one body demand the same
     deceleration, so the bound is the whole tree's Σ μN ÷ mass."""
-    st = _CAP_STATE.get(id(data))
-    if st is None or st["ref"]() is not data:                          # history keyed by id must be checked to belong to this data
-        for k in [k for k, v in _CAP_STATE.items() if v["ref"]() is None]:   # drop the history of collected data on the way
-            del _CAP_STATE[k]
-        st = _CAP_STATE[id(data)] = {"ref": weakref.ref(data)}             # weak reference only: rebuilding scenes does not keep old data alive
+    st = _history(_CAP_STATE, data)
+    if st is None:
+        st = _new_history(_CAP_STATE, data)
     w = min(1.0, model.opt.timestep / CAP_TAU_N)
     prev = st.get("C")
     if prev is None or len(prev) != model.nbody:
@@ -134,9 +153,7 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
     kappa = CAP_KAPPA if kappa is None else kappa
     v_stick = CAP_V_STICK if v_stick is None else v_stick
     n = data.ncon
-    st = _CAP_STATE.get(id(data))
-    if st is not None and st["ref"]() is not data:
-        st = None
+    st = _history(_CAP_STATE, data)
     if n == 0 or not st or st.get("C") is None or len(st["C"]) != model.nbody:
         return 0
     con = data.contact
@@ -273,7 +290,8 @@ def unregister_post_hook(fn):
 # bit for bit identical with the switch on and off (the fastest root at rest spins at 3.0 rad/s, below the gate); when not
 # triggered it costs 9 µs per step.
 GYRO_FIX = True             # always on; tests/unit/physics/test_gyro_fix.py switches it off in-process to compare
-GYRO_GATE = 5.0             # rad/s; at 5 rad/s and 2 ms the explicit growth is about 5e-5 per step and can be ignored
+GYRO_GATE = 5.0             # rad/s; at 5 rad/s the explicit growth (h·Ω)²/2 is about 1.25e-5 per step at 1 ms (5e-5 at the former
+#                             2 ms) and can be ignored; the gate could be 10 rad/s at 1 ms, but the check costs 9 µs when not triggered
 GYRO_MAX_MASS = 5.0         # kg; hand-held items. Robots, the resident and furniture are excluded (they rarely spin this fast)
 GYRO_COUNT = [0, 0]         # corrections applied, corrections skipped by the safeguards (diagnostics)
 _GYRO_MODEL = {}            # id(model) -> (weakref(model), (root bodies, [(root, first body of the tree, body count)]))
@@ -466,7 +484,132 @@ def _cross(a, b):
 
 
 def spec_needed(model, data):
-    """Whether speculative contacts are needed in this step (by the measure above; errs only towards on). Returns bool."""
+    """Whether speculative contacts are needed in this step (by the measure above; errs only towards on). Returns bool.
+    One compiled pass (_spec_kernel) over the moving bodies; the same answer as _spec_needed_reference."""
+    P = _spec_pre(model)
+    if not len(P["dyn"]) or not np.isfinite(P["ms_global"]):
+        return False
+    K = P.get("kernel_args")
+    if K is None:
+        i64, f64 = (lambda a: np.ascontiguousarray(a, np.int64)), (lambda a: np.ascontiguousarray(a, np.float64))
+        A = P["A"]
+        K = P["kernel_args"] = (i64(A.indptr), i64(A.indices), i64(P["dyn"]), f64(P["cen_dyn"]), f64(P["rad_dyn"]), i64(P["root"]),
+                                f64(P["ms_b"]), float(P["ms_always"]), float(P["ms_global"]), i64(P["zero_dofs"]), i64(P["g_start"]),
+                                i64(P["g_count"]), i64(P["g_sorted"]), np.ascontiguousarray(P["g_sorted_sphere"], np.bool_),
+                                f64(P["g_sorted_rb"]), i64(P["cp_sorted"]), f64(P["cp_sorted_ms"]), f64(P["cen"]), f64(P["rad"]))
+    return bool(_spec_kernel(float(model.opt.timestep), data.qvel, data.cdof, data.xmat, data.xpos, data.subtree_com, data.geom_xpos, *K))
+
+
+@numba.njit(cache=False)                # compiled once per process (about 3 s); nothing is written to disk
+def _spec_kernel(h, qv, cdof, xmat, xpos, scom, gxpos, indptr, indices, dyn, cen_dyn, rad_dyn, root, ms_b, ms_always, ms_global,
+                 zero_dofs, g_start, g_count, g_sorted, g_sphere, g_rb, cp_sorted, cp_ms, cen, rad):
+    """spec_needed's measure, body by body. Every quantity is computed with the operations of _spec_needed_reference in its order
+    (sums over the dofs in the order of the sparse matrix A, the three-term sums of the frame rotation as (x + z) + y, as the numpy
+    einsum there does; no fused multiply-add), so the sweeps are the same to the last bit. The reference's early look at the 8
+    likeliest bodies only shortens its search; the answer does not depend on it."""
+    moving = False
+    for j in range(qv.shape[0]):
+        if qv[j] != 0.0:
+            moving = True
+            break
+    if not moving:
+        return False
+    for j in zero_dofs:
+        if qv[j] != 0.0:
+            return True
+    nd = dyn.shape[0]
+    thr0 = SPEC_SAFETY * ms_global
+    cv = np.empty(6)
+    cand = np.empty(nd, np.int64)                  # moving bodies whose bound s_ub reaches thr0, with their velocity, |ω| and centre
+    cvs = np.empty((nd, 6))
+    wns = np.empty(nd)
+    pcs = np.empty((nd, 3))
+    nc = 0
+    for i in range(nd):
+        for k in range(6):
+            cv[k] = 0.0
+        for jj in range(indptr[i], indptr[i + 1]):
+            j = indices[jj]
+            for k in range(6):
+                cv[k] += cdof[j, k] * qv[j]
+        if cv[0] == 0.0 and cv[1] == 0.0 and cv[2] == 0.0 and cv[3] == 0.0 and cv[4] == 0.0 and cv[5] == 0.0:
+            continue                               # at rest up to its tree's root: a sweep bound of exactly 0 is never a candidate
+        b, r = dyn[i], root[i]
+        wn = math.sqrt((cv[0] * cv[0] + cv[1] * cv[1]) + cv[2] * cv[2])
+        p0 = xpos[b, 0] + ((xmat[b, 0] * cen_dyn[i, 0] + xmat[b, 2] * cen_dyn[i, 2]) + xmat[b, 1] * cen_dyn[i, 1])
+        p1 = xpos[b, 1] + ((xmat[b, 3] * cen_dyn[i, 0] + xmat[b, 5] * cen_dyn[i, 2]) + xmat[b, 4] * cen_dyn[i, 1])
+        p2 = xpos[b, 2] + ((xmat[b, 6] * cen_dyn[i, 0] + xmat[b, 8] * cen_dyn[i, 2]) + xmat[b, 7] * cen_dyn[i, 1])
+        d0, d1, d2 = p0 - scom[r, 0], p1 - scom[r, 1], p2 - scom[r, 2]
+        v0 = cv[3] + (cv[1] * d2 - cv[2] * d1)
+        v1 = cv[4] + (cv[2] * d0 - cv[0] * d2)
+        v2 = cv[5] + (cv[0] * d1 - cv[1] * d0)
+        s_ub = (math.sqrt((v0 * v0 + v1 * v1) + v2 * v2) + wn * rad_dyn[i]) * h
+        if s_ub >= thr0 and s_ub > 0:
+            cand[nc] = i
+            for k in range(6):
+                cvs[nc, k] = cv[k]
+            wns[nc] = wn
+            pcs[nc, 0], pcs[nc, 1], pcs[nc, 2] = p0, p1, p2
+            nc += 1
+    if nc == 0:
+        return False
+    S = np.empty(nc)                               # the exact sweep of each candidate: the largest over its geoms
+    keep = np.empty(nc, np.bool_)
+    nkeep = 0
+    smax = -np.inf
+    found = False
+    for c in range(nc):
+        i = cand[c]
+        r = root[i]
+        s = -np.inf
+        for q in range(g_start[i], g_start[i] + g_count[i]):
+            g = g_sorted[q]
+            d0, d1, d2 = gxpos[g, 0] - scom[r, 0], gxpos[g, 1] - scom[r, 1], gxpos[g, 2] - scom[r, 2]
+            v0 = cvs[c, 3] + (cvs[c, 1] * d2 - cvs[c, 2] * d1)
+            v1 = cvs[c, 4] + (cvs[c, 2] * d0 - cvs[c, 0] * d2)
+            v2 = cvs[c, 5] + (cvs[c, 0] * d1 - cvs[c, 1] * d0)
+            sg = math.sqrt((v0 * v0 + v1 * v1) + v2 * v2) * h + (0.0 if g_sphere[q] else wns[c] * g_rb[q] * h)
+            if s == s and (sg > s or sg != sg):    # as np.maximum: a NaN is kept
+                s = sg
+        S[c] = s
+        if s >= SPEC_SAFETY * min(ms_b[dyn[i]], ms_always) and s > 0:
+            found = True
+        keep[c] = s >= thr0 and s > 0
+        if keep[c]:
+            nkeep += 1
+            smax = max(smax, s)
+    if found:
+        return True
+    if nkeep == 0:
+        return False
+    lim = smax / SPEC_SAFETY                       # partners thin enough to matter: cp_ms is sorted (np.searchsorted, side right)
+    npart = 0
+    while npart < cp_ms.shape[0] and cp_ms[npart] <= lim:
+        npart += 1
+    if npart == 0:
+        return False
+    for c in range(nc):                            # the thinnest half-size among the bodies it may pair with
+        if not keep[c]:
+            continue
+        b = dyn[cand[c]]
+        msn = np.inf
+        for t in range(npart):
+            p = cp_sorted[t]
+            q0 = xpos[p, 0] + ((xmat[p, 0] * cen[p, 0] + xmat[p, 2] * cen[p, 2]) + xmat[p, 1] * cen[p, 1])
+            q1 = xpos[p, 1] + ((xmat[p, 3] * cen[p, 0] + xmat[p, 5] * cen[p, 2]) + xmat[p, 4] * cen[p, 1])
+            q2 = xpos[p, 2] + ((xmat[p, 6] * cen[p, 0] + xmat[p, 8] * cen[p, 2]) + xmat[p, 7] * cen[p, 1])
+            e0, e1, e2 = pcs[c, 0] - q0, pcs[c, 1] - q1, pcs[c, 2] - q2
+            dist = math.sqrt((e0 * e0 + e1 * e1) + e2 * e2)
+            if dist <= rad[b] + rad[p] + S[c] + thr0 + SPEC_PAD and p != b:
+                msn = min(msn, ms_b[p])
+        if S[c] >= SPEC_SAFETY * min(msn, ms_b[b]):
+            return True
+    return False
+
+
+def _spec_needed_reference(model, data):
+    """spec_needed as it was before it skipped the bodies at rest and kept the index arrays: kept only for the comparison test (the same
+    answer at every step)."""
     P = _spec_pre(model)
     dyn = P["dyn"]
     if not len(dyn) or not np.isfinite(P["ms_global"]):
@@ -535,11 +678,9 @@ def _spec_begin(model, data):
     flags = int(model.opt.enableflags)
     if not (flags & _SPEC_BIT) or (int(model.opt.disableflags) & _NCCD_BIT):
         return None
-    st = _SPEC_DATA.get(id(data))
-    if st is None or st["ref"]() is not data:
-        for dead in [q for q, v in _SPEC_DATA.items() if v["ref"]() is None]:
-            del _SPEC_DATA[dead]
-        st = _SPEC_DATA[id(data)] = dict(ref=weakref.ref(data), t=None, q=None, steps=0, on_steps=0)
+    st = _history(_SPEC_DATA, data)
+    if st is None:
+        st = _new_history(_SPEC_DATA, data, t=None, q=None, steps=0, on_steps=0)
     qi = _spec_pre(model)["qidx"]
     fresh = (st["t"] is not None and st["t"] == data.time and st["q"] is not None and len(st["q"]) == len(qi)
              and float(np.abs(data.qpos[qi] - st["q"]).max(initial=0.0)) < 1e-3)
@@ -548,14 +689,14 @@ def _spec_begin(model, data):
     st["on_steps"] += int(on)
     if on:
         return None
-    model.opt.enableflags = flags & ~_SPEC_BIT
+    model.opt.enableflags = flags & ~_SPEC_BIT          # one thread per model assumed (see physics/contacts.py, Contacts._seed)
     return flags
 
 
 def _spec_end(model, data, flags):
     if flags is not None:
         model.opt.enableflags = flags
-    st = _SPEC_DATA.get(id(data))
+    st = _history(_SPEC_DATA, data)
     if st is not None:
         st["t"] = data.time
         st["q"] = data.qpos[_spec_pre(model)["qidx"]]
@@ -563,7 +704,7 @@ def _spec_end(model, data, flags):
 
 def spec_stats(data):
     """Statistics of the on-demand switch: dict(steps stepped, on_steps of which with speculative contacts on)."""
-    st = _SPEC_DATA.get(id(data))
+    st = _history(_SPEC_DATA, data)
     return dict(steps=st["steps"], on_steps=st["on_steps"]) if st else dict(steps=0, on_steps=0)
 
 
@@ -587,7 +728,7 @@ def _plain_copy(d):
 
 def capture_state(data):
     """Everything the physics modules remember about this room besides the engine's own state."""
-    return dict(cap=_plain_copy(_CAP_STATE.get(id(data))), spec=_plain_copy(_SPEC_DATA.get(id(data))),
+    return dict(cap=_plain_copy(_history(_CAP_STATE, data)), spec=_plain_copy(_history(_SPEC_DATA, data)),
                 extra={name: cap(data) for name, (cap, _) in _EXTRA_STATE.items()})
 
 
@@ -598,7 +739,7 @@ def restore_state(data, saved):
         if not got:
             store.pop(k, None)
         else:
-            store[k] = dict(ref=weakref.ref(data), **got)
+            _new_history(store, data, **got)
     for name, (_, rest) in _EXTRA_STATE.items():
         rest(data, (saved.get("extra") or {}).get(name))
 
@@ -641,7 +782,7 @@ def step_capped(model, data, n=1, kappa=None):
             for fn in tuple(_POST_HOOKS):
                 fn(model, data)
         if auto:
-            st = _SPEC_DATA.get(id(data))
+            st = _history(_SPEC_DATA, data)
             if st is not None:
                 st["t"] = data.time
                 st["q"] = data.qpos[_spec_pre(model)["qidx"]]

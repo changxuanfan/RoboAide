@@ -24,7 +24,7 @@ import sys
 import time
 import uuid
 
-from . import rpc as _rpc
+from . import rpc
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")      # MCP revisions this server can speak; the client's choice is echoed
 RECONNECT_S = 3600.0                                        # how long a call waits for the simulation process to come back
@@ -32,7 +32,7 @@ RECONNECT_S = 3600.0                                        # how long a call wa
 
 class Bridge:
     def __init__(self, path, workspace):
-        self.path, self.workspace, self.rpc = path, workspace, _rpc
+        self.path, self.workspace, self.rpc = path, workspace, rpc
         self.client = None
         self.parent = os.getppid()
 

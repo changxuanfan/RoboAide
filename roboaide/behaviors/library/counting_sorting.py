@@ -18,7 +18,7 @@ from roboaide.behaviors.core import Behavior, BindingError, In, Obs, Out, regist
 class Ratchet(Behavior):
     """One-way ratchet (crank, clockwork, reel): the joint turns only in the positive direction; turning back is stopped at the tooth
     it just passed, at most backlash back. Done by moving the joint's lower limit forward tooth by tooth (upper limit open), not by
-    pawl-and-tooth contact: a contact pawl chatters and jams at a 2 ms step."""
+    pawl-and-tooth contact: a contact pawl chatters and jams at the former 2 ms step."""
     contract = "An unlimited hinge (or a long slide joint); the positive direction is the allowed one."
     inputs = dict(joint=In("joint_pos", "the joint held one way"), t=In("time"))
     outputs = dict(limit=Out("joint_range", "limits of the same joint (the lower limit pushed along by this behaviour)"))
@@ -68,7 +68,7 @@ class AbacusValue(Behavior):
     lower bead counts 1, an upper bead 5; a rod's digit = lower beads at the beam + 5 x upper beads at the beam. The number reads the
     rods as decimal places from left to right (the rightmost rod is the units; unit_rod changes that). Beads half way use hysteresis:
     past on_frac of the travel they count as at the beam, back within off_frac as away."""
-    every = 5
+    every_s = 0.01
     contract = "beads per rod: first the lower beads, then the upper beads (the order of the behaviors entry in abacus_hardwood's meta)."
     inputs = dict(beads=In("joint_pos", "every bead joint, in the order rod x (lower..., upper...)", many=True), t=In("time"))
     params = dict(rods=(13, "", "rods"), lower=(5, "", "lower beads per rod"), upper=(2, "", "upper beads per rod"), unit_rod=(-1, "", "rod of the units (-1 = the rightmost)"),
@@ -141,5 +141,5 @@ def bindings_bean_sorter(beans, P="bean_sorter_drawers", drawers=("sorter_drawer
     (behaviors[1].params), which this copies when not given."""
     frames = dict(s=f"{drawers[0]}_drawer", m=f"{drawers[1]}_drawer", l=f"{drawers[2]}_drawer", body=f"{P}_body")
     return [dict(name=f"{name}_crank", type="Ratchet", bind=dict(joint=f"{P}_drum", limit=f"{P}_drum"), params=dict(teeth=12, backlash=1.0)),
-            dict(name=f"{name}_bins", type="RegionCount", every=25, bind=dict(frames=frames, items=dict(beans)),
+            dict(name=f"{name}_bins", type="RegionCount", every_s=0.05, bind=dict(frames=frames, items=dict(beans)),
                  params=dict(regions=dict(regions or {}), class_prefix=dict(class_prefix or {})))]

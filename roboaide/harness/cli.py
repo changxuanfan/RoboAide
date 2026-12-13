@@ -20,13 +20,13 @@ import argparse
 import json
 import os
 
-from .agent.jail import ROOT
+from roboaide.paths import BENCHMARK, ROOT
 
 
 def _tasks(paths):
     from .task import find_tasks
     out = []
-    for p in paths or [os.path.join(ROOT, "benchmark")]:
+    for p in paths or [BENCHMARK]:
         out += find_tasks(p) or [p]
     return out
 
@@ -78,16 +78,20 @@ def cmd_batch(a):
     from .task import find_tasks
     with open(a.task, encoding="utf-8") as f:
         scene = (yaml.safe_load(f) or {}).get("scene", "s01")
-    tasks = [os.path.basename(d) for d in find_tasks(os.path.join(ROOT, "benchmark", str(scene), "tasks"))]
-    from roboaide.robots.interface import NAMES as robots
+    tasks = [os.path.basename(d) for d in find_tasks(os.path.join(BENCHMARK, str(scene), "tasks"))]
+    from roboaide.robots.interface import NAMES
     try:
-        cfg = config.load(a.task, tasks, robots)
+        cfg = config.load(a.task, tasks, NAMES)
     except config.ConfigError as e:
         for where, what in e.problems:
             print(f"error  {where or '(file)'}: {what}")
         return 2
     print(config.plan_text(cfg))
     print("  batch folder:", os.path.relpath(config.batch_dir(cfg, ROOT), ROOT))
+    from .. import cores
+    n = cores.cores(getattr(a, "cores", None))             # says once which number and why
+    if getattr(a, "cores", None):                          # the episodes' processes inherit it
+        os.environ[cores.ENV] = str(n)
     from . import batch
     for line in batch.cpu_notes(cfg) + batch.gpu_notes(cfg):
         print("  " + line)
@@ -104,7 +108,7 @@ def cmd_batch(a):
         failed = failed or not r["ok"]
     if failed:
         return 2
-    out = batch.run(cfg, os.path.join(ROOT, "benchmark", str(scene), "tasks"))
+    out = batch.run(cfg, os.path.join(BENCHMARK, str(scene), "tasks"))
     print(f"{out['sealed']} of {out['episodes']} episodes sealed in {os.path.relpath(out['folder'], ROOT)}" + (f"; not finished: {', '.join(out['open'])}" if out["open"] else ""))
     return 0 if not out["open"] else 1
 
@@ -132,8 +136,9 @@ def cmd_replay(a):
     from .runner import replay
     r = replay(a.run_dir)
     if r.get("scene_changed"):
-        print(f"note: the scene model differs from the one this episode ran with (fingerprint {r['model_fingerprint']['logged']} -> "
-              f"{r['model_fingerprint']['replayed']}); suspect the scene change first for any mismatch below")
+        fp, ad = r["model_fingerprint"], r["assets_digest"]
+        print(f"note: the scene model or the asset pack differs from the one this episode ran with (fingerprint {fp['logged']} -> {fp['replayed']}, "
+              f"assets {ad['logged']} -> {ad['replayed']}); suspect that change first for any mismatch below")
     print(("match" if r["match"] else "MISMATCH") + f": {r['calls']} calls, {r['steps']} steps; {len(r['grade_diffs'])} grade differences, "
           f"{len(r['state_hash_mismatches'])} state hash mismatches")
     for d in r["grade_diffs"][:20]:
@@ -165,20 +170,19 @@ def cmd_synthetic(a):
 
 def catalog_markdown():
     """The catalogue of predicates, operators, metrics and constants as Markdown, generated from the code (command `catalog`)."""
-    from roboaide.harness import predicates as P
-    from roboaide.harness import rules
+    from roboaide.harness import predicates, rules
     from roboaide.harness.grader import GLOBAL_FAIL_RULES, METRICS
     kind_cn = dict(object="object name", surface="object or fixed furniture", frame="frame or object", region="region name", obs="state-quantity key",
                    joint="joint name", level="level name", const="constant or literal", str="string", list="list", posture="list of posture names",
                    any="any")
     L = ["### State predicates", "", "| Predicate | Parameters | Meaning |", "|---|---|---|"]
-    for name, a in P.ATOMS.items():
+    for name, a in predicates.ATOMS.items():
         ps = "; ".join(f"`{k}` ({kind_cn[s[0]]}{'' if s[1] else ', optional'}) {s[2]}" for k, s in a["params"].items()) or "none"
         L.append(f"| `{name}` | {ps} | {a['doc']} |")
     L += ["", "### Combinations and temporal operators", "", "| Operator | Meaning |", "|---|---|",
           "| `all` / `any` / `not` | Boolean combinations. When the subformulas are state formulas they combine sample by sample, and the result is a state formula |",
-          f"| `event` | {P.EVENT_DOC} |"]
-    for k, v in P.TEMPORAL_OPS.items():
+          f"| `event` | {predicates.EVENT_DOC} |"]
+    for k, v in predicates.TEMPORAL_OPS.items():
         L.append(f"| `{k}` | {v} |")
     L += ["", "### Global failure rules (every task carries them)", "", "| Id | Rule | When it fires |", "|---|---|---|"]
     for r in GLOBAL_FAIL_RULES:
@@ -237,6 +241,7 @@ def main(argv=None):
     p.add_argument("--profile", help="change the tool profile: standard (the robot's own interface) / standin_skills (the scripted stand-in of the tests); the task file's when not given")
     p.add_argument("--images", choices=["mujoco", "blender"], help="image backend (scene option images)")
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
+    p.add_argument("--cores", type=int, help="with a batch file: CPU cores the batch may use (default min(32, usable - headroom); see roboaide/cores.py)")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)
     p = sub.add_parser("replay"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_replay)
     p = sub.add_parser("resume"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_resume)

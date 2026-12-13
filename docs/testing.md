@@ -7,8 +7,9 @@ are not part of it. Its results are stated here so that a reader can judge the e
 
 ```
 pip install -e ".[dev]"
-pytest -n 16                      # everything but the render and stress tests, 16 at a time
-pytest -m "unit or system"        # the fast part: nothing that builds a whole scene
+pytest -n 16                      # everything but the render and stress tests, 16 at a time (about 10 minutes)
+pytest -m quick -n 16             # while developing: every short test and a typical case of each heavy family (about 1.5 minutes)
+pytest -m "unit or system"        # nothing that builds a whole scene
 pytest tests/unit/harness         # one folder
 pytest -m render                  # the render tests (Blender's bpy module and a GPU)
 ```
@@ -17,18 +18,19 @@ No test needs a model. Most test files are scripts that print PASS and FAIL line
 (`tests/conftest.py`), once per argument list where a script covers one task, robot or part at a time, and reports the FAIL lines
 when it fails. Under `-n`, tests that share a folder or a port (the harness tests, the system tests, one robot's tests) stay in
 one process. Every test writes only under the system's temporary folder. Known failures are listed in `tests/conftest.py` with
-their reason and reported as xfail.
+their reason and reported as xfail. The quick tier is the tests under 20 s plus a sample of the heavier ones (`HEAVY` and
+`QUICK_SAMPLE` in `tests/conftest.py`), about 4% of the CPU time of the default run; run the default run before a release.
 
 | Folder | Marker | What it checks |
 |---|---|---|
 | `tests/system` | `system` | the engine imports nothing from the scene, nothing private reaches the model, the public tree holds only what it may (English, no machine paths), the asset pack is complete and every object named by its catalogue row, a clean checkout reads only the repository and the assets |
 | `tests/unit/harness` | `unit` | task files and grader, budget and clock, run records, replay, exact resume, isolation, the model-tool route with a stand-in for Claude Code and Codex, hostile tool calls, batches, the connection check before a batch (toy scene, `tests/scenes/toy`) |
-| `tests/unit/behaviors` | `unit` | every kind of device (latches, switches, brakes, liquid, heat, power, displays); what a device's write wakes among sleeping bodies; every binding of S01 in the whole room |
+| `tests/unit/behaviors` | `unit` | every kind of device (latches, switches, brakes, liquid, heat, power, displays); what a device's write wakes among sleeping bodies; every binding of s01 care_room in the whole room |
 | `tests/unit/physics` | `unit` | gyroscopic correction, the monitor, a wheelchair pushed through the room, the room at rest as in an episode in each of the resident's five postures |
 | `tests/unit/resident` | `unit` | body mass and proportions, joint ranges, passive dynamics, collision shapes against the skin; nothing sunk in or moving at any task's opening |
 | `tests/unit/robots` | `unit` | each robot's model, payload, gripper force, interface against its specification; every camera; every command of every robot in the whole room, hostile arguments, kill and resume |
 | `tests/unit/render` | `render` | camera images through Blender, the render options, the shard cache (needs a GPU; not in the default run) |
-| `tests/scenes/<scene>` | `scene` | one scene of the benchmark (`benchmark/scenes.yaml`): its devices and openings; for S01 each task built with every predicate evaluated once, and each task's hand-written traces through its grader |
+| `tests/scenes/<scene>` | `scene` | one scene of the benchmark (`benchmark/scenes.yaml`): its devices and openings; for s01 care_room each task built with every predicate evaluated once, and each task's hand-written traces through its grader |
 | `tests/stress` | `stress` | the brute-force drop tests below (long; not in the default run) |
 
 `python -m roboaide.harness validate --deep benchmark/s01/tasks` builds each task and evaluates every predicate;

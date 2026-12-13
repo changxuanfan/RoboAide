@@ -604,10 +604,10 @@
    "object": "blood_pressure_monitor_arm",
    "name": "blood_pressure_monitor_arm",
    "xy": [
-    3.54,
-    0.28
+    2.76,
+    0.3
    ],
-   "z": 0.141,
+   "z": 0.481,
    "yaw": 0.0,
    "raw": true,
    "fixed": false,
@@ -617,10 +617,10 @@
    "object": "blood_pressure_cuff_tubed_2",
    "name": "blood_pressure_cuff_tubed",
    "xy": [
-    3.54,
-    0.28
+    2.76,
+    0.3
    ],
-   "z": 0.141,
+   "z": 0.481,
    "yaw": 0.0,
    "raw": true,
    "fixed": false,
@@ -1047,7 +1047,7 @@
    "zone": "balcony"
   },
   {
-   "xml": "<joint name=\"crank_rack_drive\" joint1=\"crank_rack_carrier\" joint2=\"crank_rack_winch_crank\" polycoef=\"0 0.0079577 0 0 0\" solref=\"0.004 1\" solimp=\"0.99 0.999 0.001\"/>",
+   "xml": "<joint name=\"crank_rack_drive\" joint1=\"crank_rack_carrier\" joint2=\"crank_rack_winch_crank\" polycoef=\"0 0.0079577 0 0 0\" solimp=\"0.99 0.999 0.001\"/>",
    "into": "equality",
    "zone": "balcony"
   },
@@ -1094,7 +1094,7 @@
    "object": "console_wall",
    "name": "console",
    "xy": [
-    6.5,
+    6.535,
     1.9
    ],
    "z": 0.0,
@@ -1918,18 +1918,6 @@
    "host": "bookshelf"
   },
   {
-   "object": "basket_1",
-   "name": "bs_basket_l",
-   "xy": [
-    4.95,
-    2.26
-   ],
-   "z": 0.461,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "living"
-  },
-  {
    "object": "candlestick_wood",
    "name": "bs_candlestick",
    "xy": [
@@ -1972,7 +1960,7 @@
    "object": "succulent_2",
    "name": "console_succulent",
    "xy": [
-    6.12,
+    6.155,
     1.78
    ],
    "z": 0.851,
@@ -1985,7 +1973,7 @@
    "object": "candle_2",
    "name": "console_candle",
    "xy": [
-    6.88,
+    6.915,
     1.78
    ],
    "z": 0.851,
@@ -2007,18 +1995,6 @@
    "zone": "foyer"
   },
   {
-   "object": "boat_shoe_right_2",
-   "name": "shoes_boat_right",
-   "xy": [
-    7.98,
-    1.38
-   ],
-   "z": 0.0,
-   "yaw": -3.0,
-   "fixed": false,
-   "zone": "foyer"
-  },
-  {
    "object": "plant_periwinkle_a",
    "name": "bal_periwinkle_a",
    "xy": [
@@ -2027,21 +2003,6 @@
    ],
    "z": 0.0,
    "yaw": 90.0,
-   "fixed": false,
-   "zone": "balcony"
-  },
-  {
-   "object": "plant_periwinkle_b",
-   "name": "bal_periwinkle_b",
-   "pose": [
-    3.045378,
-    4.069561,
-    0.007742,
-    0.746941,
-    0.053786,
-    -0.582431,
-    -0.316166
-   ],
    "fixed": false,
    "zone": "balcony"
   },
@@ -2398,11 +2359,11 @@
    "object": "papers_stack",
    "name": "sw_papers",
    "xy": [
-    0.78,
-    0.19
+    0.752,
+    0.224
    ],
    "z": 0.351,
-   "yaw": 8.0,
+   "yaw": 188.0,
    "fixed": false,
    "zone": "living",
    "host": "sw_cube_b"
@@ -2424,11 +2385,11 @@
    "object": "cube_cabinet_2",
    "name": "sw_cube_a",
    "xy": [
-    0.405,
-    0.18
+    0.407,
+    0.238
    ],
    "z": 0.0,
-   "yaw": 0.0,
+   "yaw": 180.0,
    "fixed": false,
    "zone": "living"
   },
@@ -2436,7 +2397,7 @@
    "object": "fan_heater_2",
    "name": "living_fan_heater",
    "xy": [
-    0.52,
+    0.67,
     0.78
    ],
    "z": 0.001,
@@ -2448,11 +2409,11 @@
    "object": "cube_cabinet_2",
    "name": "sw_cube_b",
    "xy": [
-    0.765,
-    0.18
+    0.767,
+    0.234
    ],
    "z": 0.0,
-   "yaw": 0.0,
+   "yaw": 180.0,
    "fixed": false,
    "zone": "living"
   },
@@ -2499,7 +2460,7 @@
    "object": "envelope_letter",
    "name": "console_envelope",
    "xy": [
-    6.62,
+    6.655,
     1.74
    ],
    "z": 0.852,
@@ -2512,7 +2473,7 @@
    "object": "watch",
    "name": "console_watch",
    "xy": [
-    6.75,
+    6.785,
     1.72
    ],
    "z": 0.852,
@@ -2525,7 +2486,7 @@
    "object": "coin_purse_1",
    "name": "console_purse",
    "xy": [
-    6.95,
+    6.985,
     1.7
    ],
    "z": 0.852,
@@ -2788,8 +2749,8 @@
    "object": "plant_floor_rubber",
    "name": "plant_sofa_end",
    "xy": [
-    4.13,
-    3.13
+    4.2,
+    0.3
    ],
    "z": 0.0,
    "yaw": 30.0,
@@ -2797,24 +2758,12 @@
    "zone": "living"
   },
   {
-   "object": "basket_2",
-   "name": "basket_magazines",
-   "xy": [
-    4.08,
-    2.72
-   ],
-   "z": 0.0,
-   "yaw": 0.0,
-   "fixed": false,
-   "zone": "living"
-  },
-  {
    "object": "cushion_2",
    "name": "floor_cushion",
    "pose": [
-    2.25,
-    1.12,
-    0.12,
+    0.496,
+    1.825,
+    0.092,
     0.7071,
     0.7071,
     0.0,
@@ -2845,10 +2794,10 @@
    "object": "pouf_boho",
    "name": "pouf",
    "xy": [
-    3.8,
+    4.3,
     0.98
    ],
-   "z": 0.0,
+   "z": -0.006,
    "yaw": 10.0,
    "fixed": false,
    "zone": "living"
@@ -3046,11 +2995,11 @@
    "object": "photo_frame_2",
    "name": "cube_photo",
    "xy": [
-    0.47,
-    0.2
+    0.342,
+    0.218
    ],
    "z": 0.351,
-   "yaw": 10.0,
+   "yaw": 190.0,
    "fixed": false,
    "zone": "living",
    "host": "sw_cube_a"
@@ -3095,25 +3044,13 @@
    "host": "key_tray"
   },
   {
-   "object": "net_bag_open_2",
-   "name": "foyer_net_bag",
-   "xy": [
-    8.0,
-    1.0
-   ],
-   "z": 0.0,
-   "yaw": 0.0,
-   "fixed": false,
-   "zone": "foyer"
-  },
-  {
    "object": "towel_folded",
    "name": "pouf_towel",
    "xy": [
-    3.8,
+    4.3,
     0.98
    ],
-   "z": 0.46,
+   "z": 0.454,
    "yaw": 10.0,
    "fixed": false,
    "zone": "living",
@@ -3316,10 +3253,10 @@
    "object": "socks_grey",
    "name": "pouf_socks",
    "xy": [
-    3.9,
+    4.4,
     0.9001
    ],
-   "z": 0.47,
+   "z": 0.464,
    "yaw": 30.0,
    "fixed": false,
    "zone": "living",
@@ -4307,32 +4244,6 @@
    "host": "shoe_cabinet"
   },
   {
-   "object": "boat_shoe_left_2",
-   "name": "shoecab_child_left",
-   "xy": [
-    5.275,
-    1.2475
-   ],
-   "z": 0.298,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer",
-   "host": "shoe_cabinet"
-  },
-  {
-   "object": "boat_shoe_right_2",
-   "name": "shoecab_child_right",
-   "xy": [
-    5.275,
-    1.3475
-   ],
-   "z": 0.298,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer",
-   "host": "shoe_cabinet"
-  },
-  {
    "object": "cloth_shoe_left_2",
    "name": "shoecab_old_person_2_left",
    "xy": [
@@ -4403,32 +4314,6 @@
    "xy": [
     5.275,
     1.1315
-   ],
-   "z": 0.49,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer",
-   "host": "shoe_cabinet"
-  },
-  {
-   "object": "boat_shoe_left_2",
-   "name": "shoecab_child_2_left",
-   "xy": [
-    5.275,
-    1.2475
-   ],
-   "z": 0.49,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer",
-   "host": "shoe_cabinet"
-  },
-  {
-   "object": "boat_shoe_right_2",
-   "name": "shoecab_child_2_right",
-   "xy": [
-    5.275,
-    1.3475
    ],
    "z": 0.49,
    "yaw": 90.0,
@@ -4541,32 +4426,6 @@
    "host": "shoe_cabinet"
   },
   {
-   "object": "boat_shoe_left_2",
-   "name": "shoecab_child_3_left",
-   "xy": [
-    5.275,
-    1.5025
-   ],
-   "z": 0.69,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer",
-   "host": "shoe_cabinet"
-  },
-  {
-   "object": "boat_shoe_right_2",
-   "name": "shoecab_child_3_right",
-   "xy": [
-    5.275,
-    1.6025
-   ],
-   "z": 0.69,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer",
-   "host": "shoe_cabinet"
-  },
-  {
    "object": "loafer_left_2",
    "name": "shoecab_mother_6_left",
    "xy": [
@@ -4647,8 +4506,8 @@
    "object": "ac_tower_round",
    "name": "living_ac_tower",
    "xy": [
-    4.57,
-    3.31
+    4.65,
+    3.51
    ],
    "z": 0.0,
    "yaw": -45.0,
@@ -4738,7 +4597,7 @@
    "object": "rack_mail_keys",
    "name": "foyer_mail_rack",
    "xy": [
-    5.765,
+    5.625,
     1.9
    ],
    "z": 1.3,
@@ -4908,30 +4767,6 @@
    "host": "curio"
   },
   {
-   "object": "slipper_left",
-   "name": "sofa_slipper_l",
-   "xy": [
-    3.28,
-    2.36
-   ],
-   "z": 0.0,
-   "yaw": -100.0,
-   "fixed": false,
-   "zone": "living"
-  },
-  {
-   "object": "slipper_right",
-   "name": "sofa_slipper_r",
-   "xy": [
-    3.46,
-    2.3
-   ],
-   "z": 0.0,
-   "yaw": -70.0,
-   "fixed": false,
-   "zone": "living"
-  },
-  {
    "object": "newspaper1",
    "name": "hub_newspaper",
    "xy": [
@@ -4959,7 +4794,7 @@
    "object": "key_tagged_door_spare",
    "name": "key_tagged_door_spare",
    "xy": [
-    5.7668,
+    5.6268,
     1.8632
    ],
    "z": 1.429,
@@ -4988,18 +4823,6 @@
    ],
    "z": 0.481,
    "yaw": 0.0,
-   "fixed": false,
-   "zone": "living"
-  },
-  {
-   "object": "biscuit_tin_closed",
-   "name": "mu_biscuit_tin",
-   "xy": [
-    4.921,
-    1.4963
-   ],
-   "z": 0.119,
-   "yaw": 90.0,
    "fixed": false,
    "zone": "living"
   },
@@ -5127,7 +4950,7 @@
    "object": "briefcase_2",
    "name": "foyer_briefcase",
    "xy": [
-    5.9544,
+    6.3044,
     1.7832
    ],
    "z": 0.001,
@@ -5151,7 +4974,7 @@
    "object": "tissue_pack_1",
    "name": "console_tissues",
    "xy": [
-    6.2765,
+    6.3115,
     1.7814
    ],
    "z": 0.852,
@@ -5163,11 +4986,11 @@
    "object": "thermos_green_2",
    "name": "cube_thermos",
    "xy": [
-    0.3002,
-    0.1754
+    0.5118,
+    0.2426
    ],
    "z": 0.352,
-   "yaw": 0.0,
+   "yaw": 180.0,
    "fixed": false,
    "zone": "living"
   },
@@ -5223,7 +5046,7 @@
    "object": "calendar_block",
    "name": "console_calendar",
    "xy": [
-    6.5356,
+    6.5706,
     1.795
    ],
    "z": 0.852,
@@ -5319,7 +5142,7 @@
    "object": "tiffin_2",
    "name": "console_tiffin",
    "xy": [
-    6.999,
+    7.034,
     1.8139
    ],
    "z": 0.852,
@@ -5343,7 +5166,7 @@
    "object": "battery_1",
    "name": "mu_bay_battery_1",
    "xy": [
-    6.5701,
+    6.6051,
     1.7745
    ],
    "z": 0.735,
@@ -5355,7 +5178,7 @@
    "object": "battery_2",
    "name": "mu_bay_battery_2",
    "xy": [
-    6.4974,
+    6.5324,
     1.6877
    ],
    "z": 0.735,
@@ -5367,7 +5190,7 @@
    "object": "adhesive_tape_2",
    "name": "mu_bay_tape",
    "xy": [
-    6.5826,
+    6.6176,
     1.7226
    ],
    "z": 0.735,
@@ -5463,7 +5286,7 @@
    "object": "padlock_3",
    "name": "console_drawer_padlock_small",
    "xy": [
-    6.4953,
+    6.5303,
     1.8463
    ],
    "z": 0.735,
@@ -5475,7 +5298,7 @@
    "object": "battery_1",
    "name": "console_drawer_battery",
    "xy": [
-    6.5701,
+    6.6051,
     1.8145
    ],
    "z": 0.735,
@@ -5487,7 +5310,7 @@
    "object": "envelope_letter",
    "name": "mail_letter_1",
    "xy": [
-    5.765,
+    5.625,
     1.8811
    ],
    "z": 1.429,
@@ -5499,7 +5322,7 @@
    "object": "envelope_letter",
    "name": "mail_letter_2",
    "xy": [
-    5.765,
+    5.625,
     1.8411
    ],
    "z": 1.429,
@@ -5513,18 +5336,6 @@
    "xy": [
     7.3238,
     1.6782
-   ],
-   "z": 0.12,
-   "yaw": 90.0,
-   "fixed": false,
-   "zone": "foyer"
-  },
-  {
-   "object": "boat_shoe_right_2",
-   "name": "bench_shelf_boat_r",
-   "xy": [
-    7.3838,
-    1.7882
    ],
    "z": 0.12,
    "yaw": 90.0,
@@ -5748,23 +5559,11 @@
    "zone": "porch"
   },
   {
-   "object": "beanie",
-   "name": "console_beanie",
-   "xy": [
-    7.759,
-    1.6799
-   ],
-   "z": 0.452,
-   "yaw": 0.0,
-   "fixed": false,
-   "zone": "foyer"
-  },
-  {
    "object": "lint_roller",
    "name": "console_lint_roller",
    "xy": [
-    6.498,
-    1.858
+    7.07,
+    1.7
    ],
    "z": 0.852,
    "yaw": 0.0,
@@ -5775,7 +5574,7 @@
    "object": "mask_pile",
    "name": "console_masks",
    "xy": [
-    6.0133,
+    6.0483,
     1.78
    ],
    "z": 0.852,
@@ -5787,7 +5586,7 @@
    "object": "glasses_case",
    "name": "console_drawer_glasses",
    "xy": [
-    6.343,
+    6.378,
     1.7675
    ],
    "z": 0.735,
@@ -5799,7 +5598,7 @@
    "object": "pack_wipes_2",
    "name": "console_drawer_wipes",
    "xy": [
-    6.715,
+    6.75,
     1.7706
    ],
    "z": 0.735,
@@ -5811,7 +5610,7 @@
    "object": "belt_coiled_2",
    "name": "console_drawer_belt",
    "xy": [
-    6.195,
+    6.23,
     1.773
    ],
    "z": 0.735,
@@ -5916,18 +5715,6 @@
    "zone": "balcony"
   },
   {
-   "object": "paperbag_open_2",
-   "name": "foyer_bag_open",
-   "xy": [
-    5.64,
-    1.7546
-   ],
-   "z": 0.001,
-   "yaw": 0.0,
-   "fixed": false,
-   "zone": "foyer"
-  },
-  {
    "object": "fill_antique_0x",
    "name": "f_antique_0x",
    "xy": [
@@ -5991,13 +5778,14 @@
    "object": "fill_belt_0x",
    "name": "f_belt_0x",
    "xy": [
-    7.9214,
-    1.6844
+    5.16,
+    1.516
    ],
-   "z": 0.452,
+   "z": 1.101,
    "yaw": 0.0,
    "fixed": false,
-   "zone": "foyer"
+   "zone": "foyer",
+   "host": "shoe_cabinet"
   },
   {
    "object": "fill_book_0",
@@ -6039,7 +5827,7 @@
    "object": "fill_calculator_0",
    "name": "f_calculator_0",
    "xy": [
-    6.5361,
+    6.5711,
     1.6889
    ],
    "z": 0.735,
@@ -6399,7 +6187,7 @@
    "object": "fill_glasses_case_0",
    "name": "f_glasses_case_0",
    "xy": [
-    6.8521,
+    6.8871,
     1.7712
    ],
    "z": 0.735,
@@ -6411,7 +6199,7 @@
    "object": "fill_glasses_case_0x",
    "name": "f_glasses_case_0x",
    "xy": [
-    6.092,
+    6.127,
     1.771
    ],
    "z": 0.735,
@@ -6687,7 +6475,7 @@
    "object": "fill_tape_measure_0x",
    "name": "f_tape_measure_0x",
    "xy": [
-    6.9216,
+    6.9566,
     1.7704
    ],
    "z": 0.735,
@@ -6891,7 +6679,7 @@
    "object": "fill_wallet_0",
    "name": "f_wallet_0",
    "xy": [
-    6.6336,
+    6.6686,
     1.8217
    ],
    "z": 0.852,
@@ -6939,7 +6727,7 @@
    "object": "fill_watch_0",
    "name": "f_watch_0",
    "xy": [
-    6.4396,
+    6.4746,
     1.6903
    ],
    "z": 0.735,
@@ -6951,7 +6739,7 @@
    "object": "fill_watch_0x",
    "name": "f_watch_0x",
    "xy": [
-    6.3918,
+    6.4268,
     1.8414
    ],
    "z": 0.735,

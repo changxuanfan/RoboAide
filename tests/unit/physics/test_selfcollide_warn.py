@@ -13,7 +13,7 @@ import os
 import tempfile
 import warnings
 
-from roboaide.physics import selfcollide as SC
+from roboaide.physics import selfcollide
 from tests.helpers import Check
 
 C = Check("selfcollide: warning on a void table row")
@@ -44,11 +44,11 @@ with open(path, "w") as f:
 def run(name, meta, fixed=True):
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        xml = SC.contact_xml(_A(name, meta), "p", fixed=fixed, path=path)
+        xml = selfcollide.contact_xml(_A(name, meta), "p", fixed=fixed, path=path)
     return xml, [str(x.message) for x in w if "selfcollide:" in str(x.message)]
 
 
-parent_filter = "".join(f'<exclude body1="p_{a}" body2="p_{b}"/>' for a, b in SC.world_filter_excludes(_meta(True), True))
+parent_filter = "".join(f'<exclude body1="p_{a}" body2="p_{b}"/>' for a, b in selfcollide.world_filter_excludes(_meta(True), True))
 
 xml, w = run("sc_obj", _meta(True))
 C.ok("self_collide + mismatched row: warns, same message head as the other objects",

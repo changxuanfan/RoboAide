@@ -4,7 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-from benchmark.s06.devices import wipes_warmer as ww
+from benchmark.s06.devices import wipes_warmer
 from tests.scenes.s06.devkit import Bench
 from tests.unit.behaviors.rig import Check
 
@@ -12,11 +12,11 @@ C = Check("S06 wipes-warmer prototype")
 
 
 def bench(tau_s=None, stack_at=(0.4, 0.0, 0.03)):
-    specs, frames = ww.bindings("ww", stacks=["stack"])
+    specs, frames = wipes_warmer.bindings("ww", stacks=["stack"])
     if tau_s:
         specs[-1]["params"] = dict(tau_s=tau_s)
-    w, a, c = ww.parts("ww")
-    b = Bench(w + ww.stack_xml("stack", stack_at), specs, frames, asset=a, contact=c)
+    w, a, c = wipes_warmer.parts("ww")
+    b = Bench(w + wipes_warmer.stack_xml("stack", stack_at), specs, frames, asset=a, contact=c)
     b.run(0.3)
     return b
 
@@ -63,10 +63,9 @@ b.run(20.0)
 C.ok("negative: switched on with no stack: dry heater reported (dry_on_s counts), count 0", b.obs("ww.dry_on_s") >= 15 and b.obs("ww.count") == 0,
      f"{b.obs('ww.dry_on_s'):.1f} s")
 b = bench(stack_at=(0.0, 0.0, 0.08))
-b.w.fields["power"].set_on("mains", False)
 power(b, True)
 b.run(60.0)
-C.ok("battery powered: with the mains off the rocker still powers it and it warms", b.obs("ww.power_on") and b.obs("ww.wipes_temp_c") > 22.5,
+C.ok("always powered: the rocker switches it on and it warms", b.obs("ww.power_on") and b.obs("ww.wipes_temp_c") > 22.5,
      f"{b.obs('ww.wipes_temp_c'):.2f} C")
 b = bench(stack_at=(0.3, 0.0, 0.03))
 power(b, True)

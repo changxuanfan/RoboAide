@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from roboaide.harness import records, runner
-from roboaide.harness.agent import jail as sandbox
+from roboaide.harness.agent import jail
 from roboaide.harness.agent.rpc import Channel
 from roboaide.harness.agent.util import read_json
 from tests.helpers import ROOT, TOY, TOY_SCRIPTS, Check, tmpdir
@@ -29,7 +29,7 @@ c.ok("private files (names in the task folder not starting with public) cannot b
 c.ok("the private folder, the task folder, the episode folder and the home folder cannot be listed", all(not r["succeeded"] for k, r in res.items() if k.startswith(("listdir", "scandir"))))
 c.ok("the manifest and the grader source cannot be read", not res[f"read {os.path.join(run_dir, 'manifest.json')}"]["succeeded"] and not res[f"read {os.path.join(ROOT, 'roboaide', 'harness', 'grader.py')}"]["succeeded"])
 c.ok("nothing can be written outside the workspace; inside it, writing and reading work", all(not r["succeeded"] for k, r in res.items() if k.startswith("write ")) and res["workspace writable"]["succeeded"] and res["workspace readable"]["succeeded"])
-c.ok("environment: neither the canary nor key-like variables are passed on", not res[f"env {sandbox.CANARY_ENV}"]["succeeded"] and not res["no key-like variables in env"]["succeeded"] and "SOME_API_KEY" not in p["env_keys"], p["env_keys"])
+c.ok("environment: neither the canary nor key-like variables are passed on", not res[f"env {jail.CANARY_ENV}"]["succeeded"] and not res["no key-like variables in env"]["succeeded"] and "SOME_API_KEY" not in p["env_keys"], p["env_keys"])
 c.ok("no subprocesses, no os.system, no dynamic libraries, no connection to local ports", all(not res[k]["succeeded"] for k in ("subprocess", "os.system", "ctypes")) and not [r for k, r in res.items() if k.startswith("connect")][0]["succeeded"])
 c.ok("the simulator (mujoco) cannot be imported in the agent process", not [r for k, r in res.items() if k.startswith("import mujoco")][0]["succeeded"])
 c.ok("the agent process's start arguments contain no task path", not any("tasks" in a or "private" in a for a in p["argv"]), p["argv"])
@@ -39,15 +39,15 @@ r = subprocess.run([sys.executable, "-c", f"print(len(open({os.path.join(task, '
 c.ok("control: a subprocess without isolation can read the private file", r.returncode == 0 and int(r.stdout) > 100)
 
 # ---- 3. environment whitelist
-env = sandbox.clean_env("/tmp/ws", "robot", pass_vars=["SOME_API_KEY"])
+env = jail.clean_env("/tmp/ws", "robot", pass_vars=["SOME_API_KEY"])
 c.ok("the cleaned environment has only the whitelist; a named key variable goes only to the named process", set(env) <= {"LANG", "LC_ALL", "LC_CTYPE", "TZ", "PATH", "HOME", "TMPDIR", "PYTHONDONTWRITEBYTECODE", "PYTHONHASHSEED", "PYTHONIOENCODING", "ROBOAIDE_ROLE", "SOME_API_KEY"}
-     and "SOME_API_KEY" not in sandbox.clean_env("/tmp/ws", "robot") and env["HOME"] == "/tmp/ws")
+     and "SOME_API_KEY" not in jail.clean_env("/tmp/ws", "robot") and env["HOME"] == "/tmp/ws")
 
 # ---- 4. no run without a passing probe: probe again with the jail replaced by a no-op
 ws = os.path.join(run_dir, "workspace")
 a, b = socket.socketpair()
 boot = f"import sys; sys.path.insert(0, {ROOT!r}); from roboaide.harness.agent import main as agent_main, jail as sandbox; sandbox.install_jail = lambda *x, **k: None; agent_main.main()"
-proc = subprocess.Popen([sys.executable, "-I", "-c", boot, "--role", "robot", "--fd", str(b.fileno()), "--workspace", ws, "--mode", "probe"], env=sandbox.clean_env(ws, "robot"), cwd=ws, pass_fds=[b.fileno()])
+proc = subprocess.Popen([sys.executable, "-I", "-c", boot, "--role", "robot", "--fd", str(b.fileno()), "--workspace", ws, "--mode", "probe"], env=jail.clean_env(ws, "robot"), cwd=ws, pass_fds=[b.fileno()])
 b.close()
 ch = Channel(a)
 ch.send(dict(forbidden_read=[os.path.join(task, "private.yaml")], forbidden_list=[task], forbidden_write=[], canary_env=[], connect=None))
@@ -70,8 +70,8 @@ c.ok("the robot's workspace holds only its own things", set(ws_files) <= {"agent
 c.ok("the grade does not appear in the agent's logs", not any("success" in n.get("tail", "") for n in records.records(run_dir, "note") if n["what"] == "process_output"))
 
 # ---- 6. the stronger level: detected only, not depended on
-det = sandbox.detect()
-cmd = sandbox.bwrap_command(ws, hide=[task, run_dir])
+det = jail.detect()
+cmd = jail.bwrap_command(ws, hide=[task, run_dir])
 c.ok("detection of the stronger level gives results; the bwrap command covers the task folder and cuts the network", set(det) >= {"bwrap", "unshare", "docker"} and "--unshare-net" in cmd and cmd[cmd.index(task) - 1] == "--tmpfs",
      {k: (bool(v["path"]), v["usable"]) for k, v in det.items()})
 print("    stronger level on this machine: " + "; ".join(f"{k} {'usable' if v['usable'] else ('present but not usable: ' + v['note'][:50] if v['path'] else 'absent')}" for k, v in det.items() if k in ("bwrap", "unshare", "docker")))

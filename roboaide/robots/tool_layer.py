@@ -30,15 +30,18 @@ import math
 import mujoco
 import numpy as np
 
-from roboaide.harness.agent.util import text as prompt
+from roboaide.harness.agent.util import text
+from roboaide.names import resolve
+from roboaide.physics import contacts
 
 from . import cameras as CAM
-from . import interface as lineup
+from . import interface
 
 PREFIX = "robot/"
 LAYER_ROBOTS = dict(stretch3="stretch3", tiago_dual="tiago_dual", rby1a="rby1a", g1="g1")      # scene option name -> line-up name
 RGB_CAMERAS = {r: CAM.colour_names(r) for r in CAM.ROBOTS}          # every camera number comes from the table in cameras.py
 ODOMETRY = dict(stretch3=True, tiago_dual=True, rby1a=True, g1=False)
+CHECK_S = 0.02            # s of simulated time between two checks of whether the running actions have ended (10 steps at 2 ms, 20 at 1 ms)
 def depth_cameras(name):
     return dict(DEPTH_CAMERAS[name])
 
@@ -79,10 +82,11 @@ def cast_rays(m, d, origin, directions, exclude, cutoff, threads=None):
     One ray in the whole room takes 40 microseconds (19,000 geoms, whatever the cutoff): 4 s for a 424 x 240 picture, 16 s for
     848 x 480. So the rays are split over threads. mj_multiRay uses the state's stack, so each thread casts on its own copy of the
     state; the result is identical to a single call."""
-    import os
     from concurrent.futures import ThreadPoolExecutor
+
+    from ..cores import cores
     n = len(directions)
-    nt = max(1, min(int(threads or DEPTH_THREADS), os.cpu_count() or 1, n // 2000 or 1))
+    nt = max(1, min(int(threads or DEPTH_THREADS), cores(quiet=True), n // 2000 or 1))
 
     body, past = (int(exclude[0]), set(int(x) for x in exclude[1:])) if isinstance(exclude, (tuple, list)) else (int(exclude), set())
 
@@ -175,17 +179,17 @@ def build(scene, humans, name, base_pose):
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        lineup.attach(spec, lname, prefix=PREFIX, pose=(x, y, math.radians(yd)))
+        interface.attach(spec, lname, prefix=PREFIX, pose=(x, y, math.radians(yd)))
         from roboaide.physics import (
-            drag as _drag,  # air drag: fillers for geomless massive bodies (no-op without proxies)
+            drag,  # air drag: fillers for geomless massive bodies (no-op without proxies)
         )
-        _drag.prepare_spec(spec)
-        model = spec.compile()
+        drag.prepare_spec(spec)
+        model = interface.W.compile_scene(spec)
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     for h in humans:
         h.bind(model, data)
-    rob = lineup.Robot(lname, model, data, prefix=PREFIX)
+    rob = interface.Robot(lname, model, data, prefix=PREFIX)
     rob.place(x, y, math.radians(yd))
     mujoco.mj_forward(model, data)
     rob.start_pose = (float(x), float(y), math.radians(yd))
@@ -198,27 +202,27 @@ def _ops(rob):
     package's Driver (or its manufacturer interface object)."""
     drv, name = rob.driver, rob.name
     ops = dict(
-        base_velocity=(rob.base_velocity, prompt("robot/op/base_velocity")),
-        joints=(rob.joints, prompt("robot/op/joints")),
-        gripper=(rob.gripper, prompt("robot/op/gripper")),
-        estop=(rob.estop, prompt("robot/op/estop")),
+        base_velocity=(rob.base_velocity, text("robot/op/base_velocity")),
+        joints=(rob.joints, text("robot/op/joints")),
+        gripper=(rob.gripper, text("robot/op/gripper")),
+        estop=(rob.estop, text("robot/op/estop")),
     )
     if name == "stretch3":
-        ops["native"] = (None, prompt("robot/op/native"))
+        ops["native"] = (None, text("robot/op/native"))
     if name == "tiago_dual":
-        ops["laser_scan"] = (drv.laser_scan, prompt("robot/op/laser_scan"))
-        ops["home"] = (drv.home, prompt("robot/op/home"))
+        ops["laser_scan"] = (drv.laser_scan, text("robot/op/laser_scan"))
+        ops["home"] = (drv.home, text("robot/op/home"))
     if name == "rby1a":
-        ops["submit"] = (None, prompt("robot/op/submit"))
-        ops["cancel"] = (lambda: drv.cancel(None), prompt("robot/op/cancel"))
-        ops["ik"] = (drv.ik, prompt("robot/op/ik"))
-        ops["ft"] = (drv.ft, prompt("robot/op/ft"))
-        ops["tare"] = (drv.tare, prompt("robot/op/tare"))
-        ops["set_base_acceleration"] = (drv.set_base_acceleration, prompt("robot/op/set_base_acceleration"))
+        ops["submit"] = (None, text("robot/op/submit"))
+        ops["cancel"] = (lambda: drv.cancel(None), text("robot/op/cancel"))
+        ops["ik"] = (drv.ik, text("robot/op/ik"))
+        ops["ft"] = (drv.ft, text("robot/op/ft"))
+        ops["tare"] = (drv.tare, text("robot/op/tare"))
+        ops["set_base_acceleration"] = (drv.set_base_acceleration, text("robot/op/set_base_acceleration"))
     if name == "g1":
-        ops["set_posture"] = (drv.groot.set_posture, prompt("robot/op/set_posture"))
-        ops["set_base_height"] = (drv.groot.set_base_height, prompt("robot/op/set_base_height"))
-        ops["set_torso_rpy"] = (drv.groot.set_torso_rpy, prompt("robot/op/set_torso_rpy"))
+        ops["set_posture"] = (drv.groot.set_posture, text("robot/op/set_posture"))
+        ops["set_base_height"] = (drv.groot.set_base_height, text("robot/op/set_base_height"))
+        ops["set_torso_rpy"] = (drv.groot.set_torso_rpy, text("robot/op/set_torso_rpy"))
     return ops
 
 
@@ -353,12 +357,14 @@ class LineupLayer:
         self._res = None
         self.start_pose = getattr(rob, "start_pose", (0.0, 0.0, 0.0))
         self.robot_bodies = {b for b in range(self.m.nbody) if self.m.body(b).name.startswith(PREFIX)}
-        hand = lineup.hand_geoms(self.m, PREFIX, rob.name)
+        hand = interface.hand_geoms(self.m, PREFIX, rob.name)
         self._hand_bodies = {int(self.m.geom_bodyid[g]) for g in hand["hand"]}
-        self._pads = {s: lineup.hand_geoms(self.m, PREFIX, rob.name, sides=[s])["pads"] for s in lineup._SIDES[rob.name]}
+        self._pads = {s: interface.hand_geoms(self.m, PREFIX, rob.name, sides=[s])["pads"] for s in interface.HAND_SIDES[rob.name]}
         self._geoms = [g for g in range(self.m.ngeom) if int(self.m.geom_bodyid[g]) in self.robot_bodies and (self.m.geom_contype[g] or self.m.geom_conaffinity[g])]
         self._st_cache = (None, None)
         self._k = 0
+        from roboaide.behaviors.core import steps_of
+        self._check = steps_of(CHECK_S, self.m.opt.timestep)     # steps between two checks of the running actions
         self.odom = WheelOdom(rob) if ODOMETRY[rob.name] else None
         CAM.apply_fields_of_view(self.m, rob.name, PREFIX)
 
@@ -372,11 +378,11 @@ class LineupLayer:
             depth = ""
             if c.get("depth") in depth_cameras(self.rob.name):
                 dw, dh, lo, hi = DEPTH_CAMERAS[self.rob.name][c["depth"]][:4]
-                depth = prompt("robot/camera_depth", depth=c["depth"], width=dh if turned else dw, height=dw if turned else dh, near=f"{lo:g}",
+                depth = text("robot/camera_depth", depth=c["depth"], width=dh if turned else dw, height=dw if turned else dh, near=f"{lo:g}",
                                error=f"{CAM.depth_error(self.rob.name, c['depth']):g}")
-            lines.append(prompt("robot/camera", colour=c["colour"], device=dev["name"], where=c["where"], width=h if turned else w, height=w if turned else h, depth=depth,
-                                added=prompt("robot/camera_added") if c["origin"] == "project" else "", upright=prompt("robot/camera_upright") if turned else prompt("robot/camera_hand", width=w, height=h) if c.get("hand") else ""))
-        return "\n".join(lines) + "\n" + prompt("robot/cameras/" + self.rob.name)
+            lines.append(text("robot/camera", colour=c["colour"], device=dev["name"], where=c["where"], width=h if turned else w, height=w if turned else h, depth=depth,
+                                added=text("robot/camera_added") if c["origin"] == "project" else "", upright=text("robot/camera_upright") if turned else text("robot/camera_hand", width=w, height=h) if c.get("hand") else ""))
+        return "\n".join(lines) + "\n" + text("robot/cameras/" + self.rob.name)
 
     # ------------------------------------------------------------------ specs
     def cameras(self):
@@ -397,9 +403,9 @@ class LineupLayer:
 
     def tool_specs(self, profile):
         schema = dict(type="object", properties=dict(op=dict(type="string", enum=self.op_names()), data=dict(type="object"),
-                                                     call_id=dict(type="string", description=prompt("robot/call_id"))),
+                                                     call_id=dict(type="string", description=text("robot/call_id"))),
                       required=["op", "data"], additionalProperties=False)
-        return [dict(name="robot", description=prompt("robot/tool", robot=self.rob.name), parameters=schema, timeout_s=MAX_TIMEOUT + 5)]
+        return [dict(name="robot", description=text("robot/tool", robot=self.rob.name), parameters=schema, timeout_s=MAX_TIMEOUT + 5)]
 
     def manual(self, profile):
         """The robot manual in the system prompt. The fixed sentences are in benchmark/public.md (robot/...); parameter lists, the
@@ -411,16 +417,16 @@ class LineupLayer:
         if self.rob.name == "stretch3":
             rows.append("  native_methods: " + json.dumps(STRETCH_NATIVE, ensure_ascii=False))
         if self.rob.name == "rby1a":
-            from .rby1a import native as N
-            rows.append("  native_doc: " + (N.__doc__ or "").strip().replace("\n", " "))
+            from .rby1a import native
+            rows.append("  native_doc: " + (native.__doc__ or "").strip().replace("\n", " "))
         depth = depth_cameras(self.rob.name)
-        rows.append(prompt("robot/common"))
+        rows.append(text("robot/common"))
         if depth:
-            rows.append(prompt("robot/common_depth", cameras=", ".join(depth)))
-        rows.append(prompt("robot/common_actions", ops=", ".join(sorted(o for o in MOTION_OPS if o in self.ops))))
+            rows.append(text("robot/common_depth", cameras=", ".join(depth)))
+        rows.append(text("robot/common_actions", ops=", ".join(sorted(o for o in MOTION_OPS if o in self.ops))))
         odometry = "robot/odometry_wheels" if ODOMETRY[self.rob.name] else "robot/odometry_g1" if self.rob.name == "g1" else "robot/odometry_none"
-        return prompt("robot/manual", robot=self.rob.name, commands="\n".join(rows), cameras=self._camera_text(),
-                      depth=" " + prompt("robot/depth_note") if depth else "", odometry=prompt(odometry),
+        return text("robot/manual", robot=self.rob.name, commands="\n".join(rows), cameras=self._camera_text(),
+                      depth=" " + text("robot/depth_note") if depth else "", odometry=text(odometry),
                       capabilities=json.dumps(self._capabilities(), ensure_ascii=False))
 
     def _capabilities(self):
@@ -428,7 +434,7 @@ class LineupLayer:
 
     # ------------------------------------------------------------------ cameras: intrinsics, pose relative to the base, depth
     def _cam_T(self, cam):
-        c = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        c = resolve(self.m, "camera", cam, prefix=PREFIX)
         Rb = np.array(self.d.xmat[self.rob.base_body]).reshape(3, 3)
         pb = np.array(self.d.xpos[self.rob.base_body])
         Rc = np.array(self.d.cam_xmat[c]).reshape(3, 3) @ np.linalg.matrix_power(_TURN, self.upright_turns(cam))
@@ -438,7 +444,7 @@ class LineupLayer:
         return T
 
     def _K(self, cam, w, h, fovy=None):
-        c = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        c = resolve(self.m, "camera", cam, prefix=PREFIX)
         fv = float(self.m.cam_fovy[c]) if fovy is None else float(fovy)
         fy = (h / 2.0) / math.tan(math.radians(fv) / 2.0)
         if self.upright_turns(cam) % 2:                         # w, h and fovy are the sensor's; the picture given is turned a quarter
@@ -460,7 +466,7 @@ class LineupLayer:
         for a camera that moves with a hand. 'Up' is against gravity; for a camera that looks within 25 deg of straight down or
         up it is the robot's forward direction (as on a map: what is farther ahead is higher in the picture). The robot knows all
         of this from its own joints: nothing here comes from the room."""
-        c = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        c = resolve(self.m, "camera", cam, prefix=PREFIX)
         R = np.array(self.d.cam_xmat[c]).reshape(3, 3)                      # columns: the camera's right, up, backward in the world
         ref = np.array([0.0, 0.0, 1.0])
         if abs(float(R[2, 2])) > math.cos(math.radians(25.0)):              # looking down or up: 'up' is ahead of the robot
@@ -524,7 +530,7 @@ class LineupLayer:
         # the robot alone, 2 % of the pixels), its scene holds 10,000 geoms of the room's 19,000, and it leaves out geoms that are
         # drawn translucent. Geoms that are switched off (alpha 0) are not hit; the camera's own housing is not seen.
         m, d = self.m, self.d
-        ci = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        ci = resolve(m, "camera", cam, prefix=PREFIX)
         f = (h / 2) / np.tan(np.radians(float(fovy if fovy is not None else m.cam_fovy[ci])) / 2)      # pixels; square pixels, centre of the image
         u, v = np.meshgrid(np.arange(w) + 0.5 - w / 2, np.arange(h) + 0.5 - h / 2)
         ray = np.stack([u / f, -v / f, -np.ones_like(u)], -1).reshape(-1, 3)                        # camera frame: x right, y up, looking along -z
@@ -718,7 +724,7 @@ class LineupLayer:
             return 0.0
 
     def _done(self, rec):
-        """Whether an action has ended (checked every 10 physics steps). Returns None (still running) or (execution_status, note)."""
+        """Whether an action has ended (checked every CHECK_S of simulated time). Returns None (still running) or (execution_status, note)."""
         t = float(self.d.time)
         el = t - rec["t_issued"]
         T = rec.get("_T", 0.0)
@@ -930,7 +936,7 @@ class LineupLayer:
             self.odom.update()
         self.rob.step()
         self._k += 1
-        if self._k % 10:
+        if self._k % self._check:
             return
         for cid in list(self.order):
             r = self.actions[cid]
@@ -1008,7 +1014,7 @@ class LineupLayer:
         if getattr(self, "_touch_t", None) == t:
             return self._touch
         out = {s: {} for s in self._pads}
-        pairs = self.d.contact.geom
+        pairs = contacts.table(self.m, self.d).geom       # a held object asleep in the gripper still touches the pads
         for side, pads in self._pads.items():
             matches = np.isin(pairs, list(pads))
             # Keep the later geom when both belong to the same hand,

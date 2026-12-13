@@ -5,8 +5,9 @@ Switches, per room: the "physics_rules" entry of benchmark/<room>/data/room_stat
 room assembly turn them on while that room's scene is made (scoped) and mark the scene (tag_scene) so scene_spec applies the
 spec-level ones to that room's own elements only. set_switches() turns them on process-wide (tests, A/B tools). No option comes
 from the environment (tests/system/test_layering.py):
-  eq        every standard-form equality gets the one convention solref "0.004 1" / solimp "0.99 0.999 0.001 0.5 2" (hanging welds at
-            MuJoCo's default 0.02 s sagged; two cables at 0.002 s were below two timesteps)
+  eq        every standard-form equality gets the one convention: the constraint class solref (materials.constraint_solref: two
+            timesteps, damping ratio 1; the light-part floor follows at compile, materials.constraint_floor) / solimp
+            "0.99 0.999 0.001 0.5 2" (hanging welds at MuJoCo's default 0.02 s sagged)
   condim    colliding geoms of movable bodies at condim 3 get 4 (condim 3 lets a point-contact grip swing 151 deg; movable
             objects already default to 4, this catches room-code bodies and descriptions that wrote 3). Priority >= 1 geoms (the
             resident's capsules, wheels, glides) and flex are left alone
@@ -14,17 +15,13 @@ from the environment (tests/system/test_layering.py):
             the home had 0 on parts under 5 g)
   mu        sliding friction corrections: rubber 0.8, leather 0.4,
             plastic_soft 0.3, skin 0.7 (15 of 32 sourced material pairs were more than 3 deg off; 0 with these)
-  roles     role rules sized to real hand forces: drawer start 5 N + 0.4 N per kg (5-12 N
-            band; also recomputed for joints whose rule values are stored in the description), cabinet door 0.3 N m, room door hinge 0.5 N m, appliance knob 0.06 N m, rocker 0.045 N m (2-4 N at a 15 mm tip),
-            pedal 1.5 N m at full travel. Only joints whose dynamics come from the rule change; hand-written joints change in the room
-            pilots
 """
 import contextlib
 import json
 import os
 import re
 
-ALL = ("eq", "condim", "armature", "mu", "roles")
+ALL = ("eq", "condim", "armature", "mu")       # the former "roles" switch is the always-on role band (materials.fit_band)
 _ON = set()
 COUNTS = {}                                 # what apply_spec changed in this process (diagnostics; summed over specs)
 
@@ -112,17 +109,8 @@ def any_on():
     return bool(_ON)
 
 
-EQ_SOLREF = (0.004, 1.0)
 EQ_SOLIMP = (0.99, 0.999, 0.001, 0.5, 2.0)
 MU = dict(rubber=0.80, leather=0.40, plastic_soft=0.30, skin=0.70)
-ROLES = {                                   # overrides of materials.ROLES entries (only the keys given)
-    "drawer":       dict(f0=5.0, fI=0.4),           # 5 N + 0.4 N/kg: every drawer starts inside 5-12 N (the drawer band)
-    "cabinet_door": dict(f0=0.3),
-    "door":         dict(f0=0.5),
-    "knob":         dict(f0=0.06),
-    "rocker":       dict(f0=0.045),
-    "pedal":        dict(torque=1.5),
-}
 
 
 def apply_spec(spec, names=None):
@@ -133,13 +121,15 @@ def apply_spec(spec, names=None):
     out = {}
     keep = set(names) if names is not None else None
     if on("eq"):
+        from roboaide.physics import materials
+        eq_solref = (materials.constraint_tc(), 1.0)
         n = 0
         for e in spec.equalities:
             if keep is not None and e.name1 not in keep and e.name2 not in keep:
                 continue
             sr = [float(x) for x in e.solref]
-            if sr[0] > 0 and (abs(sr[0] - EQ_SOLREF[0]) > 1e-12 or abs(sr[1] - EQ_SOLREF[1]) > 1e-12):
-                e.solref = list(EQ_SOLREF)
+            if sr[0] > 0 and (abs(sr[0] - eq_solref[0]) > 1e-12 or abs(sr[1] - eq_solref[1]) > 1e-12):
+                e.solref = list(eq_solref)
                 e.solimp = list(EQ_SOLIMP)
                 n += 1
         out["eq"] = n

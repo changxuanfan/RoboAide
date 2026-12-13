@@ -16,17 +16,18 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from benchmark.s01 import bindings as s01_bindings
-from benchmark.s01 import room as s01
+from benchmark.s01 import room
 from roboaide.behaviors import World
 from roboaide.physics.model import build
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, dof, q, roundtrip
 
 C = Check("S01 integration")
 STATE = "lying"
-scene = s01.build(state=STATE)
-resident = s01.make_resident(STATE)
+scene = room.build(state=STATE)
+resident = room.make_resident(STATE)
 model, data = build(scene, [resident])
-s01.apply_state(model, data, resident, STATE)
+room.apply_state(model, data, resident, STATE)
 mujoco.mj_forward(model, data)
 m, d = model, data
 # Baseline: run the same 5 s without any behaviour and record how far each free object drops. Drops caused by changes elsewhere in the
@@ -36,9 +37,10 @@ zof = lambda: np.array([d.qpos[m.jnt_qposadr[j] + 2] for j in free])
 st0 = np.zeros(mujoco.mj_stateSize(m, mujoco.mjtState.mjSTATE_INTEGRATION))
 mujoco.mj_getState(m, d, st0, mujoco.mjtState.mjSTATE_INTEGRATION)
 z0 = zof()
-for _ in range(2500):
+DT = m.opt.timestep
+for _ in range(steps(5.0, DT)):
     mujoco.mj_step(m, d)
-    resident.hold(); s01.hold(m, d)
+    resident.hold(); room.hold(m, d)
 base_drop = z0 - zof()
 print(f"baseline (no behaviours): the largest drop in 5 s is {m.joint(free[int(base_drop.argmax())]).name} {base_drop.max() * 100:.1f} cm")
 mujoco.mj_setState(m, d, st0, mujoco.mjtState.mjSTATE_INTEGRATION)
@@ -59,10 +61,11 @@ HS = "bed_handset_key_"
 # Forces are always given as magnitudes "towards pressing/opening"; the direction follows from the joint limits (see push)
 # Remote keys: 3.5 N (the binding owns the key spring, full press 4.5 N, counted pressed at ~2.7 N; 2.4 N no longer counts)
 # The pedal bin's pedal takes 7 N·m: it is a real long lever (25 cm from pivot to foot, 6.0–6.5 N·m to press fully, 24–26 N at the foot)
-SEQ = [("door_door", 20.0, 250, 450), (HS + "backrest_up", 4.8, 300, 1800), ("door_lever", 1.0, 500, 1500),
-       ("door_door", 32.0, 800, 1500), ("call_button_call_press", 4.8, 600, 700), ("switch_door_rocker0", 0.2, 700, 800),
-       ("lamp_bedside_joint_powerButton_01_joint_00", 9.0, 900, 1000), ("pedal_bin_pedal_hinge", 7.0, 1000, 1500), (HS + "height_up", 4.8, 1900, 2400),
-       ("remote_tv_key_power", 3.5, 1600, 1700), ("remote_ac_power", 3.5, 1700, 1800), ("set_top_box_key_power", 4.0, 1800, 1900), ("night_light_rocker", 0.02, 1900, 2000)]
+# (joint, force, from, until): times in seconds
+SEQ = [("door_door", 20.0, 0.5, 0.9), (HS + "backrest_up", 4.8, 0.6, 3.6), ("door_lever", 1.0, 1, 3),
+       ("door_door", 32.0, 1.6, 3), ("call_button_call_press", 4.8, 1.2, 1.4), ("switch_door_rocker0", 0.2, 1.4, 1.6),
+       ("lamp_bedside_joint_powerButton_01_joint_00", 9.0, 1.8, 2), ("pedal_bin_pedal_hinge", 7.0, 2, 3), (HS + "height_up", 4.8, 3.8, 4.8),
+       ("remote_tv_key_power", 3.5, 3.2, 3.4), ("remote_ac_power", 3.5, 3.4, 3.6), ("set_top_box_key_power", 4.0, 3.6, 3.8), ("night_light_rocker", 0.02, 3.8, 4)]
 
 
 def push(name):
@@ -75,7 +78,7 @@ def push(name):
 def script(k):
     d.qfrc_applied[:] = 0.0
     for name, f, a, b in SEQ:
-        if a <= k < b:
+        if a <= k * DT + 1e-9 < b:
             d.qfrc_applied[dof(m, name)] += f * push(name)
 
 
@@ -87,7 +90,7 @@ def advance():
     t0 = time.perf_counter()
     mujoco.mj_step(m, d)
     t1 = time.perf_counter()
-    resident.hold(); s01.hold(m, d)
+    resident.hold(); room.hold(m, d)
     t2 = time.perf_counter()
     w.step()
     t_mj += t1 - t0
@@ -96,20 +99,20 @@ def advance():
 
 b0, h0 = q(m, d, "bed_backrest"), q(m, d, "bed_height")
 marks = {}
-for k in range(2500):
+for k in range(steps(5.0, DT)):
     script(k)
     advance()
-    if k == 449:
+    if k == steps(0.9, DT) - 1:
         marks["door_shut"] = q(m, d, "door_door")
-    if k == 1499:
+    if k == steps(3.0, DT) - 1:
         marks["door_open"] = q(m, d, "door_door")
-    if k == 1899:
+    if k == steps(3.8, DT) - 1:
         marks["stb"] = O()["set_top_box.lit"]
-    if k == 699:
+    if k == steps(1.4, DT) - 1:
         marks["btn"] = O()["call_button.pressed"]
-    if k == 1400:
+    if k == steps(2.8, DT):
         marks["lid"] = q(m, d, "pedal_bin_lid_hinge")
-N = 2500
+N = steps(5.0, DT)
 print(f"5 s of simulation ({N} steps): mj_step {t_mj / N * 1e3:.3f} ms/step, world.step {t_w / N * 1e3:.4f} ms/step ({len(bindings)} behaviours), behaviours take {t_w / t_mj * 100:.2f}% of physics")
 o = O()
 C.ok("stability: no numerical divergence warnings in 5 s, all qpos finite", d.warning[mujoco.mjtWarning.mjWARN_BADQACC].number == 0 and d.warning[mujoco.mjtWarning.mjWARN_BADQPOS].number == 0
@@ -143,7 +146,7 @@ C.ok("call: after the call key a call is in progress, and "
 C.ok("lamps: the rocker by the door switched on lights the ceiling lamp; one press "
      "lights the bedside lamp; room illuminance = two lamps + daylight",
      o["ceiling_main.lit"] and o["lamp_bedside.lit"] and o["@light.room.lux"] > 220 and "bath_light.lit" not in o,      # the bath light is S04's (switch_bath is its second switch in HOME)
-     f"{o['@light.room.lux']:.0f} lux, total load {o['@power.mains.load_w']:.1f} W, lit: {[k[:-4] for k, v in o.items() if k.endswith('.lit') and v]}")
+     f"{o['@light.room.lux']:.0f} lux, lit: {[k[:-4] for k, v in o.items() if k.endswith('.lit') and v]}")
 C.ok("bin: pressing the pedal opens the lid, releasing closes it",
      marks["lid"] > 0.8 and q(m, d, "pedal_bin_lid_hinge") < 0.1, f"pressed {marks['lid']:.2f} rad, released {q(m, d, 'pedal_bin_lid_hinge'):.2f} rad")
 db, dh = q(m, d, "bed_backrest") - b0, q(m, d, "bed_height") - h0
@@ -157,24 +160,25 @@ C.ok("clocks, readings: the three clocks agree; the hygrometer shows "
 r = w.command("pill_organizer", "take", compartment="mon")
 C.ok("pill organizer: no pill can be taken with the lid closed", not r["ok"] and r["reason"] == "lid_closed" and o["pill_organizer.total"] == 14)
 
-SEQ2 = [("switch_door_rocker0", -0.2, 50, 130), (HS + "backrest_down", 4.8, 0, 400), ("call_panel_panel_cancel", 4.8, 100, 200),
-        ("call_panel_pull_cord", 8.0, 300, 400)]                       # no charger: no plugs or cords
+# (joint, force, from, until): times in seconds
+SEQ2 = [("switch_door_rocker0", -0.2, 0.1, 0.26), (HS + "backrest_down", 4.8, 0, 0.8), ("call_panel_panel_cancel", 4.8, 0.2, 0.4),
+        ("call_panel_pull_cord", 8.0, 0.6, 0.8)]                       # no charger: no plugs or cords
 
 
 def script2(k):
     d.qfrc_applied[:] = 0.0
     for name, f, a, b in SEQ2:
-        if a <= k < b:
+        if a <= k * DT + 1e-9 < b:
             d.qfrc_applied[dof(m, name)] += f * push(name)
 
 
-obs_same, qpos_same, back_same = roundtrip(w, script2, 600, advance)
+obs_same, qpos_same, back_same = roundtrip(w, script2, steps(1.2, DT), advance)
 o = O()
 C.ok("replay: the events of this segment actually happened (light off, call cancelled then called "
      "again by the pull cord, right brake pulled (old wheelchair))",
      not o["ceiling_main.lit"] and o["call.cancel_count"] == 1 and o["call.active"] and o["call.last_source"] == "pull", dict(cancel=o["call.cancel_count"], source=o["call.last_source"]))
 C.ok("replay: after restore, identical to the snapshot moment", back_same)
-C.ok("replay: snapshot -> 600 steps -> restore -> 600 steps, public state and visual timeline bit-identical", obs_same)
+C.ok("replay: snapshot -> 1.2 s -> restore -> 1.2 s, public state and visual timeline bit-identical", obs_same)
 C.ok("replay: qpos bit-identical", qpos_same)
 
 # ---- blackout curtains: both panels start gathered (open); pulling both to the closed end cuts the daylight part of the room
@@ -190,7 +194,7 @@ for p_ in "ab":                         # the curtain kit (curtains_linen_sheer_
         d.qvel[m.jnt_dofadr[j_.id]] = 0.0
 mujoco.mj_forward(m, d)
 d.qfrc_applied[:] = 0.0
-for _ in range(150):
+for _ in range(steps(0.3, DT)):
     advance()
 o = O()
 lux_closed = o["@light.room.lux"]

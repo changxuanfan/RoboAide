@@ -3,8 +3,8 @@
 Base (0.20 m across, 0.08 m high, 0.9 kg) with a knob (`<p>_knob`, `StopDetent`: off / low / high) and a mist nozzle on a turntable
 post (`<p>_nozzle`, hinge about z, with friction so it stays where it is turned). The 3 L water tank is a separate free body
 (`<p>_tank`, a `LiquidContainer` named `<p>_tank`) that sits on the base around the post; it is lifted off to be filled.
-`S06Humidifier` reads the knob, whether the tank is seated, its water and the power: misting when on, seated, above the minimum and
-powered; it takes the water at 0.20 L/h (low) or 0.35 L/h (high) (design values for a small nursery humidifier) and warns when
+`S06Humidifier` reads the knob, whether the tank is seated and its water: misting when on, seated and above the minimum
+(always powered); it takes the water at 0.20 L/h (low) or 0.35 L/h (high) (design values for a small nursery humidifier) and warns when
 the water is low. The nozzle's direction is reported as a world heading and as the angle to a target (the crib), when given.
 """
 import math
@@ -58,8 +58,8 @@ def xml(p="humidifier", pos=(0, 0, 0), yaw=0.0):
 
 def bindings(p="humidifier", target=None):
     specs = [
-        dict(name=f"{p}_knob", type="StopDetent", bind=dict(joint=f"{p}_knob", spring=f"{p}_knob"),
-             params=dict(stops=[0.0, math.radians(90.0), math.radians(180.0)], labels=MODES, torque=0.03)),
+        dict(name=f"{p}_knob", type="StopDetent", bind=dict(joint=f"{p}_knob", spring=f"{p}_knob", frictionloss=f"{p}_knob"),
+             params=dict(stops=[0.0, math.radians(90.0), math.radians(180.0)], labels=MODES, torque=0.06)),
         dict(name=f"{p}_tank", type="LiquidContainer", bind=dict(opening=f"{p}_tank_mouth"),
              params=dict(radius=TANK_R - 0.004, height=TANK_H - 0.01, capacity_l=3.0, volume_l=0.0, q_max=0.10)),
         dict(name=p, type="S06Humidifier", bind=dict(mode=f"{p}_knob.index", water=f"{p}_tank.volume_l", tank=f"{p}_tank", seat=f"{p}_seat",
@@ -74,9 +74,9 @@ def bindings(p="humidifier", target=None):
 
 @register
 class S06Humidifier(Behavior):
-    """Mode, tank seated, water, power -> mist; water consumption; nozzle heading and angle to a target."""
-    every = 25
-    fields = ("power", "liquid", "heat")
+    """Mode, tank seated, water -> mist; water consumption; nozzle heading and angle to a target."""
+    every_s = 0.05
+    fields = ("liquid", "heat")
     contract = "A StopDetent index observable (0 off, 1 low, 2 high), the tank's LiquidContainer, tank body, seat frame on the base, nozzle body."
     inputs = dict(mode=In("observable", "knob stop index"), water=In("observable", "tank volume (L)"), tank=In("body_pose", "tank"),
                   seat=In("frame_pose", "tank seat on the base"), nozzle=In("body_pose", "nozzle"), t=In("time"))
@@ -84,7 +84,6 @@ class S06Humidifier(Behavior):
     params = dict(container=("", "", "name of the tank's LiquidContainer"), rate_lph=([0.0, 0.20, 0.35], "L/h", "water use per mode (design values)"),
                   min_l=(0.05, "L", "below this the unit stops and warns"), seat_tol=(0.008, "m", "tank within this of the seat is seated"),
                   tilt_deg=(5.0, "°", "seated tank tilted less than this"), target=(None, "m", "world point to report the nozzle angle to (the crib)"),
-                  socket=("battery", "", "power node; 'battery' (default): battery powered (no cords or plugs)"),
                   room_m3=(40.8, "m³", "room air volume (4.32 x 3.63 x 2.60 m)"), base_rh=(40.0, "%", "relative humidity with the unit off (winter, heated)"),
                   sat_g_m3=(19.4, "g/m³", "saturation vapour density at 22 °C"),
                   tau_h=(0.4, "h", "time constant of moisture loss (ventilation, absorption into textiles and walls)"),
@@ -100,7 +99,6 @@ class S06Humidifier(Behavior):
                                     "thermo-hygrometer in the room shows"))
 
     def setup(self, info):
-        self.f["power"].add(self.name, parent=self.p["socket"])
         self.s.update(mode="off", tank_seated=True, water_l=0.0, low_water=True, misting=False, nozzle_heading_deg=0.0, nozzle_to_target_deg=180.0,
                       distance_to_target_m=0.0)
         self.s["room_rh_pct"] = float(self.p["start_rh"] if self.p["start_rh"] is not None else self.p["base_rh"])
@@ -115,8 +113,7 @@ class S06Humidifier(Behavior):
         tilt = math.degrees(math.acos(max(-1.0, min(1.0, float(tR[2, 2])))))
         seated = float(np.linalg.norm(tp - sp)) <= p["seat_tol"] and tilt <= p["tilt_deg"]
         water = float(inp["water"])
-        powered = self.f["power"].powered(self.name)
-        mist = mode != "off" and seated and water >= p["min_l"] and powered
+        mist = mode != "off" and seated and water >= p["min_l"]
         if mist:
             self.f["liquid"].remove(p["container"], p["rate_lph"][idx] / 3600.0 * dt)
         fwd = -nR[:, 1]                                       # the spout points along the nozzle's -y
@@ -135,6 +132,5 @@ class S06Humidifier(Behavior):
         was = s["misting"]
         s.update(mode=mode, tank_seated=bool(seated), water_l=water, low_water=water < p["min_l"], misting=bool(mist),
                  nozzle_heading_deg=heading, nozzle_to_target_deg=to_t, distance_to_target_m=dist)
-        self.f["power"].set_draw(self.name, (20.0 if mode == "low" else 30.0) if mist else 0.0)
         if mist != was:
             return dict(mist=bool(mist))

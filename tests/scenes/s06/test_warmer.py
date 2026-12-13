@@ -85,14 +85,13 @@ C.ok("left on empty: on_empty_s counts (warmer-left-on is readable)", b.obs("war
 set_mode(b, 0)
 C.ok("dial back to off: heater off, ring off, empty timer reset", not b.obs("warmer.heat_on") and b.obs("warmer.ring") == "off" and b.obs("warmer.on_empty_s") == 0)
 
-# ---- battery powered (no cords or plugs): a mains power cut does not stop it heating in 'warm'
+# ---- always powered (no cords or plugs): from a fresh start, dial at warm, it heats
 b = bench()
-b.w.fields["power"].set_on("mains", False)
 t_start = b.w.behaviors["bottle"].s["temp_c"]
 set_mode(b, 1)
 b.run(60.0)
 temp = b.w.behaviors["bottle"].s["temp_c"]
-C.ok("battery powered: mains off, dial at warm: it heats and the bottle warms (+1 C in 60 s)", b.obs("warmer.heat_on") and temp > t_start + 1.0,
+C.ok("always powered: dial at warm: it heats and the bottle warms (+1 C in 60 s)", b.obs("warmer.heat_on") and temp > t_start + 1.0,
      f"{temp:.2f} C")
 
 # ---- negative: a bottle beside the warmer (not in the chamber) is not heated

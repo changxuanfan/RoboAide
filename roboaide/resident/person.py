@@ -12,8 +12,13 @@ writes his pose.
     Resident.state()                                        posture name, shoulders, arm length, pelvis, head, displacement
     Resident.proximity()                                    nearest distance from the robot's geoms to his body
 """
+import math
+
 import mujoco
+import numba
 import numpy as np
+
+from roboaide.physics import contacts
 
 REACH_BONES = ("upperarm01", "lowerarm01", "wrist")
 SUPPORT = {"lying": "bed_Base", "semi": "bed_Base", "edge": "bed_Base", "armchair": "armchair_chair", "wheelchair": "wheelchair_frame_r"}
@@ -23,6 +28,45 @@ SEMI_BOUNDARY_DEG = 36.0
 FLOOR_Z_M = 0.30              # pelvis lower than this above the floor ...
 FLOOR_DROP_M = 0.15           # ... and this much below where it started: he is on the floor
 FAR_M = 1.0            # beyond this the nearest distance is only a lower bound (bounding spheres); nothing reads it closer than that
+
+
+_SLACK = 1e-9          # m: allowance for rounding in the body-sphere bounds (only widens the set of pairs whose bound is computed)
+
+
+def _groups(ids):
+    """Positions of an id array grouped by id: perm (positions sorted by id, stable), start and count of each group in perm."""
+    perm = np.argsort(ids, kind="stable")
+    _, start, count = np.unique(ids[perm], return_index=True, return_counts=True)
+    return dict(perm=perm, start=start, count=count)
+
+
+def _spheres(x, r, G):
+    """A sphere around each group's geoms: centre of the box around their centres, radius reaching every geom's bounding sphere."""
+    xs = x[G["perm"]]
+    c = 0.5 * (np.minimum.reduceat(xs, G["start"], axis=0) + np.maximum.reduceat(xs, G["start"], axis=0))
+    reach = np.linalg.norm(xs - np.repeat(c, G["count"], axis=0), axis=1) + r[G["perm"]]
+    return c, np.maximum.reduceat(reach, G["start"])
+
+
+@numba.njit(cache=False)                # compiled once per process; nothing is written to disk
+def _pair_bounds(xr, xg, rr, rg, I, J, boff, blocks, below):
+    """Bound of each geom pair of the given body pairs (blocks of I, J), kept when under `below`: (bounds, positions in the robot geoms,
+    positions in his). The arithmetic of the full matrix in _nearest_reference: the norm sums the squares in order (x, y, z), then each
+    radius is subtracted in turn."""
+    n = 0
+    for b in blocks:
+        n += boff[b + 1] - boff[b]
+    lb, ci, cj = np.empty(n), np.empty(n, np.int64), np.empty(n, np.int64)
+    k = 0
+    for b in blocks:
+        for p in range(boff[b], boff[b + 1]):
+            i, j = I[p], J[p]
+            d0, d1, d2 = xr[i, 0] - xg[j, 0], xr[i, 1] - xg[j, 1], xr[i, 2] - xg[j, 2]
+            v = math.sqrt((d0 * d0 + d1 * d1) + d2 * d2) - rr[i] - rg[j]
+            if v < below:
+                lb[k], ci[k], cj[k] = v, i, j
+                k += 1
+    return lb[:k], ci[:k], cj[:k]
 
 
 class Resident:
@@ -112,9 +156,96 @@ class Resident:
 
     def nearest(self, geoms=None):
         """(distance, bone) from the given geoms (default: the robot's) to the nearest collision shape of his body. Exact (mj_geomDistance)
-        within FAR_M; beyond that the bounding-sphere lower bound. (None, None) when there is nothing to measure."""
-        m, d = self.m, self.d
+        within FAR_M; beyond that the bounding-sphere lower bound. (None, None) when there is nothing to measure.
+
+        The bound of a pair of geoms is the distance of their centres less both bounding radii (geom_rbound). It is computed only for the
+        pairs that can matter, found through a sphere around each body's geoms on both sides: no pair of two bodies is closer than their
+        spheres' bound. Within FAR_M: every pair under it, measured in the order of its bound. Beyond: the smallest bound of all pairs,
+        searched body pair by body pair from the closest. Each pair's bound is computed by the same arithmetic as in the full matrix, so
+        the result is the full search's to the last bit (_nearest_reference, compared in tests/unit/resident/test_nearest.py); equal
+        bounds among the pairs measured, whose order only the full sort decides, and positions that are not finite go to it."""
+        d = self.d
         R = self._robot if geoms is None else np.asarray(geoms, int)
+        if not len(R) or not len(self._g):
+            return None, None
+        xr, xg = d.geom_xpos[R], d.geom_xpos[self._g]
+        if not (np.isfinite(xr).all() and np.isfinite(xg).all()):
+            return self._nearest_reference(R)
+        H = self._pairs_of(R)
+        cA, rA = _spheres(xr, H["rr"], H["A"])
+        cB, rB = _spheres(xg, H["rg"], H["B"])
+        gb = (np.linalg.norm(cA[:, None, :] - cB[None, :, :], axis=2) - rA[:, None] - rB[None, :]).ravel()     # bound of every body pair
+        args = (xr, xg, H["rr"], H["rg"], H["I"], H["J"], H["boff"])
+        lb, ci, cj = _pair_bounds(*args, np.flatnonzero(gb < FAR_M + _SLACK), FAR_M)
+        if lb.size:
+            best, k = self._measure(R, lb, ci, cj)
+            if k is None:                                  # tied bounds on the way, or no measured distance was a number
+                return self._nearest_reference(R)
+            return best, self.parts[int(self._g[cj[k]])]
+        # nothing within FAR_M: the smallest bound and its part. The closest body pair's own smallest bound caps the answer; only body
+        # pairs whose bound is not above that cap can hold a smaller one.
+        cap = _pair_bounds(*args, np.array([int(np.argmin(gb))]), np.inf)[0].min()
+        lb, ci, cj = _pair_bounds(*args, np.flatnonzero(gb <= cap + _SLACK), np.inf)
+        k = int(np.argmin(lb))
+        if np.count_nonzero(lb == lb[k]) > 1:              # a tie for the smallest
+            return self._nearest_reference(R)
+        return float(max(lb[k], FAR_M)), self.parts[int(self._g[cj[k]])]
+
+    def _measure(self, R, lb, ci, cj, head=1024):
+        """Measure the pairs under FAR_M in the order of their bound until the bound reaches the best distance: (best, index into lb of
+        its pair), or (None, None) when the order is not decided by the bounds alone (two equal bounds among the pairs measured and the
+        one that stopped the search) or no distance was a number. Only the `head` smallest bounds are sorted first; if the search
+        gets past them, it starts again on the full sort."""
+        m, d = self.m, self.d
+        n = lb.size
+        for part in ((np.argpartition(lb, head)[:head],) if n > head else ()) + (None,):
+            order = np.argsort(lb) if part is None else part[np.argsort(lb[part])]
+            ls, gr, gh = lb[order].tolist(), R[ci[order]].tolist(), self._g[cj[order]].tolist()
+            best, kb, t = float("inf"), None, len(ls)
+            fromto = np.zeros(6)
+            for t in range(len(ls)):
+                if ls[t] >= (best if best < FAR_M else FAR_M):
+                    break
+                x = mujoco.mj_geomDistance(m, d, gr[t], gh[t], FAR_M, fromto)
+                if x < best:
+                    best, kb = float(x), t
+            else:
+                t = len(ls)
+                if part is not None:                       # every one of the head measured: not enough, take the full sort
+                    continue
+            if any(ls[q] == ls[q + 1] for q in range(min(t, len(ls) - 1))) or kb is None:
+                return None, None
+            return best, int(order[kb])
+        return None, None
+
+    def _pairs_of(self, R):
+        """The grouping of the geom pairs by body pair for this set of robot geoms (kept for the last few sets)."""
+        key = R.tobytes()
+        cache = self.__dict__.setdefault("_pair_cache", {})
+        H = cache.get(key)
+        if H is None:
+            m = self.m
+            A, B = _groups(m.geom_bodyid[R]), _groups(m.geom_bodyid[self._g])
+            # every pair (i, j) of positions in R and in his geoms, ordered body pair by body pair; boff[a * nB + b] is where (a, b) starts
+            I, J, boff = [], [], [0]
+            for a in range(len(A["start"])):
+                ia = A["perm"][A["start"][a]:A["start"][a] + A["count"][a]]
+                for b in range(len(B["start"])):
+                    jb = B["perm"][B["start"][b]:B["start"][b] + B["count"][b]]
+                    I.append(np.repeat(ia, len(jb)))
+                    J.append(np.tile(jb, len(ia)))
+                    boff.append(boff[-1] + len(ia) * len(jb))
+            H = dict(A=A, B=B, I=np.concatenate(I), J=np.concatenate(J), boff=np.array(boff), rr=m.geom_rbound[R].copy(), rg=m.geom_rbound[self._g].copy())
+            if len(cache) >= 4:
+                cache.clear()
+            cache[key] = H
+        return H
+
+    def _nearest_reference(self, R):
+        """nearest() as first written: every pair's bound, all of them sorted. Kept for states with NaN positions (where the order of
+        NaN bounds decides) and as the reference the tests compare nearest() with."""
+        m, d = self.m, self.d
+        R = np.asarray(R, int)
         if not len(R) or not len(self._g):
             return None, None
         lb = (np.linalg.norm(d.geom_xpos[R][:, None, :] - d.geom_xpos[self._g][None, :, :], axis=2)
@@ -170,7 +301,7 @@ HAT_CLEAR_STEP_M = 0.001
 
 def _surface_points(m, d, g, n=24):
     """World points on a geom's surface: mesh vertices; ellipsoid / sphere sampled; other primitives: bounding-box corners."""
-    t = m.geom_type[g]
+    t = int(m.geom_type[g])
     if t in (mujoco.mjtGeom.mjGEOM_ELLIPSOID, mujoco.mjtGeom.mjGEOM_SPHERE):
         s = m.geom_size[g] if t == mujoco.mjtGeom.mjGEOM_ELLIPSOID else np.repeat(m.geom_size[g][0], 3)
         u, v = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, np.pi, n // 2))
@@ -260,7 +391,9 @@ HAT_ON_MAX_DROP_M = 0.03       # the hat still counts as on his head while its r
 
 def hat_on_head(res, obj):
     """The hat rests on his head: one of its collision shapes touches one of the head's, and its rim has not come down over his eyes
-    (lowest rim point, measured along the head's axis, no more than HAT_ON_MAX_DROP_M below the forehead point)."""
+    (the lowest point of its front half - the forehead side of the head frame's origin - measured along the head's axis, no more than
+    HAT_ON_MAX_DROP_M below the forehead point). Only the front counts: a beanie is worn tilted back, and its back rim sits 6 cm
+    lower than the front on the nape, which is not over his eyes."""
     m, d = res.m, res.d
     body = next((b for b in range(m.nbody) if m.body(b).name in (obj, obj + "_body")), None)
     if body is None:
@@ -268,10 +401,10 @@ def hat_on_head(res, obj):
     tree = {b for b in range(m.nbody) if m.body_rootid[b] == m.body_rootid[body]}
     head_g = {g for g, bone in res.parts.items() if bone == "head"}
     touching = False
-    for i in range(d.ncon):
-        c = d.contact[i]
-        a, b = int(c.geom1), int(c.geom2)
-        if c.dist <= 0.001 and ((a in head_g and int(m.geom_bodyid[b]) in tree) or (b in head_g and int(m.geom_bodyid[a]) in tree)):
+    T = contacts.table(m, d)                     # a hat asleep on the head still touches it
+    for i in range(T.n):
+        a, b = int(T.geom[i, 0]), int(T.geom[i, 1])
+        if T.dist[i] <= 0.001 and ((a in head_g and b >= 0 and int(m.geom_bodyid[b]) in tree) or (b in head_g and a >= 0 and int(m.geom_bodyid[a]) in tree)):
             touching = True
             break
     if not touching:
@@ -279,6 +412,13 @@ def hat_on_head(res, obj):
     head = m.body(res.prefix + "head").id
     Rh, ph = d.xmat[head].reshape(3, 3), d.xpos[head]
     hat_g = [g for g in range(m.ngeom) if int(m.geom_bodyid[g]) in tree and (m.geom_contype[g] or m.geom_conaffinity[g])]
-    low = min(float((((_geom_points(m, d, g) - ph) @ Rh)[:, 2]).min()) for g in hat_g)
-    forehead_h = float(res.h.forehead_local()[2])
-    return bool(low >= forehead_h - HAT_ON_MAX_DROP_M)
+    fh = np.asarray(res.h.forehead_local(), float)
+    front = np.sign(fh[1]) or -1.0
+    low = None
+    for g in hat_g:
+        p = (_geom_points(m, d, g) - ph) @ Rh
+        p = p[p[:, 1] * front > 0]
+        if len(p):
+            z = float(p[:, 2].min())
+            low = z if low is None else min(low, z)
+    return bool(low is not None and low >= fh[2] - HAT_ON_MAX_DROP_M)

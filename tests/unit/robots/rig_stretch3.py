@@ -5,12 +5,12 @@ import warnings
 import mujoco
 from scipy.spatial.transform import Rotation
 
-from roboaide.physics import materials as MAT
+from roboaide.physics import materials
 from roboaide.physics import model as W
 from roboaide.robots.stretch3.patch import build
 
 PREFIX = "robot/"
-FLOOR_MU = MAT.friction(MAT.FLOOR)
+FLOOR_MU = materials.friction(materials.FLOOR)
 
 
 def scene(world_xml="", asset_xml="", pose=(0.0, 0.0, 0.0), prefix=PREFIX, mass_kg=None, physics=None, edit=None):
@@ -102,14 +102,14 @@ def squeeze(width, cap=None, force_n=None, seconds=1.5):
     import mujoco
     import numpy as np
 
-    from roboaide.robots.stretch3 import params as P
+    from roboaide.robots.stretch3 import params
     m, d, drv = gripper_scene(block_xml(width), pct=120)
     g = drv.native.end_of_arm.get_joint("stretch_gripper")
     g.overload_sentry = False
     if cap is not None:
         from roboaide.robots.stretch3.patch import GRIP_SLIDE_FORCE_MAX
         g.calibrated = False                     # no table lookup: force limit = full scale × force_limit_n / 33
-        g.force_limit_n = cap * P.GRIPPER["grip_force_max_n"] / GRIP_SLIDE_FORCE_MAX
+        g.force_limit_n = cap * params.GRIPPER["grip_force_max_n"] / GRIP_SLIDE_FORCE_MAX
         g.move_to(-100)
     else:
         drv.gripper("right", 0.0, force_n)

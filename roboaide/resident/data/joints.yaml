@@ -59,14 +59,15 @@ common:
   defaults:
     armature: 0.001                      # as body.yaml armature.major
     # Limit softness (measured on the elbow in a small model with only the person, root welded, timestep 2 ms, discrete):
-    #   solreflimit time constant 4 ms = 2 x timestep (time constant x damping ratio >= timestep, so refsafe keeps the value; any
-    #   harder is replaced by "the stiffest zero-rebound spring at this timestep"), damping ratio 1, no rebound;
+    #   solreflimit time constant "constraint" = the constraint class, 2 x timestep (roboaide/physics/materials.constraint_tc; 3 x
+    #   timestep on parts under 35 g, materials.constraint_floor; time constant x damping ratio >= timestep, so refsafe keeps the
+    #   value), damping ratio 1, no rebound (the values below were measured with 4 ms = 2 x the former 2 ms step);
     #   solimplimit: impedance rises from 0.95 to 0.99 within 0.002 rad (0.11 deg) of the limit.
     #   Result: maximum muscle torque (extension 39.5 / flexion 38.4 N*m) pushing from the limit overshoots 0.94 deg at peak and
     #   0.07 deg at rest; charging at full effort from 10 deg away peaks at 1.9 deg; held for 2 s the angular velocity RMS is
     #   1e-4 deg/s. For comparison: 0.01 s peaks at 4.6 deg on impact (over 2 deg); 0.002 s peaks at 1.05 deg (right at the refsafe
     #   edge, not taken).
-    solreflimit: [0.004, 1.0]
+    solreflimit: [constraint, 1.0]
     solimplimit: [0.95, 0.99, 0.002, 0.5, 2]
     damping_ratio: 0.7                   # as body.yaml damping_ratio
     # First-order lag of muscle activation for active effort on single-axis joints, seconds. Applying full effort directly at a
@@ -396,7 +397,8 @@ hand:
   #     inertia (1e-7) and several times that of the whole finger about the MCP joint (about 3e-5), making the fingers heavy and
   #     slow. At 1e-5, 10 N on the fingertip (applied in one step) overshoots the limit by 2.1 deg in the first step (with a 2 ms
   #     step the limit constraint does not act in the step where the joint is "exactly at the edge"), at 3e-5 <= 1.5 deg.
-  #   limits: solreflimit [0.004, 4]: time constant 2 x timestep, damping ratio 4 (overdamped, no bounce off the limit);
+  #   limits: solreflimit [constraint, 4]: the constraint time constant (2 x timestep; 3 x on parts under 35 g), damping ratio 4
+  #     (overdamped, no bounce off the limit);
   #     solimplimit from 0.99 up to 0.999 within 0.001 rad (finger inertia is small; starting at 0.95, 10 N on the fingertip
   #     presses 4-17 deg in a single step). 10 N on the fingertip (joint already at the limit) overshoots <= 1.5 deg, static
   #     <= 0.1 deg.
@@ -422,7 +424,7 @@ hand:
           stiffness: 2.0
           damping: &damp {ratio: 3, fallback: 0.002}
           armature: &arm 3.0e-5
-          solreflimit: &slr [0.004, 4]
+          solreflimit: &slr [constraint, 4]
           solimplimit: &sli [0.99, 0.999, 0.001, 0.5, 2]
     metacarpal4:
       axes:

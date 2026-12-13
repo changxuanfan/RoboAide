@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors.devices import WALKER_LOCK_SIDES as SIDES
+from roboaide.behaviors.devices import WALKER_LOCK_SIDES
 
 OXYGEN_KNOB_DEG = 300.0                 # flow knob travel of the oxygen concentrator ...
 OXYGEN_FLOW_FULL_LPM = 5.5              # ... and the flow at the end of it
@@ -63,11 +63,11 @@ SIDE_COLLISION_PARTS = tuple(f"{part}_c0_{index}"
 
 
 def _walker_class(body):
-    """The contact class of a walker_fold_lock piece from its asset material (materials.CONTACT_OF, everything unlisted is hard)."""
+    """The contact class of a walker_fold_lock piece from its asset material (materials.contact_of: its "contact" attribute, hard when unset)."""
     from roboaide.physics import materials
     from roboaide.physics.asset import description
     mat = description("walker_fold_lock")["bodies"][body].get("material") or materials.DEFAULT
-    return materials.CONTACT_OF.get(mat, "hard")
+    return materials.contact_of(mat)
 
 
 def _mixed_attr(body_a, body_b):
@@ -88,7 +88,7 @@ def contact_pairs(prefix="walker"):
     pins = "".join(
         f'<pair geom1="{prefix}_{side}_lock_pin_prim0" geom2="{prefix}_{side}_lock_sector{i}" '
         f'condim="3" friction="0.23 0.23 0.001 0.0001 0.0001" {_mixed_attr(f"{side}_lock_pin", f"{side}_lock_strike")}/>'
-        for side in SIDES for i in range(len(STRIKE_PATCHES))
+        for side in WALKER_LOCK_SIDES for i in range(len(STRIKE_PATCHES))
     )
     cross_frame = "".join(
         f'<pair geom1="{prefix}_left_{left}" geom2="{prefix}_right_{right}" '

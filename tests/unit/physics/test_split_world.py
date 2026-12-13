@@ -16,7 +16,7 @@
 import mujoco
 import numpy as np
 
-from roboaide.physics import speed as SP
+from roboaide.physics import speed
 
 XML = """<mujoco><option timestep="0.002"/><worldbody>
 <geom name="floor" type="box" size="2 2 0.05" pos="0 0 -0.05"/>
@@ -36,7 +36,7 @@ XML = """<mujoco><option timestep="0.002"/><worldbody>
 
 
 def spec(split):
-    SP.SPLIT_PAIRED = True                                        # the <pair> case below (off by default in the rooms)
+    speed.SPLIT_PAIRED = True                                        # the <pair> case below (off by default in the rooms)
     s = mujoco.MjSpec.from_string(XML)
     q = s.body("Q")
     for i in range(1, 60):
@@ -49,7 +49,7 @@ def spec(split):
         g.type, g.size, g.pos, g.name = mujoco.mjtGeom.mjGEOM_BOX, [0.01, 0.01, 0.01], [0.025 * (i % 15), 0.03 * (i // 15), 0.0], f"wd{i}"
     info = None
     if split:
-        info = (SP.split_static(s), SP.split_world(s))
+        info = (speed.split_static(s), speed.split_world(s))
     return s, info
 
 
@@ -86,7 +86,7 @@ def main():
     off = [m1.geom(n + "__off").id for n in ("wall_c", "q0")]
     check("originals left without collision", all(m1.geom_contype[g] == 0 and m1.geom_conaffinity[g] == 0 for g in off))
     wg = np.flatnonzero(m1.geom_bodyid == 0)
-    check("world body has no geom under WORLD_THIN", float(m1.geom_aabb[wg, 3:].min()) >= SP.WORLD_THIN - 1e-12, f"{m1.geom_aabb[wg, 3:].min():.4f}")
+    check("world body has no geom under WORLD_THIN", float(m1.geom_aabb[wg, 3:].min()) >= speed.WORLD_THIN - 1e-12, f"{m1.geom_aabb[wg, 3:].min():.4f}")
 
     def pairs(m, d, a, b):
         ia, ib = m.body(a).id, m.body(b).id
@@ -104,7 +104,7 @@ def main():
     pq = next((g for g in pg if m1.geom(g).name == "q0"), None)
     check("a <pair> follows its geom into the piece (same contacts in all)", m1.npair == m0.npair == 1 and pq is not None
           and m1.body(m1.geom_bodyid[pq]).name.startswith("Q__split") and d0.ncon == d1.ncon, f"ncon {d0.ncon} vs {d1.ncon}")
-    bg = SP.body_geoms(m1, "Q")
+    bg = speed.body_geoms(m1, "Q")
     coll_q = [g for g in bg if m1.geom_contype[g] or m1.geom_conaffinity[g]]
     check("body_geoms finds the pieces' colliding geoms", len(coll_q) == 60 and len(bg) == 120, f"{len(coll_q)} colliding of {len(bg)}")
     for _ in range(250):

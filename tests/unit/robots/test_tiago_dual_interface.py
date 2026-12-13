@@ -15,8 +15,8 @@ sys.path.insert(0, ROOT)
 import mujoco
 import numpy as np
 
-from roboaide.robots import tiago_dual as T
-from roboaide.robots.tiago_dual import controllers as C
+from roboaide.robots import tiago_dual
+from roboaide.robots.tiago_dual import controllers
 from tests.unit.behaviors.rig import Check
 
 P = "robot/"
@@ -32,8 +32,8 @@ OUT = {}
 
 
 def fresh(extra_world=""):
-    m, d = T.scene(extra_world=extra_world)
-    dr = T.Driver(m, d, prefix=P)
+    m, d = tiago_dual.scene(extra_world=extra_world)
+    dr = tiago_dual.Driver(m, d, prefix=P)
     dr.home()
     dr.run(0.6)
     return m, d, dr
@@ -98,7 +98,7 @@ def joint_cases(c):
     res = dr.state()["controllers"]["arm_right_controller"]
     ratio = peak / G["vmax"]
     c.ok("the peak speed of the fastest joint is above 90% and at most 105% of the official limit", 0.9 <= ratio.max() <= 1.05, ratio.round(3).tolist())
-    c.ok("arrived: the controller returns SUCCESSFUL (tolerance 0.02)", res["error_code"] == C.SUCCESSFUL, res)
+    c.ok("arrived: the controller returns SUCCESSFUL (tolerance 0.02)", res["error_code"] == controllers.SUCCESSFUL, res)
     rows["arm_fastest"] = dict(peak=peak.round(3).tolist(), vmax=G["vmax"].tolist(), result=res)
     # 2 out of range is clipped to the limit
     r = dr.joints("arm_right", [2.0, 0, 0, 0, 0, 0, 0], 3.0)
@@ -140,15 +140,15 @@ def payload_cases(c):
             mujoco.mju_mat2Quat(quat, rot.ravel())
             xml = (f'<body name="load" pos="{pos[0]} {pos[1]} {pos[2]}" quat="{quat[0]} {quat[1]} {quat[2]} {quat[3]}"><freejoint/>'
                    f'<geom type="box" size="0.03 0.02 0.03" mass="{kg}" friction="0.6 0.005 0.0001" rgba="0.8 0.3 0.2 1"/></body>')
-            m2, d2 = T.scene(extra_world=xml)
+            m2, d2 = tiago_dual.scene(extra_world=xml)
             # The pads keep the robot's rubber grade (0.9). Earlier the closing axis was tilted (EXTENDED) and the block slid 22-28 mm with
             # the normal force jittering (std 2-3 N); the pad friction rows were blamed, but a separate friction-row reference changes
             # nothing (solreffriction 0.004-0.02: 22-107 mm). Level (EXTENDED_LEVEL): 0.5 mm, normal force 32.0 N, std 0.02 N
-            dr2 = T.Driver(m2, d2, prefix=P)
+            dr2 = tiago_dual.Driver(m2, d2, prefix=P)
             dr2.home()
             G = dr2.groups["arm_" + side]
             d2.qpos[G["qadr"]] = q_ext
-            ctrl = dr2.controllers[T.CONTROLLER_OF["arm_" + side]]
+            ctrl = dr2.controllers[tiago_dual.CONTROLLER_OF["arm_" + side]]
             ctrl.desired = q_ext.copy()
             mujoco.mj_forward(m2, d2)
             load = m2.body("load").id
@@ -203,8 +203,8 @@ def gripper_cases(c):
     # not measure the gripper's own force
     xml = (f'<body name="block" pos="{pos[0]} {pos[1]} {pos[2]}" quat="{quat[0]} {quat[1]} {quat[2]} {quat[3]}" gravcomp="1"><freejoint/>'
            f'<geom name="block" type="box" size="0.03 0.02 0.03" mass="0.2"/></body>')
-    m2, d2 = T.scene(extra_world=xml)
-    dr2 = T.Driver(m2, d2, prefix=P)
+    m2, d2 = tiago_dual.scene(extra_world=xml)
+    dr2 = tiago_dual.Driver(m2, d2, prefix=P)
     dr2.home()
     G = dr2.groups["arm_right"]
     d2.qpos[G["qadr"]] = q_ext
@@ -273,7 +273,7 @@ def input_cases(c):
     # rejected: the robot has the degree of freedom but its state does not allow it. With the emergency stop pressed (motors
     # disconnected) all four kinds of command return rejected, after release they recover
     dr.emergency_stop(True)
-    got = [dr.base_velocity(0.2, 0, 0, 1), dr.joints("arm_left", T.TUCK, 2), dr.joints("head", [0.3, 0], 1), dr.gripper("right", 0.05, 5)]
+    got = [dr.base_velocity(0.2, 0, 0, 1), dr.joints("arm_left", tiago_dual.TUCK, 2), dr.joints("head", [0.3, 0], 1), dr.gripper("right", 0.05, 5)]
     c.ok("during the emergency stop commands return rejected, the reason mentions the \"emergency stop\"", all(x["status"] == "rejected" and "emergency stop" in x["reason"] for x in got), [x["status"] for x in got])
     dr.run(0.5)
     c.ok("during the emergency stop the motors are disconnected: actuator output 0", float(np.abs(d.actuator_force).max()) < 1e-9, float(np.abs(d.actuator_force).max()))
@@ -290,11 +290,11 @@ def input_cases(c):
     m, d, dr = fresh()
     jtc = dr.controllers["arm_left_controller"]
     r = jtc.follow_joint_trajectory([dict(positions=[0] * 7, time_from_start=1.0), dict(positions=[0] * 7, time_from_start=0.5)])
-    c.ok("manufacturer interface: non-increasing time_from_start returns INVALID_GOAL", r.get("error_code") == C.INVALID_GOAL, r)
+    c.ok("manufacturer interface: non-increasing time_from_start returns INVALID_GOAL", r.get("error_code") == controllers.INVALID_GOAL, r)
     r = jtc.follow_joint_trajectory([dict(positions=[0] * 7, time_from_start=1.0)], joint_names=["a"] * 7)
-    c.ok("manufacturer interface: wrong joint names return INVALID_JOINTS", r.get("error_code") == C.INVALID_JOINTS, r)
+    c.ok("manufacturer interface: wrong joint names return INVALID_JOINTS", r.get("error_code") == controllers.INVALID_JOINTS, r)
     r = jtc.follow_joint_trajectory([dict(positions=[3.0] + [0] * 6, time_from_start=1.0)])
-    c.ok("manufacturer interface: out of range returns INVALID_GOAL (the manufacturer controller does not clip for the caller)", r.get("error_code") == C.INVALID_GOAL, r.get("error_string"))
+    c.ok("manufacturer interface: out of range returns INVALID_GOAL (the manufacturer controller does not clip for the caller)", r.get("error_code") == controllers.INVALID_GOAL, r.get("error_string"))
     r = dr.controllers["mobile_base_controller"].cmd_vel(float("nan"), 0, 0)
     c.ok("manufacturer interface: cmd_vel with NaN is refused", not r["accepted"] and r["reason"])
     # stall: the arm reaches into a fixed wall, the controller returns GOAL_TOLERANCE_VIOLATED and says which joint is off by how much
@@ -302,14 +302,14 @@ def input_cases(c):
     r = dr.joints("arm_right", EXTENDED, 3.0)
     dr.run(r["applied"]["duration"] + 0.5)
     site = d.site_xpos[dr.ee_site["right"]].copy()
-    m2, d2 = T.scene(extra_world=f'<geom name="wall" type="box" size="0.02 0.4 0.4" pos="{site[0] - 0.25} {site[1] - 0.1} {site[2]}"/>')
-    dr2 = T.Driver(m2, d2, prefix=P)
+    m2, d2 = tiago_dual.scene(extra_world=f'<geom name="wall" type="box" size="0.02 0.4 0.4" pos="{site[0] - 0.25} {site[1] - 0.1} {site[2]}"/>')
+    dr2 = tiago_dual.Driver(m2, d2, prefix=P)
     dr2.home()
     dr2.run(0.3)
     r = dr2.joints("arm_right", EXTENDED, 3.0)
     dr2.run(r["applied"]["duration"] + 1.0)
     res = dr2.state()["controllers"]["arm_right_controller"]
-    c.ok("blocked by the wall: GOAL_TOLERANCE_VIOLATED, the reason has the joint name and the difference", res["error_code"] == C.GOAL_TOLERANCE_VIOLATED and "arm_right" in res["error_string"], res.get("error_string"))
+    c.ok("blocked by the wall: GOAL_TOLERANCE_VIOLATED, the reason has the joint name and the difference", res["error_code"] == controllers.GOAL_TOLERANCE_VIOLATED and "arm_right" in res["error_string"], res.get("error_string"))
     OUT["inputs"] = dict(value_error=rows)
 
 
@@ -319,7 +319,7 @@ def sensor_cases(c):
     st = dr.state()
     acc = np.array(st["base"]["imu"]["accel"])
     c.ok("IMU at rest reads +g", abs(acc[2] - 9.81) < 0.1 and np.abs(acc[:2]).max() < 0.1, acc.round(3).tolist())
-    for side in T.SIDES:
+    for side in tiago_dual.SIDES:
         f = np.linalg.norm(st["grippers"][side]["wrist_ft"]["force"])
         c.ok(f"{side} wrist force sensor with an empty hand reads the gripper's own weight (0.8 kg × g)", abs(f - 0.8 * 9.81) < 0.3, f"{f:.2f} N")
     scan = dr.laser_scan("front")

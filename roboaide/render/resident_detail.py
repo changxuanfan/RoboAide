@@ -43,8 +43,8 @@ LASH = dict(upper=70, lower=22, pts=6, radius=(4.0e-5, 1.2e-5))
 
 
 def _anny_dir():
-    import anny
-    return os.path.dirname(anny.__file__)
+    import importlib.util  # where Anny is, without importing it (and torch)
+    return os.path.dirname(importlib.util.find_spec("anny").origin)
 
 
 def _load_target(name, nv):
@@ -780,6 +780,19 @@ def _soften_skin_texture(src, out, V, F, UV, wmask):
     os.chmod(out, 0o644)
 
 
+def _original_skin(diffuse):
+    """The MakeHuman original of an aged skin texture "<skin>_aged.png" (its .mhmat diffuse), or None when there is none."""
+    from glob import glob as _glob
+
+    from roboaide.resident import makehuman
+    try:
+        base = os.path.basename(diffuse).replace("_aged.png", "")
+        orig = makehuman._mhmat(_glob(os.path.join(makehuman.find(base), "*.mhmat"))[0]).get("diffuse")
+    except Exception:
+        return None
+    return orig if orig and os.path.exists(orig) else None
+
+
 def head_fx(h, cache_dir):
     """Generate the head look data for Human h; returns dict(head_fx=npz path, diffuse=modified skin texture, eye_diffuse=eye
     texture, hide=[names of card parts to hide]). Results are cached by mesh content."""
@@ -812,7 +825,10 @@ def head_fx(h, cache_dir):
     hide = [n for n in parts if n.startswith("short0") or n.startswith("eyebrow") or n.startswith("eyelashes")]      # hair, brows and lashes are strands
     res = dict(head_fx=path, diffuse=skin_png, eye_diffuse=eye_png, wrinkle=wrinkle_png, hide=sorted(set(hide)))
     nused = len(np.unique(sk["F"]))
-    if os.path.isfile(path) and os.path.isfile(skin_png) and os.path.isfile(eye_png) and os.path.isfile(wrinkle_png):
+    orig = _original_skin(look["diffuse"])
+    # the wrinkle height map is written only on the rebuild path (orig found); the soften path has none, and requiring it there made
+    # every build a cache miss (~7 s)
+    if all(os.path.isfile(f) for f in (path, skin_png, eye_png) + ((wrinkle_png,) if orig else ())):
         try:                                                    # safety check: per-vertex arrays must have as many rows as the current skin vertices, otherwise the cache is invalid and recomputed
             with np.load(path) as z0:
                 ok = len(z0["masks"]) == nused and (len(z0["anchor_idx"]) == 0 or int(z0["anchor_idx"].max()) < nused)
@@ -972,16 +988,7 @@ def head_fx(h, cache_dir):
     os.chmod(tmp, 0o644)
     os.replace(tmp, path)
     # skin texture: forehead and glabella lines lightened
-    from glob import glob as _glob
-
-    from roboaide.resident import makehuman as _mh
-    orig = None
-    try:
-        base = os.path.basename(look["diffuse"]).replace("_aged.png", "")
-        orig = _mh._mhmat(_glob(os.path.join(_mh.find(base), "*.mhmat"))[0]).get("diffuse")
-    except Exception:
-        orig = None
-    if orig and os.path.exists(orig):
+    if orig:
         from PIL import Image as _I
         size = _I.open(look["diffuse"]).size
         head = _raster(Fu, UVf, (Wh > 0.5).astype(float), size, blur=4)

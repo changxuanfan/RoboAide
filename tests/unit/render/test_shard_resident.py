@@ -20,10 +20,10 @@ from tests.helpers import Check
 
 def main():
     c = Check("shard_resident")
-    from benchmark.s04 import room as R
+    from benchmark.s04 import room
     from roboaide.render import presets
     from roboaide.render.agent_view import AgentView
-    model, data, resident, scene, driver = R.compile_occupied()
+    model, data, resident, scene, driver = room.compile_occupied()
     c.ok("S04 occupied has resident skins", int(model.nskin) > 0, f"nskin {int(model.nskin)}")
     look = dict(scene["look"])
     work = os.path.join(tempfile.gettempdir(), "roboaide-tests", "render")

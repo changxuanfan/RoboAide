@@ -7,9 +7,9 @@ with physical, passive people in it.
 ![The RoboAide home from above, by day](docs/images/home_top_day.jpg)
 
 - **Scenes.** Six rooms of one apartment, each a benchmark scene with its own tasks. The rooms also build together as one model
-  (the home): 1,838 published objects, working devices (beds, wheelchair, walker, kettle, taps, shower, crib, drawers,
+  (the home): 1,804 published objects, working devices (beds, wheelchair, walker, kettle, taps, shower, crib, drawers,
   doors, switches, lights, ...) and soft goods.
-- **People.** An old person (the S01 resident), a mother, a child and a baby, modelled as articulated bodies. They are never driven
+- **People.** An old person (the s01 care_room resident), a mother, a child and a baby, modelled as articulated bodies. They are never driven
   by a model; tasks check hand-overs, reach and contact forces on them.
 - **Robots.** Hello Robot Stretch 3, PAL TIAGo++, Rainbow Robotics RB-Y1 and Unitree G1, each with the interface of the real robot.
   There are no skill-level tools: a model commands joints, base velocities and grippers.
@@ -30,7 +30,7 @@ with physical, passive people in it.
 
 The ids are stable; `benchmark/scenes.yaml` gives each scene's name, adapter and task folder. Each task lives in
 `benchmark/<scene>/tasks/<task>/` (the note, the opening state and the grader); [docs/tasks.md](docs/tasks.md) describes the
-format. S01's twelve tasks, for example:
+format. s01 care_room's twelve tasks, for example:
 
 | Task | What the note asks for |
 |---|---|
@@ -39,8 +39,8 @@ format. S01's twelve tasks, for example:
 | `walk-to-window-folded-walker` | Clear his way, unfold and latch the walker, park it in front of him |
 | `wheelchair-out-the-door` | Push him in his wheelchair out of the room |
 
-The other scenes' tasks: `clear-breakfast` (s02); `bring-laundry-inside-when-it-rains`, `hang-wet-garment`,
-`pack-for-going-out` and `tap-left-running` (s03); `prepare-shower` (s04); `desk-lamp-homework` (s05); `clear-sleeping-crib` (s06).
+The other scenes' tasks: `clear-breakfast` (s02 kitchen_dining); `bring-laundry-inside-when-it-rains`, `hang-wet-garment`,
+`pack-for-going-out` and `tap-left-running` (s03 living_foyer); `prepare-shower` (s04 care_bathroom); `desk-lamp-homework` (s05 child_room); `clear-sleeping-crib` (s06 nursery).
 
 The home builds all six rooms, the shell (walls, doors, windows, façade) and the garden as one model, for whole-home views
 and checks; see [docs/home-mode.md](docs/home-mode.md).
@@ -58,7 +58,7 @@ python -m roboaide.harness fetch                      # robot models and the ass
 ```
 
 `fetch` downloads the four robot models (MuJoCo Menagerie) and the G1 walking controller (NVIDIA GR00T Whole-Body Control)
-unchanged from their own repositories, then the asset pack (objects, textures, the people), 4.6 GB in five shards (5.6 GB unpacked) from
+unchanged from their own repositories, then the asset pack (objects, textures, the people), 4.5 GB in five shards (5.4 GB unpacked) from
 Hugging Face (`https://huggingface.co/datasets/fanchangxuan/roboaide-assets`). Every file is checked against its sha256. To install the
 assets from shards you already have, use `python -m roboaide.harness fetch --assets-from <folder with the shards>`.
 [docs/assets.md](docs/assets.md) describes the pack.
@@ -75,6 +75,9 @@ python -m benchmark.home.build --mode home --json build.json        # build the 
 `batch.example.yaml` is a commented example: the scene, the tasks, the robots, the models and the machine. One episode is one
 task, one robot and one model. It ends when the model calls `done`, or when its budget runs out (24 hours per episode, counted
 in simulated time plus the model's own time).
+
+CPU cores: by default a batch uses min(32, usable cores - headroom), headroom = max(2, 10 %), where usable means this process's CPU
+affinity capped by the cgroup quota; `--cores N` or `ROBOAIDE_CORES=N` overrides it, never above the usable cores.
 
 ## Evaluation
 
@@ -104,7 +107,7 @@ Each robot's interface, cameras and reach are in [docs/robots.md](docs/robots.md
 
 ```
 pytest -n 16                  # everything except the render and stress tests
-pytest -m "unit or system"    # the fast part
+pytest -m quick -n 16         # the quick tier while developing (about 1.5 minutes)
 pytest -m render              # camera images through Blender (needs the GPU)
 ```
 
@@ -117,7 +120,7 @@ the simulation does not do well and the lessons behind the collision sets.
 @software{roboaide,
   author  = {Fan, Changxuan},
   title   = {{RoboAide}: a benchmark for language models that drive a robot to help a person who needs assistance},
-  version = {0.2.0},
+  version = {0.3.0},
   year    = {2026}
 }
 ```

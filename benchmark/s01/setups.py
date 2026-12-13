@@ -15,13 +15,16 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from roboaide.physics import contacts
+
 # ---------------------------------------------------------------------------------------------- shared helpers
 TABLE_BOARD = "overbed_table_top_c2"          # the overbed table's board (collision geom)
 SERVICE_TABLE = "overbed_table"
 
 
-def move_opening_objects(backend, names, offset):
-    """Translate the real free bodies and clear the velocities left from the settled state; orientation and joints stay."""
+def move_opening_objects(backend, names, offset, forward=True):
+    """Translate the real free bodies and clear the velocities left from the settled state; orientation and joints stay. forward=False:
+    the caller runs the forward pass itself (resolve_overlap's search)."""
     data = backend.data
     for name in names:
         obj = backend.objects[name]
@@ -29,13 +32,16 @@ def move_opening_objects(backend, names, offset):
         data.qpos[start:start + 3] += offset
         speed = obj["dadr"]
         data.qvel[speed:speed + 6] = 0
-    mujoco.mj_forward(backend.model, data)
+    if forward:
+        mujoco.mj_forward(backend.model, data)
 
 
-def penetration(backend, names):
-    """The deepest penetration between this group of objects and any geom outside it (m, negative; 0 when nothing penetrates)."""
+def penetration(backend, names, full=True):
+    """The deepest penetration between this group of objects and any geom outside it (m, negative; 0 when nothing penetrates).
+    full=False runs only the position stage (mj_fwdPosition: kinematics and collision give the same contacts) and leaves the rest of
+    the forward pass to the caller."""
     m, d = backend.model, backend.data
-    mujoco.mj_forward(m, d)
+    (mujoco.mj_forward if full else mujoco.mj_fwdPosition)(m, d)
     mine = {g for n in names for g in backend.objects[n]["geoms"]}
     worst = 0.0
     for i in range(d.ncon):
@@ -54,23 +60,26 @@ def resolve_overlap(backend, names, lift=True, max_shift=0.06, clear=0.001):
     if pen >= -clear:
         return np.zeros(3)
     total = np.zeros(3)
-    if lift:
-        for _ in range(4):
-            step = np.array([0.0, 0.0, -pen + clear])
-            move_opening_objects(backend, names, step)
-            total += step
-            pen = penetration(backend, names)
-            if pen >= -clear:
-                break
+    try:                    # the search runs only the position stage per try (it was a full mj_forward twice per try: 10.6 s of
+        if lift:            # breakfast-table-cabinet's build); one full forward pass at the end leaves the data as before
+            for _ in range(4):
+                step = np.array([0.0, 0.0, -pen + clear])
+                move_opening_objects(backend, names, step, forward=False)
+                total += step
+                pen = penetration(backend, names, full=False)
+                if pen >= -clear:
+                    break
+            return total
+        for r in np.arange(0.005, max_shift + 1e-9, 0.005):
+            for a in np.radians(np.arange(0, 360, 30)):
+                step = np.array([r * np.cos(a), r * np.sin(a), 0.0])
+                move_opening_objects(backend, names, step, forward=False)
+                if penetration(backend, names, full=False) >= -clear:
+                    return step
+                move_opening_objects(backend, names, -step, forward=False)
         return total
-    for r in np.arange(0.005, max_shift + 1e-9, 0.005):
-        for a in np.radians(np.arange(0, 360, 30)):
-            step = np.array([r * np.cos(a), r * np.sin(a), 0.0])
-            move_opening_objects(backend, names, step)
-            if penetration(backend, names) >= -clear:
-                return step
-            move_opening_objects(backend, names, -step)
-    return total
+    finally:
+        mujoco.mj_forward(backend.model, backend.data)
 
 
 def _table_top(backend):
@@ -556,20 +565,18 @@ class WaterService:
         cup_base = {g for g in cup["geoms"] if m.geom_bodyid[g] == cup["body"]}
         board = m.geom(TABLE_BOARD).id
         upward_load = 0.0
-        force = np.zeros(6)
-        for i in range(d.ncon):
-            contact = d.contact[i]
-            a, b = map(int, contact.geom)
+        T = contacts.table(m, d)                   # a cup asleep on the board keeps that contact
+        for i in range(T.n):
+            a, b = map(int, T.geom[i])
             if a == board and b in cup_base:
-                normal_z = float(contact.frame[2])
+                normal_z = float(T.frame[i, 2])
             elif b == board and a in cup_base:
-                normal_z = -float(contact.frame[2])
+                normal_z = -float(T.frame[i, 2])
             else:
                 continue
             if normal_z < 0.7:
                 continue
-            mujoco.mj_contactForce(m, d, i, force)
-            upward_load += force[0] * normal_z
+            upward_load += T.normal(i) * normal_z
         weight = m.body_subtreemass[cup["body"]] * abs(m.opt.gravity[2])
         return bool(weight > 0.0 and upward_load >= 0.5 * weight)
 

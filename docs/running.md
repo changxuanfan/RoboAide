@@ -78,7 +78,7 @@ this file. Any key under `dev` marks every episode of the batch `formal: false`.
 depth picture are cast in up to four threads (the machine's cores divided by `machine.parallel`, at least one; the picture does not
 depend on the number), and the model's own code may start threads of its own. The plan printed before a batch has a line for it.
 
-**GPU memory.** Every episode keeps a render process that holds about 18 GB of GPU memory from its first image on (S01 at
+**GPU memory.** Every episode keeps a render process that holds about 18 GB of GPU memory from its first image on (s01 care_room at
 1280 x 720 with OptiX: 14 to 16.5 GB measured; pictures are 854 x 480 now, presets.AGENT). The plan printed before a batch says what the episodes running at a time take on
 each GPU and how much is free; choosing `machine.parallel` is up to you (one 80 GB GPU takes four, leaving little for anything
 else). A render process that does not get its memory ends its episode as a harness fault: the episode is not counted and resumes

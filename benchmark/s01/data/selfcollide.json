@@ -100,7 +100,7 @@
 "review": []
 },
 "door_bath_sliding": {
-"signature": "d22b1bc4d4926bb9",
+"signature": "775021de1f0714ce",
 "n_bodies": 12,
 "n_geoms": 152,
 "exclude_bodies": [],
@@ -161,12 +161,12 @@
 "collide"
 ],
 [
-"frame_c0",
+"frame_c1",
 "leaf_c3j_7",
 "collide"
 ],
 [
-"frame_c1",
+"frame_c0",
 "leaf_c3j_7",
 "collide"
 ],
@@ -256,13 +256,13 @@
 "collide"
 ],
 [
-"frame_a1_2",
-"leaf_c3j_9",
+"frame_a1_0",
+"leaf_c3j_8",
 "collide"
 ],
 [
-"frame_a1_0",
-"leaf_c3j_8",
+"frame_a1_2",
+"leaf_c3j_9",
 "collide"
 ],
 [
@@ -301,13 +301,13 @@
 "collide"
 ],
 [
-"frame_a1_44",
-"leaf_c3j_16",
+"frame_a1_47",
+"leaf_c3j_43",
 "collide"
 ],
 [
-"frame_a1_47",
-"leaf_c3j_43",
+"frame_a1_44",
+"leaf_c3j_16",
 "collide"
 ],
 [
@@ -396,13 +396,13 @@
 "collide"
 ],
 [
-"frame_c7",
-"leaf_c3j_22",
+"frame_a1_42",
+"leaf_c3j_14",
 "collide"
 ],
 [
-"frame_a1_42",
-"leaf_c3j_14",
+"frame_c7",
+"leaf_c3j_22",
 "collide"
 ],
 [
@@ -426,13 +426,13 @@
 "collide"
 ],
 [
-"frame_c8",
-"leaf_c3j_31",
+"frame_a1_43",
+"leaf_c3j_14",
 "collide"
 ],
 [
-"frame_a1_43",
-"leaf_c3j_14",
+"frame_c8",
+"leaf_c3j_31",
 "collide"
 ],
 [
@@ -496,16 +496,6 @@
 "collide"
 ],
 [
-"frame_c12",
-"leaf_c3j_22",
-"collide"
-],
-[
-"frame_c8",
-"leaf_c3j_34",
-"collide"
-],
-[
 "frame_c8",
 "leaf_c3j_39",
 "collide"
@@ -536,8 +526,8 @@
 "collide"
 ],
 [
-"frame_c7",
-"leaf_c3j_27",
+"frame_c8",
+"leaf_c3j_34",
 "collide"
 ],
 [
@@ -551,8 +541,18 @@
 "collide"
 ],
 [
+"frame_c12",
+"leaf_c3j_22",
+"collide"
+],
+[
 "frame_c7",
-"leaf_c3j_26",
+"leaf_c3j_27",
+"collide"
+],
+[
+"frame_c13",
+"leaf_c3j_22",
 "collide"
 ],
 [
@@ -562,17 +562,12 @@
 ],
 [
 "frame_c7",
+"leaf_c3j_26",
+"collide"
+],
+[
+"frame_c7",
 "leaf_c3j_30",
-"collide"
-],
-[
-"frame_c12",
-"leaf_c3j_20",
-"collide"
-],
-[
-"frame_c13",
-"leaf_c3j_22",
 "collide"
 ],
 [
@@ -583,6 +578,11 @@
 [
 "frame_a1_44",
 "leaf_c3j_15",
+"collide"
+],
+[
+"frame_c12",
+"leaf_c3j_20",
 "collide"
 ],
 [
@@ -606,8 +606,8 @@
 "collide"
 ],
 [
-"frame_a1_46",
-"leaf_c3j_16",
+"frame_c12",
+"leaf_c3j_21",
 "collide"
 ],
 [
@@ -616,12 +616,12 @@
 "collide"
 ],
 [
-"frame_a1_47",
+"frame_a1_46",
 "leaf_c3j_16",
 "collide"
 ],
 [
-"frame_c12",
+"frame_c13",
 "leaf_c3j_21",
 "collide"
 ],
@@ -631,8 +631,8 @@
 "collide"
 ],
 [
-"frame_c13",
-"leaf_c3j_21",
+"frame_a1_47",
+"leaf_c3j_16",
 "collide"
 ],
 [
@@ -647,17 +647,27 @@
 ],
 [
 "frame_c12",
+"leaf_c3j_27",
+"collide"
+],
+[
+"frame_c12",
 "leaf_c3j_24",
 "collide"
 ],
 [
 "frame_c12",
+"leaf_c3j_26",
+"collide"
+],
+[
+"frame_c13",
 "leaf_c3j_27",
 "collide"
 ],
 [
-"frame_a1_40",
-"leaf_c3j_42",
+"frame_c13",
+"leaf_c3j_26",
 "collide"
 ],
 [
@@ -671,18 +681,13 @@
 "collide"
 ],
 [
-"frame_c7",
-"leaf_c3j_25",
+"frame_a1_46",
+"leaf_c3j_15",
 "collide"
 ],
 [
 "frame_c12",
-"leaf_c3j_26",
-"collide"
-],
-[
-"frame_a1_46",
-"leaf_c3j_15",
+"leaf_c3j_30",
 "collide"
 ],
 [
@@ -692,12 +697,7 @@
 ],
 [
 "frame_c13",
-"leaf_c3j_27",
-"collide"
-],
-[
-"frame_c13",
-"leaf_c3j_26",
+"leaf_c3j_30",
 "collide"
 ],
 [
@@ -716,23 +716,18 @@
 "collide"
 ],
 [
-"frame_c12",
-"leaf_c3j_30",
-"collide"
-],
-[
-"frame_c13",
-"leaf_c3j_30",
-"collide"
-],
-[
-"frame_a1_43",
-"leaf_c3j_13",
+"frame_a1_40",
+"leaf_c3j_42",
 "collide"
 ],
 [
 "frame_c7",
 "leaf_c3j_31",
+"collide"
+],
+[
+"frame_a1_43",
+"leaf_c3j_13",
 "collide"
 ],
 [
@@ -757,16 +752,6 @@
 ],
 [
 "frame_c7",
-"leaf_c3j_32",
-"collide"
-],
-[
-"frame_c7",
-"leaf_c3j_24",
-"collide"
-],
-[
-"frame_c7",
 "leaf_c3j_29",
 "collide"
 ],
@@ -788,11 +773,6 @@
 [
 "frame_c7",
 "leaf_c3j_23",
-"collide"
-],
-[
-"frame_c12",
-"leaf_c3j_31",
 "collide"
 ],
 [
@@ -871,13 +851,23 @@
 "collide"
 ],
 [
+"frame_c7",
+"leaf_c3j_32",
+"collide"
+],
+[
+"frame_c12",
+"leaf_c3j_31",
+"collide"
+],
+[
 "frame_c12",
 "leaf_c3j_32",
 "collide"
 ],
 [
 "frame_c7",
-"leaf_c3j_39",
+"leaf_c3j_25",
 "collide"
 ],
 [
@@ -896,17 +886,12 @@
 "collide"
 ],
 [
+"frame_c12",
+"leaf_c3j_28",
+"collide"
+],
+[
 "frame_c13",
-"leaf_c3j_31",
-"collide"
-],
-[
-"frame_c12",
-"leaf_c3j_29",
-"collide"
-],
-[
-"frame_c12",
 "leaf_c3j_28",
 "collide"
 ],
@@ -922,7 +907,12 @@
 ],
 [
 "frame_c13",
-"leaf_c3j_28",
+"leaf_c3j_31",
+"collide"
+],
+[
+"frame_c12",
+"leaf_c3j_29",
 "collide"
 ],
 [
@@ -936,8 +926,13 @@
 "collide"
 ],
 [
+"frame_c7",
+"leaf_c3j_24",
+"collide"
+],
+[
 "frame_c12",
-"leaf_c3j_33",
+"leaf_c3j_23",
 "collide"
 ],
 [
@@ -947,7 +942,7 @@
 ],
 [
 "frame_c12",
-"leaf_c3j_23",
+"leaf_c3j_33",
 "collide"
 ],
 [
@@ -991,6 +986,11 @@
 "collide"
 ],
 [
+"frame_c7",
+"leaf_c3j_39",
+"collide"
+],
+[
 "frame_c24",
 "leaf_c3j_35",
 "collide"
@@ -1018,27 +1018,27 @@
 [
 "stops_c0",
 "leaf_c13",
-"stop"
+"collide"
 ],
 [
 "stops_c1",
 "leaf_c14",
-"stop"
+"collide"
 ],
 [
 "stops_c0",
 "leaf_c3j_40",
-"stop"
+"collide"
 ],
 [
 "stops_c1",
 "leaf_c3j_16",
-"stop"
+"collide"
 ],
 [
 "stops_c1",
 "leaf_c3j_43",
-"stop"
+"collide"
 ],
 [
 "stops_c0",
@@ -1059,20 +1059,14 @@
 "stops_c0",
 "leaf_c3j_42",
 "collide"
-],
-[
-"track_a1_5",
-"leaf_c3j_43",
-"collide"
 ]
 ],
 "counts": {
-"collide": 187,
+"collide": 191,
 "design": 38,
 "seat": 6,
-"keep": 172,
-"stop": 5,
-"idle": 147
+"keep": 170,
+"idle": 128
 },
 "review": [
 {
@@ -1137,7 +1131,7 @@
 "g1": "damper_n_c0",
 "g2": "leaf_c3j_39",
 "depth_mm": 2.23,
-"where": "lying:bath_door",
+"where": "qpos0",
 "rel": "tree",
 "note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
 }
@@ -1360,11 +1354,21 @@
 "review": []
 },
 "blister_box": {
-"signature": "27dfa33eed135044",
+"signature": "034cdddfc8179856",
 "n_bodies": 3,
 "n_geoms": 22,
 "exclude_bodies": [],
 "pairs": [
+[
+"base_prim14",
+"lever_prim0",
+"collide"
+],
+[
+"base_prim15",
+"lever_prim0",
+"collide"
+],
 [
 "base_prim15",
 "plunger_prim0",
@@ -1372,36 +1376,13 @@
 ]
 ],
 "counts": {
-"jam": 2,
-"keep": 3,
 "design": 2,
+"keep": 3,
+"collide": 3,
 "seat": 1,
-"collide": 1,
-"idle": 10
+"idle": 6
 },
 "review": [
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "lever",
-"g1": "base_prim14",
-"g2": "lever_prim0",
-"depth_mm": 3.32,
-"where": "lever=0.1745",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "lever",
-"g1": "base_prim15",
-"g2": "lever_prim0",
-"depth_mm": 3.32,
-"where": "lever=0.1745",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
 {
 "kind": "rest overlap",
 "b1": "base",
@@ -2510,12 +2491,12 @@
 "pairs": [
 [
 "base_prim25",
-"door_prim6",
+"door_prim1",
 "collide"
 ],
 [
 "base_prim25",
-"door_prim1",
+"door_prim6",
 "collide"
 ],
 [
@@ -2531,16 +2512,6 @@
 [
 "base_prim24",
 "door_prim0",
-"collide"
-],
-[
-"base_prim26",
-"door_prim2",
-"collide"
-],
-[
-"base_prim28",
-"door_prim5",
 "collide"
 ],
 [
@@ -3060,47 +3031,14 @@
 ]
 ],
 "counts": {
-"keep": 415,
-"design": 17,
-"collide": 110,
-"jam": 54,
-"seat": 35,
-"idle": 311
+"keep": 407,
+"design": 18,
+"collide": 108,
+"jam": 47,
+"seat": 25,
+"idle": 326
 },
 "review": [
-{
-"kind": "rest overlap (already colliding)",
-"b1": "carousel",
-"b2": "plunger",
-"g1": "carousel_c3j_16",
-"g2": "plunger_prim0",
-"depth_mm": 1.24,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "carousel",
-"b2": "plunger",
-"g1": "carousel_c3j_10",
-"g2": "plunger_prim0",
-"depth_mm": 1.35,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "lid",
-"b2": "lock",
-"g1": "lid_c3j_24",
-"g2": "lock_prim0",
-"depth_mm": 3.16,
-"where": "semi:pillbox_rotary",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
 {
 "kind": "travel passes through part",
 "b1": "base",
@@ -3109,6 +3047,116 @@
 "g2": "door_prim6",
 "depth_mm": 3.33,
 "where": "door=0.8590",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim5",
+"g2": "door_prim5",
+"depth_mm": 3.07,
+"where": "door=0.2045",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim6",
+"g2": "door_prim5",
+"depth_mm": 3.07,
+"where": "door=0.5863",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim7",
+"g2": "door_prim5",
+"depth_mm": 3.07,
+"where": "door=0.8454",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim8",
+"g2": "door_prim5",
+"depth_mm": 1.77,
+"where": "door=0.8727",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "rest overlap",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim4",
+"g2": "door_prim5",
+"depth_mm": 3.06,
+"where": "armchair:pillbox_rotary",
+"rel": "parent",
+"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim5",
+"g2": "door_prim2",
+"depth_mm": 3.03,
+"where": "door=0.8454",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim6",
+"g2": "door_prim2",
+"depth_mm": 3.0,
+"where": "door=0.8727",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim4",
+"g2": "door_prim2",
+"depth_mm": 3.02,
+"where": "door=0.6545",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim5",
+"g2": "door_prim1",
+"depth_mm": 2.98,
+"where": "door=0.8181",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim4",
+"g2": "door_prim1",
+"depth_mm": 2.97,
+"where": "door=0.6272",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -3129,19 +3177,8 @@
 "b2": "door",
 "g1": "base_prim5",
 "g2": "door_prim3",
-"depth_mm": 2.67,
-"where": "door=0.6681",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim5",
-"g2": "door_prim2",
-"depth_mm": 2.67,
-"where": "door=0.6409",
+"depth_mm": 2.71,
+"where": "door=0.4636",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -3151,7 +3188,7 @@
 "b2": "door",
 "g1": "base_prim6",
 "g2": "door_prim3",
-"depth_mm": 2.67,
+"depth_mm": 2.71,
 "where": "door=0.7227",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
@@ -3160,20 +3197,9 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "door",
-"g1": "base_prim6",
-"g2": "door_prim2",
-"depth_mm": 2.64,
-"where": "door=0.8727",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
 "g1": "base_prim5",
 "g2": "door_prim4",
-"depth_mm": 2.67,
+"depth_mm": 2.71,
 "where": "door=0.4909",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
@@ -3182,20 +3208,9 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "door",
-"g1": "base_prim5",
-"g2": "door_prim1",
-"depth_mm": 2.67,
-"where": "door=0.8181",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
 "g1": "base_prim6",
 "g2": "door_prim4",
-"depth_mm": 2.67,
+"depth_mm": 2.71,
 "where": "door=0.7499",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
@@ -3206,30 +3221,8 @@
 "b2": "door",
 "g1": "base_prim4",
 "g2": "door_prim3",
-"depth_mm": 2.66,
+"depth_mm": 2.7,
 "where": "door=0.4772",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim4",
-"g2": "door_prim2",
-"depth_mm": 2.66,
-"where": "door=0.4500",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim4",
-"g2": "door_prim1",
-"depth_mm": 2.66,
-"where": "door=0.6272",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -3239,7 +3232,7 @@
 "b2": "door",
 "g1": "base_prim7",
 "g2": "door_prim4",
-"depth_mm": 2.66,
+"depth_mm": 2.7,
 "where": "door=0.8181",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
@@ -3250,7 +3243,7 @@
 "b2": "door",
 "g1": "base_prim4",
 "g2": "door_prim4",
-"depth_mm": 2.66,
+"depth_mm": 2.7,
 "where": "door=0.3000",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
@@ -3261,52 +3254,8 @@
 "b2": "door",
 "g1": "base_prim7",
 "g2": "door_prim3",
-"depth_mm": 1.82,
+"depth_mm": 1.83,
 "where": "door=0.8727",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim5",
-"g2": "door_prim5",
-"depth_mm": 2.45,
-"where": "door=0.2045",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim6",
-"g2": "door_prim5",
-"depth_mm": 2.45,
-"where": "door=0.4636",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim8",
-"g2": "door_prim5",
-"depth_mm": 1.77,
-"where": "door=0.8727",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim7",
-"g2": "door_prim5",
-"depth_mm": 2.45,
-"where": "door=0.8454",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -3331,17 +3280,6 @@
 "where": "door=0.8045",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "rest overlap",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim4",
-"g2": "door_prim5",
-"depth_mm": 2.44,
-"where": "lying:pillbox_rotary",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
 {
 "kind": "rest overlap",
@@ -3382,7 +3320,7 @@
 "b2": "carousel",
 "g1": "base_prim8",
 "g2": "carousel_c3j_0",
-"depth_mm": 1.07,
+"depth_mm": 1.08,
 "where": "lying:pillbox_rotary",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
@@ -3393,7 +3331,7 @@
 "b2": "carousel",
 "g1": "base_prim12",
 "g2": "carousel_c3j_0",
-"depth_mm": 1.26,
+"depth_mm": 1.27,
 "where": "lying:pillbox_rotary",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
@@ -3553,6 +3491,61 @@
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
+"kind": "rest overlap",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim31",
+"g2": "door_prim3",
+"depth_mm": 1.22,
+"where": "qpos0",
+"rel": "parent",
+"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
+},
+{
+"kind": "rest overlap",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim32",
+"g2": "door_prim3",
+"depth_mm": 1.22,
+"where": "armchair:pillbox_rotary",
+"rel": "parent",
+"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim33",
+"g2": "door_prim3",
+"depth_mm": 1.22,
+"where": "door=0.0818",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "rest overlap",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim32",
+"g2": "door_prim4",
+"depth_mm": 1.19,
+"where": "edge:pillbox_rotary",
+"rel": "parent",
+"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
+},
+{
+"kind": "rest overlap",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim33",
+"g2": "door_prim4",
+"depth_mm": 1.19,
+"where": "lying:pillbox_rotary",
+"rel": "parent",
+"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
+},
+{
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "door",
@@ -3589,10 +3582,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "door",
-"g1": "base_prim27",
-"g2": "door_prim0",
-"depth_mm": 0.45,
-"where": "door=0.3682",
+"g1": "base_prim33",
+"g2": "door_prim2",
+"depth_mm": 0.63,
+"where": "door=0.3545",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -3600,10 +3593,21 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "door",
-"g1": "base_prim29",
-"g2": "door_prim3",
-"depth_mm": 0.45,
-"where": "door=0.1227",
+"g1": "base_prim32",
+"g2": "door_prim1",
+"depth_mm": 0.56,
+"where": "door=0.2591",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "door",
+"g1": "base_prim33",
+"g2": "door_prim1",
+"depth_mm": 0.56,
+"where": "door=0.5454",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -3622,109 +3626,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "door",
-"g1": "base_prim33",
-"g2": "door_prim3",
-"depth_mm": 0.45,
-"where": "door=0.0682",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim28",
-"g2": "door_prim1",
-"depth_mm": 0.45,
-"where": "door=0.6000",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim32",
-"g2": "door_prim1",
-"depth_mm": 0.45,
-"where": "door=0.2045",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim29",
-"g2": "door_prim2",
-"depth_mm": 0.45,
-"where": "door=0.2454",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim33",
-"g2": "door_prim2",
-"depth_mm": 0.45,
-"where": "door=0.3136",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim28",
-"g2": "door_prim0",
-"depth_mm": 0.45,
-"where": "door=0.3682",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
 "g1": "base_prim32",
 "g2": "door_prim0",
 "depth_mm": 0.45,
-"where": "door=0.3545",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim29",
-"g2": "door_prim1",
-"depth_mm": 0.45,
-"where": "door=0.6000",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim33",
-"g2": "door_prim1",
-"depth_mm": 0.45,
-"where": "door=0.5181",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "door",
-"g1": "base_prim29",
-"g2": "door_prim0",
-"depth_mm": 0.45,
-"where": "door=0.6000",
+"where": "door=0.4772",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -6870,11 +6775,71 @@
 ]
 },
 "mop": {
-"signature": "36bc2b9d11ffeb03",
+"signature": "3792aab912d264b1",
 "n_bodies": 24,
-"n_geoms": 49,
+"n_geoms": 50,
 "exclude_bodies": [],
 "pairs": [
+[
+"disc_prim2",
+"s01_prim0",
+"collide"
+],
+[
+"disc_prim3",
+"s02_prim0",
+"collide"
+],
+[
+"disc_prim4",
+"s04_prim0",
+"collide"
+],
+[
+"disc_prim5",
+"s05_prim0",
+"collide"
+],
+[
+"disc_prim6",
+"s07_prim0",
+"collide"
+],
+[
+"disc_prim7",
+"s08_prim0",
+"collide"
+],
+[
+"disc_prim8",
+"s10_prim0",
+"collide"
+],
+[
+"disc_prim9",
+"s11_prim0",
+"collide"
+],
+[
+"disc_prim10",
+"s13_prim0",
+"collide"
+],
+[
+"disc_prim11",
+"s14_prim0",
+"collide"
+],
+[
+"disc_prim12",
+"s16_prim0",
+"collide"
+],
+[
+"disc_prim13",
+"s17_prim0",
+"collide"
+],
 [
 "pole_prim0",
 "upper_prim0",
@@ -6882,9 +6847,9 @@
 ]
 ],
 "counts": {
-"collide": 31,
+"collide": 43,
 "design": 11,
-"idle": 2
+"idle": 20
 },
 "review": []
 },
@@ -7801,23 +7766,13 @@
 ]
 },
 "walker_fold_lock": {
-"signature": "e5abb26c5bfe575b",
+"signature": "ac080393d45b5ab1",
 "n_bodies": 13,
 "n_geoms": 50,
 "exclude_bodies": [
 [
-"left_frame",
-"left_lock_pin",
-"part"
-],
-[
 "left_lock_pin",
 "left_lock_strike",
-"part"
-],
-[
-"right_frame",
-"right_lock_pin",
 "part"
 ],
 [
@@ -7830,7 +7785,7 @@
 [
 "cross_frame_c0_2",
 "left_frame_c0_0",
-"stop"
+"collide"
 ],
 [
 "cross_frame_c0_3",
@@ -7843,16 +7798,6 @@
 "collide"
 ],
 [
-"left_frame_c0_3",
-"left_lock_pin_prim1",
-"collide"
-],
-[
-"left_frame_c0_2",
-"left_lock_pin_prim0",
-"collide"
-],
-[
 "left_frame_c0_6",
 "left_rear_extension_c0_0",
 "stop"
@@ -7860,16 +7805,6 @@
 [
 "left_lock_sector0",
 "left_lock_pin_prim0",
-"collide"
-],
-[
-"right_frame_c0_3",
-"right_lock_pin_prim1",
-"collide"
-],
-[
-"right_frame_c0_2",
-"right_lock_pin_prim0",
 "collide"
 ],
 [
@@ -7890,12 +7825,24 @@
 ],
 "counts": {
 "design": 15,
-"stop": 3,
-"collide": 9,
-"jam": 17,
+"collide": 6,
+"jam": 15,
+"stop": 2,
+"keep": 6,
 "idle": 23
 },
 "review": [
+{
+"kind": "travel passes through part",
+"b1": "left_lock_strike",
+"b2": "left_lock_pin",
+"g1": "left_lock_sector1",
+"g2": "left_lock_pin_prim0",
+"depth_mm": 11.81,
+"where": "left_fold=-0.2270",
+"rel": "tree",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
 {
 "kind": "travel passes through part",
 "b1": "right_lock_strike",
@@ -7905,7 +7852,7 @@
 "depth_mm": 11.81,
 "where": "right_fold=0.9600",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7916,7 +7863,7 @@
 "depth_mm": 11.56,
 "where": "right_fold=1.2000",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7927,7 +7874,7 @@
 "depth_mm": 11.8,
 "where": "right_fold=0.7157",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7938,7 +7885,18 @@
 "depth_mm": 11.8,
 "where": "right_fold=0.4714",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "left_lock_strike",
+"b2": "left_lock_pin",
+"g1": "left_lock_sector2",
+"g2": "left_lock_pin_prim0",
+"depth_mm": 11.8,
+"where": "left_fold=-0.4711",
+"rel": "tree",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7949,29 +7907,7 @@
 "depth_mm": 11.8,
 "where": "right_fold=0.2271",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
-},
-{
-"kind": "travel passes through part",
-"b1": "left_lock_strike",
-"b2": "left_lock_pin",
-"g1": "left_lock_sector1",
-"g2": "left_lock_pin_prim0",
-"depth_mm": 11.79,
-"where": "left_fold=-0.2273",
-"rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
-},
-{
-"kind": "travel passes through part",
-"b1": "left_lock_strike",
-"b2": "left_lock_pin",
-"g1": "left_lock_sector2",
-"g2": "left_lock_pin_prim0",
-"depth_mm": 11.79,
-"where": "left_fold=-0.4717",
-"rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7979,10 +7915,10 @@
 "b2": "left_lock_pin",
 "g1": "left_lock_sector3",
 "g2": "left_lock_pin_prim0",
-"depth_mm": 11.78,
-"where": "left_fold=-0.7161",
+"depth_mm": 11.79,
+"where": "left_fold=-0.7151",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7990,10 +7926,10 @@
 "b2": "left_lock_pin",
 "g1": "left_lock_sector4",
 "g2": "left_lock_pin_prim0",
-"depth_mm": 11.78,
-"where": "left_fold=-0.9605",
+"depth_mm": 11.77,
+"where": "left_fold=-0.9592",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -8001,10 +7937,10 @@
 "b2": "left_lock_pin",
 "g1": "left_lock_sector6",
 "g2": "left_lock_pin_prim0",
-"depth_mm": 10.7,
-"where": "left_fold=-1.4300",
+"depth_mm": 9.31,
+"where": "left_fold=-1.4067",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -8012,10 +7948,10 @@
 "b2": "left_lock_pin",
 "g1": "left_lock_sector5",
 "g2": "left_lock_pin_prim0",
-"depth_mm": 11.78,
-"where": "left_fold=-1.2049",
+"depth_mm": 11.76,
+"where": "left_fold=-1.2033",
 "rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -8026,7 +7962,7 @@
 "depth_mm": 4.0,
 "where": "right_fold=0.5143",
 "rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -8037,7 +7973,7 @@
 "depth_mm": 4.0,
 "where": "right_fold=0.9664",
 "rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -8048,29 +7984,7 @@
 "depth_mm": 4.0,
 "where": "right_fold=1.2000",
 "rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
-},
-{
-"kind": "travel passes through part",
-"b1": "left_frame",
-"b2": "left_lock_pin",
-"g1": "left_frame_c0_2",
-"g2": "left_lock_pin_prim1",
-"depth_mm": 2.68,
-"where": "left_fold=-0.8211",
-"rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
-},
-{
-"kind": "travel passes through part",
-"b1": "right_frame",
-"b2": "right_lock_pin",
-"g1": "right_frame_c0_2",
-"g2": "right_lock_pin_prim1",
-"depth_mm": 2.68,
-"where": "right_fold=0.8207",
-"rel": "tree",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -8081,7 +7995,7 @@
 "depth_mm": 1.77,
 "where": "right_fold=1.1571",
 "rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded for now"
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 }
 ]
 },
@@ -8258,8 +8172,8 @@
 ]
 ],
 "counts": {
-"keep": 46,
 "design": 29,
+"keep": 44,
 "collide": 17,
 "seat": 11,
 "idle": 74
@@ -8271,7 +8185,7 @@
 "b2": "leaf",
 "g1": "frame_a1_1",
 "g2": "leaf_c3j_14",
-"depth_mm": 1.5,
+"depth_mm": 1.49,
 "where": "lying:door",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
@@ -8282,7 +8196,7 @@
 "b2": "leaf",
 "g1": "frame_a1_0",
 "g2": "leaf_c3j_14",
-"depth_mm": 1.5,
+"depth_mm": 1.49,
 "where": "lying:door",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
@@ -8694,16 +8608,11 @@
 "review": []
 },
 "storage_basket_small": {
-"signature": "ae98d0daa65bd38e",
+"signature": "3cb90f7de600649a",
 "n_bodies": 3,
 "n_geoms": 59,
 "exclude_bodies": [],
 "pairs": [
-[
-"basketMini_01_obj_00_b22",
-"handleLeft_01_obj_00_cd6",
-"collide"
-],
 [
 "basketMini_01_obj_00_b37",
 "handleLeft_01_obj_00_cd3",
@@ -8720,11 +8629,6 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_b40",
-"handleLeft_01_obj_00_cd3",
-"collide"
-],
-[
 "basketMini_01_obj_00_b25",
 "handleLeft_01_obj_00_cd7",
 "collide"
@@ -8745,11 +8649,6 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_b40",
-"handleLeft_01_obj_00_cd2",
-"collide"
-],
-[
 "basketMini_01_obj_00_b28",
 "handleLeft_01_obj_00_cd0",
 "collide"
@@ -8757,6 +8656,11 @@
 [
 "basketMini_01_obj_00_b31",
 "handleLeft_01_obj_00_cd4",
+"collide"
+],
+[
+"basketMini_01_obj_00_b40",
+"handleLeft_01_obj_00_cd2",
 "collide"
 ],
 [
@@ -8767,16 +8671,6 @@
 [
 "basketMini_01_obj_00_b25",
 "handleLeft_01_obj_00_cd5",
-"collide"
-],
-[
-"basketMini_01_obj_00_b22",
-"handleLeft_01_obj_00_cd7",
-"collide"
-],
-[
-"basketMini_01_obj_00_b30",
-"handleLeft_01_obj_00_cd0",
 "collide"
 ],
 [
@@ -8791,27 +8685,7 @@
 ],
 [
 "basketMini_01_obj_00_b27",
-"handleLeft_01_obj_00_cd0",
-"collide"
-],
-[
-"basketMini_01_obj_00_b27",
 "handleLeft_01_obj_00_cd7",
-"collide"
-],
-[
-"basketMini_01_obj_00_b2",
-"handleLeft_01_obj_00_cd5",
-"collide"
-],
-[
-"basketMini_01_obj_00_b4",
-"handleLeft_01_obj_00_cd2",
-"collide"
-],
-[
-"basketMini_01_obj_00_b30",
-"handleLeft_01_obj_00_cd4",
 "collide"
 ],
 [
@@ -8820,23 +8694,8 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_b33",
-"handleLeft_01_obj_00_cd4",
-"collide"
-],
-[
-"basketMini_01_obj_00_b33",
+"basketMini_01_obj_00_b30",
 "handleLeft_01_obj_00_cd0",
-"collide"
-],
-[
-"basketMini_01_obj_00_b22",
-"handleRight_01_obj_00_cd4",
-"collide"
-],
-[
-"basketMini_01_obj_00_b40",
-"handleRight_01_obj_00_cd0",
 "collide"
 ],
 [
@@ -8910,23 +8769,13 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_b15",
-"handleRight_01_obj_00_cd8",
-"collide"
-],
-[
 "basketMini_01_obj_00_b9",
 "handleRight_01_obj_00_cd1",
 "collide"
 ],
 [
-"basketMini_01_obj_00_b12",
-"handleRight_01_obj_00_cd3",
-"collide"
-],
-[
-"basketMini_01_obj_00_b9",
-"handleRight_01_obj_00_cd3",
+"basketMini_01_obj_00_b15",
+"handleRight_01_obj_00_cd8",
 "collide"
 ],
 [
@@ -8935,36 +8784,20 @@
 "collide"
 ],
 [
-"basketMini_01_obj_00_b6",
-"handleRight_01_obj_00_cd1",
-"collide"
-],
-[
-"basketMini_01_obj_00_b3",
-"handleRight_01_obj_00_cd2",
-"collide"
-],
-[
 "basketMini_01_obj_00_b15",
-"handleRight_01_obj_00_cd3",
+"handleRight_01_obj_00_cd4",
 "collide"
 ],
 [
 "basketMini_01_obj_00_b18",
 "handleRight_01_obj_00_cd4",
 "collide"
-],
-[
-"basketMini_01_obj_00_b15",
-"handleRight_01_obj_00_cd4",
-"collide"
 ]
 ],
 "counts": {
-"collide": 52,
-"keep": 14,
+"collide": 36,
 "design": 10,
-"idle": 40
+"idle": 32
 },
 "review": []
 },
@@ -10279,9 +10112,9 @@
 "review": []
 },
 "overbed_table": {
-"signature": "7423a2ae66249f1e",
+"signature": "2b8301e3325f2834",
 "n_bodies": 13,
-"n_geoms": 66,
+"n_geoms": 62,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -10296,8 +10129,8 @@
 ]
 ],
 "counts": {
-"design": 24,
-"collide": 16,
+"design": 20,
+"collide": 14,
 "idle": 26
 },
 "review": []
@@ -12156,9 +11989,9 @@
 ]
 },
 "commode": {
-"signature": "2dbaaf98d50e5984",
+"signature": "617a439792046d02",
 "n_bodies": 15,
-"n_geoms": 304,
+"n_geoms": 368,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -12229,7 +12062,7 @@
 [
 "frame_prim74",
 "lid_c3j_0",
-"stop"
+"collide"
 ],
 [
 "frame_prim73",
@@ -12267,21 +12100,6 @@
 "collide"
 ],
 [
-"frame_prim78",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_prim44",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_prim39",
-"lid_c3j_0",
-"collide"
-],
-[
 "frame_prim36",
 "lid_c3j_0",
 "collide"
@@ -12289,7 +12107,7 @@
 [
 "frame_prim81",
 "lid_c3j_0",
-"stop"
+"collide"
 ],
 [
 "frame_prim79",
@@ -12299,7 +12117,12 @@
 [
 "frame_prim75",
 "lid_c3j_0",
-"stop"
+"collide"
+],
+[
+"frame_prim78",
+"lid_c3j_0",
+"collide"
 ],
 [
 "frame_prim83",
@@ -12307,14 +12130,24 @@
 "collide"
 ],
 [
+"frame_prim44",
+"lid_c3j_0",
+"collide"
+],
+[
 "frame_prim32",
 "lid_c3j_1",
-"stop"
+"collide"
 ],
 [
 "frame_prim24",
 "lid_c3j_1",
-"stop"
+"collide"
+],
+[
+"frame_prim39",
+"lid_c3j_0",
+"collide"
 ],
 [
 "frame_rc10_0",
@@ -12337,48 +12170,13 @@
 "collide"
 ],
 [
-"frame_prim52",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_prim53",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_prim75",
-"lid_c3j_4",
-"collide"
-],
-[
 "frame_prim75",
 "lid_c3j_7",
 "collide"
 ],
 [
-"frame_prim48",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_prim49",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_prim47",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_rc14_1",
-"lid_c3j_0",
-"collide"
-],
-[
-"frame_rc10_1",
-"lid_c3j_0",
+"frame_prim75",
+"lid_c3j_4",
 "collide"
 ],
 [
@@ -12397,32 +12195,67 @@
 "collide"
 ],
 [
+"frame_prim30",
+"lid_c3j_0",
+"collide"
+],
+[
 "frame_prim36",
 "lid_c3j_1",
 "collide"
 ],
 [
-"frame_prim30",
-"lid_c3j_0",
-"stop"
-],
-[
 "frame_prim24",
 "lid_c3j_0",
-"stop"
+"collide"
 ],
 [
 "frame_prim32",
 "lid_c3j_0",
-"stop"
+"collide"
 ],
 [
 "frame_prim31",
 "lid_c3j_0",
-"stop"
+"collide"
+],
+[
+"frame_prim52",
+"lid_c3j_0",
+"collide"
+],
+[
+"frame_prim53",
+"lid_c3j_0",
+"collide"
+],
+[
+"frame_prim48",
+"lid_c3j_0",
+"collide"
+],
+[
+"frame_prim49",
+"lid_c3j_0",
+"collide"
+],
+[
+"frame_prim47",
+"lid_c3j_0",
+"collide"
 ],
 [
 "frame_rc7_0",
+"lid_c3j_0",
+"collide"
+],
+[
+"frame_rc14_1",
+"lid_c3j_0",
+"collide"
+],
+[
+"frame_rc10_1",
 "lid_c3j_0",
 "collide"
 ],
@@ -13153,13 +12986,13 @@
 ]
 ],
 "counts": {
-"stop": 17,
-"collide": 181,
-"seat": 29,
-"keep": 83,
-"design": 24,
+"collide": 190,
+"keep": 111,
+"seat": 27,
+"design": 20,
+"stop": 8,
 "jam": 25,
-"idle": 101
+"idle": 171
 },
 "review": [
 {
@@ -13172,17 +13005,6 @@
 "where": "lying:commode",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_37",
-"g2": "lid_c3j_0",
-"depth_mm": 2.22,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
 },
 {
 "kind": "rest overlap",
@@ -13218,39 +13040,6 @@
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
 {
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_38",
-"g2": "lid_c3j_0",
-"depth_mm": 2.2,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_1",
-"g2": "lid_c3j_0",
-"depth_mm": 2.2,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_16",
-"g2": "lid_c3j_0",
-"depth_mm": 2.22,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
 "kind": "rest overlap",
 "b1": "frame",
 "b2": "seat",
@@ -13284,17 +13073,6 @@
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
 {
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_17",
-"g2": "lid_c3j_0",
-"depth_mm": 2.2,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
 "kind": "rest overlap",
 "b1": "frame",
 "b2": "seat",
@@ -13315,512 +13093,6 @@
 "where": "lying:commode",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_8",
-"g2": "lid_c3j_0",
-"depth_mm": 2.22,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_3",
-"g2": "lid_c3j_0",
-"depth_mm": 2.2,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_0",
-"g2": "lid_c3j_0",
-"depth_mm": 2.19,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_15",
-"g2": "lid_c3j_0",
-"depth_mm": 2.22,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_42",
-"g2": "lid_c3j_0",
-"depth_mm": 2.25,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_25",
-"g2": "lid_c3j_0",
-"depth_mm": 2.48,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_19",
-"g2": "lid_c3j_0",
-"depth_mm": 2.17,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_10",
-"g2": "lid_c3j_0",
-"depth_mm": 2.39,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_26",
-"g2": "lid_c3j_0",
-"depth_mm": 2.39,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_2",
-"g2": "lid_c3j_0",
-"depth_mm": 2.32,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_27",
-"g2": "lid_c3j_0",
-"depth_mm": 2.39,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_43",
-"g2": "lid_c3j_0",
-"depth_mm": 2.36,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_28",
-"g2": "lid_c3j_0",
-"depth_mm": 2.38,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_7",
-"g2": "lid_c3j_0",
-"depth_mm": 2.16,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_5",
-"g2": "lid_c3j_0",
-"depth_mm": 2.26,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_45",
-"g2": "lid_c3j_0",
-"depth_mm": 4.66,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_12",
-"g2": "lid_c3j_0",
-"depth_mm": 2.38,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_11",
-"g2": "lid_c3j_0",
-"depth_mm": 2.38,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_33",
-"g2": "lid_c3j_0",
-"depth_mm": 2.37,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_18",
-"g2": "lid_c3j_0",
-"depth_mm": 2.27,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_13",
-"g2": "lid_c3j_0",
-"depth_mm": 2.33,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_6",
-"g2": "lid_c3j_0",
-"depth_mm": 2.28,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_20",
-"g2": "lid_c3j_0",
-"depth_mm": 2.29,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_9",
-"g2": "lid_c3j_0",
-"depth_mm": 2.44,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_4",
-"g2": "lid_c3j_0",
-"depth_mm": 2.25,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_41",
-"g2": "lid_c3j_0",
-"depth_mm": 2.27,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_29",
-"g2": "lid_c3j_0",
-"depth_mm": 2.33,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_24",
-"g2": "lid_c3j_0",
-"depth_mm": 2.31,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_22",
-"g2": "lid_c3j_0",
-"depth_mm": 2.29,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_31",
-"g2": "lid_c3j_0",
-"depth_mm": 2.34,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_23",
-"g2": "lid_c3j_0",
-"depth_mm": 2.3,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_21",
-"g2": "lid_c3j_0",
-"depth_mm": 2.28,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_14",
-"g2": "lid_c3j_0",
-"depth_mm": 2.55,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_32",
-"g2": "lid_c3j_0",
-"depth_mm": 2.35,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_30",
-"g2": "lid_c3j_0",
-"depth_mm": 2.38,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_34",
-"g2": "lid_c3j_0",
-"depth_mm": 2.37,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_35",
-"g2": "lid_c3j_0",
-"depth_mm": 2.38,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_40",
-"g2": "lid_c3j_0",
-"depth_mm": 2.15,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_44",
-"g2": "lid_c3j_0",
-"depth_mm": 2.17,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_36",
-"g2": "lid_c3j_0",
-"depth_mm": 4.49,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "frame",
-"b2": "pin_fl",
-"g1": "frame_prim87",
-"g2": "pin_fl_cd0",
-"depth_mm": 7.11,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "frame",
-"b2": "pin_fr",
-"g1": "frame_prim89",
-"g2": "pin_fr_cd0",
-"depth_mm": 7.11,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "frame",
-"b2": "pin_rl",
-"g1": "frame_prim91",
-"g2": "pin_rl_cd0",
-"depth_mm": 7.11,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "frame",
-"b2": "pin_rr",
-"g1": "frame_prim93",
-"g2": "pin_rr_cd0",
-"depth_mm": 7.11,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_9",
-"g2": "lid_c3j_4",
-"depth_mm": 2.53,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "seat",
-"b2": "lid",
-"g1": "seat_c3j_35",
-"g2": "lid_c3j_7",
-"depth_mm": 2.51,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
 },
 {
 "kind": "rest overlap",
@@ -14138,17 +13410,6 @@
 "g2": "arm_r_c3j_28",
 "depth_mm": 1.73,
 "where": "lying:commode",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "frame",
-"b2": "lid",
-"g1": "frame_lf20_0",
-"g2": "lid_c3j_0",
-"depth_mm": 1.08,
-"where": "qpos0",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
@@ -15615,21 +14876,68 @@
 ]
 },
 "oxygen_concentrator": {
-"signature": "4f9c8ba7ae30fc1a",
+"signature": "ff73ba0ec2a47c73",
 "n_bodies": 12,
-"n_geoms": 80,
+"n_geoms": 84,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"design": 20,
-"idle": 65
+"design": 8,
+"seat": 4,
+"jam": 4,
+"idle": 89
 },
-"review": []
+"review": [
+{
+"kind": "travel passes through part",
+"b1": "caster0",
+"b2": "wheel0",
+"g1": "caster0_p2_2",
+"g2": "wheel0_r3_0",
+"depth_mm": 0.08,
+"where": "caster0_roll=0.9484",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "caster1",
+"b2": "wheel1",
+"g1": "caster1_p2_2",
+"g2": "wheel1_r3_0",
+"depth_mm": 0.08,
+"where": "caster1_roll=-1.8375",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "caster2",
+"b2": "wheel2",
+"g1": "caster2_p2_2",
+"g2": "wheel2_r3_0",
+"depth_mm": 0.08,
+"where": "caster2_roll=-1.7783",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "caster3",
+"b2": "wheel3",
+"g1": "caster3_p2_2",
+"g2": "wheel3_r3_0",
+"depth_mm": 0.08,
+"where": "caster3_roll=1.1460",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+}
+]
 },
 "bed": {
-"signature": "9de02f7fd9de5399",
-"n_bodies": 22,
-"n_geoms": 636,
+"signature": "5e591ce4f3abbbc7",
+"n_bodies": 23,
+"n_geoms": 493,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -15660,6 +14968,11 @@
 [
 "Tilt_frame_prim31",
 "Backrest_prim17",
+"collide"
+],
+[
+"Tilt_frame_prim24",
+"Backrest_v2_1",
 "collide"
 ],
 [
@@ -15748,12 +15061,12 @@
 "collide"
 ],
 [
-"Tilt_frame_rc3_4",
+"Tilt_frame_v2_7",
 "Backrest_prim21",
 "collide"
 ],
 [
-"Tilt_frame_rc3_0",
+"Tilt_frame_rc3_4",
 "Backrest_prim21",
 "collide"
 ],
@@ -15774,16 +15087,11 @@
 ],
 [
 "Tilt_frame_prim19",
-"Backrest_rc11_0",
+"Backrest_v2_2",
 "collide"
 ],
 [
-"Tilt_frame_rc3_5",
-"Backrest_prim21",
-"collide"
-],
-[
-"Tilt_frame_rc3_3",
+"Tilt_frame_v2_1",
 "Backrest_prim21",
 "collide"
 ],
@@ -15798,18 +15106,8 @@
 "collide"
 ],
 [
-"Tilt_frame_rc3_2",
-"Backrest_prim21",
-"collide"
-],
-[
 "Tilt_frame_prim31",
 "Backrest_prim21",
-"collide"
-],
-[
-"Tilt_frame_prim24",
-"Backrest_rc4_0",
 "collide"
 ],
 [
@@ -15818,7 +15116,7 @@
 "collide"
 ],
 [
-"Tilt_frame_rc3_5",
+"Tilt_frame_v2_7",
 "Backrest_prim13",
 "collide"
 ],
@@ -15828,7 +15126,7 @@
 "collide"
 ],
 [
-"Tilt_frame_rc3_2",
+"Tilt_frame_v2_1",
 "Backrest_prim13",
 "collide"
 ],
@@ -15863,11 +15161,6 @@
 "collide"
 ],
 [
-"Tilt_frame_rc3_3",
-"Backrest_prim13",
-"collide"
-],
-[
 "Tilt_frame_prim23",
 "Backrest_prim23",
 "collide"
@@ -15929,7 +15222,7 @@
 ],
 [
 "Tilt_frame_rc1_0",
-"Backrest_rc11_0",
+"Backrest_v2_2",
 "collide"
 ],
 [
@@ -15938,12 +15231,7 @@
 "collide"
 ],
 [
-"Tilt_frame_rc3_5",
-"Backrest_prim0",
-"collide"
-],
-[
-"Tilt_frame_rc3_0",
+"Tilt_frame_v2_7",
 "Backrest_prim0",
 "collide"
 ],
@@ -15988,11 +15276,6 @@
 "collide"
 ],
 [
-"Base_b23",
-"Lift_frame_b11",
-"collide"
-],
-[
 "Base_b5",
 "Lift_frame_b2",
 "collide"
@@ -16000,16 +15283,6 @@
 [
 "Base_b5",
 "Lift_frame_b3",
-"collide"
-],
-[
-"Base_b23",
-"Lift_frame_b13",
-"collide"
-],
-[
-"Base_b23",
-"Lift_frame_b14",
 "collide"
 ],
 [
@@ -16133,173 +15406,73 @@
 "collide"
 ],
 [
-"Side_rail_2_arms_cd4",
-"Side_rail_2_cd38",
-"collide"
-],
-[
-"Side_rail_2_arms_cd4",
-"Side_rail_2_cd39",
-"collide"
-],
-[
-"Side_rail_2_arms_cd4",
-"Side_rail_2_cd40",
-"collide"
-],
-[
-"Side_rail_2_arms_cd4",
-"Side_rail_2_cd47",
-"collide"
-],
-[
-"Side_rail_2_arms_cd5",
-"Side_rail_2_cd38",
-"collide"
-],
-[
-"Side_rail_2_arms_cd5",
-"Side_rail_2_cd39",
-"collide"
-],
-[
-"Side_rail_2_arms_cd5",
-"Side_rail_2_cd40",
-"collide"
-],
-[
-"Side_rail_2_arms_cd5",
-"Side_rail_2_cd47",
-"collide"
-],
-[
-"Side_rail_2_arms_cd4",
+"Side_rail_2_arms_v2_1",
 "Side_rail_2_cd28",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd5",
-"Side_rail_2_cd28",
+"Side_rail_2_arms_v2_1",
+"Side_rail_2_cd38",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd8",
-"Side_rail_2_cd16",
+"Side_rail_2_arms_v2_1",
+"Side_rail_2_cd39",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd8",
-"Side_rail_2_cd29",
+"Side_rail_2_arms_v2_1",
+"Side_rail_2_cd47",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd8",
-"Side_rail_2_cd30",
+"Side_rail_2_arms_v2_1",
+"Side_rail_2_cd40",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd8",
-"Side_rail_2_cd31",
-"collide"
-],
-[
-"Side_rail_2_arms_cd8",
+"Side_rail_2_arms_v2_0",
 "Side_rail_2_cd37",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd8",
-"Side_rail_2_cd45",
-"collide"
-],
-[
-"Side_rail_2_arms_cd9",
-"Side_rail_2_cd16",
-"collide"
-],
-[
-"Side_rail_2_arms_cd9",
+"Side_rail_2_arms_v2_0",
 "Side_rail_2_cd30",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd9",
+"Side_rail_2_arms_v2_0",
 "Side_rail_2_cd31",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd9",
-"Side_rail_2_cd37",
+"Side_rail_2_arms_v2_0",
+"Side_rail_2_cd16",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd9",
+"Side_rail_2_arms_v2_0",
 "Side_rail_2_cd45",
 "collide"
 ],
 [
-"Side_rail_2_arms_cd9",
+"Side_rail_2_arms_v2_0",
 "Side_rail_2_cd29",
+"collide"
+],
+[
+"Side_rail_2_arms_v2_1",
+"Side_rail_2_cd7",
+"collide"
+],
+[
+"Side_rail_2_arms_v2_0",
+"Side_rail_2_cd6",
 "collide"
 ],
 [
 "Side_rail_2_arms_cd0",
 "Side_rail_2_cd41",
-"collide"
-],
-[
-"Side_rail_2_arms_cd4",
-"Side_rail_2_cd7",
-"collide"
-],
-[
-"Side_rail_2_arms_cd5",
-"Side_rail_2_cd7",
-"collide"
-],
-[
-"Side_rail_2_arms_cd8",
-"Side_rail_2_cd6",
-"collide"
-],
-[
-"Side_rail_2_arms_cd9",
-"Side_rail_2_cd6",
-"collide"
-],
-[
-"Side_rail_2_arms_cd2",
-"Side_rail_2_cd7",
-"collide"
-],
-[
-"Side_rail_2_arms_cd3",
-"Side_rail_2_cd6",
-"collide"
-],
-[
-"Side_rail_2_arms_cd6",
-"Side_rail_2_cd7",
-"collide"
-],
-[
-"Side_rail_2_arms_cd7",
-"Side_rail_2_cd7",
-"collide"
-],
-[
-"Side_rail_2_arms_cd10",
-"Side_rail_2_cd6",
-"collide"
-],
-[
-"Side_rail_2_arms_cd11",
-"Side_rail_2_cd6",
-"collide"
-],
-[
-"Side_rail_2_arms_cd12",
-"Side_rail_2_cd6",
 "collide"
 ],
 [
@@ -16318,53 +15491,43 @@
 "collide"
 ],
 [
-"Side_rail_3_arms_cd2",
-"Side_rail_3_cd27",
-"collide"
-],
-[
-"Side_rail_3_arms_cd2",
+"Side_rail_3_arms_v2_0",
 "Side_rail_3_cd24",
 "collide"
 ],
 [
-"Side_rail_3_arms_cd2",
-"Side_rail_3_cd25",
-"collide"
-],
-[
-"Side_rail_3_arms_cd2",
+"Side_rail_3_arms_v2_0",
 "Side_rail_3_cd26",
 "collide"
 ],
 [
-"Side_rail_3_arms_cd2",
-"Side_rail_3_cd23",
+"Side_rail_3_arms_v2_0",
+"Side_rail_3_cd27",
 "collide"
 ],
 [
-"Side_rail_3_arms_cd5",
-"Side_rail_3_cd22",
-"collide"
-],
-[
-"Side_rail_3_arms_cd5",
+"Side_rail_3_arms_v2_1",
 "Side_rail_3_cd32",
 "collide"
 ],
 [
-"Side_rail_3_arms_cd6",
+"Side_rail_3_arms_v2_1",
 "Side_rail_3_cd22",
 "collide"
 ],
 [
-"Side_rail_3_arms_cd6",
+"Side_rail_3_arms_v2_1",
 "Side_rail_3_cd28",
 "collide"
 ],
 [
-"Side_rail_3_arms_cd6",
-"Side_rail_3_cd32",
+"Side_rail_3_arms_v2_0",
+"Side_rail_3_cd23",
+"collide"
+],
+[
+"Side_rail_3_arms_v2_0",
+"Side_rail_3_cd25",
 "collide"
 ],
 [
@@ -16380,21 +15543,6 @@
 [
 "Side_rail_3_arms_cd1",
 "Side_rail_3_cd34",
-"collide"
-],
-[
-"Side_rail_3_arms_cd0",
-"Side_rail_3_cd27",
-"collide"
-],
-[
-"Side_rail_3_arms_cd0",
-"Side_rail_3_cd24",
-"collide"
-],
-[
-"Side_rail_3_arms_cd5",
-"Side_rail_3_cd28",
 "collide"
 ],
 [
@@ -16428,7 +15576,7 @@
 "collide"
 ],
 [
-"Side_rail_4_arms_cd1",
+"Side_rail_4_arms_v2_0",
 "Side_rail_4_cd29",
 "collide"
 ],
@@ -16438,18 +15586,8 @@
 "collide"
 ],
 [
-"Side_rail_4_arms_cd1",
+"Side_rail_4_arms_v2_0",
 "Side_rail_4_cd27",
-"collide"
-],
-[
-"Side_rail_4_arms_cd1",
-"Side_rail_4_cd25",
-"collide"
-],
-[
-"Side_rail_4_arms_cd1",
-"Side_rail_4_cd26",
 "collide"
 ],
 [
@@ -16458,8 +15596,23 @@
 "collide"
 ],
 [
-"Side_rail_4_arms_cd1",
+"Side_rail_4_arms_v2_0",
+"Side_rail_4_cd25",
+"collide"
+],
+[
+"Side_rail_4_arms_v2_0",
+"Side_rail_4_cd26",
+"collide"
+],
+[
+"Side_rail_4_arms_v2_0",
 "Side_rail_4_cd23",
+"collide"
+],
+[
+"Side_rail_4_arms_v2_0",
+"Side_rail_4_cd6",
 "collide"
 ],
 [
@@ -16468,18 +15621,8 @@
 "collide"
 ],
 [
-"Side_rail_4_arms_cd3",
-"Side_rail_4_cd29",
-"collide"
-],
-[
-"Side_rail_4_arms_cd3",
+"Side_rail_4_arms_v2_0",
 "Side_rail_4_cd2",
-"collide"
-],
-[
-"Side_rail_4_arms_cd3",
-"Side_rail_4_cd6",
 "collide"
 ],
 [
@@ -16500,26 +15643,6 @@
 [
 "Side_rail_4_arms_cd9",
 "Side_rail_4_cd2",
-"collide"
-],
-[
-"Side_rail_4_arms_cd3",
-"Side_rail_4_cd27",
-"collide"
-],
-[
-"Side_rail_4_arms_cd3",
-"Side_rail_4_cd23",
-"collide"
-],
-[
-"Side_rail_4_arms_cd3",
-"Side_rail_4_cd25",
-"collide"
-],
-[
-"Side_rail_4_arms_cd3",
-"Side_rail_4_cd26",
 "collide"
 ],
 [
@@ -16558,17 +15681,12 @@
 "collide"
 ],
 [
-"Tilt_frame_rc0_4",
+"Tilt_frame_v2_10",
 "Thigh_section_prim18",
 "collide"
 ],
 [
 "Tilt_frame_rc0_3",
-"Thigh_section_prim18",
-"collide"
-],
-[
-"Tilt_frame_rc0_0",
 "Thigh_section_prim18",
 "collide"
 ],
@@ -16639,36 +15757,14 @@
 ]
 ],
 "counts": {
-"keep": 289,
-"collide": 201,
-"design": 110,
-"seat": 71,
-"jam": 16,
-"idle": 281
+"keep": 266,
+"collide": 163,
+"design": 89,
+"jam": 12,
+"seat": 57,
+"idle": 233
 },
 "review": [
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd8",
-"depth_mm": 1.1,
-"where": "edge:bed",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd4",
-"depth_mm": 1.1,
-"where": "edge:bed",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
 {
 "kind": "travel passes through part",
 "b1": "Lift_frame",
@@ -16677,17 +15773,6 @@
 "g2": "Side_rail_1_arms_cd5",
 "depth_mm": 1.1,
 "where": "rail_1=3.1416",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "Lift_frame",
-"b2": "Side_rail_3_arms",
-"g1": "Lift_frame_c9_0",
-"g2": "Side_rail_3_arms_cd6",
-"depth_mm": 1.1,
-"where": "rail_3=3.1416",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -16753,7 +15838,7 @@
 "g1": "Side_rail_2_arms_cd0",
 "g2": "Side_rail_2_cd35",
 "depth_mm": 4.35,
-"where": "lying:bed",
+"where": "semi:bed",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
@@ -16870,17 +15955,6 @@
 {
 "kind": "rest overlap",
 "b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd5",
-"depth_mm": 1.1,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
 "b2": "Side_rail_1_arms",
 "g1": "Lift_frame_c9_0",
 "g2": "Side_rail_1_arms_cd4",
@@ -16897,28 +15971,6 @@
 "g2": "Side_rail_1_arms_cd8",
 "depth_mm": 1.1,
 "where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_3_arms",
-"g1": "Lift_frame_c9_0",
-"g2": "Side_rail_3_arms_cd5",
-"depth_mm": 1.07,
-"where": "lying:bed",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd9",
-"depth_mm": 1.1,
-"where": "lying:bed",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
@@ -16990,17 +16042,6 @@
 },
 {
 "kind": "rest overlap",
-"b1": "Tilt_frame",
-"b2": "Backrest",
-"g1": "Tilt_frame_rc9_4",
-"g2": "Backrest_prim27",
-"depth_mm": 2.03,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
 "b1": "Side_rail_2_arms",
 "b2": "Side_rail_2",
 "g1": "Side_rail_2_arms_cd1",
@@ -17017,7 +16058,7 @@
 "g1": "Side_rail_2_arms_cd0",
 "g2": "Side_rail_2_cd47",
 "depth_mm": 1.61,
-"where": "lying:bed",
+"where": "semi:bed",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
@@ -17094,7 +16135,7 @@
 "g1": "Side_rail_2_arms_cd0",
 "g2": "Side_rail_2_cd40",
 "depth_mm": 1.22,
-"where": "lying:bed",
+"where": "semi:bed",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },
@@ -17105,31 +16146,9 @@
 "g1": "Side_rail_2_arms_cd0",
 "g2": "Side_rail_2_cd46",
 "depth_mm": 1.15,
-"where": "lying:bed",
+"where": "semi:bed",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_3_arms",
-"g1": "Lift_frame_c9_0",
-"g2": "Side_rail_3_arms_cd7",
-"depth_mm": 1.1,
-"where": "lying:bed",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "travel passes through part",
-"b1": "Lift_frame",
-"b2": "Side_rail_3_arms",
-"g1": "Lift_frame_c9_0",
-"g2": "Side_rail_3_arms_cd8",
-"depth_mm": 1.1,
-"where": "rail_3=3.1067",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "rest overlap",
@@ -17156,28 +16175,6 @@
 {
 "kind": "rest overlap",
 "b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd7",
-"depth_mm": 1.1,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd6",
-"depth_mm": 1.1,
-"where": "edge:bed",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
 "b2": "Side_rail_1_arms",
 "g1": "Lift_frame_c9_0",
 "g2": "Side_rail_1_arms_cd10",
@@ -17194,50 +16191,6 @@
 "g2": "Side_rail_1_arms_cd11",
 "depth_mm": 1.1,
 "where": "rail_1=3.1416",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd10",
-"depth_mm": 1.1,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd11",
-"depth_mm": 1.1,
-"where": "edge:bed",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "travel passes through part",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd2",
-"depth_mm": 1.1,
-"where": "rail_2=2.3387",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "Lift_frame",
-"b2": "Side_rail_2_arms",
-"g1": "Lift_frame_c8_0",
-"g2": "Side_rail_2_arms_cd3",
-"depth_mm": 1.1,
-"where": "rail_2=2.3387",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -17321,7 +16274,7 @@
 ]
 },
 "wheelchair": {
-"signature": "1442732cd5691074",
+"signature": "4f8a579e8d2d949a",
 "n_bodies": 34,
 "n_geoms": 415,
 "exclude_bodies": [],
@@ -17398,7 +16351,7 @@
 ]
 ],
 "counts": {
-"keep": 359,
+"keep": 348,
 "design": 47,
 "seat": 13,
 "collide": 14,
@@ -17417,28 +16370,6 @@
 "where": "lying:wheelchair",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "frame_r",
-"b2": "brace_b",
-"g1": "frame_r_cd5",
-"g2": "brace_b_p2_2",
-"depth_mm": 3.53,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
-"kind": "rest overlap (already colliding)",
-"b1": "frame_r",
-"b2": "brace_b",
-"g1": "frame_r_cd12",
-"g2": "brace_b_p2_2",
-"depth_mm": 3.53,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
 },
 {
 "kind": "rest overlap",
@@ -17512,8 +16443,8 @@
 "b2": "shoe_r",
 "g1": "wheel_r_prim0",
 "g2": "shoe_r_t0",
-"depth_mm": 1.57,
-"where": "semi:wheelchair",
+"depth_mm": 1.63,
+"where": "lying:wheelchair",
 "rel": "tree",
 "note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
 },
@@ -17523,8 +16454,8 @@
 "b2": "shoe_l",
 "g1": "wheel_l_prim0",
 "g2": "shoe_l_t0",
-"depth_mm": 1.57,
-"where": "lying:wheelchair",
+"depth_mm": 1.63,
+"where": "armchair:wheelchair",
 "rel": "tree",
 "note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
 },
@@ -17551,24 +16482,13 @@
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
-"kind": "rest overlap (already colliding)",
-"b1": "wheel_l",
-"b2": "latch_antitip_l",
-"g1": "wheel_l_prim28",
-"g2": "latch_antitip_l_prim1",
-"depth_mm": 1.08,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
 "kind": "rest overlap",
 "b1": "frame_l",
 "b2": "shoearm_l",
 "g1": "frame_l_prim26",
 "g2": "shoearm_l_t2",
 "depth_mm": 3.19,
-"where": "qpos0",
+"where": "wheelchair:wheelchair",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 },

@@ -126,3 +126,9 @@ TOY_SCRIPTS = {
                             ("place", dict(at="bed/side_r")), ("done", {})]),
     "wet-floor": calls([("goto", dict(place="aisle")), ("wipe", dict(region="floor/aisle")), ("goto", dict(place="home")), ("wait", dict(seconds=2)), ("done", {})]),
 }
+
+
+def steps(seconds, dt):
+    """The number of physics steps of length dt in `seconds` of simulated time (at least 1): tests give how long, not how many steps,
+    so that they hold at any timestep."""
+    return max(1, round(seconds / dt))

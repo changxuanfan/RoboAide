@@ -3649,9 +3649,9 @@
 ]
 },
 "stick_umbrella_tartan": {
-"signature": "723a4c120f09094b",
+"signature": "67e446fc73262a73",
 "n_bodies": 30,
-"n_geoms": 68,
+"n_geoms": 66,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -3736,220 +3736,110 @@
 ],
 [
 "shaft_prim7",
-"rib0_prim1",
+"rib0_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib0_prim0",
+"rib0_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib1_prim1",
+"rib1_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib1_prim0",
+"rib1_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib2_prim1",
+"rib2_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib2_prim0",
+"rib2_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib3_prim1",
+"rib3_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib3_prim0",
+"rib3_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib4_prim1",
+"rib4_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib4_prim0",
+"rib4_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib5_prim1",
+"rib5_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib5_prim0",
+"rib5_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib6_prim1",
+"rib6_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib6_prim0",
+"rib6_r3_0",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib7_prim1",
+"rib7_r3_1",
 "collide"
 ],
 [
 "shaft_prim7",
-"rib7_prim0",
+"rib7_r3_0",
 "collide"
 ]
 ],
 "counts": {
-"keep": 560,
+"keep": 515,
 "collide": 32,
-"design": 14,
-"jam": 2,
-"seat": 8
+"design": 11,
+"jam": 1,
+"idle": 20
 },
 "review": [
 {
-"kind": "rest overlap (already colliding)",
-"b1": "panel6",
-"b2": "strap",
-"g1": "panel6_prim1",
-"g2": "strap_prim0",
-"depth_mm": 4.47,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
-{
 "kind": "travel passes through part",
-"b1": "shaft",
+"b1": "rib0",
 "b2": "strap_ring",
-"g1": "shaft_prim7",
-"g2": "strap_ring_prim2",
-"depth_mm": 6.11,
-"where": "strap=1.0500",
+"g1": "rib0_r3_0",
+"g2": "strap_ring_prim0",
+"depth_mm": 2.9,
+"where": "strap=0.4340",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "shaft",
-"b2": "strap_ring",
-"g1": "shaft_prim7",
-"g2": "strap_ring_prim1",
-"depth_mm": 6.11,
-"where": "strap=1.0500",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib0",
-"g1": "shaft_prim8",
-"g2": "rib0_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib1",
-"g1": "shaft_prim8",
-"g2": "rib1_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib2",
-"g1": "shaft_prim8",
-"g2": "rib2_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib3",
-"g1": "shaft_prim8",
-"g2": "rib3_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib4",
-"g1": "shaft_prim8",
-"g2": "rib4_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib5",
-"g1": "shaft_prim8",
-"g2": "rib5_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib6",
-"g1": "shaft_prim8",
-"g2": "rib6_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "shaft",
-"b2": "rib7",
-"g1": "shaft_prim8",
-"g2": "rib7_prim0",
-"depth_mm": 1.88,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 }
 ]
 },
 "airer_hand_crank": {
-"signature": "f2cbcae3779a1112",
+"signature": "c2ede735e98f2e0c",
 "n_bodies": 6,
-"n_geoms": 11,
+"n_geoms": 15,
 "exclude_bodies": [
 [
 "crank",
@@ -3959,8 +3849,8 @@
 ],
 "pairs": [],
 "counts": {
+"design": 6,
 "jam": 2,
-"design": 2,
 "collide": 1,
 "idle": 2
 },
@@ -4724,57 +4614,57 @@
 "review": []
 },
 "resistance_band_yellow": {
-"signature": "81d88f2da2427aa7",
+"signature": "f40cfe081fc203a0",
 "n_bodies": 26,
 "n_geoms": 16,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 10
+"keep": 11
 },
 "review": []
 },
 "resistance_band_red": {
-"signature": "81d88f2da2427aa7",
+"signature": "f40cfe081fc203a0",
 "n_bodies": 26,
 "n_geoms": 16,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 10
+"keep": 11
 },
 "review": []
 },
 "resistance_band_green": {
-"signature": "81d88f2da2427aa7",
+"signature": "f40cfe081fc203a0",
 "n_bodies": 26,
 "n_geoms": 16,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 10
+"keep": 11
 },
 "review": []
 },
 "resistance_band_blue": {
-"signature": "81d88f2da2427aa7",
+"signature": "f40cfe081fc203a0",
 "n_bodies": 26,
 "n_geoms": 16,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 10
+"keep": 11
 },
 "review": []
 },
 "resistance_band_black": {
-"signature": "81d88f2da2427aa7",
+"signature": "f40cfe081fc203a0",
 "n_bodies": 26,
 "n_geoms": 16,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 10
+"keep": 11
 },
 "review": []
 },
@@ -4982,301 +4872,274 @@
 "n_bodies": 92,
 "n_geoms": 96,
 "exclude_bodies": [],
-"pairs": [],
+"pairs": [
+[
+"frame_prim0",
+"r00_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r00_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r00_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r00_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r01_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r01_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r01_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r01_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r02_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r02_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r02_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r02_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r03_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r03_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r03_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r03_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r04_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r04_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r04_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r04_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r05_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r05_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r05_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r05_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r06_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r06_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r06_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r06_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r07_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r07_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r07_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r07_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r08_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r08_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r08_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r08_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r09_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r09_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r09_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r09_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r10_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r10_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r10_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r10_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r11_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r11_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r11_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r11_u1_prim0",
+"collide"
+],
+[
+"frame_prim0",
+"r12_l0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r12_l4_prim0",
+"collide"
+],
+[
+"frame_prim1",
+"r12_u0_prim0",
+"collide"
+],
+[
+"frame_prim4",
+"r12_u1_prim0",
+"collide"
+]
+],
 "counts": {
 "keep": 308,
-"seat": 26,
-"jam": 26,
+"collide": 52,
 "idle": 14
 },
-"review": [
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r00_l4",
-"g1": "frame_prim4",
-"g2": "r00_l4_prim0",
-"depth_mm": 0.5,
-"where": "r00_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r00_u1",
-"g1": "frame_prim4",
-"g2": "r00_u1_prim0",
-"depth_mm": 0.5,
-"where": "r00_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r01_l4",
-"g1": "frame_prim4",
-"g2": "r01_l4_prim0",
-"depth_mm": 0.5,
-"where": "r01_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r01_u1",
-"g1": "frame_prim4",
-"g2": "r01_u1_prim0",
-"depth_mm": 0.5,
-"where": "r01_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r02_l4",
-"g1": "frame_prim4",
-"g2": "r02_l4_prim0",
-"depth_mm": 0.5,
-"where": "r02_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r02_u1",
-"g1": "frame_prim4",
-"g2": "r02_u1_prim0",
-"depth_mm": 0.5,
-"where": "r02_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r03_l4",
-"g1": "frame_prim4",
-"g2": "r03_l4_prim0",
-"depth_mm": 0.5,
-"where": "r03_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r03_u1",
-"g1": "frame_prim4",
-"g2": "r03_u1_prim0",
-"depth_mm": 0.5,
-"where": "r03_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r04_l4",
-"g1": "frame_prim4",
-"g2": "r04_l4_prim0",
-"depth_mm": 0.5,
-"where": "r04_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r04_u1",
-"g1": "frame_prim4",
-"g2": "r04_u1_prim0",
-"depth_mm": 0.5,
-"where": "r04_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r05_l4",
-"g1": "frame_prim4",
-"g2": "r05_l4_prim0",
-"depth_mm": 0.5,
-"where": "r05_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r05_u1",
-"g1": "frame_prim4",
-"g2": "r05_u1_prim0",
-"depth_mm": 0.5,
-"where": "r05_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r06_l4",
-"g1": "frame_prim4",
-"g2": "r06_l4_prim0",
-"depth_mm": 0.5,
-"where": "r06_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r06_u1",
-"g1": "frame_prim4",
-"g2": "r06_u1_prim0",
-"depth_mm": 0.5,
-"where": "r06_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r07_l4",
-"g1": "frame_prim4",
-"g2": "r07_l4_prim0",
-"depth_mm": 0.5,
-"where": "r07_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r07_u1",
-"g1": "frame_prim4",
-"g2": "r07_u1_prim0",
-"depth_mm": 0.5,
-"where": "r07_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r08_l4",
-"g1": "frame_prim4",
-"g2": "r08_l4_prim0",
-"depth_mm": 0.5,
-"where": "r08_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r08_u1",
-"g1": "frame_prim4",
-"g2": "r08_u1_prim0",
-"depth_mm": 0.5,
-"where": "r08_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r09_l4",
-"g1": "frame_prim4",
-"g2": "r09_l4_prim0",
-"depth_mm": 0.5,
-"where": "r09_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r09_u1",
-"g1": "frame_prim4",
-"g2": "r09_u1_prim0",
-"depth_mm": 0.5,
-"where": "r09_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r10_l4",
-"g1": "frame_prim4",
-"g2": "r10_l4_prim0",
-"depth_mm": 0.5,
-"where": "r10_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r10_u1",
-"g1": "frame_prim4",
-"g2": "r10_u1_prim0",
-"depth_mm": 0.5,
-"where": "r10_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r11_l4",
-"g1": "frame_prim4",
-"g2": "r11_l4_prim0",
-"depth_mm": 0.5,
-"where": "r11_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r11_u1",
-"g1": "frame_prim4",
-"g2": "r11_u1_prim0",
-"depth_mm": 0.5,
-"where": "r11_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r12_l4",
-"g1": "frame_prim4",
-"g2": "r12_l4_prim0",
-"depth_mm": 0.5,
-"where": "r12_l4=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "frame",
-"b2": "r12_u1",
-"g1": "frame_prim4",
-"g2": "r12_u1_prim0",
-"depth_mm": 0.5,
-"where": "r12_u1=0.0110",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-}
-]
+"review": []
 },
 "bean_sorter_drawers": {
 "signature": "9bde3490fbb1c980",
@@ -5558,9 +5421,9 @@
 "review": []
 },
 "gas_timer_valve": {
-"signature": "f5cc14da2d337b9e",
+"signature": "4bd2504c6cbb4b85",
 "n_bodies": 3,
-"n_geoms": 10,
+"n_geoms": 12,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
@@ -5595,8 +5458,8 @@
 ]
 },
 "lotus_seed": {
-"signature": "fa6dc5cdf7b2326c",
-"n_bodies": 4,
+"signature": "719c155c17f2f467",
+"n_bodies": 1,
 "n_geoms": 1,
 "exclude_bodies": [],
 "pairs": [],
@@ -6053,9 +5916,9 @@
 "review": []
 },
 "rice_cooker_drum": {
-"signature": "e6f56e6ed7b6d666",
+"signature": "8ecde6728e931ac2",
 "n_bodies": 5,
-"n_geoms": 105,
+"n_geoms": 109,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -6543,17 +6406,162 @@
 ]
 },
 "kitchen_sink_single_bowl": {
-"signature": "bd586973c06c451a",
+"signature": "3fe1add6d6f13635",
 "n_bodies": 4,
-"n_geoms": 91,
+"n_geoms": 92,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
+"jam": 13,
 "keep": 3,
 "design": 3,
-"idle": 12
+"idle": 14
 },
-"review": []
+"review": [
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim1",
+"g2": "spout_ga_0",
+"depth_mm": 47.66,
+"where": "spout=1.5781",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim5",
+"g2": "spout_ga_0",
+"depth_mm": 5.03,
+"where": "spout=-1.3599",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim9",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=-1.1345",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim10",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=-0.6109",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim19",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=-0.3636",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim18",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=-0.2327",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim35",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=-0.2109",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim12",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=0.3636",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim28",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=0.2182",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim13",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=0.2327",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim11",
+"g2": "spout_ga_0",
+"depth_mm": 4.0,
+"where": "spout=0.3636",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim20",
+"g2": "spout_ga_0",
+"depth_mm": 2.75,
+"where": "spout=-0.2182",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "sink",
+"b2": "spout",
+"g1": "sink_prim27",
+"g2": "spout_ga_0",
+"depth_mm": 2.7,
+"where": "spout=0.2254",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+}
+]
 },
 "water_dispenser_tabletop": {
 "signature": "1e13d16b599cd520",
@@ -7019,9 +7027,9 @@
 ]
 },
 "tap_balcony_hose": {
-"signature": "37922f15e54ef7ec",
+"signature": "8b22788a1571d329",
 "n_bodies": 3,
-"n_geoms": 11,
+"n_geoms": 17,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
@@ -7055,9 +7063,9 @@
 ]
 },
 "bingo_cage_hand_crank": {
-"signature": "50aaa3d23006c5cf",
+"signature": "be9d9493cdc339ec",
 "n_bodies": 3,
-"n_geoms": 344,
+"n_geoms": 300,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
@@ -7070,120 +7078,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim47",
-"g2": "cage_prim221",
-"depth_mm": 2.13,
-"where": "cage=-1.5882",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim83",
-"g2": "cage_prim221",
-"depth_mm": 2.13,
-"where": "cage=-1.5882",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim33",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-2.7053",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim69",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-2.7053",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim18",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=2.0071",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim54",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=2.0071",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim28",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=3.0543",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim64",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=3.0543",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim30",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-3.0194",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim66",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-3.0194",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
 "g1": "base_prim41",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-1.8675",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-1.8151",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7192,9 +7090,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim77",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-1.8675",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-1.8151",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7203,9 +7101,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim26",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=2.8449",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.8972",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7214,9 +7112,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim62",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=2.8449",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.8972",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7224,10 +7122,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim32",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-2.8100",
+"g1": "base_prim28",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=3.1067",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7235,186 +7133,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim68",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=-2.8100",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim17",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=1.9024",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim53",
-"g2": "cage_prim221",
-"depth_mm": 2.06,
-"where": "cage=1.9024",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim37",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.2864",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim73",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.2864",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim22",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.4260",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim58",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.4260",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim27",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.9496",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim63",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.9496",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim34",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.6005",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim70",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.6005",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim40",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.9722",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim76",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.9722",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim19",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.1118",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim55",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.1118",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim25",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.7402",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim61",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.7402",
+"g1": "base_prim64",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=3.1067",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7423,9 +7145,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim31",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.9147",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.8623",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7434,31 +7156,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim67",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.9147",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim39",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.0769",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim75",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.0769",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.8623",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7467,9 +7167,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim16",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=1.7977",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=1.8500",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7478,9 +7178,53 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim52",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=1.7977",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=1.8500",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim30",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.9671",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim66",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.9671",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim39",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.0246",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim75",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.0246",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7489,9 +7233,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim24",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.6354",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.6878",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7500,9 +7244,141 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim60",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.6354",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.6878",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim32",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.7576",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim68",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.7576",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim33",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.6529",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim69",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.6529",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim34",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.5482",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim70",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=-2.5482",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim17",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=1.9548",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim53",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=1.9548",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim18",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.0595",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim54",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.0595",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim19",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.1642",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim55",
+"g2": "cage_prim177",
+"depth_mm": 2.71,
+"where": "cage=2.1642",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7511,9 +7387,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim29",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-3.1241",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-3.0718",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7522,9 +7398,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim65",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-3.1241",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-3.0718",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7532,10 +7408,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim35",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.4958",
+"g1": "base_prim37",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.2340",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7543,32 +7419,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim71",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.4958",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim36",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.3911",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim72",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.3911",
+"g1": "base_prim73",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.2340",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7577,9 +7431,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim38",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.1817",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.1293",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7588,9 +7442,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim74",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-2.1817",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.1293",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7598,10 +7452,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim20",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.2166",
+"g1": "base_prim22",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.4784",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7609,32 +7463,10 @@
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "cage",
-"g1": "base_prim56",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.2166",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim21",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.3213",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim57",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.3213",
+"g1": "base_prim58",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.4784",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7643,9 +7475,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim23",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.5307",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.5831",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7654,9 +7486,163 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim59",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=2.5307",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.5831",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim35",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.4435",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim71",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.4435",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim20",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.2689",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim56",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.2689",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim36",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.3387",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim72",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-2.3387",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim21",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.3736",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim57",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.3736",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim27",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=3.0020",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim63",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=3.0020",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim40",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-1.9199",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim76",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=-1.9199",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim25",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.7925",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim61",
+"g2": "cage_prim177",
+"depth_mm": 2.7,
+"where": "cage=2.7925",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7665,9 +7651,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim43",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.7453",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.7279",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7676,9 +7662,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim79",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.7453",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.7279",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7687,9 +7673,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim44",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.6755",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.6930",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7698,9 +7684,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim80",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.6755",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.6930",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7709,9 +7695,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim46",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.6406",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.6232",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7720,31 +7706,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim82",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.6406",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim42",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.7453",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-},
-{
-"kind": "travel passes through part",
-"b1": "base",
-"b2": "cage",
-"g1": "base_prim78",
-"g2": "cage_prim221",
-"depth_mm": 2.05,
-"where": "cage=-1.7453",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.6232",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7753,9 +7717,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim45",
-"g2": "cage_prim221",
-"depth_mm": 2.04,
-"where": "cage=-1.6406",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.6581",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7764,9 +7728,53 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim81",
-"g2": "cage_prim221",
-"depth_mm": 2.04,
-"where": "cage=-1.6406",
+"g2": "cage_prim177",
+"depth_mm": 2.55,
+"where": "cage=-1.6581",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim42",
+"g2": "cage_prim177",
+"depth_mm": 2.54,
+"where": "cage=-1.7541",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim78",
+"g2": "cage_prim177",
+"depth_mm": 2.54,
+"where": "cage=-1.7541",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim47",
+"g2": "cage_prim177",
+"depth_mm": 2.48,
+"where": "cage=-1.5970",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "base",
+"b2": "cage",
+"g1": "base_prim83",
+"g2": "cage_prim177",
+"depth_mm": 2.48,
+"where": "cage=-1.5970",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7775,9 +7783,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim15",
-"g2": "cage_prim221",
-"depth_mm": 2.04,
-"where": "cage=1.7977",
+"g2": "cage_prim177",
+"depth_mm": 2.43,
+"where": "cage=1.7890",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7786,9 +7794,9 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim51",
-"g2": "cage_prim221",
-"depth_mm": 2.04,
-"where": "cage=1.7977",
+"g2": "cage_prim177",
+"depth_mm": 2.43,
+"where": "cage=1.7890",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
@@ -7797,7 +7805,7 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim87",
-"g2": "cage_prim221",
+"g2": "cage_prim177",
 "depth_mm": 1.74,
 "where": "cage=-1.5359",
 "rel": "parent",
@@ -7808,7 +7816,7 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim90",
-"g2": "cage_prim221",
+"g2": "cage_prim177",
 "depth_mm": 1.74,
 "where": "cage=-1.5359",
 "rel": "parent",
@@ -7819,7 +7827,7 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim48",
-"g2": "cage_prim221",
+"g2": "cage_prim177",
 "depth_mm": 1.48,
 "where": "cage=-1.5097",
 "rel": "parent",
@@ -7830,7 +7838,7 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim84",
-"g2": "cage_prim221",
+"g2": "cage_prim177",
 "depth_mm": 1.48,
 "where": "cage=-1.5097",
 "rel": "parent",
@@ -7841,7 +7849,7 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim14",
-"g2": "cage_prim221",
+"g2": "cage_prim177",
 "depth_mm": 1.21,
 "where": "cage=1.7279",
 "rel": "parent",
@@ -7852,7 +7860,7 @@
 "b1": "base",
 "b2": "cage",
 "g1": "base_prim50",
-"g2": "cage_prim221",
+"g2": "cage_prim177",
 "depth_mm": 1.21,
 "where": "cage=1.7279",
 "rel": "parent",
@@ -7861,7 +7869,7 @@
 ]
 },
 "rollator_four_wheel": {
-"signature": "42e487a23ade76bc",
+"signature": "b633664bf8f04667",
 "n_bodies": 20,
 "n_geoms": 70,
 "exclude_bodies": [],
@@ -7878,25 +7886,13 @@
 ]
 ],
 "counts": {
-"keep": 25,
-"jam": 4,
-"design": 2,
+"keep": 23,
+"jam": 6,
 "seat": 3,
 "collide": 2,
 "idle": 68
 },
 "review": [
-{
-"kind": "rest overlap (already colliding)",
-"b1": "front",
-"b2": "seat",
-"g1": "front_prim4",
-"g2": "seat_c3h_0",
-"depth_mm": 10.79,
-"where": "qpos0",
-"rel": "tree",
-"note": "always collided and overlaps at rest: pushes apart at the start or without behaviours bound"
-},
 {
 "kind": "travel passes through part",
 "b1": "handle_r",
@@ -7940,6 +7936,28 @@
 "where": "qpos0",
 "rel": "parent",
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
+},
+{
+"kind": "travel passes through part",
+"b1": "handle_r",
+"b2": "pin_r",
+"g1": "handle_r_prim0",
+"g2": "pin_r_r3_0",
+"depth_mm": 4.77,
+"where": "pin_r=0.0052",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
+},
+{
+"kind": "travel passes through part",
+"b1": "handle_l",
+"b2": "pin_l",
+"g1": "handle_l_prim0",
+"g2": "pin_l_r3_0",
+"depth_mm": 4.72,
+"where": "pin_l=0.0052",
+"rel": "parent",
+"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
 },
 {
 "kind": "travel passes through part",
@@ -7988,7 +8006,7 @@
 "review": []
 },
 "portable_ramp_folding": {
-"signature": "450f3b7cc7401f6a",
+"signature": "984ba0ae53ff7905",
 "n_bodies": 4,
 "n_geoms": 22,
 "exclude_bodies": [],
@@ -7996,7 +8014,7 @@
 [
 "half_a_prim7",
 "half_b_prim7",
-"stop"
+"collide"
 ],
 [
 "half_a_prim1",
@@ -8036,12 +8054,12 @@
 [
 "half_a_prim3",
 "half_b_prim0",
-"stop"
+"collide"
 ],
 [
 "half_a_prim0",
 "half_b_prim3",
-"stop"
+"collide"
 ],
 [
 "half_a_prim3",
@@ -8066,7 +8084,7 @@
 [
 "half_a_prim8",
 "half_b_prim8",
-"stop"
+"collide"
 ],
 [
 "half_a_prim2",
@@ -8086,11 +8104,6 @@
 [
 "half_a_prim0",
 "half_b_prim0",
-"stop"
-],
-[
-"half_a_prim5",
-"half_b_prim5",
 "collide"
 ],
 [
@@ -8099,14 +8112,19 @@
 "collide"
 ],
 [
+"half_a_prim5",
+"half_b_prim5",
+"collide"
+],
+[
 "half_a_prim2",
 "half_b_prim0",
-"stop"
+"collide"
 ],
 [
 "half_a_prim0",
 "half_b_prim2",
-"stop"
+"collide"
 ],
 [
 "half_a_prim4",
@@ -8121,12 +8139,12 @@
 [
 "half_a_prim0",
 "half_b_prim7",
-"stop"
+"collide"
 ],
 [
 "half_a_prim7",
 "half_b_prim0",
-"stop"
+"collide"
 ],
 [
 "half_a_prim7",
@@ -8151,22 +8169,22 @@
 [
 "half_a_prim7",
 "half_b_prim2",
-"stop"
+"collide"
 ],
 [
 "half_a_prim7",
 "half_b_prim3",
-"stop"
+"collide"
 ],
 [
 "half_a_prim2",
 "half_b_prim7",
-"stop"
+"collide"
 ],
 [
 "half_a_prim3",
 "half_b_prim7",
-"stop"
+"collide"
 ],
 [
 "half_a_prim7",
@@ -8190,8 +8208,7 @@
 ]
 ],
 "counts": {
-"stop": 13,
-"collide": 26,
+"collide": 39,
 "keep": 9,
 "idle": 21
 },

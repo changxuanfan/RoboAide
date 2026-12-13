@@ -26,9 +26,8 @@ PROBE = ("sesame_oil_bottle_cap_cap", "soy_bottle_cap_free", "condiment_0_cap_fr
 
 def main():
     c = Check("cap_proxy")
-    from benchmark.home import behaviors as BH
-    from benchmark.home import build as HB
-    H = HB.build(people=None, behaviours=True, rooms=("s02", "s04"))
+    from benchmark.home import behaviors, build
+    H = build.build(people=None, behaviours=True, rooms=("s02", "s04"))
     m, d, w = H["model"], H["data"], H["worlds"]
     parked = ((H["meta"].get("behaviours") or {}).get("home") or {}).get("parked_twin_caps", [])
     c.ok("the probe list's twins are parked", all(any(p.endswith(n) for p in parked) for n in PROBE), sorted(parked))
@@ -50,7 +49,7 @@ def main():
     worst = {1: 0.0, 200: 0.0}
     for k in range(1, 201):
         mujoco.mj_step(m, d)
-        BH.step(w)
+        behaviors.step(w)
         if k in worst:
             worst[k] = max(float(np.max(np.abs(d.qpos[a:a + 3] - q0[:3]))) for _, a, q0, _ in rows)
     c.ok("every parked twin at build == after 1 step (position, m)", worst[1] < 1e-9, worst[1])

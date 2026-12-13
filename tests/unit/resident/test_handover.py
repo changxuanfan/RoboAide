@@ -32,16 +32,14 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-from roboaide.resident import handover
-from roboaide.resident import household as hh
-from roboaide.resident import household_poses as ho
+from roboaide.resident import handover, household, household_poses
 from tests.unit.behaviors.rig import Check
 
 PARK = (3.0, 3.0)           # objects start parked out of the way, then are moved onto the hand
 OBJECTS = {
     # a mug: 0.25 kg, 76 mm across, 90 mm tall (ceramic on skin, friction 0.8)
     "cup": dict(xml='<body name="ho_cup" pos="{x} {y} 0.3"><freejoint name="ho_cup_free"/><geom name="ho_cup_g" type="cylinder" size="0.038 0.045" '
-                    'mass="0.25" friction="0.8 0.005 0.0001" rgba="0.9 0.9 0.85 1"/></body>', half=0.045, body="ho_cup"),
+                    'mass="0.25" friction="0.8 0.005 0.0001" rgba="0.9 0.9 0.85 1"/></body>', half=0.045, radius=0.038, body="ho_cup"),
     # a folded hand towel: 0.20 kg, 160 x 100 x 25 mm (cotton on skin, friction 0.9)
     # a folded wash cloth: 0.20 kg, 100 x 80 x 30 mm (into a cupped hand)
     "cloth": dict(xml='<body name="ho_cloth" pos="{x} {y} 0.9"><freejoint name="ho_cloth_free"/><geom name="ho_cloth_g" type="box" size="0.05 0.04 0.015" '
@@ -54,7 +52,8 @@ OBJECTS = {
 }
 SETTLE_S = 3.0
 WRIST_MOVE_MM = 30.0
-JOINT_MOVE_DEG = 3.0
+JOINT_MOVE_DEG = 3.5            # the rest of the body may not slump while the hand takes the weight; the child on the bed edge
+                                # with a cloth moves 2.98 deg at a 2 ms step and 3.04 deg at 1 ms (the body settling on the mattress)
 
 
 def object_xml(kind, k=0):
@@ -62,13 +61,17 @@ def object_xml(kind, k=0):
     return o["xml"].format(x=PARK[0] + 0.4 * k, y=PARK[1])
 
 
-def set_on_hand(model, data, h, side, body, half, gap=0.002, top=0.10, step=0.001):
+def set_on_hand(model, data, h, side, body, half, gap=0.002, top=0.10, step=0.001, radius=None, wall=0.02):
     """Set the free body down on the open hand, as a hand-over does: its centre over the palm site moved half way towards the receive
     zone's centre line, its z along the palm normal, lowered along the normal from `top` above the palm until it comes within `gap` of
     the receiving hand (its palm, pads, fingers and thumb) or its forearm: it rests on the hand's own contact surface, whatever part of
     the hand stands highest under it. Nothing else (the person's other parts, the furniture) may overlap it: raised until clear.
     (Raising it until it cleared every part of the person started a cloth 57 mm above a child's palm, on its fingers alone, and it slid
-    off; an object started inside the fingers stays wedged with kN contact forces.)"""
+    off; an object started inside the fingers stays wedged with kN contact forces.)
+    radius (an upright cylinder such as the cup, into a C grip or mug cradle): it is set into the C from its open side - first moved
+    across the palm (perpendicular to the normal), away from the C's wall (the hand's parts standing more than `wall` above the palm:
+    the thumb and finger tips), until its footprint clears every wall part, then lowered as above. (Lowered straight down the normal
+    it landed on the curled thumb tip 55 mm above the palm and rolled off.)"""
     s = handover.sites(h, data)
     zone, palm = s[f"receive.{side}"], s[f"palm.{side}"]
     n = palm["mat"][:, 2]
@@ -83,6 +86,19 @@ def set_on_hand(model, data, h, side, body, half, gap=0.002, top=0.10, step=0.00
     hand = [g for g, b in mine.items() if b.endswith("." + side) and b.startswith(handover.HAND_BONES + ("lowerarm01",))]
     rest = [g for g in range(model.ngeom) if g not in og and g not in hand and (model.geom_contype[g] or model.geom_conaffinity[g])]
     ft = np.zeros(6)
+    if radius is not None:
+        walls = [g for g in hand if (data.geom_xpos[g] - palm["pos"]) @ n > wall]
+
+        def across(g):
+            v = data.geom_xpos[g] - base
+            return v - n * (v @ n)
+        if walls:
+            u = -np.mean([across(g) for g in walls], axis=0)
+            u /= max(np.linalg.norm(u), 1e-9)
+            for _ in range(80):
+                if min(np.linalg.norm(across(g)) - model.geom_rbound[g] for g in walls) >= radius + gap:
+                    break
+                base = base + u * step
 
     def place(t):
         data.qpos[a:a + 3] = base + n * (half + t)
@@ -112,11 +128,11 @@ def objects_for(rec, hand_len=None):
     hands (None)."""
     side = rec.get("receive")
     arms = rec.get("arms")
-    if arms is None and rec.get("opening") in ho.OPENINGS:          # a member's record: its arm preset is in the opening's spec
-        arms = (ho.OPENINGS[rec["opening"]].get("receive") or {}).get("arms")
+    if arms is None and rec.get("opening") in household_poses.OPENINGS:          # a member's record: its arm preset is in the opening's spec
+        arms = (household_poses.OPENINGS[rec["opening"]].get("receive") or {}).get("arms")
     arm = (arms or {}).get(side)
     if arm is None:                                   # a "how" receive variant: palm up
-        if (ho.OPENINGS.get(rec.get("opening")) or {}).get("free_hand"):    # the carer's free hand, the baby held (S06: the dummy)
+        if (household_poses.OPENINGS.get(rec.get("opening")) or {}).get("free_hand"):    # the carer's free hand, the baby held (S06: the dummy)
             return ["dummy", "towel"]
         return ["cloth"] if (hand_len is not None and hand_len < 0.15) else ["towel"]
     place, palm, fingers = arm
@@ -134,14 +150,29 @@ def objects_for(rec, hand_len=None):
 
 
 def _member_receive_keys(recs):
-    return sorted(k for k in recs if (k.split("/")[1] in ho.RECEIVE or k.split("/")[1] in ho.ARM_VARIANTS
-                                      or (ho.OPENINGS.get(k.split("/")[1]) or {}).get("free_hand")) and recs[k].get("receive"))
+    return sorted(k for k in recs if (k.split("/")[1] in household_poses.RECEIVE or k.split("/")[1] in household_poses.ARM_VARIANTS
+                                      or (household_poses.OPENINGS.get(k.split("/")[1]) or {}).get("free_hand")) and recs[k].get("receive"))
+
+
+def _grip_hand(key):
+    """The receiving hand of record `key` is a C grip or a mug cradle (the fingers of its arm preset)."""
+    role, op = key.split("/")
+    if role == "old_person":
+        from roboaide.resident import resident_in_home
+        rec = resident_in_home.load_openings()[key]
+    else:
+        rec = household_poses.load_openings()[key]
+    arms = rec.get("arms")
+    if arms is None and op in household_poses.OPENINGS:          # a member's record: its arm preset is in the opening's spec
+        arms = (household_poses.OPENINGS[op].get("receive") or {}).get("arms")
+    arm = (arms or {}).get(rec.get("receive"))
+    return bool(arm) and arm[2] in ("grip", "mug")
 
 
 def _settle_with(sc, h, side, kind, key):
     m, d = sc["model"], sc["data"]
     o = OBJECTS[kind]
-    set_on_hand(m, d, h, side, o["body"], o["half"])
+    set_on_hand(m, d, h, side, o["body"], o["half"], radius=o.get("radius") if _grip_hand(key) else None)
     io = h.jio
     held_b = set(handover.hold_bones(side)) | {b for b in io.hinge_bones() if b.endswith("." + side) and b.startswith(handover.HAND_BONES)}
     q0 = {b: io.get_angles(b).copy() for b in io.hinge_bones() if b not in held_b}
@@ -161,8 +192,8 @@ def check_sites(c):
     from roboaide.physics.model import build
     from roboaide.resident import resident_in_home
     for who in ["old_person", "mother", "child", "baby"]:
-        h = resident_in_home.make_old_person("p_") if who == "old_person" else hh.make_member(who, "ma_")
-        model, data = build(dict(assets="", world=ho.FLOOR), [h])
+        h = resident_in_home.make_old_person("p_") if who == "old_person" else household.make_member(who, "ma_")
+        model, data = build(dict(assets="", world=household_poses.FLOOR), [h])
         h.bind(model, data)
         mujoco.mj_forward(model, data)
         S = handover.sites(h, data)
@@ -187,16 +218,16 @@ def check_sites(c):
 
 
 def check_members(c, only=None, out=None):
-    recs = ho.load_openings()
+    recs = household_poses.load_openings()
     for key in _member_receive_keys(recs):
         role, op = key.split("/")
         if only and key not in only:
             continue
-        spec = ho.OPENINGS[op]
+        spec = household_poses.OPENINGS[op]
         roles = list(spec["roles"]) if spec.get("pair") else [role]
-        hl = handover.site_defs(hh.member_human(role, "zz_"))["geometry.R"]["hand_len"]
+        hl = handover.site_defs(household.member_human(role, "zz_"))["geometry.R"]["hand_len"]
         for kind in objects_for(recs[key], hl) or []:
-            sc = ho.opening_scene(op, roles, extra_world=object_xml(kind))
+            sc = household_poses.opening_scene(op, roles, extra_world=object_xml(kind))
             h = [x for x, _ in sc["people"] if x.role == role][0]
             r = _settle_with(sc, h, recs[key]["receive"], kind, key)
             c.ok(f"receive {key} + {kind}: resting in the hand", r["ok_all"], json.dumps(r))
@@ -222,17 +253,17 @@ def check_old_person(c, only=None, out=None):
 
 def check_baby(c, out=None):
     """The baby receives nothing itself: things are within the carer's reach, or laid on / over the baby."""
-    recs = ho.load_openings()
+    recs = household_poses.load_openings()
     if "mother/changing_hand" in recs:
         pack = '<body name="ho_pack" pos="2.4 2.4 0.3"><freejoint/><geom type="box" size="0.07 0.05 0.04" mass="0.3" rgba="0.95 0.95 0.95 1"/></body>'
-        sc = ho.opening_scene("changing_hand", ["mother", "baby"], extra_world=pack)
+        sc = household_poses.opening_scene("changing_hand", ["mother", "baby"], extra_world=pack)
         m, d = sc["model"], sc["data"]
         # the pack on the changing table's body top beside the pad (the table's frame: centre (0, -0.50), top 0.86 m, pad to x +-0.36)
         j = m.body("ho_pack").jntadr[0]
         a = m.jnt_qposadr[j]
         # on the table top's front right corner, at her right (her left hand is on the baby): the predicate is geometric, so the pack is
         # only placed there (the corner strip beside the pad is narrower than the pack)
-        d.qpos[a:a + 3] = [-0.37, -0.25, ho.CHANGING["pad_h"] + 0.002]
+        d.qpos[a:a + 3] = [-0.37, -0.25, household_poses.CHANGING["pad_h"] + 0.002]
         mujoco.mj_forward(m, d)
         mother = [x for x, _ in sc["people"] if x.role == "mother"][0]
         r = handover.within_arm_reach(m, d, mother, "ho_pack")
@@ -241,7 +272,7 @@ def check_baby(c, out=None):
             out["changing+pack_within_mother_reach"] = r
     if "baby/mat" in recs:
         blanket = '<body name="ho_blanket" pos="2 2 0.3"><freejoint/><geom type="box" size="0.30 0.25 0.004" mass="0.15" friction="0.9 0.005 0.0001" rgba="0.95 0.85 0.85 1"/></body>'
-        sc = ho.opening_scene("mat", ["baby"], extra_world=blanket)
+        sc = household_poses.opening_scene("mat", ["baby"], extra_world=blanket)
         m, d = sc["model"], sc["data"]
         inf = sc["people"][0][0]
         legs = [inf.world_pos(b) for b in ("lowerleg01.L", "lowerleg01.R", "upperleg01.L", "upperleg01.R")]

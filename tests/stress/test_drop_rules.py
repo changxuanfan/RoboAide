@@ -33,9 +33,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 import mujoco
 import numpy as np
 
+from roboaide.physics.model import PHYSICS
 from tests.helpers import Check
 
-TOY = """<mujoco><option timestep="0.002"/><worldbody><geom type="plane" size="5 5 .1"/>
+DT = str(PHYSICS["timestep"])      # the toy models run at the project time step: the rules are calibrated for it
+OPT = f'<option timestep="{DT}"/>'
+
+TOY = """<mujoco>""" + OPT + """<worldbody><geom type="plane" size="5 5 .1"/>
 <body name="box" pos="0 0 1.2"><freejoint/><geom type="box" size=".05 .05 .05" mass="0.5"/></body>
 <body name="ball" pos="1 0 3"><freejoint/><geom type="sphere" size=".05" mass="1.0"/></body>
 <body name="arm" pos="-1 0 .5"><joint name="hinge" type="hinge" axis="0 1 0"/><geom type="capsule" fromto="0 0 0 .3 0 0" size=".02" mass=".3"/></body>
@@ -91,7 +95,7 @@ def unit(C):
 
     # island rule: a heavy ball (2 kg) sliding at 8 m/s into a light ball (20 g; stiff contacts, solref 0.004) resting on the floor: the light
     # ball's own KE + PE jumps above its per-body limit (the energy a struck body legitimately receives), the island does not rise
-    m2 = mujoco.MjModel.from_xml_string("""<mujoco><option timestep="0.002"/><worldbody><geom type="plane" size="5 5 .1"/>
+    m2 = mujoco.MjModel.from_xml_string("""<mujoco>""" + OPT + """<worldbody><geom type="plane" size="5 5 .1"/>
 <body name="light" pos="0 0 .05"><freejoint/><geom type="sphere" size=".05" mass="0.02" solref=".004 1"/></body>
 <body name="heavy" pos="-.3 0 .05"><freejoint/><geom type="sphere" size=".05" mass="2" solref=".004 1"/></body></worldbody></mujoco>""")
     d2 = mujoco.MjData(m2)
@@ -121,7 +125,7 @@ def unit(C):
          [(E2.names[c], round(g_, 3), round(l_, 3)) for c, g_, l_, _, _ in bad])
     # island_peak (default): a ball dropped 1 m onto a soft floor (solref 0.02 0.3) rebounds; the contact gives back stored energy,
     # which the one-step island rule reads as a gain, island_peak (rise over the last 0.1 s peak) does not; a kick still counts
-    m3 = mujoco.MjModel.from_xml_string("""<mujoco><option timestep="0.002"/><worldbody><geom type="plane" size="5 5 .1" solref=".02 .3"/>
+    m3 = mujoco.MjModel.from_xml_string("""<mujoco>""" + OPT + """<worldbody><geom type="plane" size="5 5 .1" solref=".02 .3"/>
 <body name="b" pos="0 0 1.05"><freejoint/><geom type="sphere" size=".05" mass="0.3" solref=".02 .3"/></body></worldbody></mujoco>""")
     d3 = mujoco.MjData(m3)
     mujoco.mj_forward(m3, d3)
@@ -176,7 +180,7 @@ def unit(C):
          (R.rest_finding(m4, d4, "box", "floor", gbox, 0.5, 0.03, 0.4) or {}).get("kind") == "sunk")
     # through vs left_support: a 4 mm chip sliding off a table's edge onto the floor is left_support; a chip
     # driven at 40 m/s into a 1 mm board passes through it (ends under the board's footprint) and is through
-    def run_tracker(xml, setup, steps):
+    def run_tracker(xml, setup, seconds):
         mm = mujoco.MjModel.from_xml_string(xml)
         dd = mujoco.MjData(mm)
         setup(mm, dd)
@@ -186,45 +190,46 @@ def unit(C):
         gs = [g for g in range(mm.ngeom) if mm.geom_bodyid[g] == chip]
         ztop = float(max(dd.geom_xpos[g][2] + mm.geom_size[g][2] for g in range(mm.ngeom) if mm.geom_bodyid[g] == sup))
         tr = R.ThroughTracker(mm, dd, [(gs, sup, ztop)])
-        for _ in range(steps):
+        for _ in range(int(round(seconds / mm.opt.timestep))):
             mujoco.mj_step(mm, dd)
             tr.update(dd, np.array([chip]))
         return tr.verdict(0, dd.xipos[chip, :2]), float(dd.xipos[chip, 2]), ztop
-    table = """<mujoco><option timestep="0.002"/><worldbody><geom name="floor" type="plane" size="3 3 .1"/>
+    table = """<mujoco>""" + OPT + """<worldbody><geom name="floor" type="plane" size="3 3 .1"/>
 <body name="support" pos="0 0 .4"><geom type="box" size=".3 .3 .02"/></body>
 <body name="chip" pos=".27 0 .4225"><freejoint/><geom type="cylinder" size=".02 .002" mass=".003"/></body></worldbody></mujoco>"""
     def slide(mm, dd):
         dd.qvel[0] = 1.2                                # sliding towards the edge (x = 0.3)
-    (v1, why1), zc, zt = run_tracker(table, slide, 1500)
+    (v1, why1), zc, zt = run_tracker(table, slide, 3.0)
     C.ok("chip leaving over the table's edge onto the floor: left_support (not through)", v1 == "left_support" and zc < zt, (v1, why1, round(zc, 3)))
-    board = """<mujoco><option timestep="0.002"/><worldbody><geom name="floor" type="plane" size="3 3 .1"/>
+    board = """<mujoco>""" + OPT + """<worldbody><geom name="floor" type="plane" size="3 3 .1"/>
 <body name="support" pos="0 0 .4"><geom type="box" size=".3 .3 .001"/></body>
 <body name="chip" pos="0 0 .45"><freejoint/><geom type="cylinder" size=".02 .002" mass=".003"/></body></worldbody></mujoco>"""
     def shoot(mm, dd):
         dd.qvel[2] = -40.0                              # 40 m/s down: more than the board's thickness per step
-    (v2, why2), zc2, zt2 = run_tracker(board, shoot, 600)
+    (v2, why2), zc2, zt2 = run_tracker(board, shoot, 1.2)
     C.ok("chip tunnelling through a 1 mm board: through", v2 == "through" and zc2 < zt2, (v2, why2, round(zc2, 3)))
-    gap = """<mujoco><option timestep="0.002"/><worldbody><geom name="floor" type="plane" size="3 3 .1"/>
+    gap = """<mujoco>""" + OPT + """<worldbody><geom name="floor" type="plane" size="3 3 .1"/>
 <body name="support" pos="0 0 .4"><geom type="box" size=".15 .3 .02" pos="-.2 0 0"/><geom type="box" size=".15 .3 .02" pos=".2 0 0"/></body>
 <body name="chip" pos="0 0 .6"><freejoint/><geom type="cylinder" size=".02 .002" mass=".003"/></body></worldbody></mujoco>"""
-    (v3, why3), zc3, zt3 = run_tracker(gap, lambda mm, dd: None, 800)
-    round_top = """<mujoco><option timestep="0.002"/><worldbody><geom name="floor" type="plane" size="3 3 .1"/>
+    (v3, why3), zc3, zt3 = run_tracker(gap, lambda mm, dd: None, 1.6)
+    round_top = """<mujoco>""" + OPT + """<worldbody><geom name="floor" type="plane" size="3 3 .1"/>
 <body name="support" pos="0 0 .4"><geom type="cylinder" size=".3 .02"/></body>
 <body name="chip" pos=".19 .19 .4225"><freejoint/><geom type="cylinder" size=".02 .002" mass=".003"/></body></worldbody></mujoco>"""
     def diag(mm, dd):
         dd.qvel[0], dd.qvel[1] = 0.6, 0.6                 # off the round edge towards the corner of the top's box
-    (v4, why4), zc4, zt4 = run_tracker(round_top, diag, 1500)
+    (v4, why4), zc4, zt4 = run_tracker(round_top, diag, 3.0)
     C.ok("chip sliding off a round table's rim through the corner of its box: not through (the path never meets the top itself)",
          v4 != "through" and zc4 < zt4, (v4, why4, round(zc4, 3)))
     C.ok("chip dropped over the 10 cm opening between two boards of one support: fell_through_gap (not through)",
          v3 == "fell_through_gap" and zc3 < zt3, (v3, why3, round(zc3, 3)))
     # bottom-exit rule: a crossing counts only if the centre leaves the board through its BOTTOM face inside
     # its footprint. The bingo chip on synthetic boards under the home's physics (light_board_drop below)
-    v5, z5, _ = light_board_drop(12, 1.0, 30)
-    C.ok("[calibration fixture] bingo chip 30 deg edge-first from 1.0 m onto a 12 mm board: through (out of its bottom face)",
+    # (at 1 ms the 30 deg drop no longer crosses 12 mm, so the crossing fixture is the 15 deg drop, which crosses at 1 ms and 2 ms)
+    v5, z5, _ = light_board_drop(12, 1.0, 15)
+    C.ok("[calibration fixture] bingo chip 15 deg edge-first from 1.0 m onto a 12 mm board: through (out of its bottom face)",
          v5[0] == "through" and z5 < -0.012, (v5, round(z5 * 1000, 1)))
     v6, z6, dip6 = light_board_drop(18, 1.0, 30)
-    C.ok("the same drop onto an 18 mm board: dips below the top face, stays on the board, not through",
+    C.ok("the 30 deg drop onto an 18 mm board: dips below the top face, stays on the board, not through",
          v6[0] != "through" and z6 > -0.001 and dip6, (v6, round(z6 * 1000, 1), dip6))
     v7, z7, dip7 = light_board_drop(18, 1.0, 10, x0=0.235, vx=0.03)
     C.ok("chip dipping into an 18 mm board 15 mm from its edge, then out over the edge to the floor: dip_then_off_edge (not through)",
@@ -245,12 +250,12 @@ def unit(C):
     v11 = kinematic_cross(hook, x0=0.29, dz=-0.1)
     C.ok("concave object jumping 100 mm per step round the plate's edge (its hull never above the plate): not through",
          v11[0][0] != "through", v11)
-    (v12, _), _, _ = run_tracker(board, shoot, 600)
+    (v12, _), _, _ = run_tracker(board, shoot, 1.2)
     C.ok("[negative control] chip at 40 m/s through a 1 mm board under the material rule: still through", v12 == "through", v12)
     # joint springs count as potential energy (example: the S02 kitchen scale's stage spring, loaded by its steel bowl, released on
     # waking, read as an island gain): a body on a sprung slide released 2 cm from its spring reference rises in KE + gravity PE,
     # but its mechanical energy with the spring does not -> no island_peak finding
-    m5 = mujoco.MjModel.from_xml_string("""<mujoco><option timestep="0.002"/><worldbody>
+    m5 = mujoco.MjModel.from_xml_string("""<mujoco>""" + OPT + """<worldbody>
 <body name="stage" pos="0 0 .5"><joint name="s" type="slide" axis="0 0 1" stiffness="2000" springref="0" damping="0"/>
 <geom type="box" size=".05 .05 .01" mass=".5" contype="0" conaffinity="0"/></body></worldbody></mujoco>""")
     d5 = mujoco.MjData(m5)
@@ -345,7 +350,7 @@ def kinematic_cross(obj_geoms, x0, dz, start=0.25, steps=None):
     step from `start` above a 16 mm plate's top (plate 0.6 x 0.6 m, top at z 0.5) at x0, the ThroughTracker run on that prescribed
     path (qpos set, mj_forward, no dynamics). -> ((verdict, why), trace)."""
     from tests.stress import room as R
-    xml = f"""<mujoco><option timestep="0.002" gravity="0 0 0"/><worldbody>
+    xml = f"""<mujoco><option timestep="{DT}" gravity="0 0 0"/><worldbody>
 <body name="support" pos="0 0 .492"><geom name="plate" type="box" size=".3 .3 .008"/></body>
 <body name="obj" pos="{x0} 0 {0.5 + start}"><freejoint/>{obj_geoms}</body></worldbody></mujoco>"""
     mm = mujoco.MjModel.from_xml_string(xml)
@@ -365,16 +370,15 @@ def kinematic_cross(obj_geoms, x0, dz, start=0.25, steps=None):
 # whose top is at z 0.5, under the home's physics header (roboaide.physics.model.head)
 def light_board_drop(t_mm, height, tilt_deg, x0=0.0, vx=0.0):
     """(verdict, why), the chip's final centre height over the board top (m), whether the centre dipped below the top face."""
-    from roboaide.physics import materials as MT
-    from roboaide.physics import model as PM
+    from roboaide.physics import materials, model
     from tests.stress import room as R
-    lc, m_, r_, hh = MT.LIGHT_CONTACT, 0.0021, 0.0095, 0.002
-    i_ = [max(m_ * (3 * r_ ** 2 + 4 * hh ** 2) / 12, m_ * MT.LIGHT_RG ** 2)] * 2 + [max(m_ * r_ ** 2 / 2, m_ * MT.LIGHT_RG ** 2)]
-    xml = PM.head() + f"""<worldbody><geom name="floor" type="plane" size="3 3 .1"/>
+    lc, m_, r_, hh = materials.LIGHT_CONTACT, 0.0021, 0.0095, 0.002
+    i_ = [max(m_ * (3 * r_ ** 2 + 4 * hh ** 2) / 12, m_ * materials.LIGHT_RG ** 2)] * 2 + [max(m_ * r_ ** 2 / 2, m_ * materials.LIGHT_RG ** 2)]
+    xml = model.head() + f"""<worldbody><geom name="floor" type="plane" size="3 3 .1"/>
 <body name="support" pos="0 0 .5"><geom name="board" type="box" size=".25 .25 {t_mm / 2000:.5f}" pos="0 0 {-t_mm / 2000:.5f}"/></body>
 <body name="chip" pos="{x0} 0 {0.5 + height:.4f}" euler="{tilt_deg} {tilt_deg / 2:.3f} 0"><freejoint/>
 <inertial pos="0 0 0" mass="{m_}" diaginertia="{i_[0]:.4e} {i_[1]:.4e} {i_[2]:.4e}"/>
-<geom type="cylinder" size="{r_} {hh}" solref="{lc['solref']}" solimp="{lc['solimp']}" solmix="{lc['solmix']}"/></body></worldbody></mujoco>"""
+<geom type="cylinder" size="{r_} {hh}" solref="{lc['solref']}" solimp="{lc['solimp']}"/></body></worldbody></mujoco>"""
     mm = mujoco.MjModel.from_xml_string(xml)
     dd = mujoco.MjData(mm)
     dd.qvel[0] = vx
@@ -438,7 +442,7 @@ def crowd_round(room, support, point, obj):
 def crowd(C, rows=CROWD):
     """Crowd-round regression: full rounds from a fixed base set, new rules, snapshot rounds."""
     from tests.stress import room as R
-    v, z, _ = light_board_drop(12, 1.0, 30)               # the real-crossing calibration: must stay a through
+    v, z, _ = light_board_drop(12, 1.0, 15)               # the real-crossing calibration: must stay a through
     C.ok("crowd calibration: bingo chip through a synthetic 12 mm board at 1.0 m: through", v[0] == "through" and z < -0.012, (v, z))
     R.RULES, R.ROUND_RESET = "new", "snapshot"
     rooms = {}

@@ -13,7 +13,7 @@ Two ways to take them:
 The pad contact parameters of the whole robot and of the free-floating hand come from one function, apply_pad_contact(spec, robot)
 (called in each robot's build(); the free-floating hand is taken from the result of build()):
     pads: the rubber grade of the project's material table (MATERIALS["rubber"] and CONTACT["rubber"] in roboaide/physics/materials.py:
-          friction 0.9 / 0.01 / 0.001, solref 0.008 1.5, solimp 0.99 0.999 0.001 0.5 2, solmix 3, priority 0), condim at least 4.
+          friction 0.9 / 0.01 / 0.001, solref 0.008 1.5, solimp 0.99 0.999 0.001 0.5 2, priority 0), condim at least 4.
           Which geoms count as pads is in hand_layout() (two hands, left and right named after each robot's naming). Menagerie's
           soft parameters (G1) and TIAGo's finger friction 1.0 are not kept.
           Exception: Stretch pads have priority 1 (see the comment on PAD_PRIORITY), the other three priority 0.
@@ -49,6 +49,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from roboaide.paths import ROOT, THIRD_PARTY
+from roboaide.physics.model import PHYSICS
+from roboaide.robots import meshpack
 
 MENAGERIE = os.path.join(THIRD_PARTY, "mujoco_menagerie")
 TIP_BACK = 0.012              # how far the grasp frame origin sits back from the foremost fingertip
@@ -153,13 +155,12 @@ def _under_spec(spec, root_name):
 
 
 def _set_material(geom, material):
-    from roboaide.physics import materials as MAT
-    m = MAT.MATERIALS[material]
-    c = MAT.CONTACT[MAT.CONTACT_OF.get(material, "hard")]
+    from roboaide.physics import materials
+    m = materials.MATERIALS[material]
+    c = materials.contact_class(materials.contact_of(material))
     geom.friction = [m["mu"], m["tors"], m["roll"]]
     geom.solref = [float(x) for x in c["solref"].split()]
     geom.solimp = [float(x) for x in c["solimp"].split()]
-    geom.solmix = float(c["solmix"])
     geom.priority = int(m.get("priority", 0))
 
 
@@ -175,7 +176,7 @@ def _is_pad(cfg, body_name, geom):
 # interface.hand_geoms uses the same set.
 HAND_SIDES = dict(stretch3=("right",), tiago_dual=("left", "right"), rby1a=("right", "left"), g1=("left", "right"))
 SHELL = dict(g1="plastic_hard")                 # material grade for all hand geoms other than pads (only G1, which has Menagerie's soft parameters otherwise)
-# Per-robot exception: the priority of the pads. Default 0 (contact parameters mixed with the other side by solmix, friction the larger
+# Per-robot exception: the priority of the pads. Default 0 (contact parameters mixed in series with the other side, friction the larger
 # of the two); Stretch uses 1 (contact uses only the pad's own parameters), because Stretch's pads are compliant parts on a gimbal joint:
 # at openings of 30-65 mm the two pads sit at an angle and wedge the object by friction, and this range is very sensitive to how the
 # contact parameters are mixed - with priority 0 the grip force from the whole robot's opening lookup table is off by 37.6% (criterion
@@ -183,7 +184,7 @@ SHELL = dict(g1="plastic_hard")                 # material grade for all hand ge
 # whole robot and the free-floating hand.
 PAD_PRIORITY = dict(stretch3=1)
 # Time constant of the priority-0 pads (TIAGo++, RB-Y1, G1), replacing the rubber grade's 0.008: with the world default at 4 ms
-# a pad mixes with a hard object (solmix 3 : 1) to 0.007, and there TIAGo++'s 2 kg hold at full reach fails. The hold
+# a pad mixed with a hard object came to 0.007 (MuJoCo 4.0 weights 3 : 1; 0.0076 in series under 4.1), and there TIAGo++'s 2 kg hold at full reach fails. The hold
 # fails through a seating transient right after the box is let go (the box rocks between the two finger hulls, the contact count
 # flips 1-2 <-> 5-8, the normal force dips to 0-14 N for tens of ms) and depends on sub-millimetre placement, so it was measured over
 # placement grids (box moved +-1.5 mm, slip >= 5 mm counted as a failure): mixed 0.007 (pads 8 ms, objects 4 ms) 17/35 fail;
@@ -311,7 +312,7 @@ def _alone(robot, menagerie=False):
         base.mass, base.inertia, base.explicitinertial = 1e3, [1e3, 1e3, 1e3], True
         base.add_joint(name="mount_free", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, 0, 1])      # the mount must be a movable body: if it is welded to the world,
         # the parent-child contact filter between hand root and fingers does not apply and the root blocks the fingers
-        base.add_frame().attach_body(src.body(cfg["root"]), "h_", "")
+        meshpack.attach_body(dst, base.add_frame(), src.body(cfg["root"]), "h_")
         add_excludes(dst, robot, "h_", menagerie=menagerie)
         model = dst.compile()
     return model
@@ -517,7 +518,7 @@ def arm(robot, mount=(0.0, 0.0, 1.0), gravity=True):
         warnings.simplefilter("ignore")
         src = _source(robot, keep_wrist=True, menagerie=True)
         dst = mujoco.MjSpec()
-        dst.option.timestep = 0.002
+        dst.option.timestep = PHYSICS["timestep"]
         if not gravity:
             dst.option.gravity = [0, 0, 0]
         dst.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
@@ -525,7 +526,7 @@ def arm(robot, mount=(0.0, 0.0, 1.0), gravity=True):
         base.mass, base.inertia, base.explicitinertial = 1e3, [1e3, 1e3, 1e3], True
         base.gravcomp = 1.0
         base.add_joint(name="mount_free", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, 0, 1], damping=1e5, stiffness=1e7)      # as above; a very stiff spring holds the mount in place
-        base.add_frame().attach_body(src.body(cfg["arm_root"]), "a_", "")
+        meshpack.attach_body(dst, base.add_frame(), src.body(cfg["arm_root"]), "a_")
         add_excludes(dst, robot, "a_", cfg["arm_root"], menagerie=True)
         model = dst.compile()
     data = mujoco.MjData(model)

@@ -5,7 +5,7 @@ The repository holds code, task files and small scene data. Everything large is 
 | What | Where it comes from | Where it goes | Size |
 |---|---|---|---|
 | Robot models (four folders of MuJoCo Menagerie) and the G1 walking controller (three files of NVIDIA GR00T Whole-Body Control) | their own repositories, at fixed commits: `python -m roboaide.harness fetch` | `third_party/` | 0.3 GB |
-| The asset pack: objects, prints, the resident, shared textures | five shards on the project's dataset page: `python -m roboaide.harness fetch` | `assets/` | 5.52 GB (4.53 GB packed) |
+| The asset pack: objects, prints, the resident, shared textures | five shards on the project's dataset page: `python -m roboaide.harness fetch` | `assets/` | 5.44 GB (4.48 GB packed) |
 
 `python -m roboaide.harness fetch --check` compares every file of both with its SHA-256 (`roboaide/robots/sources.json`,
 `assets/manifest.json`) and says what is missing.
@@ -23,10 +23,10 @@ python -m roboaide.harness fetch --assets-only --assets-from <URL or folder> [--
 
 | Shard | Content | Files | Packed |
 |---|---|---|---|
-| `objects.tar.zst` | `objects/`, `objects_index.json`, `manifest.json`, `licences.json` | 5,721 | 1.69 GB |
-| `library.tar.zst` | `library/`: shared textures and materials, Poly Haven and ambientCG textures, the MakeHuman base mesh and clothes, fonts | 4,388 | 2.59 GB |
+| `objects.tar.zst` | `objects/`, `objects_index.json`, `manifest.json`, `licences.json`, `CHANGES-0.3.0.md` | 5,620 | 1.65 GB |
+| `library.tar.zst` | `library/`: shared textures and materials, Poly Haven and ambientCG textures, the MakeHuman base mesh and clothes, fonts | 4,388 | 2.58 GB |
 | `prints.tar.zst` | `prints/`: labels, packaging, book covers, device faces | 922 | 0.23 GB |
-| `resident.tar.zst` | `resident/`: the resident's skin texture, his clothes fitted to his body, the layering of the clothes | 57 | 0.02 GB |
+| `resident.tar.zst` | `resident/`: the resident's skin texture, his clothes fitted to his body, the layering of the clothes | 60 | 0.02 GB |
 | `wear.tar.zst` | `wear/`: wear-mark decals | 77 | 0.01 GB |
 
 Each object is one self-contained folder, `objects/<name>/`:
@@ -40,7 +40,7 @@ Each object is one self-contained folder, `objects/<name>/`:
 `objects_index.json` (name: path, category, licence, digest of the folder's files) is generated from the folders by
 `python -m roboaide.physics.asset_index write` and never edited by hand; `tests/system/test_assets.py` checks that it matches them.
 
-There are 1,838 objects, every one used by a room. An object's name says what the thing is: its kind, then a feature when there are several of a kind
+There are 1,804 objects, every one used by a room. An object's name says what the thing is: its kind, then a feature when there are several of a kind
 (`towel_blue`, `slipper_left`), then a number when they are otherwise alike (`apple_2`); `tests/system/test_assets.py` checks that
 every name is put together from its catalogue entry, that every folder holds exactly what the loader reads, and that every
 object is used by the room. The single part of an object taken from a library is called `body`; objects with several parts keep
@@ -50,13 +50,13 @@ the part names of their source files.
 
 | Licence | Files | Size |
 |---|---|---|
-| CC-BY-4.0 | 7,970 | 2.50 GB |
-| CC0-1.0 | 2,415 | 2.74 GB |
-| CC-BY-NC-4.0 | 751 | 0.28 GB |
+| CC-BY-4.0 | 7,884 | 2.47 GB |
+| CC0-1.0 | 2,406 | 2.69 GB |
+| CC-BY-NC-4.0 | 742 | 0.25 GB |
 | Apache-2.0 | 32 | 0.00 GB |
 | OFL-1.1 | 2 | 0.02 GB |
 
-By object: 1,628 CC-BY-4.0, 133 CC-BY-NC-4.0, 71 CC0-1.0, 8 Apache-2.0. Objects made with generative models (83) say so in
+By object: 1,598 CC-BY-4.0, 130 CC-BY-NC-4.0, 68 CC0-1.0, 8 Apache-2.0. Objects made with generative models (80) say so in
 `about` (`made_with`, with the models and their licences in `note` and the prompt in `prompt`); those made with Qwen models are
 CC-BY-NC-4.0 ("Built with Qwen"). A shared texture takes the most restrictive licence of the objects that use it; every texture of
 the pack is used by an object.

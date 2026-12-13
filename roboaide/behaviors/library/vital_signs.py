@@ -4,9 +4,6 @@ What is real physics and what is computed:
     BPMonitor    real: the travel of the two keys, the cuff clamshell opening and closing, the tube links, the plug being pulled out
                  (the pull on its weld) and the place it is pushed back to. Computed: whether the cuff is closed round someone's upper
                  arm, the inflate / deflate cycle and the reading, error codes, memory, the plug latching and letting go (weld on/off).
-    RiderWeight  all scripted: the resident's body is kinematic, so the force on the platform from contact stiffness is not her
-                 weight; while her feet are on the platform her weight is put on the platform joint. The platform sinking and the
-                 dial turning are still the real spring and rack (DialScale only reads the angle).
     GripDyno     real: the spring travel of the pull-bar carriage, the rack driving the main pointer, the main pointer's pin pushing
                  the peak follower (contact), the follower held at the maximum by friction, the reset knob turning it back, the
                  locating pin in the span holes. Computed: the resident's grip force (her hand is kinematic; the force from her role
@@ -17,9 +14,9 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors.core import Behavior, G, In, Obs, Out, _frac, _local, register, travel
+from roboaide.behaviors.core import Behavior, G, In, Obs, Out, _frac, register, travel
 
-# grip dynamometer spec (tools/builders/fxo_spec.py at 4b4459d, as built into grip_dynamometer_dial's meta "dyno")
+# grip dynamometer spec (as built into grip_dynamometer_dial's meta "dyno")
 GRIP_SPEC = dict(full_kg=100.0, arc_deg=300.0, stops=[-0.0075, 0.0, 0.0075, 0.015, 0.0225], span0=0.0425)
 LCD_BASE = "prints/fx_o/bpm_lcd_base_{}.png"      # static screen backgrounds (legend, ghost segments, battery) baked at port time
 
@@ -32,14 +29,14 @@ def bp_screen(phase="off", sys_=0, dia=0, pulse=0, pressure=0.0, error="", heart
     from PIL import Image, ImageDraw
 
     from roboaide import paths
-    from roboaide.render import device_screens as DS
+    from roboaide.render import device_screens
     ppm = 24
     on = phase != "off"
     bg = (168, 184, 166) if on else (122, 132, 120)
     im = Image.open(os.path.join(paths.ASSETS, LCD_BASE.format("on" if on else "off"))).convert("RGB")
     d = ImageDraw.Draw(im, "RGBA")
     ink = (22, 28, 24)
-    fb, fm, fs = (DS._truetype(DS.SEVEN_SEGMENT_FONT, s * ppm) for s in (14.0, 11.0, 6.4))
+    fb, fm, fs = (device_screens._truetype(device_screens.SEVEN_SEGMENT_FONT, s * ppm) for s in (14.0, 11.0, 6.4))
     xr = 41.0 * ppm
     rows = [(fb, 16.5), (fm, 30.5), (fs, 41.0)]
     vals = ["", "", ""]
@@ -55,8 +52,8 @@ def bp_screen(phase="off", sys_=0, dia=0, pulse=0, pressure=0.0, error="", heart
         if f and v and on:
             d.text((xr, yb * ppm), v, font=f, fill=ink, anchor="rs")
     if on and phase == "memory":
-        DS.rounded_rect(d, (44.5 * ppm, 30.0 * ppm, 53.5 * ppm, 35.0 * ppm), 0.8 * ppm, fill=ink)
-        DS.draw_text(im, (49 * ppm, 32.5 * ppm), "MEM", 2.4 * ppm, bg, "Bold")
+        device_screens.rounded_rect(d, (44.5 * ppm, 30.0 * ppm, 53.5 * ppm, 35.0 * ppm), 0.8 * ppm, fill=ink)
+        device_screens.draw_text(im, (49 * ppm, 32.5 * ppm), "MEM", 2.4 * ppm, bg, "Bold")
     if on and (heart or phase == "result"):                     # heart, blinking while deflating
         hx, hy, s = 49.5 * ppm, 39.0 * ppm, 1.3 * ppm
         d.ellipse((hx - 2 * s, hy - 1.6 * s, hx, hy + 0.2 * s), fill=ink)
@@ -66,12 +63,12 @@ def bp_screen(phase="off", sys_=0, dia=0, pulse=0, pressure=0.0, error="", heart
         lvl = 0 if sys_ < 120 else 1 if sys_ < 130 else 2 if sys_ < 140 else 3 if sys_ < 160 else 4 if sys_ < 180 else 5
         y = (6.0 + lvl * 6.2) * ppm
         d.polygon([(0.6 * ppm, y - 1.2 * ppm), (0.6 * ppm, y + 1.2 * ppm), (2.6 * ppm, y)], fill=ink)
-    return DS.add_noise(im, 1.2, 7)
+    return device_screens.add_noise(im, 1.2, 7)
 
 
 def _screen_image(phase="off", sys_=0, dia=0, pulse=0, pressure=0.0, error="", heart=False):
     """Path of the drawn LCD picture (cached by state in the run-time screen cache)."""
-    from roboaide.render import device_screens as DS
+    from roboaide.render import device_screens
     if phase == "off":
         name = "bp_off"
     elif phase in ("inflate", "deflate"):
@@ -80,7 +77,7 @@ def _screen_image(phase="off", sys_=0, dia=0, pulse=0, pressure=0.0, error="", h
         name = f"bp_{error}"
     else:
         name = f"bp_{phase}_{sys_}_{dia}_{pulse}"
-    return DS._cached_file(name, lambda: bp_screen(phase, sys_, dia, pulse, pressure, error, heart))
+    return device_screens._cached_file(name, lambda: bp_screen(phase, sys_, dia, pulse, pressure, error, heart))
 
 
 # ====================================================================== upper-arm blood-pressure monitor
@@ -94,7 +91,7 @@ class BPMonitor(Behavior):
     60 s without use.
     Plug: while the weld is active, a pull above unplug_n held for 30 ms pulls it out (weld off); with the plug tip within
     replug_mm of the socket and its axis aligned (within 15 deg) it goes back in (weld captured at the current relative pose)."""
-    every = 5
+    every_s = 0.01
     contract = ("Monitor: START and MEM key joints, socket frame `socket` (z axis pointing out). Cuff: clamshell joint (0 = closed), "
                 "centre frame `center` (z along the cuff axis), plug tip frame `plug_tip`; one weld holding the plug on the monitor "
                 "(bp_equality). Person side: an upper-arm frame (origin on the bone axis mid upper arm, z along the upper arm).")
@@ -275,43 +272,6 @@ class BPMonitor(Behavior):
         return super().command(verb, inp)
 
 
-# ====================================================================== the resident standing on the scale
-@register
-class RiderWeight(Behavior):
-    """The resident standing on the bathroom scale: her body is kinematic and the contact force on the platform depends on contact
-    stiffness, not on her weight. The scene turns off collisions between her feet and the platform; this checks whether each foot
-    (sole frame) is over the platform, and each foot on it puts half her weight on the platform joint (joint_force, positive down).
-    This part is scripted; how the platform sinks and the dial turns is the real spring and rack."""
-    every = 1
-    contract = "Platform slide joint (positive down) and platform surface frame `platform`; one sole frame per foot: {'person:L': frame, 'person:R': frame}."
-    inputs = dict(feet=In("frame_pose", "{'person:L/R': sole frame}", many=True), platform=In("frame_pose", "platform surface frame"), t=In("time"))
-    outputs = dict(force=Out("joint_force", "force on the platform joint (bind the platform joint)"))
-    params = dict(weights=({}, "kg", "{person: body weight}"), half=([0.135, 0.140], "m", "half lengths of the platform surface (x, y)"), z_win=([-0.010, 0.030], "m", "sole height range above the platform surface"),
-                  ramp_s=(0.4, "s", "time for the force to rise from 0 to full weight after a foot is put on (stepping on takes a moment)"))
-    observables = dict(on_scale=Obs("list", "", "people on the scale now"), load_kg=Obs("float", "kg", "mass put on the platform now"), feet_on=Obs("int", "", "feet on the platform"))
-
-    def setup(self, info):
-        self.s.update(on_scale=[], load_kg=0.0, feet_on=0, _f={})
-        return dict(force=0.0)
-
-    def step(self, inp, dt):
-        s, p = self.s, self.p
-        load, who, n = 0.0, set(), 0
-        for k, fp in inp["feet"].items():
-            name = k.split(":")[0]
-            l = _local(inp["platform"], fp[0])
-            on = abs(l[0]) < p["half"][0] and abs(l[1]) < p["half"][1] and p["z_win"][0] < l[2] < p["z_win"][1]
-            w = s["_f"].get(k, 0.0)
-            w = min(1.0, w + dt / p["ramp_s"]) if on else 0.0
-            s["_f"][k] = w
-            if w > 0:
-                n += 1
-                who.add(name)
-                load += 0.5 * float(p["weights"].get(name, 0.0)) * w
-        s.update(on_scale=sorted(who), load_kg=round(load, 3), feet_on=n)
-        return dict(force=load * G)
-
-
 # ====================================================================== grip dynamometer
 @register
 class GripDyno(Behavior):
@@ -321,7 +281,7 @@ class GripDyno(Behavior):
     `hand` frame (she holds it); the force ramps to kg x g over ramp_s, holds for hold_s, releases over 0.3 s, applied on the
     pull-bar carriage joint (scripted, her hand is kinematic). Pointer, follower and spring respond physically. A robot squeezing
     with its gripper needs no command."""
-    every = 1
+    every_s = 0.0
     contract = "Main pointer and peak follower (same axis and sense, zero at qpos0), pull-bar carriage, span and locating-pin joints; grip frame `hand`."
     inputs = dict(pointer=In("joint_pos", "main pointer"), peak=In("joint_pos", "peak follower"), squeeze=In("joint_pos", "pull-bar carriage"), span=In("joint_pos", "span"),
                   release=In("joint_pos", "locating pin (positive = lifted)"), grip=In("frame_pose", "grip frame `hand`"), hands=In("frame_pose", "{person: palm frame}", many=True, required=False),
@@ -391,7 +351,7 @@ class GripDyno(Behavior):
 # ---------------------------------------------------------------- binding helpers (prefixes default to the published names)
 def bp_equality(cuff="blood_pressure_cuff_tubed", monitor="blood_pressure_monitor_arm"):
     """The weld holding the cuff's plug in the monitor (placed at the same origin, the two start plugged in)."""
-    return f'<weld name="{cuff}_plug" body1="{monitor}_body" body2="{cuff}_tube11" solref="0.004 1" solimp="0.99 0.999 0.001 0.5 2"/>'
+    return f'<weld name="{cuff}_plug" body1="{monitor}_body" body2="{cuff}_tube11" solimp="0.99 0.999 0.001 0.5 2"/>'
 
 
 def bindings_bp(arms=None, values=None, M="blood_pressure_monitor_arm", C="blood_pressure_cuff_tubed", name="bp", **params):

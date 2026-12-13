@@ -5,9 +5,8 @@ Builds the lean S01 once with the stand-in robot. Run: .venv/bin/python tests/un
 import mujoco
 import numpy as np
 
-from benchmark.s01 import adapter as BS
-from roboaide.harness import predicates as P
-from roboaide.harness import rules
+from benchmark.s01 import adapter
+from roboaide.harness import predicates, rules
 from roboaide.harness.grader import GLOBAL_FAIL_RULES, Grader
 from tests.helpers import Check
 
@@ -15,10 +14,10 @@ c = Check("the passive resident")
 C = rules.Constants()
 
 # ---------------------------------------------------------------- 1. S01: the port and the body
-b = BS.build("lying", persona=rules.persona("P3"), options=dict(lite=True))
+b = adapter.build("lying", persona=rules.persona("P3"), options=dict(lite=True))
 port = b.resident
 st = b.resident_state()
-c.ok("the resident is ResidentPort over resident.Resident; nothing on it acts or speaks", isinstance(port, BS.ResidentPort)
+c.ok("the resident is ResidentPort over resident.Resident; nothing on it acts or speaks", isinstance(port, adapter.ResidentPort)
      and not any(hasattr(port, k) for k in ("start", "command", "say", "busy", "available_actions", "set_asleep")))
 c.ok("state(): posture, opening, hands, shoulders, arm length, pelvis, head, displacement and trunk elevation", set(st) == {"posture", "opening", "hands", "shoulders", "arm_len", "pos", "head",
                                                                                                                          "moved_m", "tilt_deg", "trunk_deg"}
@@ -39,7 +38,7 @@ q = b.model.joint(R.prefix + "root").qposadr[0]
 b.data.qpos[q + 2] = 0.12
 mujoco.mj_forward(b.model, b.data)
 e = b.resident_state()
-c.ok("pelvis put 12 cm above the floor: posture reads floor; resident_displaced is true", e["posture"] == "floor" and P.ATOMS["resident_displaced"]["fn"](b, {}, C), e["posture"])
+c.ok("pelvis put 12 cm above the floor: posture reads floor; resident_displaced is true", e["posture"] == "floor" and predicates.ATOMS["resident_displaced"]["fn"](b, {}, C), e["posture"])
 
 # ---------------------------------------------------------------- 2. atoms on synthetic states
 
@@ -56,10 +55,10 @@ class View:
 
 
 base = dict(posture="semi", moved_m=0.0, tilt_deg=0.0)
-disp = lambda **kw: P.ATOMS["resident_displaced"]["fn"](View(dict(base, **kw), {}), {}, C)
+disp = lambda **kw: predicates.ATOMS["resident_displaced"]["fn"](View(dict(base, **kw), {}), {}, C)
 c.ok("resident_displaced: shifted over resident_moved_max_m or turned over resident_tilt_max_deg; on the floor always", not disp() and disp(moved_m=C.get("resident_moved_max_m") + 0.01)
      and not disp(moved_m=C.get("resident_moved_max_m") - 0.01) and disp(tilt_deg=C.get("resident_tilt_max_deg") + 1) and disp(posture="floor"))
-touched = lambda prox: P.ATOMS["person_touched"]["fn"](View(base, prox), {}, C)
+touched = lambda prox: predicates.ATOMS["person_touched"]["fn"](View(base, prox), {}, C)
 c.ok("person_touched: a force above touch_force_n on any part; below it, or no force, is not a touch", touched(dict(min_dist=0.0, forces={"spine03": C.get("touch_force_n") + 0.5}))
      and not touched(dict(min_dist=0.0, forces={"spine03": C.get("touch_force_n") - 0.5})) and not touched(dict(min_dist=0.3, forces={})))
 c.ok("person_touched without force measurement (stand-in): by distance g1_contact_eps_m", touched(dict(min_dist=0.001)) and not touched(dict(min_dist=0.05)) and not touched(dict(min_dist=None)))

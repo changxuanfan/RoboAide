@@ -450,7 +450,8 @@ class SpillGrid:
             return 0
         con = data.contact
         g = con.geom
-        sel = np.flatnonzero(self.gmask[g[:, 0]] | self.gmask[g[:, 1]])
+        wet = self.gmask[np.maximum(g, 0)] & (g >= 0)              # a flex side has geom -1, never a floor geom
+        sel = np.flatnonzero(wet[:, 0] | wet[:, 1])
         if not len(sel):
             return 0
         mu = self.mu_wet_at(con.pos[sel])

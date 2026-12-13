@@ -17,7 +17,7 @@ Large constant tables (meshes, skinning weights: tens of megabytes in the reside
 `baseline(obj, own)` fingerprints the large arrays once, when the episode begins, and save() writes a placeholder for each one whose
 content is still the same. An array that did change is saved in full, so nothing depends on anyone declaring what is constant.
 
-A new robot or a new kind of body needs no code here. The acceptance test (tests/unit/harness/test_checkpoint.py) restores into a freshly
+A new robot or a new kind of body needs no code here. The acceptance test (tests/unit/robots/test_resume_in_room.py) restores into a freshly
 built room and requires the continued run to be bit-identical to the uninterrupted one.
 """
 import collections

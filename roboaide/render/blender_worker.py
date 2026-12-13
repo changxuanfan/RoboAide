@@ -17,6 +17,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -1594,7 +1595,57 @@ def build_look(L):
     bg = wn.nodes["Background"]
     bg.inputs[0].default_value = tuple(L.get("ambient_color", (0.8, 0.85, 1.0))) + (1,)
     bg.inputs[1].default_value = L.get("ambient", 0.15)
-    if L.get("hdri"):  # sky: does the diffuse lighting; without a separate backdrop it is also the view through the window
+    if L.get("sky_model"):
+        # daylight (presets.daylight): the CIE S 011 general sky as a procedural world shader (no texture): luminance
+        # scale x f(chi) phi(Z), phi(Z) = 1 + a exp(b / cos Z), f(chi) = 1 + c (exp(d chi) - exp(d pi/2)) + e cos² chi, white (D65);
+        # below the horizon the ground (a Lambertian reflector, constant radiance). The sun is the SUN light.
+        sm = L["sky_model"]
+
+        def op(o, x, y=None):
+            n = wn.nodes.new("ShaderNodeMath")
+            n.operation = o
+            for i, v in enumerate((x, y)):
+                if v is None:
+                    continue
+                if isinstance(v, (int, float)):
+                    n.inputs[i].default_value = float(v)
+                else:
+                    wn.links.new(v, n.inputs[i])
+            return n.outputs[0]
+        tcw = wn.nodes.new("ShaderNodeTexCoord")
+        nrm = wn.nodes.new("ShaderNodeVectorMath")
+        nrm.operation = "NORMALIZE"
+        wn.links.new(tcw.outputs["Generated"], nrm.inputs[0])
+        dot = wn.nodes.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        wn.links.new(nrm.outputs[0], dot.inputs[0])
+        dot.inputs[1].default_value = tuple(sm["sun"])
+        sep = wn.nodes.new("ShaderNodeSeparateXYZ")
+        wn.links.new(nrm.outputs[0], sep.inputs[0])
+        cosz = op("MAXIMUM", sep.outputs["Z"], 1e-3)
+        phi = op("ADD", op("MULTIPLY", op("EXPONENT", op("DIVIDE", sm["b"], cosz)), sm["a"]), 1.0)
+        chi = op("ARCCOSINE", op("MINIMUM", op("MAXIMUM", dot.outputs["Value"], -1.0), 1.0))
+        f = op("ADD", op("ADD", op("MULTIPLY", op("SUBTRACT", op("EXPONENT", op("MULTIPLY", chi, sm["d"])), math.exp(sm["d"] * math.pi / 2)), sm["c"]), 1.0),
+               op("MULTIPLY", op("POWER", op("COSINE", chi), 2.0), sm["e"]))
+        lum = op("MULTIPLY", op("MULTIPLY", f, phi), sm["scale"])
+        below = op("LESS_THAN", sep.outputs["Z"], 0.0)
+        val = op("ADD", op("MULTIPLY", lum, op("SUBTRACT", 1.0, below)), op("MULTIPLY", below, sm["ground"]))
+        bg.inputs[0].default_value = (1.0, 1.0, 1.0, 1.0)
+        wn.links.new(val, bg.inputs[1])
+        ev = L.get("env_view")
+        if ev:      # the panorama at infinity, as the camera saw it before: camera, glossy and transmission rays only (it does not light)
+            bg2 = wn.nodes.new("ShaderNodeBackground")
+            wn.links.new(_hdri_nodes(wn, ev["hdri"], tcw.outputs["Generated"], ev.get("rot", 0.0), ev.get("hsv")), bg2.inputs[0])
+            bg2.inputs[1].default_value = float(ev.get("strength", 1.0))
+            lp = wn.nodes.new("ShaderNodeLightPath")
+            seen = op("MAXIMUM", op("MAXIMUM", lp.outputs["Is Camera Ray"], lp.outputs["Is Glossy Ray"]), lp.outputs["Is Transmission Ray"])
+            mx = wn.nodes.new("ShaderNodeMixShader")
+            wn.links.new(seen, mx.inputs[0])
+            wout = [n for n in wn.nodes if n.type == "OUTPUT_WORLD"][0]
+            wn.links.new(bg.outputs[0], mx.inputs[1])
+            wn.links.new(bg2.outputs[0], mx.inputs[2])
+            wn.links.new(mx.outputs[0], wout.inputs["Surface"])
+    elif L.get("hdri"):  # sky: does the diffuse lighting; without a separate backdrop it is also the view through the window
         tcw = wn.nodes.new("ShaderNodeTexCoord")
         col = _hdri_nodes(wn, L["hdri"], tcw.outputs["Generated"], L.get("hdri_rot", 0), L.get("hdri_hsv"))
         if L.get("hdri_tint"):                                # colour of the skylight (cool early-morning skylight with a warm sun)
@@ -1678,6 +1729,57 @@ if SHARD_JOB is not None:
     sys.exit(0)
 N_TWINS += link_shards()
 stage("link")
+
+
+def plan_cut(z, cap_rgb=(0.80, 0.80, 0.78), skip=()):
+    """Plan renders (look "plan_cut"): every mesh reaching above height z is cut there for good, its part above removed and the cut
+    closed by a flat cap in one light matte material (the architectural plan's section fill). The cut is geometry, so it holds for
+    the light as well as the camera: no room keeps a ceiling or wall head that shades it, whether or not its asset has a plan
+    variant. Returns (objects cut, caps filled, collection instances made real)."""
+    import bmesh
+    from mathutils import Matrix
+
+    def top(M, objs):
+        return max((((M @ o.matrix_world) @ Vector(c)).z for o in objs if o.type == "MESH" for c in o.bound_box), default=-1e9)
+    # models linked from the shard libraries are collection instances (read-only): the instances reaching above z become real
+    # objects first, so their meshes can be cut (a plan view is static: they no longer follow their bodies)
+    insts = [o for o in sc.objects if o.instance_type == "COLLECTION" and o.instance_collection is not None
+             and top(o.matrix_world @ Matrix.Translation(-o.instance_collection.instance_offset), list(o.instance_collection.all_objects)) > z + 1e-3]
+    if insts:                                           # one operator call for all of them (one scene update, not one per instance)
+        with bpy.context.temp_override(selected_objects=insts, selected_editable_objects=insts, active_object=insts[0], object=insts[0]):
+            bpy.ops.object.duplicates_make_real(use_base_parent=False, use_hierarchy=False)
+    cap = material("plan_cut_cap", tuple(cap_rgb) + (1.0,))
+    n_cut = n_cap = 0
+    for ob in [o for o in sc.objects if o.type == "MESH" and o not in skip]:     # skip: skinned meshes (vertices rewritten every frame)
+        M = ob.matrix_world
+        if max((M @ Vector(c)).z for c in ob.bound_box) <= z + 1e-3:
+            continue
+        if ob.library is not None:
+            ob = ob.make_local()
+        if ob.data.library is not None or ob.data.users > 1:
+            ob.data = ob.data.copy()                       # its own mesh: linked duplicates elsewhere keep theirs
+        Mi = M.inverted()
+        co = Mi @ Vector((0.0, 0.0, z))
+        no = (Mi.to_3x3().transposed().inverted() @ Vector((0.0, 0.0, 1.0))).normalized()
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        res = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
+        edges = [g for g in res["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
+        new = bmesh.ops.holes_fill(bm, edges=edges, sides=0)["faces"] if edges else []
+        if new:
+            if cap.name not in [m.name for m in ob.data.materials if m is not None]:
+                ob.data.materials.append(cap)
+            k = [m.name if m is not None else None for m in ob.data.materials].index(cap.name)
+            for f in new:
+                f.material_index = k
+            n_cap += len(new)
+        bm.to_mesh(ob.data)
+        bm.free()
+        n_cut += 1
+    return n_cut, n_cap, len(insts)
+
+
+PLAN_CUT_PENDING = [look.get("plan_cut")]          # cut at the first frame, once every geom and body holder has its pose (update_frame)
 build_look(look)
 stage("look")
 
@@ -1685,7 +1787,7 @@ cam_data = bpy.data.cameras.new("cam")
 cam_data.sensor_fit = "VERTICAL"
 cam_data.sensor_height = 24.0
 cam_data.clip_start, cam_data.clip_end = 0.02, 300
-cam = bpy.data.objects.new("cam", cam_data)
+cam = bpy.data.objects.new("cam_0", cam_data)          # "_0": view 0 when several views render in one pass (_render_views)
 coll.objects.link(cam)
 sc.camera = cam
 
@@ -1713,6 +1815,7 @@ DEFAULTS = dict(
     grain=0.0,                       # film grain (standard deviation in display space, 0.01–0.03)
     seed=0,
     persistent=True,
+    multiview=True,                  # several views of one request that differ only in the camera render in one pass (_render_views)
     simplify_subdiv=None,            # cap on subdivision levels (None: no cap)
     color_depth="8", file_format="PNG",   # "JPEG" writes JPEG directly (observations for the model: no PNG compression and re-encoding)
     jpeg_quality=90, png_compression=15,
@@ -1727,7 +1830,7 @@ DEFAULTS = dict(
 cur = {}                           # settings currently in effect
 _SETTINGS_TAG = [0]
 _SELF_TAGGING = {"exposure", "view", "look", "gamma", "white_balance", "file_format", "jpeg_quality", "png_compression", "color_depth",
-                 "dof", "viewport_off", "auto_exposure", "vignette", "grain"}   # changing these needs no scene tag (apply_settings)
+                 "dof", "viewport_off", "auto_exposure", "vignette", "grain", "multiview"}   # changing these needs no scene tag (apply_settings)
 DEVICE = "?"
 DEVICE_NAMES = []                  # the devices Cycles renders on (reported in the start-up timings)
 
@@ -2396,9 +2499,9 @@ def _set_visible(e, value):
         if "h" in e:
             h_dirty.add(e["h"])
         else:
-            e["ref"].hide_render = not value
+            set_hidden(e["ref"], not value)
     elif e["kind"] == "light" and e["ref"] in light_objs:
-        light_objs[e["ref"]][0].hide_render = not value
+        set_hidden(light_objs[e["ref"]][0], not value)
 
 
 def _ramp(points, v):
@@ -2479,7 +2582,7 @@ LIQUID_LOOK = {            # kind -> (colour, how much of what is behind it show
     "congee": ((0.90, 0.88, 0.80), 0.0), "urine": ((0.85, 0.72, 0.20), 0.70), "oil": ((0.85, 0.65, 0.12), 0.75), "soy_sauce": ((0.06, 0.03, 0.02), 0.05),
     "vinegar": ((0.20, 0.08, 0.03), 0.30),
 }
-_liquid_objs, _liquid_mats, _liquid_mesh = [], {}, []
+_liquid_objs, _liquid_mats, _liquid_mesh, _liquid_meshes = [], {}, [], {}
 
 
 def _liquid_material(kind, patch):
@@ -2566,6 +2669,29 @@ def _liquid_cylinder():
     return _liquid_mesh[0]
 
 
+def _liquid_mesh_for(mat):
+    """The liquid cylinder with this material on the mesh, one mesh per material, with a twin (force_instancing).
+    One mesh shared by objects whose materials differ (materials on the objects) made Cycles re-export it, with every mesh's
+    attributes ("Computing attributes", 0.4 s in the home), on every image a liquid shape moved or grew: a wet patch spreading."""
+    me = _liquid_meshes.get(mat.name)
+    if me is None:
+        me = _liquid_cylinder().copy()
+        me.name = f"{mat.name}_cylinder"
+        me.materials[0] = mat
+        if TWIN["coll"] is not None:
+            _make_twin(me, TWIN["coll"])
+        _liquid_meshes[mat.name] = me
+    return me
+
+
+def set_hidden(ob, hide):
+    """Set an object's render visibility only when it differs. Writing hide_render, even the same value, makes Blender rebuild the
+    relations of the whole render dependency graph: about 1.4 s per image in the home (a wet patch re-shown every image)."""
+    hide = bool(hide)
+    if ob.hide_render != hide:
+        ob.hide_render = hide
+
+
 def _set_liquids(shapes):
     """Show the liquid shapes of this moment; objects are kept and reused, those not needed are hidden. A container whose asset has
     a water surface of its own (its level target is in the target table) is left to that."""
@@ -2575,12 +2701,15 @@ def _set_liquids(shapes):
     if jets or water_fx.ACTIVE:                        # running water (roboaide/render/water_fx.py); absent when no tap runs with fx on
         water_fx.set_jets(jets, coll)
     for i, s in enumerate(shapes):
+        mat = _liquid_material(s.get("kind", "water"), s["shape"] == "patch")
+        me = _liquid_mesh_for(mat)
         if i == len(_liquid_objs):
-            ob = bpy.data.objects.new(f"liquid_{i}", _liquid_cylinder())
+            ob = bpy.data.objects.new(f"liquid_{i}", me)
             coll.objects.link(ob)
-            ob.material_slots[0].link = "OBJECT"           # one mesh for all, the material on the object
             _liquid_objs.append(ob)
         ob = _liquid_objs[i]
+        if ob.data is not me:
+            ob.data = me
         if s["shape"] == "body":
             c, a, r, h = np.asarray(s["center"], float), np.asarray(s["axis"], float), float(s["radius"]) * 0.97, max(float(s["height"]) - 0.0015, 0.0005)
             c = c - a * 0.0005                             # a hair inside the cavity: the liquid's faces never lie in the container's own
@@ -2598,12 +2727,9 @@ def _set_liquids(shapes):
         for k in range(3):
             M[k][0], M[k][1], M[k][2], M[k][3] = x[k] * r, y[k] * r, a[k] * h, c[k]
         ob.matrix_world = M
-        mat = _liquid_material(s.get("kind", "water"), s["shape"] == "patch")
-        if ob.material_slots[0].material is not mat:
-            ob.material_slots[0].material = mat
-        ob.hide_render = False
+        set_hidden(ob, False)
     for ob in _liquid_objs[len(shapes or ()):]:
-        ob.hide_render = True
+        set_hidden(ob, True)
 
 
 _state = {}
@@ -2653,10 +2779,10 @@ def apply_visual_state(state):
 def refresh_holder(i, base_hidden):
     hide = bool(base_hidden) or bool(h_hide[i])
     if holders[i] is not None and holders[i].instance_type == "COLLECTION":     # a linked model, shown or hidden whole
-        holders[i].hide_render = hide
+        set_hidden(holders[i], hide)
     for o in h_objs[i]:
         st = o.get("state_slot")
-        o.hide_render = hide or obj_hidden0[o] or o in obj_hide or (st is not None and f"{i}/{st}" not in state_show)
+        set_hidden(o, hide or obj_hidden0[o] or o in obj_hide or (st is not None and f"{i}/{st}" not in state_show))
 
 
 state_show = set()       # "entry index:state index" currently shown for multi-state assets
@@ -2714,7 +2840,7 @@ def update_frame(fr):
         last["pos"], last["mat"] = pos.copy(), mat.copy()
         if "vis" in fr and (last["vis"] is None or (fr["vis"] != last["vis"]).any()):
             for ob, v in zip(geoms, fr["vis"]):
-                ob.hide_render = not bool(v)
+                set_hidden(ob, not bool(v))
             last["vis"] = fr["vis"].copy()
     if len(holders):
         pos, mat = fr["bpos"], fr["bmat"]
@@ -2763,6 +2889,12 @@ def update_frame(fr):
                 off += 3 * nv
             n["skins"] = len(skins)
             last["skin"] = sk.copy()
+    if PLAN_CUT_PENDING[0]:                             # the plan cut works on posed geometry: before the first frame, geoms and
+        z = float(PLAN_CUT_PENDING[0])                  # holders sit at the origin, so a ceiling would test as below the cut
+        PLAN_CUT_PENDING[0] = None
+        bd = bpy.data.objects.get("backdrop")           # the look's projected backdrop (built with the look): scenery, never cut
+        st = plan_cut(z, skip={ob for ob, _ in skins} | ({bd} if bd is not None else set()))
+        print("@@PLAN_CUT", json.dumps(dict(z=z, objects=st[0], cap_faces=st[1], instances_made_real=st[2])), flush=True)
     return n
 
 
@@ -2879,10 +3011,75 @@ def _direct_out(path, s):
     return bool(ext) and "#" not in path and path.lower().endswith(ext)
 
 
+_MV_CAMS = []                      # camera objects cam_1, cam_2, ... (cam is cam_0): the other views of a one-pass render
+
+
+def _one_pass(views, s):
+    """Whether the views of a request can render in one multi-view pass: they differ only in the camera (pose, lens, ortho, shift),
+    with nothing hidden per view, no border, no depth of field, no motion blur, the same exposure, and outputs saved directly."""
+    if not s.get("multiview") or len(views) < 2 or s["motion_blur"] > 0 or s.get("dof") or s["engine"].upper() != "CYCLES":
+        return False
+    outs = [v["out"] for v in views]
+    if len(set(outs)) != len(outs):
+        return False
+    e0 = _view_exposure(views[0], s)
+    for v in views:
+        c = v["camera"]
+        if (c.get("hide") or c.get("hide_camera") or c.get("lights_camera") is False or c.get("dof") or "border" in v
+                or v.get("camera_prev") or not _direct_out(v["out"], s) or _view_exposure(v, s) != e0):
+            return False
+    return True
+
+
+def _render_views(views, s):
+    """Render all views in one pass (Cycles multi-view): the scene is synchronised once instead of once per view. View k is seen by
+    camera object cam_k; Blender writes <base>_k.<ext> for each, which is then moved to the view's file. Returns the wall time."""
+    global cam, cam_data
+    n = len(views)
+    while len(_MV_CAMS) < n - 1:
+        k = len(_MV_CAMS) + 1
+        cd = cam_data.copy()
+        o = bpy.data.objects.new(f"cam_{k}", cd)
+        coll.objects.link(o)
+        _MV_CAMS.append(o)
+    rv = sc.render.views
+    for k in range(n):
+        if f"mv{k}" not in rv:
+            v = rv.new(f"mv{k}")
+            v.camera_suffix = f"_{k}"
+    main = (cam, cam_data)
+    try:
+        for k, v in enumerate(views):
+            if k:
+                cam, cam_data = _MV_CAMS[k - 1], _MV_CAMS[k - 1].data
+            set_camera(v["camera"], s)
+    finally:
+        cam, cam_data = main
+    for v in rv:
+        v.use = v.name in {f"mv{k}" for k in range(n)}
+    sc.render.use_multiview = True
+    sc.render.views_format = "MULTIVIEW"
+    sc.render.image_settings.views_format = "INDIVIDUAL"
+    _colour_settings(sc, s, _view_exposure(views[0], s))
+    ext = os.path.splitext(views[0]["out"])[1]
+    tmp = os.path.join(os.path.dirname(os.path.abspath(views[0]["out"])), f".views_{os.getpid()}{ext}")
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    sc.render.filepath = tmp
+    t0 = time.time()
+    try:
+        bpy.ops.render.render(write_still=True)
+    finally:
+        sc.render.use_multiview = False
+    for k, v in enumerate(views):
+        os.makedirs(os.path.dirname(os.path.abspath(v["out"])), exist_ok=True)
+        shutil.move(f"{tmp[:-len(ext)]}_{k}{ext}", v["out"])
+    return time.time() - t0
+
+
 def set_camera(c, s):
     set_matrix(cam, c["pos"], c["mat"])
     cam_data.angle_y = math.radians(c["fovy"])
-    if c.get("ortho"):                        # orthographic (top views, plans): ortho is the view's width in metres
+    if c.get("ortho"):                        # orthographic (top views, plans): ortho is the view's height in metres (vertical fit)
         cam_data.type, cam_data.ortho_scale = "ORTHO", float(c["ortho"])
     elif cam_data.type != "PERSP":
         cam_data.type = "PERSP"
@@ -3065,7 +3262,21 @@ for line in sys.stdin:
         stat["t_update"] = round(time.time() - t0, 3)
         stat["views"] = []
         PHASES.clear()                                # the phases of the renders of this request only (split per view)
-        for v in views:
+        if _one_pass(views, s):                       # one multi-view render: the scene is synchronised once for all views
+            t1 = time.time()
+            n_ph = len(PHASES)
+            dt = _render_views(views, s)
+            t2 = time.time()
+            split = frame_split(PHASES[n_ph:], t2 - dt, t2)
+            PHASES[n_ph:] = [p for p in PHASES[n_ph:] if not p[1].startswith("@")]
+            if s["vignette"] > 0 or s["grain"] > 0:
+                for v in views:
+                    post_image(v["out"], s["vignette"], s["grain"], N_FRAME + int(s["seed"]))
+            stat["views"].append(dict(render=round(t2 - t1, 3), post=round(time.time() - t2, 3), split=split, views=len(views)))
+            views_left = []
+        else:
+            views_left = views
+        for v in views_left:
             t1 = time.time()
             set_camera(v["camera"], s)
             hid = []

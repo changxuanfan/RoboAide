@@ -18,6 +18,8 @@ import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+from roboaide import paths
+
 FORMAT = "roboaide-objects-index/1"
 INDEX = "objects_index.json"
 
@@ -81,7 +83,7 @@ def check(assets_dir):
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    root = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets")
+    root = sys.argv[2] if len(sys.argv) > 2 else paths.ASSETS
     if cmd == "write":
         print(len(write(root)["objects"]), "objects indexed")
     elif cmd == "check":

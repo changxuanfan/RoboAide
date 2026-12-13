@@ -23,10 +23,10 @@ from tests.helpers import Check
 
 def main():
     c = Check("s01_lights")
-    from benchmark.home import build as HB
+    from benchmark.home import build
     from roboaide.render import presets
     lights = json.load(open(os.path.join(ROOT, "benchmark", "s01", "data", "lights.json")))["lights"]
-    H = HB.build(time="night", people=None, behaviours=False, rooms=("s01",))
+    H = build.build(time="night", people=None, behaviours=False, rooms=("s01",))
     m, d = H["model"], H["data"]
     mujoco.mj_forward(m, d)
     bodies = [m.body(i).name for i in range(m.nbody)]

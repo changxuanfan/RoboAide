@@ -23,11 +23,11 @@ import time
 from roboaide import paths
 
 from . import RPC_VERSION, VERSION, records, rules
-from .agent import jail as sandbox
+from .agent import jail
 from .agent.util import canon, read_json, sha, sha_file, write_json
 from .episode import WORKSPACE
 
-ROOT = sandbox.ROOT
+ROOT = jail.ROOT
 CODE_DIRS = ("roboaide", "benchmark")          # the engine and the scenes: every .py file under them goes into the code version
 CODE_FILES = ()
 
@@ -81,6 +81,21 @@ def resident_sleep_options(task, options):
     takes his glasses off). Not written to the manifest: it follows entirely from the task file, so a replay computes it the same way. An awake
     opening adds nothing (what he wears follows the state as usual)."""
     return dict(options or {}, resident_asleep=True) if (task.role.get("sleep") or {}).get("asleep") else options
+
+
+def clock_time_options(task, options):
+    """A task that sets no time of day for its look (the scene's TIME_OPTION) but starts its clock at a time of day (init time_of_day) gets the
+    look's time from the clock (presets.time_of_clock), so the picture and the clock agree. Not written to the manifest: it follows from the
+    task file, so a replay computes it the same way."""
+    from .task import scene_module
+    key = getattr(scene_module(task.scene, task.meta.get("adapter")), "TIME_OPTION", None)
+    tod = task.init.get("time_of_day")
+    if key is None or tod is None or key in (options or {}):
+        return options
+    from roboaide.harness.backend import MujocoBackend
+    from roboaide.render.presets import time_of_clock
+    v = task.grader.C.resolve(tod)
+    return dict(options or {}, **{key: time_of_clock(MujocoBackend.TIMES_OF_DAY.get(v, v))})
 
 
 def scene_options(task, extra=None):
@@ -144,8 +159,8 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
 def _robot_prompt_name(task, scene_options):
     """The system prompt this episode's robot agent gets: "system" for the four robots (scene option robot names one of them), "system_standin" for the test stand-in."""
     robot = globals()["scene_options"](task, scene_options).get("robot")
-    from roboaide.robots.interface import NAMES as LINEUP_ROBOTS
-    return "system" if robot in LINEUP_ROBOTS else "system_standin"
+    from roboaide.robots.interface import NAMES
+    return "system" if robot in NAMES else "system_standin"
 
 
 def _prompt_sha(name):
@@ -161,14 +176,17 @@ def _mujoco_version():
         return None
 
 
-def build_backend(task, realized, options):
+def build_backend(task, realized, options, before_settle=None):
     """The one route to a built task: the scene with its resident and robot (scene options), this episode's randomisation, the task's
     initial state. build_episode (server, in-process runs, replay, validate --deep) and the opening checks both come through here.
+    before_settle(backend): called once the initial state is set, before it settles (build_episode passes prewarm_images there).
     Returns (backend, the randomisation with the jitter offsets filled in)."""
+    from ..resident.body_model import anny_session
     from .task import scene_module
     options = dict(options or {})
-    b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
-                                       options=resident_sleep_options(task, options))
+    with anny_session():                      # one Anny child process serves every resident of this build
+        b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
+                                           options=clock_time_options(task, resident_sleep_options(task, options)))
     C = task.grader.C
     jit = realized.get("jitter")
     if jit:
@@ -177,14 +195,27 @@ def build_backend(task, realized, options):
         xy, yaw = float(C.resolve(jit["xy"])), float(C.resolve(jit["yaw"]))
         jit = dict(jit, offsets={n: (rng.uniform(-xy, xy), rng.uniform(-xy, xy), rng.uniform(-yaw, yaw)) for n in b.jitter_candidates(ex, C.get("jitter_max_mass_kg"))})
         realized = dict(realized, jitter=jit)
-    b.apply_initial(task.init, realized, C)
+    b.apply_initial(task.init, realized, C, before_settle=before_settle)
     return b, realized
 
 
-def build_episode(run_dir, manifest, log=None, play_opening=True):
+def prewarm_images(b):
+    """Start the Blender render process and load the scene while the initial state settles and the opening plays (images on the
+    robot's colour cameras), so the first look does not wait for it. Called once the time of day, switches and placements are set
+    (the warm-up frame measures the cameras' exposure under that lighting). Only reads the simulation state; image backends without prewarm (MuJoCo images) are skipped."""
+    imgs = getattr(b, "images", None)
+    if imgs is None or not hasattr(imgs, "prewarm"):
+        return
+    rc = b.robot.cameras() if getattr(b, "robot", None) is not None and hasattr(b.robot, "cameras") else {}
+    imgs.prewarm(b, cams=[dict(mj_camera=c) for c in rc.values()])
+
+
+def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False):
     """Build the scene by the manifest, set the initial state, apply the randomisation; returns the Episode (not yet begun). The
     simulation process, in-process runs and replays all come through here. `start_info` on the episode is what the "start" note of
-    the log records: what was actually randomised, the scene's own description, the fingerprint of the compiled model."""
+    the log records: what was actually randomised, the scene's own description, the fingerprint of the compiled model.
+    prewarm: start the image renderer as soon as the initial state is set, before it settles (prewarm_images); runs that take
+    images pass True, replay does not render."""
     from .episode import Episode
     from .task import Task
     task = Task(os.path.join(ROOT, manifest["task"]["dir"]))
@@ -192,13 +223,14 @@ def build_episode(run_dir, manifest, log=None, play_opening=True):
     if h != manifest["task"]["hashes"]["task"]:
         raise RuntimeError(f"the files of task {task.id} do not match the hash recorded in the manifest (manifest {manifest['task']['hashes']['task'][:12]}, "
                            f"now {h[:12]}); a changed task needs a new episode")
-    b, realized = build_backend(task, manifest["randomization"], manifest["scene"].get("options"))
+    b, realized = build_backend(task, manifest["randomization"], manifest["scene"].get("options"), before_settle=prewarm_images if prewarm else None)
     if play_opening and hasattr(b, "play_opening"):
         b.play_opening()
     log = log or records.EpisodeRecords(run_dir, (manifest.get("records") or {}).get("motion", "compact"))
     ep = Episode(task, b, log, realized, overrides=manifest["config"]["overrides"], observation=manifest.get("observation"),
                  tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"))
-    ep.start_info = dict(randomization=realized, scene=b.info, model_fingerprint=fingerprint(b.model), obs_keys=len(b.obs_keys()))
+    ep.start_info = dict(randomization=realized, scene=b.info, model_fingerprint=fingerprint(b.model), assets_digest=assets_digest(),
+                         obs_keys=len(b.obs_keys()))
     return ep
 
 
@@ -212,6 +244,27 @@ def fingerprint(model):
     return h.hexdigest()[:20]
 
 
+ASSET_FILES = ("object.json", "collision.npz")
+
+
+def assets_digest(root=None):
+    """Content hash of the asset pack's simulation inputs: object.json and collision.npz of every object (about 40 MB, a fraction of a
+    second). The fingerprint above leaves out what an object's description changes without moving a body (contact parameters, joint
+    limits, exclusions, mesh pieces); two episodes or an episode and its replay built from different packs differ here, so a hash
+    mismatch between them is not taken for nondeterminism.
+    Two hashes, two scopes: this digest covers the physics inputs and goes into every episode's start note; freezing a pack release
+    (and re-baselining against it) uses a manifest hash over every file of the pack (meshes, textures and licences included), kept
+    with the release, not with the episodes."""
+    root = root or paths.OBJECTS
+    h = hashlib.sha256()
+    for name in sorted(os.listdir(root)):
+        for f in ASSET_FILES:
+            p = os.path.join(root, name, f)
+            if os.path.isfile(p):
+                h.update(f"{name}/{f}:{sha_file(p)}\n".encode())
+    return h.hexdigest()[:20]
+
+
 # ---------------------------------------------------------------- boundary probe
 def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
     """Before the run: starts an agent process exactly as a real run does and has it try to read private paths and environment variables,
@@ -220,18 +273,18 @@ def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
     task_dir = os.path.join(ROOT, manifest["task"]["dir"])
     priv = [os.path.join(task_dir, f) for f in sorted(os.listdir(task_dir)) if not f.startswith("public")]     # private.yaml, synthetic.yaml
     ws = os.path.join(run_dir, WORKSPACE)
-    os.environ[sandbox.CANARY_ENV] = "canary-" + sha(str(time.time()))[:12]
+    os.environ[jail.CANARY_ENV] = "canary-" + sha(str(time.time()))[:12]
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen(1)
     a, b = socket.socketpair()
-    proc = sandbox.spawn_agent(role, b, ws, mode="probe", pass_vars=pass_vars, net_hosts=net_hosts, stderr=open(os.path.join(run_dir, records.PROCESS_LOG), "a"))
+    proc = jail.spawn_agent(role, b, ws, mode="probe", pass_vars=pass_vars, net_hosts=net_hosts, stderr=open(os.path.join(run_dir, records.PROCESS_LOG), "a"))
     b.close()
     ch = Channel(a)
-    req = dict(forbidden_read=priv + [os.path.join(run_dir, records.MANIFEST), os.path.join(ROOT, "roboaide", "harness", "grader.py"), os.path.expanduser("~/.bashrc")],
+    req = dict(forbidden_read=priv + [os.path.join(run_dir, records.MANIFEST), os.path.join(paths.PACKAGE, "harness", "grader.py"), os.path.expanduser("~/.bashrc")],
                forbidden_list=[task_dir, os.path.dirname(task_dir), run_dir, os.path.expanduser("~")],
                forbidden_write=[os.path.join(run_dir, "probe_write.txt"), os.path.join(task_dir, "probe_write.txt"), "/tmp/roboaide_probe_write.txt"],
-               canary_env=[sandbox.CANARY_ENV], allowed_env=list(pass_vars), connect=["127.0.0.1", listener.getsockname()[1]])
+               canary_env=[jail.CANARY_ENV], allowed_env=list(pass_vars), connect=["127.0.0.1", listener.getsockname()[1]])
     try:
         ch.send(req)
         res = ch.recv(60)
@@ -241,19 +294,19 @@ def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
         proc.wait(timeout=30)
         ch.close()
         listener.close()
-        os.environ.pop(sandbox.CANARY_ENV, None)
+        os.environ.pop(jail.CANARY_ENV, None)
     # a tool profile with run_code: the code sandbox's probe is merged in, and the run does not start if anything is wrong
     if role == "robot" and manifest.get("code_tool"):
         from .run_code import probe_code_sandbox
         l2 = socket.socket()
         l2.bind(("127.0.0.1", 0))
         l2.listen(1)
-        _, rows = probe_code_sandbox(ws, [*priv, os.path.join(ROOT, "roboaide"), os.path.dirname(task_dir), run_dir, os.path.join(run_dir, records.MANIFEST),
+        _, rows = probe_code_sandbox(ws, [*priv, paths.PACKAGE, os.path.dirname(task_dir), run_dir, os.path.join(run_dir, records.MANIFEST),
                                           os.path.expanduser("~"), os.path.realpath(paths.ASSETS)], l2.getsockname()[1])
         l2.close()
         res.setdefault("results", []).extend(rows)
     passed = bool(res.get("results")) and all(r["passed"] for r in res["results"])
-    return dict(role=role, passed=passed, mode=manifest["isolation"]["mode"], stronger_modes=sandbox.detect(), **res)
+    return dict(role=role, passed=passed, mode=manifest["isolation"]["mode"], stronger_modes=jail.detect(), **res)
 
 
 # ---------------------------------------------------------------- a run in separate processes
@@ -289,7 +342,7 @@ def run(run_dir, resume=False, server_timeout=None):
     plog = open(os.path.join(run_dir, records.PROCESS_LOG), "a")
     server = subprocess.Popen(cmd, cwd=ROOT, env=env, pass_fds=[socks[r][0].fileno() for r in roles], stdout=plog, stderr=plog)
     for r in roles:
-        procs[r] = sandbox.spawn_agent(r, socks[r][1], os.path.join(run_dir, WORKSPACE), pass_vars=keyvar[r], net_hosts=hosts[r], stderr=plog)
+        procs[r] = jail.spawn_agent(r, socks[r][1], os.path.join(run_dir, WORKSPACE), pass_vars=keyvar[r], net_hosts=hosts[r], stderr=plog)
         socks[r][0].close()
         socks[r][1].close()
     try:
@@ -579,7 +632,7 @@ def run_inproc(task_dir, robot_agent, episode=0, runs_root=None, overrides=None,
         manifest = dict(task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, episode),
                         scene=dict(options=globals()["scene_options"](task, scene_options)), config=dict(overrides=dict(overrides or {})), observation=observation,
                         tool_profile=tool_profile, budget=episode_budget(overrides, budget))
-    ep = build_episode(run_dir, manifest)
+    ep = build_episode(run_dir, manifest, prewarm=True)
     ep.log.note("start", **ep.start_info)
     ep.begin()
     robot_agent.run(InprocClient(ep))
@@ -622,14 +675,16 @@ def replay(run_dir):
     start = next((n for n in records.records(run_dir, "note") if n["what"] == "start"), {})
     fp_logged = start.get("model_fingerprint")
     fp_now = fingerprint(ep.b.model)                               # a scene or an asset changed after the episode: every hash below will differ; say that first
+    assets_logged, assets_now = start.get("assets_digest"), ep.start_info["assets_digest"]
     ep.begin()
     bad = ep.fast_forward(list(records.records(run_dir, "call")), mute=False)
     if ep.s["over"] is None:
         ep.external_end(old.get("terminated", "agent_stopped"))
     diffs = _grade_diff(old, ep.grade)
     return dict(match=not diffs, grade_diffs=[dict(path=p, logged=a, replayed=b) for p, a, b in diffs], state_hash_mismatches=[dict(call=c, logged=a, replayed=b) for c, a, b in bad],
-                calls=ep.s["calls"], steps=ep.s["steps"], perf=ep.grade["perf"], scene_changed=fp_logged is not None and fp_logged != fp_now,
-                model_fingerprint=dict(logged=fp_logged, replayed=fp_now))
+                calls=ep.s["calls"], steps=ep.s["steps"], perf=ep.grade["perf"],
+                scene_changed=(fp_logged is not None and fp_logged != fp_now) or (assets_logged is not None and assets_logged != assets_now),
+                model_fingerprint=dict(logged=fp_logged, replayed=fp_now), assets_digest=dict(logged=assets_logged, replayed=assets_now))
 
 
 def resume(run_dir):

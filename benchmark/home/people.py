@@ -92,16 +92,16 @@ def s01_state(plan, default="lying"):
 
 def _s06_specs(plan):
     """S06's [(role, household opening key, frame key)] for the mother and baby placed in S06 (adapter.people_for), only the ones present."""
-    from benchmark.s06 import adapter as A
+    from benchmark.s06 import adapter
     mother = plan["mother"][1] if plan.get("mother", (None,))[0] == "s06" else None
     baby = plan["baby"][1] if plan.get("baby", (None,))[0] == "s06" else None
     if mother is None and baby is None:
         return []
-    specs = A.people_for(dict(mother=mother or "glider", baby=baby or "crib"))
-    keep = {A.MOTHER} if baby is None else ({A.BABY} if mother is None else {A.MOTHER, A.BABY})
+    specs = adapter.people_for(dict(mother=mother or "glider", baby=baby or "crib"))
+    keep = {adapter.MOTHER} if baby is None else ({adapter.BABY} if mother is None else {adapter.MOTHER, adapter.BABY})
     paired = [s for s in specs if s[0] in keep]
     if len(keep) == 1 and paired and paired[0][1] in ("lap", "changing_hand", "changing_rx", "glider_shoulder_rx"):
-        raise ValueError(f"S06 opening {paired[0][1]!r} pairs the mother and the baby: place both in s06")
+        raise ValueError(f"s06 nursery opening {paired[0][1]!r} pairs the mother and the baby: place both in s06 nursery")
     return paired
 
 
@@ -113,7 +113,7 @@ def s03_spec(plan):
 
 def room_openings(plan):
     """Opening keyword arguments the cast adds to the rooms' adapters: S03 leaves out the loose things where the old person goes
-    (benchmark/s03/people.cleared)."""
+    (benchmark/s03/devices/people.cleared)."""
     out = {}
     if plan.get("old_person", (None,))[0] == "s02":
         out["s02"] = dict(opening=plan["old_person"][1], drop_objects=S01_CHAIR)
@@ -127,8 +127,8 @@ def room_openings(plan):
 
 def extra_equality(cast):
     """The inactive pelvis welds S03's build adds for its people (household_poses.WELD); only for the old person in S03."""
-    from roboaide.resident import household_poses as HO
-    return "".join(f'<weld name="{HO.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false" solref="0.004 1"/>'
+    from roboaide.resident import household_poses
+    return "".join(f'<weld name="{household_poses.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>'
                    for who, h in cast if getattr(h, "role", None) == "old_person")
 
 
@@ -144,7 +144,7 @@ def _s01_chair_pose(state):
     for row in (d["rows"] if isinstance(d, dict) else d):
         if row.get("object") == "wheelchair" and state in ((row.get("when") or {}).get("state") or [state]):
             return float(row["xy"][0]), float(row["xy"][1]), float(row.get("yaw", 0.0))
-    raise KeyError(f"no S01 wheelchair row for state {state!r}")
+    raise KeyError(f"no s01 care_room wheelchair row for state {state!r}")
 
 
 def move_chair(model, data, old, new):
@@ -177,8 +177,8 @@ def humans(plan):
     if "old_person" in plan:
         room, op, place = plan["old_person"]
         if room == "s02":
-            from roboaide.resident import resident_in_home as G
-            out.append(("old_person", G.make_old_person("p_")))
+            from roboaide.resident import resident_in_home
+            out.append(("old_person", resident_in_home.make_old_person("p_")))
         elif room == "s03":
             from benchmark.s03.devices import people as P3
             out.append(("old_person", P3.make_humans([s03_spec(plan)])[0][1]))      # make_old_person("p_"): S01's body, cloth shoes
@@ -190,15 +190,15 @@ def humans(plan):
         else:
             from benchmark.s01 import room as s01room
             out.append(("old_person", s01room.make_resident(op)))
-    from benchmark.s06 import adapter as A
-    from roboaide.resident import household as hh
+    from benchmark.s06 import adapter
+    from roboaide.resident import household
     for role, key, _ in _s06_specs(plan):
-        who = "mother" if role == A.MOTHER else "baby"
-        out.append((who, hh.make_member(role, CAST[who]["prefix"], opening=key)))
+        who = "mother" if role == adapter.MOTHER else "baby"
+        out.append((who, household.make_member(role, CAST[who]["prefix"], opening=key)))
     for who in ("mother", "child"):
         p = plan.get(who)
         if p and p[0] == "s05":
-            out.append((who, hh.make_member(CAST[who]["role"], CAST[who]["prefix"], opening=p[1])))
+            out.append((who, household.make_member(CAST[who]["role"], CAST[who]["prefix"], opening=p[1])))
     return out
 
 
@@ -306,11 +306,11 @@ def _place_s04(model, data, plan, h, home, meta):
     op = plan["old_person"][1]
     ops = R4.openings()
     if op not in ops:
-        raise ValueError(f"S04 has no opening {op!r}; its openings: {', '.join(ops)}")
+        raise ValueError(f"s04 care_bathroom has no opening {op!r}; its openings: {', '.join(ops)}")
     spec = ops[op]
     rp = (json.loads(R4.SETTLED.read_text(encoding="utf-8")).get("people") or {}).get("placement", {}).get("openings", {}).get(op)
     if not rp:
-        raise ValueError(f"S04 opening {op!r} has no resident placement (benchmark/s04/data/room_state.json (people.placement))")
+        raise ValueError(f"s04 care_bathroom opening {op!r} has no resident placement (benchmark/s04/data/room_state.json (people.placement))")
     ox, oy = home["rooms"]["s04"]["origin"]
     rec = (json.loads(R4.SETTLED.read_text(encoding="utf-8")).get(op) or {}) if R4.SETTLED.exists() else {}
 
@@ -406,11 +406,11 @@ def _place_s02(model, data, plan, h, home, meta):
 
     from benchmark.s01 import room as s01room
     from benchmark.s02 import room as R2
-    from roboaide.resident import resident_in_home as G
+    from roboaide.resident import resident_in_home
     op = plan["old_person"][1]
     spec = R2.openings()[op]
     if spec.get("person") != "old_person":
-        raise ValueError(f"S02 opening {op!r} has no old person; his openings: "
+        raise ValueError(f"s02 kitchen_dining opening {op!r} has no old person; his openings: "
                          f"{', '.join(k for k, v in R2.openings().items() if v.get('person') == 'old_person')}")
     ox, oy = home["rooms"]["s02"]["origin"]
     names = {op}
@@ -421,7 +421,7 @@ def _place_s02(model, data, plan, h, home, meta):
                        (row["xy"][0] + ox, row["xy"][1] + oy, float(row.get("yaw", 0.0))))
     h.bind(model, data)
     s01room.set_wheelchair(model, data, "parked")         # S01's chair (unprefixed): brakes locked before the opening
-    G.apply_old_person_opening(h, spec["opening"])
+    resident_in_home.apply_old_person_opening(h, spec["opening"])
     mujoco.mj_forward(model, data)
     ps = (json.load(open(R2.LAYOUT.replace("layout.json", "room_state.json"), encoding="utf-8")).get("people") or {}).get("openings", {}).get(op, {})
     n = 0
@@ -438,7 +438,7 @@ def _place_s02(model, data, plan, h, home, meta):
             data.qpos[a:a + len(q)] = q
             n += 1
     mujoco.mj_forward(model, data)
-    body = G.old_person_body(model, data, h)
+    body = resident_in_home.old_person_body(model, data, h)
     return dict(room="s02", opening=op, place=None, prefix="p_", published=spec["opening"], chair_bodies_moved=moved,
                 snapshot_joints=n, builder="benchmark.s02.adapter._seat_old_person (inline) + S01's chair moved + room_state.json (people)",
                 body=body, posture="wheelchair")
@@ -484,8 +484,7 @@ def place(model, data, plan, people, home, meta):
     """After the compile and the rooms' opening state: pose every person with their room's builder. Returns {person: info}."""
     import mujoco
 
-    from roboaide.resident import household as hh
-    from roboaide.resident import household_poses as HO
+    from roboaide.resident import household, household_poses
     hum = dict(people)
     info = {}
     if "old_person" in hum and plan["old_person"][0] == "s02":
@@ -508,22 +507,22 @@ def place(model, data, plan, people, home, meta):
     # ---- S06: mother and/or baby with the nursery's own frames, settled sink, columns, glider lock and settled carer pose
     specs = _s06_specs(plan)
     if specs:
-        from benchmark.s06 import adapter as A
+        from benchmark.s06 import adapter
         ox, oy = home["rooms"]["s06"]["origin"]
-        ps = A.people_state(enabled=True)
+        ps = adapter.people_state(enabled=True)
         for jn, q in (ps.get("columns") or {}).items():
             j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"s06/{jn}")
             if j >= 0:
                 data.qpos[model.jnt_qposadr[j]] = q
-        if any(fk == "glider" and role == A.MOTHER for role, _, fk in specs):
+        if any(fk == "glider" and role == adapter.MOTHER for role, _, fk in specs):
             from benchmark.s06.devices import glider
             glider.set_state(model, data, "s06/glider", locked=True)
         for role, key, fk in specs:
-            who = "mother" if role == A.MOTHER else "baby"
-            (x, y, z), yaw = A._frame(fk, ps)
-            HO.apply_member_opening(hum[who], f"{role}/{key}", ((x + ox, y + oy, z), yaw))
+            who = "mother" if role == adapter.MOTHER else "baby"
+            (x, y, z), yaw = adapter._frame(fk, ps)
+            household_poses.apply_member_opening(hum[who], f"{role}/{key}", ((x + ox, y + oy, z), yaw))
         for fk, joints in (ps.get("poses") or {}).items():       # the seated mother's whole settled state and the glider's
-            if not any(f == fk and role == A.MOTHER for role, _, f in specs):
+            if not any(f == fk and role == adapter.MOTHER for role, _, f in specs):
                 continue
             for jn, q in joints.items():
                 name = jn if jn.startswith(tuple(CAST[w]["prefix"] for w in ORDER)) else f"s06/{jn}"
@@ -540,10 +539,10 @@ def place(model, data, plan, people, home, meta):
                 d0 = model.jnt_dofadr[j]
                 data.qvel[d0:d0 + {7: 6, 4: 3}.get(n, 1)] = 0.0
             if fk == "glider":
-                from benchmark.s06.devices import glider as _g
-                _g.set_state(model, data, "s06/glider", locked=True)
+                from benchmark.s06.devices import glider
+                glider.set_state(model, data, "s06/glider", locked=True)
         for slot, (role, key, fk) in enumerate(specs):
-            who = "mother" if role == A.MOTHER else "baby"
+            who = "mother" if role == adapter.MOTHER else "baby"
             slots[who] = ("s06", slot, None, role)
             info[who] = dict(room="s06", opening=key, frame=fk, prefix=CAST[who]["prefix"], builder="benchmark.s06.adapter (people_for, FRAMES, people_state)")
     # ---- S05: child and/or mother from household openings at the home-side S05 places
@@ -555,14 +554,14 @@ def place(model, data, plan, people, home, meta):
             pl = pl or ("floor" if who == "child" else "floor_side")
             x, y, heading = PLACES_S05[pl]
             role = CAST[who]["role"]
-            HO.apply_member_opening(hum[who], f"{role}/{op}", ((x + ox, y + oy, 0.0), heading + 90.0))
+            household_poses.apply_member_opening(hum[who], f"{role}/{op}", ((x + ox, y + oy, 0.0), heading + 90.0))
             slots[who] = ("s05", slot, None, role)
             info[who] = dict(room="s05", opening=op, place=pl, prefix=CAST[who]["prefix"], builder="household opening at PLACES_S05 (home side)")
     mujoco.mj_forward(model, data)
     for who, (room, slot, posture, role) in slots.items():
-        spec = HO.OPENINGS[info[who]["opening"]]
+        spec = household_poses.OPENINGS[info[who]["opening"]]
         post = spec["posture"][list(spec["roles"]).index(role)] if isinstance(spec["posture"], tuple) else spec["posture"]
-        info[who]["body"] = hh.member_body(model, data, hum[who], post, slot=slot)
+        info[who]["body"] = household.member_body(model, data, hum[who], post, slot=slot)
         info[who]["posture"] = post
     for who in info:
         info[who]["human"] = hum[who]
@@ -573,5 +572,5 @@ def place(model, data, plan, people, home, meta):
 def stepper(model, data, placed):
     """The step function of a home with people: physics (the engine's contact step) then every person's Body (tone, limits, records);
     call it instead of mj_step."""
-    from roboaide.resident import household_poses as HO
-    return HO._stepper(model, data, [i["body"] for i in placed.values() if i.get("body") is not None])
+    from roboaide.resident import household_poses
+    return household_poses._stepper(model, data, [i["body"] for i in placed.values() if i.get("body") is not None])

@@ -12,34 +12,34 @@ sys.path.insert(0, ROOT)
 import mujoco
 import numpy as np
 
-from roboaide.physics import model as W
+from roboaide.physics import model
 from roboaide.robots import stretch3
-from roboaide.robots.stretch3 import params as P
-from tests.unit.behaviors import rig as testkit
-from tests.unit.robots import rig_stretch3 as bench
+from roboaide.robots.stretch3 import params
+from tests.unit.behaviors import rig
+from tests.unit.robots import rig_stretch3
 
 PFX = "robot/"
 
 
 def main():
-    c = testkit.Check("Stretch 3: model vs spec sheet, item by item")
-    robot, gripper = P.specs()
+    c = rig.Check("Stretch 3: model vs spec sheet, item by item")
+    robot, gripper = params.specs()
     spec = stretch3.build()
     c.ok("build() returns an MjSpec, root body named base, with a free joint", isinstance(spec, mujoco.MjSpec) and spec.body("base") is not None
          and any(j.type == mujoco.mjtJoint.mjJNT_FREE for j in spec.body("base").joints))
-    m, d = bench.scene()
+    m, d = rig_stretch3.scene()
     stretch3.place(m, d, PFX, (0, 0, 0))
     base = m.body(PFX + "base").id
 
     # engine settings as in the room
-    ref = mujoco.MjSpec.from_string(W.head() + "<worldbody/></mujoco>").compile()
+    ref = mujoco.MjSpec.from_string(model.head() + "<worldbody/></mujoco>").compile()
     same = all(getattr(m.opt, k) == getattr(ref.opt, k) for k in ("timestep", "integrator", "cone", "impratio", "noslip_iterations", "solver"))
-    c.ok("engine settings = world.PHYSICS (discrete, elliptic cone, impratio 30, 0.002 s)", same and m.opt.integrator == mujoco.mjtIntegrator.mjINT_DISCRETE and m.opt.impratio == 30)
+    c.ok("engine settings = world.PHYSICS (discrete, elliptic cone, impratio 30, 0.001 s)", same and m.opt.integrator == mujoco.mjtIntegrator.mjINT_DISCRETE and m.opt.impratio == 30)
     alone = spec.compile()
     c.ok("build() compiled on its own has the same engine settings", alone.opt.integrator == ref.opt.integrator and alone.opt.impratio == ref.opt.impratio and alone.opt.timestep == ref.opt.timestep)
 
     mass = float(m.body_subtreemass[base])
-    c.ok("total mass = official 24.5 kg (the spec sheet's 23.7 is the model value, 3.4% off)", abs(mass - P.MASS_KG) < 0.01 and abs(mass - robot["mass_kg"]["value"]) / robot["mass_kg"]["value"] < 0.05, f"{mass:.2f} kg")
+    c.ok("total mass = official 24.5 kg (the spec sheet's 23.7 is the model value, 3.4% off)", abs(mass - params.MASS_KG) < 0.01 and abs(mass - robot["mass_kg"]["value"]) / robot["mass_kg"]["value"] < 0.05, f"{mass:.2f} kg")
     from roboaide.robots.stretch3.native import LIFT_FEEDFORWARD_N
     lift_w = float(m.body_subtreemass[m.body(PFX + "link_lift").id]) * 9.81
     c.ok("lift feed-forward = weight of the lifted part (±0.1 N)", abs(lift_w - LIFT_FEEDFORWARD_N) < 0.1, f"own weight {lift_w:.2f} N, feed-forward {LIFT_FEEDFORWARD_N}")
@@ -59,7 +59,7 @@ def main():
     pts = np.concatenate(pts)
     size = pts.max(0) - pts.min(0)
     fender = max(d.geom_xpos[m.geom(PFX + f"fender_{s}").id][0] + m.geom_size[m.geom(PFX + f"fender_{s}").id][0] for s in ("left", "right"))
-    c.ok("drive wheels inside the shell: the front edge of the fender is ahead of the front of the wheel", fender > P.BASE["wheel_diameter_m"] / 2, f"fender {fender:.4f}, wheel {P.BASE['wheel_diameter_m'] / 2:.4f}")
+    c.ok("drive wheels inside the shell: the front edge of the fender is ahead of the front of the wheel", fender > params.BASE["wheel_diameter_m"] / 2, f"fender {fender:.4f}, wheel {params.BASE['wheel_diameter_m'] / 2:.4f}")
     c.ok("base footprint ≈ official 33 × 34 cm (±1 cm)", abs(size[0] - 0.33) < 0.01 and abs(size[1] - 0.34) < 0.01, f"{size[0]:.3f} × {size[1]:.3f} m")
     tops = []
     for g in range(m.ngeom):
@@ -68,7 +68,7 @@ def main():
             v = m.mesh_vert[m.mesh_vertadr[mid]:m.mesh_vertadr[mid] + m.mesh_vertnum[mid]]
             tops.append(float((v @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g])[:, 2].max()))
     top = max(tops)
-    c.ok("robot height ≈ official 1.41 m (highest point of the collision geoms, ±2 cm)", abs(top - P.HEIGHT_M) < 0.02, f"{top:.3f} m")
+    c.ok("robot height ≈ official 1.41 m (highest point of the collision geoms, ±2 cm)", abs(top - params.HEIGHT_M) < 0.02, f"{top:.3f} m")
 
     # wheels
     for side in ("left", "right"):
@@ -143,7 +143,7 @@ def main():
     c.ok("drive wheel friction of polyurethane wheels 0.8", abs(m.geom_friction[wheel][0] - 0.8) < 1e-9)
 
     # cameras
-    for name, cfg in P.CAMERAS.items():
+    for name, cfg in params.CAMERAS.items():
         cam = m.camera(PFX + name).id
         c.ok(f"camera {name}: vertical field of view {cfg['vfov_deg']}°, resolution {cfg['resolution']} ({cfg['status']})",
              abs(m.cam_fovy[cam] - cfg["vfov_deg"]) < 1e-6 and tuple(m.cam_resolution[cam]) == tuple(cfg["resolution"]))
@@ -151,7 +151,7 @@ def main():
     # at rest
     drv = stretch3.Driver(m, d, PFX)
     start = d.xpos[base].copy()
-    bench.settle(m, d, drv, 2.0)
+    rig_stretch3.settle(m, d, drv, 2.0)
     s = drv.state()
     drift = float(np.linalg.norm(d.xpos[base][:2] - start[:2]))
     c.ok("stowed posture at rest for 2 s: base drift < 0.5 mm, lift holds 0.23 m (error < 0.5 mm)", drift < 5e-4 and abs(s["joints"]["joint_lift"]["q"] - 0.23) < 5e-4,

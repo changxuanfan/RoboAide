@@ -3,7 +3,7 @@
 Base unit (radius 0.105 m) with a water reservoir on its heating plate, a removable rack with six pegs (bottles and parts stand
 mouth-down on the pegs), a hinged hood (`<p>_hood`, opens to its 95 deg stop and rests there; `StopDetent` holds it shut or open), and a start button on the
 front (`<p>_button`, `SpringReturnButton`). `S06SteriliserCycle` starts a cycle on a press only when the hood is shut, the reservoir
-holds at least `min_l` and it is powered (battery by default); otherwise it records why it refused. Running: the indicator is on for `cycle_s`
+holds at least `min_l` (always powered); otherwise it records why it refused. Running: the indicator is on for `cycle_s`
 (6 min, the design value of common electric steam sterilisers; tasks wait for it with the wait tool), then `done` until the hood is
 opened. The reservoir is a `LiquidContainer` (`<p>_reservoir`), filled by pouring (the fill line is 0.09 L, design value).
 """
@@ -11,7 +11,7 @@ import math
 
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 
-from .common import LIMIT, NC, WHITE, box, cyl, published, quat_z, ring, v
+from .common import LIMIT, NC, WHITE, box, cyl, published_parts, quat_z, ring, v
 
 ASSET = "steriliser"
 
@@ -21,11 +21,8 @@ HOOD_R, HOOD_H = 0.100, 0.245
 PEGS = [(0.045 * math.cos(a), 0.045 * math.sin(a)) for a in (math.radians(30 + 60 * k) for k in range(6))]
 
 
-def parts(p="steriliser", pos=(0, 0, 0), yaw=0.0, fixed=False):
-    """(world fragment, mesh assets, contact) of the published asset `steriliser` (final look, same joint names as the prototype
-    below; root body <p>_unit, the rack its own free root <p>_rack)."""
-    frag, mesh, contact = published(ASSET, p, pos, yaw, fixed)
-    return frag, mesh, contact
+parts = published_parts(ASSET, "steriliser", "final look, same joint names as the prototype below; root body <p>_unit, the rack its own free "
+                                             "root <p>_rack.")
 
 
 def xml(p="steriliser", pos=(0, 0, 0), yaw=0.0):
@@ -71,23 +68,20 @@ def bindings(p="steriliser", min_l=0.08, cycle_s=360.0):
 
 @register
 class S06SteriliserCycle(Behavior):
-    """Timed steam cycle started by the physical button; refuses (and says why) with the hood open, too little water or no power."""
-    every = 5
-    fields = ("power",)
+    """Timed steam cycle started by the physical button; refuses (and says why) with the hood open or too little water."""
+    every_s = 0.01
     contract = "Hood hinge (0 = shut), a press counter observable (SpringReturnButton.press_count), a water volume observable (LiquidContainer.volume_l)."
     inputs = dict(press=In("observable", "button press counter"), hood=In("joint_pos", "hood hinge"), water=In("observable", "reservoir volume (L)"),
                   t=In("time"))
     outputs = dict(indicator=Out("emission", "front LED: off, steady green running, white done"))
     params = dict(cycle_s=(360.0, "s", "cycle duration (design value)"), min_l=(0.08, "L", "least water to start"),
-                  shut_deg=(2.0, "°", "hood within this of 0 counts as shut"), watts=(500.0, "W", "draw while running"),
-                  socket=("battery", "", "power node; 'battery' (default): battery powered (no cords or plugs)"))
+                  shut_deg=(2.0, "°", "hood within this of 0 counts as shut"))
     observables = dict(hood_shut=Obs("bool", "", "hood shut"), water_ok=Obs("bool", "", "reservoir holds at least min_l"),
                        running=Obs("bool", "", "cycle running"), done=Obs("bool", "", "a cycle finished and the hood has not been opened since"),
-                       started_count=Obs("int", "times", "accepted starts"), refused=Obs("str", "", "why the last press was refused: hood_open, no_water, no_power, running or empty"),
+                       started_count=Obs("int", "times", "accepted starts"), refused=Obs("str", "", "why the last press was refused: hood_open, no_water, running or empty"),
                        elapsed_s=Obs("float", "s", "running time of this cycle"), remaining_s=Obs("float", "s", "time left in this cycle"))
 
     def setup(self, info):
-        self.f["power"].add(self.name, parent=self.p["socket"])
         self.s.update(hood_shut=True, water_ok=False, running=False, done=False, started_count=0, refused="", elapsed_s=0.0, remaining_s=0.0,
                       _press=0, _t0=0.0)
         return dict(indicator=0.0)
@@ -96,7 +90,6 @@ class S06SteriliserCycle(Behavior):
         s, p = self.s, self.p
         shut = abs(math.degrees(inp["hood"])) <= p["shut_deg"]
         water_ok = inp["water"] >= p["min_l"]
-        powered = self.f["power"].powered(self.name)
         press = int(inp["press"])
         was = (s["running"], s["done"])
         if press > s["_press"]:
@@ -106,13 +99,11 @@ class S06SteriliserCycle(Behavior):
                 s["refused"] = "hood_open"
             elif not water_ok:
                 s["refused"] = "no_water"
-            elif not powered:
-                s["refused"] = "no_power"
             else:
                 s.update(running=True, done=False, refused="", _t0=inp["t"], elapsed_s=0.0, started_count=s["started_count"] + 1)
         s["_press"] = press
         if s["running"]:
-            if not shut or not powered:                 # opening the hood or losing power aborts the cycle
+            if not shut:                                # opening the hood aborts the cycle
                 s.update(running=False, done=False)
             else:
                 s["elapsed_s"] = inp["t"] - s["_t0"]
@@ -122,6 +113,5 @@ class S06SteriliserCycle(Behavior):
             s["done"] = False
         s["remaining_s"] = max(p["cycle_s"] - s["elapsed_s"], 0.0) if s["running"] else 0.0
         s.update(hood_shut=bool(shut), water_ok=bool(water_ok))
-        self.f["power"].set_draw(self.name, p["watts"] if s["running"] else 0.0)
         if (s["running"], s["done"]) != was:
             return dict(indicator=[0.36, 0.94, 0.53, 1.0] if s["running"] else ([1.0, 1.0, 0.95, 0.6] if s["done"] else 0.0))

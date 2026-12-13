@@ -11,29 +11,30 @@ import copy
 import mujoco
 import numpy as np
 
-from benchmark.s05 import room as s05
+from benchmark.s05 import room
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
 
 SCENE_ID = "s05"
-POSTURES = ["floor"] + [p for p in s05.OPTIONS["posture"] if p != "absent"]
-SCENE_STATES = list(s05.OPTIONS["posture"])
+POSTURES = ["floor"] + [p for p in room.OPTIONS["posture"] if p != "absent"]
+SCENE_STATES = list(room.OPTIONS["posture"])
 LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 
 # Places a robot can go to (x, y, heading deg), local frame. Design targets of the zone plan.
 ROBOT_PLACES = {
     "door": (1.60, 3.10, -90.0),
     "room_center": (1.90, 1.60, -90.0),
-    "desk": (1.05, 0.85, 180.0),
+    "desk": (1.60, 1.10, 180.0),
     "bedside": (2.35, 1.30, 0.0),
-    "wardrobe": (2.70, 3.00, 0.0),
+    "wardrobe": (2.05, 3.00, 0.0),
     "nook": (1.45, 2.75, 180.0),
     "window": (1.95, 0.75, -90.0),
 }
 
+
 NAMES = dict(
     objects=[], object_prefixes=[], fixtures=[],
-    frames=[], regions=sorted(f"zone/{z}" for z in s05.ZONES) + ["floor/all"],                       # frames: filled below (FRAMES)
+    frames=[], regions=sorted(f"zone/{z}" for z in room.ZONES) + ["floor/all"],                       # frames: filled below (FRAMES)
     levels={}, places=sorted(ROBOT_PLACES), postures=POSTURES, scene_states=SCENE_STATES,
     tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"],
     obs_prefixes=["@", "@s05.", "desk_lamp.", "desk_", "star_projector.", "aquarium", "wardrobe", "craft_cabinet", "window_seat",
@@ -95,8 +96,8 @@ NAMES["frames"] = sorted(FRAMES)
 def registry(cameras):
     r = Registry()
     r.frames = {k: (lambda b, p=v: (np.array(p, float), np.eye(3))) for k, v in FRAMES.items()}
-    r.regions = {f"zone/{z}": dict(lo=[*v["lo"], 0.0], hi=[*v["hi"], s05.H]) for z, v in s05.ZONES.items()}
-    r.regions["floor/all"] = dict(lo=[0.0, 0.0, -0.05], hi=[s05.W, s05.D, 0.12])
+    r.regions = {f"zone/{z}": dict(lo=[*v["lo"], 0.0], hi=[*v["hi"], room.H]) for z, v in room.ZONES.items()}
+    r.regions["floor/all"] = dict(lo=[0.0, 0.0, -0.05], hi=[room.W, room.D, 0.12])
     r.places = dict(ROBOT_PLACES)
     r.labels = {}
     # review and storage cameras are for review and the census only; the robot never gets room cameras
@@ -113,13 +114,16 @@ from roboaide.physics.speed import SLEEP_TOL, passive_trees_may_sleep  # the sha
 # passive-actuator trees (the door_room closer) may sleep, never a tree a stiff or damped tendon ties to another.
 
 
+TIME_OPTION = "time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)
+
+
 def build(scene_state="absent", persona=None, options=None):
     """Build S05 in single-room mode. options: robot ("standin" or one of LINEUP_ROBOTS), robot_pose (local x, y, heading deg; default
     the "door" place), time ("day" | "evening" | "night"), adult (bool), sleep (default on with a robot), threads, images
     ("mujoco" | "blender"; default mujoco with the stand-in, blender with a robot)."""
     import math
 
-    from roboaide.behaviors import World as SimWorld
+    from roboaide.behaviors import World
     from roboaide.physics.model import build as build_model
     opt = dict(robot="standin", robot_pose=None, time="day", adult=False, sleep=None, threads=1, images=None)
     opt.update(options or {})
@@ -129,8 +133,9 @@ def build(scene_state="absent", persona=None, options=None):
         opt["sleep"] = opt["robot"] != "standin"
     if opt["images"] is None:
         opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
-    sc = s05.build(posture=scene_state, time=opt["time"], adult=bool(opt["adult"]))
-    pose = tuple(opt["robot_pose"] or ROBOT_PLACES["door"])
+    sc = room.build(posture=scene_state, time=opt["time"], adult=bool(opt["adult"]))
+    from roboaide.robots import clearance
+    place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, "door")
     rob = None
     if opt["robot"] == "standin":
         x, y, _ = pose
@@ -138,16 +143,18 @@ def build(scene_state="absent", persona=None, options=None):
         sc["world"] += mocap_xml(x, y, 0.5, 1.2)
         model, data = build_model(sc)
     else:
-        from roboaide.robots import tool_layer as lineup_layer
-        model, data, rob = lineup_layer.build(sc, [], opt["robot"], pose)
+        from roboaide.robots import tool_layer
+        model, data, rob = tool_layer.build(sc, [], opt["robot"], pose)
         rob.place(pose[0], pose[1], math.radians(pose[2]))
         mujoco.mj_forward(model, data)
+        if place_name is not None:                          # the default or a named place: the nearest clear pose within 0.30 m, or an error
+            pose, _ = clearance.spawn_pose(rob, model, data, pose, name=place_name)
     binds = list(sc.get("bindings", []))
     if sc.get("shell") is not None:             # window locks: the shell places win_s05_s (joints shell_win_s05_s_*);
         # two-position detents on handle0/1 (unlocked | locked) and restrictor0/1 (engaged | folded), an open reader per sash. Rest pose:
         # shut, unlocked, restrictor engaged. The readers carry the row name: win_s05_s_handle0.label, win_s05_s_sash0.open, ...
         binds += [b for b, _ in bindings_window(model, "shell_win_s05_s", name="win_s05_s")]
-    sim = SimWorld(model, data, binds, frames=sc.get("frames", {}), fields={})
+    sim = World(model, data, binds, frames=sc.get("frames", {}), fields={})
     res = AbsentResident(scene_state, persona)
     b = MujocoBackend(SCENE_ID, model, data, sim, res, registry(sc["cameras"]), object_names=sorted(sc["used"]),
                       fixed_names=["standin_shell"])
@@ -157,6 +164,7 @@ def build(scene_state="absent", persona=None, options=None):
         from roboaide.robots.tool_layer import LineupLayer
         b.attach_robot(LineupLayer(rob, backend=b))
     b.scene_look = sc["look"]
+    b.light_time = opt["time"]
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
         b.images = BlenderImages(time=opt["time"])

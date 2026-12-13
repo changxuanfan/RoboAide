@@ -35,7 +35,7 @@ def main(argv=None):
             payload, which = records.read_checkpoint(run_dir)
             cp = records.unpack_state(payload) if payload is not None else None
             tail = records.finished_tail(run_dir, cp) if cp is not None else None
-        ep = build_episode(run_dir, manifest)
+        ep = build_episode(run_dir, manifest, prewarm=True)
         log = ep.log
         if cp is not None:
             log.mute = True

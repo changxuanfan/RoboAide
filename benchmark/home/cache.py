@@ -49,7 +49,7 @@ import mujoco
 import numpy as np
 
 from roboaide import paths
-from roboaide.physics import model_cache as SC
+from roboaide.physics import model_cache
 
 FORMAT = 2
 CACHE_DIR = os.path.join(paths.CACHE, "homecache")
@@ -60,10 +60,11 @@ MAX_BYTES = 60 << 30                 # least recently used entries beyond this a
 # that code is listed in ENV_KEYS or ENV_NOT_BUILD.
 ENV_KEYS = ()
 ENV_NOT_BUILD = ("MUJOCO_GL",                # the render backend
+                 "ROBOAIDE_CORES",           # worker and thread count (scheduling only)
                  "ROBOAIDE_CANARY_SECRET", "ROBOAIDE_ROLE", "ROBOAIDE_TEST_DIE_AFTER_CALL")   # harness jail / server tests
 CODE_DIRS = ("roboaide", "benchmark")
 UNCACHED = ("extra_spec", "humans")  # arguments that are objects, not data
-SKIP_INPUT_PREFIXES = SC.SKIP_PREFIXES
+SKIP_INPUT_PREFIXES = model_cache.SKIP_PREFIXES
 # module globals not stored: big caches that are rebuilt identically on first use from stored inputs (the anny body model, read from
 # the anny cache files, which are inputs), and this cache's own modules
 GLOBAL_EXCLUDE = ("roboaide.resident.body_model:_model", "roboaide.resident.body_model:_S01_V", "roboaide.physics.model_cache",
@@ -99,8 +100,8 @@ def uncacheable(args):
         v = args.get(k)
         if v is not None and not (isinstance(v, (tuple, list)) and not v):
             return f"argument {k} is not plain data"
-    if SC._plain(args) is None:
-        bad = [k for k, v in args.items() if SC._plain(v) is None]
+    if model_cache._plain(args) is None:
+        bad = [k for k, v in args.items() if model_cache._plain(v) is None]
         return f"arguments not plain data: {bad}"
     return None
 
@@ -128,7 +129,7 @@ def _save_statcache(sc):
 def code_files():
     out = []
     for d in CODE_DIRS:
-        out += SC.tree_files(os.path.join(paths.ROOT, d))
+        out += model_cache.tree_files(os.path.join(paths.ROOT, d))
     return out
 
 
@@ -140,22 +141,22 @@ def key_env(environ=None):
 
 def robot_sources(robot, statcache, verify=False):
     """{path relative to third_party/: sha256} of every file of the robot's source folders (roboaide.robots.interface.SOURCES)."""
-    from roboaide.robots import interface as RI
-    files = RI.source_files(robot["name"])
-    dg = SC.digest_files(files, statcache, verify)
+    from roboaide.robots import interface
+    files = interface.source_files(robot["name"])
+    dg = model_cache.digest_files(files, statcache, verify)
     return {os.path.relpath(p, paths.THIRD_PARTY): d for p, d in sorted(dg.items())}
 
 
 def static_key(args, statcache, verify=False):
     """The part of the key known before building: arguments, code and data files, package versions, environment, format; with a
     robot, the content of its source folders outside the repository."""
-    code = SC.digest_files(code_files(), statcache, verify)
+    code = model_cache.digest_files(code_files(), statcache, verify)
     env = key_env()
-    parts = dict(format=FORMAT, args=SC._plain(args), code=SC.json_digest({os.path.relpath(p, paths.ROOT): d for p, d in code.items()}),
-                 versions=SC.json_digest(SC.package_versions()), env=env, root=os.path.realpath(paths.ROOT))
+    parts = dict(format=FORMAT, args=model_cache._plain(args), code=model_cache.json_digest({os.path.relpath(p, paths.ROOT): d for p, d in code.items()}),
+                 versions=model_cache.json_digest(model_cache.package_versions()), env=env, root=os.path.realpath(paths.ROOT))
     if args.get("robot") is not None:
-        parts["robot_sources"] = SC.json_digest(robot_sources(args["robot"], statcache, verify))
-    return SC.json_digest(parts)[:24], parts
+        parts["robot_sources"] = model_cache.json_digest(robot_sources(args["robot"], statcache, verify))
+    return model_cache.json_digest(parts)[:24], parts
 
 
 def _entry(key):
@@ -209,7 +210,7 @@ def _dirs_of(files):
 
 def check_inputs(man, statcache, verify=False):
     """None when every recorded input still has its digest, else the first reason it does not."""
-    bad = SC.changed_inputs(man["inputs"], statcache, verify)
+    bad = model_cache.changed_inputs(man["inputs"], statcache, verify)
     if bad:
         return f"input changed: {bad[0]}" + (f" (and {len(bad) - 1} more)" if len(bad) > 1 else "")
     for p, (key, d) in man["dirs"].items():
@@ -217,9 +218,9 @@ def check_inputs(man, statcache, verify=False):
             st = os.stat(p)
         except OSError:
             return f"directory gone: {p}"
-        if SC._stat_key(st) != key and SC.listing_digest(p) != d:
+        if model_cache._stat_key(st) != key and model_cache.listing_digest(p) != d:
             return f"directory listing changed: {p}"
-    cfg = SC.module_config()
+    cfg = model_cache.module_config()
     for k, v in man["config"].items():
         if k in cfg and cfg[k] != v:
             return f"switch differs: {k} = {cfg[k]} (stored {v})"
@@ -236,39 +237,39 @@ def _write(entry, H, args, parts, tracer, specfiles, statcache, cold_s, config, 
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
     rest = {k: v for k, v in H.items() if k not in ("model", "data", "cache")}
-    mods = SC.loaded_modules()
-    vals = SC.module_globals(mods, GLOBAL_EXCLUDE)
-    after = SC.global_digests(vals, m, d)
+    mods = model_cache.loaded_modules()
+    vals = model_cache.module_globals(mods, GLOBAL_EXCLUDE)
+    after = model_cache.global_digests(vals, m, d)
     cand = sorted(k for k in vals if k.split(":")[0] not in mods_before or globals_before.get(k) != after[k])
     bad = {}
     for k in cand:
         try:
-            SC.dumps(SC.wrap_id_keyed({k: vals[k]}, m, d), m, d, strict=True)
+            model_cache.dumps(model_cache.wrap_id_keyed({k: vals[k]}, m, d), m, d, strict=True)
         except Exception as e:
             bad[k] = f"{type(e).__name__}: {str(e)[:160]}"
     if bad:
         shutil.rmtree(tmp, ignore_errors=True)
         return False, dict(reason=f"module state not storable: {bad}")
-    G = SC.wrap_id_keyed({k: vals[k] for k in cand}, m, d)
+    G = model_cache.wrap_id_keyed({k: vals[k] for k in cand}, m, d)
     try:
-        blob, report = SC.dumps(dict(H=rest, G=G), m, d, strict=True)
+        blob, report = model_cache.dumps(dict(H=rest, G=G), m, d, strict=True)
     except Exception as e:
         shutil.rmtree(tmp, ignore_errors=True)
         return False, dict(reason=f"Python state not storable: {type(e).__name__}: {str(e)[:300]}")
     mujoco.mj_saveModel(m, os.path.join(tmp, "model.mjb"), None)
-    arrays = SC.data_arrays(d)
-    np.savez(os.path.join(tmp, "data.npz"), __state__=SC.get_state(m, d), **{"a:" + k: v for k, v in arrays.items()})
+    arrays = model_cache.data_arrays(d)
+    np.savez(os.path.join(tmp, "data.npz"), __state__=model_cache.get_state(m, d), **{"a:" + k: v for k, v in arrays.items()})
     with open(os.path.join(tmp, "state.pkl"), "wb") as f:
         f.write(blob)
     files = _input_paths(tracer.files | specfiles.files, paths.ROOT) | _extra_inputs()
-    inputs = SC.digest_files(files, statcache)
+    inputs = model_cache.digest_files(files, statcache)
     inputs = {p: dg for p, dg in inputs.items() if dg is not None}
-    dirs = {p: [SC._stat_key(os.stat(p)), SC.listing_digest(p)] for p in sorted(_dirs_of(inputs) | {x for x in tracer.dirs if os.path.isdir(x)})}
-    man = dict(format=FORMAT, key_parts=parts, args=SC._plain(args), inputs=inputs, dirs=dirs, config=config,
-               model_digest=SC.model_digest(m), data_digest=SC.data_digest(d), state_sha=hashlib.sha256(blob).hexdigest(),
-               state_digest=SC.graph_digest(rest, m, d),
+    dirs = {p: [model_cache._stat_key(os.stat(p)), model_cache.listing_digest(p)] for p in sorted(_dirs_of(inputs) | {x for x in tracer.dirs if os.path.isdir(x)})}
+    man = dict(format=FORMAT, key_parts=parts, args=model_cache._plain(args), inputs=inputs, dirs=dirs, config=config,
+               model_digest=model_cache.model_digest(m), data_digest=model_cache.data_digest(d), state_sha=hashlib.sha256(blob).hexdigest(),
+               state_digest=model_cache.graph_digest(rest, m, d),
                state_report=report, cold_build_s=round(cold_s, 2), created=time.strftime("%Y-%m-%d %H:%M:%S"), pid=os.getpid(),
-               modules=mods, packages=SC.packages(), globals={k: [globals_before.get(k) if k.split(":")[0] in mods_before else None, after[k]] for k in cand},
+               modules=mods, packages=model_cache.packages(), globals={k: [globals_before.get(k) if k.split(":")[0] in mods_before else None, after[k]] for k in cand},
                scalars=dict(time=float(d.time)))
     # load it back here and compare with the cold result before anyone can use it
     try:
@@ -278,12 +279,12 @@ def _write(entry, H, args, parts, tracer, specfiles, statcache, cold_s, config, 
         return False, dict(reason=f"stored entry does not load: {type(e).__name__}: {str(e)[:300]}")
     bad = []
     if L["model_digest"] != man["model_digest"]:
-        bad.append("model arrays: " + ",".join(SC.array_diff(SC._arrays(m, SC.MODEL_STRUCTS), SC._arrays(L["model"], SC.MODEL_STRUCTS))[:10]))
-    if SC.data_digest(L["data"]) != man["data_digest"]:
-        bad.append("data arrays: " + ",".join(SC.array_diff(SC._arrays(d), SC._arrays(L["data"]))[:10]))
-    if SC.graph_digest({k: v for k, v in L["H"].items() if k not in ("model", "data", "cache")}, L["model"], L["data"]) != man["state_digest"]:
+        bad.append("model arrays: " + ",".join(model_cache.array_diff(model_cache._arrays(m, model_cache.MODEL_STRUCTS), model_cache._arrays(L["model"], model_cache.MODEL_STRUCTS))[:10]))
+    if model_cache.data_digest(L["data"]) != man["data_digest"]:
+        bad.append("data arrays: " + ",".join(model_cache.array_diff(model_cache._arrays(d), model_cache._arrays(L["data"]))[:10]))
+    if model_cache.graph_digest({k: v for k, v in L["H"].items() if k not in ("model", "data", "cache")}, L["model"], L["data"]) != man["state_digest"]:
         bad.append("Python state differs after loading it back (graph digest)")
-    gd = SC.global_digests(L["G"], L["model"], L["data"])
+    gd = model_cache.global_digests(L["G"], L["model"], L["data"])
     gbad = [k for k in cand if gd.get(k) != after[k]]
     if gbad:
         bad.append(f"module state differs after loading it back: {gbad[:8]}")
@@ -328,16 +329,16 @@ def _restore_globals(man, L, entry_mods, verify=False):
     for k, (before, after) in man.get("globals", {}).items():
         mod = k.split(":")[0]
         if mod in entry_mods:
-            cur = SC.global_digests({k: getattr(sys.modules[mod], k.split(":", 1)[1], None)}, m, d)[k]
+            cur = model_cache.global_digests({k: getattr(sys.modules[mod], k.split(":", 1)[1], None)}, m, d)[k]
             if cur == after:
                 continue
             if before is None or cur != before:
                 return f"module state {k} differs from the cold build's (the caller changed it)"
         todo.append(k)
     for k in todo:
-        SC.restore_global(k, G[k])
+        model_cache.restore_global(k, G[k])
     if verify:
-        got = SC.global_digests({k: getattr(sys.modules[k.split(":")[0]], k.split(":", 1)[1], None) for k in man.get("globals", {})}, m, d)
+        got = model_cache.global_digests({k: getattr(sys.modules[k.split(":")[0]], k.split(":", 1)[1], None) for k in man.get("globals", {})}, m, d)
         bad = [k for k, (_, a) in man.get("globals", {}).items() if got[k] != a]
         if bad:
             raise RuntimeError(f"module state not restored as stored: {bad[:6]}")
@@ -380,18 +381,18 @@ def _load(entry, man, verify_model=False, prefetch=None):
     P = (prefetch or _Prefetch(entry)).get()
     m = P["model"]
     t_m = time.time() - t
-    d = SC.restore_data(m, P["arrays"], P["state"], man.get("scalars", {}))
+    d = model_cache.restore_data(m, P["arrays"], P["state"], man.get("scalars", {}))
     t_d = time.time() - t - t_m
     blob = P["blob"]
     if hashlib.sha256(blob).hexdigest() != man["state_sha"]:
         raise ValueError("state.pkl does not match its manifest")
-    st = SC.loads(blob, m, d)
+    st = model_cache.loads(blob, m, d)
     t_p = time.time() - t - t_m - t_d
     H = dict(model=m, data=d, **st["H"])
     out = dict(H=H, G=st["G"], model=m, data=d, timing=dict(read_s=round(P["read_s"], 2), mjb_s=round(P["mjb_s"], 2), wait_s=round(t_m, 2),
                                                           data_s=round(t_d, 2), state_s=round(t_p, 2)))
     if verify_model:
-        out["model_digest"] = SC.model_digest(m)
+        out["model_digest"] = model_cache.model_digest(m)
     return out
 
 
@@ -404,7 +405,7 @@ def build(cache=True, verify=False, write="sync", **kw):
     returns): a parallel caller with the same key may build cold too; entries are renamed into place whole, so nothing half-written
     is ever read."""
     t0 = time.time()
-    entry_mods = set(SC.loaded_modules())
+    entry_mods = set(model_cache.loaded_modules())
     fn = _build_fn()
     if kw.get("robot") is not None:                     # one normal form: equal robots give one key (and the cold build gets the same)
         from benchmark.home.build import robot_args
@@ -436,7 +437,7 @@ def build(cache=True, verify=False, write="sync", **kw):
                 info["import_s"] = round(time.time() - t1, 2)
             if stale is None:
                 L = _load(entry, man, prefetch=pre)
-                if verify and SC.data_digest(L["data"]) != man["data_digest"]:
+                if verify and model_cache.data_digest(L["data"]) != man["data_digest"]:
                     stale = "loaded data differs from its digest"
             if stale is None:
                 t1 = time.time()
@@ -446,7 +447,7 @@ def build(cache=True, verify=False, write="sync", **kw):
                     H = L["H"]
                     info.update(hit=True, **L["timing"], total_s=round(time.time() - t0, 2), cold_build_s=man.get("cold_build_s"))
                     os.utime(os.path.join(entry, "manifest.json"))
-                    if SC.HASHED:
+                    if model_cache.HASHED:
                         _save_statcache(statcache)
                     H["cache"] = info
                     return H
@@ -454,15 +455,15 @@ def build(cache=True, verify=False, write="sync", **kw):
             info["reason"] = stale
         else:
             info["reason"] = "no entry"
-        config = SC.module_config()
-        mods_before = set(SC.loaded_modules())
-        globals_before = SC.global_digests(SC.module_globals(mods_before, GLOBAL_EXCLUDE))
+        config = model_cache.module_config()
+        mods_before = set(model_cache.loaded_modules())
+        globals_before = model_cache.global_digests(model_cache.module_globals(mods_before, GLOBAL_EXCLUDE))
         t1 = time.time()
-        with SC.Tracer() as tr, SC.SpecFiles() as sf:
+        with model_cache.Tracer() as tr, model_cache.SpecFiles() as sf:
             H = fn(**kw)
         cold = time.time() - t1
         info["cold_build_s"] = round(cold, 2)
-        config.update({k: v for k, v in SC.module_config().items() if k not in config})
+        config.update({k: v for k, v in model_cache.module_config().items() if k not in config})
         if write == "background":
             pid = os.fork()
             if pid == 0:                                                   # the copy: write, check, prune, then leave at once

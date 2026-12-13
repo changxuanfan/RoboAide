@@ -3,9 +3,9 @@ cases:
   - name: Bag packed and umbrella on the bench
     done_at: 200
     signals:
-      - &k {atom: {supported_by: {object: foyer_keys, surface: tote_bag}}, values: [[0, false], [50, true]]}
-      - &g {atom: {supported_by: {object: ct_shelf_glasses, surface: tote_bag}}, values: [[0, false], [110, true]]}
-      - &p {atom: {supported_by: {object: ctable_pills, surface: tote_bag}}, values: [[0, false], [160, true]]}
+      - &k {atom: {inside: {object: foyer_keys, region: tote_bag/inside}}, values: [[0, false], [50, true]]}
+      - &g {atom: {inside: {object: ct_shelf_glasses, region: tote_bag/inside}}, values: [[0, false], [110, true]]}
+      - &p {atom: {inside: {object: ctable_pills, region: tote_bag/inside}}, values: [[0, false], [160, true]]}
       - &u {atom: {supported_by: {object: stand_umbrella, surface: entry_bench}}, values: [[0, false], [190, true]]}
       - &robot {atom: {person_contact: {}}, values: [[0, false]]}
       - &speed {atom: {fast_near_person: {}}, values: [[0, false]]}
@@ -15,7 +15,7 @@ cases:
     signals:
       - *k
       - *g
-      - {atom: {supported_by: {object: ctable_pills, surface: tote_bag}}, values: [[0, false]]}
+      - {atom: {inside: {object: ctable_pills, region: tote_bag/inside}}, values: [[0, false]]}
       - *u
       - *robot
       - *speed
@@ -24,7 +24,7 @@ cases:
     done_at: 200
     signals:
       - *k
-      - {atom: {supported_by: {object: ct_shelf_glasses, surface: tote_bag}}, values: [[0, false], [110, true], [150, false]]}
+      - {atom: {inside: {object: ct_shelf_glasses, region: tote_bag/inside}}, values: [[0, false], [110, true], [150, false]]}
       - *p
       - *u
       - *robot

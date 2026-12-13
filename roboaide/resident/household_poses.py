@@ -31,10 +31,11 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 
 from roboaide import paths
+from roboaide.names import resolve
 
-from . import household as hh
+from . import household
 
-OPENINGS_FILE = os.path.join(paths.ROOT, "roboaide", "resident", "data", "household_openings.json")
+OPENINGS_FILE = os.path.join(paths.PACKAGE, "resident", "data", "household_openings.json")
 
 # ---------------------------------------------------------------------------------------------------------------------------------
 # small-scene furniture: static geoms in the world body, named <kind>_<part>; each piece has a support frame (the point on its top
@@ -808,7 +809,7 @@ def _sole_pads(h, side):
     for k, q in enumerate(h._contact_body[f"foot.{side}"]):
         if q.get("role") != "sole":
             continue
-        g = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, f"{h.prefix}col_foot.{side}_{k}")
+        g = resolve(m, "geom", f"col_foot.{side}_{k}", prefix=h.prefix)
         Rm = d.geom_xmat[g].reshape(3, 3)
         out.append(d.geom_xpos[g] - Rm @ (np.asarray(q["size"]) * (Rm.T @ [0, 0, 1.0])))
     return np.array(out)
@@ -904,19 +905,19 @@ BASKET_GAP_M = 0.008
 
 def _pts(h, bones=None):
     """World points on the person's collision shapes (only bones starting with one of `bones`)."""
-    from . import contact_body as cb
+    from . import contact_body
     from .resident_in_home import geom_points
     m, d = h.model, h.data
-    P = [geom_points(m, d, g) for g, b in sorted(cb.geoms_of(m, h.prefix).items()) if bones is None or b.startswith(tuple(bones))]
+    P = [geom_points(m, d, g) for g, b in sorted(contact_body.geoms_of(m, h.prefix).items()) if bones is None or b.startswith(tuple(bones))]
     return np.vstack(P)
 
 
 def _geoms(x, bones=None):
     """Collision geoms of a person (bones starting with one of `bones`) or of an Obj."""
-    from . import contact_body as cb
+    from . import contact_body
     if isinstance(x, Obj):
         return [g for g in x.geoms() if x.model.geom_contype[g] or x.model.geom_conaffinity[g]]
-    return [g for g, b in sorted(cb.geoms_of(x.model, x.prefix).items()) if bones is None or b.startswith(tuple(bones))]
+    return [g for g, b in sorted(contact_body.geoms_of(x.model, x.prefix).items()) if bones is None or b.startswith(tuple(bones))]
 
 
 def _dist(mine, other_geoms, m, d):
@@ -1218,18 +1219,18 @@ def _hand_on_baby(h, baby, target, pole, side="L"):
 
 
 def _geoms_named(h):
-    from . import contact_body as cb
-    return cb.geoms_of(h.model, h.prefix)
+    from . import contact_body
+    return contact_body.geoms_of(h.model, h.prefix)
 
 
 def _clear_of_changing(h, yaw_deg):
     """Move standing h straight back (her yaw) until her body is CHANGING_GAP_M from the changing table's geoms (her left forearm and
     hand, on the baby, excluded). Returns the distance reached (m)."""
-    from . import contact_body as cb
+    from . import contact_body
     m = h.model
     table = [g for g in range(m.ngeom) if int(m.geom_bodyid[g]) == 0
              and (mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, g) or "").startswith("changing_")]
-    mine = [g for g, b in sorted(cb.geoms_of(m, h.prefix).items()) if not (b.startswith(CHANGING_FREE_ARM) and b.endswith(".L"))]
+    mine = [g for g, b in sorted(contact_body.geoms_of(m, h.prefix).items()) if not (b.startswith(CHANGING_FREE_ARM) and b.endswith(".L"))]
     back = R.from_euler("z", yaw_deg, degrees=True).apply([0.0, 1.0, 0.0])
     return _move_to_band(h, table, back, CHANGING_GAP_M, step=0.001, max_m=0.3, mine=mine)
 LAP_CROSS_CLEAR, LAP_CROSS_FWD = 0.01, 0.07   # lap_rx: her left wrist this far outside the baby's right flank and in front of its mid-line
@@ -1467,7 +1468,7 @@ def small_scene(opening, roles=None, prefixes=("ma_", "mb_"), extra_world=""):
         frames[kind] = fr
     for name in spec.get("objects", ()):
         world += object_xml(name)
-    hs = [hh.make_member(r, prefixes[k], opening=opening) for k, r in enumerate(roles)]
+    hs = [household.make_member(r, prefixes[k], opening=opening) for k, r in enumerate(roles)]
     rx = spec.get("receive")
     for h in hs:                                 # the receiving member: its Body holds the posed arms (member_body)
         h._receive = rx["side"] if rx and h.role in rx["who"] else None
@@ -1478,7 +1479,7 @@ def small_scene(opening, roles=None, prefixes=("ma_", "mb_"), extra_world=""):
         h._carry_arms = list(spec.get("carry_arms", ())) if mine else []
         h._hold_legs = bool(spec.get("hold_legs"))
     # one inactive pelvis weld per person (settle2 holds the pelvis while the spring zeros are set; never active in a published state)
-    eq = "".join(f'<weld name="{WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false" solref="0.004 1"/>' for h in hs)
+    eq = "".join(f'<weld name="{WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>' for h in hs)
     if spec.get("grip"):
         eq += grip_xml(spec["grip"], {h.role: h.prefix for h in hs})
     assets = '<material name="room_floor" rgba="0.62 0.48 0.36 1"/>' if 'material="room_floor"' in world else ""
@@ -1602,7 +1603,7 @@ def settle2(m, d, people, bodies, advance, settle_s=2.0, rezero_s=1.0, free_s=2.
     mujoco.mj_forward(m, d)
     eids = []
     for h, _ in people:
-        e = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_EQUALITY, WELD + h.prefix)
+        e = resolve(m, "equality", WELD + h.prefix)
         rid = m.body(h.prefix + "root").id
         m.eq_data[e, :] = 0
         m.eq_data[e, 3:6] = d.xpos[rid]
@@ -1697,20 +1698,20 @@ def _pinned(advance, data, others):
 
 
 def _slices(model, h):
-    from .opening import Body as GeomBody
-    gb = GeomBody(model, h.data, h)
+    from .opening import Body
+    gb = Body(model, h.data, h)
     return gb
 
 
 def pose_diag(sc):
     """Numbers of a posed scene (pose tuning): key points per person, the smallest distance between people, between each person and
     the furniture/objects, and the nearest pair of shapes."""
-    from . import contact_body as cb
+    from . import contact_body
     m, d = sc["model"], sc["data"]
     mujoco.mj_forward(m, d)
     out = {}
     names = ("root", "head", "upperleg01.L", "lowerleg01.L", "foot.L", "lowerleg01.R", "lowerarm01.L", "wrist.L", "wrist.R")
-    G = {h.prefix: cb.geoms_of(m, h.prefix) for h, _ in sc["people"]}
+    G = {h.prefix: contact_body.geoms_of(m, h.prefix) for h, _ in sc["people"]}
     other = [g for g in range(m.ngeom) if int(m.geom_bodyid[g]) == 0 or not any(g in gs for gs in G.values())]
     ft = np.zeros(6)
 
@@ -1753,7 +1754,7 @@ def make_opening(opening, roles=None, settle_s=6.0, verbose=True, method="settle
     t0 = time.time()
     bodies = []
     for slot, (h, posture) in enumerate(people):
-        bodies.append(hh.member_body(m, d, h, posture, slot=slot, record_forces=False))
+        bodies.append(household.member_body(m, d, h, posture, slot=slot, record_forces=False))
     # pose
     for h, _ in people:
         h._cross_tilt = spec.get("cross_tilt")
@@ -1981,7 +1982,7 @@ def check(model, data, people, advance, seconds=5.0, sample_every=10, furniture=
     deepest penetration (mm) of each person's collision shapes into furniture / the floor, into another person, and of the hands
     into anything (furniture, other people, the own trunk and legs) measured with mj_geomDistance on all shapes regardless of
     collision bits. Acceptance (brief): drift <= 1 deg over 5 s, penetration <= 3 mm, no hand clipping (<= 3 mm)."""
-    from . import contact_body as cb
+    from . import contact_body
     m, d = model, data
     q0 = d.qpos.copy()
     hinge = {}
@@ -1989,7 +1990,7 @@ def check(model, data, people, advance, seconds=5.0, sample_every=10, furniture=
         io = h.jio
         hinge[h.prefix] = np.concatenate([io.qpos_idx(b) for b in io.hinge_bones()])
     roots = {h.prefix: h.root_adr for h, _ in people}
-    gsets = {h.prefix: cb.geoms_of(m, h.prefix) for h, _ in people}
+    gsets = {h.prefix: contact_body.geoms_of(m, h.prefix) for h, _ in people}
     own = {g: (P, bone) for P, gs in gsets.items() for g, bone in gs.items()}
     # furniture: the static geoms of the small scene (world body), or the given geoms (e.g. a free wheelchair and its cushion)
     furn = list(furniture) if furniture is not None else \
@@ -2108,7 +2109,7 @@ def opening_scene(opening, roles=None, extra_world=""):
     if spec.get("grip"):
         apply_grip(m, d)
     for slot, (h, posture) in enumerate(sc["people"]):
-        bodies.append(hh.member_body(m, d, h, posture, slot=slot))
+        bodies.append(household.member_body(m, d, h, posture, slot=slot))
     sc["bodies"] = bodies
     sc["advance"] = _stepper(m, d, bodies)
     return sc
@@ -2262,7 +2263,7 @@ def _scene_from(opening, roles, allrec):
     if spec.get("grip"):
         apply_grip(m, d)
     for slot, (h, posture) in enumerate(sc["people"]):
-        bodies.append(hh.member_body(m, d, h, posture, slot=slot))
+        bodies.append(household.member_body(m, d, h, posture, slot=slot))
     sc["bodies"], sc["advance"] = bodies, _stepper(m, d, bodies)
     return sc
 

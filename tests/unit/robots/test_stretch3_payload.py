@@ -17,8 +17,8 @@ import mujoco
 import numpy as np
 
 from roboaide.robots import stretch3
-from tests.unit.behaviors import rig as testkit
-from tests.unit.robots import rig_stretch3 as bench
+from tests.unit.behaviors import rig
+from tests.unit.robots import rig_stretch3
 
 PFX = "robot/"
 OUT = os.path.join(tempfile.gettempdir(), "roboaide-tests", "robots/stretch3")
@@ -26,7 +26,7 @@ REC = {}
 
 
 def fresh(world_xml="", kg=0.0, lift=None, arm=None, yaw=None):
-    m, d = bench.scene(world_xml=world_xml, edit=bench.payload(kg) if kg else None)
+    m, d = rig_stretch3.scene(world_xml=world_xml, edit=rig_stretch3.payload(kg) if kg else None)
     stretch3.place(m, d, PFX, (0, 0, 0))
     q = lambda n: m.jnt_qposadr[m.joint(PFX + n).id]
     if lift is not None:
@@ -38,7 +38,7 @@ def fresh(world_xml="", kg=0.0, lift=None, arm=None, yaw=None):
         d.qpos[q("joint_wrist_yaw")] = yaw
     mujoco.mj_forward(m, d)
     drv = stretch3.Driver(m, d, PFX)
-    bench.settle(m, d, drv, 0.3)
+    rig_stretch3.settle(m, d, drv, 0.3)
     return m, d, drv
 
 
@@ -52,12 +52,12 @@ def payload(c):
         m, d, drv = fresh(kg=2.0, lift=0.3, yaw=0.0)
         n = drv.native
         drv.joints("torso", [lift], None)
-        bench.run(m, d, drv, 8.0)
+        rig_stretch3.run(m, d, drv, 8.0)
         drv.joints("arm_right", [0.52, 0.0, 0.0, 0.0], None)
-        bench.run(m, d, drv, 5.0)
+        rig_stretch3.run(m, d, drv, 5.0)
         s0 = drv.state()
         ee0 = np.array(s0["ee"]["right"]["pos"])
-        bench.run(m, d, drv, 5.0)
+        rig_stretch3.run(m, d, drv, 5.0)
         s = drv.state()
         ee = np.array(s["ee"]["right"]["pos"])
         sag_lift = lift - s["joints"]["joint_lift"]["q"]
@@ -72,7 +72,7 @@ def payload(c):
     # with 2 kg at full extension raise the lift from 0.5 to 1.0: speed reaches 0.11 (default) without falsely triggering contact protection
     tr = []
     drv.joints("torso", [1.0], None)
-    bench.run(m, d, drv, 6.0, lambda: tr.append((d.time, n.lift.status["pos"], n.lift.status["effort_pct"])))
+    rig_stretch3.run(m, d, drv, 6.0, lambda: tr.append((d.time, n.lift.status["pos"], n.lift.status["effort_pct"])))
     tr = np.array(tr)
     v = np.gradient(tr[:, 1], tr[:, 0])
     c.ok("raising with 2 kg at full extension: cruise 0.11 m/s (default, ±3%), largest effort < 70% (no false trigger), reaches 1.0", abs(np.max(v) - 0.11) < 0.0033 and tr[:, 2].max() < 70 and abs(tr[-1, 1] - 1.0) < 1e-3,
@@ -101,7 +101,7 @@ def guard(c):
                 mujoco.mj_contactForce(m, d, i, f)
                 tot += f[0]
         log.append((d.time, n.lift.status["pos"], n.lift.status["effort_pct"], tot, n.lift.status["guarded_event"]))
-    bench.run(m, d, drv, 4.0, each)
+    rig_stretch3.run(m, d, drv, 4.0, each)
     log = np.array(log)
     stop = log[log[:, 4] >= 1]
     hold = log[-200:, 3].mean()
@@ -126,7 +126,7 @@ def guard(c):
         log.append((d.time, n.arm.status["force"], tot, n.arm.status["guarded_event"]))
     n.arm.move_to(0.52)
     n.push_command()
-    bench.run(m, d, drv, 3.0, each2)
+    rig_stretch3.run(m, d, drv, 3.0, each2)
     log = np.array(log)
     hold = log[-200:, 2].mean()
     c.ok("telescoping arm against a wall: stops at 55% effort (135 N), 1 contact event, then holds where it stopped (remaining force < 30 N)", n.arm.status["guarded_event"] >= 1 and not n.arm.is_moving() and hold < 30,
@@ -138,7 +138,7 @@ def guard(c):
 
 
 def main():
-    c = testkit.Check("Stretch 3: rated load, contact protection")
+    c = rig.Check("Stretch 3: rated load, contact protection")
     payload(c)
     guard(c)
     os.makedirs(OUT, exist_ok=True)

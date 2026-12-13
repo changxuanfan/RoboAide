@@ -40,9 +40,9 @@ Status of a number: `sensor maker` (the device's maker publishes it), `robot mak
 
 import numpy as np
 
-from roboaide.render.presets import AGENT as _AGENT
+from roboaide.render.presets import AGENT
 
-COLOUR_LONG_SIDE = max(_AGENT["res"])   # colour pictures are given with the device's proportions, the long side that of the robot's
+COLOUR_LONG_SIDE = max(AGENT["res"])   # colour pictures are given with the device's proportions, the long side that of the robot's
                                # view preset (presets.AGENT: 854 x 480 for a 16:9 camera, JPEG quality 85, about 55 KB)
 RAY_LENGTH_M = 50.0            # how far a depth ray is followed: farther than any room; not a property of a device
 DEFAULT_COLOUR_SIZE = (COLOUR_LONG_SIDE, COLOUR_LONG_SIDE * 9 // 16)       # a 16:9 camera's picture
@@ -302,7 +302,7 @@ def add_project_cameras(spec, robot):
             if ref is not None:
                 g = owner.add_geom(rgba=list(ref.rgba), group=int(ref.group), **kw)
                 g.contype, g.conaffinity, g.condim, g.priority = ref.contype, ref.conaffinity, ref.condim, ref.priority
-                g.friction, g.solref, g.solimp, g.solmix, g.margin = list(ref.friction), list(ref.solref), list(ref.solimp), ref.solmix, ref.margin
+                g.friction, g.solref, g.solimp, g.margin = list(ref.friction), list(ref.solref), list(ref.solimp), ref.margin
 
         if mt.get("embedded"):              # inside the hand: nothing sticks out; the lens is a mark on the surface, the device's mass sits behind it
             body = parent.add_body(name=c["colour"].replace("_rgb", "") + "_cam", pos=(pos - look * hz).tolist(), quat=_quat(look, up).tolist())

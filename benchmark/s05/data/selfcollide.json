@@ -18,18 +18,6 @@
 },
 "about": "S05 per-object self-collision table (roboaide/physics/selfcollide.py format); rows are written by the self-collision scan when multi-body objects are published.",
 "assets": {
-"bed_single_rail": {
-"signature": "f4de583a5b980d97",
-"n_bodies": 6,
-"n_geoms": 77,
-"exclude_bodies": [],
-"pairs": [],
-"counts": {
-"design": 2,
-"idle": 14
-},
-"review": []
-},
 "desk_lamp": {
 "signature": "bcb8cf0d65376cfd",
 "n_bodies": 5,
@@ -249,24 +237,23 @@
 "review": []
 },
 "star_projector": {
-"signature": "11c2b9822029097c",
+"signature": "b0ff4856d35033dd",
 "n_bodies": 3,
-"n_geoms": 8,
+"n_geoms": 5,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"design": 6,
-"jam": 1,
-"idle": 1
+"design": 4,
+"jam": 1
 },
 "review": [
 {
 "kind": "travel passes through part",
 "b1": "base",
 "b2": "button",
-"g1": "base_lvA_3",
+"g1": "base_r3_1",
 "g2": "button_c0",
-"depth_mm": 0.46,
+"depth_mm": 1.22,
 "where": "button_press=0.0025",
 "rel": "parent",
 "note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
@@ -301,21 +288,21 @@
 "review": []
 },
 "wardrobe_sliding": {
-"signature": "094b49ad30b834c5",
+"signature": "7b0fd9276bb71edb",
 "n_bodies": 4,
 "n_geoms": 31,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {
-"keep": 24,
+"keep": 10,
 "idle": 10
 },
 "review": []
 },
 "craft_cabinet": {
-"signature": "9d5131c84bf72c4c",
+"signature": "e37f8a88a0549810",
 "n_bodies": 3,
-"n_geoms": 20,
+"n_geoms": 22,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -340,36 +327,11 @@
 ]
 ],
 "counts": {
-"seat": 1,
-"jam": 1,
 "collide": 4,
-"keep": 1,
-"idle": 9
+"keep": 3,
+"idle": 12
 },
-"review": [
-{
-"kind": "rest overlap",
-"b1": "carcass",
-"b2": "drawer",
-"g1": "carcass_prim5",
-"g2": "drawer_prim3",
-"depth_mm": 2.0,
-"where": "qpos0",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "travel passes through part",
-"b1": "carcass",
-"b2": "drawer",
-"g1": "carcass_prim5",
-"g2": "drawer_prim7",
-"depth_mm": 11.0,
-"where": "drawer_slide=0.1224",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-}
-]
+"review": []
 },
 "aquarium_cabinet": {
 "signature": "2bddea25ec175b21",
@@ -1214,6 +1176,15 @@
 "note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
 }
 ]
+},
+"bed_single": {
+"signature": "77c3fb26e4604788",
+"n_bodies": 4,
+"n_geoms": 59,
+"exclude_bodies": [],
+"pairs": [],
+"counts": {},
+"review": []
 }
 }
 }

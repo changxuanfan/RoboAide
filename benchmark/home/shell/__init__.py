@@ -18,12 +18,11 @@ with the shell's own casing and is listed in meta["pending_fixtures"].
 import json
 import os
 
-from benchmark.common import load_home  # (re-exported: SH.load_home)
+from benchmark.common import load_home
 from roboaide import paths
 
 from . import fixtures as FX
-from . import geometry as GE
-from . import plan2d
+from . import geometry, plan2d
 from .look import environment, fragment
 
 OWNED_EXTERIOR = {"s03": ("balcony", "porch")}            # exterior spaces a room builds (home.json: "built by s03")
@@ -32,7 +31,7 @@ HINGED = ("door_hinged", "door_hinged_entry")
 
 def published_skirting(room):
     """Names of the skirting runs published for this room (benchmark/<room>/data/shell.json "skirting")."""
-    p = os.path.join(paths.ROOT, "benchmark", room, "data", "shell.json")
+    p = paths.room_data(room, "shell.json")
     if not os.path.exists(p):
         return set()
     with open(p, encoding="utf-8") as f:
@@ -40,7 +39,7 @@ def published_skirting(room):
 
 
 def load_shell(room):
-    p = os.path.join(paths.ROOT, "benchmark", room, "data", "shell.json")
+    p = paths.room_data(room, "shell.json")
     if not os.path.exists(p):
         return {}
     with open(p, encoding="utf-8") as f:
@@ -69,7 +68,7 @@ def build(mode, materials=None, hdri=None, **kw):
     spec = load_shell(room)
     R = home["rooms"][room]
     ox, oy = R["origin"]
-    G = GE.Geo(ox, oy, prefix="shell")
+    G = geometry.Geo(ox, oy, prefix="shell")
     rs = plan2d.runs(home, room)
     allb = plan2d.boxes(home)
     mine = [b for b in allb if b.room == room and not b.exterior]
@@ -89,20 +88,20 @@ def build(mode, materials=None, hdri=None, **kw):
     for r in rs:
         fin_in = _wall_finish(spec, room, r.zone, r.side)
         fin_out = "render_stucco_warm" if r.kind == "exterior" else "paint_warm_white"
-        top = (R.get("ceiling_m") or 2.7) + GE.CEIL_T
+        top = (R.get("ceiling_m") or 2.7) + geometry.CEIL_T
         if r.kind == "exterior":
             top = max(top, 2.9)
-        GE.wall(G, r, top, fin_in, fin_out)
+        geometry.wall(G, r, top, fin_in, fin_out)
         for h in r.holes:
             if h.sill == 0:
-                GE.threshold(G, r, h, flush=h.id in fx)
+                geometry.threshold(G, r, h, flush=h.id in fx)
             if h.id in fx:
                 continue
             if h.kind in HINGED:
-                GE.casing(G, r, h, "oak_oiled", both=False)
+                geometry.casing(G, r, h, "oak_oiled", both=False)
                 pending.append(dict(opening=h.id, fixture="door_entry" if h.kind == "door_hinged_entry" else "door_interior_*", by="kit-b"))
             elif h.kind == "window":
-                GE.sill(G, r, h)
+                geometry.sill(G, r, h)
                 pending.append(dict(opening=h.id, fixture="window (kit-b B.2)", by="kit-b"))
             elif h.kind.startswith("glass_slider"):
                 pending.append(dict(opening=h.id, fixture="glass slider (kit-b B.1)", by="kit-b"))
@@ -117,14 +116,14 @@ def build(mode, materials=None, hdri=None, **kw):
                                    yaw=FX.yaw_dir(sk["dir"]), raw=True, fixed=True))
         else:
             skirt_missing.append(name)
-            GE.skirting_piece(G, sk, "oak_oiled")
+            geometry.skirting_piece(G, sk, "oak_oiled")
     # floors (zones in the room's local frame in shell.json -> home frame)
     default_floor, fzones = _floor_spec(spec)
     zones = [((z["box"][0][0] + ox, z["box"][0][1] + oy), (z["box"][1][0] + ox, z["box"][1][1] + oy), z["material"]) for z in fzones]
     ceil_fin = (spec.get("ceiling") or {}).get("finish", "paint_white")
     for b in mine:
-        GE.floor(G, b.lo, b.hi, default_floor, zones)
-        GE.ceiling(G, b.lo, b.hi, R.get("ceiling_m") or 2.7, ceil_fin)
+        geometry.floor(G, b.lo, b.hi, default_floor, zones)
+        geometry.ceiling(G, b.lo, b.hi, R.get("ceiling_m") or 2.7, ceil_fin)
     bh = (spec.get("ceiling") or {}).get("bulkhead")
     if bh:
         (x0, y0, z0), (x1, y1, z1) = bh["box"]
@@ -134,7 +133,7 @@ def build(mode, materials=None, hdri=None, **kw):
     # exterior spaces this room builds
     ext = [b for b in allb if b.room in OWNED_EXTERIOR.get(room, ())]
     for b in ext:
-        GE.floor(G, b.lo, b.hi, "paving_stone" if b.room == "porch" else "tile_outdoor_terracotta", zones, tag="floor_" + b.room)
+        geometry.floor(G, b.lo, b.hi, "paving_stone" if b.room == "porch" else "tile_outdoor_terracotta", zones, tag="floor_" + b.room)
     fixture_rows = [dict(object=f["object"], name="shell_" + f["opening"], xy=[f["xy"][0] - ox, f["xy"][1] - oy], z=f["z"], yaw=f["yaw"],
                          raw=True, fixed=True) for f in fixtures]
     dev_rows, wiring = FX.devices(spec, rs, (ox, oy))
@@ -170,7 +169,7 @@ def _balcony(G, home, soffit=True):
     t = 0.12
     # soffit: the upper floor's balcony slab, 0.3 m beyond the parapet
     if soffit:
-        GE.ceiling(G, (x0 - 0.3, y0), (x1 + 0.3, y1 + 0.3), soff, "render_stucco_warm", tag="soffit_balcony")
+        geometry.ceiling(G, (x0 - 0.3, y0), (x1 + 0.3, y1 + 0.3), soff, "render_stucco_warm", tag="soffit_balcony")
     # parapet: 0.5 m rendered upstand, steel railing to 1.1 m (pickets 0.11 m apart, top rail); collision panel for the railing
     sw = b.get("side_wall") or {}                       # home.json: a solid side wall (floor to soffit) where the room hangs things
     if sw.get("side") in ("west", "east"):
@@ -203,14 +202,14 @@ def _porch(G, home):
         return
     (x0, y0), (x1, y1) = p["interior"]
     h = p.get("ceiling_m") or 2.7
-    GE.ceiling(G, (x0, y0 - 0.2), (x1 + 0.15, y1 + 0.15), h, "render_stucco_warm", tag="roof_porch")
+    geometry.ceiling(G, (x0, y0 - 0.2), (x1 + 0.15, y1 + 0.15), h, "render_stucco_warm", tag="roof_porch")
     for cx, cy in ((x1, y0), (x1, y1)):
         G.box("porch_column", (cx - 0.12, cy - 0.06 if cy == y0 else cy - 0.06, 0.0), (cx + 0.0, cy + 0.06, h), finish="render_stucco_warm", material="painted_wall")
     # the nursery's exterior wall bounds the porch on the south (context; S06's own shell builds it in home mode)
     G.box("context_s06_north", (x0, y0 - 0.2, -0.1), (x1, y0, h), finish="render_stucco_warm", material="painted_wall")
     # three steps down to the garden on the east side (0.15 m risers)
     for i in range(3):
-        G.box("porch_step", (x1 + i * 0.3, y0 + 0.3, GE.PLINTH_Z), (x1 + (i + 1) * 0.3, y1 - 0.3, -0.15 * (i + 1) + 0.0), finish="paving_stone", material="stone")
+        G.box("porch_step", (x1 + i * 0.3, y0 + 0.3, geometry.PLINTH_Z), (x1 + (i + 1) * 0.3, y1 - 0.3, -0.15 * (i + 1) + 0.0), finish="paving_stone", material="stone")
 
 
 def _plinth_and_ground(G, home, room):
@@ -219,34 +218,34 @@ def _plinth_and_ground(G, home, room):
     X1 = max(b.hi[0] for b in bx) + 0.4
     Y0 = min(b.lo[1] for b in bx) - 0.4
     Y1 = max(b.hi[1] for b in bx) + 0.4
-    G.box("plinth", (X0, Y0, GE.PLINTH_Z), (X1, Y1, -GE.FLOOR_T), finish="render_stucco_warm", collide=False)
+    G.box("plinth", (X0, Y0, geometry.PLINTH_Z), (X1, Y1, -geometry.FLOOR_T), finish="render_stucco_warm", collide=False)
     # near-field ground (lawn) 8 m around the building, slightly above the backdrop's ground to avoid z-fighting
-    G.box("ground", (X0 - 8, Y0 - 8, GE.PLINTH_Z - 0.05), (X1 + 8, Y1 + 8, GE.PLINTH_Z + 0.01), finish="lawn", collide=False)
+    G.box("ground", (X0 - 8, Y0 - 8, geometry.PLINTH_Z - 0.05), (X1 + 8, Y1 + 8, geometry.PLINTH_Z + 0.01), finish="lawn", collide=False)
     p = home["rooms"].get("porch")
     if p:
         (px0, py0), (px1, py1) = p["interior"]
-        G.box("path", (px1 + 0.9, py0 + 0.3, GE.PLINTH_Z + 0.01), (px1 + 7.0, py1 - 0.3, GE.PLINTH_Z + 0.02), finish="paving_stone", collide=False)
+        G.box("path", (px1 + 0.9, py0 + 0.3, geometry.PLINTH_Z + 0.01), (px1 + 7.0, py1 - 0.3, geometry.PLINTH_Z + 0.02), finish="paving_stone", collide=False)
     # collision-only ground (robots go outside only at the doors): the plinth's ledge, the near-field lawn and
     # the path fitted to their visible tops, the porch steps (two 0.3 m treads, their own collision) cut out; beyond the 8 m lawn the
     # catch plane at the garden's level
     steps = [((px1, py0 + 0.3), (px1 + 0.6, py1 - 0.3))] if p else []
     path = [((px1 + 0.9, py0 + 0.3), (px1 + 7.0, py1 - 0.3))] if p else []
-    GE.ground(G, "plinth", (X0, Y0), (X1, Y1), -GE.FLOOR_T, holes=steps, bottom=GE.PLINTH_Z)
+    geometry.ground(G, "plinth", (X0, Y0), (X1, Y1), -geometry.FLOOR_T, holes=steps, bottom=geometry.PLINTH_Z)
     if p:                                # the plinth's ledge drawn over the treads it covers: from each tread's top up to the ledge
         for i in range(2):
             a, b = (px1 + i * 0.3, py0 + 0.3), (min(px1 + (i + 1) * 0.3, X1), py1 - 0.3)
             if b[0] > a[0]:
-                GE.ground(G, "plinth", a, b, -GE.FLOOR_T, bottom=-0.15 * (i + 1))
-    GE.ground(G, "lawn", (X0 - 8, Y0 - 8), (X1 + 8, Y1 + 8), GE.PLINTH_Z + 0.01, holes=[((X0, Y0), (X1, Y1))] + steps + path,
+                geometry.ground(G, "plinth", a, b, -geometry.FLOOR_T, bottom=-0.15 * (i + 1))
+    geometry.ground(G, "lawn", (X0 - 8, Y0 - 8), (X1 + 8, Y1 + 8), geometry.PLINTH_Z + 0.01, holes=[((X0, Y0), (X1, Y1))] + steps + path,
               material="painted_wall")
     for lo, hi in path:
-        GE.ground(G, "path", lo, hi, GE.PLINTH_Z + 0.02)
-    GE.ground_catch(G)
+        geometry.ground(G, "path", lo, hi, geometry.PLINTH_Z + 0.02)
+    geometry.ground_catch(G)
     # a hedge in front of the foyer window, shrubs beside the porch (no hedge in front of the balcony: from the
     # balcony it read as a leaf privacy screen on the railing)
-    G.box("hedge", (4.9, 5.7, GE.PLINTH_Z), (7.7, 6.3, GE.PLINTH_Z + 1.1), finish="hedge_leaf", collide=False)
+    G.box("hedge", (4.9, 5.7, geometry.PLINTH_Z), (7.7, 6.3, geometry.PLINTH_Z + 1.1), finish="hedge_leaf", collide=False)
     if p:
-        G.box("shrub", (px1 + 0.95, py1 - 0.1, GE.PLINTH_Z), (px1 + 1.8, py1 + 0.7, GE.PLINTH_Z + 0.9), finish="hedge_leaf", collide=False)
+        G.box("shrub", (px1 + 0.95, py1 - 0.1, geometry.PLINTH_Z), (px1 + 1.8, py1 + 0.7, geometry.PLINTH_Z + 0.9), finish="hedge_leaf", collide=False)
 
 
 def _context_rooms(G, home, room, rs):

@@ -9,6 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.path.insert(0, ROOT)
 from roboaide.behaviors import World
 from roboaide.behaviors.devices import bindings_call_system
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, build, push
 
 C = Check("home-wide call system")
@@ -33,29 +34,29 @@ C.ok("found every key: 2 panels (call, cancel, pull cord), the pendant, the S04 
 C.ok("indicators: each panel's LED plus the extra ones", cs["bind"]["indicators"] == ["s02_call_panel_led_call", "s03_call_panel_led_call", "corridor_door_light"])
 w = World(m, d, B)
 O, snd = w.observables, w.fields["sound"]
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("at rest: no call, indicators off, silent", not O()["call.active"] and w.visual_state["emission:s03_call_panel_led_call"][0] == 0.0 and snd.events() == [])
 
 push(w, "s02_call_panel_panel_call", 6.0, 0.1)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 ev = snd.events(kind="call")
 C.ok("S02 panel key: a call, every indicator lit (S03's panel too), one call tone from that key",
      O()["call.active"] and O()["call.last_source"] == "s02_call_panel/panel_call" and w.visual_state["emission:s03_call_panel_led_call"][0] == 1.0
      and w.visual_state["emission:corridor_door_light"][0] == 1.0 and len(ev) == 1 and ev[0]["source"] == "s02_call_panel/panel_call"
      and ev[0]["loudness_db"] == 70.0, ev)
 push(w, "pendant_call_press", 6.0, 0.1)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("the pendant during the call: a repeat (press counted, no second call, no second tone)", O()["call.press_count"] == 2 and O()["call.call_count"] == 1
      and len(snd.events(kind="call")) == 1)
 push(w, "s03_call_panel_panel_cancel", 6.0, 0.1)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("cancel at the S03 panel ends it: indicators off, no cancel tone by default", not O()["call.active"] and O()["call.cancel_count"] == 1
      and w.visual_state["emission:s02_call_panel_led_call"][0] == 0.0 and len(snd.events()) == 1)
 push(w, "cord_wc_pull", 30.0, 0.1)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("the S04 pull cord raises a new call with its own tone", O()["call.active"] and O()["call.call_count"] == 2 and snd.any_sound(kind="call", source="cord_wc/pull"))
 push(w, "shop_call_panel_panel_call", 6.0, 0.1)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("the excluded panel's key does nothing", O()["call.press_count"] == 3)
 C.ok("nothing found: no bindings", bindings_call_system(build(key("lamp_switch", 0, 0))[0]) == [])
 C.done()

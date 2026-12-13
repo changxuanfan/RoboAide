@@ -31,8 +31,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from roboaide import paths
-from roboaide.physics import model as world
-from roboaide.physics import step as stepper
+from roboaide.physics import materials, model, step
 from roboaide.physics.asset import Asset
 from roboaide.physics.monitor import Monitor
 
@@ -104,11 +103,12 @@ class Case:
         self.lo, self.hi = lo, hi
         eq = a.meta.get("equality") or ""
         eq = "".join(eq.replace("{P}", p) for p in ("o_",) + (("u_",) if 'name="u_' in extra_body else ())) if not re.search(r"\{(?!P\})[A-Z]+\}", eq) else ""
-        xml = (world.HEAD + '<size memory="1G"/>' + "<asset>" + a.asset_xml + extra_asset + "</asset><worldbody>"
+        xml = (model.HEAD + '<size memory="1G"/>' + "<asset>" + a.asset_xml + extra_asset + "</asset><worldbody>"
                + '<geom name="floor" type="plane" size="4 4 0.1" friction="0.5 0.005 0.0001"/>'
                + a.body_xml(pos=(0, 0, z - lo[2] + 0.001), fixed=False, prefix="o", mass=mass) + extra_body
                + "</worldbody><contact>" + a.contact_xml() + "</contact><equality>" + eq + "</equality>" + extra_tail + "</mujoco>")
         self.m = mujoco.MjModel.from_xml_string(xml)
+        materials.constraint_floor(self.m)          # as a room's compile (model.compile_scene)
         self.m.opt.enableflags |= int(mujoco.mjtEnableBit.mjENBL_ENERGY)
         self.d = mujoco.MjData(self.m)
         m = self.m
@@ -191,7 +191,7 @@ class Case:
         for k in range(int(seconds / m.opt.timestep)):
             work = each(k) if each else 0.0
             try:
-                stepper.step(m, d)
+                step.step(m, d)
             except Exception as e:
                 self.failed = f"{type(e).__name__}: {e}"[:160]
                 return
@@ -214,7 +214,7 @@ class Case:
         held = [h for h in r["worst_held"]]
         limits = 0.0
         for j in range(m.njnt):
-            if m.jnt_limited[j] and m.jnt_type[j] in (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE):
+            if m.jnt_limited[j] and int(m.jnt_type[j]) in (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE):
                 q = d.qpos[m.jnt_qposadr[j]]
                 over = max(m.jnt_range[j][0] - q, q - m.jnt_range[j][1], 0.0)
                 limits = max(limits, math.degrees(over) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE else over * 1000)

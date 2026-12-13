@@ -61,8 +61,10 @@ import numpy as np
 import yaml
 
 from roboaide import paths
+from roboaide.names import resolve
+from roboaide.physics.materials import constraint_tc, spring_damping
 
-SPEC_PATH = os.path.join(paths.ROOT, "roboaide", "resident", "data", "joints.yaml")
+SPEC_PATH = os.path.join(paths.PACKAGE, "resident", "data", "joints.yaml")
 SECTIONS = ("common", "arm", "hand", "leg", "trunk")     # the regions of the table, in the order they are merged (common first)
 LIST_KEYS = ("couplings", "tendon_limits", "passive")
 
@@ -70,6 +72,13 @@ LIST_KEYS = ("couplings", "tendon_limits", "passive")
 # ---------------------------------------------------------------- algorithm registration
 AXIS_ALGOS = {}
 ZERO_ALGOS = {}
+
+
+def solreflimit(v):
+    """A joints.yaml solreflimit [time constant, damping ratio] as numbers: the time constant "constraint" is the constraint class
+    (materials.constraint_tc, two timesteps; the light-part floor follows at compile)."""
+    tc, ratio = v
+    return [constraint_tc() if tc == "constraint" else float(tc), float(ratio)]
 
 
 def _register(table, kind, name):
@@ -354,7 +363,7 @@ def bone_defs(human, spec=None):
                                     damping=float(dmp["fallback"]) if isinstance(dmp, dict) else float(dmp),
                                     damping_ratio=dmp.get("ratio") if isinstance(dmp, dict) else None,
                                     armature=float(a.get("armature", D.get("armature", 0.0))),
-                                    solreflimit=list(a.get("solreflimit", D.get("solreflimit", [0.02, 1]))),
+                                    solreflimit=solreflimit(a.get("solreflimit", D.get("solreflimit", [0.02, 1]))),
                                     solimplimit=list(a.get("solimplimit", D.get("solimplimit", [0.9, 0.95, 0.001, 0.5, 2]))),
                                     rom=dict(r, sign=_sided(r.get("sign", 1), side)) if r else None))
             out[bone] = axes
@@ -384,7 +393,7 @@ def joint_xml(human, bone, angle="degree", spec=None):
               f'axis="{a.axis[0]:.8f} {a.axis[1]:.8f} {a.axis[2]:.8f}" ref="{cv(a.ref):.8f}" '
               f'limited="true" range="{lo:.6f} {hi:.6f}" '
               f'solreflimit="{_num(a.solreflimit)}" solimplimit="{_num(a.solimplimit)}" '
-              f'stiffness="{_num(k)}" springref="{cv(a.springref):.8f}" damping="{a.damping:g}" armature="{a.armature:g}"/>')
+              f'stiffness="{_num(k)}" springref="{cv(a.springref):.8f}" damping="{spring_damping(a.damping, k[0]):g}" armature="{a.armature:g}"/>')
     return s
 
 
@@ -478,6 +487,7 @@ def extra_xml(human, spec=None):
                     lo, hi = np.radians(it["range_deg"])
                     D = spec.get("defaults", {})
                     srl, sil = it.get("solreflimit", D.get("solreflimit")), it.get("solimplimit", D.get("solimplimit"))
+                    srl = None if srl is None else solreflimit(srl)
                     ten += (f'<fixed name="{P}{nm}" limited="true" range="{lo:.10g} {hi:.10g}"'
                             + (f' solreflimit="{_num(srl)}"' if srl is not None else "")
                             + (f' solimplimit="{_num(sil)}"' if sil is not None else "")
@@ -675,12 +685,12 @@ class JointIO:
         if human is not None:
             names = [human.labels[i] for i in human.kept if human.parent[i] >= 0]
         else:
-            rj = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, P + "root")
+            rj = resolve(model, "joint", "root", prefix=P)
             rb = int(model.jnt_bodyid[rj])
             names = [model.body(b).name[len(P):] for b in range(model.nbody)
                      if b != rb and model.body_rootid[b] == model.body_rootid[rb] and model.body(b).name.startswith(P)]
         for bone in names:
-            b = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, P + bone)
+            b = resolve(model, "body", bone, prefix=P)
             j0, nj = model.body_jntadr[b], model.body_jntnum[b]
             jids = list(range(j0, j0 + nj))
             types = [int(model.jnt_type[j]) for j in jids]
@@ -702,7 +712,7 @@ class JointIO:
             self.bones[bone] = e
             self.order.append(bone)
         self.order.sort(key=lambda b: self.bones[b]["qidx"][0] if len(self.bones[b]["qidx"]) else np.inf)   # welded bones go last
-        rj = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, P + "root")
+        rj = resolve(model, "joint", "root", prefix=P)
         q0, v0 = model.jnt_qposadr[rj], model.jnt_dofadr[rj]
         nq = 7 + sum(len(e["qidx"]) for e in self.bones.values())
         nv = 6 + sum(len(e["didx"]) for e in self.bones.values())
@@ -855,7 +865,8 @@ class JointIO:
                 if z is None:
                     continue
                 Mii = M[d, d]
-                c = 2 * z * np.sqrt(max(self.model.jnt_stiffness[j], 0.0) * Mii)
+                k = max(self.model.jnt_stiffness[j], 0.0)
+                c = spring_damping(2 * z * np.sqrt(k * Mii), k, float(self.model.opt.timestep))   # less the step's k·dt
                 self.model.dof_damping[d] = c
                 out[mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_JOINT, j)] = float(c)
         return out
@@ -875,17 +886,15 @@ class JointIO:
 
 
 # ---------------------------------------------------------------- the published openings (made by settling)
-# One file for the five postures, one top-level key each (lying, semi, edge, armchair, wheelchair). It is the scene's data (the room
-# poses the resident from it); remaking an opening rewrites that posture's key.
-OPENINGS_PATH = os.path.join(paths.ROOT, "benchmark", "s01", "data", "openings.json")
+# One file per scene, one top-level key per posture (S01's: lying, semi, edge, armchair, wheelchair). It is the scene's data: the
+# scene passes its file (the room poses the resident from it); remaking an opening rewrites that posture's key.
 
 
-def opening_record(state, path=None):
+def opening_record(state, path):
     """The published opening of `state` (dict: state, joints_deg, spring_deg, root_qpos, support_qpos, anchor, checks, ...) read from
-    the openings file (default OPENINGS_PATH); None when the file or the posture is not there."""
+    the scene's openings file `path`; None when the file or the posture is not there."""
     import json
-    path = path or OPENINGS_PATH
-    if not state or not os.path.exists(path):
+    if not state or not path or not os.path.exists(path):
         return None
     with open(path) as f:
         data = json.load(f)
@@ -894,16 +903,15 @@ def opening_record(state, path=None):
     return data.get(state)
 
 
-def apply_opening(human, state, path=None):
-    """Put the resident into the settled opening pose of `state` (key `state` of benchmark/s01/data/openings.json, or of another
-    room's file given as path: root pose, the anatomical angle of every hinge, the spring zero points). The joints in the record
+def apply_opening(human, state, path):
+    """Put the resident into the settled opening pose of `state` (key `state` of the scene's openings file `path`: root pose, the anatomical angle of every hinge, the spring zero points). The joints in the record
     must be the hinges of the model; a missing record, a different joint set or a missing anchor body is an error. On success leaves
     human._opening = dict(state, spring={bone: zero (rad)}, file): dynamic.Body takes its spring zero points from it. A record may
     name the posture whose tone rules it uses ("posture": e.g. a room's toilet opening uses "edge"); _opening's state is then that
     posture, so that a Body made with that posture takes the file's zero points. Returns True."""
     rec = opening_record(state, path)
     if rec is None:
-        raise FileNotFoundError(f"joints.apply_opening: no published opening for {state!r} ({path or OPENINGS_PATH})")
+        raise FileNotFoundError(f"joints.apply_opening: no published opening for {state!r} ({path})")
     io = human.jio
     hinges = set(io.hinge_bones())
     if set(rec["joints_deg"]) != hinges:
@@ -940,7 +948,7 @@ def apply_opening(human, state, path=None):
     # other cases (bed cranked to another angle) nothing changes.
     apply_support_qpos(human.model, d, rec.get("support_qpos") or {})
     human.mj.mj_kinematics(human.model, d)
-    human._opening = dict(state=rec.get("posture", state), spring=spring, file=path or OPENINGS_PATH)
+    human._opening = dict(state=rec.get("posture", state), spring=spring, file=path)
     return True
 
 
@@ -974,15 +982,15 @@ def apply_support_qpos(m, d, sq, tol=2e-3, free_tol=0.01):
     return out
 
 
-def opening_if_at(io, state, tol_deg=0.5):
-    """Fallback when dynamic.Body has no human: if state has an opening
-    file whose single-axis joint set matches the model and every single-axis joint is now within tol_deg of the file's joints_deg
+def opening_if_at(io, state, path, tol_deg=0.5):
+    """Fallback when dynamic.Body has no opening from its human: if state has an opening in the scene's file `path`
+    whose single-axis joint set matches the model and every single-axis joint is now within tol_deg of the file's joints_deg
     (= the body sits in this opening), return the same dict(state, spring, file) that apply_opening leaves on human._opening;
     otherwise None.
     Without this fallback the spring zeros would be the current angles (losing the 2.5 deg hip preload sitting on the bed edge, the
     pelvis tilting 2.9 deg forward about the hips), and the per-posture offsets would be applied on top (semi-reclined neck
     -10 deg, head -7.5 deg, elbow -10 deg)."""
-    rec = opening_record(state)
+    rec = opening_record(state, path)
     if rec is None:
         return None
     if set(rec["joints_deg"]) != set(io.hinge_bones()):
@@ -994,7 +1002,7 @@ def opening_if_at(io, state, tol_deg=0.5):
             return None
         sp = rec.get("spring_deg", {}).get(bone, ax)
         spring[bone] = np.radians([sp[n] for n in names])
-    return dict(state=state, spring=spring, file=OPENINGS_PATH, matched_without_human=True)
+    return dict(state=state, spring=spring, file=path, matched_without_human=True)
 
 
 # ---------------------------------------------------------------- which joints keep their target zero point while settling (settle2, the opening checks)

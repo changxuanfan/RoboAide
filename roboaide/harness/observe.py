@@ -12,11 +12,11 @@ import io
 import os
 import time
 
-from roboaide.render.presets import AGENT as _AGENT
+from roboaide.render.presets import AGENT
 
 MAX_IMAGES_PER_CALL = 4
-JPEG_QUALITY = _AGENT["jpeg_quality"]           # the robot's view preset (presets.AGENT): 85; also for MuJoCo pictures and upright turns
-SIZES = {"camera": tuple(_AGENT["res"]), "camera_lowres": (320, 180), "ground_truth": tuple(_AGENT["res"])}   # observation condition -> image size (854 x 480)
+JPEG_QUALITY = AGENT["jpeg_quality"]           # the robot's view preset (presets.AGENT): 85; also for MuJoCo pictures and upright turns
+SIZES = {"camera": tuple(AGENT["res"]), "camera_lowres": (320, 180), "ground_truth": tuple(AGENT["res"])}   # observation condition -> image size (854 x 480)
 OBSERVATIONS = tuple(SIZES)
 
 
@@ -68,12 +68,28 @@ class BlenderImages:
     def __init__(self, preset="agent", time="day"):
         self.preset, self.time, self.impl = preset, time, None
 
-    def render(self, backend, cam, size):
+    def _impl(self):
+        """The render-side BlenderImages, made on first use (a room with its own look overrides this)."""
         if self.impl is None:
             from roboaide.render import presets
             from roboaide.render.agent_view import BlenderImages as Impl
             self.impl = Impl(look_fn=lambda b: presets.s01_look(b.scene_look, self.preset, time=self.time))
-        return self.impl.render(backend, {k: v for k, v in cam.items() if k in ("pos", "look_at", "up", "fovy", "mj_camera", "shift_x", "shift_y")}, size)
+        return self.impl
+
+    def render(self, backend, cam, size):
+        return self._impl().render(backend, {k: v for k, v in cam.items() if k in ("pos", "look_at", "up", "fovy", "mj_camera", "shift_x", "shift_y")}, size)
+
+    def prewarm(self, backend, cams=None):
+        """Start the render process and load the scene now (cams: [dict(mj_camera=...)] to warm up), so the first image does not pay
+        for it. Reads the simulation state only. Does nothing with a render side that has no prewarm."""
+        impl = self._impl()
+        if hasattr(impl, "prewarm"):
+            impl.prewarm(backend, cams=cams)
+
+    @property
+    def ready(self):
+        """Whether the render process has the scene loaded."""
+        return self.impl is not None and bool(getattr(self.impl, "ready", False))
 
     def unresolved(self):
         """What the render process could not show in its latest image: visual targets or screen pictures it did not find."""

@@ -3,10 +3,6 @@ contact and joints); none moves a body by script.
 
   S05TwoBayFeeder   one tray opens per full plunger stroke; a portion counts
                     when its grains have physically passed the port and dropped below the waterline.
-  S05Scoop          a dipper (a LiquidContainer) dipped into another container's water fills from it.
-  S05TeachingClock  reads the two free hands of a teaching clock as a time.
-  S05GlobeFacing    reads the globe's spin as the longitude facing a given direction.
-  S05CrankCounter   counts crank turns made while a pencil sits in the sharpener's seat.
 """
 import math
 
@@ -69,136 +65,20 @@ class S05TwoBayFeeder(Behavior):
 
 
 @register
-class S05Scoop(Behavior):
-    """A dipper fills from the water of another container when its opening is inside that container's cavity footprint, below its
-    water surface, and points up. Volume moves between the two liquid-field containers (no new water is made)."""
-    inputs = dict(opening=In("frame_pose", "the dipper's opening frame (z out of the mouth)"), t=In("time", ""))
-    outputs = {}
-    observables = dict(scooping=Obs("bool", "", "filling right now"), scooped_l=Obs("float", "L", "total taken from sources"))
-    params = dict(dipper=("", "", "the dipper's name in the liquid field"), sources=([], "", "containers it can dip into"),
-                  rate_l_s=(0.8, "L/s", "filling rate when submerged"), margin=(0.005, "m", "how far below the surface the mouth must be"))
-    fields = ("liquid",)
-
-    def setup(self, info):
-        self.s.update(scooping=False, scooped_l=0.0)
-
-    def step(self, inp, dt):
-        L, p, s = self.f["liquid"], self.p, self.s
-        pos, R = inp["opening"]
-        s["scooping"] = False
-        if R[2, 2] < 0.5:
-            return None
-        cd, sd = L.s["c"][p["dipper"]], L.static[p["dipper"]]
-        room = sd["cap"] - cd["V"]
-        if room <= 1e-6:
-            return None
-        for src in p["sources"]:
-            c, st = L.s["c"][src], L.static[src]
-            if c["pos"] is None or c["V"] <= 0:
-                continue
-            level = min(c["V"] * 1e-3 / (math.pi * st["r"] ** 2), st["h"])
-            surface = c["pos"][2] - st["h"] + level
-            if math.hypot(pos[0] - c["pos"][0], pos[1] - c["pos"][1]) < st["r"] - 0.01 and pos[2] < surface - p["margin"]:
-                q = min(p["rate_l_s"] * dt, room, c["V"])
-                got = L.remove(src, q)
-                L.add(p["dipper"], got, L.temp(src), kind=c["kind"])
-                s["scooped_l"] += got
-                s["scooping"] = True
-                break
-        return None
-
-
-def _deg(a):
-    return math.degrees(a) % 360.0
-
-
-@register
-class S05TeachingClock(Behavior):
-    """Teaching clock with two independent hands (hinges, 0 at twelve, positive clockwise seen from the front)."""
-    inputs = dict(hour=In("joint_pos", "hour hand hinge"), minute=In("joint_pos", "minute hand hinge"))
-    outputs = {}
-    observables = dict(time_text=Obs("str", "", "HH:MM read from the hands"), hour=Obs("int", "", "1-12"), minute=Obs("int", "", "0-59"),
-                       consistent=Obs("bool", "", "hour hand within 5 deg of where the minute hand puts it"))
-
-    def setup(self, info):
-        self.s.update(time_text="12:00", hour=12, minute=0, consistent=True)
-
-    def step(self, inp, dt):
-        ha, ma = _deg(inp["hour"]), _deg(inp["minute"])
-        minute = int(round(ma / 6.0)) % 60
-        hour = int(((ha - minute * 0.5) % 360.0 + 15.0) // 30.0) % 12
-        hour = 12 if hour == 0 else hour
-        ideal = ((hour % 12) * 30.0 + minute * 0.5) % 360.0
-        self.s.update(hour=hour, minute=minute, time_text=f"{hour}:{minute:02d}",
-                      consistent=abs((ha - ideal + 180.0) % 360.0 - 180.0) <= 5.0)
-
-
-@register
-class S05GlobeFacing(Behavior):
-    """Desk globe: the spin hinge angle gives the longitude that faces the reference direction (lon0 at angle 0; turning the globe
-    eastward-forward by +a brings lon0 - a to the front)."""
-    inputs = dict(spin=In("joint_pos", "globe spin hinge"))
-    outputs = {}
-    observables = dict(facing_lon=Obs("float", "deg", "longitude facing the reference direction"), region=Obs("str", "", "named region in front"))
-    params = dict(lon0=(0.0, "deg", "longitude in front at angle 0"),
-                  regions=({"China": [75.0, 135.0], "Africa": [-15.0, 50.0], "Americas": [-125.0, -40.0], "Pacific": [150.0, -150.0]}, "",
-                           "longitude ranges [west, east]"))
-
-    def setup(self, info):
-        self.s.update(facing_lon=0.0, region="")
-
-    def step(self, inp, dt):
-        lon = (self.p["lon0"] - math.degrees(inp["spin"]) + 180.0) % 360.0 - 180.0
-        region = ""
-        for name, (w, e) in self.p["regions"].items():
-            if (w <= lon <= e) if w <= e else (lon >= w or lon <= e):
-                region = name
-                break
-        self.s.update(facing_lon=round(lon, 2), region=region)
-
-
-@register
-class S05CrankCounter(Behavior):
-    """Crank pencil sharpener: turns of the crank hinge are counted per pencil while that pencil sits in the seat (its tip frame within
-    `tol` of the seat frame)."""
-    inputs = dict(crank=In("joint_pos", "crank hinge"), seat=In("frame_pose", "seat frame at the blade"),
-                  pencils=In("frame_pose", "tip frames of the pencils", many=True))
-    outputs = {}
-    observables = dict(turns=Obs("float", "turns", "total crank turns"), seated=Obs("str", "", "pencil in the seat"),
-                       sharpened=Obs("dict", "turns", "turns made on each pencil while seated"))
-    params = dict(tol=(0.012, "m", "seat capture distance"), names=([], "", "pencil names, in the order of the pencils binding"))
-
-    def setup(self, info):
-        self.s.update(turns=0.0, seated="", sharpened={}, last=None)
-
-    def step(self, inp, dt):
-        s = self.s
-        a = float(inp["crank"])
-        d = 0.0 if s["last"] is None else abs(a - s["last"])
-        s["last"] = a
-        s["turns"] += d / (2 * math.pi)
-        seat, _ = inp["seat"]
-        names = self.p["names"] or [f"p{i}" for i in range(len(inp["pencils"]))]
-        s["seated"] = ""
-        for n, (tip, _) in zip(names, inp["pencils"]):
-            if np.linalg.norm(np.asarray(tip) - seat) < self.p["tol"]:
-                s["seated"] = n
-                s["sharpened"][n] = round(s["sharpened"].get(n, 0.0) + d / (2 * math.pi), 4)
-                break
-
-
-@register
 class S05BoltLatch(Behavior):
-    """Craft drawer crossbolt: the bolt is a real slide with a real pin that
-    stops against a real keeper; this only reads the state. latched: drawer shut and the bolt thrown far enough that its pin is in
-    the keeper."""
+    """Craft drawer crossbolt: the bolt is a real slide on the drawer; thrown, its tip slides behind a keeper bar on the carcass
+    (outside the drawer's width), and a pull on the drawer is stopped by the bolt's contact with that bar. This only reads the
+    state. latched: drawer shut and the bolt's tip in the keeper by at least `engaged`, which the binding sets from the asset's
+    keeper geometry (benchmark/s05/devices/mechanisms.py bolt_engaged); there is no default."""
     inputs = dict(drawer=In("joint_pos", "drawer slide (0 shut, travel outwards)"), bolt=In("joint_pos", "bolt slide (0 retracted)"))
     outputs = {}
     observables = dict(closed=Obs("bool", "", "drawer shut"), latched=Obs("bool", "", "bolt pin in the keeper with the drawer shut"),
                        open_mm=Obs("float", "mm", "drawer opening"), bolt_mm=Obs("float", "mm", "bolt travel"))
-    params = dict(closed_tol=(0.0028, "m", "shut within this"), engaged=(0.012, "m", "bolt travel that puts the pin in the keeper"))
+    params = dict(closed_tol=(0.0028, "m", "shut within this"), engaged=(None, "m", "bolt travel that puts the tip in the keeper (from the keeper geometry)"))
 
     def setup(self, info):
+        if self.p["engaged"] is None:
+            raise ValueError(f"{self.name}: engaged is not set; bind it from the keeper geometry (mechanisms.bolt_engaged)")
         self.s.update(closed=True, latched=False, open_mm=0.0, bolt_mm=0.0)
 
     def step(self, inp, dt):
@@ -248,10 +128,10 @@ class S05SlotIndex(Behavior):
 
 @register
 class S05Radio(Behavior):
-    """The bedside radio's state, minimal. Battery powered (switch-only rule): the volume knob's first stop is "off"
+    """The bedside radio's state, minimal. Always powered (switch-only rule): the volume knob's first stop is "off"
     (its click switch), any other stop is on at that volume. While on it plays the station of the band and tuning knobs and emits a
     "radio" sound event every period_s (no audio; the sound field carries the event). Knob forces are the StopDetents'."""
-    every = 25
+    every_s = 0.05
     fields = ("sound",)
     inputs = dict(volume=In("observable", "volume detent index (0 = off)"), band=In("observable", "band label (FM / AM)"),
                   station=In("observable", "tuning detent label (frequency)"), t=In("time"))

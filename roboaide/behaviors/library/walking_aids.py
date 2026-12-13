@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors import devices as types  # noqa: F401  PinLatch
+from roboaide.behaviors import devices  # noqa: F401  PinLatch
 from roboaide.behaviors.core import Behavior, In, Obs, _deg, _init, _tilt, register
 
 
@@ -25,7 +25,7 @@ class RollatorState(Behavior):
     """Summary of a four-wheel rollator. Brakes, parking lock, height, folding, seat and basket are real physics; this only reads.
     Things in the basket: with `items` (body names) it counts how many have their centre inside the basket's cavity (a box in the
     basket body's frame)."""
-    every = 5
+    every_s = 0.01
     contract = ("Two brake-lever hinges (0 = middle, positive = pulled up, negative = pushed down); fold and seat hinges; poses of the "
                 "root body (rear frame), the front frame and the basket body; the two handles' PinLatch behaviours.")
     inputs = dict(lever_l=In("joint_pos", "left brake lever"), lever_r=In("joint_pos", "right brake lever"), fold=In("joint_pos", "fold joint"), seat=In("joint_pos", "seat joint"),
@@ -80,7 +80,7 @@ class RollatorState(Behavior):
 class FoldCane(Behavior):
     """Four-section folding cane. Spigots in sockets, the elastic cord and the folding are real physics; this reads each joint: cord
     pulled out less than seated_m and the two sections' axes within straight_deg is seated."""
-    every = 5
+    every_s = 0.01
     contract = "Slide joints of the three cord sections (0 = pushed home); the four section bodies (axis direction)."
     inputs = dict(cords=In("joint_pos", "the three cord sections (top to bottom)", many=True), segs=In("body_pose", "the four section bodies (top to bottom)", many=True),
                   handle=In("frame_pose", "T-handle frame", required=False), t=In("time"))
@@ -112,7 +112,7 @@ class FoldCane(Behavior):
 class RampState(Behavior):
     """Portable folding ramp. Hinge, catch and the lips resting on the step are real physics; this reads: unfolded, folded and
     latched, slope, lips bearing, aligned."""
-    every = 5
+    every_s = 0.01
     contract = "Hinge between the halves (0 = unfolded); catch slide joint; body half_a; contact forces between each lip and the sill (step) body."
     inputs = dict(fold=In("joint_pos", "hinge"), catch=In("joint_pos", "catch tongue"), body=In("body_pose", "half_a"),
                   lips=In("contact_force", "[[half_a, sill], [half_b, sill]]", many=True, required=False), t=In("time"))

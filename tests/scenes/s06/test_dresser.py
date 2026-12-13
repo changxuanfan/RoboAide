@@ -86,18 +86,18 @@ b.joint_force = {}
 b.run(0.3)
 C.ok("child latch: a 30 N pull opens the bottom drawer only 1-3 cm", 0.01 <= blocked <= 0.03, f"{1000 * blocked:.1f} mm")
 # as one does: ease the drawer back a little (a push above the runners' 6.8 N friction, so the strike leaves the hook), press the tab
-# (lift the hook), then pull while holding it
+# (lift the hook: 0.1 N·m, 2.8 N at the hook's grip, inside the safety-catch band 2-30 N), then pull while holding it
 b.joint_force = {"dr_drawer_bottom": -10.0}
 b.run(0.3)
-b.joint_force = {"dr_latch": 0.05}
+b.joint_force = {"dr_latch": 0.1}
 b.run(0.3)
-b.joint_force = {"dr_latch": 0.05, "dr_drawer_bottom": 15.0}
+b.joint_force = {"dr_latch": 0.1, "dr_drawer_bottom": 15.0}
 b.run(0.6)
 b.joint_force = {"dr_drawer_bottom": 15.0}
 b.run(2.0)
 b.joint_force = {}
 b.run(0.5)
-C.ok("tab pressed (0.05 N·m on the hook) and pulled: opens to the stop; latched reads false",
+C.ok("tab pressed (0.1 N·m on the hook) and pulled: opens to the stop; latched reads false",
      b.j("dr_drawer_bottom") >= 0.40 and not b.obs("dr.latched"), f"open {b.j('dr_drawer_bottom'):.3f} m")
 C.ok("released, the hook hangs again", abs(math.degrees(b.j("dr_latch"))) < 8, f"{math.degrees(b.j('dr_latch')):.1f} deg")
 b.joint_force = {"dr_drawer_bottom": -15.0}

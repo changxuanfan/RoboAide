@@ -40,6 +40,9 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
+from roboaide.names import resolve
+from roboaide.physics import contacts
+
 SIDES = ("L", "R")
 KINDS = ("palm", "grasp", "receive")
 ADULT_HAND_M = 0.19            # wrist crease to middle finger tip of an adult man (sizes scale by the body's own hand length)
@@ -160,10 +163,7 @@ def sites(h, data=None):
 def _body_id(model, obj):
     if isinstance(obj, (int, np.integer)):
         return int(obj)
-    b = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, obj)
-    if b < 0:
-        raise KeyError(f"no body {obj!r}")
-    return b
+    return resolve(model, "body", obj)
 
 
 def object_bodies(model, obj):
@@ -223,15 +223,14 @@ def hand_geoms(model, h, side):
 def contact_force(model, data, ga, gb):
     """Sum of the contact normal forces (N) between geom sets ga and gb, and the per-geom split of ga."""
     ga, gb = set(ga), set(gb)
-    f6 = np.zeros(6)
+    T = contacts.table(model, data)
     total, per = 0.0, {}
-    for i in range(data.ncon):
-        c = data.contact[i]
-        if c.efc_address < 0:
+    for i in range(T.n):
+        if not T.active[i]:
             continue
-        a, b = int(c.geom[0]), int(c.geom[1])
+        a, b = int(T.geom[i, 0]), int(T.geom[i, 1])
         if (a in ga and b in gb) or (b in ga and a in gb):
-            mujoco.mj_contactForce(model, data, i, f6)
+            f6 = T.force(i)
             total += float(f6[0])
             k = a if a in ga else b
             per[k] = per.get(k, 0.0) + float(f6[0])

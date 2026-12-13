@@ -26,7 +26,7 @@ LIMIT_M = 0.10
 LIMIT_SIZE = 0.5
 EXEMPT = {
     "wheelchair_cushion": "placed in the wheelchair frame by room code (S01 soft.py/adapter.py/bindings.py, "
-                          "S02 room.py, S03 room.py/people.py, S04 bindings.py, home old_person_scene.py)",
+                          "S02 room.py, S03 room.py/people.py, S04 bindings.py)",
     # wall-mounted or built-in: their origin is the wall or floor point they hang from, and every scene places them fixed
     "mirror_cabinet_round_af2": "wall-mounted; S04 layout places it fixed",
     "seat_shower_teak": "wall-mounted fold-down seat; S04 shower.py places it fixed",

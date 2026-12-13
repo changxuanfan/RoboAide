@@ -18,7 +18,7 @@ class S04VanityBasin(Behavior):
     Visual outputs: the bowl's water body (value: level as a fraction of the bowl depth; visible: water in the bowl) and the
     running jet for water_fx (render-only record, as Faucet fx)."""
 
-    every = 5
+    every_s = 0.01
     fields = ("liquid",)
     contract = ("The vanity asset publishes cavity (heights_m, liters, mark_h_m, floor_z, rim_z, drain) and the frame opening; the tap "
                 "asset has hinges swivel and lift and the frame outlet; the stopper is a slide joint, 0 = sealed.")

@@ -8,10 +8,6 @@ SHELL = os.path.join(os.path.dirname(__file__), "data", "shell.json")
 # downlight_4 / _5 on the same two-way circuit, and the round main light ceiling_main on it too (its light row names this circuit;
 # without a Lamp here the wall rockers would not switch it)
 CONTROLS = {"ceiling_dimmable": [f"downlight_{i}" for i in range(6)] + ["ceiling_main"]}
-# the Lamp's electrical watts per light: kit-b LED downlights ~95 lm/W (6 W at 550 lm; 9.5 W at 900 lm), here 450 lm;
-# the flush main lamp 2000 lm at the same efficacy
-LAMP_WATTS = {"ceiling_main": 21.0}
-DOWNLIGHT_WATTS = 4.75
 
 
 def wiring(spec=None):
@@ -44,7 +40,7 @@ def wall_switches(model, lights, spec=None, glows=()):
                     switch_of.setdefault(ln, []).append(f"{j}.on")
     for ln, src in sorted(switch_of.items()):
         tgt = f"{ln}_glow" if f"{ln}_glow" in glows else ln         # the downlight_<i>_glow target (room.light: presets.downlight_lens) drives the light and its lens
-        B.append(dict(name=f"{ln}_lamp", type="Lamp", bind=dict(switch=src, light=tgt), params=dict(watts=LAMP_WATTS.get(ln, DOWNLIGHT_WATTS))))
+        B.append(dict(name=f"{ln}_lamp", type="Lamp", bind=dict(switch=src, light=tgt)))
     return B
 
 
@@ -72,7 +68,10 @@ def make(model, data, scene):
     wall = wall_switches(model, lights, glows=glows)
     driven = {s["bind"]["light"] for s in wall if s.get("type") == "Lamp"}       # home mode: the rockers' Lamps replace the fixed light
     base = [s for s in scene["bindings"] if not (s.get("type") == "S06FixedLight" and s["bind"]["light"] in driven)]
-    return tune_bindings(model, base + wall), dict(scene["frames"])
+    # the casement window (win_s06_e): handle and restrictor detents, an open reader per sash, as S02 / S03 / S05 bind theirs
+    from roboaide.behaviors.devices import bindings_window
+    windows = [b for b, _ in bindings_window(model, "win_s06_e")]
+    return tune_bindings(model, base + wall) + windows, dict(scene["frames"])
 
 
 # whole-home functional audit: rule forces and the furniture that had no catch
@@ -108,6 +107,8 @@ def tune_bindings(model, rows):
             p["torque"] = 0.020
         elif t == "BistableRocker" and str(b.get("bind", {}).get("joint", "")).endswith("_twist") and p.get("torque", 0) < 0.08:
             p["torque"] = 0.08                 # pump twist lock (asset template 0.035 twisted at <0.05 N m)
+        if t == "BistableRocker" and str(b.get("bind", {}).get("joint", "")).endswith("_twist"):
+            p.setdefault("role", "knob")       # a twist head is turned like a knob: its band is a torque (0.05-0.3 N m), not a press
         elif t == "StopDetent" and n in DETENT_TORQUE:
             p["torque"] = DETENT_TORQUE[n]
     bound = {v for b in rows for v in (b.get("bind") or {}).values() if isinstance(v, str)}

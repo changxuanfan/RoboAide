@@ -11,12 +11,12 @@ sys.path.insert(0, ROOT)
 import mujoco
 import numpy as np
 
-from roboaide.robots import rby1a as R
+from roboaide.robots import rby1a
 from roboaide.robots.rby1a import patch
 from tests.unit.behaviors.rig import Check
-from tests.unit.robots import rig_rby1a as bench
+from tests.unit.robots import rig_rby1a
 
-P = bench.PREFIX
+P = rig_rby1a.PREFIX
 
 
 def mean_after(m, d, drv, seconds, fn, settle, until=1e9):
@@ -30,15 +30,15 @@ def mean_after(m, d, drv, seconds, fn, settle, until=1e9):
 
 
 def base_tests(c):
-    m, d, drv = bench.scene()
-    bench.run(m, d, drv, 0.3)
+    m, d, drv = rig_rby1a.scene()
+    rig_rby1a.run(m, d, drv, 0.3)
     r = drv.base_velocity(1.5, 0.0, 0.0, 3.0)
     c.ok("base command 1.5 m/s accepted", r["status"] == "accepted", str(r))
     # default ramp 5 m/s², limited by the motor torque to about 2 m/s², at speed within 1 s; decelerates from 3.3 s
     v = mean_after(m, d, drv, 9.0, lambda: drv.state()["base"]["vx"], settle=2.0, until=3.2)
     c.ok("base top speed: command 1.5 m/s measured ≥ 1.47 (the original model cannot drive)", v >= 1.47, f"{v:.3f} m/s")
     c.ok("after the hold time it decelerates to a stop and is no longer busy", abs(drv.state()["base"]["vx"]) < 0.01 and not drv.busy(), f"{drv.state()['base']['vx']:.3f}")
-    m, d, drv = bench.scene()
+    m, d, drv = rig_rby1a.scene()
     r = drv.base_velocity(2.5, 0.3, 0.0, 6.0)
     c.ok("excess speed and lateral velocity: status clipped, applied 1.5 and 0, reason given", r["status"] == "clipped" and r["applied"]["vx"] == 1.5 and r["applied"]["vy"] == 0.0
          and "lateral" in r["reason"] and "exceeds" in r["reason"], r["reason"])
@@ -52,20 +52,20 @@ def base_tests(c):
         lat.append(-np.sin(yaw) * st["vel"][0] + np.cos(yaw) * st["vel"][1])
     c.ok("beyond the limit is not reached: command 2.5 m/s measured at most 1.5 × 1.02", max(vmax) <= 1.53, f"maximum {max(vmax):.3f} m/s")
     c.ok("lateral component ignored: sideways velocity < 0.02 m/s", max(abs(x) for x in lat) < 0.02, f"{max(abs(x) for x in lat):.4f}")
-    m, d, drv = bench.scene()
-    bench.run(m, d, drv, 0.3)
+    m, d, drv = rig_rby1a.scene()
+    rig_rby1a.run(m, d, drv, 0.3)
     drv.base_velocity(0.0, 0.0, 2.0, 5.0)
     w = mean_after(m, d, drv, 5.0, lambda: drv.state()["base"]["wz"], settle=2.5)
     c.ok("turning in place at 2.0 rad/s (casters swivelling) measured ≥ 1.9", w >= 1.9, f"{w:.3f} rad/s")
     # wheel output saturates at its limit: driving against a wall
-    m, d, drv = bench.scene(extra_world='<geom name="wall" type="box" pos="0.55 0 0.5" size="0.05 1 0.5"/>')
-    bench.run(m, d, drv, 0.3)
+    m, d, drv = rig_rby1a.scene(extra_world='<geom name="wall" type="box" pos="0.55 0 0.5" size="0.05 1 0.5"/>')
+    rig_rby1a.run(m, d, drv, 0.3)
     drv.base_velocity(1.0, 0.0, 0.0, 6.0)
-    bench.run(m, d, drv, 6.0)
+    rig_rby1a.run(m, d, drv, 6.0)
     f = [abs(d.actuator_force[a]) for a in drv.wheel_act]
     c.ok("against the wall the wheel motor output saturates at 12.7 N·m (derived rated torque), not more", all(abs(x - patch.WHEEL_TORQUE) < 0.05 for x in f), f"{f}")
     # acceleration limit: SDK semantics, set by the caller; default as in the SDK (linear 5 m/s², angular 1 rad/s²); not clipped to the physical capability
-    m, d, drv = bench.scene()
+    m, d, drv = rig_rby1a.scene()
     c.ok("default base acceleration limit = SDK default (angular 1.0 rad/s², linear 5.0 m/s²)", drv.base_acc == (1.0, 5.0), str(drv.base_acc))
     for bad in ((0, 1), (-1, 1), ("x", 1), (None, 1)):
         try:
@@ -73,7 +73,7 @@ def base_tests(c):
             c.ok(f"invalid acceleration limit {bad}: raises ValueError", False)
         except ValueError:
             pass
-    bench.run(m, d, drv, 0.3)
+    rig_rby1a.run(m, d, drv, 0.3)
 
     def time_to(v_goal, limit):
         drv.set_base_acceleration(limit, 1.0)
@@ -86,15 +86,15 @@ def base_tests(c):
     r, t = time_to(1.0, 0.5)
     c.ok("acceleration limit 0.5 m/s²: 0→1.0 m/s takes 1.9-2.3 s (the commanded ramp)", 1.9 <= t <= 2.3, f"{t:.2f} s")
     drv.base_velocity(0, 0, 0, 0.0)
-    bench.run(m, d, drv, 4.0)
+    rig_rby1a.run(m, d, drv, 4.0)
     r, t = time_to(1.45, 5.0)
     c.ok("acceleration limit 5 m/s²: accepted as is (not clipped), actual 0→1.45 m/s takes ≥ 0.6 s (limited by the 12.7 N·m wheel motors, about 2 m/s²)",
          r["status"] == "accepted" and t >= 0.6, f"{r['status']}, {t:.2f} s, mean {1.45 / t:.2f} m/s²")
 
 
 def joint_tests(c):
-    m, d, drv = bench.scene()
-    bench.run(m, d, drv, 0.3)
+    m, d, drv = rig_rby1a.scene()
+    rig_rby1a.run(m, d, drv, 0.3)
     target = [-1.2, -0.3, 0.2, -1.5, 0.3, 0.5, 0.2]
     r = drv.joints("arm_right", target, 0.2)
     c.ok("right arm joint command: too short a duration is extended, status accepted, reason given", r["status"] == "accepted" and "extended" in r["reason"] and r["applied"]["duration"] > 0.2, r["reason"])
@@ -111,10 +111,10 @@ def joint_tests(c):
     r = drv.joints("torso", [0.0, 2.0, -1.0, 0.5, 0.0, 0.0], 2.0)
     c.ok("out of range: status clipped, applied clipped to 1.5708", r["status"] == "clipped" and abs(r["applied"]["positions"][1] - 1.5708) < 1e-4, r["reason"])
     # output saturates at its limit: the elbow pushes against a fixed block
-    m, d, drv = bench.scene(extra_world='<geom name="block" type="box" pos="0.25 -0.25 0.75" size="0.06 0.06 0.06"/>')
-    bench.run(m, d, drv, 0.3)
+    m, d, drv = rig_rby1a.scene(extra_world='<geom name="block" type="box" pos="0.25 -0.25 0.75" size="0.06 0.06 0.06"/>')
+    rig_rby1a.run(m, d, drv, 0.3)
     drv.joints("arm_right", [-1.0, 0.0, 0.0, -0.3, 0.0, 0.0, 0.0], 1.0)
-    bench.run(m, d, drv, 4.0)
+    rig_rby1a.run(m, d, drv, 4.0)
     tau = {n: float(d.qfrc_actuator[drv.vadr[n]]) for n in names}
     top = max(names[:4], key=lambda n: abs(tau[n]) / patch.JOINTS[n]["effort"])
     c.ok("arm pushing against an obstacle: the joint with the largest output saturates at the URDF torque limit (not more)", abs(abs(tau[top]) - patch.JOINTS[top]["effort"]) < 0.01 * patch.JOINTS[top]["effort"]
@@ -126,7 +126,7 @@ def joint_tests(c):
 def abnormal_tests(c):
     """Malformed input raises ValueError; degrees of freedom this robot lacks are unsupported; what the state does not allow (emergency
     stop, fallen) is rejected."""
-    m, d, drv = bench.scene()
+    m, d, drv = rig_rby1a.scene()
     cases = [
         ("NaN base velocity", lambda: drv.base_velocity(float("nan"), 0, 0, 1.0)),
         ("negative duration", lambda: drv.base_velocity(0.2, 0, 0, -1.0)),
@@ -157,7 +157,7 @@ def abnormal_tests(c):
     mujoco.mj_forward(m, d)
     r = drv.joints("arm_right", [0] * 7, 1.0)
     c.ok("fallen (tilt 90°): rejected, the reason gives the tilt", r["status"] == "rejected" and "tipped over" in r["reason"], r["reason"])
-    m, d, drv = bench.scene()
+    m, d, drv = rig_rby1a.scene()
     r = drv.gripper("left", 0.15, 80)
     c.ok("gripper out of range: clipped, opening 0.1, grip force 49", r["status"] == "clipped" and r["applied"]["opening_m"] == 0.1 and r["applied"]["force_n"] == 49.0, r["reason"])
     caps = drv.capabilities()
@@ -168,45 +168,45 @@ def abnormal_tests(c):
 
 
 def native_tests(c):
-    m, d, drv = bench.scene()
-    bench.run(m, d, drv, 0.3)
+    m, d, drv = rig_rby1a.scene()
+    rig_rby1a.run(m, d, drv, 0.3)
 
     def step():
         drv.step()
         mujoco.mj_step(m, d)
-    robot = R.SimRobot(drv, step)
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_body_command(
-        R.BodyComponentBasedCommandBuilder()
-        .set_torso_command(R.JointPositionCommandBuilder().set_position([0, 0.1, -0.2, 0.1, 0, 0]).set_minimum_time(2))
-        .set_right_arm_command(R.JointPositionCommandBuilder().set_position([-0.6, -0.2, 0, -1.2, 0, 0.4, 0]).set_minimum_time(2)
-                               .set_command_header(R.CommandHeaderBuilder().set_control_hold_time(1.0)))))
+    robot = rby1a.SimRobot(drv, step)
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_body_command(
+        rby1a.BodyComponentBasedCommandBuilder()
+        .set_torso_command(rby1a.JointPositionCommandBuilder().set_position([0, 0.1, -0.2, 0.1, 0, 0]).set_minimum_time(2))
+        .set_right_arm_command(rby1a.JointPositionCommandBuilder().set_position([-0.6, -0.2, 0, -1.2, 0, 0.4, 0]).set_minimum_time(2)
+                               .set_command_header(rby1a.CommandHeaderBuilder().set_control_hold_time(1.0)))))
     t0 = d.time
     fb = robot.send_command(rc, 10).get()
     c.ok("JointPositionCommand (torso + right arm) ends with kOk, taking ≈ minimum_time + hold", fb.finish_code.value == "kOk" and 2.9 < d.time - t0 < 3.3, f"{fb} {d.time - t0:.2f} s")
     p, Rm = drv._link_pose("ee_right")
     T = np.eye(4)
     T[:3, :3], T[:3, 3] = Rm, p + [0.05, 0.03, 0.06]
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_body_command(R.BodyComponentBasedCommandBuilder().set_right_arm_command(
-        R.CartesianCommandBuilder().add_target("base", "ee_right", T, 1.5, np.pi * 1.5, 1.0).set_minimum_time(1.0))))
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_body_command(rby1a.BodyComponentBasedCommandBuilder().set_right_arm_command(
+        rby1a.CartesianCommandBuilder().add_target("base", "ee_right", T, 1.5, np.pi * 1.5, 1.0).set_minimum_time(1.0))))
     fb = robot.send_command(rc).get()
     p2, _ = drv._link_pose("ee_right")
     c.ok("CartesianCommand arrives (kOk, error < 3 mm)", fb.finish_code.value == "kOk" and np.linalg.norm(p2 - T[:3, 3]) < 0.003, f"{np.linalg.norm(p2 - T[:3, 3]) * 1000:.2f} mm")
     T2 = T.copy()
     T2[:3, 3] += [1.5, 0, 0]
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_body_command(R.BodyComponentBasedCommandBuilder().set_right_arm_command(
-        R.CartesianCommandBuilder().add_target("base", "ee_right", T2, 1.5, np.pi, 1.0).set_minimum_time(1.0))))
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_body_command(rby1a.BodyComponentBasedCommandBuilder().set_right_arm_command(
+        rby1a.CartesianCommandBuilder().add_target("base", "ee_right", T2, 1.5, np.pi, 1.0).set_minimum_time(1.0))))
     fb = robot.send_command(rc).get()
     c.ok("unreachable Cartesian target: kUnexpectedState + remaining error", fb.finish_code.value == "kUnexpectedState" and "error" in fb.reason, fb.reason)
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_body_command(R.BodyComponentBasedCommandBuilder().set_right_arm_command(
-        R.JointPositionCommandBuilder().set_position([-0.6, -0.2, 0, -1.2, 0, 0.4, 0]).set_minimum_time(1))))
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_body_command(rby1a.BodyComponentBasedCommandBuilder().set_right_arm_command(
+        rby1a.JointPositionCommandBuilder().set_position([-0.6, -0.2, 0, -1.2, 0, 0.4, 0]).set_minimum_time(1))))
     robot.send_command(rc).get()
     p, Rm = drv._link_pose("ee_right")
     T3 = np.eye(4)
     T3[:3, :3], T3[:3, 3] = Rm, p
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_body_command(R.BodyComponentBasedCommandBuilder().set_right_arm_command(
-        R.ImpedanceControlCommandBuilder().set_reference_link_name("base").set_link_name("ee_right").set_transformation(T3)
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_body_command(rby1a.BodyComponentBasedCommandBuilder().set_right_arm_command(
+        rby1a.ImpedanceControlCommandBuilder().set_reference_link_name("base").set_link_name("ee_right").set_transformation(T3)
         .set_translation_weight([1000, 1000, 1000]).set_rotation_weight([50, 50, 50]).set_damping_ratio(0.85)
-        .set_command_header(R.CommandHeaderBuilder().set_control_hold_time(3.0)))))
+        .set_command_header(rby1a.CommandHeaderBuilder().set_control_hold_time(3.0)))))
     h = robot.send_command(rc)
     for _ in range(int(0.5 / m.opt.timestep)):
         step()
@@ -219,8 +219,8 @@ def native_tests(c):
     d.xfrc_applied[b, :3] = 0
     c.ok("impedance control: translational stiffness 1000 N/m, 20 N downwards sinks 14-26 mm", 0.014 < defl < 0.026, f"{defl * 1000:.1f} mm")
     c.ok("the impedance command ends with kOk at the hold time", h.get().finish_code.value == "kOk")
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_body_command(R.BodyComponentBasedCommandBuilder().set_right_arm_command(
-        R.GravityCompensationCommandBuilder().set_on(True).set_command_header(R.CommandHeaderBuilder().set_control_hold_time(1.0)))))
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_body_command(rby1a.BodyComponentBasedCommandBuilder().set_right_arm_command(
+        rby1a.GravityCompensationCommandBuilder().set_on(True).set_command_header(rby1a.CommandHeaderBuilder().set_control_hold_time(1.0)))))
     h = robot.send_command(rc)
     p0, _ = drv._link_pose("ee_right")
     for _ in range(int(0.5 / m.opt.timestep)):
@@ -228,8 +228,8 @@ def native_tests(c):
     p1, _ = drv._link_pose("ee_right")
     c.ok("gravity compensation: released, the arm does not drop (drift < 2 mm in 0.5 s)", np.linalg.norm(p1 - p0) < 0.002, f"{np.linalg.norm(p1 - p0) * 1000:.2f} mm")
     c.ok("the gravity compensation command ends with kOk", h.get().finish_code.value == "kOk")
-    rc = R.RobotCommandBuilder().set_command(R.ComponentBasedCommandBuilder().set_mobility_command(
-        R.SE2VelocityCommandBuilder().set_minimum_time(2.5).set_velocity([0.3, 0.1], 0.0).set_command_header(R.CommandHeaderBuilder().set_control_hold_time(1.0))))
+    rc = rby1a.RobotCommandBuilder().set_command(rby1a.ComponentBasedCommandBuilder().set_mobility_command(
+        rby1a.SE2VelocityCommandBuilder().set_minimum_time(2.5).set_velocity([0.3, 0.1], 0.0).set_command_header(rby1a.CommandHeaderBuilder().set_control_hold_time(1.0))))
     t0 = d.time
     fb = robot.send_command(rc).get()
     c.ok("SE2VelocityCommand: ramp of minimum_time 2.5 s + hold 1 s, kOk", fb.finish_code.value == "kOk" and 3.4 < d.time - t0 < 3.7, f"{d.time - t0:.2f} s")

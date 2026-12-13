@@ -10,7 +10,7 @@ import json
 import mujoco
 import numpy as np
 
-from roboaide.harness.backend import MujocoBackend, Registry
+from roboaide.harness.backend import MujocoBackend, Registry, container_regions
 from roboaide.harness.stand_in import ScriptedRobot
 
 from . import room
@@ -22,8 +22,14 @@ POSTURES = ["floor"] + list(SCENE_STATES)      # "empty": openings without a per
 OBJECTS = []                          # filled from the layout's object rows at import (names the tasks may use)
 FIXTURES = []
 # robot parking places (local frame: x, y, heading deg)
-ROBOT_PLACES = {"living_centre": (2.0, 1.4, 90.0), "foyer": (6.2, 0.9, 180.0), "balcony_door": (2.0, 3.0, 90.0),
-                "s01_door": (1.6, 0.6, -90.0), "media_wall": (2.95, 1.2, -90.0), "reading_corner": (0.9, 2.6, 180.0)}
+ROBOT_PLACES = {"living_centre": (2.0, 1.4, 90.0), "foyer": (6.2, 0.9, 180.0), "balcony_door": (1.55, 2.9, 90.0),
+                "s01_door": (1.6, 0.6, -90.0), "media_wall": (2.95, 1.2, -90.0), "reading_corner": (1.3, 2.7, 180.0)}
+
+
+def spawn_floors(model, data):
+    """The geoms a robot start may touch (roboaide.robots.clearance.spawn_pose): floors, rugs and mats."""
+    from roboaide.robots import clearance
+    return clearance.floor_geoms(model, data)
 # joints with named levels (degrees for hinges, metres for slides) that task files may set by name
 LEVELS = {"utility_basin_lever": {"closed": 0.0, "half": 45.0, "open": 90.0},
           "insect_screen_slide": {"parked": 0.0, "drawn": 1.45},
@@ -44,6 +50,15 @@ def _layout_names():
 
 
 _layout_names()
+
+
+def _containers():
+    with open(room.LAYOUT, encoding="utf-8") as f:
+        return container_regions(json.load(f)["rows"])
+
+
+CONTAINERS = _containers()
+NAMES["regions"] += sorted(CONTAINERS)
 
 
 class NoResident:
@@ -118,12 +133,16 @@ def registry(model, data):
         r.regions[f"floor/{zone}"] = dict(lo=[*room.local(lo), 0.0], hi=[*room.local(hi), 0.3])
     lo, hi = H["rooms"]["s03"]["zones"]["living"]               # the whole living room, floor to ceiling (laundry brought in may hang or lie anywhere)
     r.regions["indoors/living"] = dict(lo=[*room.local(lo), 0.0], hi=[*room.local(hi), 2.7])
+    r.regions.update({k: v for k, v in CONTAINERS.items() if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, v["body"]) >= 0})
     r.places = dict(ROBOT_PLACES)
     r.levels = {j: dict(v) for j, v in LEVELS.items() if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0}
     r.cameras = {k: dict(pos=v["pos"], look_at=v["look_at"], fovy=v["fovy"], desc=f"{v['purpose']} camera")
                  for k, v in room._cameras().items()}
     r.static = NAMES
     return r
+
+
+TIME_OPTION = "time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)
 
 
 def build(scene_state="empty", persona=None, options=None):
@@ -148,7 +167,7 @@ def build(scene_state="empty", persona=None, options=None):
     hs = [h for _, h in humans]
     if hs:                                               # the people's (inactive) settle welds, as the household small scenes have them
         from roboaide.resident import household_poses as ho
-        scene["equality"] += "".join(f'<weld name="{ho.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false" solref="0.004 1"/>' for h in hs)
+        scene["equality"] += "".join(f'<weld name="{ho.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>' for h in hs)
     rob = None
     if opt["robot"] == "standin":
         from roboaide.harness.stand_in import mocap_xml
@@ -158,9 +177,9 @@ def build(scene_state="empty", persona=None, options=None):
     else:
         import math
 
-        from roboaide.robots import tool_layer as lineup_layer
-        pose = tuple(opt["robot_pose"] or ROBOT_PLACES["living_centre"])
-        model, data, rob = lineup_layer.build(scene, hs, opt["robot"], pose)
+        from roboaide.robots import clearance, tool_layer
+        place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, "living_centre")
+        model, data, rob = tool_layer.build(scene, hs, opt["robot"], pose)
         rob.place(pose[0], pose[1], math.radians(pose[2]))
     room.apply_joint_defaults(model, data, opt.get("joints"))
     if opt["wet_garment"]:                                 # per-vertex air damping of the flex garment
@@ -190,6 +209,11 @@ def build(scene_state="empty", persona=None, options=None):
     key = f"{scene_state}|{'wet' if opt['raining'] else 'dry'}|" + "+".join(specs)
     resident, members = people.place_people(model, data, humans, settled=room.settled(key)) if humans else (None, [])
     mujoco.mj_forward(model, data)
+    robot_clear = None
+    # the default or a named place: the nearest clear pose within 0.30 m, or an error (living_centre put the TIAGo base 50 mm and
+    # RB-Y1's 30 mm into the floor cushion, which the first steps threw across the room)
+    if rob is not None and place_name is not None:
+        pose, robot_clear = clearance.spawn_pose(rob, model, data, pose, spawn_floors(model, data), place_name)
     from roboaide.behaviors import World as SimWorld
 
     from . import bindings
@@ -207,20 +231,24 @@ def build(scene_state="empty", persona=None, options=None):
         b.garment = flexcloth.PoleCheck.bind(model, data)    # the drying-pole task's success check
     b.scene_look = scene.get("look")
     b.shell_look = scene.get("shell_look")
+    b.light_time = opt["time"]
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
+        from roboaide.resident.render_look import with_people
+        b.scene_look = with_people(b.scene_look, hs)
 
         class RoomImages(BlenderImages):          # the agent preset, then the shell's portals and world environment again
-            def render(self, backend, cam, size):
+            def _impl(self):
                 if self.impl is None:
                     from roboaide.render.agent_view import BlenderImages as Impl
                     self.impl = Impl(look_fn=lambda bb: room.preset_look(bb.scene_look, scene.get("shell_look"), self.preset, self.time))
-                return super().render(backend, cam, size)
+                return self.impl
         b.images = RoomImages(time=opt["time"])
     if opt["sleep"]:
         from roboaide.physics import speed  # the shared play tolerance and passive-tree rule
         b.enable_sleep(speed.SLEEP_TOL, threads=int(opt["threads"]))
         speed.passive_trees_may_sleep(model)
-    b.info = dict(scene="s03", state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), robot=opt["robot"], sleep=bool(opt["sleep"]),
+    b.info = dict(scene="s03", state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), robot=opt["robot"], robot_pose=(list(pose) if rob is not None else None),
+                  robot_clear=(None if robot_clear is None else [round(robot_clear[0], 4), *robot_clear[1:]]), sleep=bool(opt["sleep"]),
                   objects_used=len(scene.get("used", ())), images=opt["images"], resident=opt["resident"])
     return b

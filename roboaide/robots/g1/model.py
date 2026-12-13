@@ -379,13 +379,12 @@ def _visual_verts(body, mesh):
 
 
 def _material(geom, name):
-    from roboaide.physics import materials as MAT
-    mu, tors, roll = MAT.friction(name)
-    c = MAT.CONTACT[MAT.CONTACT_OF.get(name, "hard")]
+    from roboaide.physics import materials
+    mu, tors, roll = materials.friction(name)
+    c = materials.contact_class(materials.contact_of(name))
     geom.friction = [mu, tors, roll]
     geom.solref = [float(x) for x in c["solref"].split()]
     geom.solimp = [float(x) for x in c["solimp"].split()]
-    geom.solmix = float(c["solmix"])
 
 
 def _hull_mesh(spec, name, points):
@@ -475,7 +474,7 @@ def _body_contact(spec):
     into the floor at each GR00T footfall and 0.8-1 mm when standing; friction 0.6, priority 1 and condim 3 stay as in Menagerie (the
     walking policy was tuned with them). The fitted foot pieces (<side>_*foot_shell, class "foot") get the same grade, so a footfall
     has the same contact whichever part of the sole touches."""
-    from roboaide.physics import materials as MAT
+    from roboaide.physics import materials
     hands_root = {f"{s}_wrist_yaw_link" for s in ("left", "right")}
 
     def under_hand(body):
@@ -484,7 +483,7 @@ def _body_contact(spec):
                 return True
             body = body.parent
         return False
-    rubber = MAT.CONTACT["rubber"]
+    rubber = materials.CONTACT["rubber"]
     for body in spec.bodies:
         if body.name in ("", "world") or under_hand(body):
             continue
@@ -495,7 +494,6 @@ def _body_contact(spec):
                 if FOOT_SOLE_RUBBER:
                     g.solref = [float(x) for x in rubber["solref"].split()]
                     g.solimp = [float(x) for x in rubber["solimp"].split()]
-                    g.solmix = rubber["solmix"]
                 continue
             _material(g, "plastic_hard")
 
@@ -516,9 +514,9 @@ def standalone(floor=True, extra=None):
     """The whole robot plus a floor, with the room's engine settings. extra(spec) can add more. Returns (model, data)."""
     spec = apply_physics(build())
     if floor:
-        from roboaide.physics import materials as MAT  # the room's floor: laminate friction, the hard default contact
+        from roboaide.physics import materials  # the room's floor: laminate friction, the hard default contact
         from roboaide.physics.model import PHYSICS
-        spec.worldbody.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[30, 30, 0.1], friction=list(MAT.friction(MAT.FLOOR)),
+        spec.worldbody.add_geom(name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[30, 30, 0.1], friction=list(materials.friction(materials.FLOOR)),
                                 solref=[float(x) for x in PHYSICS["solref"].split()])
     if extra:
         extra(spec)

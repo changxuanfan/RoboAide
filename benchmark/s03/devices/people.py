@@ -165,9 +165,7 @@ def place_people(model, data, humans, settled=None, prefix=""):
     The settled snapshot keeps its joint names unprefixed (p_*, m0_*, m1_*, wheelchair_*); each is looked up as prefix + name first,
     then as written (the people's own joints keep their p_ / m*_ prefixes when the home builds them unprefixed).
     Returns (resident port or None, member ports)."""
-    from roboaide.resident import household
-    from roboaide.resident import household_poses as ho
-    from roboaide.resident import resident_in_home as G
+    from roboaide.resident import household, household_poses, resident_in_home
     from roboaide.resident.person import Resident
     resident, members, m_humans, g_human, own = None, [], [], None, False
     for s, h in humans:
@@ -185,7 +183,7 @@ def place_people(model, data, humans, settled=None, prefix=""):
         if who == "old_person":
             frame = _old_person_sofa_frame(model, data, (place or "sofa_seat_0").replace("sofa_", ""), prefix) if op.startswith("sofa") else None
             rec = None if op.startswith("sofa") else seated_record(s)
-            G.apply_old_person_opening(h, f"old_person/{op}", frame=frame, rec=rec)
+            resident_in_home.apply_old_person_opening(h, f"old_person/{op}", frame=frame, rec=rec)
             g_human = h
             own = rec is not None
         else:
@@ -194,7 +192,7 @@ def place_people(model, data, humans, settled=None, prefix=""):
             else:
                 x, y, heading = PLACES[place]
                 frame = ((x, y, 0.0), heading + 90.0)
-            rec = ho.apply_member_opening(h, f"{who}/{op}", frame=frame)
+            rec = household_poses.apply_member_opening(h, f"{who}/{op}", frame=frame)
             m_humans.append((s, h, rec["posture"]))
     for n, j in wcj.items():                             # drop the opening record's brake toggle (and an old record's internals and cushion)
         if n.startswith(WC_PARKED if own else WC_PARKED + WC_INTERNALS):
@@ -212,7 +210,7 @@ def place_people(model, data, humans, settled=None, prefix=""):
     mujoco.mj_forward(model, data)
     if g_human is not None:
         h = g_human
-        b = G.old_person_body(model, data, h)
+        b = resident_in_home.old_person_body(model, data, h)
         from benchmark.s01.adapter import ResidentPort
         resident = ResidentPort(Resident(model, data, h, b, (h._opening or {}).get("state") or "wheelchair"))
     for slot, (s, h, posture) in enumerate(m_humans):

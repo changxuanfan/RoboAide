@@ -13,13 +13,11 @@ import mujoco
 import numpy as np
 
 from benchmark.common import wheel_rolling
-from benchmark.s01 import room as reference
-from roboaide.physics import selfcollide
-from roboaide.physics import table_rules as _rule_switches
+from benchmark.s01 import room
+from roboaide.physics import selfcollide, table_rules
 from roboaide.resident.person import Resident
 
-from .devices import column as column_device
-from .devices import shower as shower_device
+from .devices import column, shower
 
 DATA = Path(__file__).resolve().parent / "data"
 LAYOUT = DATA / "layout.json"
@@ -118,7 +116,8 @@ def light_on(row, mode, preset=None):
     if preset == "all_on" and (row["light"] in spec or row["light"] in ls.get("all_on_also", ())):
         return 1.0                                   # ALL lights on, the night route and the glows included
     if preset is None or row["light"] not in spec:
-        return float(row["presets"].get(mode, 0))
+        from benchmark.home.rooms import lamp_on
+        return lamp_on(row, mode, {})                  # by day on; S04's default otherwise: a light without a preset is off
     if preset == "all_on":
         return 1.0
     if preset.startswith("one_on:"):
@@ -175,7 +174,7 @@ def lighting(assets, mode, preset=None):
     return look
 
 
-class Scene(reference.Scene):
+class Scene(room.Scene):
     """S01's scene builder plus the S04 row kinds (step rows with arguments, light rows read by lighting())."""
 
     def add(self, row):
@@ -207,7 +206,7 @@ def _wheelchair_contacts(scene, row, start):
 
 def place_shower(scene, row):
     """Folding seat, suction handle on its panel, and the thermostatic mixer at the shower wall."""
-    parts = shower_device.shower_fragments(origin=row["origin"], yaw_deg=row.get("yaw_deg", 0.0), panel=row.get("panel"),
+    parts = shower.shower_fragments(origin=row["origin"], yaw_deg=row.get("yaw_deg", 0.0), panel=row.get("panel"),
                                            assets=row.get("assets"))
     for key in ("world", "contact", "actuator"):
         setattr(scene, key, getattr(scene, key) + parts.get(key, ""))
@@ -237,7 +236,7 @@ def place_context(scene, row):
     scene.shell_finishes = sorted(set(have) | set(finishes))
 
 
-STEPS = {"shower": place_shower, "column": column_device.place_column, "shell_standin": place_shell, "shell_context": place_context}
+STEPS = {"shower": place_shower, "column": column.place_column, "shell_standin": place_shell, "shell_context": place_context}
 
 
 def _pair(params, first, second):
@@ -308,7 +307,7 @@ def _omitted(row, omit):
     return "xml" in row and any(f'"{o}_' in row["xml"] for o in omit)
 
 
-@_rule_switches.room_build("s04")
+@table_rules.room_build("s04")
 def build(lighting_time="day", omit=(), lights=None):
     scene = Scene(meta_equality=True)
     scene.state = "wheelchair"
@@ -397,7 +396,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
         x, y, _ = spec["approach"][0]
         from roboaide.harness.stand_in import mocap_xml
         scene["world"] += mocap_xml(x, y)
-    human = reference.make_resident("wheelchair", asleep=asleep)
+    human = room.make_resident("wheelchair", asleep=asleep)
     driver = None
     if robot is None:
         model, data = build_model(scene, [human])
@@ -408,7 +407,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
     if spec.get("flex_towel"):
         from .devices import towel
         towel.air_damping(model, towel.definition(spec["flex_towel"].get("definition", "towel_hand_flex")))
-    reference.set_wheelchair(model, data, "lying")          # S01's published locked-brake configuration
+    room.set_wheelchair(model, data, "lying")          # S01's published locked-brake configuration
     if spec.get("wheelchair_move"):
         _move_wheelchair(model, data, *spec["wheelchair_move"])
     if spec.get("door_open", True):
@@ -430,19 +429,19 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
     posture = spec.get("resident", "wheelchair")
     if posture == "wheelchair":
         human._state = "wheelchair"
-        reference.pose_wheelchair(human)
+        room.pose_wheelchair(human)
     else:
         # seated on a fixture: the fixture's joints first (seat down and pinned, lid up), then the published opening placed
         # relative to its anchor body; the record names its tone posture ("edge": seated, no backrest, feet on the floor)
-        from roboaide.resident import joints as resident_joints
+        from roboaide.resident import joints
         for name, value in spec.get("joints", {}).items():
             data.qpos[model.joint(name).qposadr[0]] = value
         mujoco.mj_kinematics(model, data)
-        resident_joints.apply_opening(human, posture, path=str(RESIDENT_OPENINGS))
+        joints.apply_opening(human, posture, path=str(RESIDENT_OPENINGS))
         human.freeze()
         human._state = human._opening["state"]
     mujoco.mj_forward(model, data)
-    body = reference.resident_stepper(model, data, human).body
+    body = room.resident_stepper(model, data, human).body
     if use_settled:
         apply_settled(model, data, opening)
     seat_pool_sheets(model, data)

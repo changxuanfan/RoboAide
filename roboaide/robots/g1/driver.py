@@ -122,13 +122,24 @@ class Driver:
         m, d = self.m, self.d
         out = np.zeros(29)
         g = m.opt.gravity
-        for k in range(15, 29):
-            j = m.actuator_trnid[self.robot.body_act[k], 0]
-            body = m.jnt_bodyid[j]
+        for k, j, sub in self._arm_tree():
             axis, anchor = d.xaxis[j], d.xanchor[j]
-            sub = [b for b in self.robot_bodies if _is_under(m, b, body)]
             out[k] = sum(float(np.cross(d.xipos[b] - anchor, m.body_mass[b] * g) @ axis) for b in sub)
         return -out
+
+    def _arm_tree(self):
+        """Per arm joint k: its joint and the robot bodies below it, in robot_bodies order. The model's tree does not change; kept per
+        model (masses and gravity are still read every step)."""
+        m = self.m
+        memo = self.__dict__.get("_arm_tree_memo")
+        if memo is None or memo[0] is not m:
+            rows = []
+            for k in range(15, 29):
+                j = int(m.actuator_trnid[self.robot.body_act[k], 0])
+                body = m.jnt_bodyid[j]
+                rows.append((k, j, [b for b in self.robot_bodies if _is_under(m, b, body)]))
+            memo = self._arm_tree_memo = (m, rows)
+        return memo[1]
 
     # ------------------------------------------------------------------------------------------ capability card
     def capabilities(self):

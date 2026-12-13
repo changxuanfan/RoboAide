@@ -85,11 +85,11 @@ def check_geoms(c, sc):
     c.ok("root joint has no armature", float(np.abs(m.dof_armature[rd:rd + 6]).max()) == 0.0)
     from roboaide.physics.materials import MATERIALS
     c.ok("friction from the \"skin\" entry of the material table", all(abs(m.geom_friction[g][0] - MATERIALS["skin"]["mu"]) < 1e-9 for g in b.geoms))
-    # contact: one time-constant contact for the whole body (body.yaml contact); tissue stiffness only feeds the force record
-    _c3 = contact_body.contact_cfg()
-    bad3 = [b.geoms[g] for g in b.geoms if m.geom_conaffinity[g] and not (np.allclose(m.geom_solref[g], _c3["solref"]) and np.allclose(m.geom_solimp[g], _c3["solimp"])
-                                                                           and abs(float(m.geom_solmix[g]) - float(_c3["solmix"])) < 1e-9)]
-    c.ok(f"contact: every block uses solref {_c3['solref']}, solimp {_c3['solimp']}, solmix {_c3['solmix']} from body.yaml", not bad3, f"differ: {bad3[:3]}")
+    # contact: one time-constant contact for the whole body (the skin material's class); tissue stiffness only feeds the force record
+    from roboaide.physics.materials import contact_class, contact_of
+    _c3 = {k: [float(x) for x in v.split()] for k, v in contact_class(contact_of("skin")).items() if k in ("solref", "solimp")}
+    bad3 = [b.geoms[g] for g in b.geoms if m.geom_conaffinity[g] and not (np.allclose(m.geom_solref[g], _c3["solref"]) and np.allclose(m.geom_solimp[g], _c3["solimp"]))]
+    c.ok(f"contact: every block uses solref {_c3['solref']}, solimp {_c3['solimp']} of the skin material's class", not bad3, f"differ: {bad3[:3]}")
     mask = contact_body.resident_geom_mask(m)
     c.ok("the friction direction reference covers only the resident's fitted collision geoms (<prefix>col_*)",
          set(np.flatnonzero(mask)) == set(b.geoms),

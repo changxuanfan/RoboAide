@@ -8,214 +8,216 @@
   "hold": [],
   "arms": null,
   "head": null,
+  "palm_up": null,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 78.9437,
-    "abd": 5.96,
-    "rot": 0.2743
+    "flex": 78.9561,
+    "abd": 5.9111,
+    "rot": 0.2204
    },
    "lowerleg01.L": {
-    "flex": 62.5721,
-    "rot": 25.0183
+    "flex": 62.5816,
+    "rot": 25.0044
    },
    "foot.L": {
-    "tc": -58.0029,
-    "st": 8.3769
+    "tc": -58.0007,
+    "st": 8.3467
    },
    "upperleg01.R": {
-    "flex": 78.9211,
-    "abd": 6.0144,
-    "rot": 0.2859
+    "flex": 78.9378,
+    "abd": 5.926,
+    "rot": 0.2231
    },
    "lowerleg01.R": {
-    "flex": 62.6763,
-    "rot": 25.0182
+    "flex": 62.6504,
+    "rot": 25.0044
    },
    "foot.R": {
-    "tc": -58.0029,
-    "st": 8.358
+    "tc": -58.0007,
+    "st": 8.333
    },
    "spine05": {
-    "flex": -7.1927,
-    "lat": 0.0059,
-    "twist": -0.0176
+    "flex": -7.3156,
+    "lat": -0.0039,
+    "twist": -0.0103
    },
    "spine03": {
-    "flex": 6.7609,
-    "lat": -0.0428,
-    "twist": -0.0321
+    "flex": 6.5393,
+    "lat": -0.0484,
+    "twist": -0.0196
    },
    "spine01": {
-    "flex": 10.5499,
-    "lat": -0.0362,
-    "twist": -0.0296
+    "flex": 10.5086,
+    "lat": -0.0176,
+    "twist": -0.0034
    },
    "clavicle.L": {
-    "prot": -1.3387,
-    "elev": -1.7251
+    "prot": -1.4366,
+    "elev": -1.608
    },
    "shoulder01.L": {
-    "ir": -1.8817,
-    "ur": -0.3811,
-    "tilt": 0.6835
+    "ir": -1.7739,
+    "ur": -0.2168,
+    "tilt": 0.7427
    },
    "upperarm01.L": {
-    "elev": 1.1103,
-    "plane": -12.8253,
-    "rot": 27.2189
+    "elev": 1.4747,
+    "plane": -11.8185,
+    "rot": 29.0359
    },
    "lowerarm01.L": {
-    "flex": 36.4084,
-    "pron": -38.0003
+    "flex": 31.1172,
+    "pron": -42.7046
    },
    "wrist.L": {
-    "flex": -48.1891,
-    "dev": -6.3959
+    "flex": -52.7929,
+    "dev": -9.9143
    },
    "finger1-1.L": {
-    "abd": -28.9989,
-    "flex": -0.6922
+    "abd": -20.6472,
+    "flex": 9.9905
    },
    "finger1-2.L": {
-    "flex": 36.1487
+    "flex": 34.3147
    },
    "finger1-3.L": {
-    "flex": 24.1865
+    "flex": 20.6548
    },
    "finger2-1.L": {
-    "flex": 44.0142,
-    "abd": 13.4658
+    "flex": 50.5895,
+    "abd": 6.8853
    },
    "finger2-2.L": {
-    "flex": 73.9352
+    "flex": 77.7127
    },
    "finger2-3.L": {
-    "flex": 43.131
+    "flex": 56.0245
    },
    "finger3-1.L": {
-    "flex": 37.5727,
-    "abd": 14.909
+    "flex": 41.8903,
+    "abd": 15.6934
    },
    "finger3-2.L": {
-    "flex": 94.7086
+    "flex": 100.013
    },
    "finger3-3.L": {
-    "flex": 56.0998
+    "flex": 60.7208
    },
    "metacarpal3.L": {
-    "flex": -5.0315
+    "flex": -5.0252
    },
    "finger4-1.L": {
-    "flex": 27.5196,
-    "abd": -16.7418
+    "flex": 34.5461,
+    "abd": -17.3278
    },
    "finger4-2.L": {
-    "flex": 100.039
+    "flex": 100.0327
    },
    "finger4-3.L": {
-    "flex": 58.8764
+    "flex": 71.5429
    },
    "metacarpal4.L": {
-    "flex": -5.0147
+    "flex": -3.9623
    },
    "finger5-1.L": {
-    "flex": 54.9414,
-    "abd": -1.1222
+    "flex": 59.5614,
+    "abd": 0.8166
    },
    "finger5-2.L": {
-    "flex": 100.0197
+    "flex": 100.003
    },
    "finger5-3.L": {
-    "flex": 51.3259
+    "flex": 51.3185
    },
    "clavicle.R": {
-    "prot": -1.3767,
-    "elev": -1.6699
+    "prot": -1.3988,
+    "elev": -1.5576
    },
    "shoulder01.R": {
-    "ir": -1.8067,
-    "ur": -0.2339,
-    "tilt": 0.7277
+    "ir": -1.7428,
+    "ur": -0.1875,
+    "tilt": 0.7264
    },
    "upperarm01.R": {
-    "elev": 1.4285,
-    "plane": -12.7693,
-    "rot": 25.8224
+    "elev": 1.495,
+    "plane": -11.7855,
+    "rot": 28.549
    },
    "lowerarm01.R": {
-    "flex": 39.3657,
-    "pron": -21.3809
+    "flex": 30.793,
+    "pron": -37.3342
    },
    "wrist.R": {
-    "flex": -46.6245,
-    "dev": -8.8737
+    "flex": -53.2831,
+    "dev": -10.4613
    },
    "finger1-1.R": {
-    "abd": -31.4309,
-    "flex": -1.9261
+    "abd": -22.1404,
+    "flex": 17.9058
    },
    "finger1-2.R": {
-    "flex": 2.1318
+    "flex": 17.643
    },
    "finger1-3.R": {
-    "flex": 22.7457
+    "flex": 26.2147
    },
    "finger2-1.R": {
-    "flex": 49.7892,
-    "abd": -9.3694
+    "flex": 47.8187,
+    "abd": -9.8081
    },
    "finger2-2.R": {
-    "flex": 64.1933
+    "flex": 82.3638
    },
    "finger2-3.R": {
-    "flex": 35.9511
+    "flex": 52.673
    },
    "finger3-1.R": {
-    "flex": 38.2159,
-    "abd": 16.5421
+    "flex": 43.8409,
+    "abd": 15.2634
    },
    "finger3-2.R": {
-    "flex": 75.9361
+    "flex": 100.0076
    },
    "finger3-3.R": {
-    "flex": 37.8425
+    "flex": 60.2328
    },
    "metacarpal3.R": {
-    "flex": -2.7842
+    "flex": -5.0252
    },
    "finger4-1.R": {
-    "flex": 41.5972,
-    "abd": -15.7593
+    "flex": 45.6587,
+    "abd": 2.0447
    },
    "finger4-2.R": {
-    "flex": 99.3753
+    "flex": 100.0317
    },
    "finger4-3.R": {
-    "flex": 59.4256
+    "flex": 58.2911
    },
    "metacarpal4.R": {
-    "flex": -5.0211
+    "flex": -5.0006
    },
    "finger5-1.R": {
-    "flex": 62.3143,
-    "abd": -7.8495
+    "flex": 62.0618,
+    "abd": 11.2134
    },
    "finger5-2.R": {
-    "flex": 100.0212
+    "flex": 100.0013
    },
    "finger5-3.R": {
-    "flex": 51.3427
+    "flex": 51.3212
    },
    "neck01": {
-    "flex": -1.5536,
-    "lat": -0.1198,
-    "twist": -0.0025
+    "flex": -1.3326,
+    "lat": 0.0147,
+    "twist": 0.0043
    },
    "head": {
-    "flex": 6.5481,
-    "lat": -0.0232,
-    "twist": -0.0023
+    "flex": 6.5996,
+    "lat": -0.0201,
+    "twist": -0.0001
    }
   },
   "spring_deg": {
@@ -225,12 +227,12 @@
     "rot": 0.24
    },
    "lowerleg01.L": {
-    "flex": 62.5702,
+    "flex": 62.5822,
     "rot": 25.0
    },
    "foot.L": {
     "tc": -58.0,
-    "st": 8.3845
+    "st": 8.3471
    },
    "upperleg01.R": {
     "flex": 79.84,
@@ -238,12 +240,12 @@
     "rot": 0.25
    },
    "lowerleg01.R": {
-    "flex": 62.6752,
+    "flex": 62.6513,
     "rot": 25.0
    },
    "foot.R": {
     "tc": -58.0,
-    "st": 8.3655
+    "st": 8.3333
    },
    "spine05": {
     "flex": -7.62,
@@ -261,160 +263,160 @@
     "twist": -0.01
    },
    "clavicle.L": {
-    "prot": -1.3113,
-    "elev": -1.7256
+    "prot": -1.4478,
+    "elev": -1.6105
    },
    "shoulder01.L": {
-    "ir": -1.8941,
-    "ur": -0.3983,
-    "tilt": 0.6602
+    "ir": -1.7817,
+    "ur": -0.2203,
+    "tilt": 0.743
    },
    "upperarm01.L": {
-    "elev": 1.0651,
-    "plane": -13.0545,
-    "rot": 26.445
+    "elev": 1.4749,
+    "plane": -11.8245,
+    "rot": 29.0464
    },
    "lowerarm01.L": {
-    "flex": 38.1342,
-    "pron": -36.8749
+    "flex": 31.1504,
+    "pron": -42.6379
    },
    "wrist.L": {
-    "flex": -46.1243,
-    "dev": -4.7829
+    "flex": -52.766,
+    "dev": -9.9022
    },
    "finger1-1.L": {
-    "abd": -29.8358,
-    "flex": -2.0805
+    "abd": -20.5728,
+    "flex": 9.9716
    },
    "finger1-2.L": {
-    "flex": 35.1309
+    "flex": 34.3805
    },
    "finger1-3.L": {
-    "flex": 24.0011
+    "flex": 20.5571
    },
    "finger2-1.L": {
-    "flex": 41.6438,
-    "abd": 13.516
+    "flex": 50.415,
+    "abd": 7.0659
    },
    "finger2-2.L": {
-    "flex": 71.4249
+    "flex": 77.9074
    },
    "finger2-3.L": {
-    "flex": 40.8868
+    "flex": 55.6539
    },
    "finger3-1.L": {
-    "flex": 35.7778,
-    "abd": 15.1898
+    "flex": 41.8293,
+    "abd": 15.7067
    },
    "finger3-2.L": {
-    "flex": 92.7191
+    "flex": 100.0
    },
    "finger3-3.L": {
-    "flex": 54.7914
+    "flex": 60.7195
    },
    "metacarpal3.L": {
     "flex": -5.0
    },
    "finger4-1.L": {
-    "flex": 28.5396,
-    "abd": -16.0867
+    "flex": 34.3352,
+    "abd": -17.3735
    },
    "finger4-2.L": {
     "flex": 100.0
    },
    "finger4-3.L": {
-    "flex": 58.3509
+    "flex": 71.7564
    },
    "metacarpal4.L": {
-    "flex": -5.0
+    "flex": -4.0026
    },
    "finger5-1.L": {
-    "flex": 55.7715,
-    "abd": -2.5797
+    "flex": 59.4474,
+    "abd": 0.8442
    },
    "finger5-2.L": {
     "flex": 100.0
    },
    "finger5-3.L": {
-    "flex": 51.3158
+    "flex": 51.3184
    },
    "clavicle.R": {
-    "prot": -1.3619,
-    "elev": -1.6676
+    "prot": -1.4008,
+    "elev": -1.5577
    },
    "shoulder01.R": {
-    "ir": -1.8261,
-    "ur": -0.2459,
-    "tilt": 0.71
+    "ir": -1.7435,
+    "ur": -0.1873,
+    "tilt": 0.7271
    },
    "upperarm01.R": {
-    "elev": 1.3988,
-    "plane": -12.9938,
-    "rot": 25.0649
+    "elev": 1.4968,
+    "plane": -11.7818,
+    "rot": 28.5752
    },
    "lowerarm01.R": {
-    "flex": 40.618,
-    "pron": -22.4614
+    "flex": 30.8012,
+    "pron": -37.2663
    },
    "wrist.R": {
-    "flex": -44.7,
-    "dev": -6.7014
+    "flex": -53.292,
+    "dev": -10.4296
    },
    "finger1-1.R": {
-    "abd": -31.6048,
-    "flex": -3.3914
+    "abd": -21.9792,
+    "flex": 17.7926
    },
    "finger1-2.R": {
-    "flex": 0.4043
+    "flex": 17.7467
    },
    "finger1-3.R": {
-    "flex": 22.276
+    "flex": 26.2426
    },
    "finger2-1.R": {
-    "flex": 47.4822,
-    "abd": -8.4767
+    "flex": 47.9631,
+    "abd": -9.7993
    },
    "finger2-2.R": {
-    "flex": 63.0591
+    "flex": 82.214
    },
    "finger2-3.R": {
-    "flex": 35.0165
+    "flex": 52.7328
    },
    "finger3-1.R": {
-    "flex": 38.868,
-    "abd": 16.3971
+    "flex": 43.9005,
+    "abd": 15.2487
    },
    "finger3-2.R": {
-    "flex": 75.7903
+    "flex": 100.0
    },
    "finger3-3.R": {
-    "flex": 37.7946
+    "flex": 60.2386
    },
    "metacarpal3.R": {
-    "flex": -3.3177
+    "flex": -5.0
    },
    "finger4-1.R": {
-    "flex": 39.9843,
-    "abd": -16.1172
+    "flex": 45.6521,
+    "abd": 1.9644
    },
    "finger4-2.R": {
-    "flex": 99.2145
+    "flex": 100.0
    },
    "finger4-3.R": {
-    "flex": 59.4393
+    "flex": 58.1905
    },
    "metacarpal4.R": {
     "flex": -5.0
    },
    "finger5-1.R": {
-    "flex": 62.3929,
-    "abd": -8.4256
+    "flex": 62.0171,
+    "abd": 11.2244
    },
    "finger5-2.R": {
     "flex": 100.0
    },
    "finger5-3.R": {
-    "flex": 51.3337
+    "flex": 51.3214
    },
    "neck01": {
     "flex": -2.3,
@@ -427,17 +429,17 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": null,
   "root_rel": [
-   -0.5730104,
-   0.146009,
-   0.0699219,
-   0.990507,
-   -0.1374614,
-   -6.69e-05,
-   0.0005228
+   -0.5729798,
+   0.1454934,
+   0.0700705,
+   0.9906674,
+   -0.1363012,
+   -4.76e-05,
+   0.0003363
   ],
   "support": "sofa: seat cushion top centre (frame of sofa3_xml)",
   "fit": {
@@ -485,23 +487,6 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.995,
-   "drift_at": "finger3-3.R:flex",
-   "root_mm": 0.08,
-   "pen_furniture_mm": 0.5,
-   "pen_furniture_at": [
-    "finger3-3.R",
-    "sofa_cushion"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.49,
-   "hand_clip_at": [
-    "finger3-3.R",
-    "sofa_cushion"
-   ],
-   "passed": true
   }
  },
  "old_person/sofa_rx": {
@@ -527,213 +512,215 @@
    ]
   },
   "head": null,
+  "palm_up": true,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 78.2071,
-    "abd": 5.0052,
-    "rot": 0.3965
+    "flex": 78.1032,
+    "abd": 5.0119,
+    "rot": 0.3765
    },
    "lowerleg01.L": {
-    "flex": 58.2906,
-    "rot": 25.0201
+    "flex": 58.3014,
+    "rot": 25.0052
    },
    "foot.L": {
-    "tc": -58.0031,
-    "st": 8.9244
+    "tc": -58.0008,
+    "st": 8.8972
    },
    "upperleg01.R": {
-    "flex": 79.3788,
-    "abd": 6.2286,
-    "rot": 0.4696
+    "flex": 79.3897,
+    "abd": 6.1635,
+    "rot": 0.3988
    },
    "lowerleg01.R": {
-    "flex": 60.5089,
-    "rot": 25.021
+    "flex": 60.5313,
+    "rot": 25.0056
    },
    "foot.R": {
-    "tc": -58.003,
-    "st": 8.7518
+    "tc": -58.0008,
+    "st": 8.7303
    },
    "spine05": {
-    "flex": -7.0547,
-    "lat": -0.0538,
-    "twist": 0.0502
+    "flex": -7.1144,
+    "lat": -0.0582,
+    "twist": 0.0664
    },
    "spine03": {
-    "flex": 7.147,
-    "lat": -0.582,
-    "twist": 0.1327
+    "flex": 7.0587,
+    "lat": -0.5639,
+    "twist": 0.1619
    },
    "spine01": {
-    "flex": 10.782,
-    "lat": -0.8411,
-    "twist": 1.1389
+    "flex": 10.7834,
+    "lat": -0.8358,
+    "twist": 1.1849
    },
    "clavicle.L": {
-    "prot": -4.074,
-    "elev": 1.901
+    "prot": -4.0931,
+    "elev": 1.9197
    },
    "shoulder01.L": {
-    "ir": 1.0258,
-    "ur": 8.2145,
-    "tilt": 3.7362
+    "ir": 1.0034,
+    "ur": 8.151,
+    "tilt": 3.6491
    },
    "upperarm01.L": {
-    "elev": 17.6388,
-    "plane": 2.1537,
-    "rot": 55.8635
+    "elev": 17.5296,
+    "plane": 2.0856,
+    "rot": 55.8997
    },
    "lowerarm01.L": {
-    "flex": 48.9382,
-    "pron": -60.6338
+    "flex": 49.085,
+    "pron": -60.6391
    },
    "wrist.L": {
-    "flex": -30.2382,
-    "dev": 14.4458
+    "flex": -30.4482,
+    "dev": 14.2111
    },
    "finger1-1.L": {
-    "abd": -55.0502,
-    "flex": 9.9962
+    "abd": -55.0386,
+    "flex": 9.9972
    },
    "finger1-2.L": {
-    "flex": 33.8711
+    "flex": 34.5683
    },
    "finger1-3.L": {
-    "flex": -2.6844
+    "flex": -4.164
    },
    "finger2-1.L": {
-    "flex": 43.0933,
-    "abd": -15.5611
+    "flex": 39.468,
+    "abd": -16.2783
    },
    "finger2-2.L": {
-    "flex": 39.9823
+    "flex": 40.6611
    },
    "finger2-3.L": {
-    "flex": 32.908
+    "flex": 32.8246
    },
    "finger3-1.L": {
-    "flex": 43.6806,
-    "abd": 11.0846
+    "flex": 45.7048,
+    "abd": 8.3405
    },
    "finger3-2.L": {
-    "flex": 59.8356
+    "flex": 56.9119
    },
    "finger3-3.L": {
-    "flex": 32.9761
+    "flex": 32.3116
    },
    "metacarpal3.L": {
-    "flex": 0.9992
+    "flex": 5.3172
    },
    "finger4-1.L": {
-    "flex": 34.0409,
-    "abd": -16.9919
+    "flex": 36.544,
+    "abd": -15.8981
    },
    "finger4-2.L": {
-    "flex": 87.5363
+    "flex": 83.8823
    },
    "finger4-3.L": {
-    "flex": 52.4394
+    "flex": 50.7661
    },
    "metacarpal4.L": {
-    "flex": 1.1802
+    "flex": 2.8724
    },
    "finger5-1.L": {
-    "flex": 46.1411,
-    "abd": -7.1485
+    "flex": 46.5066,
+    "abd": -6.8833
    },
    "finger5-2.L": {
-    "flex": 81.5424
+    "flex": 80.2609
    },
    "finger5-3.L": {
-    "flex": 41.2172
+    "flex": 40.5894
    },
    "clavicle.R": {
-    "prot": -5.1422,
-    "elev": 2.1123
+    "prot": -5.1431,
+    "elev": 2.1122
    },
    "shoulder01.R": {
-    "ir": 12.8655,
-    "ur": 17.0637,
-    "tilt": 10.0258
+    "ir": 12.8652,
+    "ur": 17.0622,
+    "tilt": 10.0249
    },
    "upperarm01.R": {
-    "elev": 42.2018,
-    "plane": 29.0733,
-    "rot": -13.7171
+    "elev": 42.1998,
+    "plane": 29.0736,
+    "rot": -13.7172
    },
    "lowerarm01.R": {
-    "flex": -0.297,
-    "pron": 86.984
+    "flex": -0.2981,
+    "pron": 86.985
    },
    "wrist.R": {
-    "flex": 2.2755,
+    "flex": 2.3066,
     "dev": 2.4955
    },
    "finger1-1.R": {
-    "abd": -22.6119,
-    "flex": -17.3697
+    "abd": -26.1286,
+    "flex": -18.8769
    },
    "finger1-2.R": {
-    "flex": 6.2601
+    "flex": 4.6486
    },
    "finger1-3.R": {
-    "flex": 16.7948
+    "flex": 16.3188
    },
    "finger2-1.R": {
-    "flex": 4.5251,
-    "abd": 10.3559
+    "flex": 0.328,
+    "abd": 9.9112
    },
    "finger2-2.R": {
-    "flex": 33.0323
+    "flex": 33.0307
    },
    "finger2-3.R": {
-    "flex": 16.4852
+    "flex": 15.5245
    },
    "finger3-1.R": {
-    "flex": -0.6676,
-    "abd": 18.1716
+    "flex": -3.2844,
+    "abd": 17.5984
    },
    "finger3-2.R": {
-    "flex": 45.6633
+    "flex": 48.8551
    },
    "finger3-3.R": {
-    "flex": 19.693
+    "flex": 21.9742
    },
    "metacarpal3.R": {
-    "flex": -5.0099
+    "flex": -5.004
    },
    "finger4-1.R": {
-    "flex": 10.7476,
-    "abd": -18.8869
+    "flex": 7.364,
+    "abd": -18.4558
    },
    "finger4-2.R": {
-    "flex": 99.0412
+    "flex": 100.0006
    },
    "finger4-3.R": {
-    "flex": 63.4358
+    "flex": 65.0558
    },
    "metacarpal4.R": {
-    "flex": -3.7081
+    "flex": -5.0024
    },
    "finger5-1.R": {
-    "flex": 32.6777,
-    "abd": -7.8575
+    "flex": 29.3191,
+    "abd": -7.745
    },
    "finger5-2.R": {
-    "flex": 81.3731
+    "flex": 82.1297
    },
    "finger5-3.R": {
-    "flex": 45.5391
+    "flex": 46.1436
    },
    "neck01": {
-    "flex": -1.4901,
-    "lat": -0.1999,
-    "twist": -0.0134
+    "flex": -1.2508,
+    "lat": -0.074,
+    "twist": -0.01
    },
    "head": {
-    "flex": 6.5638,
-    "lat": -0.0343,
+    "flex": 6.6182,
+    "lat": -0.0313,
     "twist": -0.0105
    }
   },
@@ -744,12 +731,12 @@
     "rot": 0.24
    },
    "lowerleg01.L": {
-    "flex": 58.2841,
+    "flex": 58.2975,
     "rot": 25.0
    },
    "foot.L": {
     "tc": -58.0,
-    "st": 8.932
+    "st": 8.8987
    },
    "upperleg01.R": {
     "flex": 79.84,
@@ -757,12 +744,12 @@
     "rot": 0.25
    },
    "lowerleg01.R": {
-    "flex": 60.507,
+    "flex": 60.5294,
     "rot": 25.0
    },
    "foot.R": {
     "tc": -58.0,
-    "st": 8.7582
+    "st": 8.7319
    },
    "spine05": {
     "flex": -7.62,
@@ -803,59 +790,59 @@
    },
    "finger1-1.L": {
     "abd": -55.0,
-    "flex": 9.9961
+    "flex": 9.9973
    },
    "finger1-2.L": {
-    "flex": 33.7596
+    "flex": 34.5637
    },
    "finger1-3.L": {
-    "flex": -2.5498
+    "flex": -4.1068
    },
    "finger2-1.L": {
-    "flex": 43.2326,
-    "abd": -15.5298
+    "flex": 39.7325,
+    "abd": -16.2195
    },
    "finger2-2.L": {
-    "flex": 39.9064
+    "flex": 40.5797
    },
    "finger2-3.L": {
-    "flex": 33.0384
+    "flex": 32.806
    },
    "finger3-1.L": {
-    "flex": 42.8809,
-    "abd": 11.6678
+    "flex": 45.5594,
+    "abd": 8.5345
    },
    "finger3-2.L": {
-    "flex": 60.7405
+    "flex": 57.0819
    },
    "finger3-3.L": {
-    "flex": 33.1282
+    "flex": 32.3448
    },
    "metacarpal3.L": {
-    "flex": 0.2708
+    "flex": 4.6035
    },
    "finger4-1.L": {
-    "flex": 33.1169,
-    "abd": -17.3343
+    "flex": 36.3625,
+    "abd": -15.9923
    },
    "finger4-2.L": {
-    "flex": 88.9638
+    "flex": 84.0819
    },
    "finger4-3.L": {
-    "flex": 53.1579
+    "flex": 50.8258
    },
    "metacarpal4.L": {
-    "flex": 0.8966
+    "flex": 2.5915
    },
    "finger5-1.L": {
-    "flex": 46.0104,
-    "abd": -7.2366
+    "flex": 46.4794,
+    "abd": -6.905
    },
    "finger5-2.L": {
-    "flex": 82.0485
+    "flex": 80.329
    },
    "finger5-3.L": {
-    "flex": 41.4855
+    "flex": 40.6118
    },
    "clavicle.R": {
     "prot": -5.5978,
@@ -880,60 +867,60 @@
     "dev": 2.4895
    },
    "finger1-1.R": {
-    "abd": -21.1097,
-    "flex": -16.2261
+    "abd": -25.9656,
+    "flex": -19.0399
    },
    "finger1-2.R": {
-    "flex": 6.7249
+    "flex": 4.8108
    },
    "finger1-3.R": {
-    "flex": 16.9653
+    "flex": 16.3445
    },
    "finger2-1.R": {
-    "flex": 7.0481,
-    "abd": 10.484
+    "flex": 0.4998,
+    "abd": 9.9493
    },
    "finger2-2.R": {
-    "flex": 34.4366
+    "flex": 32.8783
    },
    "finger2-3.R": {
-    "flex": 16.8621
+    "flex": 15.5595
    },
    "finger3-1.R": {
-    "flex": 0.2544,
-    "abd": 18.3383
+    "flex": -3.1133,
+    "abd": 17.649
    },
    "finger3-2.R": {
-    "flex": 44.4319
+    "flex": 48.672
    },
    "finger3-3.R": {
-    "flex": 18.7718
+    "flex": 21.8573
    },
    "metacarpal3.R": {
     "flex": -5.0
    },
    "finger4-1.R": {
-    "flex": 11.8656,
-    "abd": -19.0179
+    "flex": 7.6495,
+    "abd": -18.4938
    },
    "finger4-2.R": {
-    "flex": 98.3105
+    "flex": 100.0
    },
    "finger4-3.R": {
-    "flex": 62.7444
+    "flex": 64.9982
    },
    "metacarpal4.R": {
-    "flex": -3.3942
+    "flex": -5.0
    },
    "finger5-1.R": {
-    "flex": 33.7657,
-    "abd": -7.8915
+    "flex": 29.6036,
+    "abd": -7.755
    },
    "finger5-2.R": {
-    "flex": 81.0568
+    "flex": 82.092
    },
    "finger5-3.R": {
-    "flex": 45.2793
+    "flex": 46.1222
    },
    "neck01": {
     "flex": -2.3,
@@ -946,17 +933,17 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": null,
   "root_rel": [
-   -0.5755736,
-   0.1500326,
-   0.0703883,
-   0.9909036,
-   -0.1345666,
-   0.0004737,
-   -0.0012607
+   -0.5755526,
+   0.1496994,
+   0.07042,
+   0.9909538,
+   -0.1341916,
+   0.0004863,
+   -0.0017097
   ],
   "support": "sofa: seat cushion top centre (frame of sofa3_xml)",
   "fit": {
@@ -1004,25 +991,7 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.799,
-   "drift_at": "finger2-1.L:flex",
-   "root_mm": 0.11,
-   "pen_furniture_mm": 0.09,
-   "pen_furniture_at": [
-    "lowerleg01.R",
-    "sofa_cushion"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.08,
-   "hand_clip_at": [
-    "finger2-3.L",
-    "p_upperleg01.L"
-   ],
-   "passed": true
-  },
-  "finger_k": 0.0
+  }
  },
  "old_person/wc_armrest_rx": {
   "person": "old_person",
@@ -2215,242 +2184,244 @@
    ]
   },
   "head": "bow",
+  "palm_up": true,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 82.1412,
-    "abd": -0.3651,
-    "rot": 1.5867
+    "flex": 86.0344,
+    "abd": -0.357,
+    "rot": 1.5503
    },
    "lowerleg01.L": {
-    "flex": 61.0175,
-    "rot": -4.5295
+    "flex": 61.0271,
+    "rot": -4.3026
    },
    "foot.L": {
-    "tc": -36.8507,
-    "st": -13.9156
+    "tc": -37.1948,
+    "st": -14.3782
    },
    "upperleg01.R": {
-    "flex": 82.1446,
-    "abd": -0.3283,
-    "rot": 1.5492
+    "flex": 85.9881,
+    "abd": -0.3867,
+    "rot": 1.2128
    },
    "lowerleg01.R": {
-    "flex": 60.9904,
-    "rot": -4.4058
+    "flex": 60.9603,
+    "rot": -4.0181
    },
    "foot.R": {
-    "tc": -36.8961,
-    "st": -13.9767
+    "tc": -37.2506,
+    "st": -14.4922
    },
    "spine05": {
-    "flex": 5.2122,
-    "lat": -0.0794,
-    "twist": 0.0082
+    "flex": 5.3456,
+    "lat": -0.0527,
+    "twist": 0.0097
    },
    "spine03": {
-    "flex": 16.3838,
-    "lat": -0.3352,
-    "twist": 0.0232
+    "flex": 16.3665,
+    "lat": -0.2541,
+    "twist": 0.0226
    },
    "spine01": {
-    "flex": 13.8256,
-    "lat": -0.3011,
-    "twist": -0.1171
+    "flex": 13.6507,
+    "lat": -0.2097,
+    "twist": -0.1407
    },
    "clavicle.L": {
-    "prot": -4.1498,
-    "elev": 1.2158
+    "prot": -4.2524,
+    "elev": 1.3351
    },
    "shoulder01.L": {
-    "ir": 8.0779,
-    "ur": 12.5132,
-    "tilt": 7.6811
+    "ir": 8.0966,
+    "ur": 12.8472,
+    "tilt": 7.9376
    },
    "upperarm01.L": {
-    "elev": 31.5148,
-    "plane": 11.2047,
-    "rot": 40.0498
+    "elev": 32.0214,
+    "plane": 11.4801,
+    "rot": 39.8358
    },
    "lowerarm01.L": {
-    "flex": 60.5076,
-    "pron": -56.9449
+    "flex": 61.0767,
+    "pron": -56.3462
    },
    "wrist.L": {
-    "flex": -5.903,
-    "dev": 0.2029
+    "flex": -6.3337,
+    "dev": 0.156
    },
    "finger1-1.L": {
-    "abd": -9.8418,
-    "flex": -9.7487
+    "abd": -6.8554,
+    "flex": -7.9266
    },
    "finger1-2.L": {
-    "flex": 33.0139
+    "flex": 34.4591
    },
    "finger1-3.L": {
-    "flex": 20.8664
+    "flex": 20.8445
    },
    "finger2-1.L": {
-    "flex": 32.1536,
-    "abd": 5.1767
+    "flex": 32.9831,
+    "abd": 3.6426
    },
    "finger2-2.L": {
-    "flex": 66.4865
+    "flex": 63.6478
    },
    "finger2-3.L": {
-    "flex": 51.257
+    "flex": 49.1343
    },
    "finger3-1.L": {
-    "flex": 37.9192,
-    "abd": -2.4465
+    "flex": 38.7037,
+    "abd": -3.5123
    },
    "finger3-2.L": {
-    "flex": 68.8074
+    "flex": 65.3762
    },
    "finger3-3.L": {
-    "flex": 51.714
+    "flex": 49.2181
    },
    "metacarpal3.L": {
-    "flex": 2.6299
+    "flex": 4.7124
    },
    "finger4-1.L": {
-    "flex": 47.9118,
-    "abd": -3.5857
+    "flex": 46.8015,
+    "abd": -5.6068
    },
    "finger4-2.L": {
-    "flex": 61.1297
+    "flex": 62.5737
    },
    "finger4-3.L": {
-    "flex": 41.1711
+    "flex": 46.576
    },
    "metacarpal4.L": {
-    "flex": 2.1389
+    "flex": 3.4524
    },
    "finger5-1.L": {
-    "flex": 49.3493,
-    "abd": -5.9986
+    "flex": 48.7366,
+    "abd": -5.8417
    },
    "finger5-2.L": {
-    "flex": 77.803
+    "flex": 76.4344
    },
    "finger5-3.L": {
-    "flex": 44.3684
+    "flex": 43.6167
    },
    "clavicle.R": {
-    "prot": -4.3125,
-    "elev": 1.2509
+    "prot": -4.4715,
+    "elev": 1.3872
    },
    "shoulder01.R": {
-    "ir": 8.0457,
-    "ur": 12.7019,
-    "tilt": 7.7755
+    "ir": 8.1235,
+    "ur": 12.9937,
+    "tilt": 8.1142
    },
    "upperarm01.R": {
-    "elev": 32.0442,
-    "plane": 10.5908,
-    "rot": 41.0128
+    "elev": 32.4961,
+    "plane": 11.1499,
+    "rot": 40.7464
    },
    "lowerarm01.R": {
-    "flex": 60.4184,
-    "pron": -56.9739
+    "flex": 61.5316,
+    "pron": -55.9326
    },
    "wrist.R": {
-    "flex": -5.9257,
-    "dev": 0.2064
+    "flex": -6.5147,
+    "dev": 0.1442
    },
    "finger1-1.R": {
-    "abd": -8.6934,
-    "flex": -9.3512
+    "abd": -3.6216,
+    "flex": -8.202
    },
    "finger1-2.R": {
-    "flex": 32.804
+    "flex": 34.2642
    },
    "finger1-3.R": {
-    "flex": 20.5757
+    "flex": 20.5547
    },
    "finger2-1.R": {
-    "flex": 29.7485,
-    "abd": 10.6628
+    "flex": 30.7387,
+    "abd": 8.9046
    },
    "finger2-2.R": {
-    "flex": 69.922
+    "flex": 67.3064
    },
    "finger2-3.R": {
-    "flex": 53.8987
+    "flex": 51.9406
    },
    "finger3-1.R": {
-    "flex": 37.4641,
-    "abd": -1.5583
+    "flex": 37.7902,
+    "abd": -2.7536
    },
    "finger3-2.R": {
-    "flex": 69.9109
+    "flex": 68.1929
    },
    "finger3-3.R": {
-    "flex": 52.541
+    "flex": 51.3377
    },
    "metacarpal3.R": {
-    "flex": 2.9482
+    "flex": 6.1914
    },
    "finger4-1.R": {
-    "flex": 44.3465,
-    "abd": -0.8534
+    "flex": 43.9004,
+    "abd": -2.231
    },
    "finger4-2.R": {
-    "flex": 66.7433
+    "flex": 63.6705
    },
    "finger4-3.R": {
-    "flex": 46.0329
+    "flex": 45.448
    },
    "metacarpal4.R": {
-    "flex": 2.2124
+    "flex": 3.5026
    },
    "finger5-1.R": {
-    "flex": 48.8532,
-    "abd": -6.1358
+    "flex": 48.261,
+    "abd": -5.9927
    },
    "finger5-2.R": {
-    "flex": 78.5917
+    "flex": 77.181
    },
    "finger5-3.R": {
-    "flex": 44.8192
+    "flex": 44.0424
    },
    "neck01": {
-    "flex": 26.7302,
-    "lat": -0.0483,
-    "twist": -0.0035
+    "flex": 25.6577,
+    "lat": 0.0848,
+    "twist": -0.0556
    },
    "head": {
-    "flex": 10.5858,
-    "lat": -0.0068,
-    "twist": 0.0008
+    "flex": 10.3061,
+    "lat": 0.0072,
+    "twist": -0.026
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 81.8852,
-    "abd": -0.3599,
-    "rot": 1.5821
+    "flex": 85.5308,
+    "abd": -0.3557,
+    "rot": 1.5234
    },
    "lowerleg01.L": {
-    "flex": 60.9654,
-    "rot": -4.5693
+    "flex": 61.0344,
+    "rot": -4.3166
    },
    "foot.L": {
-    "tc": -36.8472,
-    "st": -13.9055
+    "tc": -37.1867,
+    "st": -14.3677
    },
    "upperleg01.R": {
-    "flex": 81.9099,
-    "abd": -0.341,
-    "rot": 1.582
+    "flex": 85.5056,
+    "abd": -0.3955,
+    "rot": 1.2652
    },
    "lowerleg01.R": {
-    "flex": 60.9639,
-    "rot": -4.4072
+    "flex": 60.9851,
+    "rot": -4.0363
    },
    "foot.R": {
-    "tc": -36.8882,
-    "st": -13.9672
+    "tc": -37.2462,
+    "st": -14.4792
    },
    "spine05": {
     "flex": 3.92,
@@ -2490,60 +2461,60 @@
     "dev": 0.0632
    },
    "finger1-1.L": {
-    "abd": -10.7215,
-    "flex": -10.6999
+    "abd": -6.8137,
+    "flex": -7.2774
    },
    "finger1-2.L": {
-    "flex": 32.5018
+    "flex": 34.3129
    },
    "finger1-3.L": {
-    "flex": 20.8444
+    "flex": 20.846
    },
    "finger2-1.L": {
-    "flex": 31.8381,
-    "abd": 5.6522
+    "flex": 32.9133,
+    "abd": 3.7762
    },
    "finger2-2.L": {
-    "flex": 67.5954
+    "flex": 63.7793
    },
    "finger2-3.L": {
-    "flex": 52.1125
+    "flex": 49.2282
    },
    "finger3-1.L": {
-    "flex": 37.5992,
-    "abd": -2.0916
+    "flex": 38.6438,
+    "abd": -3.4137
    },
    "finger3-2.L": {
-    "flex": 70.2089
+    "flex": 65.5393
    },
    "finger3-3.L": {
-    "flex": 52.7678
+    "flex": 49.331
    },
    "metacarpal3.L": {
-    "flex": 2.0504
+    "flex": 4.1691
    },
    "finger4-1.L": {
-    "flex": 48.0844,
-    "abd": -3.3405
+    "flex": 46.8798,
+    "abd": -5.5464
    },
    "finger4-2.L": {
-    "flex": 62.7408
+    "flex": 62.7999
    },
    "finger4-3.L": {
-    "flex": 41.8695
+    "flex": 46.6336
    },
    "metacarpal4.L": {
-    "flex": 1.919
+    "flex": 3.2376
    },
    "finger5-1.L": {
-    "flex": 49.5379,
-    "abd": -6.0491
+    "flex": 48.7914,
+    "abd": -5.8519
    },
    "finger5-2.L": {
-    "flex": 78.3595
+    "flex": 76.5028
    },
    "finger5-3.L": {
-    "flex": 44.6861
+    "flex": 43.6519
    },
    "clavicle.R": {
     "prot": -5.1001,
@@ -2568,60 +2539,60 @@
     "dev": 0.0628
    },
    "finger1-1.R": {
-    "abd": -9.5978,
-    "flex": -10.3162
+    "abd": -4.5799,
+    "flex": -7.9915
    },
    "finger1-2.R": {
-    "flex": 32.3203
+    "flex": 34.1313
    },
    "finger1-3.R": {
-    "flex": 20.5668
+    "flex": 20.5583
    },
    "finger2-1.R": {
-    "flex": 29.3835,
-    "abd": 11.243
+    "flex": 30.6537,
+    "abd": 9.058
    },
    "finger2-2.R": {
-    "flex": 71.0391
+    "flex": 67.4304
    },
    "finger2-3.R": {
-    "flex": 54.7601
+    "flex": 52.0292
    },
    "finger3-1.R": {
-    "flex": 37.1069,
-    "abd": -1.1781
+    "flex": 37.7209,
+    "abd": -2.6473
    },
    "finger3-2.R": {
-    "flex": 71.3041
+    "flex": 68.3565
    },
    "finger3-3.R": {
-    "flex": 53.5884
+    "flex": 51.4535
    },
    "metacarpal3.R": {
-    "flex": 2.3557
+    "flex": 5.628
    },
    "finger4-1.R": {
-    "flex": 44.4305,
-    "abd": -0.5271
+    "flex": 43.953,
+    "abd": -2.1405
    },
    "finger4-2.R": {
-    "flex": 68.3967
+    "flex": 63.8844
    },
    "finger4-3.R": {
-    "flex": 46.7202
+    "flex": 45.5025
    },
    "metacarpal4.R": {
-    "flex": 1.98
+    "flex": 3.2889
    },
    "finger5-1.R": {
-    "flex": 49.0331,
-    "abd": -6.1921
+    "flex": 48.3131,
+    "abd": -6.002
    },
    "finger5-2.R": {
-    "flex": 79.1374
+    "flex": 77.2505
    },
    "finger5-3.R": {
-    "flex": 45.1306
+    "flex": 44.0782
    },
    "neck01": {
     "flex": 24.0,
@@ -2634,82 +2605,86 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   0.0001485,
-   0.1851895,
-   0.5690086,
-   0.9959305,
-   -0.0901245,
-   -0.0002782,
-   -9.81e-05
+   0.0001582,
+   0.1852018,
+   0.5746949,
+   0.9983622,
+   -0.057206,
+   0.0005702,
+   -0.000392
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -0.0024187,
-   "wheelchair_caster_r_swivel": -0.014199,
-   "wheelchair_caster_r_roll": 0.0061277,
-   "wheelchair_brake_r": 0.9253091,
-   "wheelchair_shoe_r": 0.005429,
-   "wheelchair_arm_r": -1.31e-05,
-   "wheelchair_hanger_r": 0.015415,
-   "wheelchair_plate_r": -0.0003811,
-   "wheelchair_latch_hanger_r": 2.1e-06,
-   "wheelchair_antitip_r": -1.93e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": -2.21e-05,
-   "wheelchair_wheel_l": -0.0022232,
-   "wheelchair_caster_l_swivel": 0.003213,
-   "wheelchair_caster_l_roll": 0.0009285,
-   "wheelchair_brake_l": 0.9253091,
-   "wheelchair_shoe_l": 0.005429,
-   "wheelchair_arm_l": -1.31e-05,
-   "wheelchair_hanger_l": 0.0150214,
-   "wheelchair_plate_l": -0.0003767,
-   "wheelchair_latch_hanger_l": -2.6e-06,
-   "wheelchair_antitip_l": -1.93e-05,
-   "wheelchair_latch_antitip_l": -1.42e-05,
-   "wheelchair_brace_b": -0.0005293,
-   "wheelchair_sling_b": -7.05e-05,
-   "wheelchair_back_l": 0.0001074,
-   "wheelchair_brace_a": -0.0005277,
-   "wheelchair_sling_a": -7.05e-05,
-   "wheelchair_back_r": 0.0001059,
+   "wheelchair_wheel_r": -0.0023826,
+   "wheelchair_caster_r_swivel": -0.0143971,
+   "wheelchair_caster_r_roll": 0.0062836,
+   "wheelchair_brake_r": 0.9250703,
+   "wheelchair_roller_r": 0.0163163,
+   "wheelchair_shoearm_r": 0.3343714,
+   "wheelchair_shoe_r": 0.0121865,
+   "wheelchair_arm_r": -3.63e-05,
+   "wheelchair_hanger_r": 0.0109345,
+   "wheelchair_plate_r": -0.0003815,
+   "wheelchair_latch_hanger_r": -1.1e-06,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -2.79e-05,
+   "wheelchair_wheel_l": -0.0021853,
+   "wheelchair_caster_l_swivel": 0.0032704,
+   "wheelchair_caster_l_roll": 0.0010523,
+   "wheelchair_brake_l": 0.9250704,
+   "wheelchair_roller_l": 0.0163198,
+   "wheelchair_shoearm_l": 0.3343711,
+   "wheelchair_shoe_l": 0.0121864,
+   "wheelchair_arm_l": -1.43e-05,
+   "wheelchair_hanger_l": 0.0127774,
+   "wheelchair_plate_l": -0.0003863,
+   "wheelchair_latch_hanger_l": -2.3e-06,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0005371,
+   "wheelchair_sling_b": -9.18e-05,
+   "wheelchair_back_l": -0.0001085,
+   "wheelchair_brace_a": -0.0005358,
+   "wheelchair_sling_a": -9.18e-05,
+   "wheelchair_back_r": -0.0002499,
    "wheelchair_cushion_cushion_free": [
-    4.63e-05,
-    -0.0020015,
-    -0.0005764,
-    0.9999999,
-    -0.0004827,
-    -2.7e-06,
-    1.87e-05
+    6.74e-05,
+    -0.0014765,
+    -0.0001131,
+    1.0,
+    -3.9e-06,
+    2e-07,
+    -2.64e-05
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0051164,
-   "wheelchair_cushion_spring_j0_1": -0.0076849,
-   "wheelchair_cushion_spring_j0_2": -0.0124899,
-   "wheelchair_cushion_spring_j0_3": -0.0162523,
-   "wheelchair_cushion_spring_j1_0": -0.0051062,
-   "wheelchair_cushion_spring_j1_1": -0.007684,
-   "wheelchair_cushion_spring_j1_2": -0.0130472,
-   "wheelchair_cushion_spring_j1_3": -0.0255446,
-   "wheelchair_cushion_spring_j2_0": -0.0050713,
-   "wheelchair_cushion_spring_j2_1": -0.0075817,
-   "wheelchair_cushion_spring_j2_2": -0.0129939,
-   "wheelchair_cushion_spring_j2_3": -0.0254657,
-   "wheelchair_cushion_spring_j3_0": -0.0050615,
-   "wheelchair_cushion_spring_j3_1": -0.0075826,
-   "wheelchair_cushion_spring_j3_2": -0.0123781,
-   "wheelchair_cushion_spring_j3_3": -0.0162179
+   "wheelchair_cushion_spring_j0_0": -0.0046429,
+   "wheelchair_cushion_spring_j0_1": -0.0069386,
+   "wheelchair_cushion_spring_j0_2": -0.0119466,
+   "wheelchair_cushion_spring_j0_3": -0.0149605,
+   "wheelchair_cushion_spring_j1_0": -0.0046686,
+   "wheelchair_cushion_spring_j1_1": -0.0069634,
+   "wheelchair_cushion_spring_j1_2": -0.0125812,
+   "wheelchair_cushion_spring_j1_3": -0.0249712,
+   "wheelchair_cushion_spring_j2_0": -0.0047338,
+   "wheelchair_cushion_spring_j2_1": -0.007147,
+   "wheelchair_cushion_spring_j2_2": -0.0127344,
+   "wheelchair_cushion_spring_j2_3": -0.025345,
+   "wheelchair_cushion_spring_j3_0": -0.0047526,
+   "wheelchair_cushion_spring_j3_1": -0.0071477,
+   "wheelchair_cushion_spring_j3_2": -0.0122314,
+   "wheelchair_cushion_spring_j3_3": -0.0151624
   },
   "anchor_pose": [
-   -0.0001153,
-   0.0008033,
-   -8.35e-05,
+   -4e-06,
+   -2.3e-06,
+   -4.14e-05,
    1.0,
-   0.0001461,
-   -4e-07,
-   -8.42e-05
+   7.62e-05,
+   1e-07,
+   -5.9e-06
   ],
   "fit": {
    "torso": {
@@ -2756,22 +2731,7 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.115,
-   "drift_at": "upperleg01.L:flex",
-   "root_mm": 0.21,
-   "pen_furniture_mm": 0.12,
-   "pen_furniture_at": [
-    "upperleg01.R",
-    "wheelchair_cushion_spring_proxy_c1_3"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": -0.0,
-   "hand_clip_at": null,
-   "passed": true
-  },
-  "finger_k": 0.0
+  }
  },
  "old_person/wc_coffee": {
   "person": "old_person",
@@ -2782,242 +2742,244 @@
   "hold": [],
   "arms": null,
   "head": null,
+  "palm_up": null,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 79.1124,
-    "abd": -0.3462,
-    "rot": 1.5821
+    "flex": 78.78,
+    "abd": -0.399,
+    "rot": 1.463
    },
    "lowerleg01.L": {
-    "flex": 60.5932,
-    "rot": -4.5446
+    "flex": 60.9198,
+    "rot": -4.3808
    },
    "foot.L": {
-    "tc": -36.7658,
-    "st": -13.8852
+    "tc": -37.1334,
+    "st": -14.2866
    },
    "upperleg01.R": {
-    "flex": 79.1306,
-    "abd": -0.3246,
-    "rot": 1.5649
+    "flex": 78.8317,
+    "abd": -0.4136,
+    "rot": 1.4946
    },
    "lowerleg01.R": {
-    "flex": 60.584,
-    "rot": -4.3837
+    "flex": 60.9482,
+    "rot": -4.1396
    },
    "foot.R": {
-    "tc": -36.8077,
-    "st": -13.9464
+    "tc": -37.1799,
+    "st": -14.3581
    },
    "spine05": {
-    "flex": 4.3084,
-    "lat": -0.0804,
-    "twist": 0.0075
-   },
-   "spine03": {
-    "flex": 14.5514,
-    "lat": -0.3381,
+    "flex": 4.6433,
+    "lat": -0.0743,
     "twist": 0.0245
    },
+   "spine03": {
+    "flex": 14.9157,
+    "lat": -0.3653,
+    "twist": 0.0623
+   },
    "spine01": {
-    "flex": 12.8547,
-    "lat": -0.3021,
-    "twist": -0.1056
+    "flex": 12.9442,
+    "lat": -0.3303,
+    "twist": -0.0598
    },
    "clavicle.L": {
-    "prot": -1.6674,
-    "elev": -0.9617
+    "prot": -1.6338,
+    "elev": -0.7966
    },
    "shoulder01.L": {
-    "ir": 1.6359,
-    "ur": 3.6447,
-    "tilt": 2.9701
+    "ir": 1.7327,
+    "ur": 3.74,
+    "tilt": 2.9781
    },
    "upperarm01.L": {
-    "elev": 9.922,
-    "plane": -2.2137,
-    "rot": 39.8133
+    "elev": 10.0684,
+    "plane": -1.5364,
+    "rot": 40.9643
    },
    "lowerarm01.L": {
-    "flex": 33.8104,
-    "pron": -1.6799
+    "flex": 33.1798,
+    "pron": 1.0332
    },
    "wrist.L": {
-    "flex": -48.9773,
-    "dev": -9.2506
+    "flex": -50.0487,
+    "dev": -11.1965
    },
    "finger1-1.L": {
-    "abd": -17.3478,
-    "flex": -14.2046
+    "abd": -16.4349,
+    "flex": -12.0196
    },
    "finger1-2.L": {
-    "flex": 29.5435
+    "flex": 27.167
    },
    "finger1-3.L": {
-    "flex": 16.9645
+    "flex": 18.5896
    },
    "finger2-1.L": {
-    "flex": 44.9899,
-    "abd": 10.9469
+    "flex": 44.2075,
+    "abd": 6.0597
    },
    "finger2-2.L": {
-    "flex": 96.873
+    "flex": 97.8728
    },
    "finger2-3.L": {
-    "flex": 70.563
+    "flex": 71.5518
    },
    "finger3-1.L": {
-    "flex": 46.0849,
-    "abd": -8.0166
+    "flex": 47.7286,
+    "abd": -10.5579
    },
    "finger3-2.L": {
-    "flex": 86.7783
+    "flex": 86.7377
    },
    "finger3-3.L": {
-    "flex": 61.3519
+    "flex": 60.3448
    },
    "metacarpal3.L": {
-    "flex": 1.9035
+    "flex": 3.3589
    },
    "finger4-1.L": {
-    "flex": 59.4268,
-    "abd": -5.7818
+    "flex": 61.129,
+    "abd": -7.3525
    },
    "finger4-2.L": {
-    "flex": 80.4408
+    "flex": 80.2706
    },
    "finger4-3.L": {
-    "flex": 46.3561
+    "flex": 45.1857
    },
    "metacarpal4.L": {
-    "flex": 5.5617
+    "flex": 6.5952
    },
    "finger5-1.L": {
-    "flex": 68.7728,
-    "abd": -2.9978
+    "flex": 68.4992,
+    "abd": -2.7719
    },
    "finger5-2.L": {
-    "flex": 95.2251
+    "flex": 94.157
    },
    "finger5-3.L": {
-    "flex": 51.4183
+    "flex": 51.5195
    },
    "clavicle.R": {
-    "prot": -1.8242,
-    "elev": -0.8511
+    "prot": -1.573,
+    "elev": -0.8605
    },
    "shoulder01.R": {
-    "ir": 1.5834,
-    "ur": 3.8152,
-    "tilt": 3.0464
+    "ir": 1.9759,
+    "ur": 4.0388,
+    "tilt": 3.1679
    },
    "upperarm01.R": {
-    "elev": 10.3449,
-    "plane": -2.7316,
-    "rot": 34.8073
+    "elev": 10.7202,
+    "plane": -1.7465,
+    "rot": 37.4488
    },
    "lowerarm01.R": {
-    "flex": 40.4074,
-    "pron": -6.3391
+    "flex": 35.2646,
+    "pron": -1.0883
    },
    "wrist.R": {
-    "flex": -52.1017,
-    "dev": -12.6337
+    "flex": -49.7488,
+    "dev": -10.5319
    },
    "finger1-1.R": {
-    "abd": -9.9455,
-    "flex": -5.6996
+    "abd": -15.6306,
+    "flex": -9.8687
    },
    "finger1-2.R": {
-    "flex": 37.4492
+    "flex": 28.1008
    },
    "finger1-3.R": {
-    "flex": 22.1903
+    "flex": 15.7696
    },
    "finger2-1.R": {
-    "flex": 56.8169,
-    "abd": 12.4124
+    "flex": 62.4309,
+    "abd": 9.0387
    },
    "finger2-2.R": {
-    "flex": 100.0424
+    "flex": 98.9209
    },
    "finger2-3.R": {
-    "flex": 63.8721
+    "flex": 63.6438
    },
    "finger3-1.R": {
-    "flex": 48.7419,
-    "abd": -8.0417
+    "flex": 48.0678,
+    "abd": -10.8913
    },
    "finger3-2.R": {
-    "flex": 89.9158
+    "flex": 86.4165
    },
    "finger3-3.R": {
-    "flex": 65.3435
+    "flex": 64.4492
    },
    "metacarpal3.R": {
-    "flex": 1.6831
+    "flex": 3.4019
    },
    "finger4-1.R": {
-    "flex": 57.3103,
-    "abd": -5.9341
+    "flex": 56.7013,
+    "abd": -7.7075
    },
    "finger4-2.R": {
-    "flex": 90.0119
+    "flex": 86.7236
    },
    "finger4-3.R": {
-    "flex": 52.5005
+    "flex": 51.5697
    },
    "metacarpal4.R": {
-    "flex": 4.1489
+    "flex": 5.8833
    },
    "finger5-1.R": {
-    "flex": 64.9827,
-    "abd": -5.597
+    "flex": 66.5658,
+    "abd": -4.2059
    },
    "finger5-2.R": {
-    "flex": 94.8267
+    "flex": 93.6589
    },
    "finger5-3.R": {
-    "flex": 51.0915
+    "flex": 51.1301
    },
    "neck01": {
-    "flex": -9.7153,
-    "lat": -0.1009,
-    "twist": -0.0146
+    "flex": -9.2883,
+    "lat": 0.069,
+    "twist": -0.0267
    },
    "head": {
-    "flex": -1.7103,
-    "lat": -0.0189,
-    "twist": -0.0036
+    "flex": -1.6395,
+    "lat": -0.0079,
+    "twist": -0.0092
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 79.1893,
-    "abd": -0.3533,
-    "rot": 1.601
+    "flex": 78.7933,
+    "abd": -0.402,
+    "rot": 1.4716
    },
    "lowerleg01.L": {
-    "flex": 60.5799,
-    "rot": -4.5676
+    "flex": 60.9229,
+    "rot": -4.3917
    },
    "foot.L": {
-    "tc": -36.7712,
-    "st": -13.8781
+    "tc": -37.1269,
+    "st": -14.2776
    },
    "upperleg01.R": {
-    "flex": 79.2056,
-    "abd": -0.3308,
-    "rot": 1.5841
+    "flex": 78.8455,
+    "abd": -0.4159,
+    "rot": 1.5052
    },
    "lowerleg01.R": {
-    "flex": 60.5678,
-    "rot": -4.4141
+    "flex": 60.9519,
+    "rot": -4.1518
    },
    "foot.R": {
-    "tc": -36.8138,
-    "st": -13.9376
+    "tc": -37.1729,
+    "st": -14.3471
    },
    "spine05": {
     "flex": 3.92,
@@ -3035,160 +2997,160 @@
     "twist": -0.07
    },
    "clavicle.L": {
-    "prot": -1.6283,
-    "elev": -0.9891
+    "prot": -1.6419,
+    "elev": -0.8423
    },
    "shoulder01.L": {
-    "ir": 1.6219,
-    "ur": 3.6138,
-    "tilt": 2.9474
+    "ir": 1.7379,
+    "ur": 3.734,
+    "tilt": 2.9838
    },
    "upperarm01.L": {
-    "elev": 9.8306,
-    "plane": -2.5051,
-    "rot": 38.9953
+    "elev": 10.0562,
+    "plane": -1.6397,
+    "rot": 40.872
    },
    "lowerarm01.L": {
-    "flex": 34.5225,
-    "pron": -2.8416
+    "flex": 33.4831,
+    "pron": 0.6554
    },
    "wrist.L": {
-    "flex": -48.5522,
-    "dev": -8.5457
+    "flex": -49.9299,
+    "dev": -10.5279
    },
    "finger1-1.L": {
-    "abd": -17.4864,
-    "flex": -14.4131
+    "abd": -16.3145,
+    "flex": -12.7571
    },
    "finger1-2.L": {
-    "flex": 29.5591
+    "flex": 27.9207
    },
    "finger1-3.L": {
-    "flex": 16.8635
+    "flex": 18.0736
    },
    "finger2-1.L": {
-    "flex": 45.266,
-    "abd": 11.8728
+    "flex": 44.058,
+    "abd": 7.3626
    },
    "finger2-2.L": {
-    "flex": 97.7174
+    "flex": 97.838
    },
    "finger2-3.L": {
-    "flex": 70.6707
+    "flex": 71.4993
    },
    "finger3-1.L": {
-    "flex": 45.6643,
-    "abd": -7.1395
+    "flex": 47.3262,
+    "abd": -9.737
    },
    "finger3-2.L": {
-    "flex": 86.9694
+    "flex": 86.949
    },
    "finger3-3.L": {
-    "flex": 61.686
+    "flex": 60.6838
    },
    "metacarpal3.L": {
-    "flex": 1.5092
+    "flex": 2.9835
    },
    "finger4-1.L": {
-    "flex": 59.2172,
-    "abd": -4.9908
+    "flex": 60.9535,
+    "abd": -6.5666
    },
    "finger4-2.L": {
-    "flex": 80.3921
+    "flex": 80.2235
    },
    "finger4-3.L": {
-    "flex": 46.7875
+    "flex": 45.537
    },
    "metacarpal4.L": {
-    "flex": 5.4409
+    "flex": 6.4742
    },
    "finger5-1.L": {
-    "flex": 69.3031,
-    "abd": -2.8787
+    "flex": 69.0298,
+    "abd": -2.6382
    },
    "finger5-2.L": {
-    "flex": 95.5916
+    "flex": 94.5257
    },
    "finger5-3.L": {
-    "flex": 51.3895
+    "flex": 51.4938
    },
    "clavicle.R": {
-    "prot": -1.8224,
-    "elev": -0.8746
+    "prot": -1.4237,
+    "elev": -0.873
    },
    "shoulder01.R": {
-    "ir": 1.4485,
-    "ur": 3.6689,
-    "tilt": 2.9555
+    "ir": 2.0118,
+    "ur": 4.0078,
+    "tilt": 3.0992
    },
    "upperarm01.R": {
-    "elev": 10.0417,
-    "plane": -3.1146,
-    "rot": 34.4661
+    "elev": 10.601,
+    "plane": -2.0577,
+    "rot": 36.5022
    },
    "lowerarm01.R": {
-    "flex": 40.9594,
-    "pron": -7.3557
+    "flex": 36.0752,
+    "pron": -2.016
    },
    "wrist.R": {
-    "flex": -52.2502,
-    "dev": -12.7234
+    "flex": -49.5734,
+    "dev": -10.029
    },
    "finger1-1.R": {
-    "abd": -10.7493,
-    "flex": -7.151
+    "abd": -15.4265,
+    "flex": -10.6654
    },
    "finger1-2.R": {
-    "flex": 36.4012
+    "flex": 29.5146
    },
    "finger1-3.R": {
-    "flex": 21.9985
+    "flex": 15.2497
    },
    "finger2-1.R": {
-    "flex": 49.852,
-    "abd": 13.9601
+    "flex": 62.7356,
+    "abd": 9.9747
    },
    "finger2-2.R": {
-    "flex": 100.0
+    "flex": 99.0309
    },
    "finger2-3.R": {
-    "flex": 63.8595
+    "flex": 63.7635
    },
    "finger3-1.R": {
-    "flex": 48.431,
-    "abd": -6.9246
+    "flex": 48.2804,
+    "abd": -9.9972
    },
    "finger3-2.R": {
-    "flex": 90.5347
+    "flex": 87.4895
    },
    "finger3-3.R": {
-    "flex": 65.6433
+    "flex": 64.7519
    },
    "metacarpal3.R": {
-    "flex": 1.2484
+    "flex": 3.0062
    },
    "finger4-1.R": {
-    "flex": 57.1099,
-    "abd": -5.0239
+    "flex": 57.2941,
+    "abd": -6.9092
    },
    "finger4-2.R": {
-    "flex": 90.4652
+    "flex": 87.9091
    },
    "finger4-3.R": {
-    "flex": 52.8202
+    "flex": 51.899
    },
    "metacarpal4.R": {
-    "flex": 4.0022
+    "flex": 5.7643
    },
    "finger5-1.R": {
-    "flex": 65.4269,
-    "abd": -5.4199
+    "flex": 67.0749,
+    "abd": -4.0613
    },
    "finger5-2.R": {
-    "flex": 95.2533
+    "flex": 94.0519
    },
    "finger5-3.R": {
-    "flex": 51.1141
+    "flex": 51.1203
    },
    "neck01": {
     "flex": -11.01,
@@ -3201,7 +3163,7 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": {
    "c": [
     -0.713,
@@ -3210,78 +3172,82 @@
   },
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   0.0001533,
-   0.1848233,
-   0.5692433,
-   0.9936983,
-   -0.112087,
-   -0.0004408,
-   -0.0001924
+   0.0002049,
+   0.1854166,
+   0.5660165,
+   0.9928713,
+   -0.1191877,
+   -0.0008316,
+   -0.0004237
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -0.0020819,
-   "wheelchair_caster_r_swivel": -0.0143652,
-   "wheelchair_caster_r_roll": 0.0062512,
-   "wheelchair_brake_r": 0.925309,
-   "wheelchair_shoe_r": 0.005429,
-   "wheelchair_arm_r": -1.31e-05,
-   "wheelchair_hanger_r": 0.0153173,
-   "wheelchair_plate_r": -0.0003607,
-   "wheelchair_latch_hanger_r": -1.55e-05,
-   "wheelchair_antitip_r": -1.93e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": -1.42e-05,
-   "wheelchair_wheel_l": -0.0020618,
-   "wheelchair_caster_l_swivel": 0.0024342,
-   "wheelchair_caster_l_roll": 0.000858,
-   "wheelchair_brake_l": 0.9253091,
-   "wheelchair_shoe_l": 0.005429,
-   "wheelchair_arm_l": -1.31e-05,
-   "wheelchair_hanger_l": 0.0153999,
-   "wheelchair_plate_l": -0.0003586,
-   "wheelchair_latch_hanger_l": -1.49e-05,
-   "wheelchair_antitip_l": -1.93e-05,
-   "wheelchair_latch_antitip_l": -1.42e-05,
-   "wheelchair_brace_b": -0.0004151,
-   "wheelchair_sling_b": -4.08e-05,
-   "wheelchair_back_l": 0.0002313,
-   "wheelchair_brace_a": -0.0004149,
-   "wheelchair_sling_a": -4.08e-05,
-   "wheelchair_back_r": 0.0002462,
+   "wheelchair_wheel_r": -0.0019444,
+   "wheelchair_caster_r_swivel": -0.0144097,
+   "wheelchair_caster_r_roll": 0.0066106,
+   "wheelchair_brake_r": 0.9250794,
+   "wheelchair_roller_r": 0.0095821,
+   "wheelchair_shoearm_r": 0.3344204,
+   "wheelchair_shoe_r": 0.0121883,
+   "wheelchair_arm_r": -1.43e-05,
+   "wheelchair_hanger_r": 0.0119037,
+   "wheelchair_plate_r": -0.0003663,
+   "wheelchair_latch_hanger_r": -5.6e-06,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -2.21e-05,
+   "wheelchair_wheel_l": -0.0019245,
+   "wheelchair_caster_l_swivel": 0.0024761,
+   "wheelchair_caster_l_roll": 0.0012159,
+   "wheelchair_brake_l": 0.9250796,
+   "wheelchair_roller_l": 0.0095829,
+   "wheelchair_shoearm_l": 0.3344201,
+   "wheelchair_shoe_l": 0.0121883,
+   "wheelchair_arm_l": -1.43e-05,
+   "wheelchair_hanger_l": 0.013006,
+   "wheelchair_plate_l": -0.0003801,
+   "wheelchair_latch_hanger_l": -8.7e-06,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0005072,
+   "wheelchair_sling_b": -7.02e-05,
+   "wheelchair_back_l": 3.58e-05,
+   "wheelchair_brace_a": -0.0005063,
+   "wheelchair_sling_a": -7.02e-05,
+   "wheelchair_back_r": 0.0001342,
    "wheelchair_cushion_cushion_free": [
-    3.83e-05,
-    -0.0017161,
-    -0.0004946,
-    0.9999999,
-    -0.0004818,
-    -1.3e-06,
-    -2.71e-05
+    6.57e-05,
+    -0.00122,
+    -0.0001019,
+    1.0,
+    3.7e-06,
+    -1e-06,
+    -4.96e-05
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0038353,
-   "wheelchair_cushion_spring_j0_1": -0.0057493,
-   "wheelchair_cushion_spring_j0_2": -0.0093513,
-   "wheelchair_cushion_spring_j0_3": -0.0135086,
-   "wheelchair_cushion_spring_j1_0": -0.0038388,
-   "wheelchair_cushion_spring_j1_1": -0.0057677,
-   "wheelchair_cushion_spring_j1_2": -0.010615,
-   "wheelchair_cushion_spring_j1_3": -0.022098,
-   "wheelchair_cushion_spring_j2_0": -0.0038329,
-   "wheelchair_cushion_spring_j2_1": -0.0057513,
-   "wheelchair_cushion_spring_j2_2": -0.0105506,
-   "wheelchair_cushion_spring_j2_3": -0.0219444,
-   "wheelchair_cushion_spring_j3_0": -0.003825,
-   "wheelchair_cushion_spring_j3_1": -0.0057297,
-   "wheelchair_cushion_spring_j3_2": -0.0091669,
-   "wheelchair_cushion_spring_j3_3": -0.0134066
+   "wheelchair_cushion_spring_j0_0": -0.0047155,
+   "wheelchair_cushion_spring_j0_1": -0.007146,
+   "wheelchair_cushion_spring_j0_2": -0.0118245,
+   "wheelchair_cushion_spring_j0_3": -0.0164559,
+   "wheelchair_cushion_spring_j1_0": -0.0046427,
+   "wheelchair_cushion_spring_j1_1": -0.0069066,
+   "wheelchair_cushion_spring_j1_2": -0.0124224,
+   "wheelchair_cushion_spring_j1_3": -0.0248787,
+   "wheelchair_cushion_spring_j2_0": -0.0046273,
+   "wheelchair_cushion_spring_j2_1": -0.0068686,
+   "wheelchair_cushion_spring_j2_2": -0.0122912,
+   "wheelchair_cushion_spring_j2_3": -0.024549,
+   "wheelchair_cushion_spring_j3_0": -0.0046843,
+   "wheelchair_cushion_spring_j3_1": -0.0070835,
+   "wheelchair_cushion_spring_j3_2": -0.0114702,
+   "wheelchair_cushion_spring_j3_3": -0.0162084
   },
   "anchor_pose": [
-   -0.0001263,
-   0.0007208,
-   -7.94e-05,
+   -4e-06,
+   -1.45e-05,
+   -3.84e-05,
    1.0,
-   0.0001095,
-   -3e-07,
-   -3.59e-05
+   4.94e-05,
+   0.0,
+   -7e-07
   ],
   "fit": {
    "torso": {
@@ -3328,23 +3294,6 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.316,
-   "drift_at": "finger2-1.R:flex",
-   "root_mm": 1.0,
-   "pen_furniture_mm": 0.11,
-   "pen_furniture_at": [
-    "upperleg01.R",
-    "wheelchair_cushion_spring_proxy_c1_3"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.03,
-   "hand_clip_at": [
-    "finger2-2.R",
-    "wheelchair_cushion_spring_proxy_c0_1"
-   ],
-   "passed": true
   }
  },
  "old_person/wc_coffee_rx": {
@@ -5708,243 +5657,244 @@
    ]
   },
   "head": null,
+  "palm_up": true,
   "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 74.2442,
-    "abd": -3.034,
-    "rot": 0.5599
+    "flex": 74.5222,
+    "abd": -3.15,
+    "rot": 0.7663
    },
    "lowerleg01.L": {
-    "flex": 53.3955,
-    "rot": 11.1999
+    "flex": 52.8111,
+    "rot": 11.1814
    },
    "foot.L": {
-    "tc": -42.4005,
-    "st": -0.7725
+    "tc": -44.5486,
+    "st": -1.8231
    },
    "upperleg01.R": {
-    "flex": 74.6828,
-    "abd": -1.0562,
-    "rot": -0.1953
+    "flex": 74.9973,
+    "abd": -1.1234,
+    "rot": -0.1399
    },
    "lowerleg01.R": {
-    "flex": 53.9206,
-    "rot": 8.6815
+    "flex": 53.5177,
+    "rot": 9.8503
    },
    "foot.R": {
-    "tc": -42.0948,
-    "st": 1.1827
+    "tc": -45.0887,
+    "st": -2.285
    },
    "spine05": {
-    "flex": 3.7529,
-    "lat": -0.1639,
-    "twist": 0.0922
+    "flex": 4.12,
+    "lat": -0.1566,
+    "twist": 0.1138
    },
    "spine03": {
-    "flex": 13.512,
-    "lat": -0.9172,
-    "twist": 0.2456
+    "flex": 13.8633,
+    "lat": -0.8915,
+    "twist": 0.2888
    },
    "spine01": {
-    "flex": 12.1348,
-    "lat": -0.5043,
-    "twist": 0.9472
+    "flex": 12.1578,
+    "lat": -0.5222,
+    "twist": 0.9995
    },
    "clavicle.L": {
-    "prot": -4.3498,
-    "elev": 2.3322
+    "prot": -4.416,
+    "elev": 2.4255
    },
    "shoulder01.L": {
-    "ir": 2.1611,
-    "ur": 7.7379,
-    "tilt": 3.5667
+    "ir": 2.1401,
+    "ur": 7.7567,
+    "tilt": 3.5181
    },
    "upperarm01.L": {
-    "elev": 17.8617,
-    "plane": 2.0915,
-    "rot": 63.0931
+    "elev": 17.8568,
+    "plane": 2.1273,
+    "rot": 63.1036
    },
    "lowerarm01.L": {
-    "flex": 79.8705,
-    "pron": -75.9364
+    "flex": 80.7674,
+    "pron": -76.0805
    },
    "wrist.L": {
-    "flex": -28.8549,
-    "dev": -0.2777
+    "flex": -29.1408,
+    "dev": -0.3998
    },
    "finger1-1.L": {
-    "abd": -21.6186,
-    "flex": -13.7682
+    "abd": -16.3194,
+    "flex": -9.4923
    },
    "finger1-2.L": {
-    "flex": 20.4759
+    "flex": 20.9557
    },
    "finger1-3.L": {
-    "flex": 12.6983
+    "flex": 12.7458
    },
    "finger2-1.L": {
-    "flex": 28.5398,
-    "abd": -18.5958
+    "flex": 29.0309,
+    "abd": -18.4728
    },
    "finger2-2.L": {
-    "flex": 99.0577
+    "flex": 98.6325
    },
    "finger2-3.L": {
-    "flex": 76.4824
+    "flex": 76.1436
    },
    "finger3-1.L": {
-    "flex": 42.51,
-    "abd": -1.0929
+    "flex": 43.1868,
+    "abd": -1.219
    },
    "finger3-2.L": {
-    "flex": 93.3236
+    "flex": 92.8259
    },
    "finger3-3.L": {
-    "flex": 70.2325
+    "flex": 69.8597
    },
    "metacarpal3.L": {
-    "flex": 11.4835
+    "flex": 13.4623
    },
    "finger4-1.L": {
-    "flex": 34.4872,
-    "abd": -9.9894
+    "flex": 34.957,
+    "abd": -9.9448
    },
    "finger4-2.L": {
-    "flex": 83.6512
+    "flex": 83.16
    },
    "finger4-3.L": {
-    "flex": 62.8849
+    "flex": 62.5492
    },
    "metacarpal4.L": {
-    "flex": 0.1723
+    "flex": 1.025
    },
    "finger5-1.L": {
-    "flex": 42.6182,
-    "abd": -7.3967
+    "flex": 42.7299,
+    "abd": -7.3894
    },
    "finger5-2.L": {
-    "flex": 96.7594
+    "flex": 96.5429
    },
    "finger5-3.L": {
-    "flex": 50.9481
+    "flex": 50.8888
    },
    "clavicle.R": {
-    "prot": -1.7566,
-    "elev": 4.3817
+    "prot": -1.7899,
+    "elev": 4.4084
    },
    "shoulder01.R": {
-    "ir": 10.6994,
-    "ur": 14.9845,
-    "tilt": 6.3646
+    "ir": 10.6874,
+    "ur": 14.9798,
+    "tilt": 6.3325
    },
    "upperarm01.R": {
-    "elev": 30.1626,
-    "plane": 37.1226,
-    "rot": 1.2228
+    "elev": 30.1487,
+    "plane": 37.122,
+    "rot": 1.2357
    },
    "lowerarm01.R": {
-    "flex": 0.2561,
-    "pron": 86.7799
+    "flex": 0.2829,
+    "pron": 86.781
    },
    "wrist.R": {
-    "flex": 35.1583,
-    "dev": 2.609
+    "flex": 35.1568,
+    "dev": 2.6086
    },
    "finger1-1.R": {
-    "abd": 5.529,
-    "flex": 23.4143
+    "abd": 5.0388,
+    "flex": 24.8844
    },
    "finger1-2.R": {
-    "flex": 12.0436
+    "flex": 12.8764
    },
    "finger1-3.R": {
-    "flex": 10.345
+    "flex": 10.4811
    },
    "finger2-1.R": {
-    "flex": 5.5327,
-    "abd": 7.5933
+    "flex": 3.6437,
+    "abd": 7.2468
    },
    "finger2-2.R": {
-    "flex": 20.872
+    "flex": 20.2815
    },
    "finger2-3.R": {
-    "flex": 13.7592
+    "flex": 13.652
    },
    "finger3-1.R": {
-    "flex": 9.0382,
-    "abd": -14.183
+    "flex": 6.5027,
+    "abd": -14.4978
    },
    "finger3-2.R": {
-    "flex": 24.5005
+    "flex": 23.8106
    },
    "finger3-3.R": {
-    "flex": 13.7395
+    "flex": 13.6267
    },
    "metacarpal3.R": {
-    "flex": -3.9304
+    "flex": -5.0047
    },
    "finger4-1.R": {
-    "flex": 12.3404,
-    "abd": -7.1101
+    "flex": 10.0998,
+    "abd": -7.3925
    },
    "finger4-2.R": {
-    "flex": 26.4376
+    "flex": 25.7613
    },
    "finger4-3.R": {
-    "flex": 13.7541
+    "flex": 13.6382
    },
    "metacarpal4.R": {
-    "flex": 2.5191
+    "flex": 1.5077
    },
    "finger5-1.R": {
-    "flex": 16.3159,
-    "abd": 1.2215
+    "flex": 15.6571,
+    "abd": 1.1672
    },
    "finger5-2.R": {
-    "flex": 27.5867
+    "flex": 27.4161
    },
    "finger5-3.R": {
-    "flex": 13.9407
+    "flex": 13.9135
    },
    "neck01": {
-    "flex": -9.5117,
-    "lat": 0.1064,
-    "twist": -0.0325
+    "flex": -9.4404,
+    "lat": 0.1049,
+    "twist": -0.0339
    },
    "head": {
-    "flex": -1.7147,
-    "lat": -0.0135,
-    "twist": -0.0241
+    "flex": -1.6986,
+    "lat": -0.0137,
+    "twist": -0.0247
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 74.2771,
-    "abd": -3.0304,
-    "rot": 0.5516
+    "flex": 74.524,
+    "abd": -3.1456,
+    "rot": 0.7594
    },
    "lowerleg01.L": {
-    "flex": 53.3987,
-    "rot": 11.2103
+    "flex": 52.8163,
+    "rot": 11.1941
    },
    "foot.L": {
-    "tc": -42.4028,
-    "st": -0.7775
+    "tc": -44.5525,
+    "st": -1.8378
    },
    "upperleg01.R": {
-    "flex": 74.715,
-    "abd": -1.054,
-    "rot": -0.1953
+    "flex": 74.9973,
+    "abd": -1.1195,
+    "rot": -0.1464
    },
    "lowerleg01.R": {
-    "flex": 53.9219,
-    "rot": 8.6701
+    "flex": 53.5174,
+    "rot": 9.8416
    },
    "foot.R": {
-    "tc": -42.0935,
-    "st": 1.1989
+    "tc": -45.0874,
+    "st": -2.266
    },
    "spine05": {
     "flex": 3.569,
@@ -5984,60 +5934,60 @@
     "dev": 0.2281
    },
    "finger1-1.L": {
-    "abd": -21.5719,
-    "flex": -13.8429
+    "abd": -17.5305,
+    "flex": -10.4838
    },
    "finger1-2.L": {
-    "flex": 20.2828
+    "flex": 20.8056
    },
    "finger1-3.L": {
-    "flex": 12.6766
+    "flex": 12.7317
    },
    "finger2-1.L": {
-    "flex": 28.379,
-    "abd": -18.6422
+    "flex": 28.869,
+    "abd": -18.5155
    },
    "finger2-2.L": {
-    "flex": 99.1975
+    "flex": 98.7751
    },
    "finger2-3.L": {
-    "flex": 76.5978
+    "flex": 76.2557
    },
    "finger3-1.L": {
-    "flex": 42.2839,
-    "abd": -1.0606
+    "flex": 42.9642,
+    "abd": -1.1797
    },
    "finger3-2.L": {
-    "flex": 93.49
+    "flex": 92.9921
    },
    "finger3-3.L": {
-    "flex": 70.3566
+    "flex": 69.9841
    },
    "metacarpal3.L": {
-    "flex": 10.8191
+    "flex": 12.806
    },
    "finger4-1.L": {
-    "flex": 34.3197,
-    "abd": -10.0121
+    "flex": 34.8085,
+    "abd": -9.9626
    },
    "finger4-2.L": {
-    "flex": 83.8179
+    "flex": 83.3232
    },
    "finger4-3.L": {
-    "flex": 62.9891
+    "flex": 62.6638
    },
    "metacarpal4.L": {
-    "flex": -0.1131
+    "flex": 0.7411
    },
    "finger5-1.L": {
-    "flex": 42.5792,
-    "abd": -7.4016
+    "flex": 42.6935,
+    "abd": -7.3926
    },
    "finger5-2.L": {
-    "flex": 96.8312
+    "flex": 96.6151
    },
    "finger5-3.L": {
-    "flex": 50.968
+    "flex": 50.9085
    },
    "clavicle.R": {
     "prot": -1.7104,
@@ -6062,60 +6012,60 @@
     "dev": 2.4541
    },
    "finger1-1.R": {
-    "abd": 5.6914,
-    "flex": 22.9258
+    "abd": 5.2036,
+    "flex": 24.3899
    },
    "finger1-2.R": {
-    "flex": 11.7761
+    "flex": 12.5959
    },
    "finger1-3.R": {
-    "flex": 10.3005
+    "flex": 10.4354
    },
    "finger2-1.R": {
-    "flex": 6.1512,
-    "abd": 7.7012
+    "flex": 4.275,
+    "abd": 7.3619
    },
    "finger2-2.R": {
-    "flex": 21.0608
+    "flex": 20.4796
    },
    "finger2-3.R": {
-    "flex": 13.7928
+    "flex": 13.6881
    },
    "finger3-1.R": {
-    "flex": 9.8678,
-    "abd": -14.0662
+    "flex": 7.3498,
+    "abd": -14.3936
    },
    "finger3-2.R": {
-    "flex": 24.7201
+    "flex": 24.0425
    },
    "finger3-3.R": {
-    "flex": 13.7747
+    "flex": 13.6647
    },
    "metacarpal3.R": {
-    "flex": -3.0976
+    "flex": -5.0
    },
    "finger4-1.R": {
-    "flex": 13.0731,
-    "abd": -7.0094
+    "flex": 10.8481,
+    "abd": -7.2984
    },
    "finger4-2.R": {
-    "flex": 26.6511
+    "flex": 25.9884
    },
    "finger4-3.R": {
-    "flex": 13.7896
+    "flex": 13.6773
    },
    "metacarpal4.R": {
-    "flex": 2.8543
+    "flex": 1.8449
    },
    "finger5-1.R": {
-    "flex": 16.5302,
-    "abd": 1.2419
+    "flex": 15.8771,
+    "abd": 1.186
    },
    "finger5-2.R": {
-    "flex": 27.6406
+    "flex": 27.4733
    },
    "finger5-3.R": {
-    "flex": 13.9488
+    "flex": 13.9226
    },
    "neck01": {
     "flex": -10.958,
@@ -6128,86 +6078,86 @@
     "twist": -0.007
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   -0.0001067,
-   0.1785884,
-   0.5677757,
-   0.9916027,
-   -0.1292735,
-   -0.0032441,
-   -0.0013949
+   0.0010951,
+   0.1777763,
+   0.5661235,
+   0.9919959,
+   -0.1262249,
+   -0.0033142,
+   -0.0006034
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -0.0046201,
-   "wheelchair_caster_r_swivel": 0.0131141,
-   "wheelchair_caster_r_roll": -0.0191312,
-   "wheelchair_brake_r": 0.9252359,
-   "wheelchair_roller_r": 0.0154624,
-   "wheelchair_shoearm_r": 0.3330324,
-   "wheelchair_shoe_r": 0.0119268,
-   "wheelchair_arm_r": -1.42e-05,
-   "wheelchair_hanger_r": -4.9e-06,
-   "wheelchair_plate_r": -4.41e-05,
-   "wheelchair_latch_hanger_r": -1.33e-05,
-   "wheelchair_antitip_r": -1.96e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": 0.0021947,
-   "wheelchair_wheel_l": -0.0050837,
-   "wheelchair_caster_l_swivel": -0.0104236,
-   "wheelchair_caster_l_roll": -0.0569333,
-   "wheelchair_brake_l": 0.9252358,
-   "wheelchair_roller_l": 0.0154437,
-   "wheelchair_shoearm_l": 0.3330322,
-   "wheelchair_shoe_l": 0.0119268,
-   "wheelchair_arm_l": -1.42e-05,
-   "wheelchair_hanger_l": 0.0067995,
-   "wheelchair_plate_l": -6.19e-05,
-   "wheelchair_latch_hanger_l": -1.33e-05,
-   "wheelchair_antitip_l": -1.96e-05,
-   "wheelchair_latch_antitip_l": 3.41e-05,
-   "wheelchair_brace_b": 0.0092404,
-   "wheelchair_sling_b": 0.0080761,
-   "wheelchair_back_l": 0.0256086,
-   "wheelchair_brace_a": 0.0088079,
-   "wheelchair_sling_a": 0.0080761,
-   "wheelchair_back_r": 0.0258463,
+   "wheelchair_wheel_r": -0.0053268,
+   "wheelchair_caster_r_swivel": -0.0080008,
+   "wheelchair_caster_r_roll": -0.0182614,
+   "wheelchair_brake_r": 0.9250566,
+   "wheelchair_roller_r": 0.0264459,
+   "wheelchair_shoearm_r": 0.3342874,
+   "wheelchair_shoe_r": 0.0121833,
+   "wheelchair_arm_r": -1.43e-05,
+   "wheelchair_hanger_r": 0.0099865,
+   "wheelchair_plate_r": -0.0001819,
+   "wheelchair_latch_hanger_r": -2.07e-05,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -3.28e-05,
+   "wheelchair_wheel_l": -0.0055806,
+   "wheelchair_caster_l_swivel": 0.0125803,
+   "wheelchair_caster_l_roll": -0.0545011,
+   "wheelchair_brake_l": 0.9250567,
+   "wheelchair_roller_l": 0.0264276,
+   "wheelchair_shoearm_l": 0.3342873,
+   "wheelchair_shoe_l": 0.0121833,
+   "wheelchair_arm_l": -1.43e-05,
+   "wheelchair_hanger_l": 0.0123965,
+   "wheelchair_plate_l": -0.0002559,
+   "wheelchair_latch_hanger_l": -2.62e-05,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0006708,
+   "wheelchair_sling_b": -0.0001102,
+   "wheelchair_back_l": -0.0002909,
+   "wheelchair_brace_a": -0.0006757,
+   "wheelchair_sling_a": -0.0001102,
+   "wheelchair_back_r": 2.09e-05,
    "wheelchair_cushion_cushion_free": [
-    -0.0016285,
-    0.002186,
-    0.0034652,
-    1.0,
-    0.0001618,
-    0.0002254,
-    0.0001038
+    -7.5e-06,
+    0.0018273,
+    -0.0001716,
+    0.9999998,
+    0.0001592,
+    2.8e-06,
+    0.000585
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0138481,
-   "wheelchair_cushion_spring_j0_1": -0.0139065,
-   "wheelchair_cushion_spring_j0_2": -0.0138976,
-   "wheelchair_cushion_spring_j0_3": -0.0172479,
-   "wheelchair_cushion_spring_j1_0": -0.0140716,
-   "wheelchair_cushion_spring_j1_1": -0.0140328,
-   "wheelchair_cushion_spring_j1_2": -0.0166308,
-   "wheelchair_cushion_spring_j1_3": -0.0249951,
-   "wheelchair_cushion_spring_j2_0": -0.0148421,
-   "wheelchair_cushion_spring_j2_1": -0.0144544,
-   "wheelchair_cushion_spring_j2_2": -0.0157608,
-   "wheelchair_cushion_spring_j2_3": -0.023768,
-   "wheelchair_cushion_spring_j3_0": -0.0136478,
-   "wheelchair_cushion_spring_j3_1": -0.0136396,
-   "wheelchair_cushion_spring_j3_2": -0.0133705,
-   "wheelchair_cushion_spring_j3_3": -0.0166847
+   "wheelchair_cushion_spring_j0_0": -0.0123894,
+   "wheelchair_cushion_spring_j0_1": -0.0124307,
+   "wheelchair_cushion_spring_j0_2": -0.0123934,
+   "wheelchair_cushion_spring_j0_3": -0.0155711,
+   "wheelchair_cushion_spring_j1_0": -0.0126674,
+   "wheelchair_cushion_spring_j1_1": -0.012601,
+   "wheelchair_cushion_spring_j1_2": -0.0152086,
+   "wheelchair_cushion_spring_j1_3": -0.0233561,
+   "wheelchair_cushion_spring_j2_0": -0.0137347,
+   "wheelchair_cushion_spring_j2_1": -0.0132954,
+   "wheelchair_cushion_spring_j2_2": -0.0143778,
+   "wheelchair_cushion_spring_j2_3": -0.022219,
+   "wheelchair_cushion_spring_j3_0": -0.0124307,
+   "wheelchair_cushion_spring_j3_1": -0.0124369,
+   "wheelchair_cushion_spring_j3_2": -0.0120744,
+   "wheelchair_cushion_spring_j3_3": -0.0151226
   },
   "anchor_pose": [
-   0.0005842,
-   0.0022255,
-   -3.94e-05,
-   0.9999991,
-   6.15e-05,
+   -0.0010953,
+   -9.98e-05,
+   -3.95e-05,
+   1.0,
+   5.85e-05,
    0.0,
-   0.0013227
+   -0.0001096
   ],
   "fit": {
    "torso": {
@@ -6254,23 +6204,6 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.995,
-   "drift_at": "finger1-1.L:abd",
-   "root_mm": 0.21,
-   "pen_furniture_mm": 0.12,
-   "pen_furniture_at": [
-    "upperleg01.L",
-    "wheelchair_cushion_spring_proxy_c3_0"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.01,
-   "hand_clip_at": [
-    "wrist.L",
-    "p_upperleg01.L"
-   ],
-   "passed": true
   }
  },
  "old_person/wc_lap_up": {
@@ -6296,243 +6229,244 @@
    ]
   },
   "head": null,
+  "palm_up": true,
   "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 67.4441,
-    "abd": -1.6949,
-    "rot": -1.3167
+    "flex": 66.5461,
+    "abd": -1.3801,
+    "rot": -1.8468
    },
    "lowerleg01.L": {
-    "flex": 87.2947,
-    "rot": 25.0025
+    "flex": 86.3576,
+    "rot": 25.0009
    },
    "foot.L": {
-    "tc": -4.1618,
-    "st": 4.5207
+    "tc": -1.0149,
+    "st": 2.9641
    },
    "upperleg01.R": {
-    "flex": 71.2736,
-    "abd": -1.0219,
-    "rot": -0.6154
+    "flex": 70.9033,
+    "abd": -0.8421,
+    "rot": -1.0154
    },
    "lowerleg01.R": {
-    "flex": 51.8535,
-    "rot": 14.6478
+    "flex": 50.0739,
+    "rot": 17.2835
    },
    "foot.R": {
-    "tc": -57.0353,
-    "st": -1.5237
+    "tc": -58.0013,
+    "st": -3.3106
    },
    "spine05": {
-    "flex": 4.0413,
-    "lat": -0.2974,
-    "twist": -0.2454
+    "flex": 3.7993,
+    "lat": -0.3641,
+    "twist": -0.2121
    },
    "spine03": {
-    "flex": 14.3486,
-    "lat": -0.8809,
-    "twist": -0.5179
+    "flex": 14.0753,
+    "lat": -0.9864,
+    "twist": -0.4489
    },
    "spine01": {
-    "flex": 12.8504,
-    "lat": -0.2612,
-    "twist": -3.9566
+    "flex": 12.9069,
+    "lat": -0.1227,
+    "twist": -3.683
    },
    "clavicle.L": {
-    "prot": 11.5444,
-    "elev": 6.5974
+    "prot": 11.9888,
+    "elev": 6.5239
    },
    "shoulder01.L": {
-    "ir": 5.8161,
-    "ur": 12.2675,
-    "tilt": 1.9306
+    "ir": 5.9846,
+    "ur": 12.1893,
+    "tilt": 1.679
    },
    "upperarm01.L": {
-    "elev": 6.9804,
-    "plane": 12.2492,
-    "rot": 13.1545
+    "elev": 6.6332,
+    "plane": 11.9356,
+    "rot": 13.0459
    },
    "lowerarm01.L": {
-    "flex": 72.6139,
-    "pron": 69.7907
+    "flex": 72.2846,
+    "pron": 68.0463
    },
    "wrist.L": {
-    "flex": 17.0423,
-    "dev": 0.9969
+    "flex": 17.1903,
+    "dev": 1.0218
    },
    "finger1-1.L": {
-    "abd": -28.281,
-    "flex": -16.7304
+    "abd": -29.296,
+    "flex": -15.7078
    },
    "finger1-2.L": {
-    "flex": 18.424
+    "flex": 18.3869
    },
    "finger1-3.L": {
-    "flex": 12.5102
+    "flex": 12.5281
    },
    "finger2-1.L": {
-    "flex": -9.3207,
-    "abd": -20.0014
+    "flex": -11.9393,
+    "abd": -20.0007
    },
    "finger2-2.L": {
-    "flex": 83.6116
+    "flex": 83.5514
    },
    "finger2-3.L": {
-    "flex": 66.7411
+    "flex": 65.4194
    },
    "finger3-1.L": {
-    "flex": 3.0264,
-    "abd": -2.6921
+    "flex": 0.2095,
+    "abd": -3.6109
    },
    "finger3-2.L": {
-    "flex": 78.1232
+    "flex": 78.2576
    },
    "finger3-3.L": {
-    "flex": 60.8034
+    "flex": 59.6176
    },
    "metacarpal3.L": {
-    "flex": 0.8468
+    "flex": -1.082
    },
    "finger4-1.L": {
-    "flex": 11.8248,
-    "abd": -11.8716
+    "flex": 10.019,
+    "abd": -12.653
    },
    "finger4-2.L": {
-    "flex": 76.1537
+    "flex": 76.2947
    },
    "finger4-3.L": {
-    "flex": 58.3337
+    "flex": 57.7392
    },
    "metacarpal4.L": {
-    "flex": -4.388
+    "flex": -5.0017
    },
    "finger5-1.L": {
-    "flex": 17.1664,
-    "abd": -7.9248
+    "flex": 15.6306,
+    "abd": -8.1514
    },
    "finger5-2.L": {
-    "flex": 81.4886
+    "flex": 81.1436
    },
    "finger5-3.L": {
-    "flex": 47.7139
+    "flex": 46.9148
    },
    "clavicle.R": {
-    "prot": 6.369,
-    "elev": 3.6947
+    "prot": 6.2731,
+    "elev": 3.6158
    },
    "shoulder01.R": {
-    "ir": 3.0374,
-    "ur": 6.3898,
-    "tilt": -5.087
+    "ir": 3.0204,
+    "ur": 6.3503,
+    "tilt": -5.149
    },
    "upperarm01.R": {
-    "elev": 0.5132,
-    "plane": 1.2488,
-    "rot": 10.7535
+    "elev": 0.467,
+    "plane": 1.2119,
+    "rot": 10.8019
    },
    "lowerarm01.R": {
-    "flex": 74.0311,
-    "pron": 71.1096
+    "flex": 73.902,
+    "pron": 71.6999
    },
    "wrist.R": {
-    "flex": 15.4577,
-    "dev": -1.6874
+    "flex": 15.5515,
+    "dev": -2.8325
    },
    "finger1-1.R": {
-    "abd": -24.1989,
-    "flex": -3.7538
+    "abd": -27.0101,
+    "flex": -5.1005
    },
    "finger1-2.R": {
-    "flex": 43.458
+    "flex": 43.5661
    },
    "finger1-3.R": {
-    "flex": 22.9752
+    "flex": 23.0046
    },
    "finger2-1.R": {
-    "flex": 10.6229,
-    "abd": 7.2245
+    "flex": 6.585,
+    "abd": 6.7661
    },
    "finger2-2.R": {
-    "flex": 63.5413
+    "flex": 63.2127
    },
    "finger2-3.R": {
-    "flex": 52.5653
+    "flex": 50.4052
    },
    "finger3-1.R": {
-    "flex": 4.4745,
-    "abd": -14.5479
+    "flex": 1.5482,
+    "abd": -15.0003
    },
    "finger3-2.R": {
-    "flex": 79.4716
+    "flex": 79.6292
    },
    "finger3-3.R": {
-    "flex": 61.9719
+    "flex": 60.7163
    },
    "metacarpal3.R": {
-    "flex": -2.8514
+    "flex": -5.0002
    },
    "finger4-1.R": {
-    "flex": 22.1544,
-    "abd": -7.6409
+    "flex": 19.9009,
+    "abd": -8.1324
    },
    "finger4-2.R": {
-    "flex": 66.4477
+    "flex": 66.3601
    },
    "finger4-3.R": {
-    "flex": 50.8885
+    "flex": 50.3042
    },
    "metacarpal4.R": {
-    "flex": 2.6125
+    "flex": 0.1022
    },
    "finger5-1.R": {
-    "flex": 32.0606,
-    "abd": 17.9108
+    "flex": 29.0677,
+    "abd": 18.5709
    },
    "finger5-2.R": {
-    "flex": 67.8996
+    "flex": 67.6315
    },
    "finger5-3.R": {
-    "flex": 41.4494
+    "flex": 39.8547
    },
    "neck01": {
-    "flex": -9.8158,
-    "lat": -0.0777,
-    "twist": -0.0493
+    "flex": -9.8154,
+    "lat": -0.0808,
+    "twist": -0.0497
    },
    "head": {
-    "flex": -1.783,
-    "lat": -0.0357,
-    "twist": -0.0408
+    "flex": -1.7829,
+    "lat": -0.0361,
+    "twist": -0.0411
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 67.447,
-    "abd": -1.7098,
-    "rot": -1.2888
+    "flex": 66.6297,
+    "abd": -1.4213,
+    "rot": -1.7591
    },
    "lowerleg01.L": {
-    "flex": 87.309,
+    "flex": 86.3829,
     "rot": 25.0
    },
    "foot.L": {
-    "tc": -4.1676,
-    "st": 4.5197
+    "tc": -1.0541,
+    "st": 3.1147
    },
    "upperleg01.R": {
-    "flex": 71.2594,
-    "abd": -1.0341,
-    "rot": -0.5916
+    "flex": 70.9482,
+    "abd": -0.8824,
+    "rot": -0.9387
    },
    "lowerleg01.R": {
-    "flex": 51.8192,
-    "rot": 14.561
+    "flex": 50.0849,
+    "rot": 17.1787
    },
    "foot.R": {
-    "tc": -57.0342,
-    "st": -1.387
+    "tc": -58.0,
+    "st": -3.3082
    },
    "spine05": {
     "flex": 3.569,
@@ -6572,60 +6506,60 @@
     "dev": 0.5349
    },
    "finger1-1.L": {
-    "abd": -27.9671,
-    "flex": -17.0444
+    "abd": -28.964,
+    "flex": -16.0398
    },
    "finger1-2.L": {
-    "flex": 18.4588
+    "flex": 18.4037
    },
    "finger1-3.L": {
-    "flex": 12.5068
+    "flex": 12.5227
    },
    "finger2-1.L": {
-    "flex": -7.9247,
-    "abd": -19.988
+    "flex": -11.2624,
+    "abd": -20.0
    },
    "finger2-2.L": {
-    "flex": 83.7827
+    "flex": 83.5184
    },
    "finger2-3.L": {
-    "flex": 67.4815
+    "flex": 65.7366
    },
    "finger3-1.L": {
-    "flex": 4.4938,
-    "abd": -2.4026
+    "flex": 0.9489,
+    "abd": -3.3078
    },
    "finger3-2.L": {
-    "flex": 78.2388
+    "flex": 78.1564
    },
    "finger3-3.L": {
-    "flex": 61.5003
+    "flex": 59.8883
    },
    "metacarpal3.L": {
-    "flex": 1.4916
+    "flex": -0.4358
    },
    "finger4-1.L": {
-    "flex": 12.7272,
-    "abd": -11.6193
+    "flex": 10.5041,
+    "abd": -12.3961
    },
    "finger4-2.L": {
-    "flex": 76.2037
+    "flex": 76.2109
    },
    "finger4-3.L": {
-    "flex": 58.6938
+    "flex": 57.8686
    },
    "metacarpal4.L": {
-    "flex": -4.1105
+    "flex": -4.9399
    },
    "finger5-1.L": {
-    "flex": 18.0165,
-    "abd": -7.8505
+    "flex": 16.0167,
+    "abd": -8.0762
    },
    "finger5-2.L": {
-    "flex": 81.7757
+    "flex": 81.1995
    },
    "finger5-3.L": {
-    "flex": 48.119
+    "flex": 47.1201
    },
    "clavicle.R": {
     "prot": 3.429,
@@ -6650,60 +6584,60 @@
     "dev": -0.0515
    },
    "finger1-1.R": {
-    "abd": -23.3034,
-    "flex": -3.3773
+    "abd": -26.0539,
+    "flex": -4.6201
    },
    "finger1-2.R": {
-    "flex": 43.3965
+    "flex": 43.5412
    },
    "finger1-3.R": {
-    "flex": 22.9621
+    "flex": 22.9963
    },
    "finger2-1.R": {
-    "flex": 12.9026,
-    "abd": 7.377
+    "flex": 7.6507,
+    "abd": 6.9196
    },
    "finger2-2.R": {
-    "flex": 63.9964
+    "flex": 63.2504
    },
    "finger2-3.R": {
-    "flex": 53.7398
+    "flex": 50.9481
    },
    "finger3-1.R": {
-    "flex": 6.0695,
-    "abd": -14.3891
+    "flex": 2.3562,
+    "abd": -14.8512
    },
    "finger3-2.R": {
-    "flex": 79.6295
+    "flex": 79.5457
    },
    "finger3-3.R": {
-    "flex": 62.7233
+    "flex": 61.0117
    },
    "metacarpal3.R": {
-    "flex": -2.1229
+    "flex": -4.3133
    },
    "finger4-1.R": {
-    "flex": 23.412,
-    "abd": -7.4713
+    "flex": 20.5315,
+    "abd": -7.9697
    },
    "finger4-2.R": {
-    "flex": 66.7636
+    "flex": 66.3372
    },
    "finger4-3.R": {
-    "flex": 51.2039
+    "flex": 50.45
    },
    "metacarpal4.R": {
-    "flex": 2.2034
+    "flex": 0.149
    },
    "finger5-1.R": {
-    "flex": 33.7174,
-    "abd": 17.5422
+    "flex": 29.4788,
+    "abd": 18.4793
    },
    "finger5-2.R": {
-    "flex": 68.4313
+    "flex": 67.7622
    },
    "finger5-3.R": {
-    "flex": 42.3459
+    "flex": 40.2719
    },
    "neck01": {
     "flex": -10.958,
@@ -6716,86 +6650,86 @@
     "twist": -0.007
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   0.0744543,
-   0.1269041,
-   0.5147127,
-   0.976083,
-   -0.1897293,
-   -0.0120622,
-   -0.1054477
+   0.0751038,
+   0.1245486,
+   0.5156786,
+   0.9767816,
+   -0.1854555,
+   -0.0120961,
+   -0.1065724
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -8.7534731,
-   "wheelchair_caster_r_swivel": -4.8925344,
-   "wheelchair_caster_r_roll": 1.982089,
-   "wheelchair_brake_r": -2.7e-05,
-   "wheelchair_roller_r": 5.0212648,
-   "wheelchair_shoearm_r": -1.18e-05,
-   "wheelchair_shoe_r": -2.44e-05,
-   "wheelchair_arm_r": 0.3133627,
-   "wheelchair_hanger_r": 0.0077005,
-   "wheelchair_plate_r": -3.88e-05,
-   "wheelchair_latch_hanger_r": -1.33e-05,
-   "wheelchair_antitip_r": -1.96e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": 0.0009062,
-   "wheelchair_wheel_l": -0.4708826,
-   "wheelchair_caster_l_swivel": -3.2612323,
-   "wheelchair_caster_l_roll": -23.1963984,
-   "wheelchair_brake_l": -2.7e-05,
-   "wheelchair_roller_l": 3.2813816,
-   "wheelchair_shoearm_l": -1.18e-05,
-   "wheelchair_shoe_l": -2.44e-05,
-   "wheelchair_arm_l": 0.2006628,
-   "wheelchair_hanger_l": 0.0030159,
-   "wheelchair_plate_l": -1.8e-05,
-   "wheelchair_latch_hanger_l": -1.33e-05,
-   "wheelchair_antitip_l": -1.96e-05,
-   "wheelchair_latch_antitip_l": -1.42e-05,
-   "wheelchair_brace_b": 0.0071927,
-   "wheelchair_sling_b": -0.0209405,
-   "wheelchair_back_l": 0.0107821,
-   "wheelchair_brace_a": 0.0022802,
-   "wheelchair_sling_a": -0.0420561,
-   "wheelchair_back_r": 0.0112995,
+   "wheelchair_wheel_r": -8.7657657,
+   "wheelchair_caster_r_swivel": -4.8478401,
+   "wheelchair_caster_r_roll": 1.9818356,
+   "wheelchair_brake_r": 0.0088042,
+   "wheelchair_roller_r": 5.0212643,
+   "wheelchair_shoearm_r": 0.0161703,
+   "wheelchair_shoe_r": -3.48e-05,
+   "wheelchair_arm_r": -1.43e-05,
+   "wheelchair_hanger_r": 0.0024098,
+   "wheelchair_plate_r": -8.3e-05,
+   "wheelchair_latch_hanger_r": -1.73e-05,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -0.0007979,
+   "wheelchair_wheel_l": -0.4820352,
+   "wheelchair_caster_l_swivel": -3.2792829,
+   "wheelchair_caster_l_roll": -23.1792006,
+   "wheelchair_brake_l": 0.0006431,
+   "wheelchair_roller_l": 3.2813812,
+   "wheelchair_shoearm_l": 0.00298,
+   "wheelchair_shoe_l": -3.47e-05,
+   "wheelchair_arm_l": 0.1987657,
+   "wheelchair_hanger_l": 0.0025941,
+   "wheelchair_plate_l": -1.63e-05,
+   "wheelchair_latch_hanger_l": -1.73e-05,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0163438,
+   "wheelchair_sling_b": -0.0369222,
+   "wheelchair_back_l": -0.0031684,
+   "wheelchair_brace_a": -0.0151381,
+   "wheelchair_sling_a": -0.0480615,
+   "wheelchair_back_r": -0.003162,
    "wheelchair_cushion_cushion_free": [
-    -0.0072874,
-    0.0203418,
-    -0.0453691,
-    0.9988098,
-    -0.0483662,
-    -0.0004161,
-    -0.0062938
+    -0.0080963,
+    0.034582,
+    -0.0457585,
+    0.9994186,
+    -0.0336333,
+    0.0010877,
+    -0.0054839
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0146295,
-   "wheelchair_cushion_spring_j0_1": -0.0127517,
-   "wheelchair_cushion_spring_j0_2": -0.0132062,
-   "wheelchair_cushion_spring_j0_3": -0.0104749,
-   "wheelchair_cushion_spring_j1_0": -0.0204359,
-   "wheelchair_cushion_spring_j1_1": -0.0167951,
-   "wheelchair_cushion_spring_j1_2": -0.0229951,
-   "wheelchair_cushion_spring_j1_3": -0.0129811,
-   "wheelchair_cushion_spring_j2_0": -0.0186827,
-   "wheelchair_cushion_spring_j2_1": -0.0167465,
-   "wheelchair_cushion_spring_j2_2": -0.0190173,
-   "wheelchair_cushion_spring_j2_3": -0.0119639,
-   "wheelchair_cushion_spring_j3_0": -0.0222948,
-   "wheelchair_cushion_spring_j3_1": -0.0156416,
-   "wheelchair_cushion_spring_j3_2": -0.012724,
-   "wheelchair_cushion_spring_j3_3": -0.0098751
+   "wheelchair_cushion_spring_j0_0": -0.0131116,
+   "wheelchair_cushion_spring_j0_1": -0.012514,
+   "wheelchair_cushion_spring_j0_2": -0.0133727,
+   "wheelchair_cushion_spring_j0_3": -0.0106719,
+   "wheelchair_cushion_spring_j1_0": -0.0182101,
+   "wheelchair_cushion_spring_j1_1": -0.0173147,
+   "wheelchair_cushion_spring_j1_2": -0.0236187,
+   "wheelchair_cushion_spring_j1_3": -0.013307,
+   "wheelchair_cushion_spring_j2_0": -0.0166985,
+   "wheelchair_cushion_spring_j2_1": -0.0172633,
+   "wheelchair_cushion_spring_j2_2": -0.0196784,
+   "wheelchair_cushion_spring_j2_3": -0.012284,
+   "wheelchair_cushion_spring_j3_0": -0.0203924,
+   "wheelchair_cushion_spring_j3_1": -0.0148936,
+   "wheelchair_cushion_spring_j3_2": -0.0127373,
+   "wheelchair_cushion_spring_j3_3": -0.0100085
   },
   "anchor_pose": [
-   -0.0513503,
-   0.060112,
-   -3.51e-05,
-   0.9942518,
-   3.6e-05,
-   8.6e-06,
-   0.1070669
+   -0.0003192,
+   0.0045827,
+   -3.5e-05,
+   0.9999997,
+   3.31e-05,
+   4.7e-06,
+   0.0008286
   ],
   "fit": {
    "torso": {
@@ -6842,23 +6776,6 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.908,
-   "drift_at": "foot.R:st",
-   "root_mm": 0.39,
-   "pen_furniture_mm": 0.12,
-   "pen_furniture_at": [
-    "root",
-    "wheelchair_cushion_spring_proxy_c1_2"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.01,
-   "hand_clip_at": [
-    "finger5-1.R",
-    "p_upperleg01.R"
-   ],
-   "passed": true
   }
  },
  "old_person/wc_rims": {
@@ -6884,242 +6801,244 @@
    ]
   },
   "head": null,
+  "palm_up": true,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 78.6241,
-    "abd": -0.3392,
-    "rot": 1.5937
+    "flex": 78.5515,
+    "abd": -0.3919,
+    "rot": 1.508
    },
    "lowerleg01.L": {
-    "flex": 60.5366,
-    "rot": -4.371
+    "flex": 60.6413,
+    "rot": -4.1929
    },
    "foot.L": {
-    "tc": -36.7537,
-    "st": -13.9317
+    "tc": -37.086,
+    "st": -14.3678
    },
    "upperleg01.R": {
-    "flex": 78.5639,
-    "abd": -0.2746,
-    "rot": 1.362
+    "flex": 78.5021,
+    "abd": -0.3195,
+    "rot": 1.205
    },
    "lowerleg01.R": {
-    "flex": 60.4518,
-    "rot": -4.2728
+    "flex": 60.5916,
+    "rot": -3.96
    },
    "foot.R": {
-    "tc": -36.7856,
-    "st": -13.9696
+    "tc": -37.0886,
+    "st": -14.3874
    },
    "spine05": {
-    "flex": 4.5095,
-    "lat": -0.0464,
-    "twist": 0.0197
+    "flex": 4.6141,
+    "lat": -0.0618,
+    "twist": 0.0149
    },
    "spine03": {
-    "flex": 14.0603,
-    "lat": -0.2129,
-    "twist": 0.0451
+    "flex": 14.0971,
+    "lat": -0.3503,
+    "twist": 0.0448
    },
    "spine01": {
-    "flex": 12.2695,
-    "lat": -0.2529,
-    "twist": 0.1389
+    "flex": 12.2369,
+    "lat": -0.3497,
+    "twist": 0.0193
    },
    "clavicle.L": {
-    "prot": -5.3453,
-    "elev": 2.0203
+    "prot": -5.4827,
+    "elev": 1.9175
    },
    "shoulder01.L": {
-    "ir": 0.2591,
-    "ur": 7.6076,
-    "tilt": 3.6385
+    "ir": 0.0938,
+    "ur": 7.4714,
+    "tilt": 3.8663
    },
    "upperarm01.L": {
-    "elev": 19.8794,
-    "plane": -18.0767,
-    "rot": 55.1344
+    "elev": 19.7963,
+    "plane": -17.8609,
+    "rot": 54.7518
    },
    "lowerarm01.L": {
-    "flex": 50.8921,
-    "pron": -46.1107
+    "flex": 50.3735,
+    "pron": -42.6955
    },
    "wrist.L": {
-    "flex": -57.7083,
-    "dev": -3.9249
+    "flex": -58.1239,
+    "dev": -3.5647
    },
    "finger1-1.L": {
-    "abd": -3.8773,
-    "flex": 14.7118
+    "abd": 0.521,
+    "flex": 9.3396
    },
    "finger1-2.L": {
-    "flex": 25.6173
+    "flex": 29.6117
    },
    "finger1-3.L": {
-    "flex": 24.4568
+    "flex": 19.5627
    },
    "finger2-1.L": {
-    "flex": 62.2582,
-    "abd": 1.3508
+    "flex": 52.9641,
+    "abd": 13.2461
    },
    "finger2-2.L": {
-    "flex": 60.3072
+    "flex": 66.8017
    },
    "finger2-3.L": {
-    "flex": 30.755
+    "flex": 36.5236
    },
    "finger3-1.L": {
-    "flex": 70.3951,
-    "abd": -8.9235
+    "flex": 64.7789,
+    "abd": -10.6097
    },
    "finger3-2.L": {
-    "flex": 66.6705
+    "flex": 73.4035
    },
    "finger3-3.L": {
-    "flex": 33.594
+    "flex": 39.4452
    },
    "metacarpal3.L": {
-    "flex": 2.5738
+    "flex": 4.1541
    },
    "finger4-1.L": {
-    "flex": 75.774,
-    "abd": -1.8491
+    "flex": 78.3336,
+    "abd": -1.976
    },
    "finger4-2.L": {
-    "flex": 70.8359
+    "flex": 71.3332
    },
    "finger4-3.L": {
-    "flex": 35.8162
+    "flex": 37.2822
    },
    "metacarpal4.L": {
-    "flex": 2.2095
+    "flex": 2.9046
    },
    "finger5-1.L": {
-    "flex": 80.3431,
-    "abd": -6.2693
+    "flex": 82.8679,
+    "abd": -6.231
    },
    "finger5-2.L": {
-    "flex": 76.883
+    "flex": 77.8193
    },
    "finger5-3.L": {
-    "flex": 35.7918
+    "flex": 37.4248
    },
    "clavicle.R": {
-    "prot": -5.632,
-    "elev": 1.7984
+    "prot": -5.7654,
+    "elev": 1.7664
    },
    "shoulder01.R": {
-    "ir": 0.1601,
-    "ur": 7.8442,
-    "tilt": 4.2921
+    "ir": 0.055,
+    "ur": 7.8857,
+    "tilt": 4.3601
    },
    "upperarm01.R": {
-    "elev": 20.9605,
-    "plane": -19.3134,
-    "rot": 55.9977
+    "elev": 21.083,
+    "plane": -19.3088,
+    "rot": 55.7872
    },
    "lowerarm01.R": {
-    "flex": 52.3396,
-    "pron": -46.0265
+    "flex": 52.4858,
+    "pron": -45.0064
    },
    "wrist.R": {
-    "flex": -55.417,
-    "dev": 0.5341
+    "flex": -56.9224,
+    "dev": 1.5512
    },
    "finger1-1.R": {
-    "abd": 1.5348,
-    "flex": 8.3594
+    "abd": 3.7248,
+    "flex": 3.4464
    },
    "finger1-2.R": {
-    "flex": 28.4715
+    "flex": 33.1129
    },
    "finger1-3.R": {
-    "flex": 29.4211
+    "flex": 23.2116
    },
    "finger2-1.R": {
-    "flex": 59.1729,
-    "abd": 4.1091
+    "flex": 49.5057,
+    "abd": 14.0153
    },
    "finger2-2.R": {
-    "flex": 58.3268
+    "flex": 63.0623
    },
    "finger2-3.R": {
-    "flex": 28.2312
+    "flex": 32.7803
    },
    "finger3-1.R": {
-    "flex": 68.1987,
-    "abd": -4.4291
+    "flex": 66.9782,
+    "abd": -10.148
    },
    "finger3-2.R": {
-    "flex": 65.9607
+    "flex": 66.263
    },
    "finger3-3.R": {
-    "flex": 33.3403
+    "flex": 33.5944
    },
    "metacarpal3.R": {
-    "flex": 2.8262
+    "flex": 4.4881
    },
    "finger4-1.R": {
-    "flex": 73.6877,
-    "abd": 1.2913
+    "flex": 76.827,
+    "abd": 1.1006
    },
    "finger4-2.R": {
-    "flex": 69.7395
+    "flex": 70.6387
    },
    "finger4-3.R": {
-    "flex": 35.2044
+    "flex": 36.7169
    },
    "metacarpal4.R": {
-    "flex": 2.2767
+    "flex": 2.9494
    },
    "finger5-1.R": {
-    "flex": 78.3143,
-    "abd": -6.4302
+    "flex": 81.4107,
+    "abd": -6.3871
    },
    "finger5-2.R": {
-    "flex": 75.6664
+    "flex": 77.0016
    },
    "finger5-3.R": {
-    "flex": 35.2801
+    "flex": 36.9287
    },
    "neck01": {
-    "flex": -9.7875,
-    "lat": -0.0833,
-    "twist": -0.013
+    "flex": -9.3791,
+    "lat": 0.083,
+    "twist": -0.0235
    },
    "head": {
-    "flex": -1.7288,
-    "lat": -0.0165,
-    "twist": -0.0023
+    "flex": -1.66,
+    "lat": -0.0063,
+    "twist": -0.0072
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 78.6383,
-    "abd": -0.3432,
-    "rot": 1.6058
+    "flex": 78.552,
+    "abd": -0.3944,
+    "rot": 1.5181
    },
    "lowerleg01.L": {
-    "flex": 60.5318,
-    "rot": -4.3923
+    "flex": 60.644,
+    "rot": -4.2041
    },
    "foot.L": {
-    "tc": -36.753,
-    "st": -13.924
+    "tc": -37.0793,
+    "st": -14.3576
    },
    "upperleg01.R": {
-    "flex": 78.5789,
-    "abd": -0.2796,
-    "rot": 1.3824
+    "flex": 78.5026,
+    "abd": -0.3231,
+    "rot": 1.2176
    },
    "lowerleg01.R": {
-    "flex": 60.4465,
-    "rot": -4.3003
+    "flex": 60.5941,
+    "rot": -3.9759
    },
    "foot.R": {
-    "tc": -36.786,
-    "st": -13.9608
+    "tc": -37.0818,
+    "st": -14.3768
    },
    "spine05": {
     "flex": 3.92,
@@ -7159,60 +7078,60 @@
     "dev": -1.3124
    },
    "finger1-1.L": {
-    "abd": -3.8557,
-    "flex": 14.8601
+    "abd": 0.4764,
+    "flex": 9.414
    },
    "finger1-2.L": {
-    "flex": 25.568
+    "flex": 29.5043
    },
    "finger1-3.L": {
-    "flex": 24.4893
+    "flex": 19.5915
    },
    "finger2-1.L": {
-    "flex": 61.5213,
-    "abd": 0.6064
+    "flex": 53.0846,
+    "abd": 13.2203
    },
    "finger2-2.L": {
-    "flex": 60.1838
+    "flex": 66.5952
    },
    "finger2-3.L": {
-    "flex": 30.1941
+    "flex": 36.5342
    },
    "finger3-1.L": {
-    "flex": 69.191,
-    "abd": -8.9606
+    "flex": 64.7918,
+    "abd": -10.61
    },
    "finger3-2.L": {
-    "flex": 66.416
+    "flex": 73.3863
    },
    "finger3-3.L": {
-    "flex": 32.9259
+    "flex": 39.2369
    },
    "metacarpal3.L": {
-    "flex": 2.0267
+    "flex": 3.6296
    },
    "finger4-1.L": {
-    "flex": 74.5406,
-    "abd": -1.8221
+    "flex": 77.8264,
+    "abd": -1.9378
    },
    "finger4-2.L": {
-    "flex": 70.5705
+    "flex": 71.3133
    },
    "finger4-3.L": {
-    "flex": 35.1006
+    "flex": 36.9283
    },
    "metacarpal4.L": {
-    "flex": 1.9865
+    "flex": 2.6771
    },
    "finger5-1.L": {
-    "flex": 79.0717,
-    "abd": -6.2869
+    "flex": 82.3811,
+    "abd": -6.245
    },
    "finger5-2.L": {
-    "flex": 76.3876
+    "flex": 77.6941
    },
    "finger5-3.L": {
-    "flex": 35.0152
+    "flex": 37.0126
    },
    "clavicle.R": {
     "prot": -5.1777,
@@ -7237,60 +7156,60 @@
     "dev": 2.2589
    },
    "finger1-1.R": {
-    "abd": 1.5072,
-    "flex": 8.5093
+    "abd": 3.6684,
+    "flex": 3.5611
    },
    "finger1-2.R": {
-    "flex": 28.4233
+    "flex": 32.9343
    },
    "finger1-3.R": {
-    "flex": 29.4588
+    "flex": 23.2432
    },
    "finger2-1.R": {
-    "flex": 58.089,
-    "abd": 3.2663
+    "flex": 49.6268,
+    "abd": 13.9905
    },
    "finger2-2.R": {
-    "flex": 58.3204
+    "flex": 62.8465
    },
    "finger2-3.R": {
-    "flex": 27.4183
+    "flex": 32.8
    },
    "finger3-1.R": {
-    "flex": 67.1871,
-    "abd": -4.4125
+    "flex": 67.1094,
+    "abd": -10.1202
    },
    "finger3-2.R": {
-    "flex": 65.7873
+    "flex": 66.1395
    },
    "finger3-3.R": {
-    "flex": 32.7653
+    "flex": 33.3603
    },
    "metacarpal3.R": {
-    "flex": 2.273
+    "flex": 3.942
    },
    "finger4-1.R": {
-    "flex": 72.6048,
-    "abd": 1.3515
+    "flex": 76.235,
+    "abd": 1.1633
    },
    "finger4-2.R": {
-    "flex": 69.5359
+    "flex": 70.5674
    },
    "finger4-3.R": {
-    "flex": 34.5588
+    "flex": 36.3465
    },
    "metacarpal4.R": {
-    "flex": 2.0426
+    "flex": 2.7246
    },
    "finger5-1.R": {
-    "flex": 77.1861,
-    "abd": -6.4501
+    "flex": 80.839,
+    "abd": -6.4026
    },
    "finger5-2.R": {
-    "flex": 75.2432
+    "flex": 76.8225
    },
    "finger5-3.R": {
-    "flex": 34.5639
+    "flex": 36.5078
    },
    "neck01": {
     "flex": -11.01,
@@ -7303,82 +7222,86 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   0.000144,
-   0.1846723,
-   0.5695948,
-   0.9932919,
-   -0.1156324,
-   0.0006533,
-   8.82e-05
+   0.0002061,
+   0.1849796,
+   0.5691859,
+   0.993003,
+   -0.1180865,
+   0.0007283,
+   2.86e-05
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": 0.0116876,
-   "wheelchair_caster_r_swivel": 0.0384419,
-   "wheelchair_caster_r_roll": 0.0350007,
-   "wheelchair_brake_r": 0.8316736,
-   "wheelchair_shoe_r": 0.0057047,
-   "wheelchair_arm_r": -1.32e-05,
-   "wheelchair_hanger_r": 0.0142463,
-   "wheelchair_plate_r": -0.000345,
-   "wheelchair_latch_hanger_r": -1.02e-05,
-   "wheelchair_antitip_r": -1.93e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": -1.53e-05,
-   "wheelchair_wheel_l": -6.73e-05,
-   "wheelchair_caster_l_swivel": 0.0520286,
-   "wheelchair_caster_l_roll": 0.0029997,
-   "wheelchair_brake_l": 0.9250957,
-   "wheelchair_shoe_l": 0.0054329,
-   "wheelchair_arm_l": -6.4e-05,
-   "wheelchair_hanger_l": 0.0135069,
-   "wheelchair_plate_l": -0.0003499,
-   "wheelchair_latch_hanger_l": -4.8e-06,
-   "wheelchair_antitip_l": -1.93e-05,
-   "wheelchair_latch_antitip_l": -1.42e-05,
-   "wheelchair_brace_b": -0.0003985,
-   "wheelchair_sling_b": -4.51e-05,
-   "wheelchair_back_l": 0.0002267,
-   "wheelchair_brace_a": -0.0004017,
-   "wheelchair_sling_a": -4.51e-05,
-   "wheelchair_back_r": 8.7e-05,
+   "wheelchair_wheel_r": 0.0144553,
+   "wheelchair_caster_r_swivel": 0.0384146,
+   "wheelchair_caster_r_roll": 0.0434701,
+   "wheelchair_brake_r": 0.8464232,
+   "wheelchair_roller_r": -0.0961454,
+   "wheelchair_shoearm_r": 0.3367953,
+   "wheelchair_shoe_r": 0.0122334,
+   "wheelchair_arm_r": -1.45e-05,
+   "wheelchair_hanger_r": 0.0108279,
+   "wheelchair_plate_r": -0.0003567,
+   "wheelchair_latch_hanger_r": -5e-06,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -1.74e-05,
+   "wheelchair_wheel_l": 0.0026231,
+   "wheelchair_caster_l_swivel": 0.052466,
+   "wheelchair_caster_l_roll": 0.0120142,
+   "wheelchair_brake_l": 0.9250797,
+   "wheelchair_roller_l": 0.0078409,
+   "wheelchair_shoearm_l": 0.3344921,
+   "wheelchair_shoe_l": 0.012191,
+   "wheelchair_arm_l": -3.15e-05,
+   "wheelchair_hanger_l": 0.0115184,
+   "wheelchair_plate_l": -0.0003597,
+   "wheelchair_latch_hanger_l": 9e-06,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.000411,
+   "wheelchair_sling_b": -5.27e-05,
+   "wheelchair_back_l": 7.12e-05,
+   "wheelchair_brace_a": -0.0004195,
+   "wheelchair_sling_a": -5.27e-05,
+   "wheelchair_back_r": 0.0001481,
    "wheelchair_cushion_cushion_free": [
-    2.51e-05,
-    -0.0021456,
-    -0.0004773,
-    0.9999999,
-    -0.0004815,
-    6.7e-06,
-    -8.28e-05
+    5.87e-05,
+    -0.0016018,
+    -6.09e-05,
+    1.0,
+    2.3e-05,
+    6e-06,
+    -0.0001194
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0038622,
-   "wheelchair_cushion_spring_j0_1": -0.0049827,
-   "wheelchair_cushion_spring_j0_2": -0.0082729,
-   "wheelchair_cushion_spring_j0_3": -0.0125595,
-   "wheelchair_cushion_spring_j1_0": -0.0036611,
-   "wheelchair_cushion_spring_j1_1": -0.0053045,
-   "wheelchair_cushion_spring_j1_2": -0.0098894,
-   "wheelchair_cushion_spring_j1_3": -0.0209105,
-   "wheelchair_cushion_spring_j2_0": -0.0036473,
-   "wheelchair_cushion_spring_j2_1": -0.0053368,
-   "wheelchair_cushion_spring_j2_2": -0.0100145,
-   "wheelchair_cushion_spring_j2_3": -0.0212711,
-   "wheelchair_cushion_spring_j3_0": -0.0037677,
-   "wheelchair_cushion_spring_j3_1": -0.0050493,
-   "wheelchair_cushion_spring_j3_2": -0.008568,
-   "wheelchair_cushion_spring_j3_3": -0.0128379
+   "wheelchair_cushion_spring_j0_0": -0.0033902,
+   "wheelchair_cushion_spring_j0_1": -0.0049722,
+   "wheelchair_cushion_spring_j0_2": -0.0086708,
+   "wheelchair_cushion_spring_j0_3": -0.0131968,
+   "wheelchair_cushion_spring_j1_0": -0.0035034,
+   "wheelchair_cushion_spring_j1_1": -0.0053417,
+   "wheelchair_cushion_spring_j1_2": -0.0101648,
+   "wheelchair_cushion_spring_j1_3": -0.0214158,
+   "wheelchair_cushion_spring_j2_0": -0.0035298,
+   "wheelchair_cushion_spring_j2_1": -0.0053975,
+   "wheelchair_cushion_spring_j2_2": -0.0103133,
+   "wheelchair_cushion_spring_j2_3": -0.021835,
+   "wheelchair_cushion_spring_j3_0": -0.0034534,
+   "wheelchair_cushion_spring_j3_1": -0.0051038,
+   "wheelchair_cushion_spring_j3_2": -0.0090125,
+   "wheelchair_cushion_spring_j3_3": -0.0135043
   },
   "anchor_pose": [
-   0.0006649,
-   -0.001601,
-   -7.89e-05,
-   0.9999957,
-   0.0001053,
-   6e-07,
-   0.0029321
+   7.95e-05,
+   -0.0008832,
+   -3.83e-05,
+   1.0,
+   4.78e-05,
+   3e-07,
+   -2.82e-05
   ],
   "fit": {
    "torso": {
@@ -7425,25 +7348,7 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.836,
-   "drift_at": "finger2-1.R:abd",
-   "root_mm": 1.06,
-   "pen_furniture_mm": 0.1,
-   "pen_furniture_at": [
-    "upperleg01.L",
-    "wheelchair_cushion_spring_proxy_c2_3"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.09,
-   "hand_clip_at": [
-    "finger1-1.L",
-    "wheelchair_wheel_l_prim0"
-   ],
-   "passed": true
-  },
-  "finger_k": 0.6
+  }
  },
  "old_person/wc_table": {
   "person": "old_person",
@@ -7454,242 +7359,244 @@
   "hold": [],
   "arms": null,
   "head": null,
+  "palm_up": null,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 79.1124,
-    "abd": -0.3462,
-    "rot": 1.5821
+    "flex": 78.78,
+    "abd": -0.399,
+    "rot": 1.463
    },
    "lowerleg01.L": {
-    "flex": 60.5932,
-    "rot": -4.5446
+    "flex": 60.9198,
+    "rot": -4.3808
    },
    "foot.L": {
-    "tc": -36.7658,
-    "st": -13.8852
+    "tc": -37.1334,
+    "st": -14.2866
    },
    "upperleg01.R": {
-    "flex": 79.1306,
-    "abd": -0.3246,
-    "rot": 1.5649
+    "flex": 78.8317,
+    "abd": -0.4136,
+    "rot": 1.4946
    },
    "lowerleg01.R": {
-    "flex": 60.584,
-    "rot": -4.3837
+    "flex": 60.9482,
+    "rot": -4.1396
    },
    "foot.R": {
-    "tc": -36.8077,
-    "st": -13.9464
+    "tc": -37.1799,
+    "st": -14.3581
    },
    "spine05": {
-    "flex": 4.3084,
-    "lat": -0.0804,
-    "twist": 0.0075
-   },
-   "spine03": {
-    "flex": 14.5514,
-    "lat": -0.3381,
+    "flex": 4.6433,
+    "lat": -0.0743,
     "twist": 0.0245
    },
+   "spine03": {
+    "flex": 14.9157,
+    "lat": -0.3653,
+    "twist": 0.0623
+   },
    "spine01": {
-    "flex": 12.8547,
-    "lat": -0.3021,
-    "twist": -0.1056
+    "flex": 12.9442,
+    "lat": -0.3303,
+    "twist": -0.0598
    },
    "clavicle.L": {
-    "prot": -1.6674,
-    "elev": -0.9617
+    "prot": -1.6338,
+    "elev": -0.7966
    },
    "shoulder01.L": {
-    "ir": 1.6359,
-    "ur": 3.6447,
-    "tilt": 2.9701
+    "ir": 1.7327,
+    "ur": 3.74,
+    "tilt": 2.9781
    },
    "upperarm01.L": {
-    "elev": 9.922,
-    "plane": -2.2137,
-    "rot": 39.8133
+    "elev": 10.0684,
+    "plane": -1.5364,
+    "rot": 40.9643
    },
    "lowerarm01.L": {
-    "flex": 33.8104,
-    "pron": -1.6799
+    "flex": 33.1798,
+    "pron": 1.0332
    },
    "wrist.L": {
-    "flex": -48.9773,
-    "dev": -9.2506
+    "flex": -50.0487,
+    "dev": -11.1965
    },
    "finger1-1.L": {
-    "abd": -17.3478,
-    "flex": -14.2046
+    "abd": -16.4349,
+    "flex": -12.0196
    },
    "finger1-2.L": {
-    "flex": 29.5435
+    "flex": 27.167
    },
    "finger1-3.L": {
-    "flex": 16.9645
+    "flex": 18.5896
    },
    "finger2-1.L": {
-    "flex": 44.9899,
-    "abd": 10.9469
+    "flex": 44.2075,
+    "abd": 6.0597
    },
    "finger2-2.L": {
-    "flex": 96.873
+    "flex": 97.8728
    },
    "finger2-3.L": {
-    "flex": 70.563
+    "flex": 71.5518
    },
    "finger3-1.L": {
-    "flex": 46.0849,
-    "abd": -8.0166
+    "flex": 47.7286,
+    "abd": -10.5579
    },
    "finger3-2.L": {
-    "flex": 86.7783
+    "flex": 86.7377
    },
    "finger3-3.L": {
-    "flex": 61.3519
+    "flex": 60.3448
    },
    "metacarpal3.L": {
-    "flex": 1.9035
+    "flex": 3.3589
    },
    "finger4-1.L": {
-    "flex": 59.4268,
-    "abd": -5.7818
+    "flex": 61.129,
+    "abd": -7.3525
    },
    "finger4-2.L": {
-    "flex": 80.4408
+    "flex": 80.2706
    },
    "finger4-3.L": {
-    "flex": 46.3561
+    "flex": 45.1857
    },
    "metacarpal4.L": {
-    "flex": 5.5617
+    "flex": 6.5952
    },
    "finger5-1.L": {
-    "flex": 68.7728,
-    "abd": -2.9978
+    "flex": 68.4992,
+    "abd": -2.7719
    },
    "finger5-2.L": {
-    "flex": 95.2251
+    "flex": 94.157
    },
    "finger5-3.L": {
-    "flex": 51.4183
+    "flex": 51.5195
    },
    "clavicle.R": {
-    "prot": -1.8242,
-    "elev": -0.8511
+    "prot": -1.573,
+    "elev": -0.8605
    },
    "shoulder01.R": {
-    "ir": 1.5834,
-    "ur": 3.8152,
-    "tilt": 3.0464
+    "ir": 1.9759,
+    "ur": 4.0388,
+    "tilt": 3.1679
    },
    "upperarm01.R": {
-    "elev": 10.3449,
-    "plane": -2.7316,
-    "rot": 34.8073
+    "elev": 10.7202,
+    "plane": -1.7465,
+    "rot": 37.4488
    },
    "lowerarm01.R": {
-    "flex": 40.4074,
-    "pron": -6.3391
+    "flex": 35.2646,
+    "pron": -1.0883
    },
    "wrist.R": {
-    "flex": -52.1017,
-    "dev": -12.6337
+    "flex": -49.7488,
+    "dev": -10.5319
    },
    "finger1-1.R": {
-    "abd": -9.9455,
-    "flex": -5.6996
+    "abd": -15.6306,
+    "flex": -9.8687
    },
    "finger1-2.R": {
-    "flex": 37.4492
+    "flex": 28.1008
    },
    "finger1-3.R": {
-    "flex": 22.1903
+    "flex": 15.7696
    },
    "finger2-1.R": {
-    "flex": 56.8169,
-    "abd": 12.4124
+    "flex": 62.4309,
+    "abd": 9.0387
    },
    "finger2-2.R": {
-    "flex": 100.0424
+    "flex": 98.9209
    },
    "finger2-3.R": {
-    "flex": 63.8721
+    "flex": 63.6438
    },
    "finger3-1.R": {
-    "flex": 48.7419,
-    "abd": -8.0417
+    "flex": 48.0678,
+    "abd": -10.8913
    },
    "finger3-2.R": {
-    "flex": 89.9158
+    "flex": 86.4165
    },
    "finger3-3.R": {
-    "flex": 65.3435
+    "flex": 64.4492
    },
    "metacarpal3.R": {
-    "flex": 1.6831
+    "flex": 3.4019
    },
    "finger4-1.R": {
-    "flex": 57.3103,
-    "abd": -5.9341
+    "flex": 56.7013,
+    "abd": -7.7075
    },
    "finger4-2.R": {
-    "flex": 90.0119
+    "flex": 86.7236
    },
    "finger4-3.R": {
-    "flex": 52.5005
+    "flex": 51.5697
    },
    "metacarpal4.R": {
-    "flex": 4.1489
+    "flex": 5.8833
    },
    "finger5-1.R": {
-    "flex": 64.9827,
-    "abd": -5.597
+    "flex": 66.5658,
+    "abd": -4.2059
    },
    "finger5-2.R": {
-    "flex": 94.8267
+    "flex": 93.6589
    },
    "finger5-3.R": {
-    "flex": 51.0915
+    "flex": 51.1301
    },
    "neck01": {
-    "flex": -9.7153,
-    "lat": -0.1009,
-    "twist": -0.0146
+    "flex": -9.2883,
+    "lat": 0.069,
+    "twist": -0.0267
    },
    "head": {
-    "flex": -1.7103,
-    "lat": -0.0189,
-    "twist": -0.0036
+    "flex": -1.6395,
+    "lat": -0.0079,
+    "twist": -0.0092
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 79.1893,
-    "abd": -0.3533,
-    "rot": 1.601
+    "flex": 78.7933,
+    "abd": -0.402,
+    "rot": 1.4716
    },
    "lowerleg01.L": {
-    "flex": 60.5799,
-    "rot": -4.5676
+    "flex": 60.9229,
+    "rot": -4.3917
    },
    "foot.L": {
-    "tc": -36.7712,
-    "st": -13.8781
+    "tc": -37.1269,
+    "st": -14.2776
    },
    "upperleg01.R": {
-    "flex": 79.2056,
-    "abd": -0.3308,
-    "rot": 1.5841
+    "flex": 78.8455,
+    "abd": -0.4159,
+    "rot": 1.5052
    },
    "lowerleg01.R": {
-    "flex": 60.5678,
-    "rot": -4.4141
+    "flex": 60.9519,
+    "rot": -4.1518
    },
    "foot.R": {
-    "tc": -36.8138,
-    "st": -13.9376
+    "tc": -37.1729,
+    "st": -14.3471
    },
    "spine05": {
     "flex": 3.92,
@@ -7707,160 +7614,160 @@
     "twist": -0.07
    },
    "clavicle.L": {
-    "prot": -1.6283,
-    "elev": -0.9891
+    "prot": -1.6419,
+    "elev": -0.8423
    },
    "shoulder01.L": {
-    "ir": 1.6219,
-    "ur": 3.6138,
-    "tilt": 2.9474
+    "ir": 1.7379,
+    "ur": 3.734,
+    "tilt": 2.9838
    },
    "upperarm01.L": {
-    "elev": 9.8306,
-    "plane": -2.5051,
-    "rot": 38.9953
+    "elev": 10.0562,
+    "plane": -1.6397,
+    "rot": 40.872
    },
    "lowerarm01.L": {
-    "flex": 34.5225,
-    "pron": -2.8416
+    "flex": 33.4831,
+    "pron": 0.6554
    },
    "wrist.L": {
-    "flex": -48.5522,
-    "dev": -8.5457
+    "flex": -49.9299,
+    "dev": -10.5279
    },
    "finger1-1.L": {
-    "abd": -17.4864,
-    "flex": -14.4131
+    "abd": -16.3145,
+    "flex": -12.7571
    },
    "finger1-2.L": {
-    "flex": 29.5591
+    "flex": 27.9207
    },
    "finger1-3.L": {
-    "flex": 16.8635
+    "flex": 18.0736
    },
    "finger2-1.L": {
-    "flex": 45.266,
-    "abd": 11.8728
+    "flex": 44.058,
+    "abd": 7.3626
    },
    "finger2-2.L": {
-    "flex": 97.7174
+    "flex": 97.838
    },
    "finger2-3.L": {
-    "flex": 70.6707
+    "flex": 71.4993
    },
    "finger3-1.L": {
-    "flex": 45.6643,
-    "abd": -7.1395
+    "flex": 47.3262,
+    "abd": -9.737
    },
    "finger3-2.L": {
-    "flex": 86.9694
+    "flex": 86.949
    },
    "finger3-3.L": {
-    "flex": 61.686
+    "flex": 60.6838
    },
    "metacarpal3.L": {
-    "flex": 1.5092
+    "flex": 2.9835
    },
    "finger4-1.L": {
-    "flex": 59.2172,
-    "abd": -4.9908
+    "flex": 60.9535,
+    "abd": -6.5666
    },
    "finger4-2.L": {
-    "flex": 80.3921
+    "flex": 80.2235
    },
    "finger4-3.L": {
-    "flex": 46.7875
+    "flex": 45.537
    },
    "metacarpal4.L": {
-    "flex": 5.4409
+    "flex": 6.4742
    },
    "finger5-1.L": {
-    "flex": 69.3031,
-    "abd": -2.8787
+    "flex": 69.0298,
+    "abd": -2.6382
    },
    "finger5-2.L": {
-    "flex": 95.5916
+    "flex": 94.5257
    },
    "finger5-3.L": {
-    "flex": 51.3895
+    "flex": 51.4938
    },
    "clavicle.R": {
-    "prot": -1.8224,
-    "elev": -0.8746
+    "prot": -1.4237,
+    "elev": -0.873
    },
    "shoulder01.R": {
-    "ir": 1.4485,
-    "ur": 3.6689,
-    "tilt": 2.9555
+    "ir": 2.0118,
+    "ur": 4.0078,
+    "tilt": 3.0992
    },
    "upperarm01.R": {
-    "elev": 10.0417,
-    "plane": -3.1146,
-    "rot": 34.4661
+    "elev": 10.601,
+    "plane": -2.0577,
+    "rot": 36.5022
    },
    "lowerarm01.R": {
-    "flex": 40.9594,
-    "pron": -7.3557
+    "flex": 36.0752,
+    "pron": -2.016
    },
    "wrist.R": {
-    "flex": -52.2502,
-    "dev": -12.7234
+    "flex": -49.5734,
+    "dev": -10.029
    },
    "finger1-1.R": {
-    "abd": -10.7493,
-    "flex": -7.151
+    "abd": -15.4265,
+    "flex": -10.6654
    },
    "finger1-2.R": {
-    "flex": 36.4012
+    "flex": 29.5146
    },
    "finger1-3.R": {
-    "flex": 21.9985
+    "flex": 15.2497
    },
    "finger2-1.R": {
-    "flex": 49.852,
-    "abd": 13.9601
+    "flex": 62.7356,
+    "abd": 9.9747
    },
    "finger2-2.R": {
-    "flex": 100.0
+    "flex": 99.0309
    },
    "finger2-3.R": {
-    "flex": 63.8595
+    "flex": 63.7635
    },
    "finger3-1.R": {
-    "flex": 48.431,
-    "abd": -6.9246
+    "flex": 48.2804,
+    "abd": -9.9972
    },
    "finger3-2.R": {
-    "flex": 90.5347
+    "flex": 87.4895
    },
    "finger3-3.R": {
-    "flex": 65.6433
+    "flex": 64.7519
    },
    "metacarpal3.R": {
-    "flex": 1.2484
+    "flex": 3.0062
    },
    "finger4-1.R": {
-    "flex": 57.1099,
-    "abd": -5.0239
+    "flex": 57.2941,
+    "abd": -6.9092
    },
    "finger4-2.R": {
-    "flex": 90.4652
+    "flex": 87.9091
    },
    "finger4-3.R": {
-    "flex": 52.8202
+    "flex": 51.899
    },
    "metacarpal4.R": {
-    "flex": 4.0022
+    "flex": 5.7643
    },
    "finger5-1.R": {
-    "flex": 65.4269,
-    "abd": -5.4199
+    "flex": 67.0749,
+    "abd": -4.0613
    },
    "finger5-2.R": {
-    "flex": 95.2533
+    "flex": 94.0519
    },
    "finger5-3.R": {
-    "flex": 51.1141
+    "flex": 51.1203
    },
    "neck01": {
     "flex": -11.01,
@@ -7873,85 +7780,89 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": {
    "edge_y": -0.205,
    "cx": 0.0
   },
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   0.0001533,
-   0.1848233,
-   0.5692433,
-   0.9936983,
-   -0.112087,
-   -0.0004408,
-   -0.0001924
+   0.0002049,
+   0.1854166,
+   0.5660165,
+   0.9928713,
+   -0.1191877,
+   -0.0008316,
+   -0.0004237
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -0.0020819,
-   "wheelchair_caster_r_swivel": -0.0143652,
-   "wheelchair_caster_r_roll": 0.0062512,
-   "wheelchair_brake_r": 0.925309,
-   "wheelchair_shoe_r": 0.005429,
-   "wheelchair_arm_r": -1.31e-05,
-   "wheelchair_hanger_r": 0.0153173,
-   "wheelchair_plate_r": -0.0003607,
-   "wheelchair_latch_hanger_r": -1.55e-05,
-   "wheelchair_antitip_r": -1.93e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": -1.42e-05,
-   "wheelchair_wheel_l": -0.0020618,
-   "wheelchair_caster_l_swivel": 0.0024342,
-   "wheelchair_caster_l_roll": 0.000858,
-   "wheelchair_brake_l": 0.9253091,
-   "wheelchair_shoe_l": 0.005429,
-   "wheelchair_arm_l": -1.31e-05,
-   "wheelchair_hanger_l": 0.0153999,
-   "wheelchair_plate_l": -0.0003586,
-   "wheelchair_latch_hanger_l": -1.49e-05,
-   "wheelchair_antitip_l": -1.93e-05,
-   "wheelchair_latch_antitip_l": -1.42e-05,
-   "wheelchair_brace_b": -0.0004151,
-   "wheelchair_sling_b": -4.08e-05,
-   "wheelchair_back_l": 0.0002313,
-   "wheelchair_brace_a": -0.0004149,
-   "wheelchair_sling_a": -4.08e-05,
-   "wheelchair_back_r": 0.0002462,
+   "wheelchair_wheel_r": -0.0019444,
+   "wheelchair_caster_r_swivel": -0.0144097,
+   "wheelchair_caster_r_roll": 0.0066106,
+   "wheelchair_brake_r": 0.9250794,
+   "wheelchair_roller_r": 0.0095821,
+   "wheelchair_shoearm_r": 0.3344204,
+   "wheelchair_shoe_r": 0.0121883,
+   "wheelchair_arm_r": -1.43e-05,
+   "wheelchair_hanger_r": 0.0119037,
+   "wheelchair_plate_r": -0.0003663,
+   "wheelchair_latch_hanger_r": -5.6e-06,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -2.21e-05,
+   "wheelchair_wheel_l": -0.0019245,
+   "wheelchair_caster_l_swivel": 0.0024761,
+   "wheelchair_caster_l_roll": 0.0012159,
+   "wheelchair_brake_l": 0.9250796,
+   "wheelchair_roller_l": 0.0095829,
+   "wheelchair_shoearm_l": 0.3344201,
+   "wheelchair_shoe_l": 0.0121883,
+   "wheelchair_arm_l": -1.43e-05,
+   "wheelchair_hanger_l": 0.013006,
+   "wheelchair_plate_l": -0.0003801,
+   "wheelchair_latch_hanger_l": -8.7e-06,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0005072,
+   "wheelchair_sling_b": -7.02e-05,
+   "wheelchair_back_l": 3.58e-05,
+   "wheelchair_brace_a": -0.0005063,
+   "wheelchair_sling_a": -7.02e-05,
+   "wheelchair_back_r": 0.0001342,
    "wheelchair_cushion_cushion_free": [
-    3.83e-05,
-    -0.0017161,
-    -0.0004946,
-    0.9999999,
-    -0.0004818,
-    -1.3e-06,
-    -2.71e-05
+    6.57e-05,
+    -0.00122,
+    -0.0001019,
+    1.0,
+    3.7e-06,
+    -1e-06,
+    -4.96e-05
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0038353,
-   "wheelchair_cushion_spring_j0_1": -0.0057493,
-   "wheelchair_cushion_spring_j0_2": -0.0093513,
-   "wheelchair_cushion_spring_j0_3": -0.0135086,
-   "wheelchair_cushion_spring_j1_0": -0.0038388,
-   "wheelchair_cushion_spring_j1_1": -0.0057677,
-   "wheelchair_cushion_spring_j1_2": -0.010615,
-   "wheelchair_cushion_spring_j1_3": -0.022098,
-   "wheelchair_cushion_spring_j2_0": -0.0038329,
-   "wheelchair_cushion_spring_j2_1": -0.0057513,
-   "wheelchair_cushion_spring_j2_2": -0.0105506,
-   "wheelchair_cushion_spring_j2_3": -0.0219444,
-   "wheelchair_cushion_spring_j3_0": -0.003825,
-   "wheelchair_cushion_spring_j3_1": -0.0057297,
-   "wheelchair_cushion_spring_j3_2": -0.0091669,
-   "wheelchair_cushion_spring_j3_3": -0.0134066
+   "wheelchair_cushion_spring_j0_0": -0.0047155,
+   "wheelchair_cushion_spring_j0_1": -0.007146,
+   "wheelchair_cushion_spring_j0_2": -0.0118245,
+   "wheelchair_cushion_spring_j0_3": -0.0164559,
+   "wheelchair_cushion_spring_j1_0": -0.0046427,
+   "wheelchair_cushion_spring_j1_1": -0.0069066,
+   "wheelchair_cushion_spring_j1_2": -0.0124224,
+   "wheelchair_cushion_spring_j1_3": -0.0248787,
+   "wheelchair_cushion_spring_j2_0": -0.0046273,
+   "wheelchair_cushion_spring_j2_1": -0.0068686,
+   "wheelchair_cushion_spring_j2_2": -0.0122912,
+   "wheelchair_cushion_spring_j2_3": -0.024549,
+   "wheelchair_cushion_spring_j3_0": -0.0046843,
+   "wheelchair_cushion_spring_j3_1": -0.0070835,
+   "wheelchair_cushion_spring_j3_2": -0.0114702,
+   "wheelchair_cushion_spring_j3_3": -0.0162084
   },
   "anchor_pose": [
-   -0.0001263,
-   0.0007208,
-   -7.94e-05,
+   -4e-06,
+   -1.45e-05,
+   -3.84e-05,
    1.0,
-   0.0001095,
-   -3e-07,
-   -3.59e-05
+   4.94e-05,
+   0.0,
+   -7e-07
   ],
   "fit": {
    "torso": {
@@ -7998,23 +7909,6 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.316,
-   "drift_at": "finger2-1.R:flex",
-   "root_mm": 1.0,
-   "pen_furniture_mm": 0.11,
-   "pen_furniture_at": [
-    "upperleg01.R",
-    "wheelchair_cushion_spring_proxy_c1_3"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.03,
-   "hand_clip_at": [
-    "finger2-2.R",
-    "wheelchair_cushion_spring_proxy_c0_1"
-   ],
-   "passed": true
   }
  },
  "old_person/wc_table_both": {
@@ -8627,243 +8521,244 @@
    ]
   },
   "head": null,
+  "palm_up": true,
   "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 74.2132,
-    "abd": -3.0141,
-    "rot": 0.6288
+    "flex": 74.4753,
+    "abd": -3.095,
+    "rot": 0.7574
    },
    "lowerleg01.L": {
-    "flex": 53.5035,
-    "rot": 11.4899
+    "flex": 52.862,
+    "rot": 11.2402
    },
    "foot.L": {
-    "tc": -42.5572,
-    "st": -1.3754
+    "tc": -44.6952,
+    "st": -2.0588
    },
    "upperleg01.R": {
-    "flex": 74.5382,
-    "abd": -0.9456,
-    "rot": -0.5491
+    "flex": 74.8729,
+    "abd": -1.0306,
+    "rot": -0.4162
    },
    "lowerleg01.R": {
-    "flex": 53.8832,
-    "rot": 8.7299
+    "flex": 53.5083,
+    "rot": 9.922
    },
    "foot.R": {
-    "tc": -42.2008,
-    "st": 0.9864
+    "tc": -45.137,
+    "st": -2.4099
    },
    "spine05": {
-    "flex": 3.7555,
-    "lat": -0.1284,
-    "twist": 0.0961
+    "flex": 4.1685,
+    "lat": -0.1229,
+    "twist": 0.0924
    },
    "spine03": {
-    "flex": 13.6901,
-    "lat": -0.7658,
-    "twist": 0.2387
+    "flex": 14.0601,
+    "lat": -0.7729,
+    "twist": 0.2335
    },
    "spine01": {
-    "flex": 12.6751,
-    "lat": -0.8503,
-    "twist": 1.4188
+    "flex": 12.711,
+    "lat": -0.8881,
+    "twist": 1.5091
    },
    "clavicle.L": {
-    "prot": -4.3038,
-    "elev": 2.2398
+    "prot": -4.3825,
+    "elev": 2.3472
    },
    "shoulder01.L": {
-    "ir": 2.2251,
-    "ur": 7.7481,
-    "tilt": 3.7661
+    "ir": 2.1961,
+    "ur": 7.7751,
+    "tilt": 3.7082
    },
    "upperarm01.L": {
-    "elev": 17.8997,
-    "plane": 2.3837,
-    "rot": 63.0188
+    "elev": 17.9048,
+    "plane": 2.4094,
+    "rot": 63.0273
    },
    "lowerarm01.L": {
-    "flex": 80.15,
-    "pron": -75.7812
+    "flex": 81.0919,
+    "pron": -76.0364
    },
    "wrist.L": {
-    "flex": -29.2214,
-    "dev": -0.1897
+    "flex": -29.4883,
+    "dev": -0.3127
    },
    "finger1-1.L": {
-    "abd": -21.3905,
-    "flex": -12.6222
+    "abd": -17.2944,
+    "flex": -9.4804
    },
    "finger1-2.L": {
-    "flex": 20.4531
+    "flex": 20.9328
    },
    "finger1-3.L": {
-    "flex": 12.6958
+    "flex": 12.7438
    },
    "finger2-1.L": {
-    "flex": 28.5764,
-    "abd": -18.6183
+    "flex": 29.0783,
+    "abd": -18.5004
    },
    "finger2-2.L": {
-    "flex": 99.0626
+    "flex": 98.6384
    },
    "finger2-3.L": {
-    "flex": 76.4837
+    "flex": 76.1461
    },
    "finger3-1.L": {
-    "flex": 42.5593,
-    "abd": -1.1332
+    "flex": 43.2514,
+    "abd": -1.2684
    },
    "finger3-2.L": {
-    "flex": 93.3299
+    "flex": 92.8336
    },
    "finger3-3.L": {
-    "flex": 70.2349
+    "flex": 69.8634
    },
    "metacarpal3.L": {
-    "flex": 11.4981
+    "flex": 13.4823
    },
    "finger4-1.L": {
-    "flex": 34.531,
-    "abd": -10.0289
+    "flex": 35.0143,
+    "abd": -9.9935
    },
    "finger4-2.L": {
-    "flex": 83.6583
+    "flex": 83.1684
    },
    "finger4-3.L": {
-    "flex": 62.8875
+    "flex": 62.5534
    },
    "metacarpal4.L": {
-    "flex": 0.1744
+    "flex": 1.0279
    },
    "finger5-1.L": {
-    "flex": 42.6266,
-    "abd": -7.4111
+    "flex": 42.7414,
+    "abd": -7.4077
    },
    "finger5-2.L": {
-    "flex": 96.7605
+    "flex": 96.5444
    },
    "finger5-3.L": {
-    "flex": 50.9476
+    "flex": 50.8881
    },
    "clavicle.R": {
-    "prot": -4.1568,
-    "elev": 3.5657
+    "prot": -4.1573,
+    "elev": 3.5667
    },
    "shoulder01.R": {
-    "ir": 18.525,
-    "ur": 21.5342,
-    "tilt": 11.9431
+    "ir": 18.5147,
+    "ur": 21.5459,
+    "tilt": 11.9506
    },
    "upperarm01.R": {
-    "elev": 49.816,
-    "plane": 54.8215,
+    "elev": 49.8357,
+    "plane": 54.7993,
     "rot": -11.7105
    },
    "lowerarm01.R": {
-    "flex": -0.3139,
-    "pron": 86.9462
+    "flex": -0.3057,
+    "pron": 86.9516
    },
    "wrist.R": {
-    "flex": -0.8683,
-    "dev": 2.1794
+    "flex": -0.741,
+    "dev": 2.1755
    },
    "finger1-1.R": {
-    "abd": -25.9857,
-    "flex": -9.1199
+    "abd": -29.586,
+    "flex": -12.428
    },
    "finger1-2.R": {
-    "flex": 41.6051
+    "flex": 40.97
    },
    "finger1-3.R": {
-    "flex": 22.76
+    "flex": 22.6873
    },
    "finger2-1.R": {
-    "flex": 26.929,
-    "abd": 8.4837
+    "flex": 23.8539,
+    "abd": 8.4779
    },
    "finger2-2.R": {
-    "flex": 71.8194
+    "flex": 71.679
    },
    "finger2-3.R": {
-    "flex": 57.7065
+    "flex": 56.3318
    },
    "finger3-1.R": {
-    "flex": 20.7717,
-    "abd": -13.1054
+    "flex": 18.7225,
+    "abd": -13.0289
    },
    "finger3-2.R": {
-    "flex": 88.0559
+    "flex": 88.4747
    },
    "finger3-3.R": {
-    "flex": 67.2041
+    "flex": 66.7436
    },
    "metacarpal3.R": {
-    "flex": -2.8976
+    "flex": -5.0002
    },
    "finger4-1.R": {
-    "flex": 37.3664,
-    "abd": -6.1864
+    "flex": 35.8729,
+    "abd": -6.1336
    },
    "finger4-2.R": {
-    "flex": 76.9448
+    "flex": 77.0078
    },
    "finger4-3.R": {
-    "flex": 52.2502
+    "flex": 52.4026
    },
    "metacarpal4.R": {
-    "flex": 2.926
+    "flex": 2.0548
    },
    "finger5-1.R": {
-    "flex": 43.7058,
-    "abd": 1.5427
+    "flex": 42.3709,
+    "abd": 1.6082
    },
    "finger5-2.R": {
-    "flex": 81.4524
+    "flex": 81.2122
    },
    "finger5-3.R": {
-    "flex": 47.5765
+    "flex": 46.8842
    },
    "neck01": {
-    "flex": -9.4721,
-    "lat": 0.1009,
-    "twist": -0.0338
+    "flex": -9.397,
+    "lat": 0.0901,
+    "twist": -0.0363
    },
    "head": {
-    "flex": -1.7058,
-    "lat": -0.0142,
-    "twist": -0.0249
+    "flex": -1.6888,
+    "lat": -0.0155,
+    "twist": -0.0264
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 74.2497,
-    "abd": -3.0086,
-    "rot": 0.6134
+    "flex": 74.4741,
+    "abd": -3.0896,
+    "rot": 0.7482
    },
    "lowerleg01.L": {
-    "flex": 53.504,
-    "rot": 11.5097
+    "flex": 52.8663,
+    "rot": 11.2535
    },
    "foot.L": {
-    "tc": -42.5651,
-    "st": -1.3965
+    "tc": -44.6994,
+    "st": -2.0717
    },
    "upperleg01.R": {
-    "flex": 74.5722,
-    "abd": -0.9527,
-    "rot": -0.5192
+    "flex": 74.8704,
+    "abd": -1.0255,
+    "rot": -0.4248
    },
    "lowerleg01.R": {
-    "flex": 53.8705,
-    "rot": 8.6628
+    "flex": 53.5085,
+    "rot": 9.9177
    },
    "foot.R": {
-    "tc": -42.2192,
-    "st": 1.0595
+    "tc": -45.1368,
+    "st": -2.3952
    },
    "spine05": {
     "flex": 3.569,
@@ -8903,60 +8798,60 @@
     "dev": 0.2281
    },
    "finger1-1.L": {
-    "abd": -21.3146,
-    "flex": -12.7183
+    "abd": -17.6772,
+    "flex": -9.7185
    },
    "finger1-2.L": {
-    "flex": 20.2641
+    "flex": 20.7755
    },
    "finger1-3.L": {
-    "flex": 12.6746
+    "flex": 12.7283
    },
    "finger2-1.L": {
-    "flex": 28.4104,
-    "abd": -18.6616
+    "flex": 28.9124,
+    "abd": -18.5411
    },
    "finger2-2.L": {
-    "flex": 99.2017
+    "flex": 98.7806
    },
    "finger2-3.L": {
-    "flex": 76.5988
+    "flex": 76.2578
    },
    "finger3-1.L": {
-    "flex": 42.3262,
-    "abd": -1.0958
+    "flex": 43.0232,
+    "abd": -1.2255
    },
    "finger3-2.L": {
-    "flex": 93.4955
+    "flex": 92.9993
    },
    "finger3-3.L": {
-    "flex": 70.3585
+    "flex": 69.9874
    },
    "metacarpal3.L": {
-    "flex": 10.8313
+    "flex": 12.8239
    },
    "finger4-1.L": {
-    "flex": 34.3573,
-    "abd": -10.0465
+    "flex": 34.8609,
+    "abd": -10.0076
    },
    "finger4-2.L": {
-    "flex": 83.8243
+    "flex": 83.3311
    },
    "finger4-3.L": {
-    "flex": 62.9909
+    "flex": 62.6675
    },
    "metacarpal4.L": {
-    "flex": -0.1114
+    "flex": 0.7437
    },
    "finger5-1.L": {
-    "flex": 42.5864,
-    "abd": -7.4141
+    "flex": 42.7039,
+    "abd": -7.4094
    },
    "finger5-2.L": {
-    "flex": 96.8321
+    "flex": 96.6165
    },
    "finger5-3.L": {
-    "flex": 50.9676
+    "flex": 50.9079
    },
    "clavicle.R": {
     "prot": -4.7058,
@@ -8981,60 +8876,60 @@
     "dev": 2.1878
    },
    "finger1-1.R": {
-    "abd": -24.8345,
-    "flex": -8.0863
+    "abd": -28.366,
+    "flex": -11.2954
    },
    "finger1-2.R": {
-    "flex": 41.7847
+    "flex": 41.1946
    },
    "finger1-3.R": {
-    "flex": 22.7784
+    "flex": 22.7136
    },
    "finger2-1.R": {
-    "flex": 28.5844,
-    "abd": 8.483
+    "flex": 24.6426,
+    "abd": 8.4803
    },
    "finger2-2.R": {
-    "flex": 72.113
+    "flex": 71.6466
    },
    "finger2-3.R": {
-    "flex": 58.4584
+    "flex": 56.6638
    },
    "finger3-1.R": {
-    "flex": 21.7742,
-    "abd": -13.1213
+    "flex": 19.2807,
+    "abd": -13.0533
    },
    "finger3-2.R": {
-    "flex": 88.0217
+    "flex": 88.2983
    },
    "finger3-3.R": {
-    "flex": 67.54
+    "flex": 66.8217
    },
    "metacarpal3.R": {
-    "flex": -2.181
+    "flex": -4.3283
    },
    "finger4-1.R": {
-    "flex": 38.1126,
-    "abd": -6.1971
+    "flex": 36.2785,
+    "abd": -6.1504
    },
    "finger4-2.R": {
-    "flex": 77.1163
+    "flex": 76.917
    },
    "finger4-3.R": {
-    "flex": 52.198
+    "flex": 52.3521
    },
    "metacarpal4.R": {
-    "flex": 3.2146
+    "flex": 2.3456
    },
    "finger5-1.R": {
-    "flex": 44.433,
-    "abd": 1.5234
+    "flex": 42.7106,
+    "abd": 1.587
    },
    "finger5-2.R": {
-    "flex": 81.6722
+    "flex": 81.2449
    },
    "finger5-3.R": {
-    "flex": 47.9368
+    "flex": 47.0595
    },
    "neck01": {
     "flex": -10.958,
@@ -9047,89 +8942,89 @@
     "twist": -0.007
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": {
    "edge_y": -0.2069,
    "cx": 0.0001
   },
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   5.83e-05,
-   0.1785783,
-   0.5675055,
-   0.9914904,
-   -0.1301685,
-   -0.0014263,
-   -0.0009829
+   0.0015126,
+   0.1778091,
+   0.5657363,
+   0.9918759,
+   -0.1271953,
+   -0.0018399,
+   -0.0002955
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -0.0048361,
-   "wheelchair_caster_r_swivel": 0.0089564,
-   "wheelchair_caster_r_roll": -0.0218034,
-   "wheelchair_brake_r": 0.9252483,
-   "wheelchair_roller_r": 0.0194374,
-   "wheelchair_shoearm_r": 0.3330618,
-   "wheelchair_shoe_r": 0.0119281,
-   "wheelchair_arm_r": -1.42e-05,
-   "wheelchair_hanger_r": -1.35e-05,
-   "wheelchair_plate_r": -2.1e-05,
-   "wheelchair_latch_hanger_r": -1.33e-05,
-   "wheelchair_antitip_r": -1.96e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": 0.0021883,
-   "wheelchair_wheel_l": -0.0049892,
-   "wheelchair_caster_l_swivel": -0.0126939,
-   "wheelchair_caster_l_roll": -0.2340789,
-   "wheelchair_brake_l": 0.9252483,
-   "wheelchair_roller_l": 0.0194282,
-   "wheelchair_shoearm_l": 0.3330616,
-   "wheelchair_shoe_l": 0.011928,
-   "wheelchair_arm_l": -1.42e-05,
-   "wheelchair_hanger_l": 0.0072745,
-   "wheelchair_plate_l": -6.01e-05,
-   "wheelchair_latch_hanger_l": -1.33e-05,
-   "wheelchair_antitip_l": -1.96e-05,
-   "wheelchair_latch_antitip_l": 3.43e-05,
-   "wheelchair_brace_b": 0.0092375,
-   "wheelchair_sling_b": 0.0080527,
-   "wheelchair_back_l": 0.0255343,
-   "wheelchair_brace_a": 0.0087857,
-   "wheelchair_sling_a": 0.0080527,
-   "wheelchair_back_r": 0.0256631,
+   "wheelchair_wheel_r": -0.0053961,
+   "wheelchair_caster_r_swivel": -0.0160509,
+   "wheelchair_caster_r_roll": -0.016203,
+   "wheelchair_brake_r": 0.9250507,
+   "wheelchair_roller_r": 0.030827,
+   "wheelchair_shoearm_r": 0.3342473,
+   "wheelchair_shoe_r": 0.0121818,
+   "wheelchair_arm_r": -1.43e-05,
+   "wheelchair_hanger_r": 0.0099004,
+   "wheelchair_plate_r": -0.0001839,
+   "wheelchair_latch_hanger_r": -2.05e-05,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -3.37e-05,
+   "wheelchair_wheel_l": -0.0053918,
+   "wheelchair_caster_l_swivel": 0.0080399,
+   "wheelchair_caster_l_roll": -0.2280685,
+   "wheelchair_brake_l": 0.9250508,
+   "wheelchair_roller_l": 0.0308175,
+   "wheelchair_shoearm_l": 0.3342471,
+   "wheelchair_shoe_l": 0.0121818,
+   "wheelchair_arm_l": -1.43e-05,
+   "wheelchair_hanger_l": 0.0122502,
+   "wheelchair_plate_l": -0.0002517,
+   "wheelchair_latch_hanger_l": -2.58e-05,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0006769,
+   "wheelchair_sling_b": -0.0001136,
+   "wheelchair_back_l": -0.0001273,
+   "wheelchair_brace_a": -0.000688,
+   "wheelchair_sling_a": -0.0001136,
+   "wheelchair_back_r": -0.0001184,
    "wheelchair_cushion_cushion_free": [
-    -0.0016765,
-    0.0021532,
-    0.0034604,
-    1.0,
-    0.000166,
-    0.0002376,
-    -0.0001077
+    0.000268,
+    0.0018002,
+    -0.0001761,
+    0.9999999,
+    0.0001568,
+    9.3e-06,
+    0.0005028
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0137276,
-   "wheelchair_cushion_spring_j0_1": -0.0137274,
-   "wheelchair_cushion_spring_j0_2": -0.013658,
-   "wheelchair_cushion_spring_j0_3": -0.0170352,
-   "wheelchair_cushion_spring_j1_0": -0.0139385,
-   "wheelchair_cushion_spring_j1_1": -0.0138677,
-   "wheelchair_cushion_spring_j1_2": -0.0165303,
-   "wheelchair_cushion_spring_j1_3": -0.024828,
-   "wheelchair_cushion_spring_j2_0": -0.0149957,
-   "wheelchair_cushion_spring_j2_1": -0.0146703,
-   "wheelchair_cushion_spring_j2_2": -0.016122,
-   "wheelchair_cushion_spring_j2_3": -0.0242265,
-   "wheelchair_cushion_spring_j3_0": -0.0139251,
-   "wheelchair_cushion_spring_j3_1": -0.0139393,
-   "wheelchair_cushion_spring_j3_2": -0.0137557,
-   "wheelchair_cushion_spring_j3_3": -0.0172058
+   "wheelchair_cushion_spring_j0_0": -0.0123407,
+   "wheelchair_cushion_spring_j0_1": -0.0123581,
+   "wheelchair_cushion_spring_j0_2": -0.0123257,
+   "wheelchair_cushion_spring_j0_3": -0.0155388,
+   "wheelchair_cushion_spring_j1_0": -0.0126022,
+   "wheelchair_cushion_spring_j1_1": -0.0125244,
+   "wheelchair_cushion_spring_j1_2": -0.015243,
+   "wheelchair_cushion_spring_j1_3": -0.0233546,
+   "wheelchair_cushion_spring_j2_0": -0.0139456,
+   "wheelchair_cushion_spring_j2_1": -0.0135624,
+   "wheelchair_cushion_spring_j2_2": -0.0147981,
+   "wheelchair_cushion_spring_j2_3": -0.0227239,
+   "wheelchair_cushion_spring_j3_0": -0.0127737,
+   "wheelchair_cushion_spring_j3_1": -0.0127772,
+   "wheelchair_cushion_spring_j3_2": -0.0124946,
+   "wheelchair_cushion_spring_j3_3": -0.0156777
   },
   "anchor_pose": [
-   0.000552,
-   0.0021748,
-   -3.96e-05,
-   0.9999994,
-   6.31e-05,
+   -0.0011667,
+   -0.0005045,
+   -3.97e-05,
+   1.0,
+   6.03e-05,
    8e-07,
-   0.0011229
+   -3.37e-05
   ],
   "fit": {
    "torso": {
@@ -9176,23 +9071,6 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.486,
-   "drift_at": "foot.R:st",
-   "root_mm": 0.21,
-   "pen_furniture_mm": 0.13,
-   "pen_furniture_at": [
-    "upperleg01.R",
-    "wheelchair_cushion_spring_proxy_c0_0"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.01,
-   "hand_clip_at": [
-    "wrist.L",
-    "p_upperleg01.L"
-   ],
-   "passed": true
   }
  },
  "old_person/wc_thighs": {
@@ -9218,242 +9096,244 @@
    ]
   },
   "head": null,
+  "palm_up": true,
+  "finger_k": 0.6,
   "body_qhash": "88986ce606acf80c",
   "joints_deg": {
    "upperleg01.L": {
-    "flex": 78.8066,
-    "abd": -0.4185,
-    "rot": 1.7307
+    "flex": 78.7997,
+    "abd": -0.469,
+    "rot": 1.5919
    },
    "lowerleg01.L": {
-    "flex": 60.4068,
-    "rot": -4.7466
+    "flex": 60.574,
+    "rot": -4.3864
    },
    "foot.L": {
-    "tc": -36.84,
-    "st": -13.8719
+    "tc": -37.2179,
+    "st": -14.2713
    },
    "upperleg01.R": {
-    "flex": 78.8045,
-    "abd": -0.4197,
-    "rot": 1.7971
+    "flex": 78.7904,
+    "abd": -0.3895,
+    "rot": 1.5023
    },
    "lowerleg01.R": {
-    "flex": 60.3687,
-    "rot": -4.7342
+    "flex": 60.5353,
+    "rot": -4.2138
    },
    "foot.R": {
-    "tc": -36.8764,
-    "st": -13.8696
+    "tc": -37.2637,
+    "st": -14.3137
    },
    "spine05": {
-    "flex": 4.3716,
-    "lat": -0.0732,
-    "twist": 0.0296
+    "flex": 4.6287,
+    "lat": -0.0688,
+    "twist": 0.0222
    },
    "spine03": {
-    "flex": 13.8731,
-    "lat": -0.2495,
-    "twist": 0.0619
+    "flex": 14.0764,
+    "lat": -0.2792,
+    "twist": 0.0496
    },
    "spine01": {
-    "flex": 12.1499,
-    "lat": -0.2053,
-    "twist": -0.1907
+    "flex": 12.1276,
+    "lat": -0.2126,
+    "twist": -0.1552
    },
    "clavicle.L": {
-    "prot": -3.0538,
-    "elev": 1.3091
+    "prot": -3.1719,
+    "elev": 1.4026
    },
    "shoulder01.L": {
-    "ir": 5.8106,
-    "ur": 9.7761,
-    "tilt": 6.2655
+    "ir": 5.7614,
+    "ur": 9.7838,
+    "tilt": 6.2249
    },
    "upperarm01.L": {
-    "elev": 22.4884,
-    "plane": 14.2466,
-    "rot": 54.2326
+    "elev": 22.4867,
+    "plane": 14.3016,
+    "rot": 54.2087
    },
    "lowerarm01.L": {
-    "flex": 59.9188,
-    "pron": -69.6121
+    "flex": 60.5344,
+    "pron": -69.3662
    },
    "wrist.L": {
-    "flex": -22.3453,
-    "dev": 0.7981
+    "flex": -22.1078,
+    "dev": 1.0921
    },
    "finger1-1.L": {
-    "abd": -9.3555,
-    "flex": -8.131
+    "abd": -6.6163,
+    "flex": -6.6877
    },
    "finger1-2.L": {
-    "flex": 35.471
+    "flex": 33.6959
    },
    "finger1-3.L": {
-    "flex": 23.0059
+    "flex": 21.0445
    },
    "finger2-1.L": {
-    "flex": 37.0154,
-    "abd": -16.789
+    "flex": 37.9073,
+    "abd": -16.586
    },
    "finger2-2.L": {
-    "flex": 74.8263
+    "flex": 77.7975
    },
    "finger2-3.L": {
-    "flex": 57.4576
+    "flex": 55.9095
    },
    "finger3-1.L": {
-    "flex": 48.1545,
-    "abd": -0.7282
+    "flex": 49.5862,
+    "abd": -1.1057
    },
    "finger3-2.L": {
-    "flex": 77.7755
+    "flex": 74.2497
    },
    "finger3-3.L": {
-    "flex": 58.451
+    "flex": 55.8852
    },
    "metacarpal3.L": {
-    "flex": 3.0282
+    "flex": 6.7348
    },
    "finger4-1.L": {
-    "flex": 54.0904,
-    "abd": -2.0549
+    "flex": 54.3748,
+    "abd": -2.2061
    },
    "finger4-2.L": {
-    "flex": 66.5973
+    "flex": 62.6978
    },
    "finger4-3.L": {
-    "flex": 41.1316
+    "flex": 39.4929
    },
    "metacarpal4.L": {
-    "flex": 2.3478
+    "flex": 3.8894
    },
    "finger5-1.L": {
-    "flex": 61.6965,
-    "abd": -6.0131
+    "flex": 61.2604,
+    "abd": -5.8533
    },
    "finger5-2.L": {
-    "flex": 92.8713
+    "flex": 91.4127
    },
    "finger5-3.L": {
-    "flex": 49.8032
+    "flex": 49.3854
    },
    "clavicle.R": {
-    "prot": -3.1968,
-    "elev": 1.4919
+    "prot": -3.2701,
+    "elev": 1.5554
    },
    "shoulder01.R": {
-    "ir": 5.938,
-    "ur": 9.7656,
-    "tilt": 6.07
+    "ir": 5.9129,
+    "ur": 9.8113,
+    "tilt": 6.0709
    },
    "upperarm01.R": {
-    "elev": 22.636,
-    "plane": 13.9588,
-    "rot": 55.5602
+    "elev": 22.6968,
+    "plane": 14.0088,
+    "rot": 55.5385
    },
    "lowerarm01.R": {
-    "flex": 61.733,
-    "pron": -70.2435
+    "flex": 62.1543,
+    "pron": -70.2246
    },
    "wrist.R": {
-    "flex": -20.157,
-    "dev": -0.2452
+    "flex": -20.3785,
+    "dev": -0.3761
    },
    "finger1-1.R": {
-    "abd": -1.3884,
-    "flex": -11.887
+    "abd": 4.5768,
+    "flex": -8.6277
    },
    "finger1-2.R": {
-    "flex": 23.9067
+    "flex": 24.03
    },
    "finger1-3.R": {
-    "flex": 19.9997
+    "flex": 19.8377
    },
    "finger2-1.R": {
-    "flex": 71.4669,
-    "abd": 9.1427
+    "flex": 73.6142,
+    "abd": 8.6539
    },
    "finger2-2.R": {
-    "flex": 45.0313
+    "flex": 39.6871
    },
    "finger2-3.R": {
-    "flex": 34.9997
+    "flex": 30.9474
    },
    "finger3-1.R": {
-    "flex": 47.219,
-    "abd": -14.5143
+    "flex": 48.3818,
+    "abd": -14.2543
    },
    "finger3-2.R": {
-    "flex": 79.6184
+    "flex": 76.1065
    },
    "finger3-3.R": {
-    "flex": 59.8361
+    "flex": 57.2752
    },
    "metacarpal3.R": {
-    "flex": 3.3003
+    "flex": 7.1459
    },
    "finger4-1.R": {
-    "flex": 50.4642,
-    "abd": 0.8156
+    "flex": 50.9447,
+    "abd": 0.4595
    },
    "finger4-2.R": {
-    "flex": 72.6698
+    "flex": 68.8114
    },
    "finger4-3.R": {
-    "flex": 45.9657
+    "flex": 44.45
    },
    "metacarpal4.R": {
-    "flex": 2.4268
+    "flex": 3.9361
    },
    "finger5-1.R": {
-    "flex": 59.2911,
-    "abd": -6.0658
+    "flex": 58.9099,
+    "abd": -5.897
    },
    "finger5-2.R": {
-    "flex": 91.0521
+    "flex": 89.5576
    },
    "finger5-3.R": {
-    "flex": 49.7564
+    "flex": 49.2818
    },
    "neck01": {
-    "flex": -9.8001,
-    "lat": -0.0852,
-    "twist": -0.0132
+    "flex": -9.3757,
+    "lat": 0.0953,
+    "twist": -0.0221
    },
    "head": {
-    "flex": -1.7321,
-    "lat": -0.0167,
-    "twist": -0.0025
+    "flex": -1.6593,
+    "lat": -0.0048,
+    "twist": -0.006
    }
   },
   "spring_deg": {
    "upperleg01.L": {
-    "flex": 78.82,
-    "abd": -0.4296,
-    "rot": 1.742
+    "flex": 78.796,
+    "abd": -0.4697,
+    "rot": 1.5962
    },
    "lowerleg01.L": {
-    "flex": 60.3902,
-    "rot": -4.7583
+    "flex": 60.5814,
+    "rot": -4.3903
    },
    "foot.L": {
-    "tc": -36.8494,
-    "st": -13.8655
+    "tc": -37.2074,
+    "st": -14.2626
    },
    "upperleg01.R": {
-    "flex": 78.8178,
-    "abd": -0.4321,
-    "rot": 1.8118
+    "flex": 78.7867,
+    "abd": -0.3917,
+    "rot": 1.5092
    },
    "lowerleg01.R": {
-    "flex": 60.3527,
-    "rot": -4.7501
+    "flex": 60.5424,
+    "rot": -4.2205
    },
    "foot.R": {
-    "tc": -36.8847,
-    "st": -13.8609
+    "tc": -37.2533,
+    "st": -14.3045
    },
    "spine05": {
     "flex": 3.92,
@@ -9493,60 +9373,60 @@
     "dev": 0.2076
    },
    "finger1-1.L": {
-    "abd": -9.8747,
-    "flex": -8.4405
+    "abd": -6.8051,
+    "flex": -6.8185
    },
    "finger1-2.L": {
-    "flex": 36.0862
+    "flex": 33.8266
    },
    "finger1-3.L": {
-    "flex": 23.968
+    "flex": 21.1243
    },
    "finger2-1.L": {
-    "flex": 38.4864,
-    "abd": -16.4596
+    "flex": 37.9433,
+    "abd": -16.5779
    },
    "finger2-2.L": {
-    "flex": 75.3773
+    "flex": 77.8121
    },
    "finger2-3.L": {
-    "flex": 58.084
+    "flex": 55.9635
    },
    "finger3-1.L": {
-    "flex": 47.6848,
-    "abd": -0.6036
+    "flex": 49.4735,
+    "abd": -1.076
    },
    "finger3-2.L": {
-    "flex": 79.2347
+    "flex": 74.4178
    },
    "finger3-3.L": {
-    "flex": 59.5299
+    "flex": 56.0016
    },
    "metacarpal3.L": {
-    "flex": 2.3913
+    "flex": 6.122
    },
    "finger4-1.L": {
-    "flex": 53.9513,
-    "abd": -2.0191
+    "flex": 54.3743,
+    "abd": -2.1954
    },
    "finger4-2.L": {
-    "flex": 68.1521
+    "flex": 62.9063
    },
    "finger4-3.L": {
-    "flex": 41.8301
+    "flex": 39.5513
    },
    "metacarpal4.L": {
-    "flex": 2.0984
+    "flex": 3.635
    },
    "finger5-1.L": {
-    "flex": 61.8434,
-    "abd": -6.0671
+    "flex": 61.2993,
+    "abd": -5.8668
    },
    "finger5-2.L": {
-    "flex": 93.4554
+    "flex": 91.4899
    },
    "finger5-3.L": {
-    "flex": 49.988
+    "flex": 49.4004
    },
    "clavicle.R": {
     "prot": -2.7585,
@@ -9571,60 +9451,60 @@
     "dev": 0.1978
    },
    "finger1-1.R": {
-    "abd": -2.5376,
-    "flex": -12.3393
+    "abd": 3.6678,
+    "flex": -9.121
    },
    "finger1-2.R": {
-    "flex": 24.2858
+    "flex": 24.0133
    },
    "finger1-3.R": {
-    "flex": 20.0393
+    "flex": 19.8524
    },
    "finger2-1.R": {
-    "flex": 70.2136,
-    "abd": 9.4204
+    "flex": 73.5932,
+    "abd": 8.6586
    },
    "finger2-2.R": {
-    "flex": 47.4078
+    "flex": 40.1218
    },
    "finger2-3.R": {
-    "flex": 36.9556
+    "flex": 31.2595
    },
    "finger3-1.R": {
-    "flex": 46.9988,
-    "abd": -14.0256
+    "flex": 48.3836,
+    "abd": -14.254
    },
    "finger3-2.R": {
-    "flex": 81.0413
+    "flex": 76.2721
    },
    "finger3-3.R": {
-    "flex": 60.9076
+    "flex": 57.3902
    },
    "metacarpal3.R": {
-    "flex": 2.6535
+    "flex": 6.5123
    },
    "finger4-1.R": {
-    "flex": 50.2893,
-    "abd": 0.937
+    "flex": 50.9294,
+    "abd": 0.488
    },
    "finger4-2.R": {
-    "flex": 74.3062
+    "flex": 69.0214
    },
    "finger4-3.R": {
-    "flex": 46.6593
+    "flex": 44.5053
    },
    "metacarpal4.R": {
-    "flex": 2.1633
+    "flex": 3.6842
    },
    "finger5-1.R": {
-    "flex": 59.418,
-    "abd": -6.1284
+    "flex": 58.9439,
+    "abd": -5.9116
    },
    "finger5-2.R": {
-    "flex": 91.6279
+    "flex": 89.6358
    },
    "finger5-3.R": {
-    "flex": 49.945
+    "flex": 49.2984
    },
    "neck01": {
     "flex": -11.01,
@@ -9637,82 +9517,86 @@
     "twist": 0.0
    }
   },
-  "method": "settle2",
+  "method": "settle2+resettle",
   "furniture_at": null,
   "anchor": "wheelchair_frame_r",
   "root_rel": [
-   0.0001789,
-   0.1850463,
-   0.5694628,
-   0.9935093,
-   -0.1137502,
-   -0.0002801,
-   -7.84e-05
+   0.0002166,
+   0.1856832,
+   0.5680643,
+   0.9931732,
+   -0.116649,
+   -8.49e-05,
+   -2.3e-06
   ],
   "support_qpos": {
-   "wheelchair_wheel_r": -0.0035479,
-   "wheelchair_caster_r_swivel": -0.0120459,
-   "wheelchair_caster_r_roll": -0.0110295,
-   "wheelchair_brake_r": 0.9253091,
-   "wheelchair_shoe_r": 0.005429,
-   "wheelchair_arm_r": -1.31e-05,
-   "wheelchair_hanger_r": 0.0177571,
-   "wheelchair_plate_r": -0.0004132,
-   "wheelchair_latch_hanger_r": -1.33e-05,
-   "wheelchair_antitip_r": -1.93e-05,
-   "wheelchair_latch_antitip_r": -1.42e-05,
-   "wheelchair_fold": 9.25e-05,
-   "wheelchair_wheel_l": -0.0030986,
-   "wheelchair_caster_l_swivel": -0.0003828,
-   "wheelchair_caster_l_roll": -0.0112655,
-   "wheelchair_brake_l": 0.9253091,
-   "wheelchair_shoe_l": 0.005429,
-   "wheelchair_arm_l": -1.31e-05,
-   "wheelchair_hanger_l": 0.0171349,
-   "wheelchair_plate_l": -0.0004013,
-   "wheelchair_latch_hanger_l": -1.35e-05,
-   "wheelchair_antitip_l": -1.93e-05,
-   "wheelchair_latch_antitip_l": -1.42e-05,
-   "wheelchair_brace_b": 5.03e-05,
-   "wheelchair_sling_b": 0.0003571,
-   "wheelchair_back_l": 0.0015792,
-   "wheelchair_brace_a": 5.29e-05,
-   "wheelchair_sling_a": 0.0003571,
-   "wheelchair_back_r": 0.0016113,
+   "wheelchair_wheel_r": -0.0031567,
+   "wheelchair_caster_r_swivel": -0.0116556,
+   "wheelchair_caster_r_roll": -0.0096347,
+   "wheelchair_brake_r": 0.9250703,
+   "wheelchair_roller_r": 0.016323,
+   "wheelchair_shoearm_r": 0.3343713,
+   "wheelchair_shoe_r": 0.0121865,
+   "wheelchair_arm_r": -1.43e-05,
+   "wheelchair_hanger_r": 0.0129921,
+   "wheelchair_plate_r": -0.0004048,
+   "wheelchair_latch_hanger_r": -1.6e-06,
+   "wheelchair_antitip_r": -1.97e-05,
+   "wheelchair_latch_antitip_r": -1.85e-05,
+   "wheelchair_fold": -1.97e-05,
+   "wheelchair_wheel_l": -0.0026854,
+   "wheelchair_caster_l_swivel": 0.00024,
+   "wheelchair_caster_l_roll": -0.0100153,
+   "wheelchair_brake_l": 0.9250704,
+   "wheelchair_roller_l": 0.0163243,
+   "wheelchair_shoearm_l": 0.334371,
+   "wheelchair_shoe_l": 0.0121864,
+   "wheelchair_arm_l": -1.43e-05,
+   "wheelchair_hanger_l": 0.0127851,
+   "wheelchair_plate_l": -0.0003975,
+   "wheelchair_latch_hanger_l": 2.4e-06,
+   "wheelchair_antitip_l": -1.97e-05,
+   "wheelchair_latch_antitip_l": -1.85e-05,
+   "wheelchair_brace_b": -0.0004543,
+   "wheelchair_sling_b": -6.12e-05,
+   "wheelchair_back_l": -2.8e-06,
+   "wheelchair_brace_a": -0.0004554,
+   "wheelchair_sling_a": -6.12e-05,
+   "wheelchair_back_r": 0.0001449,
    "wheelchair_cushion_cushion_free": [
-    6.9e-06,
-    -0.0014519,
-    -0.0003184,
-    0.9999999,
-    -0.0004586,
-    -4.5e-06,
-    -8e-07
+    0.0001019,
+    -0.0008442,
+    -7.87e-05,
+    1.0,
+    7.7e-06,
+    7e-07,
+    -1.58e-05
    ],
-   "wheelchair_cushion_spring_j0_0": -0.0040634,
-   "wheelchair_cushion_spring_j0_1": -0.0053992,
-   "wheelchair_cushion_spring_j0_2": -0.0091253,
-   "wheelchair_cushion_spring_j0_3": -0.0132198,
-   "wheelchair_cushion_spring_j1_0": -0.0038539,
-   "wheelchair_cushion_spring_j1_1": -0.0056173,
-   "wheelchair_cushion_spring_j1_2": -0.0104483,
-   "wheelchair_cushion_spring_j1_3": -0.0218823,
-   "wheelchair_cushion_spring_j2_0": -0.0038079,
-   "wheelchair_cushion_spring_j2_1": -0.0055764,
-   "wheelchair_cushion_spring_j2_2": -0.0103925,
-   "wheelchair_cushion_spring_j2_3": -0.0217497,
-   "wheelchair_cushion_spring_j3_0": -0.0038975,
-   "wheelchair_cushion_spring_j3_1": -0.0052759,
-   "wheelchair_cushion_spring_j3_2": -0.0089918,
-   "wheelchair_cushion_spring_j3_3": -0.013224
+   "wheelchair_cushion_spring_j0_0": -0.0038874,
+   "wheelchair_cushion_spring_j0_1": -0.005777,
+   "wheelchair_cushion_spring_j0_2": -0.0101597,
+   "wheelchair_cushion_spring_j0_3": -0.0146017,
+   "wheelchair_cushion_spring_j1_0": -0.0039416,
+   "wheelchair_cushion_spring_j1_1": -0.0059722,
+   "wheelchair_cushion_spring_j1_2": -0.0111925,
+   "wheelchair_cushion_spring_j1_3": -0.0230443,
+   "wheelchair_cushion_spring_j2_0": -0.0039359,
+   "wheelchair_cushion_spring_j2_1": -0.0059639,
+   "wheelchair_cushion_spring_j2_2": -0.0111902,
+   "wheelchair_cushion_spring_j2_3": -0.0230647,
+   "wheelchair_cushion_spring_j3_0": -0.0038701,
+   "wheelchair_cushion_spring_j3_1": -0.0057393,
+   "wheelchair_cushion_spring_j3_2": -0.0101347,
+   "wheelchair_cushion_spring_j3_3": -0.0146383
   },
   "anchor_pose": [
-   -0.0001812,
-   0.0011685,
-   -8.07e-05,
+   -1.5e-06,
+   1.61e-05,
+   -3.92e-05,
    1.0,
-   0.0001212,
-   -2e-07,
-   -0.0001104
+   5.58e-05,
+   1e-07,
+   -1e-06
   ],
   "fit": {
    "torso": {
@@ -9759,25 +9643,7 @@
     "limit": 10.0,
     "limit_mm": 10.0
    }
-  },
-  "check": {
-   "drift_deg": 0.943,
-   "drift_at": "finger2-1.L:flex",
-   "root_mm": 0.51,
-   "pen_furniture_mm": 0.13,
-   "pen_furniture_at": [
-    "root",
-    "wheelchair_back_l_prim0"
-   ],
-   "pen_person_mm": -0.0,
-   "hand_clip_mm": 0.0,
-   "hand_clip_at": [
-    "finger2-1.L",
-    "p_finger2-1.R"
-   ],
-   "passed": true
-  },
-  "finger_k": 0.0
+  }
  },
  "old_person/wc_vanity": {
   "person": "old_person",

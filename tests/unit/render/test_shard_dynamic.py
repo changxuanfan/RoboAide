@@ -10,7 +10,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from roboaide.render import shards as SH
+from roboaide.render import shards
 from tests.helpers import Check
 
 
@@ -23,13 +23,13 @@ def main():
     look = dict(lights=[dict(name="bed_head_light", unblock="bed_head_light_body_*"), dict(name="lamp", unblock=["reading_lamp_*"])],
                 targets=dict(bed_head_light=[dict(light="bed_head_light"),
                                              dict(body="bed_head_light_led_01_obj_00", material="*emissive*")]))
-    dyn, why = SH.dynamic(assets, rows, {}, look)
+    dyn, why = shards.dynamic(assets, rows, {}, look)
     c.ok("a light's unblock body is dynamic (string pattern)", 0 in dyn, sorted(dyn))
     c.ok("a light's unblock body is dynamic (list of patterns)", 2 in dyn, sorted(dyn))
     c.ok("target-table bodies stay dynamic", 1 in dyn, sorted(dyn))
     c.ok("other models stay linked", 3 not in dyn and 4 not in dyn and why is None, sorted(dyn))
     look["targets"]["chair_tint"] = [dict(body="chair", material="*")]
-    dyn, _ = SH.dynamic(assets, rows, {}, look)
+    dyn, _ = shards.dynamic(assets, rows, {}, look)
     c.ok("copies sharing a dynamic model's file and collection follow it", 3 in dyn and 4 in dyn, sorted(dyn))
     c.done()
 

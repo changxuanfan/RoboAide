@@ -43,6 +43,19 @@ def _sub(a, b):
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 
 
+def in_region(r, c):
+    """Whether point c is in region r (as the backend's region gives it): a box in its body's frame when the region turns with
+    its body (frame = (origin, 3x3 rotation), box = (lo, hi)), else an axis-aligned box lo / hi."""
+    if "frame" in r:
+        p, R = r["frame"]
+        d = [c[k] - p[k] for k in range(3)]
+        c = [sum(R[k][i] * d[k] for k in range(3)) for i in range(3)]
+        lo, hi = r["box"]
+    else:
+        lo, hi = r["lo"], r["hi"]
+    return all(lo[i] <= c[i] <= hi[i] for i in range(3))
+
+
 def _point(view, name):
     """Name -> a point in world coordinates: looked up as a frame first, then as an object (center of its bounding box)."""
     f = view.frame(name)
@@ -75,11 +88,9 @@ def supported_by(view, p, C):
 
 
 @atom("inside", {"object": ("object", True, "object"), "region": ("region", True, "named region registered by the scene")},
-      "The object's center is inside the named region (an axis-aligned box, which may move with a piece of furniture).", "{object} is in region {region}")
+      "The object's center is inside the named region (a box, which may move with a piece of furniture; a container's inside turns with it).", "{object} is in region {region}")
 def inside(view, p, C):
-    r = view.region(p["region"])
-    c = _point(view, p["object"])
-    return all(r["lo"][i] <= c[i] <= r["hi"][i] for i in range(3))
+    return in_region(view.region(p["region"]), _point(view, p["object"]))
 
 
 @atom("near", {"a": ("frame", True, "object or frame"), "b": ("frame", True, "object or frame"),
@@ -102,8 +113,7 @@ def region_clear(view, p, C):
     for n in view.movable():
         if n in p.get("ignore", ()):
             continue
-        c = _point(view, n)
-        if all(r["lo"][i] <= c[i] <= r["hi"][i] for i in range(3)):
+        if in_region(r, _point(view, n)):
             return False
     return True
 

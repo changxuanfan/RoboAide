@@ -3142,9 +3142,9 @@
 ]
 },
 "sideboard_walnut": {
-"signature": "80eff60836f343b2",
+"signature": "ab44718b2562dc35",
 "n_bodies": 6,
-"n_geoms": 46,
+"n_geoms": 52,
 "exclude_bodies": [],
 "pairs": [
 [
@@ -3174,22 +3174,42 @@
 ],
 [
 "carcass_prim0",
-"drawer_1_c3j_1",
-"collide"
-],
-[
-"carcass_prim5",
-"drawer_1_c3j_1",
+"drawer_1_r3_0",
 "collide"
 ],
 [
 "carcass_prim0",
-"drawer_2_c3j_1",
+"drawer_1_r3_1",
 "collide"
 ],
 [
 "carcass_prim5",
-"drawer_2_c3j_1",
+"drawer_1_r3_0",
+"collide"
+],
+[
+"carcass_prim5",
+"drawer_1_r3_1",
+"collide"
+],
+[
+"carcass_prim0",
+"drawer_2_r3_0",
+"collide"
+],
+[
+"carcass_prim0",
+"drawer_2_r3_1",
+"collide"
+],
+[
+"carcass_prim5",
+"drawer_2_r3_0",
+"collide"
+],
+[
+"carcass_prim5",
+"drawer_2_r3_1",
 "collide"
 ],
 [
@@ -3209,9 +3229,9 @@
 ]
 ],
 "counts": {
-"collide": 20,
+"collide": 26,
 "design": 2,
-"idle": 24
+"idle": 15
 },
 "review": []
 },

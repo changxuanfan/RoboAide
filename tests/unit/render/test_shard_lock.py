@@ -20,7 +20,7 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from roboaide.render import shards as SH
+from roboaide.render import shards
 from tests.helpers import Check
 
 PROCS = 6               # render processes at once
@@ -69,10 +69,10 @@ def scene(tmp):
         rows.append(dict(sig=f"sig{i:02d}", key=[f, "coll"]))
     dyn = list(range(N_DYN))
     static = [i for i in range(N_FILES) if i not in dyn]
-    plan = SH.plan([assets[i] for i in static], [rows[i] for i in static], pack, cache, {}, "code", n=8)
+    plan = shards.plan([assets[i] for i in static], [rows[i] for i in static], pack, cache, {}, "code", n=8)
     lean_path = {assets[i]["blend"]: os.path.join(cache, "lean", f"{i:02d}", f"lean{i:02d}.blend") for i in dyn}
-    ljobs = SH.lean_jobs(lean_path)
-    dshard = SH.dyn_shard(dyn, rows, cache, "code", {}, after=[j["key"] for j in ljobs])
+    ljobs = shards.lean_jobs(lean_path)
+    dshard = shards.dyn_shard(dyn, rows, cache, "code", {}, after=[j["key"] for j in ljobs])
     return cache, rows, plan + ljobs + [dshard], ljobs, dshard, lean_path
 
 
@@ -83,7 +83,7 @@ def one(args):
     while time.time() < start_at:                     # every process starts its build at the same moment
         time.sleep(0.001)
     try:
-        rec = SH.build(jobs, os.path.dirname(worker), worker, rows, 4, log_dir)
+        rec = shards.build(jobs, os.path.dirname(worker), worker, rows, 4, log_dir)
         return dict(ok=True, rec=rec)
     except Exception as e:
         return dict(ok=False, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc()[-600:])

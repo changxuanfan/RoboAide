@@ -17,9 +17,9 @@ import json
 import os
 
 from roboaide import paths
-from roboaide.physics import table_rules as _rule_switches
+from roboaide.physics import table_rules
 
-DATA = os.path.join(paths.ROOT, "benchmark", "s03", "data")
+DATA = paths.room_data("s03")
 LAYOUT = os.path.join(DATA, "layout.json")
 from benchmark.common import load_home
 
@@ -35,22 +35,21 @@ LM_PER_W_LED = 90.0          # typical efficacy of the home's LED fittings (kit-
 
 def lamp(row, time="day", lights=None):
     """A layout `light` row as a renderer light, converted like S01's lamps (presets.power_from_lumens, CCT_RGB, white
-    balance 4000 K). By day a home's lamps are off unless the row's `presets` says otherwise (S01 keeps its care-room lamps on);
-    evening and night they are on. `presets`: {"day"|"evening"|"night": on (bool) or a dimming factor}."""
-    from roboaide.render import presets as P
-    on = dict(day=0.0, evening=1.0, night=1.0)
-    on.update({k: float(v) for k, v in (row.get("presets") or {}).items()})
-    f = on.get("day" if time in ("day", "morning") else time, 0.0)
+    balance 4000 K). By day every lamp is on (rooms.lamp_on, as S01's care room); evening and night by the row's `presets`, on
+    without one. `presets`: {"day"|"evening"|"night": on (bool) or a dimming factor}."""
+    from benchmark.home.rooms import lamp_on
+    from roboaide.render import presets
+    f = lamp_on(row, time)
     if lights == "all_on":                         # phaseB2 §24: review sheets are day + every light on (data/lights.json "all_on")
         f = max(f, 1.0)
     if f <= 0:
         return None
     k = int(row.get("kelvin", 3000))
-    k = min(P.CCT_RGB, key=lambda c: abs(c - k))
+    k = min(presets.CCT_RGB, key=lambda c: abs(c - k))
     lm = float(row.get("lm") or float(row.get("power_w", 10.0)) * LM_PER_W_LED)
     kind = row.get("kind", "area")
     cone = float(row.get("spot_deg", 60.0)) if kind == "spot" else None             # a spot's lumens leave through its cone (presets)
-    L = dict(name=row["name"], pos=tuple(row["pos"]), power=P.power_from_lumens(lm * f, k, cone=cone, blend=0.5), color=tuple(P.CCT_RGB[k]),
+    L = dict(name=row["name"], pos=tuple(row["pos"]), power=presets.power_from_lumens(lm * f, k, cone=cone, blend=0.5), color=tuple(presets.CCT_RGB[k]),
              type={"area": "AREA", "spot": "SPOT", "point": "POINT"}.get(kind, "AREA"), lumens=round(lm * f, 1), kelvin=k)
     if L["type"] == "AREA":
         L["size"] = tuple(row.get("size", (0.3, 0.3)))
@@ -94,16 +93,16 @@ def lamp_targets(rows, lights):
             continue
         if g.get("area"):                          # a lamp's shade or globe (glow rule): strength from the
             from roboaide.render import (
-                presets as P,  # lumens over the glowing area, L / 683 / Y, capped at GLOW_MAX (shade never blown out)
+                presets,  # lumens over the glowing area, L / 683 / Y, capped at GLOW_MAX (shade never blown out)
             )
             pre = _prefix(r)
-            emit = min(float(g.get("cap", P.GLOW_MAX)), P.GLOW_MAX, L["lumens"] / (math.pi * float(g["area"])) / P.LM_PER_W / P._Y(L["color"]))   # cap: a lower ceiling for a small bright diffuser (no clipping at night)
+            emit = min(float(g.get("cap", presets.GLOW_MAX)), presets.GLOW_MAX, L["lumens"] / (math.pi * float(g["area"])) / presets.LM_PER_W / presets._Y(L["color"]))   # cap: a lower ceiling for a small bright diffuser (no clipping at night)
             spec = dict(body=pre + g["body"], look_only="camera", emit=round(emit, 3), color=L["color"])
             spec.update({k: g[k] for k in ("object", "material", "mask") if k in g})
             out[r["name"]] = [dict(light=r["name"]), spec]
             continue
-        from roboaide.render import presets as P  # a kit downlight's lens: the shared lens glow,
-        out[r["name"]] = [dict(light=r["name"]), P.downlight_lens(_prefix(r) + g["body"], L["lumens"], L["kelvin"], obj=g.get("object", "lens*"))]
+        from roboaide.render import presets  # a kit downlight's lens: the shared lens glow,
+        out[r["name"]] = [dict(light=r["name"]), presets.downlight_lens(_prefix(r) + g["body"], L["lumens"], L["kelvin"], obj=g.get("object", "lens*"))]
     return out
 
 
@@ -178,7 +177,7 @@ def make_scene(materials_root=None, hdri_file=None):
     from roboaide.layout.rows import RowScene
     # S03's own rows, then the fx assets' table (benchmark/shared/data)
     S = RowScene(steps=STEPS, selfcollide=[os.path.join(DATA, "selfcollide.json"),
-                                           os.path.join(paths.ROOT, "benchmark", "shared", "data", "selfcollide.json")])
+                                           paths.room_data("shared", "selfcollide.json")])
     S.materials_root, S.hdri_file = materials_root, hdri_file
     return S
 
@@ -199,14 +198,16 @@ def _block_end(text, i):
 def _static_contact(frag, asset, body):
     """Contact attributes of a body that became fixed (the friction table and its checker): no movable-body condim 4
     (MuJoCo's 3), and the light-object stiffness replaced by the material's own tier (the light rule is for free bodies only)."""
-    from roboaide.physics import materials as MT
+    from roboaide.physics import materials
     frag = frag.replace(' condim="4"', "")
-    mat = ((asset.meta["bodies"].get(body) or {}).get("material") if asset is not None else None) or MT.DEFAULT
-    L = MT.LIGHT_CONTACT
-    cls = MT.CONTACT_OF.get(mat if mat in MT.MATERIALS else MT.DEFAULT)
-    light = f' solref="{L["solref"]}" solimp="{L["solimp"]}" solmix="{L["solmix"]:g}"'
-    own = f' solref="{MT.CONTACT[cls]["solref"]}" solimp="{MT.CONTACT[cls]["solimp"]}" solmix="{MT.CONTACT[cls]["solmix"]}"' if cls else ""
+    mat = ((asset.meta["bodies"].get(body) or {}).get("material") if asset is not None else None) or materials.DEFAULT
+    L = materials.LIGHT_CONTACT
+    cls = materials.contact_of(mat)
+    light = f' solref="{L["solref"]}" solimp="{L["solimp"]}"'
+    c = materials.contact_class(cls)
+    own = f' solref="{c["solref"]}" solimp="{c["solimp"]}"' if cls != "hard" else ""
     return frag.replace(light, own)
+
 
 def attach_soft(S):
     """Soft goods as static decor (soft-goods rule category 1): each listed item's free body becomes a fixed child of
@@ -247,8 +248,9 @@ def attach_soft(S):
         done.append(inst)
     return done
 
-@_rule_switches.room_build("s03")
-def build(state="empty", raining=False, time="day", hdri="xiequ_yuan", hdri_rot=120.0, hdri_strength=1.6, exposure=0.8, sun=True,
+
+@table_rules.room_build("s03")
+def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
           materials_root=None, hdri_file=None, meta_equality=True, extra_rows=(), drop=(), wet_garment=False, lights=None):
     """The room of one opening, from the layout table. Exterior: S01's panorama, rotation and strength (home.json `exterior`).
     materials_root: folder of the design kit's library materials (default: the pack's assets/library/materials); hdri_file: the
@@ -257,7 +259,7 @@ def build(state="empty", raining=False, time="day", hdri="xiequ_yuan", hdri_rot=
     S.meta_equality = meta_equality
     S.state = state
     for row in list(layout(state=state, raining=raining, time=time)) + list(extra_rows):     # extra_rows: an opening's people furniture
-        if row.get("name") in drop:                      # drop: rows an opening's person displaced (benchmark/s03/people.CLEAR)
+        if row.get("name") in drop:                      # drop: rows an opening's person displaced (benchmark/s03/devices/people.CLEAR)
             continue
         S.add(row)
     # library.entry_and_porch constraints (roboaide.behaviors.library.entry_and_porch): the phone cord pinned to the base socket, the mailbox key welds (inactive)
@@ -283,12 +285,11 @@ def build(state="empty", raining=False, time="day", hdri="xiequ_yuan", hdri_rot=
         from .devices import flexcloth
         S.world += flexcloth.xml()
     if "wheelchair_cushion" in S.used:                   # the old person's S01 wheelchair cushion: S01's spring columns (benchmark/s01/devices/soft.py, read only)
-        from benchmark.s01.devices import soft as s01_soft
-        s01_soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
+        from benchmark.s01.devices import soft
+        soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
     lamps_preset = lights
     lights = [L for L in (lamp(l, time, lamps_preset) for l in S.lights) if L]
-    look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=exposure, hdri=os.path.join(HDRI_DIR, hdri + ".hdr"),
-                hdri_strength=hdri_strength, hdri_rot=hdri_rot, hdri_view=3.0, hdri_hsv=(0.43, 0.80, 1.0))
+    look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=exposure)   # sky: presets.s01_look, exterior: the shell
     glow = lamp_targets(S.lights, lights)
     if glow:
         look["targets"] = glow
@@ -324,15 +325,6 @@ def _cameras():
         rows = json.load(f)["rows"]
     return {r["camera"]: dict(pos=r["pos"], look_at=r["target"], fovy=r.get("fovy", 60), purpose=r.get("purpose", "review"))
             for r in rows if "camera" in r}
-
-
-def tree_joints(model, free):
-    """The non-free joints of the trees whose root has one of the free joints `free` (ids): hinges / slides / balls of lids, cords,
-    jaws ... of free objects, whose settled position is stored with the root (the settle tool; ported from S02)."""
-    import mujoco
-    roots = {int(model.jnt_bodyid[j]) for j in free}
-    return [j for j in range(model.njnt) if model.jnt_type[j] != mujoco.mjtJoint.mjJNT_FREE
-            and int(model.body_rootid[model.jnt_bodyid[j]]) in roots]
 
 
 def settled(opening_key):

@@ -204,7 +204,7 @@ def _bottom(scan, tint, height_m, size="adult", tailor=None, **kw):
 
 
 def _shoes(tint):
-    return ("toigo_mj_cloth_shoes", dict(kind="cloth", sat=0.0, tint=tint, gain=1.0, rough=0.9, layer=0.5))
+    return ("toigo_mj_cloth_shoes", dict(kind="cloth", sat=0.0, tint=tint, gain=1.0, rough=0.9, layer=0.5, rigid=True))
 
 
 def _slippers(tint, scan="polar_fleece", uv=4.0):
@@ -214,7 +214,7 @@ def _slippers(tint, scan="polar_fleece", uv=4.0):
     d = os.path.join(FABRIC, scan)
     return ("toigo_mj_cloth_shoes", dict(kind="cloth", diffuse=os.path.join(d, "diff.jpg"), normal=os.path.join(d, "nor.jpg"),
                                          rough_map=os.path.join(d, "rough.jpg"), uv_scale=uv, sat=0.0, gain=round(1.0 / bright, 3),
-                                         tint=tint, rough_gain=(0.9, 0.1), sheen=0.6, sheen_rough=0.4, normal_strength=0.8, layer=0.5))
+                                         tint=tint, rough_gain=(0.9, 0.1), sheen=0.6, sheen_rough=0.4, normal_strength=0.8, layer=0.5, rigid=True))
 
 
 PRINT_VERSION = 1
@@ -823,7 +823,7 @@ def make_member(role, prefix, outfit=None, variant=None, look=None, opening=None
 
 
 def member_contact_cfg(drop):
-    """The member's "contact" table: body.yaml's contact parameters (solref, solimp, solmix), no internal blocks or exclusions of
+    """The member's "contact" table: body.yaml's contact parameters (solref, solimp), no internal blocks or exclusions of
     the S01 fit, and the member's own self-collision drops (blocks overlapping a class they would meet already in the rest pose or
     the seated pose: they take no part in self-collision, as the S01 table drops such blocks)."""
     from .body import config
@@ -839,24 +839,24 @@ def self_contact_table(h):
     "worst_mm": {name: deepest overlap}}. Measured on the collision shapes with mj_geomDistance in a model holding only this body."""
     from roboaide.physics.model import build
 
-    from . import contact_body as cb
+    from . import contact_body
     from .body import Body
-    prev = cb.PREFIX_CONTACT.get(h.prefix)
-    cb.PREFIX_CONTACT[h.prefix] = member_contact_cfg(())
+    prev = contact_body.PREFIX_CONTACT.get(h.prefix)
+    contact_body.PREFIX_CONTACT[h.prefix] = member_contact_cfg(())
     keep = dict(_bodies())
     try:
         model, data = build(dict(assets="", world=""), [h])
         mujoco.mj_forward(model, data)
         h.bind(model, data)
         b = Body(model, data, human=h, posture="rest", record_forces=False)
-        gs = cb.geoms_of(model, h.prefix)
+        gs = contact_body.geoms_of(model, h.prefix)
         tag = h.prefix + "col_"
         names = {g: mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g)[len(tag):] for g in gs}
-        cls = {g: cb.self3_class(bone) for g, bone in gs.items()}
+        cls = {g: contact_body.self3_class(bone) for g, bone in gs.items()}
         worst, pairs = {}, []
         # the seated fitting pose for the trunk and legs only (its arm angles put an adult's hands on the thighs; on other bodies the
         # hands would sink into thighs and belly and be dropped for the wrong reason)
-        sit = {k: v for k, v in cb.SIT_FIT_POSES[0][1].items() if not k.startswith(("upperarm", "lowerarm", "wrist"))}
+        sit = {k: v for k, v in contact_body.SIT_FIT_POSES[0][1].items() if not k.startswith(("upperarm", "lowerarm", "wrist"))}
         poses = [("rest", {}), ("sit", sit)]
         for _, pose in poses:
             h.reset_pose()
@@ -868,7 +868,7 @@ def self_contact_table(h):
             G = sorted(gs)
             for i, a in enumerate(G):
                 for c in G[i + 1:]:
-                    if cls[a] is None or cls[c] is None or not cb.self3_partner(cls[a], cls[c]):
+                    if cls[a] is None or cls[c] is None or not contact_body.self3_partner(cls[a], cls[c]):
                         continue
                     if model.body_parentid[model.geom_bodyid[a]] == model.geom_bodyid[c] or model.body_parentid[model.geom_bodyid[c]] == model.geom_bodyid[a] \
                             or model.geom_bodyid[a] == model.geom_bodyid[c]:
@@ -890,9 +890,9 @@ def self_contact_table(h):
         _bodies().clear()
         _bodies().update(keep)
         if prev is None:
-            cb.PREFIX_CONTACT.pop(h.prefix, None)
+            contact_body.PREFIX_CONTACT.pop(h.prefix, None)
         else:
-            cb.PREFIX_CONTACT[h.prefix] = prev
+            contact_body.PREFIX_CONTACT[h.prefix] = prev
     return dict(version=SELF_VERSION, drop=sorted(worst), worst_mm={k: round(v * 1000, 1) for k, v in sorted(worst.items())})
 
 
@@ -900,9 +900,9 @@ KEEP = ("chest", "pelvis", "head", "leg", "uarm", "hand", "f5", "f4", "f3", "f2"
 
 
 def _keep_rank(block):
-    from . import contact_body as cb
+    from . import contact_body
     bone = block.rsplit("_", 1)[0]
-    c = (cb.self3_class(bone) or "chest").split(".")[0]
+    c = (contact_body.self3_class(bone) or "chest").split(".")[0]
     return KEEP.index(c) if c in KEEP else len(KEEP)
 
 
@@ -954,7 +954,7 @@ def posture_tone(h, posture):
 
 def member_cfg(model, h, posture):
     """body.yaml with this member's mass, segment split and posture tone."""
-    from . import contact_body as cb
+    from . import contact_body
     from .body import _geom_volume_samples, _match, config
     r = ROLES[h.role]
     cfg = copy.deepcopy(config())
@@ -972,7 +972,7 @@ def member_cfg(model, h, posture):
         # head size), every other segment from de Leva 1996 (by sex), scaled to fill the rest
         P = h.prefix
         by_body = {}
-        for g in cb.geoms_of(model, P):
+        for g in contact_body.geoms_of(model, P):
             by_body.setdefault(int(model.geom_bodyid[g]), []).append(g)
         vol = {model.body(b).name[len(P):]: _geom_volume_samples(model, gs, seed=b)[1] for b, gs in by_body.items()}
         total = sum(vol.values())
@@ -1000,9 +1000,9 @@ def person_bits(model, prefix, slot):
     contype) and drops bit 0 from conaffinity (so its own blocks do not meet each other through it), plus contype PERSON_BIT; slot
     1 does the same with conaffinity PERSON_BIT instead, which pairs it with slot 0. Self-collision bits are unchanged.
     Returns the number of blocks changed."""
-    from . import contact_body as cb
+    from . import contact_body
     n = 0
-    for g in cb.geoms_of(model, prefix):
+    for g in contact_body.geoms_of(model, prefix):
         if not (int(model.geom_conaffinity[g]) & 1):
             continue                                          # internal blocks meet nothing
         ct = (int(model.geom_contype[g]) & 0xFFFFFFFF) | 1 | ((1 << PERSON_BIT) if slot == 0 else 0)
@@ -1021,10 +1021,10 @@ def member_body(model, data, h, posture, slot=0, record_forces=True):
     """The member as a dynamic body (roboaide.resident.body.Body) in a built model: mass, segment split, tone scaled to the member,
     posture tone, the member's own contact table, collision with the other people (person_bits, slot 0 or 1). posture names the
     opening (m_stand, m_sit, m_sit_sofa, m_kneel, m_lie, m_lap). The S01 resident's registration (body.body_of) is left as it was."""
-    from . import contact_body as cb
+    from . import contact_body
     from .body import Body
-    if h.prefix not in cb.PREFIX_CONTACT:
-        cb.PREFIX_CONTACT[h.prefix] = member_contact_cfg((getattr(h, "self_contact", None) or {}).get("drop", ()))
+    if h.prefix not in contact_body.PREFIX_CONTACT:
+        contact_body.PREFIX_CONTACT[h.prefix] = member_contact_cfg((getattr(h, "self_contact", None) or {}).get("drop", ()))
     if not hasattr(h, "model") or h.model is not model:
         h.bind(model, data)
     cfg = member_cfg(model, h, posture)
@@ -1083,7 +1083,7 @@ def member_body(model, data, h, posture, slot=0, record_forces=True):
     # every collision block follows its own geom_pos / geom_quat (the seated blend moves them at run time); the compiler's "same frame
     # as the body" shortcut on some of them made a rebuilt opening place those blocks differently from the scene it was settled in
     if hasattr(model, "geom_sameframe"):
-        for g in cb.geoms_of(model, h.prefix):
+        for g in contact_body.geoms_of(model, h.prefix):
             model.geom_sameframe[g] = 0
     mujoco.mj_forward(model, data)                            # the mass matrix with the new armature, for the damping
     b._damping()
@@ -1095,8 +1095,8 @@ def member_body(model, data, h, posture, slot=0, record_forces=True):
     # mj_setConst recomputes the compiler's "same frame" shortcut from the current geom poses; blocks moved at run time (the seated
     # blends of every person in the model, set to 0 by Body) must keep 0, or a changed geom_quat / geom_pos is ignored
     sf = model.geom_sameframe.copy() if hasattr(model, "geom_sameframe") else None
-    from roboaide.physics import drag as _drag  # re-masks the air-drag rows setConst recomputes
-    _drag.set_const(model, data)                              # collision masks changed after Body's own setConst
+    from roboaide.physics import drag  # re-masks the air-drag rows setConst recomputes
+    drag.set_const(model, data)                              # collision masks changed after Body's own setConst
     if sf is not None:
         model.geom_sameframe[:] = np.where(sf == 0, 0, model.geom_sameframe)
     data.qpos[:], data.qvel[:] = q, v
@@ -1163,27 +1163,27 @@ def refit_feet(role, more=4, verbose=True):
     skin (its second pass), mirror to foot.R and publish the rest set with the new feet. The blocks of every other bone, the
     seated set, the palm pads and the self-collision table are unchanged (the new blocks are appended after the old indices).
     The member's openings must be made again afterwards (its feet changed)."""
-    from . import contact_body as cb
+    from . import contact_body
     h = member_human(role, "m_")
     h.allow_contact_fit = True
-    stored = cb._stored(h, "rest", cb.VERSION)["bones"]
+    stored = contact_body._stored(h, "rest", contact_body.VERSION)["bones"]
 
     def absolute(name, ps):
         hd = h.heads[h.idx(name)]
-        return [cb._as_np(dict(q, **{k: (np.asarray(q[k]) + hd).tolist() for k in ("a", "b", "c") if k in q})) for q in ps]
+        return [contact_body._as_np(dict(q, **{k: (np.asarray(q[k]) + hd).tolist() for k in ("a", "b", "c") if k in q})) for q in ps]
     absb = {n: absolute(n, ps) for n, ps in stored.items()}
-    skin = cb.skin_surface(h)
-    tree = cb._SkinTree(skin["V"], skin["F"], skin["N"])
+    skin = contact_body.skin_surface(h)
+    tree = contact_body._SkinTree(skin["V"], skin["F"], skin["N"])
     dom, used, V, N = skin["W"].argmax(1), skin["used"], skin["V"], skin["N"]
     name = "foot.L"
     sel = np.intersect1d(np.nonzero(dom == h.idx(name))[0], used)
     Vb = V[sel]
     lo, hi = Vb.min(0) - 0.08, Vb.max(0) + 0.08
-    fixed = [p for n, ps in absb.items() if not n.startswith("foot.") for p in ps if cb._near(p, lo, hi)]
+    fixed = [p for n, ps in absb.items() if not n.startswith("foot.") for p in ps if contact_body._near(p, lo, hi)]
     prims = absb[name]
     kinds = ["c" if q["type"] == "capsule" else "e" for q in prims]
-    prims, sd = cb._optimize(prims, kinds, Vb, tree, fixed)
-    limit = cb.LIMIT_M["feet"]
+    prims, sd = contact_body._optimize(prims, kinds, Vb, tree, fixed)
+    limit = contact_body.LIMIT_M["feet"]
     log = [round(float(np.percentile(np.abs(sd), 98)) * 1000, 2)]
     for _ in range(more):
         if np.percentile(np.abs(sd), 98) <= 0.8 * limit:
@@ -1193,31 +1193,31 @@ def refit_feet(role, more=4, verbose=True):
         patch = (dist < 0.05) & (sd > 0.4 * limit)
         if patch.sum() < 12:
             patch = dist <= np.sort(dist)[min(11, len(dist) - 1)]
-        prims.append(cb._patch_init(Vb[patch], N[sel][patch]))
+        prims.append(contact_body._patch_init(Vb[patch], N[sel][patch]))
         kinds.append("e")
-        prims, sd = cb._optimize(prims, kinds, Vb, tree, fixed)
+        prims, sd = contact_body._optimize(prims, kinds, Vb, tree, fixed)
         log.append(round(float(np.percentile(np.abs(sd), 98)) * 1000, 2))
     lo2, hi2 = Vb.min(0) - 0.04, Vb.max(0) + 0.04
     box = used[((V[used] >= lo2) & (V[used] <= hi2)).all(1)]
-    fixed2 = [p for n, ps in absb.items() if not n.startswith("foot.") for p in ps if cb._near(p, lo2 - 0.04, hi2 + 0.04)]
-    prims, sd2 = cb._optimize(prims, kinds, V[box], tree, fixed2, rounds=2)
+    fixed2 = [p for n, ps in absb.items() if not n.startswith("foot.") for p in ps if contact_body._near(p, lo2 - 0.04, hi2 + 0.04)]
+    prims, sd2 = contact_body._optimize(prims, kinds, V[box], tree, fixed2, rounds=2)
     log.append(round(float(np.percentile(np.abs(sd2[np.isin(box, sel)]), 98)) * 1000, 2))
     out = dict(stored)
-    for nm, ps in (("foot.L", prims), ("foot.R", [cb._mirror(q) for q in prims])):
+    for nm, ps in (("foot.L", prims), ("foot.R", [contact_body._mirror(q) for q in prims])):
         hd = h.heads[h.idx(nm)]
         rel = []
         for q in ps:
-            q = cb._tolist(q)
+            q = contact_body._tolist(q)
             for k in ("a", "b", "c"):
                 if k in q:
                     q[k] = (np.asarray(q[k]) - hd).tolist()
             rel.append(q)
         out[nm] = rel
-    cb._store(h, "rest", dict(version=cb.VERSION, bones=out))
+    contact_body._store(h, "rest", dict(version=contact_body.VERSION, bones=out))
     if verbose:
         print("foot.L p98 (mm) by round:", log, "blocks", len(prims), flush=True)
     h2 = make_member(role, "m_")
-    rep, _ = cb.measure(h2)
+    rep, _ = contact_body.measure(h2)
     return {g: {k: (round(v * 1000, 1) if isinstance(v, float) and not k.endswith("frac_over") else v) for k, v in r.items()} for g, r in rep.items()}
 
 

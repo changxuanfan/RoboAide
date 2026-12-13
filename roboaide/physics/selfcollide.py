@@ -23,7 +23,8 @@ Approach ("collide by default, exclude only the pairs with a reason"):
                 of them collides at any time, so the body pair is excluded.
        lateral  pairs that overlap in the travel or past a limit but whose contact would push sideways to the joint motion where they are
                 deepest (it cannot stop the joint and its friction jams it): excluded.
-       idle     parent-child pairs that never overlap anywhere in the travel or past the limits (they cannot block anything): no pair written.
+       idle     parent-child pairs that never overlap anywhere in the travel or past the limits (they cannot block anything), and
+                adjacent links of a ball-joint chain (the joint's cone limit is the bend limit): no pair written.
        keep     bodies whose collision the behaviour layer switches (the real cap of a screw cap, parts), exclusions the asset
                 registers itself (collide_exclude in the meta), non-parent-child pairs that always collided: as they are.
   3. Written as MJCF:
@@ -38,8 +39,8 @@ Approach ("collide by default, exclude only the pairs with a reason"):
   have this problem), so pairs that overlap at rest can only be excluded.
 Explicit pairs do not inherit the contact parameters of their pieces (XML reference contact/pair), so they are computed here from the
 <geom> attributes this object actually writes, by the engine's mixing rule (modeling.rst "Contact parameters": the higher priority
-wins; otherwise condim and friction take the maximum, solref / solimp are weighted by solmix, and with a direct-form solref the
-element-wise minimum is taken). Checked on 120 material combinations: identical to the dynamic contact parameters in every field.
+wins; otherwise condim and friction take the maximum (fricmix "max"), solref / solimp are mixed in series (solmix "series";
+materials.series_solref / series_solimp, ports of the engine's own code).
 Explicit pairs bypass contype / conaffinity, so bodies whose collision the behaviour layer switches off (parked stand-ins, real
 caps) are in no explicit pair; pieces whose collision bits a scene turned off in an instance are skipped too.
 """
@@ -247,6 +248,9 @@ def derive(scan):
             # mesh pair at ~0 mm can still throw large spurious forces (bath-door lock bolt: 320 N against its own leaf) -> not written
             idle = (rel == "parent" and bool(js) and all(x is None or x >= -TOUCH for x in (rest, sweep, ext))
                     and all(B[k].get("joint") for k in (b1, b2) if B[k]["parent"] in (b1, b2)))
+            # two adjacent links of a ball-joint chain (cord, hose): they meet at the ball joint, whose cone limit is the bend limit;
+            # a contact between them would fight the joint (the pull cord's links threw the cord off in two steps)
+            idle = idle or (rel == "parent" and all((B[k].get("joint") or {}).get("type") == "ball" for k in (b1, b2)))
             if idle:
                 cls = "idle"
             elif bearing or graze:
@@ -362,7 +366,7 @@ def _defaults():
     if _DEF is None:
         from roboaide.physics.model import PHYSICS
         _DEF = dict(friction=(1.0, 0.005, 0.0001), condim=3, solref=tuple(float(x) for x in PHYSICS["solref"].split()),
-                    solimp=tuple(float(x) for x in PHYSICS["solimp"].split()), solmix=1.0, priority=0, margin=0.0, gap=0.0)
+                    solimp=tuple(float(x) for x in PHYSICS["solimp"].split()), priority=0, margin=0.0, gap=0.0)
     return _DEF
 
 
@@ -381,7 +385,7 @@ def _geom_params(body_xml):
         out[n] = dict(friction=tuple(f), condim=int(g.get("condim", D["condim"])),
                       solref=tuple(float(x) for x in g.get("solref", "").split()) or D["solref"],
                       solimp=tuple(float(x) for x in g.get("solimp", "").split()) or D["solimp"],
-                      solmix=float(g.get("solmix", D["solmix"])), priority=int(g.get("priority", D["priority"])),
+                      priority=int(g.get("priority", D["priority"])),
                       margin=float(g.get("margin", D["margin"])), gap=float(g.get("gap", D["gap"])),
                       off=g.get("contype", "1") == "0" and g.get("conaffinity", "1") == "0")
     return out
@@ -396,13 +400,8 @@ def mix(a, b):
     else:
         condim = max(a["condim"], b["condim"])
         fr = tuple(max(x, y) for x, y in zip(a["friction"], b["friction"]))
-        s1, s2 = a["solmix"], b["solmix"]
-        w = 0.5 if s1 + s2 <= 0 else s1 / (s1 + s2)
-        if a["solref"][0] <= 0 or a["solref"][1] <= 0 or b["solref"][0] <= 0 or b["solref"][1] <= 0:
-            sref = tuple(min(x, y) for x, y in zip(a["solref"], b["solref"]))
-        else:
-            sref = tuple(w * x + (1 - w) * y for x, y in zip(a["solref"], b["solref"]))
-        simp = tuple(w * x + (1 - w) * y for x, y in zip(a["solimp"], b["solimp"]))
+        from roboaide.physics.materials import series_solimp, series_solref
+        sref, simp = series_solref(a["solref"], b["solref"]), series_solimp(a["solimp"], b["solimp"])
     return dict(condim=condim, friction=(fr[0], fr[0], fr[1], fr[2], fr[2]), solref=sref, solimp=simp,
                 margin=a["margin"] + b["margin"], gap=a["gap"] + b["gap"])
 
@@ -415,6 +414,8 @@ def contact_xml(asset, prefix, fixed=False, body_xml="", path=None):
     """Used by Scene.put. Returns the fragment to append to <contact> (exclude and pair).
     asset: Asset; prefix: instance prefix (without underscore); fixed: whether the root is welded to the world; body_xml: the <body>
     fragment this instance just wrote (read for the pieces' contact attributes).
+    Pairs between two bodies the asset excludes itself (collide_exclude in its meta, written by Asset.contact_xml) are left out:
+    an explicit pair would bypass that exclude.
     When the object is not in the table or its fingerprint does not match (the asset changed), falls back to excluding the whole
     object, with a warning. A self_collide object falls back to no table rules (only the parent filter); a fingerprint mismatch
     warns for it too, a missing row does not."""
@@ -453,8 +454,11 @@ def contact_xml(asset, prefix, fixed=False, body_xml="", path=None):
     for a, b in world_filter_excludes(meta, fixed):             # the parent filter a fixed root loses; explicit pairs below still act
         if (a, b) not in have:
             out.append(f'<exclude body1="{P}{a}" body2="{P}{b}"/>')
+    own = {frozenset(x) for x in meta.get("collide_exclude") or ()}     # the asset's own excludes (Asset.contact_xml) win over the table
     for g1, g2, _ in row["pairs"]:
         if weld[gb[g1]] == weld[gb[g2]]:                 # between two roots fixed to the world, or parts welded together: neither moves, skipped
+            continue
+        if frozenset((gb[g1], gb[g2])) in own:           # an explicit pair would bypass the asset's <exclude>
             continue
         a, b = gp.get(P + g1), gp.get(P + g2)
         if a is None or b is None or a["off"] or b["off"]:

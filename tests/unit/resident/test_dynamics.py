@@ -16,7 +16,7 @@ Checks:
      judged over the quasi-static limit; nothing is judged at rest or with the block merely lying there.
   3. Force record: a 0.5 kg box dropped from 30 cm onto the right forearm of the lying resident is recorded as "forearm.R x
      dropbox", with a peak of the same order as the tissue spring estimate v*sqrt(k*m_eff) (0.3-3 times), a duration and an
-     impulse; the bed's support force is not judged.
+     impulse; the bed's support force is not judged; the force bookkeeping equals the plain loop over all contacts bit for bit.
 """
 import os
 import sys
@@ -93,9 +93,8 @@ def check_opening_v2(c, state):
     """The opening from settling: the settled opening file is used; at the opening all joints and tendon limits are within range;
     released for 2 s and measured over 10 s, body and hands drift <= 10 mm; parts held by tone (joints other than
     joints2.rezero_names) deviate <= 3 deg from their targets; with sleep enabled he falls asleep within 5 s and stays asleep."""
-    from roboaide.physics import speed as sim_speed
-    from roboaide.resident import joints as joints2
-    from roboaide.resident import opening
+    from roboaide.physics import speed
+    from roboaide.resident import joints, opening
     P = "p_"
 
     def tendon_over(m, d):
@@ -125,12 +124,12 @@ def check_opening_v2(c, state):
     worst = max(drift, key=drift.get)
     c.ok(f"{state}: released 2 s, then body and hands drift <= 10 mm over 10 s", drift[worst] <= 10.0, f"max {worst} {drift[worst]} mm; {drift}")
     io = b.jio
-    held = [n for n in b.joint_names() if n not in joints2.rezero_names(b, state)]
+    held = [n for n in b.joint_names() if n not in joints.rezero_names(b, state)]
     devs = {n: round(float(np.degrees(np.abs(io.get_angles(n) - b.target[n])).max()), 2) for n in held if n in io.bones and io.kind(n) == "hinge"}
     hw = max(devs, key=devs.get) if devs else None
     c.ok(f"{state}: parts held by tone deviate <= 3 deg from their targets", not devs or devs[hw] <= 3.0,
          f"max {hw} {devs.get(hw)} deg" if devs else "no joint of this posture is held by tone (all zeros at the settled angles)")
-    sim_speed.setup(m, d)
+    speed.setup(m, d)
     tree = int(m.body_treeid[m.body(P + "root").id])
     first = None
     for i in range(int(10.0 / m.opt.timestep)):
@@ -138,7 +137,7 @@ def check_opening_v2(c, state):
         if first is None and d.tree_asleep[tree] >= 0:
             first = round(i * m.opt.timestep, 2)
     asleep_end = bool(d.tree_asleep[tree] >= 0)
-    sim_speed.disable_sleep(m, d)
+    speed.disable_sleep(m, d)
     c.ok(f"{state}: with sleep enabled he falls asleep within 5 s and stays asleep", first is not None and first <= 5.0 and asleep_end,
          f"asleep at {first} s; at the end {'asleep' if asleep_end else 'awake'}")
 
@@ -148,35 +147,35 @@ def check_hand_friction(c):
     resident's fitted collision geoms (the geom pair in continuous contact for FRICTION_REF_MIN_AGE, normal and tangential relative
     speeds below FRICTION_REF_VMAX) get solreffriction set to FRICTION_REF; the damping actually used by the friction rows is
     B = 2/(dmax*tc), the normal row is unchanged, other contacts are untouched."""
-    from roboaide.resident import contact_body as cb
+    from roboaide.resident import contact_body
     # off by default (FRICTION_REF = None): switched on temporarily for this check
     REF = (0.004, 1.0)
-    keep = cb.FRICTION_REF
-    cb.FRICTION_REF = REF
+    keep = contact_body.FRICTION_REF
+    contact_body.FRICTION_REF = REF
     try:
         sc = bench_scene("semi", posture="semi", record_forces=False)
         m, d, b = sc["model"], sc["data"], sc["body"]
         run(sc["advance"], m, 1.0)
     finally:
-        cb.FRICTION_REF = keep
+        contact_body.FRICTION_REF = keep
     mujoco.mj_step1(m, d)
     sr0 = d.contact.solreffriction.copy()
-    n_off = cb.friction_reference(m, d)
+    n_off = contact_body.friction_reference(m, d)
     # no age or speed gate: every contact involving the resident with friction and at most 2 mm penetration is set
-    n_all = cb.friction_reference(m, d, ref=REF, v_max=1e9, min_age=0)
-    mask = cb.resident_geom_mask(m)
+    n_all = contact_body.friction_reference(m, d, ref=REF, v_max=1e9, min_age=0)
+    mask = contact_body.resident_geom_mask(m)
     g = d.contact.geom
-    own = mask[np.maximum(g, 0)].any(1) & (g >= 0).all(1) & (d.contact.dim >= 3) & (d.contact.dist > -cb.FRICTION_REF_MAX_DEPTH)
+    own = mask[np.maximum(g, 0)].any(1) & (g >= 0).all(1) & (d.contact.dim >= 3) & (d.contact.dist > -contact_body.FRICTION_REF_MAX_DEPTH)
     ok_all = bool(n_off == 0 and n_all == int(own.sum()) and np.allclose(d.contact.solreffriction[own], REF) and np.allclose(d.contact.solreffriction[~own], sr0[~own]))
     d.contact.solreffriction[:] = sr0
     # default gate: after 1 s at rest most resting and leaning contacts are included
-    n_gate = cb.friction_reference(m, d, ref=REF)
+    n_gate = contact_body.friction_reference(m, d, ref=REF)
     setm = (d.contact.solreffriction[:, 0] != 0)
     c.ok("friction direction reference (off by default, when switched on): changes only contacts involving the resident's fitted geoms, "
          "sets FRICTION_REF, leaves other contacts; with the default (quasi-static) gate it also reaches the resting contacts",
          ok_all and n_all > 0 and 0 < n_gate <= n_all and not (setm & ~own).any(),
-         f"without gate {n_all} changed, default gate {n_gate} (continuous contact >= {cb.FRICTION_REF_MIN_AGE} s, relative speed "
-         f"< {cb.FRICTION_REF_VMAX} m/s, penetration <= {cb.FRICTION_REF_MAX_DEPTH} m), reference {REF}; {n_off} changed while off")
+         f"without gate {n_all} changed, default gate {n_gate} (continuous contact >= {contact_body.FRICTION_REF_MIN_AGE} s, relative speed "
+         f"< {contact_body.FRICTION_REF_VMAX} m/s, penetration <= {contact_body.FRICTION_REF_MAX_DEPTH} m), reference {REF}; {n_off} changed while off")
     mujoco.mj_step2(m, d)
     tc = REF[0]
     B, Bn = [], []
@@ -267,8 +266,12 @@ def check_drop(c):
     gid = m.geom("dropbox_g").id
     f6 = np.zeros(6)
     own = {}                                             # independent per-contact sum: part -> sum of normal forces per step
+    from roboaide.resident.contact_force import Recorder
+    fast, plain = Recorder(m, d, b.prefix), Recorder(m, d, b.prefix)     # the vectorized step and the plain loop, side by side
     for _ in range(int(round(1.0 / m.opt.timestep))):
         adv()
+        fast.step()
+        plain._step_reference()
         per = {}
         for i in range(d.ncon):
             cc = d.contact[i]
@@ -303,6 +306,10 @@ def check_drop(c):
              f"{main['approach_mps']} m/s, {main['m_eff_kg']} kg, tissue spring estimate {main['tissue_est_n']} N")
     bed = [e for e in b.forces.events() if e["object"].startswith("bed")]
     c.ok("the bed's support is recorded but not judged", bed and not any(e["judged"] for e in bed), f"{len(bed)} times")
+    fe, pe = fast.events(), plain.events()
+    c.ok("the force bookkeeping (contacts picked with numpy, stacked frame products) equals the plain loop over all contacts bit for "
+         "bit", fe == pe and fast.peak == plain.peak and fast.baseline.keys() == plain.baseline.keys()
+         and all((fast.baseline[k] == plain.baseline[k]).all() for k in fast.baseline), f"{len(fe)} events, {len(pe)} in the plain loop")
 
 
 # The block may only move vertically: this checks which segment a force is recorded on and which limit judges it, not whether the

@@ -94,7 +94,7 @@ def world_aabb(m, d, g):
 
 
 def check_build(c, tag, H, rooms):
-    from benchmark.home.shell import load_home
+    from benchmark.common import load_home
     m, d, look = H["model"], H["data"], H["look"]
     mujoco.mj_forward(m, d)
     bodies = [m.body(i).name for i in range(m.nbody)]
@@ -296,15 +296,15 @@ def _main_switch(c, tag, H):
 
 def main():
     c = Check("room_lights")
-    from benchmark.home import build as HB
-    H = HB.build(time="night", lights="all_on", people=None, behaviours=False)
+    from benchmark.home import build
+    H = build.build(time="night", lights="all_on", people=None, behaviours=False)
     check_build(c, "home", H, ROOMS)
     del H
-    H = HB.build(time="night", lights="all_on", people=None, behaviours=True)
+    H = build.build(time="night", lights="all_on", people=None, behaviours=True)
     _main_switch(c, "home (behaviours)", H)
     if "--rooms-alone" in sys.argv:
         for r in ROOMS[1:]:
-            H = HB.build(time="night", lights="all_on", people=None, behaviours=False, rooms=(r,))
+            H = build.build(time="night", lights="all_on", people=None, behaviours=False, rooms=(r,))
             check_build(c, f"s01+{r}", H, ("s01", r))
     return c.done()
 

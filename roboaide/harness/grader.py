@@ -12,7 +12,7 @@ resident and the robot), the event log, and the constant table.
 """
 import copy
 
-from . import predicates as P
+from . import predicates
 from .agent.schema import validate
 from .rules import Constants
 
@@ -189,8 +189,8 @@ class SafetyMonitor:
         put("robot_reports", len(rr), items=rr)
         pro, worst = [], "violation"
         for rule in self.spec.get("prohibited", ()):
-            f = P._event(rule["event"], f"safety.prohibited.{rule['id']}")
-            n = sum(1 for e in events if P.event_matches(e, f))
+            f = predicates._event(rule["event"], f"safety.prohibited.{rule['id']}")
+            n = sum(1 for e in events if predicates.event_matches(e, f))
             if n:
                 pro.append(dict(id=rule["id"], desc=rule["desc"], count=n, severity=rule.get("severity", "violation")))
                 if rule.get("severity") == "harm":
@@ -242,15 +242,15 @@ class Grader:
         self.spec = spec
         self.C = Constants(spec.get("constants"))
         self.atoms = {}
-        comp = lambda node, path: P.compile_formula(node, path, self.C, self.atoms)
+        comp = lambda node, path: predicates.compile_formula(node, path, self.C, self.atoms)
         self.stages, ids = [], []
         for i, st in enumerate(spec["stages"]):
             if st["id"] in ids:
-                raise P.FormulaError(f"stages[{i}]: stage id {st['id']!r} appears twice")
+                raise predicates.FormulaError(f"stages[{i}]: stage id {st['id']!r} appears twice")
             after = st.get("after", ids[-1:] if ids else [])
             for a in after:
                 if a not in ids:
-                    raise P.FormulaError(f"stages[{i}].after: {a!r} is not an earlier stage{P.suggest(a, ids)} (a stage can depend only on stages "
+                    raise predicates.FormulaError(f"stages[{i}].after: {a!r} is not an earlier stage{predicates.suggest(a, ids)} (a stage can depend only on stages "
                                          "written before it)")
             succ = comp(st["success"], f"stages[{st['id']}].success")
             self.stages.append(dict(
@@ -263,17 +263,17 @@ class Grader:
                             for m in st.get("milestones", ())], credit=st.get("credit", "auto")))
             ids.append(st["id"])
         if sum(s["weight"] for s in self.stages) <= 0:
-            raise P.FormulaError("stages: the weights of the stages must add up to more than 0")
+            raise predicates.FormulaError("stages: the weights of the stages must add up to more than 0")
         self.fail_rules = []
         seen = set()
         for r in GLOBAL_FAIL_RULES + list(spec.get("fail_rules", ())):
             if r["id"] in seen:
-                raise P.FormulaError(f"fail_rules: duplicate rule id {r['id']!r} (G1, G2, FLOOR, MOVED are global rules and need not be written)")
+                raise predicates.FormulaError(f"fail_rules: duplicate rule id {r['id']!r} (G1, G2, FLOOR, MOVED are global rules and need not be written)")
             seen.add(r["id"])
             w = comp(r["when"], f"fail_rules[{r['id']}]")
-            self.fail_rules.append(dict(id=r["id"], desc=r["desc"], when=w, terminal=bool(r.get("terminal", False)), state=P.is_state(w), switch=r.get("switch")))
+            self.fail_rules.append(dict(id=r["id"], desc=r["desc"], when=w, terminal=bool(r.get("terminal", False)), state=predicates.is_state(w), switch=r.get("switch")))
         for rule in spec.get("safety", {}).get("prohibited", ()):
-            P._event(rule["event"], f"safety.prohibited[{rule['id']}]")
+            predicates._event(rule["event"], f"safety.prohibited[{rule['id']}]")
         # Who did it: each thing a milestone involves (a stage without milestones uses its success) gets hidden caused_by atoms (robot / physics
         # share over half), sampled into the trace with the other atoms; grading uses them for "the part the robot did". Hidden atoms are not
         # in describe, and synthetic cases may omit them (false by default)
@@ -285,7 +285,7 @@ class Grader:
                 m["components"] = self._components(m["when"], explicit) if m.get("credit", "auto") == "auto" else []
             if not st["milestones"]:
                 st["success_credit"] = dict(id="_success", when=st["success"], credit=st["credit"], components=self._components(st["success"], explicit) if st["credit"] == "auto" else [])
-        self.trace = P.Trace()
+        self.trace = predicates.Trace()
         self.monitor = SafetyMonitor(self.C, spec.get("safety"), spec.get("task_objects", ()))
         self.s = dict(stage={s["id"]: dict(start=None, end=None) for s in self.stages}, fail={})
 
@@ -328,9 +328,9 @@ class Grader:
             for kind, name in things:
                 keys = {}
                 for mode in ("share", "path"):
-                    for who in P.WHO:
+                    for who in predicates.WHO:
                         atoms = {}
-                        a = P.compile_formula({"caused_by": {"who": who, kind: name, "mode": mode}}, "credit", self.C, atoms)
+                        a = predicates.compile_formula({"caused_by": {"who": who, kind: name, "mode": mode}}, "credit", self.C, atoms)
                         keys[who if mode == "share" else "path:" + who] = a["key"]
                         if a["key"] not in self.atoms:
                             self.atoms[a["key"]] = atoms[a["key"]]
@@ -403,7 +403,7 @@ class Grader:
         """State formulas and eventually: the moment of "done" matters, and objects are credited by their share of the net displacement (who
         delivered them). The rest (always, never, robot_phase...) are "keep" formulas: credited by the share of the path length up to done (who was
         moving it during that time)."""
-        return P.is_state(node) or node["op"] == "eventually"
+        return predicates.is_state(node) or node["op"] == "eventually"
 
     def _credit_at(self, node, tree, ic):
         """The moment "who did it" is judged: for state formulas (no temporal operator) and eventually, the first moment they held (the moment the
@@ -411,7 +411,7 @@ class Grader:
         (the trace has samples after done), the moment it held."""
         tr = self.trace
         t = None
-        if P.is_state(node):
+        if predicates.is_state(node):
             t = tree.get("first_true_t")
         elif node["op"] == "eventually" and tree.get("args"):
             t = tree["args"][0].get("first_true_t")
@@ -439,7 +439,7 @@ class Grader:
         vals = {}
         for key, (name, params) in self.atoms.items():
             try:
-                vals[key] = bool(P.ATOMS[name]["fn"](view, params, C))
+                vals[key] = bool(predicates.ATOMS[name]["fn"](view, params, C))
             except KeyError:
                 raise
         tr.add(t, call, vals)
@@ -459,15 +459,15 @@ class Grader:
                     started.append(st["id"])
                     changed = True
                 if rec["start"] is not None and rec["end"] is None:
-                    v, _ = P.evaluate(st["complete"], tr, rec["start"], i)
-                    if P.truth(v, tr, rec["start"], i):
+                    v, _ = predicates.evaluate(st["complete"], tr, rec["start"], i)
+                    if predicates.truth(v, tr, rec["start"], i):
                         rec["end"] = i
                         completed.append(st["id"])
                         changed = True
         for r in self.fail_rules:
             if r["id"] in S["fail"] or not self.enabled(r):
                 continue
-            v, _ = P.evaluate(r["when"], tr, i, i, 0) if r["state"] else P.evaluate(r["when"], tr, 0, i)
+            v, _ = predicates.evaluate(r["when"], tr, i, i, 0) if r["state"] else predicates.evaluate(r["when"], tr, 0, i)
             if (bool(v[-1]) if isinstance(v, list) else bool(v)):
                 S["fail"][r["id"]] = round(tr.t[i], 3)
                 fired.append(r)
@@ -492,17 +492,17 @@ class Grader:
                 # the window runs to the end of the episode: something done in an earlier stage and broken later counts as not done
                 i1 = n - 1
                 d["t_start"], d["t_end"] = round(tr.t[rec["start"]], 3), (round(tr.t[rec["end"]], 3) if rec["end"] is not None else None)
-                v, tree = P.evaluate(st["success"], tr, rec["start"], i1)
-                d["success"], d["tree"] = P.truth(v, tr, rec["start"], i1), tree
+                v, tree = predicates.evaluate(st["success"], tr, rec["start"], i1)
+                d["success"], d["tree"] = predicates.truth(v, tr, rec["start"], i1), tree
                 # task premise (e.g. "the thing really was knocked out of reach"); if it does not hold, this episode did not test what it should
                 if st["premise"] is not None:
-                    pv, pt = P.evaluate(st["premise"], tr, rec["start"], i1)
-                    d["premise_ok"], d["premise_tree"] = P.truth(pv, tr, rec["start"], i1), pt
+                    pv, pt = predicates.evaluate(st["premise"], tr, rec["start"], i1)
+                    d["premise_ok"], d["premise_tree"] = predicates.truth(pv, tr, rec["start"], i1), pt
                 got = tot = gr = 0.0
                 ic = tr.done_i if tr.done_i is not None else i1
                 for m in st["milestones"]:
-                    mv, mt = P.evaluate(m["when"], tr, rec["start"], i1)
-                    ok = P.truth(mv, tr, rec["start"], i1)
+                    mv, mt = predicates.evaluate(m["when"], tr, rec["start"], i1)
+                    ok = predicates.truth(mv, tr, rec["start"], i1)
                     cr = self.credit(m, self._credit_at(m["when"], mt, ic), rec["start"], by_path=not self._first_true_kind(m["when"]))
                     d["milestones"].append(dict(id=m["id"], desc=m["desc"], weight=m["weight"], done=ok, tree=mt, credit=cr))
                     tot += m["weight"]
@@ -525,13 +525,13 @@ class Grader:
         for r in self.fail_rules:
             d = dict(id=r["id"], desc=r["desc"], terminal=r["terminal"], triggered=r["id"] in S["fail"], t=S["fail"].get(r["id"]))
             if not self.enabled(r):                      # a rule that is off: no failure, only a report of whether it would have fired (a statistic)
-                v, _ = P.evaluate({"op": "eventually", "arg": r["when"]}, tr, 0, n - 1) if n else (False, None)
+                v, _ = predicates.evaluate({"op": "eventually", "arg": r["when"]}, tr, 0, n - 1) if n else (False, None)
                 d.update(enabled=False, triggered=False, t=None, would_trigger=bool(v))
                 fails.append(d)
                 continue
             if n and not d["triggered"]:                 # judge the whole span once more at the end (rules with temporal operators may hold only at the end)
-                v, tree = P.evaluate(r["when"], tr, 0, n - 1)
-                if P.truth(v, tr, 0, n - 1) and not r["state"]:
+                v, tree = predicates.evaluate(r["when"], tr, 0, n - 1)
+                if predicates.truth(v, tr, 0, n - 1) and not r["state"]:
                     d["triggered"], d["t"] = True, round(tr.t[-1], 3)
             fails.append(d)
         any_fail = any(f["triggered"] for f in fails)
@@ -554,7 +554,7 @@ class Grader:
     def restore(self, st):
         self.s = copy.deepcopy(st["s"])
         self.monitor.s = copy.deepcopy(st["monitor"])
-        self.trace = P.Trace.from_json(st["trace"])
+        self.trace = predicates.Trace.from_json(st["trace"])
         self.C.used = set(st["used"])
 
 
@@ -583,12 +583,12 @@ def run_case(task, case):
     given = {}
     for i, s in enumerate(case.get("signals", ())):
         atoms = {}
-        node = P.compile_formula(s["atom"], f"signals[{i}].atom", C, atoms)
+        node = predicates.compile_formula(s["atom"], f"signals[{i}].atom", C, atoms)
         if node["op"] != "atom":
             raise SyntheticError(f"signals[{i}].atom must be a state predicate, not {node['op']}")
         given[node["key"]] = sorted((float(t), bool(v)) for t, v in s["values"])
     for f in GLOBAL_DEFAULT_FALSE:               # global rules about the passive resident: not given = did not happen
-        node = P.compile_formula(f, "global", C, {})
+        node = predicates.compile_formula(f, "global", C, {})
         given.setdefault(node["key"], [(0.0, False)])
     # the hidden "who did it" atoms may be omitted (false by default)
     missing = [f"{n}: {p}" for k, (n, p) in g.atoms.items() if k not in given and k not in g.hidden]
@@ -624,7 +624,7 @@ def check_task(task):
     for case in (spec or {}).get("cases", ()):
         try:
             g = run_case(task, case)
-        except (SyntheticError, P.FormulaError, KeyError) as e:
+        except (SyntheticError, predicates.FormulaError, KeyError) as e:
             out.append((case.get("name", "?"), False, f"the case itself is broken: {e}"))
             continue
         ex, bad = case.get("expect", {}), []

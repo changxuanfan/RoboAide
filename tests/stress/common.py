@@ -62,19 +62,19 @@ def home_build(kw, calls):
         H["stress_build"] = dict(source="cold", reason="HOME_CACHE off", seconds=round(time.time() - t0, 1))
         _log(H["stress_build"])
         return H
-    from benchmark.home import cache as HC
-    args = HC._arguments(kw)
-    why = HC.uncacheable(args)
+    from benchmark.home import cache
+    args = cache._arguments(kw)
+    why = cache.uncacheable(args)
     if why:
         H = HB.build(**kw)
         H["stress_build"] = dict(source="cold", reason=f"uncacheable: {why}", seconds=round(time.time() - t0, 1))
         _log(H["stress_build"])
         return H
-    key = HC.static_key(args, HC._load_statcache(), False)[0]
-    side = os.path.join(HC._entry(key), USED_FILE)
+    key = cache.static_key(args, cache._load_statcache(), False)[0]
+    side = os.path.join(cache._entry(key), USED_FILE)
 
     def write_used(H, key_):
-        p = os.path.join(HC._entry(key_), USED_FILE)
+        p = os.path.join(cache._entry(key_), USED_FILE)
         if not os.path.isdir(os.path.dirname(p)):
             return
         tmp = p + f".{os.getpid()}.tmp"
@@ -84,22 +84,22 @@ def home_build(kw, calls):
     def read_hit():
         """HC.build's hit path without the entry's lock (an entry is renamed into place whole, so a complete one is safe to read;
         under the lock 27 lanes would load one after another): (H, None) or (None, why not)."""
-        entry = HC._entry(key)
+        entry = cache._entry(key)
         if not os.path.exists(os.path.join(entry, "manifest.json")):
             return None, "no entry"
-        entry_mods = set(HC.SC.loaded_modules())
-        statcache = HC._load_statcache()
-        pre = HC._Prefetch(entry)
+        entry_mods = set(cache.model_cache.loaded_modules())
+        statcache = cache._load_statcache()
+        pre = cache._Prefetch(entry)
         man = json.load(open(os.path.join(entry, "manifest.json"), encoding="utf-8"))
         t1 = time.time()
-        stale = HC.check_inputs(man, statcache, False) or HC._import_modules(man)
+        stale = cache.check_inputs(man, statcache, False) or cache._import_modules(man)
         L = None
         if stale is None:
-            L = HC._load(entry, man, prefetch=pre)
-            if HC.SC.data_digest(L["data"]) != man["data_digest"]:
+            L = cache._load(entry, man, prefetch=pre)
+            if cache.model_cache.data_digest(L["data"]) != man["data_digest"]:
                 stale = "loaded data differs from its digest"
         if stale is None:
-            stale = HC._restore_globals(man, L, entry_mods, False)
+            stale = cache._restore_globals(man, L, entry_mods, False)
         if stale is not None:
             pre.th.join()
             return None, stale
@@ -112,12 +112,12 @@ def home_build(kw, calls):
         if H is None:
             if os.path.exists(side):
                 _log(dict(lockfree_read="failed", why=stale, then="HC.build (locked; cold on a miss)"))
-            H = HC.build(verify=True, **kw)
+            H = cache.build(verify=True, **kw)
         c = H.get("cache") or {}
-        if c.get("hit") and os.path.exists(os.path.join(HC._entry(c.get("key")), USED_FILE)):
+        if c.get("hit") and os.path.exists(os.path.join(cache._entry(c.get("key")), USED_FILE)):
             from roboaide.physics.asset import Asset
             names = {}
-            for prefix, name in json.load(open(os.path.join(HC._entry(c["key"]), USED_FILE))):
+            for prefix, name in json.load(open(os.path.join(cache._entry(c["key"]), USED_FILE))):
                 calls.append((prefix, names.setdefault(name, Asset(name))))
             H["stress_build"] = dict(info0, source="cache hit", key=c.get("key"), seconds=round(time.time() - t0, 1),
                                      load=dict((k, v) for k, v in c.items() if k.endswith("_s")))
@@ -136,8 +136,8 @@ def home_build(kw, calls):
 
     H, info0 = None, {}
     if not os.path.exists(side):
-        os.makedirs(HC.CACHE_DIR, exist_ok=True)
-        with open(os.path.join(HC.CACHE_DIR, f"stress_{key}.lock"), "a+") as f:    # one lane builds, the others wait, then load
+        os.makedirs(cache.CACHE_DIR, exist_ok=True)
+        with open(os.path.join(cache.CACHE_DIR, f"stress_{key}.lock"), "a+") as f:    # one lane builds, the others wait, then load
             w0 = time.time()
             fcntl.flock(f, fcntl.LOCK_EX)
             info0 = dict(waited_s=round(time.time() - w0, 1))
@@ -150,8 +150,8 @@ def home_build(kw, calls):
 
 
 def _record():
-    from roboaide.physics import asset as A
-    calls, orig = [], A.Asset.body_xml
+    from roboaide.physics import asset
+    calls, orig = [], asset.Asset.body_xml
     sig = inspect.signature(orig)
 
     def body_xml(self, *args, **kwargs):
@@ -160,8 +160,8 @@ def _record():
         if not ba.arguments.get("_bare"):
             calls.append((ba.arguments.get("prefix") or self.name, self))
         return orig(self, *args, **kwargs)
-    A.Asset.body_xml = body_xml
-    return calls, (lambda: setattr(A.Asset, "body_xml", orig))
+    asset.Asset.body_xml = body_xml
+    return calls, (lambda: setattr(asset.Asset, "body_xml", orig))
 
 
 CATCH_Z, CATCH_NAME = -0.002, "stress_catch_ground"
@@ -182,8 +182,8 @@ def _catch_ground():
     in the home, instead of falling forever (without it S02 alone gave 409 findings 24-44 m down). Rooms whose shell has its
     own ground (S01 floor plane, S03 / S05 home shell catch plane at -0.45 m) are left unchanged. Returns undo()."""
     from roboaide.physics import model as PM
-    from roboaide.robots import interface as RI
-    origs = [(PM, PM.scene_spec), (RI, RI.scene_spec)]
+    from roboaide.robots import interface
+    origs = [(PM, PM.scene_spec), (interface, interface.scene_spec)]
 
     def wrap(f):
         def scene_spec(*args, **kwargs):

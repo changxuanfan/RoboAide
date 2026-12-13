@@ -56,4 +56,57 @@ worst = min([v for _, _, v in r["worst"]] or [0.0])
 check("slab landing at 6 m/s (predicted contacts on): the reported penetration is the true depth, not the equivalent distance", worst > -15.0,
       f"deepest {worst} mm, contacts with only an equivalent distance {r['speculative_only']} times")
 check("slab lying flat after landing: no held penetration over 1 mm", r["held_pairs"][">1mm"] == 0, str(r["held_pairs"]))
+
+# dt independence: the tunnelling gate is a speed when checks are one step apart, and BenchMonitor checks every EVERY_S of simulated
+# time, so at 1 ms and 2 ms the same motion is (or is not) examined
+import types
+
+from roboaide.physics import monitor as M
+
+FREE = '''<mujoco><option timestep="{dt}" gravity="0 0 0"/><worldbody>
+<body name="puck" pos="0 0 0.5"><freejoint/><geom type="sphere" size="0.02" mass="0.1"/></body></worldbody></mujoco>'''
+
+
+def gated(dt, speed, steps):
+    """Rays the tunnelling check casts for a free puck at `speed` (nothing to hit: each examined step casts exactly one). xipos after
+    mj_step is the position at the start of that step, so the first step shows no motion: steps - 1 at most."""
+    m = mujoco.MjModel.from_xml_string(FREE.format(dt=dt))
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    d.qvel[0] = speed
+    n = [0]
+    real = M.mujoco
+    M.mujoco = types.SimpleNamespace(**{k: getattr(real, k) for k in dir(real) if not k.startswith("__")})
+    M.mujoco.mj_ray = lambda *a: (n.__setitem__(0, n[0] + 1), real.mj_ray(*a))[1]
+    try:
+        mon = Monitor(m, d, lambda b: m.body(b).name)
+        for _ in range(steps):
+            mujoco.mj_step(m, d)
+            mon.step()
+    finally:
+        M.mujoco = real
+    return n[0]
+
+
+for dt, steps in ((0.002, 50), (0.001, 100)):
+    check(f"dt {dt}: a puck at 1.5 m/s is examined every step", gated(dt, 1.5, steps) == steps - 1, str(gated(dt, 1.5, steps)))
+    check(f"dt {dt}: a puck at 0.5 m/s is never examined", gated(dt, 0.5, steps) == 0, str(gated(dt, 0.5, steps)))
+for dt, every in ((0.002, 1), (0.002, 5), (0.001, 10)):         # a check every `every` steps: speeds and durations in simulated time
+    m = mujoco.MjModel.from_xml_string(THIN.replace('timestep="0.002"', f'timestep="{dt}"'))
+    d = mujoco.MjData(m)
+    mujoco.mj_forward(m, d)
+    d.qvel[2] = -60
+    mon = Monitor(m, d, lambda b: m.body(b).name)
+    for i in range(int(0.04 / dt)):
+        mujoco.mj_step(m, d)
+        if (i + 1) % every == 0:
+            mon.step()
+    ev = mon.report()["tunnel_events"]
+    v = ev[0]["speed"] if ev else None
+    check(f"dt {dt}, a check every {every} steps: the tunnelling ball is reported at about 60 m/s", v is not None and 50 < v < 70, str(v))
+for dt, every in ((0.002, 10), (0.001, 20), (0.0005, 40)):
+    m = mujoco.MjModel.from_xml_string(FREE.format(dt=dt))
+    d = mujoco.MjData(m)
+    bm = M.BenchMonitor(types.SimpleNamespace(model=m, data=d, owner=lambda b: str(b)))
+    check(f"dt {dt}: BenchMonitor checks every {M.EVERY_S} s = {every} steps", bm.every == every, str(bm.every))
 sys.exit(1 if FAIL else 0)

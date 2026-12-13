@@ -1046,18 +1046,6 @@
 "zone": "fill"
 },
 {
-"object": "fill_ps_bleach_bottle",
-"name": "f_lc_lower_3",
-"xy": [
-2.758,
-2.9343
-],
-"z": 0.551,
-"yaw": 0,
-"fixed": false,
-"zone": "fill"
-},
-{
 "object": "tray_cleaning_enamel",
 "name": "f_lc_band0_0",
 "xy": [
@@ -1537,7 +1525,7 @@
 0.752
 ],
 "z": 0.6318,
-"yaw": 90,
+"yaw": 270,
 "fixed": false,
 "zone": "fill",
 "raw": true,
@@ -1551,7 +1539,7 @@
 0.752
 ],
 "z": 0.6883,
-"yaw": 90.0,
+"yaw": 270.0,
 "raw": true,
 "fixed": false,
 "zone": "fill"
@@ -1564,7 +1552,7 @@
 0.752
 ],
 "z": 0.6883,
-"yaw": 90.0,
+"yaw": 270.0,
 "raw": true,
 "fixed": false,
 "zone": "fill"
@@ -1577,7 +1565,7 @@
 0.752
 ],
 "z": 0.6883,
-"yaw": 90.0,
+"yaw": 270.0,
 "raw": true,
 "fixed": false,
 "zone": "fill"
@@ -1585,18 +1573,6 @@
 {
 "xml": "<weld name=\"f_sc_shelf_3_hold0\" body1=\"f_sc_shelf_3_pack\" body2=\"f_sc_shelf_3_s0_sheet\" relpose=\"0 0 0.05650 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_sc_shelf_3_hold1\" body1=\"f_sc_shelf_3_pack\" body2=\"f_sc_shelf_3_s1_sheet\" relpose=\"0 0 0.05650 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"f_sc_shelf_3_hold2\" body1=\"f_sc_shelf_3_pack\" body2=\"f_sc_shelf_3_s2_sheet\" relpose=\"0 0 0.05650 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/>",
 "into": "equality"
-},
-{
-"object": "fill_gloves_box",
-"name": "f_sc_niche_0",
-"xy": [
-0.1088,
-0.795
-],
-"z": 0.901,
-"yaw": 90,
-"fixed": false,
-"zone": "fill"
 },
 {
 "object": "succulent_2",
@@ -1717,19 +1693,6 @@
 ],
 "z": 1.343,
 "yaw": -180.0,
-"fixed": false,
-"zone": "fill",
-"raw": true
-},
-{
-"object": "nasal_spray_capped",
-"name": "f_mc_shelf1_w_2",
-"xy": [
-2.6785,
--0.1463
-],
-"z": 1.625,
-"yaw": 90.0,
 "fixed": false,
 "zone": "fill",
 "raw": true
@@ -2444,18 +2407,6 @@
 "zone": "fill"
 },
 {
-"object": "basket_1",
-"name": "f_ledge_s_3",
-"xy": [
-2.5,
-2.73
-],
-"z": 1.321,
-"yaw": 0.0,
-"fixed": false,
-"zone": "fill"
-},
-{
 "object": "fill_washcloth_olive_green",
 "name": "f_ledge_s_4",
 "xy": [
@@ -2581,18 +2532,6 @@
 "xy": [
 3.4302,
 1.0296
-],
-"z": 1.5,
-"yaw": 270,
-"fixed": false,
-"zone": "fill"
-},
-{
-"object": "fill_vase_decor_vase_b01",
-"name": "f_shelf_e1_4",
-"xy": [
-3.4245,
-0.8604
 ],
 "z": 1.5,
 "yaw": 270,
@@ -3066,18 +3005,6 @@
 "zone": "fill"
 },
 {
-"object": "basin_foot",
-"name": "f_floor_4",
-"xy": [
-0.22,
-2.31
-],
-"z": 0.0,
-"yaw": 0,
-"fixed": false,
-"zone": "fill"
-},
-{
 "object": "holder_toilet_brush",
 "name": "f_floor_5",
 "xy": [
@@ -3098,30 +3025,6 @@
 ],
 "z": 0.0,
 "yaw": 0,
-"fixed": false,
-"zone": "fill"
-},
-{
-"object": "slipper_left",
-"name": "f_floor_8",
-"xy": [
-0.6,
-1.66
-],
-"z": 0.0,
-"yaw": 200,
-"fixed": false,
-"zone": "fill"
-},
-{
-"object": "slipper_right",
-"name": "f_floor_9",
-"xy": [
-0.72,
-1.68
-],
-"z": 0.0,
-"yaw": 195,
 "fixed": false,
 "zone": "fill"
 },
@@ -3189,7 +3092,7 @@
 "object": "sorting_bin_pedal",
 "name": "f_floor_14",
 "xy": [
-3.208,
+3.308,
 0.9
 ],
 "z": 0.0,
@@ -3202,7 +3105,7 @@
 "object": "sorting_bin_bucket",
 "name": "f_floor_14_bk_l",
 "xy": [
-3.208,
+3.308,
 1.005
 ],
 "z": 0.046,
@@ -3215,7 +3118,7 @@
 "object": "sorting_bin_bucket",
 "name": "f_floor_14_bk_r",
 "xy": [
-3.208,
+3.308,
 0.795
 ],
 "z": 0.046,
@@ -3342,10 +3245,10 @@
 1.878,
 2.702,
 1.712,
+1.0,
 0.0,
 0.0,
-0.0,
-1.0
+0.0
 ]
 },
 {

@@ -19,7 +19,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from roboaide.physics import model as world
-from roboaide.robots import interface as lineup
+from roboaide.robots import interface
 
 RESULTS = []
 
@@ -34,11 +34,11 @@ def scene(name):
         warnings.simplefilter("ignore")
         spec = mujoco.MjSpec.from_string(world.HEAD + '<worldbody><geom name="floor" type="plane" size="20 20 .1" friction="0.5 0.005 0.0001"/>'
                                          '<light pos="0 0 4" dir="0 0 -1"/></worldbody></mujoco>')
-        lineup.attach(spec, name, prefix="robot/")
+        interface.attach(spec, name, prefix="robot/")
         model = spec.compile()
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
-    rob = lineup.Robot(name, model, data, prefix="robot/")
+    rob = interface.Robot(name, model, data, prefix="robot/")
     rob.place(0.0, 0.0, 0.0)
     mujoco.mj_forward(model, data)
     return model, data, rob
@@ -135,7 +135,7 @@ def main(argv):
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     table = {}
-    for name in lineup.NAMES:
+    for name in interface.NAMES:
         one(name, table)
     ks = {n: t["keys"] for n, t in table.items()}
     first = next(iter(ks.values()))
@@ -147,7 +147,7 @@ def main(argv):
     bad = sum(not r["ok"] for r in RESULTS)
     if a.json:
         os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
-        json.dump(dict(results=RESULTS, table=table, format=lineup.STATE_FORMAT), open(a.json, "w"), ensure_ascii=False, indent=1)
+        json.dump(dict(results=RESULTS, table=table, format=interface.STATE_FORMAT), open(a.json, "w"), ensure_ascii=False, indent=1)
     print(f"== test_interface: {len(RESULTS) - bad}/{len(RESULTS)} passed")
     return 1 if bad else 0
 

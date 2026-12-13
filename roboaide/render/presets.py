@@ -37,7 +37,9 @@ AGENT_P2 = dict(
     res=(854, 480), samples=6, adaptive=0, min_samples=0,
     denoise=True, denoise_quality="HIGH", prefilter="ACCURATE", denoise_passes="RGB_ALBEDO_NORMAL", denoise_gpu=True, denoise_mix=1.0,
     max_bounces=6, diffuse_bounces=3, glossy_bounces=3, transmission_bounces=6, transparent_bounces=12,
-    clamp_indirect=4.0, texture_limit="1024", file_format="JPEG", jpeg_quality=85,
+    # texture_limit takes effect only with render.use_simplify on (off in every preset): "1024" here was never applied, and
+    # applying it visibly blurs close-ups and the window backdrop (28-41 dB against full resolution), so it is OFF
+    clamp_indirect=4.0, texture_limit="OFF", file_format="JPEG", jpeg_quality=85,
     viewport_off=True,      # the scene's content is evaluated by the render depsgraph only (-0.6 to -0.9 s per view in the whole home)
     # auto exposure like a camera: visible with the lights off and at night (each camera remembers its last compensation)
     auto_exposure=dict(target=0.48, lo=0.34, hi=0.64, up=2.6, down=1.5),
@@ -144,6 +146,14 @@ S01_MATERIAL_FX = [
 ]
 
 TIMES = ("day", "evening", "night")
+CLOCK_TIMES = ((6 * 60, "day"), (18 * 60, "evening"), (20 * 60, "night"))     # the look's time of day from a clock time (from 06:00, 18:00, 20:00)
+
+
+def time_of_clock(hhmm):
+    """The look's time of day ("day", "evening", "night") of a clock time "HH:MM": day from 06:00, evening from 18:00, night from 20:00."""
+    h, mi = (int(x) for x in str(hhmm).split(":"))
+    t = h * 60 + mi
+    return next((name for start, name in reversed(CLOCK_TIMES) if t >= start), "night")
 
 
 def s01_look(base_look, preset="standard", time="day", state=None):
@@ -175,6 +185,9 @@ def s01_look(base_look, preset="standard", time="day", state=None):
         _night(look)
     else:
         raise ValueError(f"time must be one of {TIMES}")
+    if time in ("day", "morning"):          # by day every lamp is on: each target that switches a light starts lit (the room's own
+        look["state0"].update({f"emission:{k}": 1.0 for k, v in look["targets"].items()            # lamps as well as S01's names)
+                               if any(isinstance(e, dict) and e.get("light") for e in v)})
     if state:
         look["state0"].update(state)
     if preset.startswith("agent"):
@@ -187,17 +200,19 @@ def s01_look(base_look, preset="standard", time="day", state=None):
     return look
 
 
-def _backdrop(look, strength):
+def _backdrop(look, strength=1.0):
     """The view outside the window: an 8k garden panorama projected onto "ground + dome" (what the camera sees), separate from the
-    sky that does the lighting."""
-    hdri8k = os.path.join(HDRI_DIR, "residential_garden_8k.hdr")
-    if os.path.exists(hdri8k):
-        look["backdrop"] = dict(hdri=hdri8k, center=(0.0, -9.0, 1.45), ground_z=-0.45, radius=60.0, rot=200.0,
-                                strength=strength, hsv=(0.47, 0.85, 1.0), haze=0.10, haze_near=15.0)
+    sky that does the lighting. Returns look."""
+    hdri8k = os.path.join(HDRI_DIR, "residential_garden_8k.exr")
+    if not os.path.exists(hdri8k):
+        raise FileNotFoundError(f"the exterior panorama is not in the pack: {hdri8k}")
+    look["backdrop"] = dict(hdri=hdri8k, center=(0.0, -9.0, 1.45), ground_z=-0.45, radius=60.0, rot=200.0,
+                            strength=strength, hsv=(0.47, 0.85, 1.0), haze=0.10, haze_near=15.0)
+    return look
 
 
 def _sky(look, strength, tint, portal=True):
-    look["hdri"] = os.path.join(HDRI_DIR, "residential_garden.hdr")
+    look["hdri"] = os.path.join(HDRI_DIR, "residential_garden.exr")
     look["hdri_rot"] = 200.0
     look["hdri_strength"] = strength
     look["hdri_tint"] = tint
@@ -224,7 +239,7 @@ LM_PER_W = 683.0
 # Daytime uses the same lamp colours (window light is the main light by day and the lamps contribute little, so there is no
 # separate white balance).
 CCT_RGB = {2200: (1.0, 0.50, 0.12), 2700: (1.0, 0.63, 0.25), 3000: (1.0, 0.72, 0.40), 4000: (1.0, 1.0, 1.0), 6500: (0.42, 0.58, 1.0)}
-# Per lamp: kind of fitting, rated power (matching Lamp.watts of the behaviour bindings), efficacy (lm/W, typical of LED fittings),
+# Per lamp: kind of fitting, rated power (of the real fitting), efficacy (lm/W, typical of LED fittings),
 # colour temperature, emitting surface (geometry in S01_LAMP_LIGHTS), area of the visible glowing part (m², measured in the render
 # process, used to compute how bright it should be).
 LAMPS = dict(
@@ -266,19 +281,121 @@ def lamp_power(name):
     return lamp_lumens(name) / (LM_PER_W * _Y(lamp_color(name)))
 
 
-# Home-wide daytime sun: a morning sun from the north-east, azimuth 55° (from +y towards
-# +x), elevation 25°; dir is the direction the light travels. It reaches the S03 foyer and living room and the S06 east window
-# (the old south sun reached only the south windows). Every look's sun takes this direction (home_sun, applied by the renderer
-# client), so single-room reviews agree with the home; rooms keep their own sun strength and colour.
-SUN_DIR = (-0.742, -0.520, -0.423)
+# ------------------------------------------------------------------------------------------------ physical daylight
+# One site, orientation and time for every daytime look (rooms and home): a temperate mid-latitude site, 45.0° N (the middle of
+# the temperate band, 35-55°), 20 April (day 110, spring, half way between equinox and solstice), 09:00 local solar time (morning,
+# when the household is up and the robot works). The home is planned with its balcony (+y in home.json) facing south, as most
+# homes are: true north is -y in the home frame (HOME_NORTH, the bearing of true north measured from home +y towards +x).
+# Sun position (Cooper 1969 declination, solar hour angle 15°/h): azimuth 117.0° (east-south-east), elevation 38.9°; the
+# morning sun enters through the south-east: the balcony side and the east windows.
+SITE = dict(lat=45.0, day=110, hour=9.0)
+HOME_NORTH = 180.0
 
 
-def home_sun(look):
-    """look with its sun (if any) pointing along SUN_DIR; returns the same look when there is nothing to change."""
-    if not look or not isinstance(look.get("sun"), dict) or tuple(look["sun"].get("dir", ())) == SUN_DIR:
+def sun_position(lat=SITE["lat"], day=SITE["day"], hour=SITE["hour"]):
+    """(azimuth, elevation) of the sun in degrees (azimuth from true north through east), local solar time."""
+    d = math.radians(23.45 * math.sin(2 * math.pi * (284 + day) / 365))       # declination (Cooper 1969)
+    h, p = math.radians(15.0 * (hour - 12.0)), math.radians(lat)
+    se = math.sin(p) * math.sin(d) + math.cos(p) * math.cos(d) * math.cos(h)
+    el = math.asin(se)
+    az = math.degrees(math.acos(max(-1.0, min(1.0, (math.sin(d) - se * math.sin(p)) / (math.cos(el) * math.cos(p))))))
+    return (360.0 - az if h > 0 else az), math.degrees(el)
+
+
+def sun_dir():
+    """The direction the sunlight travels, in the home frame (+z up; true north along HOME_NORTH)."""
+    az, el = sun_position()
+    t, e = math.radians(HOME_NORTH + az), math.radians(el)
+    return (-math.sin(t) * math.cos(e), -math.cos(t) * math.cos(e), -math.sin(e))
+
+
+# The sky: an overcast day on which the sun is still visible, very soft. CIE S 011/E:2003 (ISO 15469:2004) general sky,
+# relative luminance L(Z, chi) / Lz = f(chi) phi(Z) / (f(Zs) phi(0)), gradation phi(Z) = 1 + a exp(b / cos Z), indicatrix
+# f(chi) = 1 + c (exp(d chi) - exp(d pi / 2)) + e cos² chi (Z zenith angle, chi angle to the sun, Zs the sun's zenith angle); the
+# standard's 15 types (Darula & Kittler 2002, Lighting Res. Technol. 34: 163-176) in CIE_TYPES. Type 4, "overcast, moderately
+# graded, with slight brightening towards the sun": the overcast family (types 1-6) in which the sun's position still shows and
+# the sky darkens from zenith to horizon as a cloud deck does (type 5 is uniform, type 6 is "partly cloudy").
+# Absolute level: diffuse horizontal 22 klx, direct normal 10 klx (direct horizontal 6.3 klx at 38.9°, direct / diffuse 0.29):
+# overcast skies with the sun showing through give 15-25 klx diffuse and a few klx to about 10 klx direct normal at solar
+# altitudes near 40° (Kittler & Darula 2006, Lighting Res. Technol. 38: 109-122, measured sky types against illuminance; IES
+# Lighting Handbook, 10th ed., 2011, ch. 8; a clear sky gives 80-100 klx direct normal). Units: 1 W/m² of Rec.709 luminance Y =
+# 683 lx, the scale the lamps are calibrated in (LM_PER_W). Colours: the sky D65 (CIE daylight of an overcast sky, Rec.709
+# white), the sun about 5500 K. The sun's angle is 8°: seen through cloud the sun is a bright solar aureole a few degrees across
+# rather than the 0.53° disc (forward scattering by cloud droplets; aureole radii of 3-5° and more under thin cloud), so shadows
+# are faint with very soft edges (a 1 m high edge casts a 14 cm penumbra). The ground below the horizon (the sky model has none)
+# is a Lambertian reflector of albedo 0.2 (CIE 110-1994 standard ground reflectance) under the global horizontal illuminance.
+CIE_TYPES = {1: (4.0, -0.70, 0, -1.0, 0.00), 2: (4.0, -0.70, 2, -1.5, 0.15), 3: (1.1, -0.8, 0, -1.0, 0.00), 4: (1.1, -0.8, 2, -1.5, 0.15),
+             5: (0.0, -1.0, 0, -1.0, 0.00), 6: (0.0, -1.0, 2, -1.5, 0.15), 7: (0.0, -1.0, 5, -2.5, 0.30), 8: (0.0, -1.0, 10, -3.0, 0.45),
+             9: (-1.0, -0.55, 2, -1.5, 0.15), 10: (-1.0, -0.55, 5, -2.5, 0.30), 11: (-1.0, -0.55, 10, -3.0, 0.45),
+             12: (-1.0, -0.32, 10, -3.0, 0.45), 13: (-1.0, -0.32, 16, -3.0, 0.30), 14: (-1.0, -0.15, 16, -3.0, 0.30),
+             15: (-1.0, -0.15, 24, -2.8, 0.15)}
+CIE_TYPE = 4
+# The levels are the owner's choice (round 2): 15 klx direct normal and 7.5 klx diffuse horizontal, a thinner overcast with the
+# sun showing through; at the sun's elevation of 38.9° the direct horizontal is 15 klx x sin 38.9° = 9.4 klx, a direct/diffuse
+# ratio of about 1.25 (global horizontal about 16.9 klx).
+DAYLIGHT = dict(diffuse_lx=7500.0, direct_normal_lx=15000.0, sun_color=(1.0, 0.93, 0.87), sun_angle=8.0, ground_albedo=0.2,
+                backdrop_E=3.528)      # the garden panorama's own cos-weighted upper-hemisphere irradiance at strength 1 (Y)
+
+
+def cie_sky():
+    return dict(zip("abcde", CIE_TYPES[CIE_TYPE]), type=CIE_TYPE)
+
+
+def _cie_rel(zen, chi, s=None):
+    s = s or cie_sky()
+    phi = 1.0 + s["a"] * math.exp(s["b"] / max(math.cos(zen), 1e-6))
+    f = 1.0 + s["c"] * (math.exp(s["d"] * chi) - math.exp(s["d"] * math.pi / 2)) + s["e"] * math.cos(chi) ** 2
+    return f * phi
+
+
+def cie_zenith_luminance():
+    """Zenith luminance (renderer units, Y) giving the target diffuse horizontal illuminance for the site's sun."""
+    az, el = sun_position()
+    zs, n, m = math.radians(90.0 - el), 90, 180
+    sx, sz = math.cos(math.radians(el)), math.sin(math.radians(el))
+    tot = 0.0
+    for i in range(n):
+        z = (i + 0.5) * (math.pi / 2) / n
+        for j in range(m):
+            p = (j + 0.5) * 2 * math.pi / m
+            v = (math.sin(z) * math.cos(p), math.cos(z))
+            chi = math.acos(max(-1.0, min(1.0, v[0] * sx + v[1] * sz)))
+            tot += _cie_rel(z, chi) * math.cos(z) * math.sin(z) * (math.pi / 2 / n) * (2 * math.pi / m)
+    return DAYLIGHT["diffuse_lx"] / LM_PER_W / (tot / cie_norm(zs))
+
+
+def cie_norm(zs):
+    """f(Zs) phi(0): the CIE relative luminance of the zenith."""
+    s = cie_sky()
+    return (1.0 + s["c"] * (math.exp(s["d"] * zs) - math.exp(s["d"] * math.pi / 2)) + s["e"] * math.cos(zs) ** 2) * (1.0 + s["a"] * math.exp(s["b"]))
+
+
+def daylight(look):
+    """A daytime look (one with a sun) lit by the daylight above: the site's sun (SUN light) and the CIE sky (a procedural world
+    shader: no texture) with the ground below the horizon; the exposure and limits of the day. What the camera sees outside stays
+    as the look had it, at the sky's absolute level: a projected panorama (backdrop) keeps its projection, a panorama at infinity
+    (hdri) becomes env_view (seen by camera, glossy and transmission rays only: it no longer lights), with its own rotation and
+    grading (not the compass: it is a picture, not the light). A look without a sun (evening, night) is returned unchanged; the
+    caller's look is not changed."""
+    if not look or not isinstance(look.get("sun"), dict) or look.get("daylight"):
         return look
-    look = dict(look)
-    look["sun"] = dict(look["sun"], dir=SUN_DIR)
+    az, el = sun_position()
+    c = DAYLIGHT["sun_color"]
+    y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    e_dif, e_dir = DAYLIGHT["diffuse_lx"] / LM_PER_W, DAYLIGHT["direct_normal_lx"] / LM_PER_W
+    k = e_dif / DAYLIGHT["backdrop_E"]                  # the panorama at the sky's irradiance
+    look = dict(look, daylight=True)
+    look["sun"] = dict(dir=sun_dir(), strength=e_dir / y, color=c, angle=DAYLIGHT["sun_angle"])
+    look["sky_model"] = dict(cie_sky(), sun=[-x for x in sun_dir()], scale=cie_zenith_luminance() / cie_norm(math.radians(90.0 - el)),
+                             ground=DAYLIGHT["ground_albedo"] * (e_dif + e_dir * math.sin(math.radians(el))) / math.pi)
+    if look.get("backdrop"):
+        look["backdrop"] = dict(look["backdrop"], strength=k)
+    elif look.get("hdri"):
+        look["env_view"] = dict(hdri=look["hdri"], rot=look.get("hdri_rot", 0.0), hsv=look.get("hdri_hsv"), strength=k)
+    for key in ("hdri", "hdri_rot", "hdri_strength", "hdri_tint", "hdri_view", "hdri_hsv", "ambient", "ambient_color"):
+        look.pop(key, None)
+    look["exposure"] = DAY["exposure"]
+    look["ae_limits"] = dict(DAY["ae"])
     return look
 
 
@@ -393,10 +510,9 @@ EMIT_LEVELS = {pat: round(nits / LM_PER_W, 4) for pat, nits in _NITS}
 
 
 def _day(look):
-    # bright daytime: the home-wide morning sun (SUN_DIR, north-east, elevation 25°), skylight fill, ceiling lamps on (care homes
-    # often keep the lights on by day).
-    # The values were tuned by eye and with an exposure check.
-    look["sun"] = dict(dir=SUN_DIR, strength=DAY["sun"], color=(1.0, 0.90, 0.76), angle=1.2)
+    # daytime: the physical sun and sky of the site (daylight, applied by the renderer client to every look with a sun), every
+    # lamp on (the home keeps its lights on by day).
+    look["sun"] = dict(dir=sun_dir(), strength=1.0, color=DAYLIGHT["sun_color"], angle=DAYLIGHT["sun_angle"])
     _sky(look, DAY["sky"], (0.92, 0.96, 1.05))
     look["exposure"] = DAY["exposure"]
     look["ae_limits"] = DAY["ae"]
@@ -434,12 +550,25 @@ def _night(look):
 # luminance", K = 12.5).
 # ae: how many stops auto exposure may move up (brighter) and down (darker) from this base; a camera's shutter, aperture and gain
 # are finite, so late at night with only the night light on the image should be dark.
-# Day: with the ceiling lamps calibrated on the real fittings (4800 lm for the two, rather than about 60,000 lm in all) the north
-# half of the room loses a lot of light, so exposure is 1.5 (+1.35 stops over 0.15); the sun is 5 rather than 16 (about 80% of the
-# displayed brightness, white things near the window do not overexpose); the sky stays at 14 (2.5 times the displayed brightness:
-# a real room is lit mainly by skylight through the window by day); the backdrop is lowered in proportion to 1.41, so the view
-# outside looks the same. Sun and sky are still not physical values; only their ratio is tuned by eye.
-DAY = dict(sun=5.0, sky=14.0, exposure=1.5, backdrop=1.41, ae=dict(up=2.6, down=1.5))
+# Day: lit by the physical daylight (daylight) and the calibrated lamps, so the base exposure is a camera setting: e = 9.94 −
+# EV100, here EV100 10.0 (a daylit room: 18 % grey at about 1,000 lx, the window side of a room under a clear sky); auto exposure
+# moves from it (robot cameras 2.6 stops up / 1.5 down, the other cameras REVIEW_AE). sun / sky / backdrop are kept for the rooms
+# that read them; daylight replaces them by the sky model's values.
+DAY = dict(sun=1.0, sky=0.0, exposure=-0.06, backdrop=1.0, ae=dict(up=2.6, down=1.5))
+# Auto exposure of the cameras no robot carries (fixed room cameras, review and home views): down to 6 stops below the base (a
+# sunlit exterior meters at EV100 about 15, the "sunny 16" rule: e about -5) and up to 4 renders per image, so a view that opens
+# far off (a garden after an interior) still converges; clip: with the median in range, at most 1 % of the image at white (a bright
+# window or balcony door in view: half a stop down per render). The robot's own cameras keep the lighting's limits (ae above) and
+# one correction render. AgentView applies them per camera.
+REVIEW_AE = dict(up=2.6, down=6.0, renders=4, clip=0.01)
+# The perspective review cameras (fixed room cameras, not carried by a robot) render at this absolute exposure, one per time of day,
+# so day and night stay comparable: auto exposure renormalised every image to the same median and made a night room read as bright
+# as the day. Owner-chosen by eye on six S01 / S04 review views: day +0.5 EV over the first fixed setting (the median AE result
+# under the 15 / 7.5 klx daylight, 1.205); day-night gap 60 % of the first setting's gap (median mean luma 136 by day, 126 after
+# dark with every lamp on). Only indoor cameras (a ceiling or soffit within ROOF_M straight above) use it; plans (meter), cameras
+# under the open sky and the robot's own cameras keep auto exposure.
+REVIEW_EXPOSURE = {"day": 2.205, "after_dark": 2.75}
+ROOF_M = 4.0
 # Evening and night exposures were measured with the calibrated lamps: with all lamps on at night the median luminance of the five
 # agent views is 0.44–0.55.
 # e = 3.5 is about EV100 ≈ 6.4 (a home interior with lights on at night); at most 2.6 stops up to EV100 ≈ 3.8 (about f/2, 1/30 s,

@@ -26,7 +26,7 @@ from scipy.spatial.transform import Rotation as R
 
 from benchmark.s01.devices import specs
 from roboaide import paths
-from roboaide.physics import selfcollide as SC
+from roboaide.physics import selfcollide
 from roboaide.physics.asset import Asset
 
 # Room dimensions of S01 (metres).
@@ -44,6 +44,7 @@ BATH2_DOOR = dict(y=(1.40, 2.60), h=2.1)            # bathroom door in the west 
 
 
 HDRI_DIR = os.path.join(paths.LIBRARY, "polyhaven", "hdris")
+OPENINGS = paths.room_data("s01", "openings.json")      # the resident's published openings (joints.apply_opening)
 
 
 class Scene:
@@ -134,10 +135,10 @@ class Scene:
         # Parts of the same object collide by default, except the pairs computed per object in benchmark/s01/data/selfcollide.json;
         # parent-child parts that must block each other (lid on box, battery door on base) get explicit pairs. The rules and the
         # generation are in roboaide/physics/selfcollide.py
-        self.contact += SC.contact_xml(a, prefix or a.name, fixed=fixed, body_xml=frag)
+        self.contact += selfcollide.contact_xml(a, prefix or a.name, fixed=fixed, body_xml=frag)
         self.looks.extend(a.look_assets())
-        from .devices import soft as s01_soft
-        s01_soft.after_put(self, a, prefix)              # wheelchair cushion / pillow -> spring columns
+        from .devices import soft
+        soft.after_put(self, a, prefix)              # wheelchair cushion / pillow -> spring columns
         if not collide:                                  # a look only: its collision shapes touch nothing
             self.world = self.world[:n0] + self.world[n0:].replace('group="3"', 'group="3" contype="0" conaffinity="0"')
         return z + float(a.bounds[1][2] - a.bounds[0][2])
@@ -228,7 +229,7 @@ class QuiltShellAsset(Asset):
 
 def place_bed(S):
     """Nursing bed, mattress and pillow, shared by the whole room (furniture) and the resident's small scene
-    (roboaide.resident.body.bench_scene): bed height, bed offset (BED_X_SHIFT), the lift frame moved down to the opening height with
+    (tests/unit/resident/rig.py): bed height, bed offset (BED_X_SHIFT), the lift frame moved down to the opening height with
     its ref set, the section holds and the semi-recline pillow are all here and nowhere else.
     Mattress: the plain tier (spring columns on the bed sections, s01_soft.add_mount_proxies). S.state must be set."""
     n0 = len(S.world)
@@ -256,13 +257,13 @@ def place_bed(S):
     # LA 24; see drives.height in the meta)
     S.actuator += S.used["bed"].meta["drives"]["height"]["actuator_xml"].replace("{P}", "bed_")
     S.actuator += bed_hold_xml("bed")              # position holds of backrest, knee, calf board, overall tilt and rails (BED_HOLDS, shared with the tests)
-    from .devices import soft as s01_soft
-    s01_soft.add_mount_proxies(S, S.state, ["mattress"])
+    from .devices import soft
+    soft.add_mount_proxies(S, S.state, ["mattress"])
     if S.state == "semi":
         # The semi-recline pillow is a free top-level body lying on the backrest's spring surface and
         # follows the bed by contact and friction, so lowering the backrest with the resident no longer jams it against the headboard.
         S.put("pillow", (X[0] + 0.04 + 0.33, BED_Y), z=BED_TOP + 0.004, fixed=False, mass=0.6, prefix="pillow")
-        s01_soft.move_semi_pillow(S, SEMI_DEG)
+        soft.move_semi_pillow(S, SEMI_DEG)
     else:
         S.put("pillow_dented" if S.state == "lying" else "pillow", (X[0] + 0.04 + 0.33, BED_Y),
               z=BED_TOP + 0.004, fixed=False, mass=0.6, prefix="pillow")
@@ -290,8 +291,8 @@ def place_quilts(S):
     for asset in ("bed", "pillow"):
         for body in S.used[asset].meta["bodies"]:
             S.contact += f'<exclude body1="quilt_quilt" body2="{asset}_{body}"/>'
-    from .devices import soft as s01_soft
-    S.contact += s01_soft.quilt_excludes(S)       # spring columns (mattress, pillow) are separate bodies: exclude them from the quilt shell too
+    from .devices import soft
+    S.contact += soft.quilt_excludes(S)       # spring columns (mattress, pillow) are separate bodies: exclude them from the quilt shell too
     # the other two quilts are placed too, hidden and without collision by default: the renderer switches between them by stage
     # (see quilt_for and look["hidden"])
     for q in sorted({v[1] for v in STATES.values()} - {quilt_name}):
@@ -305,7 +306,7 @@ def _published_opening(resident, state):
     """The resident in the published settled opening of `state` (joints.apply_opening; a missing or mismatching file is an
     error), pose frozen."""
     from roboaide.resident import joints as _j2
-    _j2.apply_opening(resident, state)
+    _j2.apply_opening(resident, state, OPENINGS)
     resident.freeze()
 
 
@@ -546,7 +547,7 @@ def hold(model, data):
             data.ctrl[at] = 0.0
 
 
-ROOM_STATE = os.path.join(paths.ROOT, "benchmark", "s01", "data", "room_state.json")      # settled positions per posture, cord routes
+ROOM_STATE = paths.room_data("s01", "room_state.json")      # settled positions per posture, cord routes
 
 
 def room_state(key):
@@ -665,7 +666,7 @@ def resident_stepper(model, data, resident):
     The resident becomes the dynamic body (roboaide.resident.body.Body: body weight 70 kg, fitted collision shapes, muscle tone,
     range-of-motion limits, force records; the root joint's armature is zeroed in Body), and the function calls body.step()."""
     from roboaide.resident import body as dynamic
-    body = dynamic.Body(model, data, human=resident, posture=getattr(resident, "_state", None) or "auto")     # the posture name comes from the state apply_state recorded
+    body = dynamic.Body(model, data, human=resident, posture=getattr(resident, "_state", None) or "auto", openings=OPENINGS)     # the posture name comes from the state apply_state recorded
 
     def fn():
         body.step()
@@ -695,8 +696,8 @@ FX_TASK_OBJECTS = ("blister_box", "enamel_mug_lid", "fan_heater", "forehead_ther
 
 def place_armchair_cushions(S):
     """The armchair's seat and back cushions: spring-column surfaces on the chair. S.state must be set, the armchair placed."""
-    from .devices import soft as s01_soft
-    s01_soft.add_mount_proxies(S, S.state, ["armchair_seat", "armchair_back"])
+    from .devices import soft
+    soft.add_mount_proxies(S, S.state, ["armchair_seat", "armchair_back"])
 
 
 def place_stains(S):
@@ -735,7 +736,7 @@ def attach_soft(S):
     """Soft goods in storage and decor become static children of what carries them (data/soft.json): the
     item's free joint is removed and its root body is moved into the support body at the recorded relative pose
     (a support of "world" fixes it in the room). Items not in this opening are skipped. Must be the last layout row."""
-    spec = json.load(open(os.path.join(paths.ROOT, "benchmark", "s01", "data", "soft.json"), encoding="utf-8"))
+    spec = json.load(open(paths.room_data("s01", "soft.json"), encoding="utf-8"))
     done = []
     for r in spec["attach"]:
         span = _body_span(S.world, r["body"])
@@ -781,7 +782,7 @@ CURTAIN_OPEN = {"a": 0.768, "b": 0.768, "s": 0.768, "t": 0.768}   # drapes AND s
 
 STEPS = dict(wheel_rolling=wheel_rolling, bed=place_bed, quilts=place_quilts, armchair_cushions=place_armchair_cushions, stains=place_stains, walker_lock_pairs=place_walker_lock_pairs,
              soft_attach=attach_soft)
-LAYOUT = os.path.join(paths.ROOT, "benchmark", "s01", "data", "layout.json")
+LAYOUT = paths.room_data("s01", "layout.json")
 OPTIONS = dict(state=("lying", "semi", "edge", "armchair", "wheelchair"), lite=(False, True), tv_on=(False, True), walker_folded=(False, True),
                worn_cannula=(False, True))      # what a row's "when" can name, and the values of each
 
@@ -794,19 +795,17 @@ def layout(**opening):
     return [row for row in layout.rows if all(opening[k] in values for k, values in row.get("when", {}).items())]
 
 
-def build(state="lying", lite=False, tv_on=True, hdri="xiequ_yuan", hdri_rot=120.0, hdri_strength=1.6,
-          sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
+def build(state="lying", lite=False, tv_on=True, sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
     """build_room() with S01's own physics rule switches on while it is made (room_state.json "physics_rules"; none: unchanged)."""
     from roboaide.physics import table_rules
     rules = table_rules.room_rules("s01")
     with table_rules.scoped(rules):
-        out = build_room(state=state, lite=lite, tv_on=tv_on, hdri=hdri, hdri_rot=hdri_rot, hdri_strength=hdri_strength, sun=sun,
+        out = build_room(state=state, lite=lite, tv_on=tv_on, sun=sun,
                          exposure=exposure, walker_folded=walker_folded, worn_cannula=worn_cannula)
     return table_rules.tag_scene(out, rules)
 
 
-def build_room(state="lying", lite=False, tv_on=True, hdri="xiequ_yuan", hdri_rot=120.0, hdri_strength=1.6,
-               sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
+def build_room(state="lying", lite=False, tv_on=True, sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
     """The room of one opening, from the layout table. lite=True keeps only the things the tasks use movable and fixes the rest
     at their settled poses.
     Every soft thing is in the plain tier: the mattress and the two armchair cushions are spring-column surfaces on the furniture
@@ -820,9 +819,7 @@ def build_room(state="lying", lite=False, tv_on=True, hdri="xiequ_yuan", hdri_ro
     from . import decor  # bed-wall mural, wainscot and dado rail, pinboard, framed painting (benchmark/s01/decor.py)
     lights = [dict(pos=(x, y, H - 0.06), size=(0.3, 0.3), power=p, color=(1.0, 0.95, 0.88)) for (x, y), p in zip(LAMPS, (55, 40))]
     look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=exposure, hidden=quilt_hidden(state, STATES[state][1]),
-                # hue towards yellow: the outdoor image has spring-summer green trees, the calendar in the room says November
-                hdri=os.path.join(HDRI_DIR, hdri + ".hdr"), hdri_strength=hdri_strength, hdri_rot=hdri_rot, hdri_view=3.0, hdri_hsv=(0.43, 0.80, 1.0),
-                textures=decor.textures())
+                textures=decor.textures())   # sky and exterior: presets.s01_look below
     if sun:      # early morning sun slanting in through the south window
         look["sun"] = dict(dir=(0.35, 0.80, -0.48), strength=4.0, color=(1.0, 0.93, 0.82), angle=1.0)
     from roboaide.render import presets

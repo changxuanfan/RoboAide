@@ -18,9 +18,7 @@ from functools import lru_cache
 import numpy as np
 
 from roboaide import paths
-from roboaide.physics import materials as _MT
-from roboaide.physics import selfcollide as SC
-from roboaide.physics import table_rules as _rule_switches
+from roboaide.physics import materials, selfcollide, table_rules
 from roboaide.physics.asset import Asset
 
 ROOM_ID = "s02"
@@ -29,7 +27,7 @@ LAYOUT = os.path.join(DATA, "layout.json")
 SELFCOLLIDE = os.path.join(DATA, "selfcollide.json")
 # S01's own assets placed here as they are in S01 (the old person's wheelchair and cushion): S01's self-collision rows and soft handling
 S01_ASSETS = ("wheelchair", "wheelchair_cushion")
-S01_SELFCOLLIDE = os.path.join(paths.ROOT, "benchmark", "s01", "data", "selfcollide.json")
+S01_SELFCOLLIDE = paths.room_data("s01", "selfcollide.json")
 from benchmark.common import load_home
 
 HDRI_DIR = os.path.join(paths.LIBRARY, "polyhaven", "hdris")
@@ -37,15 +35,6 @@ HDRI_DIR = os.path.join(paths.LIBRARY, "polyhaven", "hdris")
 # what a row's "when" can name, and the values of each (docs/home-layout.md)
 OPENINGS_FILE = os.path.join(DATA, "openings.json")
 SETTLED_FILE = os.path.join(DATA, "room_state.json")
-
-
-def tree_joints(model, free):
-    """The non-free joints of the trees whose root has one of the free joints `free` (ids): hinges / slides / balls of lids, cords,
-    jaws ... of free objects, whose settled position is stored with the root (settle.py, settle_opening.py)."""
-    import mujoco
-    roots = {int(model.jnt_bodyid[j]) for j in free}
-    return [j for j in range(model.njnt) if model.jnt_type[j] != mujoco.mjtJoint.mjJNT_FREE
-            and int(model.body_rootid[model.jnt_bodyid[j]]) in roots]
 
 
 def apply_settled(model, data, key="empty"):
@@ -175,14 +164,14 @@ class Scene:
         self.used[name] = a
         self.info[name] = dict(asset=a.name, fixed=fixed, zone=row.get("zone"))
         self.contact += a.contact_xml()
-        self.contact += SC.contact_xml(a, name, fixed=fixed, body_xml=frag, path=S01_SELFCOLLIDE if a.name in S01_ASSETS else None)   # None: the union of every room's table (one row per object)
+        self.contact += selfcollide.contact_xml(a, name, fixed=fixed, body_xml=frag, path=S01_SELFCOLLIDE if a.name in S01_ASSETS else None)   # None: the union of every room's table (one row per object)
         eq = a.meta.get("equality")
         if eq:
             self.equality += eq.replace("{P}", name + "_")
         self.looks.extend(a.look_assets())
         if a.name in S01_ASSETS:                   # the old person's wheelchair cushion -> S01's spring columns (benchmark/s01/devices/soft.py), unchanged
-            from benchmark.s01.devices import soft as s01_soft
-            s01_soft.after_put(self, a, name)
+            from benchmark.s01.devices import soft
+            soft.after_put(self, a, name)
         if fixed:
             self.fixtures.append(name)
 
@@ -213,8 +202,8 @@ class Scene:
             g2 = row.get("glow2") or []
             for g in [row["glow"]] + (g2 if isinstance(g2, list) else [g2]):
                 if g.get("preset") == "downlight_lens":      # a kit downlight's lens: the shared preset
-                    from roboaide.render import presets as _PR
-                    t_ = _PR.downlight_lens(g["body"], row["lm"], row.get("kelvin", 3000))
+                    from roboaide.render import presets
+                    t_ = presets.downlight_lens(g["body"], row["lm"], row.get("kelvin", 3000))
                     if g.get("cap") is not None:              # an accent spot's lens capped so it does not clip
                         t_["emit"] = min(t_["emit"], float(g["cap"]))
                     gl.append(t_)
@@ -290,7 +279,7 @@ def provisional_shell(S, thickness=0.12):
         s = [max((b - a) / 2, 1e-4) for a, b in zip(lo, hi)]
         # shell walls/ceiling take an explicit friction (MuJoCo's default mu is 1.0): painted wall from the material table
         geoms.append(f'<geom name="{name}" type="box" pos="{c[0]:.4f} {c[1]:.4f} {c[2]:.4f}" size="{s[0]:.4f} {s[1]:.4f} {s[2]:.4f}" '
-                     f'rgba="{rgba}" group="3"{_MT.geom_attr("painted_wall")}/>')
+                     f'rgba="{rgba}" group="3"{materials.geom_attr("painted_wall")}/>')
         geoms.append(f'<geom name="{name}_vis" type="box" pos="{c[0]:.4f} {c[1]:.4f} {c[2]:.4f}" size="{s[0]:.4f} {s[1]:.4f} {s[2]:.4f}" '
                      f'material="s02_{finish}" group="1" contype="0" conaffinity="0"/>')
 
@@ -301,7 +290,7 @@ def provisional_shell(S, thickness=0.12):
     # the slab takes an explicit friction (with MuJoCo's default mu 1.0 every object on the S02 floor stopped ~3x short):
     # laminate_floor (mu 0.35, as the other rooms' floors; terrazzo/oak 0.35-0.40)
     geoms.append(f'<geom name="s02_shell_floor" type="box" pos="{W / 2:.4f} {D / 2:.4f} -0.05" size="{W / 2 + t:.4f} {D / 2 + t:.4f} 0.05" '
-                 f'rgba="{SHELL_RGBA["floor"]}" group="3"{_MT.geom_attr("laminate_floor")}/>')
+                 f'rgba="{SHELL_RGBA["floor"]}" group="3"{materials.geom_attr("laminate_floor")}/>')
     for k, (x0, x1, part) in enumerate(((-t, FLOOR_ZONE_X - 0.006, "floor_work"), (FLOOR_ZONE_X - 0.006, FLOOR_ZONE_X, "floor_strip"),
                                         (FLOOR_ZONE_X, W + t, "floor"))):
         geoms.append(f'<geom name="s02_shell_floor_vis{k}" type="box" pos="{(x0 + x1) / 2:.4f} {D / 2:.4f} -0.01" '
@@ -334,11 +323,10 @@ def provisional_shell(S, thickness=0.12):
     # the shell's switch and socket plates (data/shell.json, kit plates) placed as the shell generator places them,
     # and its switch map for the bindings (adapter -> bindings.make(wiring=...)). The whole-home build skips this step:
     # its shell places them there.
-    from benchmark.home import shell as SH
-    from benchmark.home.shell import fixtures as FX
-    from benchmark.home.shell import plan2d
-    home = SH.load_home()
-    rows, wiring = FX.devices(SH.load_shell("s02"), plan2d.runs(home, "s02"), tuple(home["rooms"]["s02"]["origin"]))
+    from benchmark.home import shell
+    from benchmark.home.shell import fixtures, plan2d
+    home = load_home()
+    rows, wiring = fixtures.devices(shell.load_shell("s02"), plan2d.runs(home, "s02"), tuple(home["rooms"]["s02"]["origin"]))
     for r in rows:
         S.add(r)
     S.shell_meta = dict(wiring=wiring, devices=[r["name"] for r in rows])
@@ -399,7 +387,7 @@ def layout(**opening):
     return [r for r in _rows() if all(opening[k] in vals for k, vals in r.get("when", {}).items())]
 
 
-@_rule_switches.room_build("s02")
+@table_rules.room_build("s02")
 def build(opening="empty", massing=False, time="day", gate=False, lights=None):
     """The room of one opening, from the layout table. Returns the scene dictionary physics.model.build reads, plus the look."""
     S = Scene()
@@ -411,9 +399,9 @@ def build(opening="empty", massing=False, time="day", gate=False, lights=None):
 
 
 # Daylight as S01 (morning sun from the south-east, the garden sky), with sky portals in this room's windows.
-from roboaide.render import presets as _presets
+from roboaide.render import presets
 
-DAY, EVENING, NIGHT = _presets.DAY, _presets.EVENING, _presets.NIGHT     # S01's light unchanged; exposure metered per
+DAY, EVENING, NIGHT = presets.DAY, presets.EVENING, presets.NIGHT     # S01's light unchanged; exposure metered per
 #                                       camera; the HDRI is the infinite world environment seen through the windows, no backdrop
 SKY_TINT = dict(day=(0.92, 0.96, 1.05), evening=(0.45, 0.60, 1.0), night=(0.30, 0.42, 1.0))        # S01's _day / _evening / _night
 
@@ -428,9 +416,9 @@ def make_look(S, time="day", preset=None):
     if preset and preset != "all_on" and not (preset.startswith("one_on:") and preset[7:] in spec):
         raise ValueError(f"S02 lights preset must be all_on or one_on:<light of lights.json>, got {preset!r}")
     lights, targets, state0 = [], {}, {}
+    from benchmark.home.rooms import lamp_on
     for L in S.lights:
-        on = L.get("presets", {}).get(time, 1.0)
-        on = {True: 1.0, False: 0.0}.get(on, on)
+        on = lamp_on(L, time)                          # by day on; S02's default otherwise: a light without a preset is on
         if L["name"] in spec:
             on = 1.0 if preset == "all_on" or preset == "one_on:" + L["name"] else 0.0
         if L.get("glow"):
@@ -452,7 +440,7 @@ def make_look(S, time="day", preset=None):
         lights.append(dict(name=f"sky_portal_{w['id']}", type="AREA", portal=True, pos=pos, dir=d, size=(b - a, zs), power=1.0))
     preset = dict(day=DAY, evening=EVENING, night=NIGHT)[time]
     look = dict(assets=S.looks, lights=lights, ambient=0.0, exposure=preset["exposure"],
-                hdri=os.path.join(HDRI_DIR, "residential_garden.hdr"), hdri_rot=200.0, hdri_strength=preset["sky"], hdri_view=1.0,
+                hdri=os.path.join(HDRI_DIR, "residential_garden.exr"), hdri_rot=200.0, hdri_strength=preset["sky"], hdri_view=1.0,
                 hdri_hsv=(0.47, 0.85, 1.0), hdri_tint=SKY_TINT[time], state0=state0, targets=targets, glass_shadows=True, thin_glass=True,
                 textures={f"s02_{part}": kit_textures(kid) for part, kid in SHELL_FINISH.items()})
     m = look["textures"]["s02_mural"]                 # compose the mural on its wall (tile origin MURAL["origin"], texture units)

@@ -9,7 +9,7 @@ Every soft thing in the room is in the plain tier; a built episode has no flex b
     is a free body on the backrest surface (move_semi_pillow); the shaped quilt shell does not collide with the columns (quilt_excludes);
   - every other soft object is its rigid asset, untouched.
 Run-time callers: benchmark/s01/room.py (Scene.put -> after_put, place_bed / furniture -> add_mount_proxies, move_semi_pillow,
-quilt_excludes), roboaide/resident (small scenes through s01.place_bed / add_mount_proxies).
+quilt_excludes), tests/unit/resident/rig.py (the resident's small scene through s01.place_bed / add_mount_proxies).
 
 Data. soft.json has one entry per soft thing; its field `id` is the name the definition has
 in the model and in the shapes, and is what definitions() returns as `_file`. soft_shapes.npz holds the shapes the room reads: the
@@ -31,9 +31,9 @@ import sys
 
 import numpy as np
 
-from roboaide.paths import ROOT
+from roboaide.paths import room_data
 
-DATA_DIR = os.path.join(ROOT, "benchmark", "s01", "data")
+DATA_DIR = room_data("s01")
 
 
 SOFT_FILE = os.path.join(DATA_DIR, "soft.json")              # every soft-thing definition, one top-level key per thing
@@ -55,23 +55,12 @@ _ENTRIES = {}
 def _entries():
     """soft.json as soft_surface.load_all returns it ({key: entry} in file order, contact defaults filled in), read once per file
     version; callers get a deep copy."""
-    from roboaide.physics import soft_surface as soft
+    from roboaide.physics import soft_surface
     k = (SOFT_FILE, os.stat(SOFT_FILE).st_mtime_ns)
     if k not in _ENTRIES:
         _ENTRIES.clear()
-        _ENTRIES[k] = {n: _contact_class(e) for n, e in soft.load_all(SOFT_FILE).items()}
+        _ENTRIES[k] = dict(soft_surface.load_all(SOFT_FILE))
     return copy.deepcopy(_ENTRIES[k])
-
-
-def _contact_class(entry):
-    """An entry whose contact names a contact_class takes solref, solimp and solmix from the shared table materials.CONTACT:
-    the values written in soft.json are copies for the reader, the table wins."""
-    from roboaide.physics.materials import CONTACT
-    c = entry.get("contact") or {}
-    if c.get("contact_class"):
-        row = CONTACT[c["contact_class"]]
-        c.update(solref=row["solref"], solimp=row["solimp"], solmix=row["solmix"])
-    return entry
 
 
 def _definition(entry):
@@ -593,7 +582,7 @@ def add_mount_proxies(S, state, files=None):
 
 # ------------------------------------------------------------------------------------------------ spring-column soft surfaces
 # The mattress, the armchair seat and back cushions (where the hung pads were), the wheelchair cushion and the pillow are spring-column
-# surfaces (roboaide/assets/soft_surface.column_surface): every column is a child body of the body that carries it, on a slide joint
+# surfaces (roboaide/physics/soft_surface.column_surface): every column is a child body of the body that carries it, on a slide joint
 # with a real spring (N/m, independent of the mass pressing on it). Parameters are in the spring section of each definition
 # (benchmark/s01/data/soft.json: mattress etc.; the wheelchair cushion and the pillow in the mattress entry's spring_extra). spring is not
 # part of spec_hash and does not invalidate the pre-settled files.
@@ -638,7 +627,7 @@ def spring_mount_xml(t, key, sp, scene_bodies=()):
     (the pieces overlap a little at the folds).
     Returns (asset, inserts, info, excludes). scene_bodies: bodies excluded from collision with every column (all bodies of the
     furniture itself)."""
-    from roboaide.physics import soft_surface as SS
+    from roboaide.physics import soft_surface
     z = dict(t["_settled"])
     if "verts_free" in z:
         z["verts"] = z["verts_free"]
@@ -690,7 +679,7 @@ def spring_mount_xml(t, key, sp, scene_bodies=()):
     if nx_fixed:
         for s, n in zip(seg_xml, nx_fixed):
             s["nx"] = int(n)
-    kw = {k: float(p[k]) for k in ("k_area", "tau", "mass_area", "couple", "travel", "over_in", "over_seam", "chamfer", "edge_over", "solmix", "knee", "k2_ratio") if k in p}
+    kw = {k: float(p[k]) for k in ("k_area", "tau", "mass_area", "couple", "travel", "over_in", "over_seam", "chamfer", "edge_over", "knee", "k2_ratio") if k in p}
     kw.update({k: p[k] for k in ("solref", "solimp", "condim", "gravcomp", "couple_across", "limit_solref", "limit_solimp", "shape", "priority") if k in p})
     if "friction" in p:
         kw["friction"] = tuple(float(v) for v in str(p["friction"]).split())
@@ -700,8 +689,8 @@ def spring_mount_xml(t, key, sp, scene_bodies=()):
         nxs = [s.get("nx") or max(1, round((s["x"][1] - s["x"][0]) / float(p["pitch_x"]))) for s in seg_xml]
         er = int(p.get("edge_rows", 1))                               # how many columns on each side count as edge
         kw["k_scale"] = lambda si, i, j: ke if (j < er or j >= nys - er or (si == 0 and i == 0) or (si == len(seg_xml) - 1 and i == nxs[si] - 1)) else 1.0
-    out = SS.column_surface(key, seg_xml, int(p["ny"]), float(p["pitch_x"]), **kw)
-    exc = SS.column_excludes(out["info"], list(scene_bodies))
+    out = soft_surface.column_surface(key, seg_xml, int(p["ny"]), float(p["pitch_x"]), **kw)
+    exc = soft_surface.column_excludes(out["info"], list(scene_bodies))
     return out["asset"], out["inserts"], out["info"], exc
 
 
@@ -815,7 +804,7 @@ def _top_profile(S, body, pts, z_from, n=3, half=(0.0, 0.0)):
     a point with no hit returns None). Compiles a model with only this body and the meshes it uses."""
     import mujoco
 
-    from roboaide.physics import model as W
+    from roboaide.physics import model
     i, j = _body_chunk(S.world, body)
     chunk = S.world[i:j]
     chunk = re.sub(r'(<body name="' + re.escape(body) + r'"[^>]*?)\s+pos="[^"]+"', r'\1 pos="0 0 0"', chunk, count=1)
@@ -823,7 +812,7 @@ def _top_profile(S, body, pts, z_from, n=3, half=(0.0, 0.0)):
     chunk = re.sub(r'<freejoint[^>]*/>', '', chunk)
     used = set(re.findall(r'mesh="([^"]+)"', chunk))
     meshes = "".join(mm.group(0) for mm in re.finditer(r'<mesh name="([^"]+)"[^>]*/>', S.mesh) if mm.group(1) in used)
-    m = mujoco.MjSpec.from_string(W.head() + "<asset>" + meshes + "</asset><worldbody>" + chunk + "</worldbody></mujoco>").compile()
+    m = mujoco.MjSpec.from_string(model.head() + "<asset>" + meshes + "</asset><worldbody>" + chunk + "</worldbody></mujoco>").compile()
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     gid = np.zeros(1, np.int32)
@@ -840,9 +829,9 @@ def _top_profile(S, body, pts, z_from, n=3, half=(0.0, 0.0)):
 
 
 def _add_columns(S, key, sp, segments, bodies):
-    from roboaide.physics import soft_surface as SS
+    from roboaide.physics import soft_surface
     p = dict(sp)
-    kw = {k: float(p[k]) for k in ("k_area", "tau", "mass_area", "couple", "travel", "over_in", "over_seam", "chamfer", "edge_over", "solmix", "knee", "k2_ratio") if k in p}
+    kw = {k: float(p[k]) for k in ("k_area", "tau", "mass_area", "couple", "travel", "over_in", "over_seam", "chamfer", "edge_over", "knee", "k2_ratio") if k in p}
     kw.update({k: p[k] for k in ("solref", "solimp", "condim", "gravcomp", "couple_across", "limit_solref", "limit_solimp", "shape", "priority") if k in p})
     if "friction" in p:
         kw["friction"] = tuple(float(v) for v in str(p["friction"]).split())
@@ -850,11 +839,11 @@ def _add_columns(S, key, sp, segments, bodies):
         kw["drop"] = sp["_drop"]
     if sp.get("_short_base") is not None:
         kw["short_base"] = float(sp["_short_base"])
-    out = SS.column_surface(key, segments, int(p["ny"]), float(p["pitch_x"]), **kw)
+    out = soft_surface.column_surface(key, segments, int(p["ny"]), float(p["pitch_x"]), **kw)
     S.mesh += out["asset"]
     info = out["info"]
     tx = _spring_tendon(info, sp)
-    S.contact += SS.column_excludes(info, bodies) + (f'</contact><tendon>{tx}</tendon><contact>' if tx else "")
+    S.contact += soft_surface.column_excludes(info, bodies) + (f'</contact><tendon>{tx}</tendon><contact>' if tx else "")
     S.soft_springs = dict(getattr(S, "soft_springs", None) or {}, **{key: info})
     return out
 
@@ -985,9 +974,9 @@ def semi_pillow_pose(S, deg, local_pos=(-0.746, -0.0135, 0.107), local_tilt_deg=
     [x, y, z, qw, qx, qy, qz]."""
     import mujoco
 
-    from roboaide.physics import model as W
+    from roboaide.physics import model
     i, j = _body_chunk(S.world, "bed_Base")
-    m = mujoco.MjSpec.from_string(W.head() + "<asset>" + S.mesh + "</asset><worldbody>" + S.world[i:j] + "</worldbody></mujoco>").compile()
+    m = mujoco.MjSpec.from_string(model.head() + "<asset>" + S.mesh + "</asset><worldbody>" + S.world[i:j] + "</worldbody></mujoco>").compile()
     d = mujoco.MjData(m)
     d.qpos[m.jnt_qposadr[m.joint("bed_backrest").id]] = np.radians(deg)
     mujoco.mj_kinematics(m, d)

@@ -564,12 +564,15 @@ class Driver:
 
     def _write_hold(self, ff=None, qd_ref=None):
         d = self.data
+        ff, qd_ref = ff or {}, qd_ref or {}
+        qfrc_bias, qpos, ctrl = d.qfrc_bias, d.qpos, d.ctrl
         for n in self.jid:
             group = self.group_of[n]
             # gravity + Coriolis compensation (computed by the controller from the model and output by the motors, like the real
             # robot's gravity compensation)
-            bias = float(d.qfrc_bias[self.vadr[n]])
+            bias = float(qfrc_bias[self.vadr[n]])
             e = self.limits[n]["effort"]
+            # min(max(x, lo), hi) is np.clip on one number, bit for bit (NaN included), without numpy's per-call overhead
             if self.mode[group] == "position":
                 # One actuator of the position loop outputs the whole torque: kp(q_ref - q) + kv(q̇_ref - q̇) + τ_ff, clipped only once (= the
                 # motor torque limit). The velocity feed-forward and compensation torque are converted into an offset of the target position:
@@ -577,15 +580,15 @@ class Driver:
                 kp, kv = self.gains[n]
                 # integral term (the real joints have a PID position loop, the SDK has get/set_position_pid_gain): removes the static error
                 # under load; the integral is limited to half the rated torque
-                err = self.hold[n] - float(d.qpos[self.qadr[n]])
-                self.integ[n] = float(np.clip(self.integ[n] + KI_RATIO * kp * err * self.dt, -0.5 * e, 0.5 * e))
-                extra = bias + (ff or {}).get(n, 0.0) + kv * (qd_ref or {}).get(n, 0.0) + self.integ[n]
-                d.ctrl[self.apos[n]] = self.hold[n] + extra / kp
-                d.ctrl[self.aff[n]] = 0.0
+                err = self.hold[n] - float(qpos[self.qadr[n]])
+                self.integ[n] = float(min(max(self.integ[n] + KI_RATIO * kp * err * self.dt, -0.5 * e), 0.5 * e))
+                extra = bias + ff.get(n, 0.0) + kv * qd_ref.get(n, 0.0) + self.integ[n]
+                ctrl[self.apos[n]] = self.hold[n] + extra / kp
+                ctrl[self.aff[n]] = 0.0
             else:
                 # relaxed mode (gravity compensation, impedance): the position loop keeps only a little damping, torque goes through the feed-forward actuator
-                d.ctrl[self.apos[n]] = float(d.qpos[self.qadr[n]])
-                d.ctrl[self.aff[n]] = float(np.clip(bias + (ff or {}).get(n, 0.0), -e, e))
+                ctrl[self.apos[n]] = float(qpos[self.qadr[n]])
+                ctrl[self.aff[n]] = float(min(max(bias + ff.get(n, 0.0), -e), e))
 
     def _hold_done(self, task, t_reached):
         if task.get("reached") is None:

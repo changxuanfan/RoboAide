@@ -10,11 +10,9 @@ import types
 
 from PIL import Image
 
-from roboaide.harness import observe as O
+from roboaide.harness import observe
 from roboaide.render import presets
-from roboaide.robots import cameras as CAM
-from roboaide.robots import interface
-from roboaide.robots import tool_layer as TL
+from roboaide.robots import cameras, interface, tool_layer
 from tests.helpers import Check
 
 c = Check("look_image")
@@ -22,8 +20,8 @@ W, H = presets.AGENT["res"]
 Q = presets.AGENT["jpeg_quality"]
 c.ok("the robot's view preset is 854 x 480, JPEG quality 85", (W, H, Q) == (854, 480, 85), (W, H, Q))
 c.ok("the harness takes its sizes and JPEG quality from the preset: camera and ground truth 854 x 480, quality 85; the camera table's long side 854",
-     O.SIZES["camera"] == O.SIZES["ground_truth"] == (W, H) == CAM.DEFAULT_COLOUR_SIZE and O.JPEG_QUALITY == Q and CAM.COLOUR_LONG_SIDE == W,
-     (O.SIZES, O.JPEG_QUALITY, CAM.COLOUR_LONG_SIDE))
+     observe.SIZES["camera"] == observe.SIZES["ground_truth"] == (W, H) == cameras.DEFAULT_COLOUR_SIZE and observe.JPEG_QUALITY == Q and cameras.COLOUR_LONG_SIDE == W,
+     (observe.SIZES, observe.JPEG_QUALITY, cameras.COLOUR_LONG_SIDE))
 
 
 def quality(data):
@@ -39,15 +37,15 @@ def quality(data):
 
 
 m, d, rob = interface.build_lineup_empty("stretch3")
-L = TL.LineupLayer(rob)
+L = tool_layer.LineupLayer(rob)
 b = types.SimpleNamespace(robot=L, reg=types.SimpleNamespace(cameras={}), model=m, data=d)
 with tempfile.TemporaryDirectory() as tmp:
     ep = types.SimpleNamespace(b=b, log=types.SimpleNamespace(dir=tmp, mute=False, image=lambda rec: None), sim_time=lambda: 0.0,
                                event=lambda *a, **k: None, cur_call=1)
-    cams = O.Cameras(ep, "camera", O.MujocoImages())
-    head = next(x["colour"] for x in CAM.ROBOTS["stretch3"] if "head" in x["where"] and x.get("turns", 0) % 2)
+    cams = observe.Cameras(ep, "camera", observe.MujocoImages())
+    head = next(x["colour"] for x in cameras.ROBOTS["stretch3"] if "head" in x["where"] and x.get("turns", 0) % 2)
     names = sorted(L.cameras())
-    recs, err = cams.shoot(names[:O.MAX_IMAGES_PER_CALL])
+    recs, err = cams.shoot(names[:observe.MAX_IMAGES_PER_CALL])
     rows = {}
     for r in recs:
         data = open(os.path.join(tmp, "workspace", r["path"]), "rb").read()

@@ -290,7 +290,8 @@ def set_jets(jets, coll):
             ob.data = me
             if old.users == 0:
                 bpy.data.meshes.remove(old)
-        ob.hide_render = False
+        if ob.hide_render:                     # written only when it changes (any write rebuilds the render dependency graph)
+            ob.hide_render = False
     for name, ob in _objs.items():
-        if name not in live:
+        if name not in live and not ob.hide_render:
             ob.hide_render = True

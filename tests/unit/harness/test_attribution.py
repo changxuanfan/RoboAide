@@ -15,8 +15,7 @@ import shutil
 import mujoco
 import numpy as np
 
-from roboaide.harness import predicates as P
-from roboaide.harness import rules, runner
+from roboaide.harness import predicates, rules, runner
 from roboaide.harness.agent.main import ScriptedAgent
 from roboaide.harness.backend import MujocoBackend, Registry
 from tests.helpers import TOY, TOY_SCRIPTS, Check, tmpdir
@@ -101,12 +100,12 @@ class FakeRobot:
         return False
 
 
-def attr_scene():
-    from roboaide.behaviors import World as SimWorld
-    m = mujoco.MjModel.from_xml_string(XML)
+def attr_scene(xml=XML):
+    from roboaide.behaviors import World
+    m = mujoco.MjModel.from_xml_string(xml)
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
-    sim = SimWorld(m, d, [dict(name="bin", type="CoupledJoints", bind=dict(leader="pedal", follower="lid", follower_spring="lid"), params=dict(mode="follow", stiffness=2.0))], frames={}, fields={})
+    sim = World(m, d, [dict(name="bin", type="CoupledJoints", bind=dict(leader="pedal", follower="lid", follower_spring="lid"), params=dict(mode="follow", stiffness=2.0))], frames={}, fields={})
     ref = [None]
     b = MujocoBackend("attr", m, d, sim, FakeResident(), Registry(), object_names=["box_a", "box_b", "box_c", "box_d", "box_e", "box_f"])
     ref[0] = b
@@ -123,6 +122,13 @@ sh = {n: A.shares("object", n) for n in ("box_a", "box_b", "box_c", "box_d", "bo
 fmt = lambda d: {k: round(v, 2) for k, v in d.items()} if d else d
 c.ok("the robot pushes A: all of A's displacement is booked to the robot (direct contact)", sh["box_a"] and sh["box_a"]["robot"] > 0.95, fmt(sh["box_a"]))
 c.ok("A hits B: B's displacement is booked to the robot too (chain, first mover)", sh["box_b"] and sh["box_b"]["robot"] > 0.95 and A.last("object", "box_b") == "robot", fmt(sh["box_b"]))
+b1 = attr_scene(XML.replace('timestep="0.002"', 'timestep="0.001"'))     # the same scene at 1 ms: ticks every 0.01 s of simulated time either way
+b1.start_attribution()
+for _ in range(int(3.0 / b1.dt)):
+    b1.step()
+sh1 = {n: b1.attrib.shares("object", n) for n in ("box_a", "box_b")}
+c.ok("attribution ticks every 0.01 s: 5 steps at 2 ms, 10 at 1 ms", (A.every, b1.attrib.every) == (5, 10), (A.every, b1.attrib.every))
+c.ok("at 1 ms A and B are booked to the robot as at 2 ms", all(sh1[n] and sh1[n]["robot"] > 0.95 for n in sh1), {n: fmt(v) for n, v in sh1.items()})
 c.ok("the robot lifts C and lets go: while held, the robot writes its pose; falling after the release is still the robot's (inertia); all of C's path is booked to the robot", A.s["path"][A.obj_index["box_c"], 0] > 0.4
      and A.s["path"][A.obj_index["box_c"], 1] < 0.01, A.s["path"][A.obj_index["box_c"]].round(3).tolist())
 c.ok("the robot taps D (2.5 m/s): D sliding away is booked to the robot (its velocity + inertia)", sh["box_d"] and sh["box_d"]["robot"] > 0.95, fmt(sh["box_d"]))
@@ -138,11 +144,11 @@ c.ok("shares: the parties' displacement vectors add up to the total displacement
 rep = A.report(watch=["box_a"])
 c.ok("report: each thing with each party's path, the shares and who acted last; the summary counts things by \"who mostly moved it\"", rep["summary"]["objects_moved_mostly_by"] == {"robot": 5, "physics": 1}
      and {r["thing"] for r in rep["things"]} >= {"box_a", "box_b", "box_c", "box_d", "box_e", "box_f", "pedal", "lid"}, rep["summary"])
-atom = lambda **p: P.ATOMS["caused_by"]["fn"](b, dict(dict(mode="share", min_share="const:caused_by_min_share"), **p), rules.Constants())
+atom = lambda **p: predicates.ATOMS["caused_by"]["fn"](b, dict(dict(mode="share", min_share="const:caused_by_min_share"), **p), rules.Constants())
 c.ok("predicate caused_by: the three modes share / last / any", atom(who="robot", object="box_b") and not atom(who="physics", object="box_b") and atom(who="robot", object="box_e", mode="last")
      and atom(who="physics", object="box_f") and atom(who="robot", joint="lid") and atom(who="robot", obs="bin.engaged", mode="last") and not atom(who="robot", object="box_f", mode="any"))
-c.raises("the who of caused_by can only be robot / physics", lambda: P.compile_formula({"caused_by": {"who": "resident", "object": "box_a"}}, "t", rules.Constants()), P.FormulaError, ["robot/physics"])
-c.raises("the parameters of caused_by: exactly one of object / joint / obs", lambda: P.compile_formula({"caused_by": {"who": "robot", "object": "box_a", "joint": "lid"}}, "t", rules.Constants()), P.FormulaError, ["exactly one"])
+c.raises("the who of caused_by can only be robot / physics", lambda: predicates.compile_formula({"caused_by": {"who": "resident", "object": "box_a"}}, "t", rules.Constants()), predicates.FormulaError, ["robot/physics"])
+c.raises("the parameters of caused_by: exactly one of object / joint / obs", lambda: predicates.compile_formula({"caused_by": {"who": "robot", "object": "box_a", "joint": "lid"}}, "t", rules.Constants()), predicates.FormulaError, ["exactly one"])
 # checkpoint restore: the ledger goes back with it, and going on gives the same result
 b2 = attr_scene()
 b2.start_attribution()
@@ -168,7 +174,7 @@ c.ok("the one-line result states the part done by the robot", "part done by the 
 # ---------------------------------------------------------------- 3. direction
 C = rules.Constants()
 face_x = dict(shoulders={"L": [0, 0.2, 1.4], "R": [0, -0.2, 1.4]})       # standing, facing +x: right hand toward -y
-side = lambda e, pt: tuple(round(v, 3) for v in P.side_of(e, pt, C))
+side = lambda e, pt: tuple(round(v, 3) for v in predicates.side_of(e, pt, C))
 c.ok("standing, facing +x: (0, -0.5) is right, (0, 0.5) is left, (0.6, 0) straight in front", side(face_x, [0, -0.5, 1])[0] > 0.1 and side(face_x, [0, 0.5, 1])[0] < -0.1 and side(face_x, [0.6, 0, 1])[1] > 0.5)
 lying = dict(shoulders={"L": [-0.6, 0.18, 0.7], "R": [-0.6, -0.18, 0.7]})   # lying flat, head toward -x (west): right hand to the south (-y), "front" toward the feet (+x)
 c.ok("lying flat, head to the west: the bedside table on the south side is on her right, \"front\" is toward the feet", side(lying, [-0.5, -0.8, 0.6])[0] > 0.5 and side(lying, [0.4, 0, 0.6])[1] > 0.9)
@@ -189,7 +195,7 @@ class V:
 
 
 v = V(lying, dict(cup=[-0.5, -0.8, 0.6], far=[-0.5, -2.5, 0.6], mid=[-0.2, -0.1, 0.6], foot=[0.3, 0.05, 0.6]))
-so = lambda o, s: P.ATOMS["side_of_resident"]["fn"](v, dict(object=o, side=s, within="const:side_of_resident_max_m"), C)
+so = lambda o, s: predicates.ATOMS["side_of_resident"]["fn"](v, dict(object=o, side=s, within="const:side_of_resident_max_m"), C)
 c.ok("predicate side_of_resident: right, not left; too far (> 1.5 m) does not count; centred (lateral < 0.1 m) counts as neither side; toward the feet counts as front", so("cup", "right") and not so("cup", "left") and not so("far", "right")
      and not so("mid", "right") and not so("mid", "left") and so("foot", "front") and not so("cup", "front"))
 

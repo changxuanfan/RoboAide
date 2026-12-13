@@ -27,24 +27,37 @@ def _module(room):
     return importlib.import_module(f"benchmark.{room}.room")
 
 
+ALL_ON = dict(evening=1.0, night=1.0)     # a lamp without a preset for the time: on in the evening and at night
+
+
+def lamp_on(row, time="day", default=ALL_ON):
+    """The on factor (0 = off, else a dimming factor) of a layout `light` row at a time of day. By day every lamp is on at full level
+    (the home keeps its lights on by day, as S01's care room; the exposure is calibrated for it), whatever the row's day preset says.
+    Evening and night: the row's `presets` {evening|night: bool or factor} over `default` (each room keeps its own default for rows
+    without a preset). "morning" is the day."""
+    if time in ("day", "morning"):
+        return 1.0
+    on = dict(default)
+    for k, v in (row.get("presets") or {}).items():
+        on[k] = float(v) if not isinstance(v, bool) else (1.0 if v else 0.0)
+    return on.get(time, 0.0)
+
+
 def lamp_row(row, time="day", default_kelvin=3000, lm_per_w=90.0):
     """A layout v2 `light` row as a renderer light with S01's conversion (presets.power_from_lumens, CCT_RGB; white balance 4000 K).
     Keys accepted: lm | lumens | power_w (x lm_per_w), kelvin | cct, kind area|spot|point, size, dir, presets {day|evening|night}.
-    By day a home's lamps are off unless the row's preset says otherwise."""
-    from roboaide.render import presets as P
-    on = dict(day=0.0, evening=1.0, night=1.0)
-    for k, v in (row.get("presets") or {}).items():
-        on[k] = float(v) if not isinstance(v, bool) else (1.0 if v else 0.0)
-    f = on.get("day" if time in ("day", "morning") else time, 0.0)
+    By day every lamp is on (lamp_on)."""
+    from roboaide.render import presets
+    f = lamp_on(row, time)
     if f <= 0:
         return None
     k = int(row.get("kelvin", row.get("cct", default_kelvin)))
-    k = min(P.CCT_RGB, key=lambda c: abs(c - k))
+    k = min(presets.CCT_RGB, key=lambda c: abs(c - k))
     lm = float(row.get("lm") or row.get("lumens") or float(row.get("power_w", 10.0)) * lm_per_w)
     kind = str(row.get("kind", "area")).upper()
     cone = float(row.get("spot_deg", 60.0)) if kind == "SPOT" else None            # a spot's lumens leave through its cone (presets)
-    L = dict(name=row.get("light") or row.get("name"), pos=tuple(row["pos"]), power=P.power_from_lumens(lm * f, k, cone=cone, blend=0.5),
-             color=tuple(P.CCT_RGB[k]), type=kind if kind in ("AREA", "SPOT", "POINT") else "AREA", lumens=round(lm * f, 1), kelvin=k)
+    L = dict(name=row.get("light") or row.get("name"), pos=tuple(row["pos"]), power=presets.power_from_lumens(lm * f, k, cone=cone, blend=0.5),
+             color=tuple(presets.CCT_RGB[k]), type=kind if kind in ("AREA", "SPOT", "POINT") else "AREA", lumens=round(lm * f, 1), kelvin=k)
     if row.get("fixture") and row.get("parent_relative"):
         L["parent"] = row["fixture"]
     if L["type"] == "AREA":
@@ -141,7 +154,6 @@ def _s01(time="day", state="lying", lights=None):
     """S01 as its build() makes it (default opening: lying, lite off, TV on), row for row, with one exception: the `corridor` row, the
     stand-in corridor that S01's single-room mode puts outside its north wall, lies in the home's living room and kitchen; in home
     mode the shell builds what is outside S01's walls, so that row is left out. Nothing inside S01 changes."""
-    import os as _os
 
     from benchmark.s01 import room
     from roboaide.render import presets
@@ -191,8 +203,7 @@ def _s01(time="day", state="lying", lights=None):
         decor_textures = s01_decor.textures()
         skipped.append(f"S01 decor added as build_room adds it ({len(decor_textures)} textures)")
     lights = [dict(pos=(x, y, room.H - 0.06), size=(0.3, 0.3), power=p, color=(1.0, 0.95, 0.88)) for (x, y), p in zip(room.LAMPS, (55, 40))]
-    look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=0.8, hidden=room.quilt_hidden(state, room.STATES[state][1]),
-                hdri=_os.path.join(room.HDRI_DIR, "xiequ_yuan.hdr"), hdri_strength=1.6, hdri_rot=120.0, hdri_view=3.0, hdri_hsv=(0.43, 0.80, 1.0))
+    look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=0.8, hidden=room.quilt_hidden(state, room.STATES[state][1]))
     look["sun"] = dict(dir=(0.35, 0.80, -0.48), strength=4.0, color=(1.0, 0.93, 0.82), angle=1.0)
     look = presets.s01_look(look, "standard", time=time)
     look.pop("backdrop", None)                           # no projected backdrop in the home
@@ -325,7 +336,7 @@ def _s02(time="day", opening="empty", lights=None, drop_objects=()):
 
 
 def _s03(time="day", state="empty", raining=False, lights=None, drop=()):
-    """drop: layout row names left out (benchmark/s03/people.cleared: the loose things where an opening's person goes)."""
+    """drop: layout row names left out (benchmark/s03/devices/people.cleared: the loose things where an opening's person goes)."""
     m = _module("s03")
     S = m.make_scene()
     S.meta_equality = True                               # room.build: objects' meta equalities, the opening state
@@ -339,7 +350,7 @@ def _s03(time="day", state="empty", raining=False, lights=None, drop=()):
             skipped.append(f"object {row['name']} ({row['object']}): the shell places the kit fixture of this opening")
             continue
         if row.get("name") in drop:
-            skipped.append(f"object {row['name']}: cleared for the old person (benchmark/s03/people.CLEAR)")
+            skipped.append(f"object {row['name']}: cleared for the old person (benchmark/s03/devices/people.CLEAR)")
             continue
         _add(S, row, skipped)
     _s03_after_rows(m, S)
@@ -376,8 +387,8 @@ def _s03_after_rows(m, S):
             if inst.startswith("laundry_") and f'<body name="{inst}_hanger"' in S.world:
                 S.contact += f'<exclude body1="crank_rack_carrier" body2="{inst}_hanger"/>'
     if "wheelchair_cushion" in S.used:
-        from benchmark.s01.devices import soft as s01_soft
-        s01_soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
+        from benchmark.s01.devices import soft
+        soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
 
 
 S04_DROP_OBJECTS = {"room_shell_shower", "room_shell", LEGACY_BATH_DOOR}
@@ -424,15 +435,15 @@ def _s04(time="day", opening="wheelchair", lights=None):
         skipped.append(f"{n_ctx} shell_standin context geoms (S01 beyond the slider): the home has S01 itself")
     # S04's own enclosure (shell_standin, from S04's shell.json) is the bath's interior in home mode, clipped to the bath layer box
     # (benchmark/home/shell/bath.py); room_shell_home is cut back by the same box
-    from benchmark.home.shell import bath as _bath
-    box = _bath.layer_box()
-    S.world, clip = _bath.clip_standin(S.world, box, plan_cut=PLAN_CUT)
+    from benchmark.home.shell import bath
+    box = bath.layer_box()
+    S.world, clip = bath.clip_standin(S.world, box, plan_cut=PLAN_CUT)
     skipped.append(f"S04 standin clipped to the bath layer box {box['depth']}: {clip['clipped']} clipped, {clip['dropped']} dropped, "
                    f"{clip['kept']} unchanged")
     if clip.get("missing_body"):
         gaps.append("S04's standin body room_shell not found: the bath interior surfaces are missing in home mode")
     if home_shell_available():
-        why = _bath.stale(json.load(open(os.path.join(paths.object_dir(HOME_SHELL), "object.json"), encoding="utf-8")), box)
+        why = bath.stale(json.load(open(os.path.join(paths.object_dir(HOME_SHELL), "object.json"), encoding="utf-8")), box)
         if why:
             gaps.append(why + " (rebuilt by a development tool, not in this repository)")
     for entry in S.looks:
@@ -482,7 +493,7 @@ def _s05(time="day", posture="absent", adult=False, lights=None):
     look = dict(assets=S.looks, lights=[L for L in (lamp_row(r, time) for r in S.lights) if L])
     if hasattr(m, "lamp_targets"):                       # room.build: each lamp's glow targets (the Lamp behaviours drive them)
         look["targets"] = m.lamp_targets({r.get("name") for r in m.layout(posture=posture, time=time, adult=adult)})
-    gaps = ["S05 build() raises NotImplementedError once benchmark.home.shell is importable (its single-room mode must switch to "
+    gaps = ["s05 child_room build() raises NotImplementedError once benchmark.home.shell is importable (its single-room mode must switch to "
             "shell.build('single:s05')); home mode builds it from its Scene/layout here"]
     return dict(scene=_scene(S), look=look, qinit={}, gaps=gaps, skipped=skipped, cameras=S.cameras, lights=lights_check("s05", look, lights),
                 bindings=list(S.bindings), frames=dict(S.frames))       # the adapter's World rows (benchmark/home/behaviors.py)
@@ -492,8 +503,8 @@ def _s06(time="day", **opening):
     m = _module("s06")
     op = dict(m.DEFAULT_OPENING, time=time, **opening)
     S = m.Scene(op)
-    from benchmark.s06.devices import common as device_common  # room.build: spring columns per opening
-    device_common.COLUMNS = op.get("columns", "on") == "on"
+    from benchmark.s06.devices import common  # room.build: spring columns per opening
+    common.COLUMNS = op.get("columns", "on") == "on"
     skipped = []
     rows = list(m.layout(**op))
     if hasattr(S, "light_rows"):                         # room.build (r4): rows whose values follow a light ("if_lit": the lamp glows)

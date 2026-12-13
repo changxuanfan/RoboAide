@@ -23,10 +23,12 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-from roboaide.paths import ROOT
+from roboaide.paths import CACHE, PACKAGE
+from roboaide.physics import contacts
+from roboaide.physics.materials import spring_damping
 from roboaide.resident.joints import _side
 
-BODY_YAML = os.path.join(ROOT, "roboaide", "resident", "data", "body.yaml")
+BODY_YAML = os.path.join(PACKAGE, "resident", "data", "body.yaml")
 # body mass always comes from body.yaml mass_kg; None is the default of assign_mass so that it never overrides body.yaml
 MASS = None
 _CFG = None
@@ -284,8 +286,9 @@ class Body:
     step() after every step."""
 
     def __init__(self, model, data, human=None, prefix=None, mass=None, posture="auto", tone_scale=1.0, record_forces=True,
-                 owner=None, cfg=None):
+                 owner=None, cfg=None, openings=None):
         self.m, self.d = model, data
+        self.openings = openings        # the scene's published openings file (joints.opening_if_at), or None
         self.prefix = prefix if prefix is not None else (human.prefix if human is not None else "p_")
         self.cfg = cfg or config()
         P = self.prefix
@@ -315,8 +318,8 @@ class Body:
         self.set_spring(self.posture)
         keep = data.qpos.copy(), data.qvel.copy(), data.act.copy() if model.na else None
         # uses data for scratch computations and changes the pose: qpos, qvel saved and restored around it
-        from roboaide.physics import drag as _drag  # re-masks the air-drag rows setConst recomputes
-        _drag.set_const(model, data)
+        from roboaide.physics import drag  # re-masks the air-drag rows setConst recomputes
+        drag.set_const(model, data)
         data.qpos[:], data.qvel[:] = keep[0], keep[1]
         if model.na:
             data.act[:] = keep[2]
@@ -336,36 +339,23 @@ class Body:
 
     # ---- parameters
     def _contact_params(self):
-        from roboaide.physics.materials import CONTACT, CONTACT_OF, MATERIALS
+        # every geom: the "skin" material's friction and contact class (materials: contact="tissue"); contact_body.apply_contact
+        # (via grip_contact below) then sets the fitted blocks' collision bits and self-collision classes
+        from roboaide.physics.materials import MATERIALS, contact_class, contact_of
         mat = MATERIALS["skin"]
-        cls = CONTACT[CONTACT_OF["skin"]]
-        from .contact_force import part_of
-        tissue = self.cfg.get("tissue") or {}
-        parts = {p: {"bones": v["bones"]} for p, v in tissue.items()} if tissue else {}
-        self.geom_part = {}
+        cls = contact_class(contact_of("skin"))
+        solref = [float(x) for x in cls["solref"].split()]
+        solimp = [float(x) for x in cls["solimp"].split()]
         for g in self.geoms:
             self.m.geom_contype[g] = 0                         # no collisions among his own geoms
             self.m.geom_conaffinity[g] = 1
             self.m.geom_friction[g] = (mat["mu"], mat["tors"], mat["roll"])
-            solref = [float(x) for x in cls["solref"].split()]
-            part = part_of(self.geoms[g], parts).split(".")[0] if parts else "other"
-            self.geom_part[g] = part
-            k_tissue = (tissue.get(part) or {}).get("k_n_per_mm")
-            # tissue stiffness per part: MuJoCo's direct stiffness and damping form (solref with two negative numbers)
-            if k_tissue:
-                m_ref = float(self.cfg.get("tissue_ref_mass_kg", 2.0))
-                # stiffness in acceleration terms: a linear spring of k N/m when the reference mass m_ref hits it
-                k_acc = float(k_tissue) * 1000.0 / m_ref
-                zeta = float((tissue.get(part) or {}).get("damping_ratio") or self.cfg.get("tissue_damping_ratio", 0.4))
-                b_acc = 2.0 * zeta * np.sqrt(k_acc)
-                solref = [-k_acc, -b_acc]
             self.m.geom_solref[g] = solref
-            self.m.geom_solimp[g] = [float(x) for x in cls["solimp"].split()]
-            self.m.geom_solmix[g] = cls["solmix"]
+            self.m.geom_solimp[g] = solimp
             self.m.geom_condim[g] = 3
         # Palm pads and fingertips get condim 4 (torsional friction; everything was set to condim 3 above, so this comes after);
-        # then the tissue contact (contact_body.apply_contact): solref / solimp / solmix of the fitted geoms, the bits for
-        # contact with other things, and the self-collision classes and bits are all set by it (overriding the tissue parameters above)
+        # then the tissue contact (contact_body.apply_contact): the bits for contact with other things and the self-collision classes
+        # and bits
         from .contact_body import grip_contact
         self.n_grip = grip_contact(self.m, self.prefix)
 
@@ -386,7 +376,7 @@ class Body:
             ax = (spec_bones.get(name[:-2] if _side(name) else name) or {}).get("axes", [])
             z = np.array([float((a.get("damping") or {}).get("ratio") or zeta) if isinstance(a.get("damping"), dict) else zeta for a in ax]) \
                 if len(ax) == len(di) else zeta
-            m.dof_damping[di] = 2 * z * np.sqrt(k * I)
+            m.dof_damping[di] = spring_damping(2 * z * np.sqrt(k * I), k, m.opt.timestep)   # less the step's k·dt
 
     # ---- joints (roboaide/resident/joints.py): single-axis joints and welded bones
     # Range, limit softness, tone and couplings are in the MJCF (the joints.yaml definition table) and handled by the engine: no
@@ -412,9 +402,9 @@ class Body:
         # _opening still points to semi.json): ignore it and recognise the current posture
         if op and isinstance(self.posture, str) and op.get("state") not in (None, self.posture):
             op = None
-        # no human given but the body sits in this posture's opening: use the file's spring zeros anyway
-        if not op and isinstance(self.posture, str):
-            op = joints.opening_if_at(self.jio, self.posture)
+        # no opening from the human but the body sits in this posture's opening of the scene's file: use its spring zeros anyway
+        if not op and self.openings and isinstance(self.posture, str):
+            op = joints.opening_if_at(self.jio, self.posture, self.openings)
         # kept when the spring zeros come from the opening file (settle2.settle_in_scene's from_opening uses it by default)
         self.v2_opening = op or None
         # opening produced by settling (joints.apply_opening): spring zeros from the file, not the per-posture offsets of body.yaml
@@ -529,12 +519,12 @@ class Body:
 
     # ---- continuous blending of the sitting collision geoms (contact_body.fit_sit)
     def _setup_blend(self, human):
-        from . import contact_body as cb
+        from . import contact_body
         self._blend, self._w = [], {}
         if human is not None and getattr(human, "_contact_body_sit", None):
             rest, sit = human._contact_body, human._contact_body_sit
         else:
-            rest, sit = cb._INSTALLED.get(self.prefix, ({}, {}))
+            rest, sit = contact_body._INSTALLED.get(self.prefix, ({}, {}))
         if not sit:
             return
         names = {mujoco.mj_id2name(self.m, mujoco.mjtObj.mjOBJ_GEOM, g): g for g in self.geoms}
@@ -542,7 +532,7 @@ class Body:
             for k, (a, b) in enumerate(zip(rest[bone], ps)):
                 g = names.get(f"{self.prefix}col_{bone}_{k}")
                 if g is not None:
-                    self._blend.append((g, bone, cb.compiled(a), cb.compiled(b)))
+                    self._blend.append((g, bone, contact_body.compiled(a), contact_body.compiled(b)))
                     if hasattr(self.m, "geom_sameframe"):
                         # Geoms whose compiled pose coincides with the body (small spheres of the rest set) are marked "same frame as
                         # the body" and their own pose is skipped in kinematics; to change the pose at run time this flag must be
@@ -553,7 +543,7 @@ class Body:
             nm = list(self.jio.dof_names(name))
             tab = {"upperleg01": self._hips, "lowerleg01": self._knees, "lowerarm01": self._elbows}.get(name[:-2])
             if tab is not None and "flex" in nm:
-                tab[name[-1]] = cb.HingeFlex(name, qi[nm.index("flex")])
+                tab[name[-1]] = contact_body.HingeFlex(name, qi[nm.index("flex")])
 
     def sit_weights(self):
         """{bone: w}: each thigh by its own hip flexion, pelvis and lower trunk by the mean of both sides, lower legs by knee
@@ -784,17 +774,16 @@ def contact_held(body, min_n=HELD_MIN_N):
     Returns the set of joint names."""
     m, d = body.m, body.d
     touched = set()
-    f6 = np.zeros(6)
     geoms = body.geoms
-    for i in range(d.ncon):
-        c = d.contact[i]
-        if c.efc_address < 0:
+    T = contacts.table(m, d)
+    for i in range(T.n):
+        if not T.active[i]:
             continue
-        g1, g2 = int(c.geom1), int(c.geom2)
+        g1, g2 = int(T.geom[i, 0]), int(T.geom[i, 1])
         in1, in2 = g1 in geoms, g2 in geoms
         if not (in1 or in2):
             continue
-        mujoco.mj_contactForce(m, d, i, f6)
+        f6 = T.force(i)
         if f6[0] < min_n:
             continue
         if in1:
@@ -811,7 +800,7 @@ def contact_held(body, min_n=HELD_MIN_N):
     return held
 
 
-CALIB_CACHE = os.path.join(ROOT, "out", "runtime", "resident_calib")
+CALIB_CACHE = os.path.join(CACHE, "resident_calib")
 
 
 def scene_key(body, extra=""):

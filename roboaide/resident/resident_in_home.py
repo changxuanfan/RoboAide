@@ -35,11 +35,10 @@ from scipy.spatial.transform import Rotation as R
 
 from roboaide import paths
 
-from . import handover
-from . import household_poses as ho
+from . import handover, household_poses
 
-OPENINGS_FILE = os.path.join(paths.ROOT, "roboaide", "resident", "data", "old_person_openings.json")
-S01_OPENINGS = os.path.join(paths.ROOT, "benchmark", "s01", "data", "openings.json")      # read only
+OPENINGS_FILE = os.path.join(paths.PACKAGE, "resident", "data", "old_person_openings.json")
+S01_OPENINGS = paths.room_data("s01", "openings.json")      # read only
 ANCHOR = "wheelchair_frame_r"            # the wheelchair's root body (S01's wheelchair opening is stored against it)
 
 # The S02 dining table (top 0.76 m, 0.693 m clear under the slim aprons, 1.60 x 0.90 m;
@@ -128,22 +127,22 @@ def dining_xml(edge_y, cx=0.0, c=None):
     """The dining table, its near (south) edge at y = edge_y facing -y... the table lies at y < edge_y (in front of a person facing -y)."""
     c = c or DINING
     yc = edge_y - c["d"] / 2
-    s = ho._box("dining_top", (cx, yc, c["top"] - c["board"] / 2), (c["w"] / 2, c["d"] / 2, c["board"] / 2), "wood_finished", rgba="0.72 0.58 0.42 1")
+    s = household_poses._box("dining_top", (cx, yc, c["top"] - c["board"] / 2), (c["w"] / 2, c["d"] / 2, c["board"] / 2), "wood_finished", rgba="0.72 0.58 0.42 1")
     za = c["top"] - c["board"] - c["apron"] / 2
-    s += ho._box("dining_apron_n", (cx, edge_y - c["apron_in"] - 0.01, za), (c["w"] / 2 - 0.06, 0.01, c["apron"] / 2), "wood_finished")
-    s += ho._box("dining_apron_s", (cx, edge_y - c["d"] + c["apron_in"] + 0.01, za), (c["w"] / 2 - 0.06, 0.01, c["apron"] / 2), "wood_finished")
+    s += household_poses._box("dining_apron_n", (cx, edge_y - c["apron_in"] - 0.01, za), (c["w"] / 2 - 0.06, 0.01, c["apron"] / 2), "wood_finished")
+    s += household_poses._box("dining_apron_s", (cx, edge_y - c["d"] + c["apron_in"] + 0.01, za), (c["w"] / 2 - 0.06, 0.01, c["apron"] / 2), "wood_finished")
     zl = (c["top"] - c["board"]) / 2
     for i, (sx, sy) in enumerate([(-1, 0), (1, 0), (-1, 1), (1, 1)]):
-        s += ho._box(f"dining_leg{i}", (cx + sx * (c["w"] / 2 - 0.06), edge_y - 0.06 - sy * (c["d"] - 0.12), zl), (c["leg"] / 2, c["leg"] / 2, zl), "wood_finished")
+        s += household_poses._box(f"dining_leg{i}", (cx + sx * (c["w"] / 2 - 0.06), edge_y - 0.06 - sy * (c["d"] - 0.12), zl), (c["leg"] / 2, c["leg"] / 2, zl), "wood_finished")
     return s
 
 
 def coffee_xml(cx, cy):
     c = COFFEE
-    s = ho._box("coffee_top", (cx, cy, c["top"] - c["board"] / 2), (c["d"] / 2, c["w"] / 2, c["board"] / 2), "wood_finished", rgba="0.45 0.32 0.22 1")
+    s = household_poses._box("coffee_top", (cx, cy, c["top"] - c["board"] / 2), (c["d"] / 2, c["w"] / 2, c["board"] / 2), "wood_finished", rgba="0.45 0.32 0.22 1")
     zl = (c["top"] - c["board"]) / 2
     for i, (sx, sy) in enumerate([(-1, -1), (1, -1), (-1, 1), (1, 1)]):
-        s += ho._box(f"coffee_leg{i}", (cx + sx * (c["d"] / 2 - 0.04), cy + sy * (c["w"] / 2 - 0.04), zl), (0.02, 0.02, zl), "wood_finished")
+        s += household_poses._box(f"coffee_leg{i}", (cx + sx * (c["d"] / 2 - 0.04), cy + sy * (c["w"] / 2 - 0.04), zl), (0.02, 0.02, zl), "wood_finished")
     return s
 
 
@@ -152,13 +151,13 @@ def sofa3_xml():
     c = SOFA3
     st, ct, dp, w = c["seat_top"], c["cushion_t"], c["depth"], c["w"]
     uph = "0.55 0.50 0.45 1"
-    s = ho._box("sofa_base", (0, 0.06, c["base_h"] / 2), (w / 2 + c["arm_w"], dp / 2 + 0.1, c["base_h"] / 2), "wood_finished")
-    s += ho._box("sofa_cushion", (0, 0, st - ct / 2), (w / 2, dp / 2, ct / 2), "foam", rgba=uph)
+    s = household_poses._box("sofa_base", (0, 0.06, c["base_h"] / 2), (w / 2 + c["arm_w"], dp / 2 + 0.1, c["base_h"] / 2), "wood_finished")
+    s += household_poses._box("sofa_cushion", (0, 0, st - ct / 2), (w / 2, dp / 2, ct / 2), "foam", rgba=uph)
     a = np.radians(c["back_tilt_deg"])
     bc = (0, dp / 2 + c["back_t"] / 2 + np.sin(a) * c["back_h"] / 2 - 0.02, st - 0.02 + np.cos(a) * c["back_h"] / 2)
-    s += ho._box("sofa_back", bc, (w / 2, c["back_t"] / 2, c["back_h"] / 2), "foam", euler=(np.degrees(a), 0, 0), rgba=uph)
+    s += household_poses._box("sofa_back", bc, (w / 2, c["back_t"] / 2, c["back_h"] / 2), "foam", euler=(np.degrees(a), 0, 0), rgba=uph)
     for i, sx in enumerate((1, -1)):
-        s += ho._box(f"sofa_arm{i}", (sx * (w / 2 + c["arm_w"] / 2), 0.06, c["arm_top"] / 2), (c["arm_w"] / 2, dp / 2 + 0.1, c["arm_top"] / 2), "foam", rgba=uph)
+        s += household_poses._box(f"sofa_arm{i}", (sx * (w / 2 + c["arm_w"] / 2), 0.06, c["arm_top"] / 2), (c["arm_w"] / 2, dp / 2 + 0.1, c["arm_top"] / 2), "foam", rgba=uph)
     return s, (np.array([0.0, 0.0, st]), 0.0)
 
 
@@ -231,12 +230,12 @@ def geom_points(m, d, g, n=240):
 def table_edge_for(m, d, h, clear=TABLE_CLEAR_M, tab=None):
     """Where the dining table's edge goes in front of the posed wheelchair and person: the front-most point (smallest y) of everything
     that cannot pass under the top (wheelchair shapes and his collision blocks reaching above the knee clearance) less `clear`."""
-    from . import contact_body as cb
+    from . import contact_body
     tab = tab or DINING
     under = tab["top"] - tab["board"] - tab["apron"] - 0.005
     ys = []
     # his blocks count whatever their collision bits (in the first pass his Body is not built yet and they are all off)
-    for g in _wc_geoms(m) + sorted(cb.geoms_of(m, h.prefix)):
+    for g in _wc_geoms(m) + sorted(contact_body.geoms_of(m, h.prefix)):
         P = geom_points(m, d, g)
         P = P[(P[:, 2] > under) & (P[:, 2] < tab["top"] + 0.30)]
         if len(P):
@@ -268,8 +267,8 @@ def pose(sc):
         _face(h, 0.0)
         c = SOFA3
         h.set_root(pos=np.r_[SOFA_SEAT_X, 0.0, 1.0])
-        ho._seat(h, c["seat_top"], c["depth"] / 2, gap=0.03)
-        ho._feet_down(h, 0.0)
+        household_poses._seat(h, c["seat_top"], c["depth"] / 2, gap=0.03)
+        household_poses._feet_down(h, 0.0)
     h.mj.mj_kinematics(m, d)
     if spec.get("head"):
         h.set_pose(HEAD[spec["head"]])
@@ -287,7 +286,7 @@ def arm_target(sc, side, place, palm):
     m, d, h = sc["model"], sc["data"], sc["human"]
     sx = 1.0 if side == "L" else -1.0
     sh = h.world_pos(f"upperarm01.{side}")
-    f, left = ho._fwd_axes(h)
+    f, left = household_poses._fwd_axes(h)
     out, z = sx * left, np.array([0.0, 0.0, 1.0])
     above = PALM_ABOVE[palm] * handover.site_defs(h)[f"geometry.{side}"]["hand_len"] / handover.ADULT_HAND_M
     pole = out - z
@@ -297,7 +296,7 @@ def arm_target(sc, side, place, palm):
         tgt = np.r_[p[:2], p[2] + h.capsules[f"upperleg01.{side}"][2] + above + (LAP_UP_CLEAR_M if palm == "up" else 0.0)]   # palm up: the back of the hand clear
     elif place == "armrest":
         top, front, cx, _cy = wheelchair_armrest(m, d, side, fwd=f)
-        back = ho.RX_ARMREST_IN_M if palm == "up" else 0.07
+        back = household_poses.RX_ARMREST_IN_M if palm == "up" else 0.07
         tgt = np.r_[(front - f * back)[:2], top + above]
         pole = -f - 0.5 * z + 0.15 * out                     # the elbow back along the armrest: the forearm lies on it
     elif place == "table":
@@ -328,7 +327,7 @@ def arm_target(sc, side, place, palm):
         pole = out - 0.6 * f
     elif place == "sofa_arm":
         c = SOFA3
-        tgt = np.array([sx * (c["w"] / 2 + c["arm_w"] / 2), -(c["depth"] / 2 + 0.1) + 0.06 + ho.RX_ARMREST_IN_M, c["arm_top"] + above])
+        tgt = np.array([sx * (c["w"] / 2 + c["arm_w"] / 2), -(c["depth"] / 2 + 0.1) + 0.06 + household_poses.RX_ARMREST_IN_M, c["arm_top"] + above])
         pole = -f - 0.5 * z + 0.15 * out
     else:
         raise KeyError(place)
@@ -339,7 +338,7 @@ def pose_arms(sc, arms):
     """Pose each listed arm: reach (two-bone, elbow towards the pole), palm orientation (handover.orient_palm), finger shape.
     Returns {side: palm angle error (deg)}."""
     m, d, h = sc["model"], sc["data"], sc["human"]
-    f, left = ho._fwd_axes(h)
+    f, left = household_poses._fwd_axes(h)
     out = {}
     for side in sorted(arms):
         place, palm, fingers = arms[side]
@@ -350,7 +349,7 @@ def pose_arms(sc, arms):
         fdir = tuple(f - 0.15 * np.array([0, 0, 1.0])) if palm == "medial" or place == "rim" else None
         out[side] = round(handover.orient_palm(h, side, normal, fdir), 1)
         handover.shape_fingers(h, side, fingers)
-    ho._clamp_rom(h)
+    household_poses._clamp_rom(h)
     h.mj.mj_kinematics(m, d)
     return out
 
@@ -371,8 +370,8 @@ def old_person_body(model, data, h, record_forces=True):
 
 
 def _all_geoms_but(m, prefix):
-    from . import contact_body as cb
-    mine = set(cb.geoms_of(m, prefix))
+    from . import contact_body
+    mine = set(contact_body.geoms_of(m, prefix))
     return [g for g in range(m.ngeom) if g not in mine and (m.geom_contype[g] or m.geom_conaffinity[g])
             and m.body(int(m.geom_bodyid[g])).name[:len(prefix)] != prefix]
 
@@ -438,7 +437,7 @@ def record(sc, method="settle2"):
 
 
 def load_openings():
-    return ho.load_openings(OPENINGS_FILE)
+    return household_poses.load_openings(OPENINGS_FILE)
 
 
 def apply_old_person_opening(h, key, frame=None, rec=None):
@@ -491,9 +490,9 @@ def apply_old_person_opening(h, key, frame=None, rec=None):
 def model_prims(model, h):
     """His collision shapes as they are in the model now (the sitting and elbow blends applied by Body.update_shape), in each
     bone's frame: {bone: [prim]} in contact_body's primitive format (palm and sole pads included, self-collision proxies not)."""
-    from . import contact_body as cb
+    from . import contact_body
     out = {}
-    for g, bone in sorted(cb.geoms_of(model, h.prefix).items()):
+    for g, bone in sorted(contact_body.geoms_of(model, h.prefix).items()):
         pos, quat, size = model.geom_pos[g].copy(), model.geom_quat[g].copy(), model.geom_size[g].copy()
         if int(model.geom_type[g]) == int(mujoco.mjtGeom.mjGEOM_CAPSULE):
             ax = R.from_quat(quat, scalar_first=True).apply([0.0, 0.0, size[1]])
@@ -507,16 +506,16 @@ def fit_report(sc):
     """How well his published contact shapes fit his posed skin in this opening: contact_body.measure by group (p98 inside / outside,
     mm) against contact_body.LIMIT_M (trunk and limbs 15 mm, hands and feet 10 mm), with the shapes as Body has blended them for the
     posture (contact_body.measure alone uses the rest set, which overstates every seated pose)."""
-    from . import contact_body as cb
+    from . import contact_body
     m, d, h = sc["model"], sc["data"], sc["human"]
     if sc.get("body") is not None:
         sc["body"].update_shape(force=True)
         mujoco.mj_forward(m, d)
-    rep, _ = cb.measure(h, m, d, bones=model_prims(m, h))
+    rep, _ = contact_body.measure(h, m, d, bones=model_prims(m, h))
     out = {}
     for g, r in rep.items():
         out[g] = {k: (round(v * 1000, 1) if isinstance(v, float) and not k.endswith("frac_over") else v) for k, v in r.items()}
-        out[g]["limit_mm"] = round(cb.LIMIT_M.get(g, 0.015) * 1000, 1)
+        out[g]["limit_mm"] = round(contact_body.LIMIT_M.get(g, 0.015) * 1000, 1)
     return out
 
 
@@ -524,7 +523,7 @@ def fit_report(sc):
 
 def weld_xml(h):
     """The inactive pelvis weld settle2 needs: add it to the room's small-scene equality (settle_variant)."""
-    return f'<weld name="{ho.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false" solref="0.004 1"/>'
+    return f'<weld name="{household_poses.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>'
 
 
 def settle_variant(model, data, h, posture, arms=None, head=None, receive="R"):
@@ -544,7 +543,7 @@ def settle_variant(model, data, h, posture, arms=None, head=None, receive="R"):
     b.update_shape(force=True)
     data.qvel[:] = 0
     mujoco.mj_forward(model, data)
-    log = ho.settle2(model, data, [(h, posture)], [b], ho._stepper(model, data, [b]))
+    log = household_poses.settle2(model, data, [(h, posture)], [b], household_poses._stepper(model, data, [b]))
     io = h.jio
     jd = {bone: {n: round(float(np.degrees(v)), 4) for n, v in zip(io.dof_names(bone), data.qpos[io.qpos_idx(bone)])} for bone in io.hinge_bones()}
     sp = {bone: {n: round(float(np.degrees(v)), 4) for n, v in zip(io.dof_names(bone), model.qpos_spring[io.qpos_idx(bone)])} for bone in io.hinge_bones()}
@@ -570,8 +569,8 @@ def s01_files_digest():
     """sha256 of every file S01 loads for the resident's body and openings (published contact shapes, openings, body and joint
     tables): checked unchanged before and after making the old person's openings."""
     from . import contact_body
-    files = [contact_body.SHAPES, S01_OPENINGS, os.path.join(paths.ROOT, "roboaide", "resident", "data", "body.yaml"),
-             os.path.join(paths.ROOT, "roboaide", "resident", "data", "joints.yaml")]
+    files = [contact_body.SHAPES, S01_OPENINGS, os.path.join(paths.PACKAGE, "resident", "data", "body.yaml"),
+             os.path.join(paths.PACKAGE, "resident", "data", "joints.yaml")]
     return {os.path.relpath(f, paths.ROOT): hashlib.sha256(open(f, "rb").read()).hexdigest()[:16] for f in files}
 
 

@@ -108,7 +108,7 @@ def validate(raw, known_tasks, known_robots):
     if not (isinstance(cfg["name"], str) and NAME_RE.match(cfg["name"])):
         problems.append(("name", "required: lower-case letters, digits, - and _, starting with a letter or digit, at most 63 characters"))
     if not (isinstance(cfg["scene"], str) and NAME_RE.match(cfg["scene"])):
-        problems.append(("scene", "must be a scene name such as s01"))
+        problems.append(("scene", "must be a scene id such as s01 (benchmark/scenes.yaml)"))
 
     dev_raw = raw.get("dev") or {}
     dev = {}
@@ -271,8 +271,9 @@ def load_frozen(folder):
 
 def plan_text(cfg):
     """What `--dry-run` prints: the effective values and the number of episodes."""
+    from .task import scene_label
     eps = episodes(cfg)
-    lines = [f"batch {cfg['name']}  scene {cfg['scene']}  {'formal' if cfg['formal'] else 'NOT formal (dev section used)'}",
+    lines = [f"batch {cfg['name']}  scene {scene_label(cfg['scene'])}  {'formal' if cfg['formal'] else 'NOT formal (dev section used)'}",
              f"  {len(cfg['select']['tasks'])} tasks x {len(cfg['select']['robots'])} robots x {len(cfg['select']['models'])} models x "
              f"{cfg['select']['episodes']} episodes = {len(eps)} episodes"]
     for k, m in cfg["models"].items():

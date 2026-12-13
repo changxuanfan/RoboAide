@@ -20,9 +20,10 @@ import mujoco
 import numpy as np
 
 from roboaide.physics import model as W
+from roboaide.physics import speed
 
 from .hands import (
-    HAND_SIDES as _SIDES,  # sides and names of the hands live in hands.py (the pad parameters of the whole robot's build() use the same set)
+    HAND_SIDES,  # sides and names of the hands live in hands.py (the pad parameters of the whole robot's build() use the same set)
 )
 
 NAMES = ("stretch3", "tiago_dual", "rby1a", "g1")
@@ -148,7 +149,13 @@ class Robot:
 
     def place(self, x=0.0, y=0.0, yaw=0.0):
         """Start placement without advancing the simulation (G1 is put in the standard stance, then GR00T takes over). Returns the
-        package's result (None where there is none)."""
+        package's result (None where there is none). Placing writes the state: physics.speed.wake before the simulation steps on."""
+        out = self._place(x, y, yaw)
+        speed.wake(self.m, self.d)
+        return out
+
+    def _place(self, x, y, yaw):
+        """place() per robot."""
         m, d, drv = self.m, self.d, self.driver
         if self.name == "stretch3":
             # Stretch's manufacturer interface records servo set points from the joint positions at construction (place first, then
@@ -215,10 +222,10 @@ class Robot:
         """This step's force readings: {("joints", name): tau, ("grippers", side): grip force on one side, ("ft", side): six-axis
         force/torque}. Only reads arrays, cheap."""
         d, drv, out = self.d, self.driver, {}
+        if self.name in ("tiago_dual", "rby1a"):
+            keys, src, idx = self._joint_index()
+            out = dict(zip(keys, getattr(d, src)[idx].tolist()))      # the joint torques in one read (same values as float() of each)
         if self.name == "tiago_dual":
-            for g, G in drv.groups.items():
-                for i, n in enumerate(G["names"]):
-                    out[("joints", n)] = float(d.actuator_force[G["act"][i]])
             for s in ("left", "right"):
                 G = drv.groups["hand_" + s]
                 out[("grippers", s)] = float(np.min(np.abs(d.actuator_force[G["act"]])))
@@ -226,10 +233,6 @@ class Robot:
                 t0, tn = drv.sensor[(s, "torque")]
                 out[("ft", s)] = np.r_[d.sensordata[f0:f0 + fn], d.sensordata[t0:t0 + tn]].copy()
         elif self.name == "rby1a":
-            for n in drv.jid:
-                out[("joints", n)] = float(d.qfrc_actuator[drv.vadr[n]])
-            for k, w in zip(("left_wheel", "right_wheel"), drv.wheel_v):
-                out[("joints", k)] = float(d.qfrc_actuator[w])
             for s in ("right", "left"):
                 out[("grippers", s)] = abs(float(d.actuator_force[drv.finger_act[s]])) / 2
                 out[("ft", s)] = drv.ft(s).copy()
@@ -246,6 +249,21 @@ class Robot:
                 fingers = float(sum(pads[PAD_NAMES.index(p)] for p in ("index_pad", "index_tip", "middle_pad", "middle_tip")))
                 out[("grippers", s)] = min(thumb, fingers) if thumb > 0 and fingers > 0 else 0.0
         return out
+
+    def _joint_index(self):
+        """(keys, data array name, indices) of the joint torques _raw reads every step, made once per driver (TIAGo++: each group's
+        actuator forces; RB-Y1: the joints' and wheels' actuator generalised forces), in the order _raw records them."""
+        drv = self.driver
+        c = getattr(self, "_jidx", None)
+        if c is None or c[0] is not drv:
+            if self.name == "tiago_dual":
+                kv = [(("joints", n), int(G["act"][i])) for G in drv.groups.values() for i, n in enumerate(G["names"])]
+                src = "actuator_force"
+            else:
+                kv = [(("joints", n), int(drv.vadr[n])) for n in drv.jid] + [(("joints", k), int(w)) for k, w in zip(("left_wheel", "right_wheel"), drv.wheel_v)]
+                src = "qfrc_actuator"
+            c = self._jidx = (drv, [k for k, _ in kv], src, np.array([i for _, i in kv], dtype=np.intp))
+        return c[1], c[2], c[3]
 
     def _avg(self, key, now):
         vals = [h[key] for h in list(self._hist)[-(self.n_avg - 1):] if key in h] if self.n_avg > 1 else []
@@ -313,7 +331,7 @@ def hand_geoms(model, prefix="", name=None, sides=None):
     non-zero contype or conaffinity count. name is one of NAMES; without sides, all hands of this robot (Stretch has only a right
     hand; a free-floating hand has only one, the side taken by hands.HANDS; a side that is missing is skipped)."""
     pads, hand = set(), set()
-    for side in (sides or _SIDES[name]):
+    for side in (sides or HAND_SIDES[name]):
         root, pad_bodies, meshes = _hand_cfg(name, side)
         top = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, prefix + root)
         if top < 0:
@@ -358,10 +376,10 @@ def build_lineup(scene, humans=(), robot_name="g1", base_pose=ENTRANCE):
     spec = scene_spec(scene, humans)
     attach_lineup(spec, robot_name, (0.0, 0.0, 0.0))
     from roboaide.physics import (
-        drag as _drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
+        drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
     )
-    _drag.prepare_spec(spec)
-    model = spec.compile()
+    drag.prepare_spec(spec)
+    model = W.compile_scene(spec)
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     for h in humans:

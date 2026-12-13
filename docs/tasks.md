@@ -1,6 +1,6 @@
 # Tasks
 
-The 12 tasks of S01 are listed in the [README](../README.md). This page describes the task files, how an episode is graded, what
+The 12 tasks of s01 care_room are listed in the [README](../README.md). This page describes the task files, how an episode is graded, what
 is in the room, and which devices of the room the tasks use.
 
 ## Task files
@@ -95,8 +95,9 @@ Present and working, but not needed by any of the 12 tasks: finger pulse oximete
 lid, blister card and pill press, hearing aids in their case, wet-wipe dispenser, commode chair with height pins, zipped bags,
 radiator, phone charger and wall sockets, hygrometer, clocks. A model may use them; nothing is graded on them.
 
-**Rewrite owed: night-oxygen-heater.** Under the design rule that every appliance is battery-powered (no plugs or cords), the
-oxygen concentrator and the fan heater have no power cord or plug; the wall sockets are plain plates. The task's "plug the heater in
+**Rewrite owed: night-oxygen-heater.** Under the design rule that every appliance is always powered (it works whenever its switch
+is on; no plugs, cords or power network), the oxygen concentrator and the fan heater have no power cord or plug; the wall sockets
+are plain plates. The task's "plug the heater in
 again" step becomes "switch it on" (the heater's mode knob: index 0 is off; `heater.powered` is always true now, so check the mode,
 not `powered`), and the "moved and left unplugged" variants no longer exist. private.yaml and synthetic.yaml are left as they were
 until that rewrite.

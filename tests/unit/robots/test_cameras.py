@@ -8,44 +8,42 @@ import sys
 import mujoco
 import numpy as np
 
-from roboaide.robots import cameras as CAM
-from roboaide.robots import interface
-from roboaide.robots import tool_layer as TL
+from roboaide.robots import cameras, interface, tool_layer
 from roboaide.robots.hands import hand_layout
 from tests.helpers import Check
 
-P = TL.PREFIX
+P = tool_layer.PREFIX
 c = Check("cameras")
 cam_id = lambda m, n: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, P + n)
 
-d435 = {r: [x for x in TL.DEPTH_CAMERAS[r].values() if "D435" in x[4]] for r in CAM.ROBOTS}
+d435 = {r: [x for x in tool_layer.DEPTH_CAMERAS[r].values() if "D435" in x[4]] for r in cameras.ROBOTS}
 c.ok("one device, one set of numbers: the D435 family has the same depth size, range and field of view on the three robots that carry it; the D405 on all four",
      len({x[:4] + (x[5],) for v in d435.values() for x in v}) == 1 and sum(bool(v) for v in d435.values()) == 3
-     and len({x[:4] + (x[5],) for r in CAM.ROBOTS for x in TL.DEPTH_CAMERAS[r].values() if "D405" in x[4]}) == 1
-     and all(any("D405" in x[4] for x in TL.DEPTH_CAMERAS[r].values()) for r in CAM.ROBOTS), {r: [x[:4] for x in v] for r, v in d435.items()})
-dv = {k: v["depth"] for k, v in CAM.DEVICES.items() if v.get("depth")}
+     and len({x[:4] + (x[5],) for r in cameras.ROBOTS for x in tool_layer.DEPTH_CAMERAS[r].values() if "D405" in x[4]}) == 1
+     and all(any("D405" in x[4] for x in tool_layer.DEPTH_CAMERAS[r].values()) for r in cameras.ROBOTS), {r: [x[:4] for x in v] for r, v in d435.items()})
+dv = {k: v["depth"] for k, v in cameras.DEVICES.items() if v.get("depth")}
 c.ok("depth error: each device's error at the distance its maker gives matches the maker's figure (rms: D435 2 % at 2 m, D405 1 % at 0.5 m, Astra 3 mm at 1 m); no device has a farthest distance "
      "(a small disparity is still a value: the maker's range is where the device is good); the nearest distance is the maker's figure for the depth size given out (424 x 240: D435 105 mm, D405 40 mm; Astra 0.4 m at 320 x 240)",
      abs(dv["d435"]["rms_per_m2"] * 4 - 0.04) < 1e-9 and abs(dv["d405"]["rms_per_m2"] * 0.25 - 0.005) < 1e-9 and abs(dv["astra_s"]["rms_per_m2"] - 0.003) < 1e-9
-     and not any("farthest_m" in v for v in dv.values()) and all(x[3] == CAM.RAY_LENGTH_M >= 50 for r in CAM.ROBOTS for x in TL.DEPTH_CAMERAS[r].values())
+     and not any("farthest_m" in v for v in dv.values()) and all(x[3] == cameras.RAY_LENGTH_M >= 50 for r in cameras.ROBOTS for x in tool_layer.DEPTH_CAMERAS[r].values())
      and (dv["d435"]["nearest_m"], dv["d405"]["nearest_m"], dv["astra_s"]["nearest_m"]) == (0.105, 0.040, 0.4)
      and dv["d435"]["given"] == dv["d405"]["given"] == (424, 240) and dv["astra_s"]["given"] == (320, 240), {k: (v["nearest_m"], v["rms_per_m2"]) for k, v in dv.items()})
-from roboaide.harness import observe as _observe
+from roboaide.harness import observe
 
 c.ok("one picture size: the size of the observation condition is the camera table's (long side and a 16:9 camera's height), that of the robot's view preset (presets.AGENT: 854 x 480), JPEG quality 85",
-     _observe.SIZES["camera"] == CAM.DEFAULT_COLOUR_SIZE == (854, 480) and _observe.JPEG_QUALITY == 85, (_observe.SIZES, CAM.DEFAULT_COLOUR_SIZE))
+     observe.SIZES["camera"] == cameras.DEFAULT_COLOUR_SIZE == (854, 480) and observe.JPEG_QUALITY == 85, (observe.SIZES, cameras.DEFAULT_COLOUR_SIZE))
 c.ok("every robot has a colour and a depth camera at the head and at each hand",
-     all(sum(1 for x in CAM.ROBOTS[r] if "wrist" in x["where"] or "gripper" in x["where"]) == (1 if r == "stretch3" else 2)
-         and all(x.get("depth") for x in CAM.ROBOTS[r] if "wrist" in x["where"] or "gripper" in x["where"])
-         and any(x.get("depth") and ("head" in x["where"] or "torso" in x["where"]) for x in CAM.ROBOTS[r]) for r in CAM.ROBOTS))
+     all(sum(1 for x in cameras.ROBOTS[r] if "wrist" in x["where"] or "gripper" in x["where"]) == (1 if r == "stretch3" else 2)
+         and all(x.get("depth") for x in cameras.ROBOTS[r] if "wrist" in x["where"] or "gripper" in x["where"])
+         and any(x.get("depth") and ("head" in x["where"] or "torso" in x["where"]) for x in cameras.ROBOTS[r]) for r in cameras.ROBOTS))
 
 for name in (sys.argv[1:] or interface.NAMES):
     m, d, rob = interface.build_lineup_empty(name)
-    L = TL.LineupLayer(rob)
-    rows = CAM.ROBOTS[name]
+    L = tool_layer.LineupLayer(rob)
+    rows = cameras.ROBOTS[name]
     bad = []
     for x in rows:
-        dev = CAM.DEVICES[x["device"]]
+        dev = cameras.DEVICES[x["device"]]
         for stream in ("colour", "depth"):
             n = x.get(stream)
             if not n or not dev.get(stream):
@@ -56,9 +54,9 @@ for name in (sys.argv[1:] or interface.NAMES):
             if stream == "colour" or x["depth"] != x["colour"]:
                 if abs(float(m.cam_fovy[ci]) - dev[stream]["fov_deg"][1]) > 1e-9:
                     bad.append((n, "fovy", float(m.cam_fovy[ci])))
-            w, h = (L.colour_size(n) if stream == "colour" else TL.DEPTH_CAMERAS[name][n][:2])
+            w, h = (L.colour_size(n) if stream == "colour" else tool_layer.DEPTH_CAMERAS[name][n][:2])
             nw, nh = dev[stream]["native"]
-            if (abs(w / h - nw / nh) > 0.005 or max(w, h) != CAM.COLOUR_LONG_SIDE) if stream == "colour" else (w, h) != tuple(dev["depth"]["given"]):
+            if (abs(w / h - nw / nh) > 0.005 or max(w, h) != cameras.COLOUR_LONG_SIDE) if stream == "colour" else (w, h) != tuple(dev["depth"]["given"]):
                 bad.append((n, "size", (w, h)))
             hf = dev[stream]["fov_deg"][0]
             if hf is not None:                              # square pixels: the horizontal field of view follows from the vertical one and the proportions
@@ -78,7 +76,7 @@ for name in (sys.argv[1:] or interface.NAMES):
         mujoco.mj_forward(m, d)
         Rb = d.xmat[rob.base_body].reshape(3, 3)
         for x in rows:
-            ci = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, TL.PREFIX + x["colour"])
+            ci = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, tool_layer.PREFIX + x["colour"])
             k, tilt = L.picture_orientation(x["colour"])
             Rc = d.cam_xmat[ci].reshape(3, 3)
             ref = Rb[:, 0] if abs(Rc[2, 2]) > np.cos(np.radians(25.0)) else np.array([0.0, 0.0, 1.0])
@@ -97,11 +95,11 @@ for name in (sys.argv[1:] or interface.NAMES):
     text = L._camera_text()
     c.ok(f"{name}: the manual names every stream, says which cameras this benchmark added, and gives each depth camera's nearest distance and error and says that there is no farthest distance",
          all(x["colour"] in text and (not x.get("depth") or x["depth"] in text) for x in rows) and text.count("added by this benchmark") == sum(x["origin"] == "project" for x in rows)
-         and all(f"from {CAM.DEVICES[x['device']]['depth']['nearest_m']:g} m, no farthest distance (rms error {CAM.DEVICES[x['device']]['depth']['rms_per_m2']:g} m x distance^2)" in text
+         and all(f"from {cameras.DEVICES[x['device']]['depth']['nearest_m']:g} m, no farthest distance (rms error {cameras.DEVICES[x['device']]['depth']['rms_per_m2']:g} m x distance^2)" in text
                  for x in rows if x.get("depth")), text[:200])
     # the depth lens of a D435 beside its colour lens
     for x in rows:
-        off = CAM.DEVICES[x["device"]].get("colour_from_depth_m")
+        off = cameras.DEVICES[x["device"]].get("colour_from_depth_m")
         if x.get("depth") and x["depth"] != x["colour"] and off is not None:
             a, b = cam_id(m, x["colour"]), cam_id(m, x["depth"])
             sep = d.cam_xpos[b] - d.cam_xpos[a]
@@ -130,8 +128,8 @@ for name in (sys.argv[1:] or interface.NAMES):
         wj = [j for j in range(m.njnt) if m.jnt_bodyid[j] == rb][0]
         pad_ids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, P + n) for n in pads]
         fingers = {b for b in range(m.nbody) if below(b) and b not in (rb, cb)}          # everything of the hand that moves against the link the camera sits on
-        box = np.asarray(CAM.DEVICES[x["device"]]["box_m"]) / 2
-        hfov, vfov = np.radians(CAM.DEVICES[x["device"]]["colour"]["fov_deg"][0]) / 2, np.radians(CAM.DEVICES[x["device"]]["colour"]["fov_deg"][1]) / 2
+        box = np.asarray(cameras.DEVICES[x["device"]]["box_m"]) / 2
+        hfov, vfov = np.radians(cameras.DEVICES[x["device"]]["colour"]["fov_deg"][0]) / 2, np.radians(cameras.DEVICES[x["device"]]["colour"]["fov_deg"][1]) / 2
         q0 = d.qpos.copy()
         def rigid(b):                                           # one piece with the link the camera is fixed to: no joint in between
             while b != rb:
@@ -180,7 +178,7 @@ for name in (sys.argv[1:] or interface.NAMES):
         seat, look = d.xpos[cb].copy(), -d.cam_xmat[ci].reshape(3, 3)[:, 2]
         Rr, pr = d.xmat[rb].reshape(3, 3), d.xpos[rb]
         facts = dict(gap_to_the_hand_mm=round(gap * 1000, 1), nearest_moving_part_mm=round(near * 1000, 1), depth_m=[round(z, 3) for z in depths], tips=tips_ok, mass=float(m.body_mass[cb]))
-        common = near >= 0.010 - 1e-4 and abs(float(m.body_mass[cb]) - CAM.DEVICES[x["device"]]["mass_kg"]) < 1e-9 and int(m.body_parentid[cb]) == rb
+        common = near >= 0.010 - 1e-4 and abs(float(m.body_mass[cb]) - cameras.DEVICES[x["device"]]["mass_kg"]) < 1e-9 and int(m.body_parentid[cb]) == rb
         if mt.get("bracket"):
             # the maker's bracket: what was read from its drawing is in the model
             axis_w = Rr[:, 0]                                    # the wrist's axis is the link's x
@@ -218,7 +216,7 @@ for name in (sys.argv[1:] or interface.NAMES):
             boxes = [g for g in range(m.ngeom) if m.geom_bodyid[g] == cb and (m.geom_contype[g] or m.geom_conaffinity[g])]
             c.ok(f"{name}: {x['colour']} is let into {mt['body']}: the lens within 4 mm of the surface of the gripper's base, nothing of it sticking out to collide; it looks along the fingers, "
                  "the point between the pads 8 to 30 cm ahead, every fingertip in the picture and not hidden with the fingers open and closed; it weighs what a D405 weighs",
-                 flush and not boxes and all(0.08 <= z <= 0.30 for z in depths) and tips_ok and abs(float(m.body_mass[cb]) - CAM.DEVICES[x["device"]]["mass_kg"]) < 1e-9 and int(m.body_parentid[cb]) == rb,
+                 flush and not boxes and all(0.08 <= z <= 0.30 for z in depths) and tips_ok and abs(float(m.body_mass[cb]) - cameras.DEVICES[x["device"]]["mass_kg"]) < 1e-9 and int(m.body_parentid[cb]) == rb,
                  dict(facts, surface_behind_lens_mm=round((h - 0.03) * 1000, 1) if h >= 0 else None))
         else:
             c.ok(f"{name}: {x['colour']} rests on {mt['body']} (within 12 mm of a part rigidly one piece with it, not in the air); with the fingers open and closed and the wrist over its range nothing "

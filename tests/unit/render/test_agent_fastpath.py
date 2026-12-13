@@ -30,10 +30,10 @@ def build():
     import mujoco
 
     from benchmark.home import build as HB
-    from roboaide.robots import interface as RI
+    from roboaide.robots import interface
     x, y, yaw = POSE
     H = HB.build(time="day", rooms=("s02", "s05"),
-                 extra_spec=lambda spec: RI.attach(spec, "tiago_dual", prefix=RI.PREFIX, pose=(x, y, math.radians(yaw))))
+                 extra_spec=lambda spec: interface.attach(spec, "tiago_dual", prefix=interface.PREFIX, pose=(x, y, math.radians(yaw))))
     m, d = H["model"], H["data"]
     for n, v in ARM.items():
         j = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n)

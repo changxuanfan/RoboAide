@@ -1,6 +1,6 @@
 [project]
 name = "roboaide"
-version = "0.2.0"
+version = "0.3.0"
 description = "A benchmark for language models that drive a robot to help a person who needs assistance"
 readme = "README.md"
 license = "MIT"
@@ -9,9 +9,10 @@ authors = [{name = "Changxuan Fan"}]
 keywords = ["benchmark", "robotics", "language models", "assistive robotics", "MuJoCo"]
 requires-python = "==3.13.*"          # Blender's module (bpy 5.3.1) is published for Python 3.13 only
 dependencies = [
-    "mujoco==4.0.1",
+    "mujoco==4.1.0",
     "numpy>=2.5,<3",
     "scipy>=1.18",
+    "numba>=0.68",              # compiled per-step checks (physics/step.py); compiled at first use, nothing cached on disk
     "pyyaml>=6.0",
     "pillow>=13.0",
     "trimesh>=5.2",

@@ -7,9 +7,9 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from roboaide.paths import CACHE, LIBRARY, ROOT
+from roboaide.paths import ASSETS, CACHE, LIBRARY, ROOT
 
-PRINTS_DIR = os.path.join(ROOT, "assets", "prints")
+PRINTS_DIR = os.path.join(ASSETS, "prints")
 FONTS_DIR = os.path.join(LIBRARY, "fonts")
 SEVEN_SEGMENT_FONT = os.path.join(FONTS_DIR, "dseg", "DSEG7Classic-Bold.ttf")          # seven-segment font (OFL 1.1, github.com/keshikan/DSEG v0.46)
 THERMOMETER_DIR = os.path.join(PRINTS_DIR, "forehead_thermometer")

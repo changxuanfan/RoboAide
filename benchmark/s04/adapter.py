@@ -1,5 +1,4 @@
 """Connect the S04 care bathroom (occupied wheelchair opening) to the benchmark and its private grader."""
-from pathlib import Path
 
 import mujoco
 import numpy as np
@@ -8,13 +7,13 @@ from benchmark.s01.adapter import ResidentPort
 from roboaide.behaviors import World
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
+from roboaide.physics import contacts
 from roboaide.render.agent_view import BlenderImages
 from roboaide.robots import tool_layer
 
 from . import bindings, room, setups
 from .devices.shower import bind_shower
-from .devices.towel import OBS_KEYS as TOWEL_KEYS
-from .devices.towel import FlexTowel
+from .devices.towel import OBS_KEYS, FlexTowel
 
 FIXTURES = ("room_shell", "shower_seat", "shower_mount", "shower_column", "vanity")
 NAMES = dict(objects=["wheelchair", "shower_handle"], fixtures=list(FIXTURES),
@@ -26,8 +25,6 @@ setups.register_names(NAMES)
 # The pilot's wet patch represents an open fixed shower falling onto tile.
 # This authored flow rate is only used if the robot opens the flow valve.
 SHOWER_FLOW_L_S = 0.08
-SUPPORT_QUERY_M = 0.004
-SUPPORT_ROUNDOFF_M = 1e-6
 
 
 class S04BlenderImages(BlenderImages):
@@ -38,9 +35,9 @@ class S04BlenderImages(BlenderImages):
         state = BlenderImages._state(backend)
         return fit_dipper_water(state, backend) if state else state
 
-    def _view(self, backend):
+    def _view(self, backend, **kw):          # kw: the render side's own options (wait=False when pre-warming)
         previous = self.av
-        view = super()._view(backend)
+        view = super()._view(backend, **kw)
         if view is not previous and backend.scene_look["machine"]["device"] == "cpu":
             view.br.exec("sc.cycles.device = 'CPU'")
         return view
@@ -65,7 +62,6 @@ class S04Backend(MujocoBackend):
                             if self.model.geom_bodyid[geom] == 0
                             and self.model.geom(geom).name in ("floor", "floor_west", "floor_slot_south", "floor_slot_north")}
         self.seat_geoms = set()
-        self._fixture_support_geoms = {name: [] for name in FIXTURES}
         for geom in range(self.model.ngeom):
             body_id = int(self.model.geom_bodyid[geom])
             body = self.model.body(body_id).name
@@ -76,10 +72,6 @@ class S04Backend(MujocoBackend):
                 self.floor_geoms.add(geom)
             if body.startswith("shower_seat_"):
                 self.seat_geoms.add(geom)
-            if geom not in self.floor_geoms and body_id not in self.human and body_id not in self.robot_bodies:
-                fixture = self._fixture_support_geoms.get(self.owner(body_id))
-                if fixture is not None and (self.model.geom_contype[geom] or self.model.geom_conaffinity[geom]):
-                    fixture.append(geom)
 
     def _floor_dry(self):
         return not self.sim.fields["liquid"].floor_patches()
@@ -96,15 +88,35 @@ class S04Backend(MujocoBackend):
         if water_on:
             self.sim.fields["liquid"].spill(self.water_landing, SHOWER_FLOW_L_S * self.dt)
         now = set()
-        for contact in self.data.contact[:self.data.ncon]:
-            a, b = map(int, contact.geom)
+        T = contacts.table(self.model, self.data)
+        floor, prov = self._ground_masks()
+        g = np.where(T.geom >= 0, T.geom, len(floor) - 1)          # a flex side (-1) reads the trailing False
+        fa, fb, pa, pb = floor[g[:, 0]], floor[g[:, 1]], prov[g[:, 0]], prov[g[:, 1]]
+        # the rows the loop below can act on (a floor geom against a provision, touching), found for all contacts at once; the
+        # loop then runs on those alone, in table order, with the same test
+        for k in np.flatnonzero((T.dist <= 0.0) & ((fb & pa) | (~fb & fa & pb))).tolist():
+            a, b = map(int, T.geom[k])
             if b in self.floor_geoms:
                 a, b = b, a
-            if a in self.floor_geoms and b in self.provision_geoms and contact.dist <= 0.0:
+            if a in self.floor_geoms and b in self.provision_geoms and T.dist[k] <= 0.0:
                 if mujoco.mj_geomDistance(self.model, self.data, a, b, 0.002, None) <= 0.0:
                     now.add(self.provision_geoms[b])
         self.scene_parts["shower_history"].observe_step(
             self, water_on=water_before or water_on, floor_dry=self._floor_dry(), grounded_supplies=now)
+
+    _ground_key = None
+
+    def _ground_masks(self):
+        """Boolean masks over geoms (one extra False entry for a flex side) of floor_geoms and provision_geoms, rebuilt when either
+        table is replaced or changes size."""
+        key = (id(self.floor_geoms), len(self.floor_geoms), id(self.provision_geoms), len(self.provision_geoms))
+        if self._ground_key != key:
+            n = self.model.ngeom + 1
+            floor, prov = np.zeros(n, bool), np.zeros(n, bool)
+            floor[list(self.floor_geoms)] = True
+            prov[list(self.provision_geoms)] = True
+            self._ground, self._ground_key = (floor, prov), key
+        return self._ground
 
     _actor_static = None
 
@@ -116,10 +128,10 @@ class S04Backend(MujocoBackend):
         return self._actor_static | self._rob
 
     def obs_keys(self):
-        return sorted(set(super().obs_keys()) | set(setups.OBS_KEYS) | (set(TOWEL_KEYS) if self.towel is not None else set()))
+        return sorted(set(super().obs_keys()) | set(setups.OBS_KEYS) | (set(OBS_KEYS) if self.towel is not None else set()))
 
     def obs(self, key):
-        if key in TOWEL_KEYS and self.towel is not None:
+        if key in OBS_KEYS and self.towel is not None:
             return self.towel.observables()[key]
         if key in setups.HISTORY_KEYS:
             return self.scene_parts["shower_history"].observables()[key]
@@ -136,7 +148,7 @@ class S04Backend(MujocoBackend):
                 return value and not any(
                     (int(a) in self.seat_geoms and self._rob[int(b)]) or
                     (int(b) in self.seat_geoms and self._rob[int(a)])
-                    for a, b in self.data.contact.geom[:self.data.ncon] if a >= 0 and b >= 0
+                    for a, b in contacts.table(self.model, self.data).geom.tolist() if a >= 0 and b >= 0
                 )
             return value
         return super().obs(key)
@@ -145,10 +157,10 @@ class S04Backend(MujocoBackend):
         obj = self.objects[name]
         geoms = set(obj["geoms"])
         upward_force = 0.0
-        force = np.zeros(6)
-        for index, contact in enumerate(self.data.contact[:self.data.ncon]):
-            a, b = map(int, contact.geom)
-            nz = float(contact.frame[2])
+        T = contacts.table(self.model, self.data)      # an item asleep on its support keeps that contact and its force
+        for index in range(T.n):
+            a, b = map(int, T.geom[index])
+            nz = float(T.frame[index, 2])
             if a in geoms:
                 a, b, nz = b, a, -nz
             if b not in geoms or a < 0 or a in self.floor_geoms or nz < 0.7:
@@ -160,73 +172,8 @@ class S04Backend(MujocoBackend):
             mujoco.mj_objectVelocity(self.model, self.data, mujoco.mjtObj.mjOBJ_BODY, support, speed, 0)
             if np.linalg.norm(speed[3:]) > setups.REST_LINEAR_M_S or np.linalg.norm(speed[:3]) > setups.REST_ANGULAR_RAD_S:
                 continue
-            mujoco.mj_contactForce(self.model, self.data, index, force)
-            upward_force += force[0] * nz
-        if upward_force >= 0.5 * obj["mass"] * abs(self.model.opt.gravity[2]):
-            return True
-        if self.sleep:
-            tree = self.model.body_treeid[obj["body"]]
-            if tree >= 0 and self.data.tree_asleep[tree] >= 0:
-                return self._sleeping_fixture_support(name, geoms)
-        return False
-
-    def _sleeping_fixture_support(self, name, geoms):
-        """Follow resting provision contacts to a fixture when solver rows are absent."""
-        seen = {name}
-        while True:
-            # The downward ray identifies a candidate, but its AABB gap does
-            # not describe the contact. Verify geometry separately at each link.
-            support, _ = self.support(name)
-            fixture_geoms = self._fixture_support_geoms.get(support)
-            if fixture_geoms is not None:
-                return self._has_resting_support(geoms, fixture_geoms)
-            if support not in setups.PROVISIONS or support in seen or self.robot.holds(support):
-                return False
-            lower = self.objects[support]
-            speed = self.data.qvel[lower["dadr"]:lower["dadr"] + 6]
-            if np.linalg.norm(speed[:3]) > setups.REST_LINEAR_M_S or np.linalg.norm(speed[3:]) > setups.REST_ANGULAR_RAD_S:
-                return False
-            if not self._has_resting_support(geoms, lower["geoms"]):
-                return False
-            seen.add(support)
-            name, geoms = support, lower["geoms"]
-
-    def _has_resting_support(self, geoms, support_geoms):
-        """Check exact upward contact against stationary, eligible support geoms."""
-        model, data = self.model, self.data
-        witness, speed = np.empty(6), np.empty(6)
-        for support in support_geoms:
-            body = int(model.geom_bodyid[support])
-            mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, body, speed, 0)
-            if np.linalg.norm(speed[3:]) > setups.REST_LINEAR_M_S or np.linalg.norm(speed[:3]) > setups.REST_ANGULAR_RAD_S:
-                continue
-            for geom in geoms:
-                if not ((model.geom_contype[support] & model.geom_conaffinity[geom])
-                        or (model.geom_conaffinity[support] & model.geom_contype[geom])):
-                    continue
-                gap = mujoco.mj_geomDistance(model, data, support, geom, SUPPORT_QUERY_M, witness)
-                if not -setups.REST_PENETRATION_M <= gap <= SUPPORT_ROUNDOFF_M:
-                    continue
-                # The witness must lie below this collider's centre. Inside
-                # the support the ordered witness segment points backwards.
-                if witness[2] >= data.geom_xpos[geom, 2]:
-                    continue
-                delta = witness[3:] - witness[:3]
-                length = np.linalg.norm(delta)
-                if length > 1e-9:
-                    if np.copysign(1.0, gap) * delta[2] >= 0.7 * length:
-                        return True
-                else:
-                    # Coincident witnesses have no direction. Check the normal
-                    # of the same surface at the contact point from above.
-                    origin = witness[:3] + [0.0, 0.0, SUPPORT_QUERY_M]
-                    hit = np.empty(1, dtype=np.int32)
-                    normal = np.empty(3)
-                    distance = mujoco.mj_ray(model, data, origin, np.array([0.0, 0.0, -1.0]), None, True,
-                                             int(model.geom_bodyid[geom]), hit, normal)
-                    if hit[0] == support and abs(distance - SUPPORT_QUERY_M) <= SUPPORT_ROUNDOFF_M and normal[2] >= 0.7:
-                        return True
-        return False
+            upward_force += T.normal(index) * nz
+        return upward_force >= 0.5 * obj["mass"] * abs(self.model.opt.gravity[2])
 
     def _grasp_candidates(self, name):
         frame = self.grasp_frames[name]
@@ -267,6 +214,9 @@ class S04Backend(MujocoBackend):
         return False
 
 
+TIME_OPTION = "lighting_time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)
+
+
 def build(scene_state="wheelchair", persona=None, options=None):
     if scene_state not in room.openings():
         raise ValueError(f"S04 has no opening {scene_state!r}")
@@ -288,7 +238,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
         opening=scene_state, lights=opt["lights"] if isinstance(opt.get("lights"), str) else None)
     # all_on | one_on:<light> (lights.json); a non-string "lights" option (callers' own light lists) is not a preset
     lights = opt["lights"] if isinstance(opt.get("lights"), str) else room.openings()[scene_state].get("lights")
-    sim = World(model, data, bindings.make(model, lighting_mode, lights), bindings.frames(),
+    sim = World(model, data, bindings.make(model, lighting_mode, lights), bindings.frames(model),
                 fields={"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}})
 
     seated = room.openings()[scene_state]["seated_pelvis"]
@@ -304,15 +254,14 @@ def build(scene_state="wheelchair", persona=None, options=None):
     backend.towel = FlexTowel.bind(model, data)     # the cloth-task opening's flex towel (towel.py); None elsewhere
     backend.depth_threads = int(opt["depth_threads"])
     backend.scene_look = scene["look"]
+    backend.light_time = opt["lighting_time"]
     images = opt["images"] or ("mujoco" if standin else "blender")
     if images == "blender":
-        from roboaide.render import DEFAULT_RENDER_CACHE, presets
+        from roboaide.render import presets
+        from roboaide.resident.render_look import with_people
 
-        cache = Path(opt["render_cache"] or DEFAULT_RENDER_CACHE).resolve()
-        skins = resident.h.look(cache_dir=cache / "skin_uv")
-        backend.scene_look = dict(backend.scene_look, skins={**backend.scene_look.get("skins", {}), **skins},
-                                  machine=dict(cache_dir=str(cache), cache_gb=float(opt["render_cache_gb"]),
-                                               device=opt["render_device"]))
+        backend.scene_look = with_people(backend.scene_look, [resident.h], opt["render_cache"],
+                                         dict(cache_gb=opt["render_cache_gb"], device=opt["render_device"]))
         settings = presets.settings("agent", exposure=room.LIGHT_EXPOSURE, white_balance=None)     # auto exposure on (S01 limits)
         if opt["render_device"] == "cpu":
             settings["denoise_gpu"] = False
@@ -323,7 +272,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
         backend.images = IMAGE_BACKENDS[images]()
     sleep = not standin if opt["sleep"] is None else bool(opt["sleep"])
     if sleep:
-        backend.enable_sleep(5e-3, threads=int(opt["threads"]))
+        backend.enable_sleep(threads=int(opt["threads"]))
         room.allow_sleep(model)
     backend.info = dict(scene="s04", state=scene_state, setup=opt["setup"], robot=opt["robot"], standin_robot=standin,
                         sleep=sleep, threads=int(opt["threads"]) if sleep else 0, images=images,

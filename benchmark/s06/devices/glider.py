@@ -11,21 +11,21 @@ The seat cushion is a spring-column surface (as every surface people sit on: col
 import math
 
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
-from roboaide.physics import materials as _MT
+from roboaide.physics import materials
 
 from .common import column_tendons, published
 
 ASSET = "nursing_glider"
 SEAT = dict(x=(-0.245, 0.245), y=(-0.235, 0.215), top=0.45, depth=0.08, ny=5, pitch_x=0.098, k_area=1.5e5, tau=0.03, mass_area=2.0,
-            travel=0.06, friction=_MT.friction("cover_spring_surface"))     # named material
+            travel=0.06, friction=materials.friction("cover_spring_surface"))     # named material
 
 
 def parts(p="glider", pos=(0, 0, 0), yaw=0.0, fixed=False):
     """(world fragment, mesh assets, contact): the published glider (free on its runners) with the seat cushion's columns on <p>_seat."""
-    from roboaide.physics import soft_surface as SS
+    from roboaide.physics import soft_surface
     frag, mesh, contact = published(ASSET, p, pos, yaw, fixed)
     c = SEAT
-    col = SS.column_surface(f"{p}_cushion", [dict(body=f"{p}_seat", pos=(0.0, (c["y"][0] + c["y"][1]) / 2, c["top"]), quat=(1.0, 0.0, 0.0, 0.0),
+    col = soft_surface.column_surface(f"{p}_cushion", [dict(body=f"{p}_seat", pos=(0.0, (c["y"][0] + c["y"][1]) / 2, c["top"]), quat=(1.0, 0.0, 0.0, 0.0),
                                                   x=c["x"], y=((c["y"][0] - c["y"][1]) / 2, (c["y"][1] - c["y"][0]) / 2), depth=c["depth"])],
                             c["ny"], c["pitch_x"], c["k_area"], tau=c["tau"], mass_area=c["mass_area"], couple=0.0, travel=c["travel"],
                             friction=c["friction"], priority=1, condim=3)
@@ -33,7 +33,7 @@ def parts(p="glider", pos=(0, 0, 0), yaw=0.0, fixed=False):
     i = frag.index(tag)
     k = frag.index(">", i) + 1
     frag = frag[:k] + col["inserts"][f"{p}_seat"] + frag[k:]
-    contact += SS.column_excludes(col["info"], [f"{p}_seat", f"{p}_base"])
+    contact += soft_surface.column_excludes(col["info"], [f"{p}_seat", f"{p}_base"])
     contact += column_tendons(col["info"])                  # neighbour coupling, couple 2.0 as the crib
     return frag, mesh + col["asset"], contact
 
@@ -54,7 +54,7 @@ def bindings(p="glider"):
 @register
 class S06GliderLock(Behavior):
     """Glide lock lever -> joint equality holding the glide at its centre; reports the glide offset."""
-    every = 5
+    every_s = 0.01
     contract = "Hinge <p>_lock (0 free, 40 deg locked), slide <p>_glide, weld <p>_glide_lock seat-base (inactive at build)."
     inputs = dict(lock=In("joint_pos", "lock lever"), glide=In("joint_pos", "seat glide"))
     outputs = dict(eq=Out("equality_active", "glide lock weld: on while the lever is down"))

@@ -468,11 +468,11 @@
  "exterior": {
   "setting": "ground-floor apartment in a garden-style residential compound",
   "panorama": {
-   "hdri": "polyhaven/hdris/residential_garden_8k.hdr",
-   "fallback": "polyhaven/hdris/residential_garden.hdr",
+   "hdri": "polyhaven/hdris/residential_garden_8k.exr",
+   "fallback": "polyhaven/hdris/residential_garden.exr",
    "rotation_deg": 200.0,
    "as": "infinite world environment",
-   "note": "the HDRI S01's render preset really uses (roboaide/render/presets.py); xiequ_yuan is not used"
+   "note": "the HDRI S01's render preset uses (roboaide/render/presets.py)"
   },
   "near_field": "hedges, small trees and paving near the windows; low masses of neighbouring buildings 15-25 m away; no planted courtyard south-west of S01/S04; balcony and covered entry porch",
   "sun": "as S01 (morning sun from the south-east)",

@@ -36,6 +36,8 @@ def environment(home, hdri=None):
             if pano.get(key) and os.path.exists(os.path.join(paths.LIBRARY, pano[key])):
                 path = os.path.join(paths.LIBRARY, pano[key])
                 break
+    if pano and not (path and os.path.exists(path)):
+        raise FileNotFoundError(f"the exterior panorama home.json names is not in the pack: {pano.get('hdri')} (or {pano.get('fallback')})")
     return dict(hdri=path if path and os.path.exists(path) else None, wanted=pano.get("hdri"), rot=pano.get("rotation_deg"))
 
 

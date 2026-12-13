@@ -14,9 +14,10 @@ SCENE_ID = "s06"
 OPTIONS = room.OPTIONS
 LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 # Robot base places in the local frame (x, y, heading deg): just inside the door, the room centre, and one per work zone.
-ROBOT_PLACES = {"door": (0.95, 2.30, 90.0), "room_center": (2.25, 2.30, 180.0), "crib_side": (1.11, 2.21, 270.0),
-                "changing_front": (2.15, 2.45, 90.0), "nursing_corner": (3.10, 1.45, -45.0), "play_mat": (2.20, 1.95, -135.0),
+ROBOT_PLACES = {"door": (0.95, 2.80, 90.0), "room_center": (2.25, 2.30, 180.0), "crib_side": (1.01, 2.81, 270.0),
+                "changing_front": (2.15, 2.45, 90.0), "nursing_corner": (3.25, 1.50, -45.0), "play_mat": (2.20, 1.95, -135.0),
                 "feeding_cabinet": (3.40, 1.65, 0.0)}
+
 
 # Support frames of the household openings on S06's furniture: (point, yaw deg); a person of the opening faces -y at yaw 0.
 # glider: seat centre on the cushion top, sitter facing west; changing pad: pad centre on top; changing_hand: the carer's standing
@@ -102,7 +103,7 @@ CARRY_WELD = "s06carry_"
 
 
 def carried_weld_xml(scene, name):
-    return "".join(f'<weld name="{CARRY_WELD}{k}" body1="{_root_body(name)}" body2="{_root_body(k)}" active="false" solref="0.004 1"/>'
+    return "".join(f'<weld name="{CARRY_WELD}{k}" body1="{_root_body(name)}" body2="{_root_body(k)}" active="false"/>'
                    for k in _carried_rows(scene, name))
 
 
@@ -266,25 +267,26 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
         model, data, scene["driver"] = _compile(scene, (), robot, robot_pose)
         room.apply_device_states(model, data, scene)
         scene["settled"] = apply_room_state(model, data, enabled=_op(opening)["roomstate"] == "settled")
+        room.apply_device_states(model, data, scene, only=scene["task_states"])   # the task's device states over the settled poses
         mujoco.mj_forward(model, data)
         return model, data, scene
-    from roboaide.resident import household as hh
-    from roboaide.resident import household_poses as HO
+    from roboaide.resident import household, household_poses
     specs = people_for(room.options(opening))
-    hs = [hh.make_member(role, prefix, opening=key) for (role, key, _), prefix in zip(specs, ("ma_", "mb_"))]   # per-opening look (r5)
-    grips = {HO.OPENINGS[key]["grip"].__repr__(): HO.OPENINGS[key]["grip"] for _, key, _ in specs if HO.OPENINGS[key].get("grip")}
+    hs = [household.make_member(role, prefix, opening=key) for (role, key, _), prefix in zip(specs, ("ma_", "mb_"))]   # per-opening look (r5)
+    grips = {household_poses.OPENINGS[key]["grip"].__repr__(): household_poses.OPENINGS[key]["grip"] for _, key, _ in specs if household_poses.OPENINGS[key].get("grip")}
     if grips:                                               # the held-baby grip (docs/household.md 4a): a breakable weld, made below
         prefixes = {h.role: h.prefix for h in hs}
-        eq = "".join(HO.grip_xml(g, prefixes) for g in grips.values())
+        eq = "".join(household_poses.grip_xml(g, prefixes) for g in grips.values())
         for ob, row in CARRIED.items():                     # a hand on a carried object: weld it to the room's own copy's root body
             eq = eq.replace(f'body2="{ob}_root"', f'body2="{_root_body(row)}"')
         scene["equality"] = scene.get("equality", "") + eq
-    carried = [CARRIED[ob] for _, key, _ in specs for ob in (HO.OPENINGS[key].get("objects") or ()) if ob in CARRIED]
+    carried = [CARRIED[ob] for _, key, _ in specs for ob in (household_poses.OPENINGS[key].get("objects") or ()) if ob in CARRIED]
     for name in carried:
         scene["equality"] = scene.get("equality", "") + carried_weld_xml(scene, name)
     model, data, scene["driver"] = _compile(scene, hs, robot, robot_pose)
     room.apply_device_states(model, data, scene)            # the crib base at its opening height etc. before the people settle on them
     scene["settled"] = apply_room_state(model, data, enabled=_op(opening)["roomstate"] == "settled")
+    room.apply_device_states(model, data, scene, only=scene["task_states"])   # the task's device states over the settled poses
     ps = people_state(enabled=_op(opening)["people_sink"] == "on")
     for jn, q in (ps.get("columns") or {}).items():         # the columns under the people, pressed as they were settled
         j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jn)
@@ -296,7 +298,7 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
     bodies = []
     recs = []
     for h, (role, key, fk) in zip(hs, specs):
-        recs.append(HO.apply_member_opening(h, f"{role}/{key}", _frame(fk, ps)))
+        recs.append(household_poses.apply_member_opening(h, f"{role}/{key}", _frame(fk, ps)))
     for fk, joints in (ps.get("poses") or {}).items():       # a seated carer: her whole settled state and the glider's
         if not any(f == fk for _, _, f in specs):
             continue
@@ -308,8 +310,8 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
                 d0 = model.jnt_dofadr[j]
                 data.qvel[d0:d0 + {0: 6, 1: 3}.get(int(model.jnt_type[j]), 1)] = 0.0
         if fk == "glider":                                    # the bake's lever reads free (nothing holds it in the raw build): lock it again
-            from .devices import glider as _g
-            _g.set_state(model, data, "glider", locked=True)
+            from .devices import glider
+            glider.set_state(model, data, "glider", locked=True)
     for rec, (role, key, fk) in zip(recs, specs):          # what a member carries (standing_basket: the room's own basket)
         for ob, v in (rec.get("objects") or {}).items():
             _place_carried(model, data, scene, CARRIED[ob], v, FRAMES[fk])
@@ -317,18 +319,18 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
     if carried:
         apply_carried_welds(model, data)
     if grips:
-        scene["grip_mm"] = HO.apply_grip(model, data)
+        scene["grip_mm"] = household_poses.apply_grip(model, data)
     for slot, (h, (role, key, fk)) in enumerate(zip(hs, specs)):
-        spec = HO.OPENINGS[key]
+        spec = household_poses.OPENINGS[key]
         post = spec["posture"]
         posture = post[list(spec["roles"]).index(role)] if isinstance(post, tuple) else post
-        bodies.append(hh.member_body(model, data, h, posture, slot=slot))
+        bodies.append(household.member_body(model, data, h, posture, slot=slot))
     scene["people"] = [dict(role=role, opening=key, frame=FRAMES[fk], prefix=h.prefix) for h, (role, key, fk) in zip(hs, specs)]
     scene["bodies"] = bodies
-    scene["members"] = [(h, b, (HO.OPENINGS[key]["posture"][list(HO.OPENINGS[key]["roles"]).index(role)]
-                                if isinstance(HO.OPENINGS[key]["posture"], tuple) else HO.OPENINGS[key]["posture"]))
+    scene["members"] = [(h, b, (household_poses.OPENINGS[key]["posture"][list(household_poses.OPENINGS[key]["roles"]).index(role)]
+                                if isinstance(household_poses.OPENINGS[key]["posture"], tuple) else household_poses.OPENINGS[key]["posture"]))
                         for h, b, (role, key, fk) in zip(hs, bodies, specs)]
-    scene["advance"] = HO._stepper(model, data, bodies)
+    scene["advance"] = household_poses._stepper(model, data, bodies)
     return model, data, scene
 
 
@@ -351,6 +353,8 @@ class S06Backend(MujocoBackend):
         self.hazards = tuple(h for h in setup["hazards"] if h in self.objects)
         self.dropped = set()
         self._n = 0
+        from roboaide.behaviors.core import steps_of
+        self._drop_every = steps_of(0.02, self.model.opt.timestep)      # check for dropped hazards every 0.02 s of simulated time
         import mujoco
 
         from roboaide.resident.household_poses import GRIP
@@ -363,7 +367,7 @@ class S06Backend(MujocoBackend):
             from roboaide.resident.household_poses import grips_step
             grips_step(self.model, self.data)
         self._n += 1
-        if self._n % 10 == 0:                                   # every 10 steps: a hazard that came down to the floor counts as dropped
+        if self._n % self._drop_every == 0:                     # every 0.02 s: a hazard that came down to the floor counts as dropped
             for h in self.hazards:
                 if h not in self.dropped and self.aabb(h)[0][2] < setups.FLOOR_Z_M and not self.robot.holds(h):
                     self.dropped.add(h)
@@ -421,9 +425,12 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     standin = opt["robot"] == "standin"
     if not standin and opt["robot"] not in tool_layer.LAYER_ROBOTS:
         raise ValueError(f"S06 has no robot {opt['robot']!r}")
-    pose = tuple(opt["robot_pose"] or su["robot_pose"])
+    from roboaide.robots import clearance
+    place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, None) if opt["robot_pose"] is not None else (None, tuple(su["robot_pose"]))
     model, data, scene = build_room(robot=pose if standin else opt["robot"], robot_pose=pose, people=True,
                                     extra_rows=su["rows"], states=su["states"], **su["opening"])
+    if place_name is not None and not standin:            # a named place: the nearest clear pose within 0.30 m, or an error
+        pose, _ = clearance.spawn_pose(scene["driver"], model, data, pose, name=place_name)
     specs, frames = bindings.make(model, data, scene)
     sim = World(model, data, specs, frames, fields={"clock": {"start": {"night": "20:00", "evening": "18:30"}.get(su["opening"]["time"], "10:00")},
                                                      "liquid": {}, "light": {}, "heat": {}})
@@ -444,13 +451,18 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     backend.configure(su)
     backend.depth_threads = int(opt["depth_threads"])
     backend.scene_look = scene["look"]
+    backend.light_time = su["opening"]["time"]
     images = opt["images"] or "mujoco"
+    if images == "blender":
+        from roboaide.resident.render_look import with_people
+        backend.scene_look = with_people(backend.scene_look, [h for h, _, _ in scene["members"]], opt["render_cache"],
+                                         dict(cache_gb=opt["render_cache_gb"], device=opt["render_device"]))
     if images != "mujoco":
         from roboaide.harness.observe import IMAGE_BACKENDS
-        backend.images = IMAGE_BACKENDS[images]()
+        backend.images = IMAGE_BACKENDS[images](time=su["opening"]["time"]) if images == "blender" else IMAGE_BACKENDS[images]()   # the opening's time
     sleep = not standin if opt["sleep"] is None else bool(opt["sleep"])
     if sleep:
-        backend.enable_sleep(5e-3, threads=int(opt["threads"]))
+        backend.enable_sleep(threads=int(opt["threads"]))
     backend.info = dict(scene=SCENE_ID, state=scene_state, setup=opt["setup"], robot=opt["robot"], standin_robot=standin, sleep=sleep,
                         threads=int(opt["threads"]) if sleep else 0, images=images, n_body=int(model.nbody), n_geom=int(model.ngeom),
                         people=scene["people"])

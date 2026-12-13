@@ -28,9 +28,9 @@ import warnings
 import mujoco
 import numpy as np
 
-from roboaide.physics import materials as MAT
+from roboaide.physics import materials
 
-from . import params as P
+from . import params
 
 # Position servo gains (set by the project: the gain units of the manufacturer firmware cannot be converted directly; chosen for
 # "millimetre error under rated load, stable simulation")
@@ -56,7 +56,7 @@ GRIP_FORCE_PER_SLIDE_N = 0.326             # one-side finger face normal force /
 # range of the slide target: the upper limit is the model's fully open; the lower limit closes 6 cm past fingertip contact (the
 # amount "past closed" becomes grip force, so at -100 full force is reached at any width)
 GRIP_CTRL = (-0.07, 0.04)
-GRIP_SLIDE_FORCE_MAX = P.GRIPPER["grip_force_max_n"] / GRIP_FORCE_PER_SLIDE_N
+GRIP_SLIDE_FORCE_MAX = params.GRIPPER["grip_force_max_n"] / GRIP_FORCE_PER_SLIDE_N
 
 
 def _general(spec, name, kp, kv, frc, target, trntype=mujoco.mjtTrn.mjTRN_JOINT, ctrlrange=None):
@@ -76,12 +76,11 @@ def _general(spec, name, kp, kv, frc, target, trntype=mujoco.mjtTrn.mjTRN_JOINT,
 
 
 def _material(geom, name):
-    mu, tors, roll = MAT.friction(name)
+    mu, tors, roll = materials.friction(name)
     geom.friction = [mu, tors, roll]
-    c = MAT.CONTACT[MAT.CONTACT_OF.get(name, "hard")]
+    c = materials.contact_class(materials.contact_of(name))
     geom.solref = [float(x) for x in c["solref"].split()]
     geom.solimp = [float(x) for x in c["solimp"].split()]
-    geom.solmix = c["solmix"]
 
 
 def copy_physics(spec):
@@ -150,7 +149,7 @@ def _raw_model():
     if _RAW is None:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            _RAW = mujoco.MjModel.from_xml_path(P.MENAGERIE_XML)
+            _RAW = mujoco.MjModel.from_xml_path(params.MENAGERIE_XML)
     return _RAW
 
 
@@ -236,7 +235,7 @@ def _wheel_pieces(spec):
     with a short cylinder inside the tyre envelope rather than dropped: the face plate is flush with the tyre's side face, so the
     tyre alone does not cover it)."""
     W = WHEEL
-    r_out = P.BASE["wheel_diameter_m"] / 2 - WHEEL_SHELL_INSET
+    r_out = params.BASE["wheel_diameter_m"] / 2 - WHEEL_SHELL_INSET
     for side in ("left", "right"):
         wheel = spec.body(f"link_{side}_wheel")
         ell = [g for g in wheel.geoms if g.type == mujoco.mjtGeom.mjGEOM_ELLIPSOID][0]
@@ -296,7 +295,7 @@ def _shells(spec):
         wheel = spec.body(f"link_{side}_wheel")
         ell = [g for g in wheel.geoms if g.type == mujoco.mjtGeom.mjGEOM_ELLIPSOID][0]
         g = wheel.add_geom(name=f"{side}_wheel_shoulder_shell", type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-                           size=[P.BASE["wheel_diameter_m"] / 2 - WHEEL_SHELL_INSET, ell.size[2], 0], pos=list(ell.pos), quat=list(ell.quat),
+                           size=[params.BASE["wheel_diameter_m"] / 2 - WHEEL_SHELL_INSET, ell.size[2], 0], pos=list(ell.pos), quat=list(ell.quat),
                            group=3, contype=1, conaffinity=1, mass=0, rgba=[0.2, 0.2, 0.2, 0.4])
         _material(g, "rubber_wheel")
         g.condim = 3
@@ -314,7 +313,7 @@ THIN_LOOK_M = 5e-4
 def _thin_look_children(spec):
     """Move every non-colliding geom thinner than THIN_LOOK_M (smallest half-size of its box) off the links that collide into a
     welded child body. Returns {link: geoms moved}."""
-    from roboaide.physics import speed as SP
+    from roboaide.physics import speed
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         m = spec.compile()
@@ -335,7 +334,7 @@ def _thin_look_children(spec):
         nb.name = b.name + "_thin_look"
         for g in thin:
             name = g.name
-            ng = SP._copy_geom(nb, g)
+            ng = speed._copy_geom(nb, g)
             spec.delete(g)
             if name:
                 ng.name = name
@@ -343,12 +342,12 @@ def _thin_look_children(spec):
     return moved
 
 
-def build(mass_kg=P.MASS_KG):
+def build(mass_kg=params.MASS_KG):
     """The patched whole-robot MjSpec. Root body base (with free joint base_free), origin at the ground projection of the midpoint of
     the drive wheel axle, x forward."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        spec = mujoco.MjSpec.from_file(P.MENAGERIE_XML)
+        spec = mujoco.MjSpec.from_file(params.MENAGERIE_XML)
     spec.modelname = "stretch3"
     for k in list(spec.keys):
         spec.delete(k)
@@ -389,12 +388,12 @@ def build(mass_kg=P.MASS_KG):
                 # contact point on each of its two edges, and turning in place at 1 rad/s gives only 0.89 (the two edges have different
                 # radii, scrub against each other and the more lightly loaded one slips). This is a registered geometry exception
                 g.type = mujoco.mjtGeom.mjGEOM_ELLIPSOID
-                g.size = [P.BASE["wheel_diameter_m"] / 2, P.BASE["wheel_diameter_m"] / 2, g.size[1]]
+                g.size = [params.BASE["wheel_diameter_m"] / 2, params.BASE["wheel_diameter_m"] / 2, g.size[1]]
                 _material(g, "rubber_wheel")
                 g.condim = 3
         j = spec.joint(f"joint_{side}_wheel")
-        j.damping, j.stiffness, j.frictionloss, j.armature = [0.0, 0, 0], [0.0, 0, 0], WHEEL_FRICTIONLOSS, P.WHEEL_ARMATURE
-        _general(spec, f"{side}_wheel", WHEEL_KP, WHEEL_KV, P.BASE["wheel_torque_max_nm"], f"joint_{side}_wheel")
+        j.damping, j.stiffness, j.frictionloss, j.armature = [0.0, 0, 0], [0.0, 0, 0], WHEEL_FRICTIONLOSS, params.WHEEL_ARMATURE
+        _general(spec, f"{side}_wheel", WHEEL_KP, WHEEL_KV, params.BASE["wheel_torque_max_nm"], f"joint_{side}_wheel")
     # Front fenders of the drive wheels: the foremost point of the base collision mesh (hull) is at x = 0.0485, that of the drive wheels
     # at 0.0508, so the wheels stick out 2.3 mm beyond the shell and pushing against a wall means the tyre rubs on the wall: the front
     # edge turns downwards, wall friction carries the wheel upwards and the robot hops at the foot of the wall (wheel normal force
@@ -454,14 +453,14 @@ def build(mass_kg=P.MASS_KG):
 
     # G5: lift, telescoping arm
     spec.joint("joint_lift")
-    _general(spec, "lift", LIFT_KP, LIFT_KV, P.LIFT["force_max_n"], "joint_lift")
+    _general(spec, "lift", LIFT_KP, LIFT_KV, params.LIFT["force_max_n"], "joint_lift")
     for n in ARM_JOINTS:
         spec.joint(n).damping = [ARM_JOINT_DAMPING, 0, 0]
-    _general(spec, "arm", ARM_KP, ARM_KV, P.ARM["force_max_n"], "extend", trntype=mujoco.mjtTrn.mjTRN_TENDON)
+    _general(spec, "arm", ARM_KP, ARM_KV, params.ARM["force_max_n"], "extend", trntype=mujoco.mjtTrn.mjTRN_TENDON)
 
     # G3, G4: servos
     for key, jname in DXL_JOINT.items():
-        cfg = P.DXL[key]
+        cfg = params.DXL[key]
         j = spec.joint(jname)
         j.range = list(cfg["range_rad"])
         j.damping = [cfg["damping"], 0, 0]               # originally 1 (wrist yaw 7): with 7 N·m·s/rad on the wrist yaw, 4.56 N·m turns only 0.65 rad/s
@@ -473,7 +472,7 @@ def build(mass_kg=P.MASS_KG):
 
     # cameras: vertical field of view and resolution of the official models
     for cam in spec.cameras:
-        c = P.CAMERAS.get(cam.name)
+        c = params.CAMERAS.get(cam.name)
         if c:
             cam.fovy = c["vfov_deg"]
             cam.resolution = list(c["resolution"])

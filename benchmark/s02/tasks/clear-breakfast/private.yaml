@@ -7,7 +7,6 @@ meta:
   split: dev
   scene_options:
     robot: stretch3
-    sleep: false
 
 role_card:
   canary: ROBOAIDE-PRIVATE-CANARY-3d873d12-5254-48db-b6b9-9f207b933936

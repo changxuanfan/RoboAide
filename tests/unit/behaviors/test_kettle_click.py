@@ -8,6 +8,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from roboaide.behaviors import World
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, build, push, q
 
 C = Check("electric kettle click")
@@ -22,10 +23,10 @@ B = [dict(name="kettle", type="ElectricKettle", bind=dict(opening="kettle_openin
 m, d = build(XML)
 w = World(m, d, B, frames=FRAMES)
 O, snd = w.observables, w.fields["sound"]
-w.advance(300)
+w.advance(steps(0.6, w.dt))
 C.ok("at rest: off, silent", not O()["kettle.heating"] and snd.events() == [])
 push(w, "klever", 0.3, 0.2)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 ev = snd.events(kind="click")
 C.ok("switched on: heating, one click at the kettle's opening", O()["kettle.heating"] and len(ev) == 1 and ev[0]["source"] == "kettle"
      and abs(ev[0]["pos"][2] - (d.body("kettle").xpos[2] + 0.1)) < 0.01 and ev[0]["loudness_db"] == 55.0, ev)
@@ -37,8 +38,8 @@ C.ok("the water boils: it switches itself off, the lever springs back, and a sec
      and abs(ev[1]["t"] - O()["kettle.last_off_time"]) < 0.02, [(e["t"], e["kind"]) for e in ev])
 C.ok("any_sound(kind=click) since the switch-on finds the click-off", snd.any_sound(kind="click", since=t_on + 0.5, source="kettle"))
 push(w, "klever", 0.3, 0.2)
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 push(w, "klever", -0.3, 0.2)
-w.advance(200)
+w.advance(steps(0.4, w.dt))
 C.ok("on and off again by hand: two more clicks", len(snd.events(kind="click")) == 4 and not O()["kettle.heating"], len(snd.events(kind="click")))
 C.done()

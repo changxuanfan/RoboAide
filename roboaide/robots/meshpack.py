@@ -9,6 +9,9 @@ and face lines as the published files), so the compiled model is the same, byte 
     meshpack.meta(npz_path)                 # the JSON stored with the pieces (rby1a: its fit manifest), or None
     meshpack.listdir(pack, folder)          # names of the pieces in that virtual folder, sorted
     meshpack.add_mesh(spec, name, path)     # spec.add_mesh(file=path) with the bytes put into spec.assets
+    meshpack.attach(parent, child, ...)     # parent.attach(child, ...) keeping the pieces: every spec attach goes through it
+    meshpack.attach_body(spec, frame, body) # frame.attach_body(body, ...) keeping the pieces: every body attach goes through it
+    meshpack.carry(spec)                    # puts into spec.assets the pieces its meshes name and it does not hold
     meshpack.read(path)                     # bytes of a piece (any loaded pack) or of a real file
 
     python -m roboaide.robots.meshpack pack <package dir> [--meta file.json] <subdir>...   loose OBJ files -> <package dir>/collision.npz
@@ -18,7 +21,7 @@ import json
 import os
 import sys
 
-from roboaide.physics import collision_pack as CP
+from roboaide.physics import collision_pack
 
 _PACKS = {}          # npz path -> {absolute virtual path: bytes}
 _META = {}           # npz path -> meta
@@ -33,8 +36,8 @@ def load(npz_path):
         root = os.path.dirname(npz_path)
         got, meta = {}, None
         if os.path.exists(npz_path):
-            pieces, meta = CP.read(npz_path)
-            got = {os.path.join(root, p.name): CP.obj_text(p).encode() for p in pieces}
+            pieces, meta = collision_pack.read(npz_path)
+            got = {os.path.join(root, p.name): collision_pack.obj_text(p).encode() for p in pieces}
         _PACKS[npz_path], _META[npz_path] = got, meta
         _FILES.update(got)
     return got
@@ -78,7 +81,32 @@ def attach(parent, child, **kw):
     moved = dict(child.assets)
     child.assets.clear()
     parent.assets.update(moved)
-    return parent.attach(child, **kw)
+    out = parent.attach(child, **kw)
+    carry(parent)
+    return out
+
+
+def attach_body(spec, frame, body, prefix="", suffix=""):
+    """frame.attach_body(body, prefix, suffix), frame being in `spec`, keeping the robot's in-memory pieces: MuJoCo copies the
+    meshes of the attached tree (they name their pieces by path) but not the bytes, which stay in the source spec's assets, so
+    the new spec would not compile ("Error opening file .../hulls/....obj")."""
+    out = frame.attach_body(body, prefix, suffix)
+    carry(spec)
+    return out
+
+
+def carry(spec):
+    """Puts into spec.assets every piece of a loaded pack that a mesh of the spec names and the spec does not hold yet (after an
+    attach). The bytes are the pack's, so the compiled model is the one built from the source spec. Returns how many it added."""
+    n = 0
+    for m in spec.meshes:
+        f = m.file
+        if f and f not in spec.assets:
+            data = _FILES.get(os.path.abspath(f))
+            if data is not None:
+                spec.assets[f] = data
+                n += 1
+    return n
 
 
 def pack(pkg_dir, subdirs, meta_file=None, out="collision.npz"):
@@ -94,17 +122,17 @@ def pack(pkg_dir, subdirs, meta_file=None, out="collision.npz"):
         with open(meta_file, encoding="utf-8") as fh:
             meta_doc = json.load(fh)
     path = os.path.join(pkg_dir, out)
-    CP.write(path, [CP.from_obj_text(n, t) for n, t in texts], meta=meta_doc)
+    collision_pack.write(path, [collision_pack.from_obj_text(n, t) for n, t in texts], meta=meta_doc)
     return path, len(texts)
 
 
 def unpack(npz_path, dest):
-    pieces, meta_doc = CP.read(npz_path)
+    pieces, meta_doc = collision_pack.read(npz_path)
     for pc in pieces:
         p = os.path.join(dest, pc.name)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w") as fh:
-            fh.write(CP.obj_text(pc))
+            fh.write(collision_pack.obj_text(pc))
     if meta_doc is not None:
         with open(os.path.join(dest, "meta.json"), "w") as fh:
             json.dump(meta_doc, fh, indent=1)

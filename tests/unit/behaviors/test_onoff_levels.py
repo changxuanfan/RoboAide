@@ -9,6 +9,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from roboaide.behaviors import World
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, build, push
 
 C = Check("on/off appliance: levels, running sound, volume")
@@ -32,26 +33,26 @@ BIND = [dict(name="hood_btn_fan", type="SpringReturnButton", bind=dict(joint="bt
 
 def press(w):
     push(w, "btn_fan", 3.0, 0.15)
-    w.advance(150)
+    w.advance(steps(0.3, w.dt))
 
 
 def knob(w, deg):
     d.qpos[m.joint("radio_volume").qposadr[0]] = math.radians(deg)
-    w.advance(100)
+    w.advance(steps(0.2, w.dt))
 
 
 m, d = build(XML, actuator=ACT)
 w = World(m, d, BIND)
 O, snd = w.observables, w.fields["sound"]
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("at rest: hood fan off (level 0), radio off (knob at 0 = the off detent), silent",
      O()["hood_fan.level"] == 0 and not O()["radio.running"] and O()["radio.loudness_db"] == 0.0 and snd.events() == [])
 press(w)
-w.advance(800)
+w.advance(steps(1.6, w.dt))
 C.ok("hood key once: level 1 = 60 % (600 rpm, 54 W)", O()["hood_fan.level"] == 1 and abs(O()["hood_fan.rpm"] - 600) < 30 and abs(O()["hood_fan.watts"] - 54.0) < 1e-9,
      f"{O()['hood_fan.rpm']:.0f} rpm")
 press(w)
-w.advance(800)
+w.advance(steps(1.6, w.dt))
 C.ok("twice: level 2 = full (1000 rpm, 90 W), still one start sound", O()["hood_fan.level"] == 2 and abs(O()["hood_fan.rpm"] - 1000) < 50
      and O()["hood_fan.watts"] == 90.0, f"{O()['hood_fan.rpm']:.0f} rpm")
 n_fan = len(snd.events(source="hood_fan"))
@@ -60,7 +61,7 @@ T = [e["t"] for e in snd.events(source="hood_fan")]
 C.ok("while running the fan hum repeats every 4 s (the first 4 s after the start sound)", len(T) - n_fan == 2 and all(abs(b - a - 4.0) < 0.05 for a, b in zip(T, T[1:])) and snd.events(source="hood_fan")[-1]["loudness_db"] == 58.0,
      [(e["t"], e["kind"]) for e in snd.events(source="hood_fan")])
 press(w)
-w.advance(800)
+w.advance(steps(1.6, w.dt))
 n_after = len(snd.events(source="hood_fan"))
 w.advance(int(5.0 / m.opt.timestep))
 C.ok("third press: off, spins down, no more hum (sound_off empty)", O()["hood_fan.level"] == 0 and not O()["hood_fan.running"] and O()["hood_fan.rpm"] < 30

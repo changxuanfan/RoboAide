@@ -80,7 +80,7 @@ r4 = ep4.log.mem["call"][0]["response"]["result"]
 c.ok("control condition ground_truth: one more tool, observe_truth, which returns object positions", "observe_truth" in [t["name"] for t in ep4.hello()["tools"]] and r4["objects"][0]["name"] == "book" and len(r4["objects"][0]["pos"]) == 3)
 
 # ---- 3. model adapters: image content blocks (fake transport)
-from roboaide.harness.agent import models as M
+from roboaide.harness.agent import models
 
 os.environ["FAKE_KEY_FOR_TEST"] = "k"
 jpg = base64.b64encode(open(os.path.join(ws, imgs[0]["path"]), "rb").read()).decode()
@@ -98,17 +98,17 @@ class FC:
 
 
 tu = lambda i, n, inp: dict(type="tool_use", id=i, name=n, input=inp)
-ft = M.FakeTransport([dict(content=[tu("t1", "look", {"cameras": ["ceiling"]})], stop_reason="tool_use"), dict(content=[tu("t2", "done", {})], stop_reason="tool_use")])
-M.ToolLoopAgent(M.AnthropicModel("claude-opus-5-5", "FAKE_KEY_FOR_TEST", transport=ft), image_root=ws).run(FC())
+ft = models.FakeTransport([dict(content=[tu("t1", "look", {"cameras": ["ceiling"]})], stop_reason="tool_use"), dict(content=[tu("t2", "done", {})], stop_reason="tool_use")])
+models.ToolLoopAgent(models.AnthropicModel("claude-opus-5-5", "FAKE_KEY_FOR_TEST", transport=ft), image_root=ws).run(FC())
 tr = ft.requests[1]["body"]["messages"][-1]["content"][0]
 c.ok("Anthropic: images as image content blocks inside tool_result (base64, image/jpeg), text result first", tr["type"] == "tool_result" and [b["type"] for b in tr["content"]] == ["text", "image"]
      and tr["content"][1]["source"] == dict(type="base64", media_type="image/jpeg", data=jpg))
 c.ok("Anthropic: the system prompt carries the camera list and the scoring rules, and no \"what he can do\"", "ceiling (fixed)" in ft.requests[0]["body"]["system"] and "Contact:" in ft.requests[0]["body"]["system"]
      and "what he can do" not in ft.requests[0]["body"]["system"])
 fn = lambda i, n, a: dict(id=i, type="function", function=dict(name=n, arguments=json.dumps(a)))
-ft = M.FakeTransport([dict(choices=[dict(message=dict(role="assistant", content=None, tool_calls=[fn("c1", "look", {"cameras": ["ceiling"]})]), finish_reason="tool_calls")]),
+ft = models.FakeTransport([dict(choices=[dict(message=dict(role="assistant", content=None, tool_calls=[fn("c1", "look", {"cameras": ["ceiling"]})]), finish_reason="tool_calls")]),
                       dict(choices=[dict(message=dict(role="assistant", content=None, tool_calls=[fn("c2", "done", {})]), finish_reason="tool_calls")])])
-M.ToolLoopAgent(M.ChatCompletionsModel("m", "FAKE_KEY_FOR_TEST", url="http://x/v1", transport=ft), image_root=ws).run(FC())
+models.ToolLoopAgent(models.ChatCompletionsModel("m", "FAKE_KEY_FOR_TEST", url="http://x/v1", transport=ft), image_root=ws).run(FC())
 ms = ft.requests[1]["body"]["messages"]
 c.ok("chat-completions: the tool message is followed by a user message with image_url (a data URL)", ms[-2]["role"] == "tool" and ms[-1]["role"] == "user" and ms[-1]["content"][1] == dict(type="image_url", image_url=dict(url="data:image/jpeg;base64," + jpg)))
 

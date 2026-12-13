@@ -25,7 +25,7 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors.core import Behavior, BindingError, In, Obs, Out, register, travel
+from roboaide.behaviors.core import Behavior, BindingError, In, Obs, Out, register, stable_gain, travel
 from roboaide.behaviors.devices import LiquidContainer
 from roboaide.behaviors.library.lidded_vessels import SpoutVessel
 
@@ -52,7 +52,7 @@ SOIL = ("dry", "moist", "wet", "waterlogged")            # PottedPlant.soil
 @register
 class FrontWasher(Behavior):
     """Controller of a front-loading drum washer (the laundry itself is LaundryLoad, which reads this one's observables).
-    The power key switches it on and off (soft switch; the power field's socket must be live too); the knob selects the program
+    The power key switches it on and off (soft switch); the knob selects the program
     (reads StopDetent's index, only while not running; a new program resets temperature and spin to its defaults); the temperature
     and spin keys cycle their steps; start/pause: starts when idle, pauses when running, resumes when paused.
     Start: door open (door joint beyond door_tol) gives E2; otherwise the bolt is pushed out, and when it is not home within
@@ -69,8 +69,9 @@ class FrontWasher(Behavior):
     loaded and are taken out whole.
     Pause: the motor stops; with the water below hot_lock_c and not spinning it unlocks after pause_unlock_s so clothes can be
     added; start again locks and carries on. Time runs `speed` times faster (bench tests only; 1 in scenes)."""
-    every = 10
-    fields = ("liquid", "power")
+    every_s = 0.02
+    feedback = ("motor",)
+    fields = ("liquid",)
     contract = ("The washer asset: door, bolt, drawer and drum joints, frames drain_out and drawer_mouth; the detergent drawer's three "
                 "compartments are three liquid containers (behaviour names in parameter boxes); each of the four keys has a "
                 "SpringReturnButton, the knob a StopDetent.")
@@ -85,7 +86,7 @@ class FrontWasher(Behavior):
                    motor=Out("joint_force", "drum motor torque, bind the drum joint"), display=Out("text", "display text"),
                    run=Out("emission", "start key's light ring"), lock=Out("emission", "door lock icon"),
                    water=Out("visible", "water visible through the door glass"), suds=Out("visible", "suds"))
-    params = dict(socket=("mains", "", "power node"), boxes=(dict(main="", soft="", pre=""), "", "liquid container names of the drawer's three compartments"),
+    params = dict(boxes=(dict(main="", soft="", pre=""), "", "liquid container names of the drawer's three compartments"),
                   speed=(1.0, "", "time acceleration (bench tests only)"), fill_lps=(0.20, "L/s", "fill flow (12 L/min)"), drain_lps=(0.35, "L/s", "drain pump flow (21 L/min)"),
                   supply_open=(0.30, "", "tap lever opening above this fraction of travel counts as open (fully open is above 0.6)"),
                   fill_timeout=(240.0, "s", "fill timeout, E1"), drawer_tol=(0.030, "m", "drawer pulled out beyond this: the fill water runs out of the drawer mouth"),
@@ -98,11 +99,11 @@ class FrontWasher(Behavior):
                   wash_rpm=(45.0, "r/min", "drum speed while washing"), spin_phys_rpm=(90.0, "r/min", "physical drum speed when spinning (display and extraction use the set speed)"),
                   motor_kv=(1.2, "N m s/rad", "motor speed-loop gain"), motor_max=(15.0, "N m", "motor torque limit"),
                   tumble=((12.0, 3.0), "s", "alternating: run this long, pause this long"), suds_ml=(120.0, "mL", "more detergent than this per dose: too many suds"),
-                  watts=(150.0, "W", "electric power of motor and board (without the heater)"), program0=(0, "", "program at the knob's start position (display only)"),
+                  program0=(0, "", "program at the knob's start position (display only)"),
                   hold_delay=(0.3, "s", "after the welds engage the motor waits this long; after they release the bolt waits this long"),
                   index_kp=(40.0, "N m/rad", "indexing: angle gain"), index_kd=(5.0, "N m s/rad", "indexing: damping gain"),
                   index_tol=(0.035, "rad", "indexing done within this angle (2 deg) and below 0.1 rad/s"))
-    observables = dict(powered=Obs("bool", "", "socket live"), on=Obs("bool", "", "switched on (power key)"), program=Obs("str", "", "selected program"),
+    observables = dict(powered=Obs("bool", "", "always true: appliances are always powered"), on=Obs("bool", "", "switched on (power key)"), program=Obs("str", "", "selected program"),
                        temp_set=Obs("int", "C", "set water temperature (0: cold)"), spin_set=Obs("int", "r/min", "set spin speed (0: no spin)"),
                        phase=Obs("str", "", "off / idle / lock / fill / heat / wash / drain / rinse / spin / done / paused / error"),
                        running=Obs("bool", "", "running a program (paused included)"), paused=Obs("bool", "", "paused"),
@@ -124,7 +125,6 @@ class FrontWasher(Behavior):
         p = self.p
         self.bt = info["bolt"]["range"][1]
         self.supply = travel(info["supply"], "auto", self.name) if "supply" in info else None
-        self.f["power"].add(self.name, parent=p["socket"])
         progs = list(PROGRAMS)
         pr = progs[int(p["program0"]) % len(progs)]
         d = PROGRAMS[pr]
@@ -188,9 +188,8 @@ class FrontWasher(Behavior):
 
     # ---------------- every step
     def step(self, inp, dt):
-        p, s, lq, pw = self.p, self.s, self.f["liquid"], self.f["power"]
+        p, s, lq = self.p, self.s, self.f["liquid"]
         t = inp["t"]
-        powered = pw.powered(self.name)
         sp = p["speed"]
         rdt = dt * sp                                                 # 'real' seconds of this step
         # keys (the first time only recorded)
@@ -208,14 +207,8 @@ class FrontWasher(Behavior):
             f = (float(inp["supply"]) - self.supply[0]) / (self.supply[1] - self.supply[0])
             supply = _clip((f - p["supply_open"] * 0.5) / (p["supply_open"] * 1.5)) if f > p["supply_open"] * 0.5 else 0.0
         progs = list(PROGRAMS)
-        # ---- power
-        if not powered:
-            if s["on"]:
-                self._log(t, "power lost")
-            if s["running"]:
-                s.update(running=False, paused=False, phase="off")
-            s["on"] = False
-        elif press[0]:
+        # ---- power key
+        if press[0]:
             s["on"] = not s["on"]
             self._log(t, "on" if s["on"] else "off")
             if not s["on"] and s["running"]:
@@ -375,17 +368,16 @@ class FrontWasher(Behavior):
         w = float(inp["drum"])
         tau = 0.0
         held_ok = not self.rigid or (s["holding"] and t - s["_hold_t"] >= p["hold_delay"])
-        if s["running"] and not s["paused"] and locked and powered and abs(motor_w) > 0 and held_ok and not s["indexing"]:
-            tau = _clip(p["motor_kv"] * (motor_w - w), -p["motor_max"], p["motor_max"])
-        if s["indexing"] and powered:
+        if s["running"] and not s["paused"] and locked and abs(motor_w) > 0 and held_ok and not s["indexing"]:
+            tau = _clip(stable_gain(p["motor_kv"], inp.get("motor.m_eff"), dt) * (motor_w - w), -p["motor_max"], p["motor_max"])
+        if s["indexing"]:
             err = (s["lock_angle"] - float(inp["drum_pos"]) + math.pi) % (2 * math.pi) - math.pi
-            tau = _clip(p["index_kp"] * err - p["index_kd"] * w, -p["motor_max"], p["motor_max"])
+            M = inp.get("motor.m_eff")
+            tau = _clip(stable_gain(p["index_kp"], M, dt, order=2) * err - stable_gain(p["index_kd"], M, dt) * w, -p["motor_max"], p["motor_max"])
             if abs(err) < p["index_tol"] and abs(w) < 0.1:
                 s.update(indexing=False, holding=False, _rel_t=t)
                 tau = 0.0
                 self._log(t, f"released at {math.degrees(err):+.1f} deg from the lock angle")
-        heating = s["phase"] == "heat"
-        pw.set_draw(self.name, (p["watts"] if s["running"] and not s["paused"] else 0.0) + (p["heater_w"] if heating else 0.0) + (3.0 if s["on"] else 0.0))
         # ---- observables and display
         s["washing"] = washing
         conc = s["detergent_ml"] / s["water_l"] if s["water_l"] > 0.5 else 0.0
@@ -477,7 +469,7 @@ class LaundryLoad(Behavior):
     Rigid laundry (hold/capture bound to washer_equality's welds, holding bound to FrontWasher.holding): while the washer holds,
     every item that was in the drum when holding began is welded to the drum at its pose (no tumbling, no cloth); released when
     holding ends. The wash is a state change: state dirty -> washed -> wet -> spun (-> dry), with washed / spun flags and counts."""
-    every = 25
+    every_s = 0.05
     fields = ("liquid",)
     contract = "Laundry assets (laundry_heap_*), one free body each; the washer's frame drum_c (drum centre, z along the drum axis); FrontWasher's observables."
     inputs = dict(items=In("body_pose", "each item's body", many=True), drum=In("frame_pose", "the washer's drum centre drum_c"),
@@ -639,7 +631,7 @@ class PottedPlant(LiquidContainer):
     saucer with water the soil wicks it back (up to field capacity); moisture (fraction of field capacity) below wilt droops the
     leaves over droop_h hours, watered above 0.5 they recover over recover_h hours; soil sitting in water (moisture above 1.1, or
     in a saucer with water) for more than rot_h hours in total counts a root-rot risk (species with rot_h 0: never)."""
-    every = 10
+    every_s = 0.02
     contract = LiquidContainer.contract + " Also a frame `drain` (the pot's bottom hole); the saucer (optional) is another liquid container named in parameter saucer, its opening frame bound to saucer_opening."
     inputs = dict(LiquidContainer.inputs, drain=In("frame_pose", "pot bottom hole"),
                   saucer_opening=In("frame_pose", "the saucer's opening (is the pot standing in it)", required=False), t=In("time"))
@@ -804,11 +796,11 @@ def _asset(P, names, geom):
     return dict(base[0], **(names or {})), (geom or base[1])
 
 
-def bindings_washer(P="washing_machine_drum_8kg", tap="tap_balcony_hose", name="washer", laundry=None, speed=1.0, socket="mains", program0=0,
+def bindings_washer(P="washing_machine_drum_8kg", tap="tap_balcony_hose", name="washer", laundry=None, speed=1.0, program0=0,
                     names=None, geom=None, rigid=True, **kw):
     """Washer: <name>_knob (StopDetent), four keys (SpringReturnButton), the drawer's three compartments (LiquidContainer, covered
     while the drawer is in), <name> (FrontWasher); with laundry = {item prefix: 'towel' | 'shirt' | 'socks'} also <name>_load
-    (LaundryLoad). tap=None: no tap (always water). The scene's fields need liquid and power.
+    (LaundryLoad). tap=None: no tap (always water). The scene's fields need liquid.
     P is the washer's prefix in the scene; names / geom default to the asset's maps (NAMES_FX + WASHER for washing_machine_drum_8kg,
     NAMES_S03 + WASHER_S03 for washer_front_load) and override single entries. rigid=True (default): the laundry is welded to the drum
     while the door is locked (add washer_equality(P, laundry) to the scene's equality constraints)."""
@@ -838,7 +830,7 @@ def bindings_washer(P="washing_machine_drum_8kg", tap="tap_balcony_hose", name="
         bind["drum_pos"] = j("drum")
     if tap:
         bind["supply"] = f"{tap}_valve_washer"
-    b.append(dict(name=name, type="FrontWasher", bind=bind, params=dict(dict(boxes=boxes, speed=speed, socket=socket, program0=program0), **kw)))
+    b.append(dict(name=name, type="FrontWasher", bind=bind, params=dict(dict(boxes=boxes, speed=speed, program0=program0), **kw)))
     if laundry:
         b.append(bindings_laundry(laundry, washer=name, P=P, speed=speed, names=names, geom=geom, rigid=rigid))
     return b
@@ -862,13 +854,13 @@ def bindings_laundry(items, washer="washer", P="washing_machine_drum_8kg", name=
                                  drum_r=W["drum_r"], drum_half=(W["drum_y"][1] - W["drum_y"][0]) / 2, speed=speed), **kw))
 
 
-def washer_equality(P, items, washer="washer", names=None, solref="0.004 1"):
+def washer_equality(P, items, washer="washer", names=None, solref=None):
     """MJCF equality block for rigid laundry: one inactive weld per laundry item, drum body <-> item body, named <washer>_hold_<item>
     (LaundryLoad captures the pose and switches it on while the washer holds). items: {prefix: kind} as for bindings_laundry (a plain
     list of prefixes means laundry heaps, body 'cloth')."""
     N, _ = _asset(P, names, None)
     kinds = items if isinstance(items, dict) else {k: "towel" for k in items}
-    return "".join(f'<weld name="{washer}_hold_{k}" body1="{P}_{N["drum_body"]}" body2="{k}_{_lbody(v)}" active="false" solref="{solref}" '
+    return "".join(f'<weld name="{washer}_hold_{k}" body1="{P}_{N["drum_body"]}" body2="{k}_{_lbody(v)}" active="false"{f' solref="{solref}"' if solref else ""} '
                    'solimp="0.99 0.999 0.001 0.5 2"/>' for k, v in kinds.items())
 
 

@@ -23,6 +23,9 @@ import math
 
 import numpy as np
 
+from roboaide.physics import materials
+from roboaide.physics.materials import spring_damping
+
 # Indentation stiffness (force per square metre of surface per metre of sink, N/m³, the Winkler foundation modulus). The order of
 # magnitude comes from common ranges of foam indentation hardness (IFD 25%) and the common knowledge that "70 kg lying flat sinks
 # 2–5 cm, sitting on the bed edge 5–8 cm"; not checked against the standards one by one.
@@ -37,7 +40,7 @@ K_AREA = {
 
 def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_medical"], tau=0.05,
                  travel=0.10, mass_area=20.0, couple=0.5, couple_mode="tendon", couple_tau=0.0, top="bevel", bevel=(0.03, 0.006),
-                 friction=(0.50, 0.020, 0.0030), condim=3, solref="0.005 1.5", solimp="0.99 0.999 0.001 0.5 2", solmix=1,
+                 friction=(0.50, 0.020, 0.0030), condim=3, solref="0.005 1.5", solimp="0.99 0.999 0.001 0.5 2",
                  contype=0, conaffinity=1, group=0, rgba=(0.82, 0.84, 0.80, 1.0), mask=None, k_scale=None,
                  eq_solref="0.05 1", eq_solimp="0.3 0.3 0.001 0.5 2"):
     """MJCF fragments of a soft surface made of blocks.
@@ -84,7 +87,7 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
                   block forms a small step with the next one and a flat-bottomed thing pushed slowly is stopped by it (measured: a
                   1 kg book could not be pushed across with 1.3 times its friction force); kept only for comparison.
       bevel       (width of the slope's extension, height of the slope), metres.
-      friction, condim, solref, solimp, solmix   contact parameters of the surface; the default solref is the old hard 5 ms
+      friction, condim, solref, solimp   contact parameters of the surface; the default solref is the old hard 5 ms
                   (materials.SPECIAL["spring_surface"]): the softness comes from the springs, not from the contact.
       contype, conaffinity   default 0 / 1: blocks do not collide with each other (both contype 0) but collide with ordinary things
                   in the scene (1 / 1). They also collide with the carrying board and other parts of the same furniture (rails,
@@ -138,12 +141,12 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
             # the joint's upper limit leaves 2 mm: the rest position does not touch the limit, so the limit is normally not in the solver
             body.append(
                 f'<body name="{name}_b{i}_{j}" pos="{pos[0] + xs[i]:.5f} {pos[1] + ys[j]:.5f} {pos[2]:.5f}" gravcomp="1">'
-                f'<joint name="{jn}" type="slide" axis="0 0 1" stiffness="{k * ks[i, j]:.6g}" damping="{c * ks[i, j]:.6g}" '
+                f'<joint name="{jn}" type="slide" axis="0 0 1" stiffness="{k * ks[i, j]:.6g}" damping="{spring_damping(c * ks[i, j], k * ks[i, j]):.6g}" '
                 f'limited="true" range="{-travel:.4f} 0.002" solreflimit="0.005 1.5" solimplimit="0.95 0.99 0.001 0.5 2"/>'
                 f'<inertial pos="0 0 {-h / 2:.4f}" mass="{m:.6g}" diaginertia="{m * 1e-3:.3g} {m * 1e-3:.3g} {m * 1e-3:.3g}"/>'
                 f'<geom name="{name}_g{i}_{j}" {shape} '
                 f'contype="{contype}" conaffinity="{conaffinity}" condim="{condim}" friction="{fr}" solref="{solref}" solimp="{solimp}" '
-                f'solmix="{solmix}" group="{group}" rgba="{col}"/></body>')
+                f'group="{group}" rgba="{col}"/></body>')
     tendon, equality = [], []
     if kc > 0:
         cc = couple_tau * kc
@@ -207,7 +210,7 @@ def column_mesh(ax, ay, height, over, chamfer):
 
 def column_surface(name, segments, ny, pitch_x, k_area, tau=0.03, mass_area=8.0, couple=2.0, travel=0.10, over_in=0.03,
                    over_seam=0.06, chamfer=0.03, friction=(0.5, 0.02, 0.003), condim=3, solref="0.005 1.5",
-                   solimp="0.99 0.999 0.001 0.5 2", solmix=1.0, contype=1, conaffinity=1, group=3, rgba=(0.82, 0.84, 0.80, 1.0),
+                   solimp="0.99 0.999 0.001 0.5 2", contype=1, conaffinity=1, group=3, rgba=(0.82, 0.84, 0.80, 1.0),
                    gravcomp=True, k_scale=None, couple_across=True, edge_over=0.0, limit_solref="0.005 1.5",
                    limit_solimp="0.95 0.99 0.001 0.5 2", shape="mesh", priority=0, knee=0.0, k2_ratio=0.0, drop=None, short_base=None):
     """MJCF fragments of a spring-column surface in several sections.
@@ -302,11 +305,11 @@ def column_surface(name, segments, ny, pitch_x, k_area, tau=0.03, mass_area=8.0,
                 q = sg["quat"]
                 gc = ' gravcomp="1"' if gravcomp else ""
                 xml = (f'<body name="{bname}" pos="{p[0]:.6f} {p[1]:.6f} {p[2]:.6f}" quat="{q[0]:.7f} {q[1]:.7f} {q[2]:.7f} {q[3]:.7f}"{gc}>'
-                       f'<joint name="{jname}" type="slide" axis="0 0 1" stiffness="{k:.6g}" damping="{c:.6g}" limited="true" '
+                       f'<joint name="{jname}" type="slide" axis="0 0 1" stiffness="{k:.6g}" damping="{spring_damping(c, k):.6g}" limited="true" '
                        f'range="{-trav:.4f} 0.002" solreflimit="{limit_solref}" solimplimit="{limit_solimp}"/>'
                        f'<inertial pos="0 0 {-Hc / 2:.4f}" mass="{m:.6g}" diaginertia="{m * 1e-3:.3g} {m * 1e-3:.3g} {m * 1e-3:.3g}"/>'
                        f'<geom name="{gname}" {shape_xml(mesh, key)} contype="{contype}" conaffinity="{conaffinity}" condim="{condim}" '
-                       f'friction="{fr}" solref="{solref}" solimp="{solimp}" solmix="{solmix:g}" priority="{int(priority)}" group="{group}" rgba="{col}"/></body>')
+                       f'friction="{fr}" solref="{solref}" solimp="{solimp}" priority="{int(priority)}" group="{group}" rgba="{col}"/></body>')
                 inserts[sg["body"]] = inserts.get(sg["body"], "") + xml
                 grid[(gi, j)] = len(cols)
                 cols.append(dict(seg=s, i=gi, li=i, j=j, body=bname, joint=jname, geom=gname, parent=sg["body"], center=(cx, cy), k=k, c=c, m=m,
@@ -491,11 +494,27 @@ def underside(model, data, info, geom_ids, parent_body, sub=3):
 
 
 # ------------------------------------------------------------------ soft-thing definitions (benchmark/<scene>/data/soft.json)
-DEFAULT_CONTACT = dict(friction=0.5, condim=3, solref="0.01 1", solimp=".95 .99 .001", selfcollide="none", passive=False)
+DEFAULT_CONTACT = dict(friction=0.5, condim=3, selfcollide="none", passive=False)
+# Every soft thing is a flex: a definition that writes no contact numbers takes the flex cloth class. Numbers written without a
+# class are a body's own calibrated direct form (the armchair, the mattress, the pinch-set volumes).
+DEFAULT_CLASS = "cloth_flex"
 
 
 def _with_defaults(spec):
-    spec["contact"] = dict(DEFAULT_CONTACT, **(spec.get("contact") or {}))
+    """Fill in the contact defaults. An entry that names a contact class ("contact_class": a CONTACT or SPECIAL class of
+    materials, e.g. "soft", "cloth_flex") takes its solref and solimp from that class, the single source; writing numbers next to a
+    class name is an error. An entry with neither takes DEFAULT_CLASS."""
+    given = spec.get("contact") or {}
+    contact = dict(DEFAULT_CONTACT, **given)
+    cls = contact.get("contact_class")
+    if cls is None and "solref" not in given and "solimp" not in given:
+        cls = contact["contact_class"] = DEFAULT_CLASS
+    if cls is not None:
+        if "solref" in given or "solimp" in given:
+            raise ValueError(f"soft definition {spec.get('name', '?')}: contact_class {cls!r} with its own solref/solimp")
+        c = materials.contact_class(cls)
+        contact.update(solref=c["solref"], solimp=c["solimp"])
+    spec["contact"] = contact
     return spec
 
 
@@ -545,16 +564,9 @@ def flex_xml(spec, pos=(0, 0, 1.0), euler=(0, 0, 0), name=None):
             f'euler="{euler[0]} {euler[1]} {euler[2]}" dim="{dim}" mass="{spec["mass_kg"]}" radius="{spec.get("radius_m", 0.005)}"{extra}>'
             f'<contact selfcollide="{contact["selfcollide"]}" passive="{"true" if contact["passive"] else "false"}" condim="{contact["condim"]}" '
             f'friction="{contact["friction"]}" solref="{contact["solref"]}" solimp="{contact["solimp"]}"'
-            # solmix / priority / margin / gap are written only when given: a cloth's contact parameters are mixed with the other
-            # side's by solmix (without them the cloth's solimp is averaged with the other side's, and fingers with their own soft
-            # parameters sink straight into the cloth)
-            + "".join(f' {k}="{contact[k]}"' for k in ("solmix", "priority", "margin", "gap") if contact.get(k) is not None) + "/>"
+            # priority / margin / gap are written only when given
+            + "".join(f' {k}="{contact[k]}"' for k in ("priority", "margin", "gap") if contact.get(k) is not None) + "/>"
             + (f"<elasticity {elasticity}/>" if elasticity else "") + (_rope_edge(spec) if kind == "rope" else "") + "</flexcomp>")
-
-
-ROPE_EDGE_SOLREF = "0.004 1"      # time constant of the edge-length constraint is 2 timesteps (the lower bound at a 0.002 s step):
-                                  # with the default 0.02 a 1.5 m cord is stretched 2.5–23% and the stored elastic energy throws
-                                  # the whole cord up when released (measured: 0.59 N lifted a 0.67 N cord to 3.9 m)
 
 
 def _rope_edge(spec):
@@ -562,5 +574,8 @@ def _rope_edge(spec):
     Limitations: 1-D elasticity covers only bending and twisting, stretching needs the edge equality constraint; edge stiffness /
     damping are not supported by the discrete integrator); the bending stiffness comes from the elasticity's young and the round
     cross-section I = π r⁴ / 4 (discrete elastic rod DER, r is radius_m)."""
-    sr = (spec.get("contact") or {}).get("edge_solref") or ROPE_EDGE_SOLREF
+    # edge equalities without their own edge_solref: the constraint class (materials.constraint_solref); with MuJoCo's default 0.02
+    # a 1.5 m cord is stretched 2.5-23% and the stored elastic energy throws the whole cord up when released (0.59 N lifted a
+    # 0.67 N cord to 3.9 m)
+    sr = (spec.get("contact") or {}).get("edge_solref") or materials.constraint_solref()
     return f' <edge equality="true" solref="{sr}"/>'

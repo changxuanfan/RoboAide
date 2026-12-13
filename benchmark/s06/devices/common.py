@@ -46,20 +46,29 @@ NC = 'contype="0" conaffinity="0"'
 
 # Joint-limit softness of the room's light-part rule (5 ms 1.5, impedance 0.99-0.9999): without it a limit on a
 # 15 g tongue gives way 3 mm under 2.6 N, because limit stiffness follows the joint's effective inertia.
-from roboaide.physics import materials as MT  # the class table's limit constants
+from roboaide.physics import materials  # the class table's limit constants
 
-LIMIT = f'solreflimit="{MT.LIMIT_SOLREF}" solimplimit="{MT.LIMIT_SOLIMP_LIGHT}"'
+LIMIT = f'solreflimit="{materials.LIMIT_SOLREF}" solimplimit="{materials.LIMIT_SOLIMP_LIGHT}"'
 
 
 def published(asset_name, p, pos=(0, 0, 0), yaw=0.0, fixed=False):
     """A device whose final look is a published asset (assets/objects/<asset_name>): (world fragment, mesh assets, contact) for the
     instance prefix p, placed with its asset origin at pos. Body and joint names are p + '_' + the asset's names, so the prototype's
     joint names (p_dial, p_rail, ...) carry over."""
-    from roboaide.physics import selfcollide as SC
+    from roboaide.physics import selfcollide
     from roboaide.physics.asset import Asset
     a = Asset(asset_name)
     frag = a.body_xml(pos=pos, yaw=yaw, fixed=fixed, prefix=p)
-    return frag, a.asset_xml, a.contact_xml() + SC.contact_xml(a, p, fixed=fixed, body_xml=frag)
+    return frag, a.asset_xml, a.contact_xml() + selfcollide.contact_xml(a, p, fixed=fixed, body_xml=frag)
+
+
+def published_parts(asset_name, prefix, about):
+    """A device module's parts() for a device that is just its published asset: parts(p, pos, yaw, fixed) -> published(...).
+    about: what the module's parts() documents (its root body, free parts, where pos is)."""
+    def parts(p=prefix, pos=(0, 0, 0), yaw=0.0, fixed=False):
+        return published(asset_name, p, pos, yaw, fixed)
+    parts.__doc__ = f"(world fragment, mesh assets, contact) of the published asset `{asset_name}`: {about}"
+    return parts
 
 
 COLUMNS = True          # set by room.build from the opening option columns (on | off)

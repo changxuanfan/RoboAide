@@ -35,11 +35,11 @@ def xml(p="warmer", pos=(0, 0, 0), yaw=0.0):
 
 def bindings(p="warmer"):
     specs = [
-        dict(name=f"{p}_dial", type="StopDetent", bind=dict(joint=f"{p}_dial", spring=f"{p}_dial"),
-             params=dict(stops=[math.radians(a) for a in STOPS_DEG], labels=MODES, torque=0.03)),
+        dict(name=f"{p}_dial", type="StopDetent", bind=dict(joint=f"{p}_dial", spring=f"{p}_dial", frictionloss=f"{p}_dial"),
+             params=dict(stops=[math.radians(a) for a in STOPS_DEG], labels=MODES, torque=0.06)),
         dict(name=p, type="S06BottleWarmer", bind=dict(mode=f"{p}_dial.index", chamber=f"{p}_floor", ring=f"{p}_ring")),
         dict(name=f"{p}_heater", type="Heater", bind=dict(switch=f"{p}.heat_on", surface=f"{p}_floor"),
-             params=dict(watts=110.0, radius=R_IN, height=0.05, electric=True)),
+             params=dict(watts=110.0, radius=R_IN, height=0.05)),
     ]
     frames = {f"{p}_floor": dict(body=f"{p}_housing", pos=(0, 0, FLOOR_Z))}
     return specs, frames
@@ -48,24 +48,22 @@ def bindings(p="warmer"):
 @register
 class S06BottleWarmer(Behavior):
     """Bottle-warmer controller: dial mode -> thermostat on the temperature of what stands in the chamber; ready ring.
-    The heat itself is the bound Heater's (switch = this behaviour's heat_on); power comes from the power field (battery by default)."""
-    every = 25
-    fields = ("heat", "power")
+    The heat itself is the bound Heater's (switch = this behaviour's heat_on); it is always powered."""
+    every_s = 0.05
+    fields = ("heat",)
     contract = "A frame chamber at the centre of the chamber floor (z up); a mode observable (index of a StopDetent: 0 off, 1 warm, 2 keep, 3 defrost)."
     inputs = dict(mode=In("observable", "dial stop index"), chamber=In("frame_pose", "chamber floor centre"), t=In("time"))
     outputs = dict(ring=Out("emission", "indicator ring: 0 off, [intensity, r, g, b] amber heating / green ready"))
     params = dict(setpoints=([0.0, 37.0, 37.0, 20.0], "°C", "set point per mode"), ready_band=(0.5, "K", "ready when within this below the set point"),
                   hyst=(0.5, "K", "thermostat hysteresis"),
-                  radius=(R_IN, "m", "chamber radius (what stands inside counts)"), height=(0.05, "m", "bottom of a container within this above the floor"),
-                  socket=("battery", "", "power node; 'battery' (default): battery powered (no cords or plugs)"))
-    observables = dict(mode=Obs("str", "", "off / warm / keep / defrost"), powered=Obs("bool", "", "powered (battery by default: always)"),
+                  radius=(R_IN, "m", "chamber radius (what stands inside counts)"), height=(0.05, "m", "bottom of a container within this above the floor"))
+    observables = dict(mode=Obs("str", "", "off / warm / keep / defrost"), powered=Obs("bool", "", "always true: appliances are always powered"),
                        heat_on=Obs("bool", "", "heating element on"), occupied=Obs("bool", "", "a container stands in the chamber"),
                        content_temp_c=Obs("float", "°C", "temperature of what stands in the chamber (none: chamber air = room)"),
                        ready=Obs("bool", "", "ring green: mode warm or keep, occupied and within the ready band"),
                        ring=Obs("str", "", "off / amber / green"), on_empty_s=Obs("float", "s", "time switched on with an empty chamber"))
 
     def setup(self, info):
-        self.f["power"].add(self.name, parent=self.p["socket"])
         self.s.update(mode="off", powered=True, heat_on=False, occupied=False, content_temp_c=22.0, ready=False, ring="off",
                       on_empty_s=0.0)
         return dict(ring=0.0)
@@ -82,25 +80,23 @@ class S06BottleWarmer(Behavior):
         s, p = self.s, self.p
         idx = int(inp["mode"])
         mode = MODES[idx] if 0 <= idx < len(MODES) else "off"
-        powered = self.f["power"].powered(self.name)
         pos = inp["chamber"][0]
         nodes = self._inside(pos)
         temp = max((self.f["heat"].temp(n) for n in nodes), default=self.f["heat"].temp("room_air"))
         sp = p["setpoints"][idx] if 0 <= idx < len(p["setpoints"]) else 0.0
         on = s["heat_on"]
-        if mode == "off" or not powered:
+        if mode == "off":
             on = False
         elif temp < sp - p["hyst"]:
             on = True
         elif temp >= sp:
             on = False
-        ready = bool(powered and mode in ("warm", "keep") and nodes and temp >= sp - p["ready_band"])
-        ring = "off" if (mode == "off" or not powered) else ("green" if ready else "amber")
+        ready = bool(mode in ("warm", "keep") and nodes and temp >= sp - p["ready_band"])
+        ring = "off" if mode == "off" else ("green" if ready else "amber")
         s["on_empty_s"] = s["on_empty_s"] + dt if (mode != "off" and not nodes) else 0.0
         changed = ring != s["ring"]
-        s.update(mode=mode, powered=bool(powered), heat_on=bool(on), occupied=bool(nodes), content_temp_c=float(temp),
+        s.update(mode=mode, powered=True, heat_on=bool(on), occupied=bool(nodes), content_temp_c=float(temp),
                  ready=ready, ring=ring)
-        self.f["power"].set_draw(self.name, 8.0 if mode != "off" and powered else 0.0)
         if changed:
             # [intensity, r, g, b] (roboaide.behaviors.core "emission")
             return dict(ring=0.0 if ring == "off" else ([1.0, 1.0, 0.55, 0.1] if ring == "amber" else [1.0, 0.25, 1.0, 0.4]))

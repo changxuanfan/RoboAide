@@ -1,14 +1,14 @@
 # The household people: hand-over support, receive postures, openings
 
-For authors of task cards and openings (the tasks of S02-S06 end with an interaction with a person). The household
+For authors of task cards and openings (the tasks of s02-s06 end with an interaction with a person). The household
 is four people, the same person in every room:
 
 | person | body | where | built by |
 |---|---|---|---|
-| `old_person` (the old person) | the S01 resident (82 y, 70 kg), in his S01 wheelchair | S01, S04, S02 dining table, S03 living room | `roboaide.resident.resident_in_home.make_old_person` (S01's own body and published contact shapes, read only) |
-| `mother` | 45 y, 56 kg; also the carer | S06 always, S05 optional, S02/S03 only where a task needs an able adult | `household.make_member("mother", prefix)` |
-| `child` | 8 y, 25.5 kg | S05, living room | `household.make_member("child", prefix)` |
-| `baby` | 8 months, 8 kg | S06 | `household.make_member("baby", prefix)` |
+| `old_person` (the old person) | the s01 care_room resident (82 y, 70 kg), in his s01 care_room wheelchair | s01 care_room, s04 care_bathroom, s02 kitchen_dining dining table, s03 living_foyer living room | `roboaide.resident.resident_in_home.make_old_person` (s01 care_room's own body and published contact shapes, read only) |
+| `mother` | 45 y, 56 kg; also the carer | s06 nursery always, s05 child_room optional, s02 kitchen_dining/s03 living_foyer only where a task needs an able adult | `household.make_member("mother", prefix)` |
+| `child` | 8 y, 25.5 kg | s05 child_room, living room | `household.make_member("child", prefix)` |
+| `baby` | 8 months, 8 kg | s06 nursery | `household.make_member("baby", prefix)` |
 
 One name per person everywhere (code, data keys, record keys, file names, prose): old_person, mother, baby, child (NAMES);
 the body's facts (age, sex, height, mass) are in its data (household.ROLES), not in its name.
@@ -58,8 +58,7 @@ The baby has no receive pose: use `within_arm_reach(carer, obj)`, `on_person(inf
 A receive variant is the base opening with the right arm posed to receive, palm up (`handover.palm_up`: forearm rotation and wrist
 within range), and held by active tone (`handover.hold_arm`: shoulder girdle 150, shoulder 150, elbow 60, forearm rotation 10,
 wrist 15 N*m/rad for the old person's size, members scaled by their tone scale; about 3 deg of sag under the arm's own weight). In the
-settle the held arm keeps its posed spring zero (`body.extra_hold`). How the arm is placed (`household_poses.receive_arm`,
-`old_person.receive_arm`):
+settle the held arm keeps its posed spring zero (`body.extra_hold`). How the arm is placed (`household_poses.receive_arm`):
 
 | how | arm | used by |
 |---|---|---|
@@ -72,19 +71,17 @@ settle the held arm keeps its posed spring zero (`body.extra_hold`). How the arm
 
 Members: `roboaide/resident/data/household_openings.json` (`household_poses.apply_member_opening(h, "<role>/<opening>", frame)`,
 then `household.member_body` / `member_stepper`). The old person: `roboaide/resident/data/old_person_openings.json`
-(`old_person.apply_old_person_opening(h, "old_person/<opening>", frame=None)`, then `old_person.old_person_body(model, data, h)`). His small scenes and the
-make / check / review tool are benchmark-side: `python -m benchmark.home.old_person_scene make|check <opening>` (the engine imports no
-benchmark code).
+(`resident_in_home.apply_old_person_opening(h, "old_person/<opening>", frame=None)`, then `resident_in_home.old_person_body(model, data, h)`).
 
-The old person's wheelchair openings are stored relative to his wheelchair (`wheelchair_frame_r`): put S01's `wheelchair` asset (prefix
+The old person's wheelchair openings are stored relative to his wheelchair (`wheelchair_frame_r`): put s01 care_room's `wheelchair` asset (prefix
 `wheelchair`, raw placement) and `wheelchair_cushion` (prefix `wheelchair_cushion`) into the room where the task wants it, with
 the asset's equalities, lock the brakes with `benchmark.s01.room.set_wheelchair(model, data, "parked")` (it moves the brake
 levers' reference, so it must come before), and `apply_old_person_opening` sets the wheelchair's other joints and places him in it. The record's
 `furniture_at` gives where the small scene's table was relative to the wheelchair: place the room's furniture the same way.
 
-For a room's own openings of the old person (S04's shower seat and WC records), make arm variants in the room's small scene with
-`old_person.settle_variant(model, data, h, posture, arms={...}, head=None)` (add `old_person.weld_xml(h)` to the scene's equality): it
-poses the preset, settles with settle2 under his S01 posture rules and returns a record to apply like a joints.apply_opening one.
+For a room's own openings of the old person (s04 care_bathroom's shower seat and WC records), make arm variants in the room's small scene with
+`resident_in_home.settle_variant(model, data, h, posture, arms={...}, head=None)` (add `resident_in_home.weld_xml(h)` to the scene's equality): it
+poses the preset, settles with settle2 under his s01 care_room posture rules and returns a record to apply like a joints.apply_opening one.
 
 ### 4a. Carrying, held objects and the held-baby convention
 
@@ -92,10 +89,10 @@ poses the preset, settles with settle2 under his S01 posture rules and returns a
   carries, her ankles, knees, hips and trunk take `CARRY_LEG_K` (3x) their tone (with an 8 kg infant at her chest she toppled
   forwards over her toes at 1x). The stance balance (`_balance_stance`) puts the combined centre of mass (her and what she carries)
   over her feet, and the carried person or object moves rigidly with her (`_follow`).
-- **Free objects of an opening** (`spec["objects"]`, `household_poses.object_xml(name)`, `Obj`): `hamper` is S06's basket
+- **Free objects of an opening** (`spec["objects"]`, `household_poses.object_xml(name)`, `Obj`): `hamper` is s06 nursery's basket
   (wicker_basket_flat): footprint 0.384 x 0.293 m, rim 0.119 m, 0.6 kg plus 0.72 kg of folded infant garments, frame at the centre of
   its underside, its long side across the mother. Its short walls have handle holes (11 x 3 cm, 8-11 cm up) under a rail to the rim,
-  and sites `hamper_handle_l` (-0.181, 0, 0.108) and `hamper_handle_r` (0.180, 0, 0.108): S06's handle frames. standing_basket holds
+  and sites `hamper_handle_l` (-0.181, 0, 0.108) and `hamper_handle_r` (0.180, 0, 0.108): s06 nursery's handle frames. standing_basket holds
   it by the handles: each hand palm up, fingers through the hole and curled round the rail (its grasp site on the rail centre,
   0.4 mm posed), handle_l in her left hand; the hands' grip on the handles is the held-object grip (two `hhgrip_hamper_wrist.*`
   welds, 50 N); contact carries the basket (person-basket normal force 32 N against its 13 N weight, the grip welds 0.3 N). The record of the person holding it has
@@ -120,16 +117,16 @@ poses the preset, settles with settle2 under his S01 posture rules and returns a
 Every opening: drift <= 1 deg over 5 s, penetration <= 3 mm into furniture or another person, no hand clipping, rebuilt from its
 record. Numbers are the published `check` (drift deg / deepest penetration mm).
 
-The old person (`roboaide/resident/data/old_person_openings.json`; S01 files byte-identical before and after every make):
+The old person (`roboaide/resident/data/old_person_openings.json`; s01 care_room files byte-identical before and after every make):
 
 | opening | where | drift | pen | notes |
 |---|---|---|---|---|
-| wc_table | S02 P1 dining table (top 0.76 m) | 0.32 | 0.11 | table edge 0.205 m ahead of the wheelchair frame origin (the armrests stop 15 mm short) |
-| wc_table_rx | S02 P1 | 0.49 | 0.13 | right forearm lying on the table (wrist 0.18 m onto it), palm up (about 15 deg from up settled) |
-| wc_table_both | S02 P1 | 0.72 | 0.21 | both forearms on the table edge, hands flat |
-| wc_vanity | S04 W1 vanity (counter 0.84 m) | 0.37 | 0.48 | knees under the counter, edge 0.093 m ahead of the frame origin; right hand on the counter edge |
-| wc_vanity_rx | S04 W1 | 0.15 | 0.74 | right forearm on the counter, palm up |
-| wc_coffee | S03 beside the coffee table | 0.32 | 0.11 | coffee table's long side 0.10 m from his right wheel |
+| wc_table | s02 kitchen_dining P1 dining table (top 0.76 m) | 0.32 | 0.11 | table edge 0.205 m ahead of the wheelchair frame origin (the armrests stop 15 mm short) |
+| wc_table_rx | s02 kitchen_dining P1 | 0.49 | 0.13 | right forearm lying on the table (wrist 0.18 m onto it), palm up (about 15 deg from up settled) |
+| wc_table_both | s02 kitchen_dining P1 | 0.72 | 0.21 | both forearms on the table edge, hands flat |
+| wc_vanity | s04 care_bathroom W1 vanity (counter 0.84 m) | 0.37 | 0.48 | knees under the counter, edge 0.093 m ahead of the frame origin; right hand on the counter edge |
+| wc_vanity_rx | s04 care_bathroom W1 | 0.15 | 0.74 | right forearm on the counter, palm up |
+| wc_coffee | s03 living_foyer beside the coffee table | 0.32 | 0.11 | coffee table's long side 0.10 m from his right wheel |
 | wc_coffee_rx / wc_armrest_rx | anywhere | 0.31 | 0.11 | right palm up at the armrest front |
 | wc_armrests | anywhere | 0.30 | 0.10 | forearms on both armrests, lap clear |
 | wc_thighs | anywhere | 0.94 | 0.13 | hands on the thighs near the knees |
@@ -140,14 +137,14 @@ The old person (`roboaide/resident/data/old_person_openings.json`; S01 files byt
 | wc_dress | anywhere | 0.13 | 0.12 | both arms forward, slightly raised (cardigan) |
 | wc_bow | anywhere | 0.12 | 0.12 | head bowed, arms forward (apron) |
 | wc_rims | anywhere | 0.84 | 0.10 | hands on the hand rims |
-| sofa | S03 sofa seat_0 | 1.00 | 0.50 | from his S01 armchair opening |
-| sofa_rx | S03 sofa seat_0 | 0.80 | 0.09 | right forearm on the sofa arm, palm up |
+| sofa | s03 living_foyer sofa seat_0 | 1.00 | 0.50 | from his s01 care_room armchair opening |
+| sofa_rx | s03 living_foyer sofa seat_0 | 0.80 | 0.09 | right forearm on the sofa arm, palm up |
 
-Contact-shape fit (his published shapes as Body blends them, `old_person.fit_report`, p98 inside / outside mm, limit trunk and limbs
-15, hands and feet 10): S01's own published wheelchair opening measures limbs 16.1 / 12.5, torso 12.3 / 10.3, hands 7.6 / 3.5, feet
-9.1 / 20.9 (shoe soles); the new openings measure limbs 15.6-19.7 inside, torso <= 16.4 inside and hands <= 7.5 - within 4 mm of S01's
+Contact-shape fit (his published shapes as Body blends them, `resident_in_home.fit_report`, p98 inside / outside mm, limit trunk and limbs
+15, hands and feet 10): s01 care_room's own published wheelchair opening measures limbs 16.1 / 12.5, torso 12.3 / 10.3, hands 7.6 / 3.5, feet
+9.1 / 20.9 (shoe soles); the new openings measure limbs 15.6-19.7 inside, torso <= 16.4 inside and hands <= 7.5 - within 4 mm of s01 care_room's
 own wheelchair opening - except wc_bow (torso outside 27.5 mm: the bowed neck is under-covered). No new fit was stored: his body
-maps to S01's published file, which contact_body refuses to write; a posture-specific fit of his body would need a new store.
+maps to s01 care_room's published file, which contact_body refuses to write; a posture-specific fit of his body would need a new store.
 
 Members (`roboaide/resident/data/household_openings.json`):
 
@@ -181,8 +178,8 @@ Checked 5 s from the record in a small scene (acceptance: drift <= 1 deg, penetr
 
 | record | what | drift deg | pen mm (furn / person) | hand mm | kept (head / pelvis mm) |
 |---|---|---|---|---|---|
-| mother/standing_basket | standing, S06's wicker basket (1.32 kg) carried by its two end handles at hip height (handle rails 0.92 m), arms a little forward; grasp sites 17 mm from S06's handle frames after settling; hamper moved 0.15 mm | 0.123 | 0.01 / 0 | 0.01 | 19 / 10; hamper settled 49 |
-| child/floor_cross_sofa | cross-legged on the rug in front of the sofa (S05 child ranges), hands on his knees; seat anchor (4a) | 0.596 | 0.14 / 0 | 0.01 | 10 / 0.6; legs 25 deg |
+| mother/standing_basket | standing, s06 nursery's wicker basket (1.32 kg) carried by its two end handles at hip height (handle rails 0.92 m), arms a little forward; grasp sites 17 mm from s06 nursery's handle frames after settling; hamper moved 0.15 mm | 0.123 | 0.01 / 0 | 0.01 | 19 / 10; hamper settled 49 |
+| child/floor_cross_sofa | cross-legged on the rug in front of the sofa (s05 child_room child ranges), hands on his knees; seat anchor (4a) | 0.596 | 0.14 / 0 | 0.01 | 10 / 0.6; legs 25 deg |
 | mother + baby/glider_shoulder_rx | carer in the glider, the baby on her left thigh against her chest in her left arm (grip), her right hand free, palm up at shoulder height | 0.151 / 0.608 | 0.09 / 0.01; infant 0.56 / 0.01 | 0.0 | infant 51 / 130 |
 
 Not achieved yet (the code and specs are in place, the records are not published):
@@ -205,11 +202,11 @@ door; only the furniture around it changes (the table variant also depends on th
 
 Status per opening: see section 6 (made, checked, published) - only published records can be applied.
 
-### The old person (the S01 resident)
+### The old person (the s01 care_room resident)
 
 | family | opening(s) | where it is valid | receive / interaction it supports | plausible opening animations (start -> end at this opening) |
 |---|---|---|---|---|
-| in the wheelchair, hands in lap (S01's own wheelchair opening) | S01 `wheelchair` (benchmark/s01/data/openings.json), and `wc_table`, `wc_coffee` (the same body pose with a table) | anywhere the wheelchair is parked: table, window, door, slider, beside the sofa or the bookshelf, vanity approach | on the lap (`on_person` thighs), cover legs (`covering`), within reach on a surface (`within_reach`) | wheels himself up (self-propelled: hands on the rims, then into the lap); pushed in by the robot or the adult; parked earlier, reading / dozing (head nods) and looks up |
+| in the wheelchair, hands in lap (s01 care_room's own wheelchair opening) | s01 care_room `wheelchair` (benchmark/s01/data/openings.json), and `wc_table`, `wc_coffee` (the same body pose with a table) | anywhere the wheelchair is parked: table, window, door, slider, beside the sofa or the bookshelf, vanity approach | on the lap (`on_person` thighs), cover legs (`covering`), within reach on a surface (`within_reach`) | wheels himself up (self-propelled: hands on the rims, then into the lap); pushed in by the robot or the adult; parked earlier, reading / dozing (head nods) and looks up |
 | wheelchair, both hands palm up in the lap | `wc_lap_up` | anywhere | into the lap or the hands (`resting_in_hand`, `on_person`) | winding wool, looking at his hands; turns from the table to face the robot |
 | wheelchair, hands on the thighs near the knees, lap free | `wc_thighs` | anywhere | cover legs / lap blanket, lap items | dozes and wakes; rubs his knees; settles after being pushed |
 | wheelchair, forearms on both armrests, lap clear | `wc_armrests` | anywhere | blanket over the lap, things on the lap, being pushed | pushed by the robot (handles), arrives at the window / balcony; sits up from leaning |
@@ -220,12 +217,12 @@ Status per opening: see section 6 (made, checked, published) - only published re
 | wheelchair, both arms forward slightly raised, elbows bent | `wc_dress` | anywhere | help him put on a cardigan (arms into the sleeves) | rubs his hands, shivers, holds his arms out |
 | wheelchair, head bowed, arms forward and down | `wc_bow` | anywhere | an apron loop over the head, ties behind | wheels himself to the table, then bows his head |
 | wheelchair, both hands on the wheel hand rims | `wc_rims` | anywhere | support: the robot pushes him (the hands then go to the lap) | self-propels to the place and stops |
-| wheelchair at the dining table, right forearm on the table, palm up | `wc_table_rx` | S02 P1 (table top 0.76 m, knee clearance 0.693 m), any table of that height | into the hand; within reach on the table | wheels himself to the table (or pushed in), lays his forearm on the table |
-| wheelchair at the dining table, both forearms on the table edge | `wc_table_both` | S02 P1 | a bowl set in front of him, within reach | wheels himself over, rests his forearms on the table |
-| seated on the sofa end seat (from his S01 armchair opening) | `sofa` | S03 sofa_three_seat seat_0 (seat top 0.43 m) | on the lap, cover, within reach on the sofa arm / side table | transfer from the wheelchair to the sofa (support a transfer), settles back |
-| sofa, right forearm on the sofa arm, palm up | `sofa_rx` | S03 sofa seat_0 | into the right hand | turns to the robot and opens his hand |
-| wheelchair at the vanity, knees under the counter | `wc_vanity` (right hand on the counter edge), `wc_vanity_rx` (palm up on the counter) | S04 W1 (counter 0.84 m) | within reach on the counter; into the hand | wheels himself in to the vanity |
-| shower seat, WC, wheelchair with the footplates folded | S04's own seated openings; arm variants with `old_person.settle_variant` on S04's records | S04 | as S04's list | transfer onto the seat (support a transfer) |
+| wheelchair at the dining table, right forearm on the table, palm up | `wc_table_rx` | s02 kitchen_dining P1 (table top 0.76 m, knee clearance 0.693 m), any table of that height | into the hand; within reach on the table | wheels himself to the table (or pushed in), lays his forearm on the table |
+| wheelchair at the dining table, both forearms on the table edge | `wc_table_both` | s02 kitchen_dining P1 | a bowl set in front of him, within reach | wheels himself over, rests his forearms on the table |
+| seated on the sofa end seat (from his s01 care_room armchair opening) | `sofa` | s03 living_foyer sofa_three_seat seat_0 (seat top 0.43 m) | on the lap, cover, within reach on the sofa arm / side table | transfer from the wheelchair to the sofa (support a transfer), settles back |
+| sofa, right forearm on the sofa arm, palm up | `sofa_rx` | s03 living_foyer sofa seat_0 | into the right hand | turns to the robot and opens his hand |
+| wheelchair at the vanity, knees under the counter | `wc_vanity` (right hand on the counter edge), `wc_vanity_rx` (palm up on the counter) | s04 care_bathroom W1 (counter 0.84 m) | within reach on the counter; into the hand | wheels himself in to the vanity |
+| shower seat, WC, wheelchair with the footplates folded | s04 care_bathroom's own seated openings; arm variants with `resident_in_home.settle_variant` on s04 care_bathroom's records | s04 care_bathroom | as s04 care_bathroom's list | transfer onto the seat (support a transfer) |
 
 ### The adult (`mother`)
 
@@ -258,25 +255,25 @@ Status per opening: see section 6 (made, checked, published) - only published re
 ### The baby (`baby`)
 
 `crib`, `changing`, `mat`, `lap` (on the adult), `changing_hand` / `changing_rx` (with the adult), `mat_sitting` (sitting in a U-shaped
-nursing pillow on the play mat: S06 must add that pillow, 0.42 x 0.40 m, 0.13 m tall). No receive pose: use `within_arm_reach` (the
+nursing pillow on the play mat: s06 nursery must add that pillow, 0.42 x 0.40 m, 0.13 m tall). No receive pose: use `within_arm_reach` (the
 adult), `on_person`, `covering`. Held at the adult's shoulder or hip: not built yet.
 
 ## 8. Appearance
 
-Four people: the old person (the S01 resident, unchanged), the carer `mother`, the child `child`, the baby `baby`. Everything
+Four people: the old person (the s01 care_room resident, unchanged), the carer `mother`, the child `child`, the baby `baby`. Everything
 here is look only (render meshes and materials); no contact shape, record or simulation number depends on it, except the
 republished `glider_shoulder_rx` (below).
 
 - **Look per opening.** `make_member(role, prefix, opening=key)` picks the member's expression and gaze for that opening
   (`household.OPENING_LOOKS`; a carer's `*_rx`: attentive, eyes on the robot; otherwise `DEFAULT_LOOK`). Expressions are Anny's
   ARKit face units (`EXPRESSIONS`: smile, attentive, tender, rest, asleep, content); gaze turns the eyeballs (`GAZE`). Rooms that
-  build members themselves must pass `opening=` to get it (S06: `benchmark/s06/adapter.py`).
+  build members themselves must pass `opening=` to get it (s06 nursery: `benchmark/s06/adapter.py`).
 - **Hair** (`HEAD_STYLE`, `resident_detail._hair_member`): carer: a low bun, side parting on her left, soft irregular hairline
   (`line_fade`, `line_jitter`, `line_noise`), fine short hairs along the front and temples (`baby`), hair lying close to the scalp at
   varied heights (`lift`, `lift_var`); boy: a dense short cut with a slight sweep; infant: fine, even, wispy hair, faint sparse
   brows (`brow`, `brow_mel`); the hair painted into the baby's skin texture is covered (`scalp_mix`).
 - **Skin** (`SKIN_LOOKS`, `resident_detail.bl_skin_material`): less subsurface weight and radius, stronger pores and fine lines,
-  more roughness variation, a subtle own lip tint. The S01 resident keeps the defaults.
+  more roughness variation, a subtle own lip tint. The s01 care_room resident keeps the defaults.
 - **Clothes**: carer: sage smooth cotton jersey top and oatmeal lounge trousers with ease (`tailor.hang`: the top falls straight from
   the bust over waist and navel, spanning the hollow between the breasts, fading out at the armpits; the legs fall from the seat),
   grey fleece slippers; boy: mustard jersey top, grey-navy joggers, navy fleece slippers over soft grey socks made from his own
@@ -285,7 +282,7 @@ republished `glider_shoulder_rx` (below).
   first use into the user cache unless the pack has it), soft-blue ribbing, the legs' hem evened (`_even_hem`). Joint folds at elbows, knees and
   wrists (`_joint_folds`, scaled with the body). The covered skin near exposed skin stays drawn under a stand-off collar
   (`hide_margin_exposed`; a black patch showed at the carer's nape).
-- **glider_shoulder_rx** (S06): the baby held against her chest by her left arm alone - forearm under its bottom,
+- **glider_shoulder_rx** (s06 nursery): the baby held against her chest by her left arm alone - forearm under its bottom,
   hand spread on its lower back (two grips: `lowerarm01.L` to its root, `wrist.L` to its `spine05`) - leaning 18 deg into her, its
   head at her left shoulder, elbows bent (`GLIDER_SHOULDER_RX`); her right hand rests palm down on her right thigh, loosely curled
   (receive arm ("lap_mid", "down", "relaxed"): not a palm-up receiving hand; a palm turned up there read as a broken arm). She looks

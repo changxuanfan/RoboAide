@@ -107,8 +107,8 @@ GRIP_FORCE = list(GRIP["grip_force_n"])              # one-side normal force on 
 # 33 mm block got only 24.7-33 N (error × kp too small), short of the spec sheet limit.
 FINGER_KP, FINGER_KV = 1.0e5, 600.0
 # Added finger inertia: the servo has a 212.6:1 reduction, so the rotor inertia reflected through reduction and transmission onto the
-# finger is large (the vendor does not publish the transmission; 1 kg equivalent, project estimate); it also keeps kp 1e5 stable at a
-# 2 ms step (ω = √(kp/m) ≈ 310 rad/s)
+# finger is large (the vendor does not publish the transmission; 1 kg equivalent, project estimate); it also keeps kp 1e5 stable
+# (ω = √(kp/m) ≈ 310 rad/s: ω·dt 0.62 at the 2 ms step it was chosen for, 0.31 at the 1 ms step)
 FINGER_ARMATURE = 1.0
 
 # ---------------------------------------------------------------- gain tuning
@@ -134,7 +134,7 @@ CAMERA = dict(name="head_camera", model="Intel RealSense D435 (colour)", fovy_de
 def _material(name):
     from roboaide.physics import materials
     m = materials.MATERIALS[name]
-    c = materials.CONTACT[materials.CONTACT_OF.get(name, "hard")]
+    c = materials.contact_class(materials.contact_of(name))
     return m, c
 
 
@@ -147,7 +147,6 @@ def _set_material(geom, name, wheel_radius=None, crr=None, patch=None):
     geom.friction = [m["mu"], tors, roll]
     geom.solref = [float(x) for x in c["solref"].split()]
     geom.solimp = [float(x) for x in c["solimp"].split()]
-    geom.solmix = float(c["solmix"])
     if wheel_radius is not None:
         geom.condim = 6
         geom.priority = 1

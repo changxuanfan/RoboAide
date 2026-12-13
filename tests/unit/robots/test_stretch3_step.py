@@ -18,20 +18,20 @@ import mujoco
 import numpy as np
 
 from roboaide.robots import stretch3
-from roboaide.robots.stretch3 import params as P
-from tests.unit.behaviors import rig as testkit
-from tests.unit.robots import rig_stretch3 as bench
+from roboaide.robots.stretch3 import params
+from tests.unit.behaviors import rig
+from tests.unit.robots import rig_stretch3
 
 PFX = "robot/"
-from roboaide.physics import materials as _MAT
+from roboaide.physics import materials
 
-MAT_WHEEL_MU = _MAT.friction("rubber_wheel")[0]       # drive wheel on floor: the polyurethane wheel's 0.8 (the larger of the two)
+MAT_WHEEL_MU = materials.friction("rubber_wheel")[0]       # drive wheel on floor: the polyurethane wheel's 0.8 (the larger of the two)
 OUT = os.path.join(tempfile.gettempdir(), "roboaide-tests", "robots/stretch3")
 REC = {}
 
 
 def fresh(world_xml="", lift=None, arm=None, yaw=None):
-    m, d = bench.scene(world_xml=world_xml)
+    m, d = rig_stretch3.scene(world_xml=world_xml)
     stretch3.place(m, d, PFX, (0, 0, 0))
     q = lambda n: m.jnt_qposadr[m.joint(PFX + n).id]
     if lift is not None:
@@ -43,13 +43,13 @@ def fresh(world_xml="", lift=None, arm=None, yaw=None):
         d.qpos[q("joint_wrist_yaw")] = yaw
     mujoco.mj_forward(m, d)
     drv = stretch3.Driver(m, d, PFX)
-    bench.settle(m, d, drv, 0.3)
+    rig_stretch3.settle(m, d, drv, 0.3)
     return m, d, drv
 
 
 def trace(m, d, drv, seconds, fn):
     out = []
-    bench.run(m, d, drv, seconds, lambda: out.append((d.time, *fn())))
+    rig_stretch3.run(m, d, drv, seconds, lambda: out.append((d.time, *fn())))
     return np.array(out)
 
 
@@ -71,7 +71,7 @@ def base(c):
         vs = float(np.mean(v[(tr[:, 0] > tr[0, 0] + 3.5)]))
         res[cmd] = vs
         drv.base_velocity(0, 0, 0, 0.0)
-        bench.run(m, d, drv, 3.0)
+        rig_stretch3.run(m, d, drv, 3.0)
         if abs(cmd) <= 0.3:
             c.ok(f"base base_velocity({cmd}) steady speed reaches {cmd} (±2%)", abs(vs - cmd) <= 0.02 * abs(cmd), f"{vs:.4f} m/s, {r['status']}")
         else:
@@ -84,19 +84,19 @@ def base(c):
     c.ok("acceleration of the base velocity ramp = default 0.12 m/s² (±5%)", abs(acc - 0.12) < 0.006, f"{acc:.4f}")
     REC["base_accel_default"] = round(float(acc), 4)
     drv.base_velocity(0, 0, 0, 0.0)
-    bench.run(m, d, drv, 3.5)
+    rig_stretch3.run(m, d, drv, 3.5)
     # turning in place
     for w in (1.0, 3.0):
         r = drv.base_velocity(0.0, 0.0, w, 6.0)
         tr = trace(m, d, drv, 6.0, lambda: (n.base.status["theta_vel"],))
         ws = float(np.mean(tr[tr[:, 0] > tr[0, 0] + 4.0, 1]))
-        wmax = 0.30 / (P.BASE["wheel_separation_m"] / 2)
+        wmax = 0.30 / (params.BASE["wheel_separation_m"] / 2)
         want = min(w, wmax)
         c.ok(f"base base_velocity(0, 0, {w}) steady angular velocity {want:.3f} (±3%)" + (", clipped beyond the limit" if w > wmax else ""), abs(ws - want) <= 0.03 * want and
              (r["status"] == ("clipped" if w > wmax else "accepted")), f"{ws:.4f} rad/s")
         REC[f"base_wz_{w}"] = round(ws, 4)
         drv.base_velocity(0, 0, 0, 0.0)
-        bench.run(m, d, drv, 4.0)
+        rig_stretch3.run(m, d, drv, 4.0)
     # translate_by / rotate_by: queued, move only after push; distance travelled (measured along the current heading)
     def along():
         n.base.status["theta"]
@@ -104,7 +104,7 @@ def base(c):
     th0 = n.base.status["theta"]
     x0 = along()[0]
     n.base.translate_by(0.5, v_m=0.3, a_m=0.3)
-    bench.run(m, d, drv, 0.5)
+    rig_stretch3.run(m, d, drv, 0.5)
     c.ok("translate_by does not move without push_command", abs(along()[0] - x0) < 1e-4, f"{(along()[0] - x0) * 1000:.3f} mm")
     n.push_command()
     tr = trace(m, d, drv, 4.0, along)
@@ -115,14 +115,14 @@ def base(c):
     th0 = n.base.status["theta"]
     n.base.rotate_by(math.pi / 2)
     n.push_command()
-    bench.run(m, d, drv, 8.0)
+    rig_stretch3.run(m, d, drv, 8.0)
     dth = math.remainder(n.base.status["theta"] - th0, 2 * math.pi)
     c.ok("rotate_by(π/2): turns to 90° (±1.5°)", abs(math.degrees(dth) - 90) < 1.5, f"{math.degrees(dth):.2f}°")
     REC["rotate_by_90_deg"] = round(math.degrees(dth), 2)
     # sentry: with the arm extended translate_by is limited to 0.1 m/s
     n.arm.move_to(0.2)
     n.push_command()
-    bench.run(m, d, drv, 3.0)
+    rig_stretch3.run(m, d, drv, 3.0)
     th0 = n.base.status["theta"]
     x0 = along()[0]
     got = n.base.translate_by(0.4, v_m=0.3)
@@ -138,7 +138,7 @@ def lift_arm(c):
     n = drv.native
     x0 = n.lift.status["pos"]
     n.lift.move_to(0.9, v_m=0.15, a_m=0.3)
-    bench.run(m, d, drv, 0.5)
+    rig_stretch3.run(m, d, drv, 0.5)
     c.ok("lift.move_to does not move without push_command", abs(n.lift.status["pos"] - x0) < 1e-4)
     n.push_command()
     tr = trace(m, d, drv, 5.0, lambda: (n.lift.status["pos"],))
@@ -169,10 +169,10 @@ def lift_arm(c):
     # exceeds the servo no-load speed (wrist yaw, head pan), the measured speed stays near the no-load speed
     for joint, part in (("wrist_yaw", n.end_of_arm), ("wrist_pitch", n.end_of_arm), ("wrist_roll", n.end_of_arm), ("head_pan", n.head), ("head_tilt", n.head)):
         j = part.get_joint(joint)
-        lo, hi = P.DXL[joint]["range_rad"]
-        vdef, adef = P.DXL[joint]["motion"]["default"]
-        vmax = P.DXL[joint]["motion"]["max"][0]
-        w0 = P.DXL[joint]["no_load_rad_s"]
+        lo, hi = params.DXL[joint]["range_rad"]
+        vdef, adef = params.DXL[joint]["motion"]["default"]
+        vmax = params.DXL[joint]["motion"]["max"][0]
+        w0 = params.DXL[joint]["no_load_rad_s"]
         for v_cmd in (vdef, vmax * 3):
             start = j.status["pos"]
             target = hi - 0.05 if hi - start > start - lo else lo + 0.05          # move towards the farther end so the trapezoidal profile has a cruise phase
@@ -199,7 +199,7 @@ def saturation(c):
     n.lift.disable_guarded_mode()
     n.lift.move_to(0.8)
     n.push_command()
-    bench.run(m, d, drv, 3.0)
+    rig_stretch3.run(m, d, drv, 3.0)
     f = n.lift.status["force"]
     c.ok("lift against a fixed plate (contact protection off): output saturates at 330 N", abs(f - 330.0) < 0.5, f"{f:.1f} N, lift stopped at {n.lift.status['pos']:.4f}")
     REC["lift_saturation_n"] = round(f, 1)
@@ -209,9 +209,9 @@ def saturation(c):
     n.lift.move_to(0.8)
     n.push_command()
     log = []
-    bench.run(m, d, drv, 3.0, lambda: log.append((d.time, n.lift.status["force"], n.lift.status["guarded_event"], n.lift.is_moving())))
+    rig_stretch3.run(m, d, drv, 3.0, lambda: log.append((d.time, n.lift.status["force"], n.lift.status["guarded_event"], n.lift.is_moving())))
     log = np.array(log, float)
-    thresh = 0.70 * P.LIFT["force_max_n"]
+    thresh = 0.70 * params.LIFT["force_max_n"]
     over = log[log[:, 1] > thresh]
     first = over[0, 0] if len(over) else None
     stopped = log[log[:, 2] >= 1]
@@ -228,7 +228,7 @@ def saturation(c):
     n.arm.disable_guarded_mode()
     n.arm.move_to(0.52)
     n.push_command()
-    bench.run(m, d, drv, 3.0)
+    rig_stretch3.run(m, d, drv, 3.0)
     f = n.arm.status["force"]
     c.ok("telescoping arm against a wall (contact protection off): output saturates at 246 N", abs(f - 245.96) < 0.5, f"{f:.1f} N, extended to {n.arm.status['pos']:.4f}")
     REC["arm_saturation_n"] = round(f, 1)
@@ -238,9 +238,9 @@ def saturation(c):
     n = drv.native
     drv.base_velocity(0.3, 0, 0, 4.0)
     taus = []
-    bench.run(m, d, drv, 4.0, lambda: taus.append((n.base.status["left_wheel"]["torque"], n.base.status["right_wheel"]["torque"])))
+    rig_stretch3.run(m, d, drv, 4.0, lambda: taus.append((n.base.status["left_wheel"]["torque"], n.base.status["right_wheel"]["torque"])))
     taus = np.array(taus)
-    tmax = P.BASE["wheel_torque_max_nm"]
+    tmax = params.BASE["wheel_torque_max_nm"]
     sat = float(np.abs(taus[-200:]).max())
     slip = abs(n.base.status["left_wheel"]["vel"]) > 0.01 and abs(n.base.status["x_vel"]) < 0.005
     c.ok("base against a wall: wheel torque at most 4.73 N·m, at the limit or the wheels slip (rim force > μN); the base's stop-on-effort protection is off by manufacturer default, so it does not stop",
@@ -253,13 +253,13 @@ def saturation(c):
     n.base.enable_guarded_mode()
     n.base.translate_by(0.5)
     n.push_command()
-    bench.run(m, d, drv, 4.0)
+    rig_stretch3.run(m, d, drv, 4.0)
     c.ok("with the base contact protection on (enable_guarded_mode): stops after hitting the wall", n.base.status["guarded_event"] >= 1 and not n.base.is_moving(), f"events {n.base.status['guarded_event']}")
     # wrist pitch pressing on a fixed block: torque saturates at 10.6
     m, d, drv = fresh('<geom name="blk" type="box" size="0.1 0.1 0.01" pos="-0.02 -0.62 0.47"/>', lift=0.4, arm=0.2, yaw=0.0)
     n = drv.native
     n.end_of_arm.move_to("wrist_pitch", -1.5)
-    bench.run(m, d, drv, 2.0)
+    rig_stretch3.run(m, d, drv, 2.0)
     t = float(d.actuator_force[m.actuator(PFX + "wrist_pitch").id])
     c.ok("wrist pitch pressing down on a fixed block: torque saturates at 10.6 N·m", abs(abs(t) - 10.6) < 0.05, f"{t:.2f} N·m, stopped at {n.end_of_arm.get_joint('wrist_pitch').status['pos']:.3f} rad")
     REC["wrist_pitch_saturation_nm"] = round(t, 2)
@@ -306,7 +306,7 @@ def wall_push(c):
         R = d.xmat[n.base_body].reshape(3, 3)
         rows.append((d.time, nl["left"], nl["right"], wn, math.degrees(math.atan2(-R[2, 0], R[2, 2])), n.base.status["left_wheel"]["vel"],
                      n.base.status["right_wheel"]["vel"], float(d.xpos[n.base_body][2])))
-    bench.run(m, d, drv, 3.0, each)
+    rig_stretch3.run(m, d, drv, 3.0, each)
     A = np.array(rows)
     k = int(round(0.05 / m.opt.timestep))
     smooth = lambda x: np.convolve(x, np.ones(k) / k, mode="valid")
@@ -322,7 +322,7 @@ def wall_push(c):
          f"static load left {static['left']:.1f} / right {static['right']:.1f} N; per step left {raw['left']} right {raw['right']} (mean, std, min, max), wall push {raw['wall']}; "
          f"50 ms average left {s50['left']} right {s50['right']} wall push {s50['wall']} (min, max)")
     mu = MAT_WHEEL_MU
-    cap = min(2 * P.BASE["wheel_force_max_n"], mu * (static["left"] + static["right"]))
+    cap = min(2 * params.BASE["wheel_force_max_n"], mu * (static["left"] + static["right"]))
     dl, dr = abs(W[:, 1].mean() - static["left"]) / static["left"], abs(W[:, 2].mean() - static["right"]) / static["right"]
     dw = abs(W[:, 3].mean() - cap) / cap
     pitch = float(np.abs(W[:, 4]).max())
@@ -331,14 +331,14 @@ def wall_push(c):
     ok = dl <= 0.2 and dr <= 0.2 and dw <= 0.2 and pitch <= 1.0 and dz <= 1.0 and vmax < 1.0
     c.ok("against the wall (means over the 1 s window after 1.3 s): mean normal force of both drive wheels within 20% of the static load, mean wall push force within 20% of min(output limit, friction limit), pitch ≤ 1°, vertical ≤ 1 mm, wheel speed (50 ms average) does not diverge", ok,
          f"left {W[:, 1].mean():.1f} / static {static['left']:.1f} ({dl * 100:.1f}%), right {W[:, 2].mean():.1f} / {static['right']:.1f} ({dr * 100:.1f}%); "
-         f"wall push {W[:, 3].mean():.1f} / expected {cap:.1f} N ({dw * 100:.1f}%; output limit {2 * P.BASE['wheel_force_max_n']:.0f}, friction limit {mu} × {static['left'] + static['right']:.0f}); "
+         f"wall push {W[:, 3].mean():.1f} / expected {cap:.1f} N ({dw * 100:.1f}%; output limit {2 * params.BASE['wheel_force_max_n']:.0f}, friction limit {mu} × {static['left'] + static['right']:.0f}); "
          f"largest pitch {pitch:.3f}°, vertical {dz:.3f} mm; largest rim speed (50 ms average) {vmax:.3f} m/s")
     REC["wall_push"] = dict(static=static, window_mean=dict(left=round(float(W[:, 1].mean()), 1), right=round(float(W[:, 2].mean()), 1), wall=round(float(W[:, 3].mean()), 1)),
                             expected_wall_n=round(cap, 1), raw_per_step=raw, smoothed_50ms=s50, pitch_max=round(pitch, 3), z_range_mm=round(dz, 3), wheel_speed_50ms_max=round(vmax, 3))
 
 
 def main():
-    c = testkit.Check("Stretch 3: interface step responses")
+    c = rig.Check("Stretch 3: interface step responses")
     base(c)
     lift_arm(c)
     saturation(c)

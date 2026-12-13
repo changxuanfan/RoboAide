@@ -37,7 +37,7 @@ import math
 
 import numpy as np
 
-from . import params as P
+from . import params
 from .patch import ARM_JOINTS, DXL_JOINT, GRIP_CTRL, GRIP_FORCE_PER_SLIDE_N, GRIP_SLIDE_FORCE_MAX
 
 STOW_WRIST_YAW = 3.45       # the manufacturer's stow is 3.4; at 3.4 this model's pads press 1.1 mm into the mast, between 3.43 and 3.46 they do not touch, so 3.45
@@ -57,7 +57,7 @@ VEL_TAU = 0.05              # averaging of the gripper servo velocity reading (s
 WHEEL_VEL_KV = 0.8          # wheel PI velocity loop (set by the project): proportional N·m·s/rad, on the actuator (implicit)
 WHEEL_VEL_KI = 4.0          # integral N·m/rad (computed in Python every step): reaches full torque in about 0.2 s when stalled
 WHEEL_J_EFF = 24.5 / 2 * 0.0508 ** 2 + 6e-4     # whole-vehicle rotational inertia reflected to each wheel, used for acceleration feed-forward
-EFFORT_TAU = 0.004           # low-pass of the effort percentage (s, two simulation steps): current sampling is filtered anyway; removes single-step spikes
+EFFORT_TAU = 0.004           # low-pass of the effort percentage (s; four 1 ms steps, the filter is in time, alpha = dt/(tau+dt)): current sampling is filtered anyway; removes single-step spikes
 SENTRY_PERIOD = 0.04         # period of the gripper sentry (the non-asyncio status thread of stretch_body runs at about 25 Hz); set by the project
 # Gripper geometry (measured on the patched model, checked by tests/unit/robots/test_stretch3_gripper.py): distance between the inner pad faces = APERTURE_AT_ZERO + APERTURE_PER_SLIDE × slide position
 APERTURE_AT_ZERO = 0.0263
@@ -286,21 +286,21 @@ class Base:
     def __init__(self, robot):
         self.robot = robot
         self.m, self.d, self.n = robot.m, robot.d, robot.n
-        self.params = P.BASE
-        self.r = P.BASE["wheel_diameter_m"] / 2
-        self.b = P.BASE["wheel_separation_m"]
+        self.params = params.BASE
+        self.r = params.BASE["wheel_diameter_m"] / 2
+        self.b = params.BASE["wheel_separation_m"]
         self.act = dict(left=self.n.act("left_wheel"), right=self.n.act("right_wheel"))
         self.q = dict(left=self.n.jq("joint_left_wheel"), right=self.n.jq("joint_right_wheel"))
         self.v = dict(left=self.n.jv("joint_left_wheel"), right=self.n.jv("joint_right_wheel"))
         self.kp = {k: float(self.m.actuator_gainprm[a, 0]) for k, a in self.act.items()}
         self.kv = {k: -float(self.m.actuator_biasprm[a, 2]) for k, a in self.act.items()}
-        self.tmax = P.BASE["wheel_torque_max_nm"]
+        self.tmax = params.BASE["wheel_torque_max_nm"]
         self.profile = {k: Profile(self._dist(k)) for k in ("left", "right")}
-        self.vel_m, self.accel_m = P.BASE["motion"]["default"]
-        self.guarded_enabled = bool(P.BASE["enable_guarded_mode"])
+        self.vel_m, self.accel_m = params.BASE["motion"]["default"]
+        self.guarded_enabled = bool(params.BASE["enable_guarded_mode"])
         self.sentry_enabled = True
         self._pending = None
-        self._thresh = (-P.BASE["contact_thresh"]["translate_default"], P.BASE["contact_thresh"]["translate_default"])
+        self._thresh = (-params.BASE["contact_thresh"]["translate_default"], params.BASE["contact_thresh"]["translate_default"])
         self._effort = dict(left=0.0, right=0.0)
         self._i_term = dict(left=0.0, right=0.0)
         self._v_prev = dict(left=0.0, right=0.0)
@@ -311,19 +311,19 @@ class Base:
         return float(self.d.qpos[self.q[side]]) * self.r
 
     def preset(self, name):
-        self.vel_m, self.accel_m = P.BASE["motion"][name]
+        self.vel_m, self.accel_m = params.BASE["motion"][name]
 
     def _cap(self, v, a, use_sentry):
-        vmax, amax = P.BASE["motion"]["max"]
+        vmax, amax = params.BASE["motion"]["max"]
         v = self.vel_m if v is None else min(abs(v), vmax)
         a = self.accel_m if a is None else min(abs(a), amax)
         if use_sentry and self.sentry_enabled and not self.robot.fast_motion_allowed():
-            s = P.BASE["sentry"]
+            s = params.BASE["sentry"]
             v, a = min(v, s["limit_vel_m"]), min(a, s["limit_accel_m"])
         return v, a
 
     def _contact(self, contact_thresh, kind):
-        c = P.BASE["contact_thresh"]
+        c = params.BASE["contact_thresh"]
         t = c[f"{kind}_default"] if contact_thresh is None else abs(contact_thresh)
         t = min(t, c[f"{kind}_max"])
         return (-t, t)
@@ -352,7 +352,7 @@ class Base:
     def set_velocity(self, v_m, w_r, a=None, stiffness=None, contact_thresh_N=None, contact_thresh=None):
         """As the manufacturer does it: the linear velocities of the left and right wheels are computed with the unicycle model, then
         each is clipped to the velocity of motion['max'] separately (not both scaled together)."""
-        vmax, amax = P.BASE["motion"]["max"]
+        vmax, amax = params.BASE["motion"]["max"]
         half = self.b / 2
         vl, vr = v_m - w_r * half, v_m + w_r * half
         vl_c, vr_c = math.copysign(min(abs(vl), vmax), vl), math.copysign(min(abs(vr), vmax), vr)
@@ -409,10 +409,11 @@ class Base:
                 # angular velocity), so the engine includes the velocity derivative in the implicit integration); the integral term and the
                 # acceleration feed-forward are computed here every step and folded into ctrl, total torque limited to 4.73 N·m.
                 # With a proportional gain of 5 and no integral, a wheel slipping against a wall saturates back and forth between ±4.73
-                # (173 sign flips per second, the wheel speed oscillating at 85 Hz): when saturated the engine's implicit term has no effect,
-                # the wheel has only 6e-4 kg·m² of inertia and its speed can change by more than 3 rad/s per step, far beyond the unsaturated
-                # band (0.95 rad/s). With a proportional gain of 0.8 (unsaturated band ±5.9 rad/s, so the torque while slipping stays in the
-                # band, implicit and stable), the stall torque is supplied slowly by the integral term (integral limited to ±4.73 against saturation)
+                # (measured at the 2 ms step: 173 sign flips per second, the wheel speed oscillating at 85 Hz): when saturated the engine's
+                # implicit term has no effect, the wheel has only 6e-4 kg·m² of inertia and its speed can change by more than 3 rad/s per
+                # 2 ms step, far beyond the unsaturated band (0.95 rad/s). With a proportional gain of 0.8 (unsaturated band ±5.9 rad/s, so the torque while slipping stays in the
+                # band, implicit and stable), the stall torque is supplied slowly by the integral term (integral limited to ±4.73 against saturation).
+                # Slipping at friction 0.35 the torque sign still flips 115 times per second at 2 ms and 62 at 1 ms (0 at 0.5 ms)
                 w_sp, w = p.v / self.r, float(self.d.qvel[self.v[side]])
                 acc = (p.v - self._v_prev[side]) / dt
                 self._v_prev[side] = p.v
@@ -505,45 +506,45 @@ class StretchGripper:
     def __init__(self, robot):
         self.robot = robot
         self.m, self.d = robot.m, robot.d
-        self.params = P.GRIPPER
+        self.params = params.GRIPPER
         self.a = robot.n.act("gripper")
         self.kp = float(self.m.actuator_gainprm[self.a, 0])
         self.qa = robot.n.jq("joint_gripper_slide")
         self.va = robot.n.jv("joint_gripper_slide")
-        self.vel_r, self.accel_r = P.GRIPPER["motion"]["default"]
-        self.pct_max_open = min(P.GRIPPER["pct_max_open"], P.gripper_aperture_to_pct(MODEL_MAX_APERTURE))
+        self.vel_r, self.accel_r = params.GRIPPER["motion"]["default"]
+        self.pct_max_open = min(params.GRIPPER["pct_max_open"], params.gripper_aperture_to_pct(MODEL_MAX_APERTURE))
         self.profile = Profile(self.slide_to_pct(float(self.d.qpos[self.qa])))
         self.poses = dict(zero=0.0, open=self.pct_max_open, close=-100.0)
-        self.force_limit_n = P.GRIPPER["grip_force_max_n"]
+        self.force_limit_n = params.GRIPPER["grip_force_max_n"]
         self.calibrated = True
-        self.overload_sentry = P.GRIPPER["overload_sentry"]
+        self.overload_sentry = params.GRIPPER["overload_sentry"]
         self._over_since = None
         self._vel = 0.0
         self._sentry_t = 0.0
         self.status = dict(pos_pct=self.profile.x, vel=0.0, effort=0.0, stall_overload=False, backoffs=0,
-                           gripper_conversion=dict(aperture_m=P.gripper_pct_to_aperture(self.profile.x)))
+                           gripper_conversion=dict(aperture_m=params.gripper_pct_to_aperture(self.profile.x)))
 
     @staticmethod
     def pct_to_slide(pct):
         if pct >= 0:
-            return _clip(SLIDE_TOUCH + P.gripper_pct_to_aperture(pct) / APERTURE_PER_SLIDE, SLIDE_TOUCH, SLIDE_OPEN)
+            return _clip(SLIDE_TOUCH + params.gripper_pct_to_aperture(pct) / APERTURE_PER_SLIDE, SLIDE_TOUCH, SLIDE_OPEN)
         return SLIDE_TOUCH + max(pct, -100.0) / 100.0 * SQUEEZE_PER_100
 
     @staticmethod
     def slide_to_pct(s):
         if s >= SLIDE_TOUCH:
-            return P.gripper_aperture_to_pct((s - SLIDE_TOUCH) * APERTURE_PER_SLIDE)
+            return params.gripper_aperture_to_pct((s - SLIDE_TOUCH) * APERTURE_PER_SLIDE)
         return 100.0 * (s - SLIDE_TOUCH) / SQUEEZE_PER_100
 
     def preset(self, name):
-        self.vel_r, self.accel_r = P.GRIPPER["motion"][name]
+        self.vel_r, self.accel_r = params.GRIPPER["motion"][name]
 
     def set_force_limit(self, force_n):
         """Not a manufacturer call: the manufacturer has no force command (the servo output limit is a PWM limit). force_n of the common
         interface goes here: the desired one-side force on a finger face. While closing, every step inverts the calibration table for
         the current opening (grip_table.json: finger face force = a(opening) × slide output limit + b(opening)) to get the slide output
         limit; while opening, full output is used (otherwise the finger springs cannot be pushed open)."""
-        f = _clip(float(force_n), 0.0, P.GRIPPER["grip_force_max_n"])
+        f = _clip(float(force_n), 0.0, params.GRIPPER["grip_force_max_n"])
         self.force_limit_n = f
         return f
 
@@ -553,7 +554,7 @@ class StretchGripper:
         linear); the two neighbouring rows are each inverted, then interpolated by slide position."""
         t = GRIP_TABLE
         if not (self.calibrated and t):
-            return GRIP_SLIDE_FORCE_MAX * self.force_limit_n / P.GRIPPER["grip_force_max_n"]
+            return GRIP_SLIDE_FORCE_MAX * self.force_limit_n / params.GRIPPER["grip_force_max_n"]
         xs = [r["slide_m"] for r in t]
         caps = [float(np.interp(self.force_limit_n, r["forces"], r["caps"])) for r in t]
         return _clip(float(np.interp(slide, xs, caps)), 0.0, GRIP_SLIDE_FORCE_MAX)
@@ -562,18 +563,18 @@ class StretchGripper:
         """The one-side finger face force at this opening with the servo at full output (calibration table)."""
         t = GRIP_TABLE
         if not t:
-            return P.GRIPPER["grip_force_max_n"]
+            return params.GRIPPER["grip_force_max_n"]
         return float(np.interp(slide, [r["slide_m"] for r in t], [r["forces"][-1] for r in t]))
 
     def move_to(self, pct, v_r=None, a_r=None):
-        vmax, amax = P.GRIPPER["motion"]["max"]
+        vmax, amax = params.GRIPPER["motion"]["max"]
         x = _clip(float(pct), -100.0, self.pct_max_open)
-        v = (self.vel_r if v_r is None else min(abs(v_r), vmax)) * P.GRIPPER["pct_per_rad"]
-        a = (self.accel_r if a_r is None else min(abs(a_r), amax)) * P.GRIPPER["pct_per_rad"]
+        v = (self.vel_r if v_r is None else min(abs(v_r), vmax)) * params.GRIPPER["pct_per_rad"]
+        a = (self.accel_r if a_r is None else min(abs(a_r), amax)) * params.GRIPPER["pct_per_rad"]
         if not self.profile.active:
             self.profile.hold(self.slide_to_pct(float(self.d.qpos[self.qa])))
         self.profile.go(x, v, a)
-        return dict(pct=x, v_r=v / P.GRIPPER["pct_per_rad"], a_r=a / P.GRIPPER["pct_per_rad"])
+        return dict(pct=x, v_r=v / params.GRIPPER["pct_per_rad"], a_r=a / params.GRIPPER["pct_per_rad"])
 
     def move_by(self, delta_pct, v_r=None, a_r=None):
         """Manufacturer: adds delta to the measured position pos_pct."""
@@ -595,18 +596,18 @@ class StretchGripper:
         self.d.ctrl[self.a] = min(max(target + spring / self.kp, GRIP_CTRL[0]), GRIP_CTRL[1] + 0.005)
         frc = float(self.d.actuator_force[self.a])
         effort = 100.0 * frc / GRIP_SLIDE_FORCE_MAX            # servo effort percentage: full scale = maximum grip force
-        vel_raw = float(self.d.qvel[self.va]) * APERTURE_PER_SLIDE / P.GRIPPER["aperture_per_pct"] / P.GRIPPER["pct_per_rad"]
+        vel_raw = float(self.d.qvel[self.va]) * APERTURE_PER_SLIDE / params.GRIPPER["aperture_per_pct"] / params.GRIPPER["pct_per_rad"]
         self._vel += dt / (VEL_TAU + dt) * (vel_raw - self._vel)          # the servo reports an averaged velocity; while holding an object the slide jitters slightly by ±0.2 rad/s
         vel_rad = self._vel
-        stalled = abs(vel_rad) < P.GRIPPER["stall_min_vel"]
-        over = abs(effort) > P.GRIPPER["stall_max_effort"]
+        stalled = abs(vel_rad) < params.GRIPPER["stall_min_vel"]
+        over = abs(effort) > params.GRIPPER["stall_max_effort"]
         t = float(self.d.time)
         if stalled and over:
             if self._over_since is None:
                 self._over_since = t
         else:
             self._over_since = None
-        overload = self._over_since is not None and t - self._over_since > P.GRIPPER["stall_max_time"]
+        overload = self._over_since is not None and t - self._over_since > params.GRIPPER["stall_max_time"]
         if self.overload_sentry and overload and t - self._sentry_t >= SENTRY_PERIOD:
             self._sentry_t = t
             if effort < 0:                                    # back off only when closing (manufacturer: Only backoff in open direction)
@@ -615,20 +616,20 @@ class StretchGripper:
                 # are rigid (the servo stops turning once the fingertips touch), so copying that would release at once; backing off from
                 # the current target instead has the same effect: loosening bit by bit until the effort is below the threshold
                 self.profile.hold(self.profile.x)
-                self.profile.go(self.profile.x + P.GRIPPER["stall_backoff"], 1e3, 1e5)
+                self.profile.go(self.profile.x + params.GRIPPER["stall_backoff"], 1e3, 1e5)
                 self.status["backoffs"] += 1
         pos_pct = self.slide_to_pct(float(self.d.qpos[self.qa]))
         self.status.update(pos_pct=pos_pct, vel=vel_rad, effort=effort, stall_overload=overload, force_n=-frc * GRIP_FORCE_PER_SLIDE_N,
-                           gripper_conversion=dict(aperture_m=P.gripper_pct_to_aperture(pos_pct), finger_rad=P.gripper_pct_to_aperture(pos_pct) / 2 / P.GRIPPER["finger_length_m"]))
+                           gripper_conversion=dict(aperture_m=params.gripper_pct_to_aperture(pos_pct), finger_rad=params.gripper_pct_to_aperture(pos_pct) / 2 / params.GRIPPER["finger_length_m"]))
 
 
 class EndOfArm:
     """tool eoa_wrist_dw3_tool_sg3: wrist_yaw, wrist_pitch, wrist_roll, stretch_gripper. Executed immediately."""
 
     def __init__(self, robot):
-        self.joints = dict(wrist_yaw=DynamixelJoint(robot, "wrist_yaw", P.DXL["wrist_yaw"]),
-                           wrist_pitch=DynamixelJoint(robot, "wrist_pitch", P.DXL["wrist_pitch"]),
-                           wrist_roll=DynamixelJoint(robot, "wrist_roll", P.DXL["wrist_roll"]),
+        self.joints = dict(wrist_yaw=DynamixelJoint(robot, "wrist_yaw", params.DXL["wrist_yaw"]),
+                           wrist_pitch=DynamixelJoint(robot, "wrist_pitch", params.DXL["wrist_pitch"]),
+                           wrist_roll=DynamixelJoint(robot, "wrist_roll", params.DXL["wrist_roll"]),
                            stretch_gripper=StretchGripper(robot))
 
     def get_joint(self, name):
@@ -657,7 +658,7 @@ class EndOfArm:
 
 class Head:
     def __init__(self, robot):
-        self.joints = dict(head_pan=DynamixelJoint(robot, "head_pan", P.DXL["head_pan"]), head_tilt=DynamixelJoint(robot, "head_tilt", P.DXL["head_tilt"]))
+        self.joints = dict(head_pan=DynamixelJoint(robot, "head_pan", params.DXL["head_pan"]), head_tilt=DynamixelJoint(robot, "head_tilt", params.DXL["head_tilt"]))
         self.poses = dict(ahead=(0.0, 0.0), back=(-math.pi, 0.0), tool=(-math.pi / 2, -0.8), wheels=(0.0, -math.pi / 2), left=(math.pi / 2, 0.0), up=(0.0, 0.3))
 
     def get_joint(self, name):
@@ -692,9 +693,9 @@ class StretchBody:
         arm_v = [self.n.jv(j) for j in ARM_JOINTS]
         lift_q, lift_v = self.n.jq("joint_lift"), self.n.jv("joint_lift")
         la, aa = self.n.act("lift"), self.n.act("arm")
-        self.lift = PrismaticJoint(self, "lift", P.LIFT, la, lambda: float(data.qpos[lift_q]), lambda: float(data.qvel[lift_v]),
+        self.lift = PrismaticJoint(self, "lift", params.LIFT, la, lambda: float(data.qpos[lift_q]), lambda: float(data.qvel[lift_v]),
                                    float(model.actuator_gainprm[la, 0]), -float(model.actuator_biasprm[la, 2]), lift_ff)
-        self.arm = PrismaticJoint(self, "arm", P.ARM, aa, lambda: float(sum(data.qpos[i] for i in arm_q)), lambda: float(sum(data.qvel[i] for i in arm_v)),
+        self.arm = PrismaticJoint(self, "arm", params.ARM, aa, lambda: float(sum(data.qpos[i] for i in arm_q)), lambda: float(sum(data.qvel[i] for i in arm_v)),
                                   float(model.actuator_gainprm[aa, 0]), -float(model.actuator_biasprm[aa, 2]), 0.0)
         self.base = Base(self)
         self.end_of_arm = EndOfArm(self)
@@ -702,7 +703,7 @@ class StretchBody:
         self.runstop = False
 
     def fast_motion_allowed(self):
-        s = P.BASE["sentry"]
+        s = params.BASE["sentry"]
         return (self.lift.status["pos"] <= s["max_lift_height_m"] and self.arm.status["pos"] <= s["max_arm_extension_m"]
                 and self.end_of_arm.joints["wrist_yaw"].status["pos"] >= s["min_wrist_yaw_rad"])
 

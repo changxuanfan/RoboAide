@@ -22,12 +22,12 @@ import tarfile
 import urllib.parse
 import urllib.request
 
-from roboaide.paths import ASSETS, ROOT, THIRD_PARTY
+from roboaide.paths import ASSETS, PACKAGE, ROOT, THIRD_PARTY
 
-from .agent.util import sha_file as sha256
+from .agent.util import sha_file
 
-SOURCES = os.path.join(ROOT, "roboaide", "robots", "sources.json")
-RELEASE = os.path.join(ROOT, "roboaide", "data", "asset_release.json")
+SOURCES = os.path.join(PACKAGE, "robots", "sources.json")
+RELEASE = os.path.join(PACKAGE, "data", "asset_release.json")
 DOWNLOADS = os.path.join(ROOT, ".cache", "assets")             # downloaded shards (kept: a second fetch does not download again)
 MANIFEST = os.path.join(ASSETS, "manifest.json")
 
@@ -39,7 +39,7 @@ def check_files(root, files):
         p = os.path.join(root, rel)
         if not os.path.isfile(p):
             bad.append((rel, "missing"))
-        elif sha256(p) != want:
+        elif sha_file(p) != want:
             bad.append((rel, "differs from the listed checksum"))
     return bad
 
@@ -101,7 +101,7 @@ def _shard_file(source, shard, say):
         return os.path.join(source, shard["file"])
     rel = release()
     local = os.path.join(DOWNLOADS, rel["version"], shard["file"])
-    if os.path.isfile(local) and os.path.getsize(local) == shard["bytes"] and sha256(local) == shard["sha256"]:
+    if os.path.isfile(local) and os.path.getsize(local) == shard["bytes"] and sha_file(local) == shard["sha256"]:
         return local
     os.makedirs(os.path.dirname(local), exist_ok=True)
     url = source.rstrip("/") + "/" + shard["file"]
@@ -163,7 +163,7 @@ def fetch_assets(source=None, dest=None, say=print):
         if not os.path.isfile(path):
             problems.append((shard["file"], f"not found at {path}"))
             continue
-        if os.path.getsize(path) != shard["bytes"] or sha256(path) != shard["sha256"]:
+        if os.path.getsize(path) != shard["bytes"] or sha_file(path) != shard["sha256"]:
             problems.append((shard["file"], "differs from the release's size or SHA-256"))
             continue
         n = _unpack(path, dest)

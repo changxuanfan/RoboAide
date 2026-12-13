@@ -42,7 +42,7 @@ class BondBreak(Behavior):
     The release is permanent (kept in snapshots). Command `rebond` re-welds when the pieces are near their original relative
     places (scene reset); command `break` releases at once (scripts, tests). With `whole` bound, the look of the intact item (the
     skin over the uncut pieces) is hidden when it comes apart."""
-    every = 1
+    every_s = 0.0
     contract = ("The asset has several free rigid pieces and weld constraints holding them together (body1 the common piece, body2 "
                 "each piece; bind the constraint names to welds, and the same names to forces to read their forces). The position "
                 "condition needs a limited trigger joint (blade frame, press lever); optional item and seat frames (z axes aligned, "
@@ -142,7 +142,7 @@ class PressCutter(Behavior):
     and is not yet cut, and the blade joint is in the cutting range (resist_from down to done_at), the blade joint's dry friction
     is raised to `resist` (the cutting resistance); after the cut, or with an empty seat, it returns to its original value. The
     release itself is each item's own BondBreak. Reports what is in the seat, whether the blade is pressed home, and the counts."""
-    every = 1
+    every_s = 0.0
     contract = ("A limited blade joint (the closed end is fully cut); a seat frame; per cuttable item a frame and its BondBreak "
                 "`broken` observable (same keys).")
     inputs = dict(blade=In("joint_pos", "blade joint"), seat=In("frame_pose", "seat frame"),
@@ -207,10 +207,14 @@ class VGrip(Behavior):
     edges and reports whether the cap is wedged. Changes no physical quantity: the wedging is real friction.
     `total` is the normal force between the cap and the whole opener (toothed blade included), `blade` the one between the cap
     and the toothed blade; the other edge carries total - blade. Wedged when both edges exceed grip_force for hold_s."""
-    every = 2
+    every_s = 0.004
     contract = "The toothed blade is a child body of the opener (so the two edges' forces read apart); the cap is its own body."
-    inputs = dict(total=In("contact_force", "[cap body, opener body]"), blade=In("contact_force", "[cap body, blade body]"), t=In("time"))
+    inputs = dict(total=In("contact_force", "[cap body, opener body]"), blade=In("contact_force", "[cap body, blade body]"), t=In("time"),
+                  way=In("frame_pose", "[mouth, narrow end] on the opener: the way a cap goes in, under the plate from the mouth along the "
+                         "V until it is as wide as the cap (for whoever drives it; the frames' axis is the plate's face normal)",
+                         required=False, many=True))
     params = dict(grip_force=(2.0, "N", "both edges above this normal force count as wedged"), hold_s=(0.05, "s", "for this long"))
+    fires_on = ("gripped",)    # the observable that shows the opener did its job: a touch alone changes the forces, not this
     observables = dict(gripped=Obs("bool", "", "cap wedged by both edges"), blade_n=Obs("float", "N", "normal force on the toothed edge"),
                        guide_n=Obs("float", "N", "normal force on the guide edge (top plate included)"), touching=Obs("bool", "", "cap touches the opener"),
                        grip_count=Obs("int", "", "times wedged"), peak_n=Obs("float", "N", "largest value of the smaller edge force"),
@@ -247,7 +251,7 @@ class BrewValve(Behavior):
     Commands add_tea(grams), empty_leaves(). Water poured onto the closed infuser (the liquid field books it into the sink) is
     corrected here: with the infuser seated, the sink's extra water goes into the source when the infuser lid is open, else it is
     spilled on the lid."""
-    every = 5
+    every_s = 0.01
     fields = ("liquid",)
     contract = ("source and sink are container names in the liquid field (their two LiquidContainers come before this behaviour); "
                 "valve is the valve (ball) joint (0 closed); outlet the frame at the valve's lower end; optional seat_a / seat_b: a "
@@ -427,7 +431,8 @@ def bindings_jar(jar="hawthorn_jam_jar", P=None, twin=None, opener="jar_opener_w
                                                                damping=f"{P}_cap_turn", pop=f"{P}_pop"),
               params=dict(tight=tight, loose=loose, hand_tight=round(tight * 0.35, 3), sealed=sealed))]
     if opener:
-        b.append(dict(name=f"{name}_grip", type="VGrip", bind=dict(total=[f"{P}_cap", f"{opener}_base"], blade=[f"{P}_cap", f"{opener}_blade"]),
+        b.append(dict(name=f"{name}_grip", type="VGrip", bind=dict(total=[f"{P}_cap", f"{opener}_base"], blade=[f"{P}_cap", f"{opener}_blade"],
+                                                                 way=[f"{opener}_entry", f"{opener}_seat_s"]),
                       params=dict(grip_force=2.0)))
     if liquid:
         b.append(dict(name=f"{name}_oil", type="LiquidContainer", bind=dict(opening=f"{P}_mouth", closed=f"{name}.engaged"),

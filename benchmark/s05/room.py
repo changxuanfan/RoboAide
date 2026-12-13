@@ -16,25 +16,22 @@ import json
 import os
 
 import roboaide.behaviors.library  # noqa: F401  (registers the fx behaviour types: abacus reading, sorter ratchet)
+from benchmark.common import load_home
 from roboaide import paths
-from roboaide.physics import selfcollide as SC
-from roboaide.physics import table_rules as _rule_switches
+from roboaide.physics import selfcollide, table_rules
 from roboaide.physics.asset import Asset
 
 ROOM_ID = "s05"
-DATA = os.path.join(paths.ROOT, "benchmark", "s05", "data")
+DATA = paths.room_data("s05")
 LAYOUT = os.path.join(DATA, "layout.json")
 SHELL = os.path.join(DATA, "shell.json")
 SELFCOLLIDE = os.path.join(DATA, "selfcollide.json")
 SELFCOLLIDE_READ = None        # scenes read the union of every room's table (S01's and fx rows included); S05 writes its own
-from benchmark.common import load_home
-
-_home = load_home
 
 
 def _local_geometry():
     """Room size, door and window in the local frame, read from home.json (the one cross-room source)."""
-    h = _home()
+    h = load_home()
     r = h["rooms"][ROOM_ID]
     (x0, y0), (x1, y1) = r["interior"]
     ox, oy = r["origin"]
@@ -61,7 +58,7 @@ ZONES = {
     "aquarium": dict(lo=(0.00, 3.15), hi=(1.05, 3.60), desc="low cabinet on the north wall with the aquarium, feeder and care caddy"),
     "entry": dict(lo=(1.05, 2.60), hi=(3.30, 3.60), desc="door swing, schoolbag bench, hooks, hamper, switches"),
     "wardrobe": dict(lo=(3.30, 2.40), hi=(3.90, 3.60), desc="sliding-door wardrobe on the east wall"),
-    "sleep": dict(lo=(2.85, 0.10), hi=(3.90, 2.40), desc="solid-wood bed with rail and under-bed drawers on the east wall, wall lamp, star projector"),
+    "sleep": dict(lo=(2.85, 0.10), hi=(3.90, 2.40), desc="solid-wood bed with under-bed drawers on the east wall, wall lamp, star projector"),
     "play": dict(lo=(0.95, 0.40), hi=(2.85, 2.60), desc="rug, wooden railway, dollhouse, floor play"),
     "window": dict(lo=(0.95, 0.00), hi=(2.95, 0.40), desc="window with limiter and curtain, low toy bench with labelled bins under the sill"),
 }
@@ -106,7 +103,7 @@ class Scene:
         act = a.meta.get("actuator")                      # scene actuators an asset declares (the door_room closer's spring and dampers), as
         if act:                                           # roboaide/layout/rows.py does for S01/S03; without them the closer did not close
             self.actuator += act.replace("{P}", name + "_")
-        self.contact += SC.contact_xml(a, name, fixed=fixed, body_xml=frag, path=SELFCOLLIDE_READ)
+        self.contact += selfcollide.contact_xml(a, name, fixed=fixed, body_xml=frag, path=SELFCOLLIDE_READ)
         self.looks.extend(a.look_assets())
         if not collide:
             self.world = self.world[:n0] + self.world[n0:].replace('group="3"', 'group="3" contype="0" conaffinity="0"')
@@ -233,8 +230,8 @@ def standin_shell(S):
 def device(S, fn, name, xy, yaw=0.0, z=0.0, **kw):
     """A finished device with its mechanism (benchmark/s05/devices/mechanisms.py): the published asset placed under the instance name, plus
     what the description cannot carry (spring-column mattress, behaviour bindings, named frames)."""
-    from benchmark.s05.devices import mechanisms as final
-    p = getattr(final, fn)(name, pos=(xy[0], xy[1], z), yaw=yaw, **kw)
+    from benchmark.s05.devices import mechanisms
+    p = getattr(mechanisms, fn)(name, pos=(xy[0], xy[1], z), yaw=yaw, **kw)
     a = Asset(p.info["asset"])
     if a.name not in S._seen:
         S._seen.add(a.name)
@@ -247,7 +244,7 @@ def device(S, fn, name, xy, yaw=0.0, z=0.0, **kw):
     S.actuator += getattr(p, "actuator", "") or ""
     S.bindings += p.bindings
     S.frames.update(p.frames)
-    S.looks.extend(final.LOOKS[name])
+    S.looks.extend(mechanisms.LOOKS[name])
     S.used[name] = a
     S.info[name] = dict(asset=a.name, fixed=p.info.get("fixed", True), z=float(z), xy=[float(xy[0]), float(xy[1])], device=fn)
 
@@ -304,6 +301,15 @@ def _dl_lens(light, body):
     return presets.downlight_lens(body, _LIGHTS[light]["lm"], _LIGHTS[light]["kelvin"])
 
 
+def _dome(body):
+    """The flush lamp's opal dome: S01's glow rule for the same fitting (presets._lamp_targets): look only (the light object does
+    the lighting) at the cap presets.GLOW_MAX, as its 2500 lm lumen-rule glow is far above it, in the lamp's 3000 K colour. Without
+    an emit the renderer gave the dome strength 5.0: a white disc, 1.3 % of showcase_stars clipped."""
+    from roboaide.render import presets
+    return dict(body=body, object="diffuser", look_only="camera", emit=presets.GLOW_MAX,
+                color=tuple(presets.CCT_RGB[_LIGHTS["ceiling_main"]["kelvin"]]))
+
+
 def _shade_cap():
     from roboaide.render import presets
     return presets.SHADE_GLOW_MAX
@@ -311,7 +317,7 @@ def _shade_cap():
 
 _SHADE = _shade_cap()
 LAMP_TARGETS = {
-    "ceiling_lamp": {"ceiling_main": [dict(light="ceiling_main"), dict(body="ceiling_lamp_lamp", object="diffuser")]},
+    "ceiling_lamp": {"ceiling_main": [dict(light="ceiling_main"), _dome("ceiling_lamp_lamp")]},
     "downlight_w": {"ceiling_w": [dict(light="ceiling_w"), _dl_lens("ceiling_w", "downlight_w_trim")]},
     "downlight_e": {"ceiling_e": [dict(light="ceiling_e"), _dl_lens("ceiling_e", "downlight_e_trim")]},
     # local lamps: their shades glow at most presets.SHADE_GLOW_MAX; without an emit the renderer uses the
@@ -342,7 +348,7 @@ def wiring_bindings(wiring, world):
         for ln in names:
             switch_of.setdefault(ln, []).append(f"{j}.on")
     for ln, src in sorted(switch_of.items()):
-        B.append(dict(name=ln, type="Lamp", bind=dict(switch=src, light=ln), params=dict(watts=10.0)))
+        B.append(dict(name=ln, type="Lamp", bind=dict(switch=src, light=ln)))
     return B
 
 
@@ -354,7 +360,7 @@ def lamp_targets(placed):
     return out
 
 
-@_rule_switches.room_build("s05")
+@table_rules.room_build("s05")
 def build(posture="absent", time="day", adult=False):
     """The room of one opening, from the layout table, in single-room mode."""
     for k, v in dict(posture=posture, time=time, adult=adult).items():
@@ -379,7 +385,9 @@ def build(posture="absent", time="day", adult=False):
         placed.add(row.get("name"))
     if shell_meta is not None:
         S.bindings += wiring_bindings(shell_meta.get("wiring"), S.world)
-    look = dict(lights=S.lights, assets=S.looks, time=time, hdri="xiequ_yuan", hdri_rot=120.0, hdri_strength=1.6, textures=shell_textures(),
+    from benchmark.home.rooms import lamp_row
+    lights = [L for L in (lamp_row(r, time) for r in S.lights) if L]     # each row's time-of-day preset (lamp_on: by day every lamp is on)
+    look = dict(lights=lights, assets=S.looks, time=time, textures=shell_textures(),
                 targets=lamp_targets(placed))
     if shell_look is not None:
         from benchmark.home.shell.look import merge

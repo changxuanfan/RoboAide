@@ -9,6 +9,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from roboaide.behaviors import BindingError, World
+from tests.helpers import steps
 from tests.unit.behaviors.rig import Check, build, dof, place, push, push_body, q, roundtrip
 
 C = Check("mechanical behaviours")
@@ -61,7 +62,7 @@ BIND = [
                                                    free_qpos="capfree", turn_qpos="cap_turn", rise_spring="cap_rise")),
     dict(name="jarlid", type="DetachableLid", bind=dict(force="jarlid", lid="jarlid", seat="jar", weld="jarlid", capture="jarlid")),
     dict(name="towel", type="Hanging", bind=dict(force="hang_towel", loop="towel_loop", hooks={"a": "hook_a", "b": "hook_b"}, weld="hang_towel", capture="hang_towel")),
-    dict(name="brake", type="WheelBrake", bind=dict(lever="brake", wheel="wheel", wheel_damping="wheel", wheel_frictionloss="wheel", lever_frictionloss="brake")),
+    dict(name="brake", type="WheelBrake", bind=dict(lever="brake", wheel="wheel", wheel_damping="wheel", wheel_frictionloss="wheel", lever_spring="brake")),
 ]
 
 
@@ -73,54 +74,54 @@ def fresh():
 w = fresh()
 m, d = w.model, w.data
 O = w.observables
-w.advance(250)
+w.advance(steps(0.5, w.dt))
 
 # ---------------- SpringReturnButton ----------------
 push(w, "btn", 1.2, 0.2)
 C.ok("button: a light 1.2 N press does not count", not O()["btn.pressed"] and O()["btn.press_count"] == 0, f"travel {O()['btn.travel_frac']:.2f}")
 d.qfrc_applied[dof(m, "btn")] = 4.0
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("button: 4 N presses it, counted once", O()["btn.pressed"] and O()["btn.press_count"] == 1, f"travel {O()['btn.travel_frac']:.2f}")
-w.advance(250)
+w.advance(steps(0.5, w.dt))
 C.ok("button: hold time is measured while pressed", abs(O()["btn.held_s"] - 0.5) < 0.2 and O()["btn.press_count"] == 1, f"{O()['btn.held_s']:.2f} s")
 d.qfrc_applied[dof(m, "btn")] = 0
-w.advance(150)
+w.advance(steps(0.3, w.dt))
 C.ok("button: springs back to rest when released", not O()["btn.pressed"] and O()["btn.travel_frac"] < 0.05, f"travel {O()['btn.travel_frac']:.3f}")
-push(w, "btn", 4.0, 0.2); w.advance(100); push(w, "btn", 4.0, 0.2); w.advance(100)
+push(w, "btn", 4.0, 0.2); w.advance(steps(0.2, w.dt)); push(w, "btn", 4.0, 0.2); w.advance(steps(0.2, w.dt))
 C.ok("button: two more presses make three", O()["btn.press_count"] == 3)
 
 # ---------------- BistableRocker ----------------
 C.ok("rocker: rests at one end, state off", abs(q(m, d, "rocker") + 0.105) < 0.01 and not O()["rocker.on"], f"q={q(m, d, 'rocker'):.3f}")
-push(w, "rocker", 0.03, 0.3); w.advance(200)
+push(w, "rocker", 0.03, 0.3); w.advance(steps(0.4, w.dt))
 C.ok("rocker: 0.03 N·m does not pass the middle, returns on release", not O()["rocker.on"] and abs(q(m, d, "rocker") + 0.105) < 0.01, f"q={q(m, d, 'rocker'):.3f}")
-push(w, "rocker", 0.09, 0.15); w.advance(200)
+push(w, "rocker", 0.09, 0.15); w.advance(steps(0.4, w.dt))
 C.ok("rocker: 0.09 N·m past the middle snaps to the other end and stays", O()["rocker.on"] and abs(q(m, d, "rocker") - 0.105) < 0.01 and O()["rocker.toggle_count"] == 1, f"q={q(m, d, 'rocker'):.3f}")
-push(w, "rocker", -0.09, 0.15); w.advance(200)
+push(w, "rocker", -0.09, 0.15); w.advance(steps(0.4, w.dt))
 C.ok("rocker: pushed back the other way, state off", not O()["rocker.on"] and O()["rocker.toggle_count"] == 2)
 
 wi = World(*build(XML, EQ, ACT), [dict(name="r", type="BistableRocker", bind=dict(joint="rocker", spring="rocker", damping="rocker"), params=dict(initial="on"))])
 wi.data.qpos[wi.model.jnt_qposadr[wi.model.joint("rocker").id]] = -0.04            # starts tilted to the "off" side
-wi.advance(150)
+wi.advance(steps(0.3, wi.dt))
 C.ok("rocker: with initial state on, the spring pulls it to the on end without counting a toggle", wi.observables()["r.on"] and wi.observables()["r.toggle_count"] == 0 and abs(q(wi.model, wi.data, "rocker") - 0.105) < 0.01)
 
 # ---------------- Latch: bolt ----------------
 push(w, "door", 30.0, 0.5)
 C.ok("latch: without pressing the handle, 30 N·m cannot push it open", O()["door.latched"] and q(m, d, "door") < 0.02 and not O()["door.open"], f"door angle {q(m, d, 'door'):.4f}")
 d.qfrc_applied[dof(m, "handle2")] = 1.5
-w.advance(150)
+w.advance(steps(0.3, w.dt))
 C.ok("latch: pressing the outer handle releases the bolt", O()["door.handle_down"] and not O()["door.latched"], f"handle {q(m, d, 'handle2'):.2f} rad")
 push(w, "door", 6.0, 0.6)
 d.qfrc_applied[dof(m, "handle2")] = 0
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 C.ok("latch: pushing with the handle pressed opens the door", O()["door.open"] and O()["door.open_count"] == 1 and q(m, d, "door") > 0.2, f"door angle {q(m, d, 'door'):.2f}")
 C.ok("latch: releasing the handle while the door is open does not lock", not O()["door.latched"] and not O()["door.handle_down"])
-push(w, "door", -6.0, 2.5); w.advance(100)
+push(w, "door", -6.0, 2.5); w.advance(steps(0.2, w.dt))
 C.ok("latch: pushed back to closed it latches by itself", O()["door.latched"] and not O()["door.open"], f"door angle {q(m, d, 'door'):.4f}")
 push(w, "door", 30.0, 0.5)
 C.ok("latch: once latched it cannot be pushed open again", q(m, d, "door") < 0.02)
 wl = World(*build(XML, EQ, ACT), [dict(name="key", type="BistableRocker", bind=dict(joint="rocker", spring="rocker", damping="rocker"), params=dict(initial="on")),
                                  dict(name="door", type="Latch", bind=dict(door="door", handles=["handle"], door_range="door", lock="key.on"))])
-wl.advance(100)
+wl.advance(steps(0.2, wl.dt))
 wl.data.qfrc_applied[dof(wl.model, "handle")] = 1.5
 push(wl, "door", 6.0, 0.5)
 C.ok("latch: deadlocked, pressing the handle does not open it", wl.observables()["door.latched"] and q(wl.model, wl.data, "door") < 0.02 and q(wl.model, wl.data, "handle") > 0.6)
@@ -128,39 +129,39 @@ push(wl, "rocker", -0.09, 0.15); push(wl, "door", 6.0, 0.5)
 C.ok("latch: with the deadlock off, pressing the handle opens it", not wl.observables()["key.on"] and wl.observables()["door.open"])
 
 # ---------------- Latch: magnetic catch, door closer ----------------
-for i in range(400):                       # ramp the force slowly to 0.3 N·m (a sudden pull would carry past the catch's range by inertia)
-    d.qfrc_applied[dof(m, "cab")] = -0.3 * min(1.0, i / 250)
+for i in range(steps(0.8, w.dt)):          # ramp the force slowly to 0.3 N·m over 0.5 s (a sudden pull would carry past the catch's range by inertia)
+    d.qfrc_applied[dof(m, "cab")] = -0.3 * min(1.0, i * w.dt / 0.5)
     w.advance(1)
 C.ok("magnetic catch: a slow pull to 0.3 N·m does not open it (holding torque 0.5)", O()["cab.latched"] and abs(q(m, d, "cab")) < 0.02, f"door angle {q(m, d, 'cab'):.4f}")
 d.qfrc_applied[dof(m, "cab")] = 0
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 push(w, "cab", -0.9, 0.5)
 C.ok("magnetic catch: 0.9 N·m pulls it open", O()["cab.open"] and not O()["cab.latched"], f"door angle {q(m, d, 'cab'):.2f}")
 d.qpos[m.jnt_qposadr[m.joint("cdoor").id]] = 1.0
-w.advance(2500)
+w.advance(steps(5.0, w.dt))
 C.ok("door closer: a door opened to 1 rad closes by itself within 5 s", q(m, d, "cdoor") < 0.02 and not O()["cdoor.open"] and O()["cdoor.open_count"] == 1, f"door angle {q(m, d, 'cdoor'):.4f}")
 
 # ---------------- CoupledJoints ----------------
 C.ok("pedal coupling: lid closed when not pressed", q(m, d, "binlid") < 0.05 and not O()["bin.engaged"], f"lid {q(m, d, 'binlid'):.3f}")
 d.qfrc_applied[dof(m, "pedal")] = 1.0
-w.advance(400)
+w.advance(steps(0.8, w.dt))
 C.ok("pedal coupling: pedal fully down opens the lid", q(m, d, "binlid") > 1.2 and O()["bin.engaged"], f"pedal {q(m, d, 'pedal'):.2f}, lid {q(m, d, 'binlid'):.2f}")
 d.qfrc_applied[dof(m, "pedal")] = 0
-w.advance(500)
+w.advance(steps(1.0, w.dt))
 C.ok("pedal coupling: foot off, the lid drops back", q(m, d, "binlid") < 0.05, f"lid {q(m, d, 'binlid'):.3f}")
 h0 = q(m, d, "lift")
 push_body(w, "column", [0, 0, 130, 0, 0, 0], 1.0)
 C.ok("lever release: without the lever, lifting 80 N (net) does not move the top", abs(q(m, d, "lift") - h0) < 0.005 and not O()["table.engaged"], f"moved {(q(m, d, 'lift') - h0) * 1000:.1f} mm")
-w.advance(200)
+w.advance(steps(0.4, w.dt))
 d.qfrc_applied[dof(m, "lever")] = 0.4
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 push_body(w, "column", [0, 0, 130, 0, 0, 0], 1.0)
 h1 = q(m, d, "lift")
 C.ok("lever release: lifting with the lever pulled raises the top", O()["table.engaged"] and h1 - h0 > 0.03, f"rose {(h1 - h0) * 100:.1f} cm")
 d.qfrc_applied[dof(m, "lever")] = 0
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 h1 = q(m, d, "lift")
-w.advance(500)
+w.advance(steps(1.0, w.dt))
 C.ok("lever release: after letting go of the lever it locks at the new height", not O()["table.engaged"] and abs(q(m, d, "lift") - h1) < 0.004, f"moved another {(q(m, d, 'lift') - h1) * 1000:.1f} mm in 1 s")
 
 # ---------------- ThreadedCap ----------------
@@ -170,7 +171,7 @@ push(w, "cap_turn", 0.3, 1.0)
 C.ok("threaded cap: below 1.5 turns it stays on, rising with the angle", O()["cap.engaged"] and 0.3 < O()["cap.turns"] < 1.5 and q(m, d, "cap_rise") > 0.0005,
      f"{O()['cap.turns']:.2f} turns, risen {q(m, d, 'cap_rise') * 1000:.2f} mm")
 d.qfrc_applied[dof(m, "cap_turn")] = 0.3
-for _ in range(3000):
+for _ in range(steps(6.0, w.dt)):
     w.advance(1)
     if not O()["cap.engaged"]:
         break
@@ -181,13 +182,13 @@ C.ok("threaded cap: after enough turns it comes off and the twin appears at the 
      and m.geom_contype[m.geom("capfree").id] == 1 and m.geom_contype[m.geom("cap").id] == 0 and m.geom_rgba[m.geom("cap").id, 3] == 0,
      f"apart {np.linalg.norm(d.qpos[fq:fq + 3] - cap_at) * 1000:.2f} mm")
 C.ok("threaded cap: the visual timeline records visibility", w.visual_state.get("visible:cap") is False and w.visual_state.get("visible:capfree") is True)
-w.advance(300)
+w.advance(steps(0.6, w.dt))
 C.ok("threaded cap: the released cap is free and lands on the bottle mouth without passing through", 0.20 < d.qpos[fq + 2] < 0.215, f"z={d.qpos[fq + 2]:.4f}")
-place(w, "capfree", [0.3, 4, 0.3]); w.advance(50)
+place(w, "capfree", [0.3, 4, 0.3]); w.advance(steps(0.1, w.dt))
 C.ok("threaded cap: stays released after being taken away", not O()["cap.engaged"])
-place(w, "capfree", cap_at + [0.002, 0, 0]); w.advance(3)
+place(w, "capfree", cap_at + [0.002, 0, 0]); w.advance(steps(0.006, w.dt))
 C.ok("threaded cap: put back on the mouth it engages again, a quarter turn before release", O()["cap.engaged"] and O()["cap.attach_count"] == 1 and abs(O()["cap.turns"] - 1.25) < 0.05, f"{O()['cap.turns']:.2f} turns")
-place(w, "capfree", [0.3, 4.3, 0.3]); w.advance(50)
+place(w, "capfree", [0.3, 4.3, 0.3]); w.advance(steps(0.1, w.dt))
 
 # ---------------- DetachableLid ----------------
 lq = m.jnt_qposadr[m.joint("jarlid").id]
@@ -196,9 +197,9 @@ push_body(w, "jarlid", [0, 0, 2.5, 0, 0, 0], 0.5)
 C.ok("lid: 2.5 N cannot lift it (threshold 4 N)", O()["jarlid.attached"] and np.linalg.norm(d.qpos[lq:lq + 3] - lid0) < 0.002)
 push_body(w, "jarlid", [0, 0, 8.0, 0, 0, 0], 0.15)
 C.ok("lid: lifted with 8 N it detaches", not O()["jarlid.attached"] and O()["jarlid.detach_count"] == 1 and d.qpos[lq + 2] > lid0[2] + 0.02, f"rose {(d.qpos[lq + 2] - lid0[2]) * 100:.1f} cm")
-place(w, "jarlid", [2.3, 4, 0.05]); w.advance(100)
+place(w, "jarlid", [2.3, 4, 0.05]); w.advance(steps(0.2, w.dt))
 C.ok("lid: placed elsewhere it does not re-attach by itself", not O()["jarlid.attached"])
-place(w, "jarlid", lid0 + [0.004, -0.003, 0.001]); w.advance(8)
+place(w, "jarlid", lid0 + [0.004, -0.003, 0.001]); w.advance(steps(0.016, w.dt))
 C.ok("lid: put back within tolerance it locks on again", O()["jarlid.attached"] and O()["jarlid.attach_count"] == 1)
 push_body(w, "jarlid", [2.0, 0, 0, 0, 0, 0], 0.5)
 C.ok("lid: once on, a 2 N sideways push does not knock it off", O()["jarlid.attached"] and np.linalg.norm(d.qpos[lq:lq + 3] - lid0) < 0.008, f"off by {np.linalg.norm(d.qpos[lq:lq + 3] - lid0) * 1000:.1f} mm")
@@ -208,16 +209,16 @@ tq = m.jnt_qposadr[m.joint("towel").id]
 C.ok("hook: hangs on a at the start", O()["towel.hanging"] and O()["towel.hook"] == "a" and abs(d.qpos[tq + 2] - 1.15) < 0.003)
 push_body(w, "towel", [1.5, 0, 0, 0, 0, 0], 0.5)
 C.ok("hook: a 1.5 N sideways push does not knock it off", O()["towel.hanging"])
-w.advance(100)
+w.advance(steps(0.2, w.dt))
 push_body(w, "towel", [0, 0, 1.0, 0, 0, 0], 0.5)
 C.ok("hook: lifting with 1 N (less than its 1.96 N weight) does not detach it", O()["towel.hanging"])
 push_body(w, "towel", [0, 0, 3.2, 0, 0, 0], 0.2)
 C.ok("hook: lifted up (3.2 N, more than its weight) it comes off", not O()["towel.hanging"] and O()["towel.release_count"] == 1 and O()["towel.hook"] == "")
-w.advance(400)
+w.advance(steps(0.8, w.dt))
 C.ok("hook: once off it falls to the floor", d.qpos[tq + 2] < 0.1, f"z={d.qpos[tq + 2]:.3f}")
-place(w, "towel", [4.4, 4.002, 1.151]); w.advance(8)
+place(w, "towel", [4.4, 4.002, 1.151]); w.advance(steps(0.016, w.dt))
 C.ok("hook: bringing the loop to hook b hangs it there", O()["towel.hanging"] and O()["towel.hook"] == "b" and O()["towel.hang_count"] == 1)
-w.advance(500)
+w.advance(steps(1.0, w.dt))
 C.ok("hook: once hung it stays where it was put, not pulled back to hook a", np.linalg.norm(d.qpos[tq:tq + 3] - [4.4, 4.002, 1.151]) < 0.003, f"off by {np.linalg.norm(d.qpos[tq:tq + 3] - [4.4, 4.002, 1.151]) * 1000:.2f} mm")
 
 # ---------------- WheelBrake ----------------
@@ -225,12 +226,12 @@ wv = dof(m, "wheel")
 push(w, "wheel", 2.0, 0.5)
 C.ok("wheel brake: released, 2 N·m turns the wheel (speed read from the joint velocity port)", abs(d.qvel[wv]) > 1.0 and not O()["brake.locked"] and abs(O()["brake.wheel_speed"] - d.qvel[wv]) < 0.5, f"{O()['brake.wheel_speed']:.2f} rad/s")
 push(w, "brake", 4.0, 0.4)
-w.advance(250)
-C.ok("wheel brake: the lever pushed over stays by friction and the wheel is braked", O()["brake.locked"] and O()["brake.lever_deg"] > 18 and abs(d.qvel[wv]) < 1e-3, f"lever {O()['brake.lever_deg']:.0f}°")
+w.advance(steps(0.5, w.dt))
+C.ok("wheel brake: the lever pushed over its dead point snaps on and stays (detent spring) and the wheel is braked", O()["brake.locked"] and O()["brake.lever_deg"] > 18 and abs(d.qvel[wv]) < 1e-3, f"lever {O()['brake.lever_deg']:.0f}°")
 a0 = q(m, d, "wheel")
 push(w, "wheel", 5.0, 0.5)
 C.ok("wheel brake: braked, 5 N·m for half a second turns the wheel less than 3° (dry friction is a soft constraint and creeps slowly)", abs(q(m, d, "wheel") - a0) < 0.05, f"turned {abs(q(m, d, 'wheel') - a0):.4f} rad")
-push(w, "brake", -4.0, 0.4); w.advance(50)
+push(w, "brake", -4.0, 0.4); w.advance(steps(0.1, w.dt))
 push(w, "wheel", 2.0, 0.5)
 C.ok("wheel brake: released, the wheel turns again", not O()["brake.locked"] and abs(d.qvel[wv]) > 1.0)
 
@@ -250,37 +251,39 @@ C.raises("binding: joint without limits", lambda: mk([dict(name="x", type="Sprin
 # ---------------- snapshot/restore ----------------
 w = fresh()
 m, d = w.model, w.data
-w.advance(200)
+w.advance(steps(0.4, w.dt))
 
 
 def script(k):
-    """A sequence of actions that depends only on the step: press the button, flip the rocker, open the door, press the pedal, unscrew the cap, lift the lid, lift the towel, pull the brake."""
+    ts = k * w.dt + 1e-9            # seconds since the script started (+1e-9: a step on a boundary counts as reached)
+    """A sequence of actions that depends only on the time: press the button, flip the rocker, open the door, press the pedal, unscrew the cap, lift the lid, lift the towel, pull the brake."""
     f = d.qfrc_applied
-    f[dof(m, "btn")] = 4.0 if 50 <= k < 150 or 400 <= k < 500 else 0.0
-    f[dof(m, "rocker")] = 0.09 if 100 <= k < 180 else -0.09 if 700 <= k < 780 else 0.0
-    f[dof(m, "handle")] = 1.5 if 100 <= k < 500 else 0.0
-    f[dof(m, "door")] = 6.0 if 200 <= k < 500 else -6.0 if 600 <= k < 1100 else 0.0
-    f[dof(m, "cab")] = -0.9 if 300 <= k < 500 else 0.0
-    f[dof(m, "pedal")] = 1.0 if 200 <= k < 600 else 0.0
-    f[dof(m, "lever")] = 0.4 if 300 <= k < 800 else 0.0
+    f[dof(m, "btn")] = 4.0 if 0.1 <= ts < 0.3 or 0.8 <= ts < 1 else 0.0
+    f[dof(m, "rocker")] = 0.09 if 0.2 <= ts < 0.36 else -0.09 if 1.4 <= ts < 1.56 else 0.0
+    f[dof(m, "handle")] = 1.5 if 0.2 <= ts < 1 else 0.0
+    f[dof(m, "door")] = 6.0 if 0.4 <= ts < 1 else -6.0 if 1.2 <= ts < 2.2 else 0.0
+    f[dof(m, "cab")] = -0.9 if 0.6 <= ts < 1 else 0.0
+    f[dof(m, "pedal")] = 1.0 if 0.4 <= ts < 1.2 else 0.0
+    f[dof(m, "lever")] = 0.4 if 0.6 <= ts < 1.6 else 0.0
     f[dof(m, "cap_turn")] = 0.3
-    f[dof(m, "brake")] = 4.0 if 500 <= k < 700 else 0.0
+    f[dof(m, "brake")] = 4.0 if 1 <= ts < 1.4 else 0.0
     f[dof(m, "wheel")] = 2.0
-    d.xfrc_applied[m.body("column").id, 2] = 130.0 if 350 <= k < 800 else 0.0
-    d.xfrc_applied[m.body("jarlid").id, 2] = 8.0 if 400 <= k < 460 else 0.0
-    d.xfrc_applied[m.body("towel").id, 2] = 3.2 if 600 <= k < 700 else 0.0
+    d.xfrc_applied[m.body("column").id, 2] = 130.0 if 0.7 <= ts < 1.6 else 0.0
+    d.xfrc_applied[m.body("jarlid").id, 2] = 8.0 if 0.8 <= ts < 0.92 else 0.0
+    d.xfrc_applied[m.body("towel").id, 2] = 3.2 if 1.2 <= ts < 1.4 else 0.0
 
 
-for k in range(120):                      # run a while first, so the snapshot falls in the middle of the button and door handle being pressed
+K0 = steps(0.24, w.dt)
+for k in range(K0):                       # run a while first, so the snapshot falls in the middle of the button and door handle being pressed
     script(k); w.advance(1)
 s0 = w.capture_state()
-obs_same, qpos_same, back_same = roundtrip(w, lambda k: script(k + 120), 1500)
+obs_same, qpos_same, back_same = roundtrip(w, lambda k: script(k + K0), steps(3.0, w.dt))
 o = w.observables()
 C.ok("replay: the events in the script actually happened", o["btn.press_count"] == 2 and o["rocker.toggle_count"] == 2 and o["door.open_count"] == 1 and o["cap.release_count"] == 1
      and o["jarlid.detach_count"] == 1 and o["towel.release_count"] == 1 and o["brake.locked"] is True and o["table.follower_target"] > 0.02,
      {k: o[k] for k in ("btn.press_count", "rocker.toggle_count", "door.open_count", "cap.release_count", "jarlid.detach_count", "towel.release_count")})
 C.ok("replay: after restore, identical to the snapshot moment", back_same)
-C.ok("replay: snapshot -> 1500 steps -> restore -> 1500 steps, public state and visual timeline bit-identical", obs_same)
+C.ok("replay: snapshot -> 3 s -> restore -> 3 s, public state and visual timeline bit-identical", obs_same)
 C.ok("replay: qpos bit-identical", qpos_same)
 w.restore_state(s0)
 C.ok("replay: restore also reverts model arrays changed by behaviours (cap collision, door limits)", m.geom_contype[m.geom("cap").id] == 1 and m.geom_contype[m.geom("capfree").id] == 0

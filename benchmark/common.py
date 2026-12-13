@@ -1,12 +1,12 @@
 """Code shared by the benchmark's scenes: the home's plan and S01's wheelchair in the other rooms."""
 import json
-import os
+import re
 
 import mujoco
 
 from roboaide import paths
 
-HOME = os.path.join(paths.ROOT, "benchmark", "home", "data", "home.json")       # room origins, openings and shell of the whole home
+HOME = paths.room_data("home", "home.json")       # room origins, openings and shell of the whole home
 
 
 def load_home():
@@ -32,3 +32,115 @@ def wheel_rolling(model, floors):
             model.geom_conaffinity[g] |= 16
             nf += 1
     return nt, nf
+
+
+# ------------------------------------------------------------------------------------------------ asset bindings
+ELEMENTS = tuple(getattr(mujoco.mjtObj, f"mjOBJ_{k}") for k in ("BODY", "JOINT", "GEOM", "SITE", "ACTUATOR", "TENDON", "EQUALITY",
+                                                               "SENSOR", "LIGHT", "CAMERA"))
+
+
+def asset_instances(model):
+    """Every placed instance of an asset as {prefix: asset}, read from the model: Asset.body_xml names an instance's collision geom
+    '<prefix>_<piece>' and its mesh '<asset>_<piece>', and the piece is one of the asset's own (object.json). Body names alone are
+    ambiguous (toothpaste_1 and toothpaste_2 have the same bodies with different parameters); the mesh names the asset. In home
+    mode only the calling room's own instances count (another room's names carry its "<room>/" prefix, or are hidden by RoomView)."""
+    from roboaide.physics.asset import description
+    metas, out = {}, {}
+
+    def meta(a):
+        if a not in metas:
+            try:
+                metas[a] = description(a)
+            except (OSError, ValueError):
+                metas[a] = None
+        return metas[a]
+    for g in range(model.ngeom):
+        if model.geom_dataid[g] < 0 or model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
+            continue
+        gname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
+        if "/" in gname or "\x00" in gname:                # home mode: another room's element (attached under "<room>/")
+            continue
+        mesh = (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_MESH, int(model.geom_dataid[g])) or "").split("/")[-1]
+        for k in [i for i, ch in enumerate(mesh) if ch == "_"]:
+            a, piece = mesh[:k], mesh[k + 1:]
+            if not gname.endswith("_" + piece) or gname[: -len(piece) - 1] in out:
+                continue
+            mt = meta(a)
+            if mt and any(piece in (b.get("collision") or ()) for b in mt["bodies"].values()):
+                out[gname[: -len(piece) - 1]] = a
+                break
+    return {p: a for p, a in sorted(out.items())}
+
+
+def asset_rows(model, room_rows=(), subs=None):
+    """The behaviour rows of every placed instance whose asset's object.json has `bindings` ({P} is the instance prefix + "_", {N}
+    the instance prefix itself, for a row named after the whole object; subs
+    gives the room's other placeholders, e.g. {"{AC}": "living_ac_tower_"}), and the asset's named frames as '<prefix>_<name>'.
+    Returns (rows, frames, skipped [(row, reason)]; rows the room binds itself or whose placeholder it does not give are left out
+    without being reported). A row is left out when the room already binds it: a room row has its name, or
+    drives one of its outputs (the room binds the same mechanism under its own name, e.g. S01's "ac"); when a placeholder is left
+    unresolved; when one of the model elements it binds is missing (an instance with parts missing, or one placed fixed: no free
+    joint for a stand-in cap); or when it reads a row that was left out."""
+    import roboaide.behaviors.library  # noqa: F401  every library type registered (asset templates use them)
+    from roboaide.behaviors.core import OUT_VIS, TYPES
+    from roboaide.physics.asset import description
+    rows, frames = [], {}
+    for pre, a in asset_instances(model).items():
+        mt = description(a)
+        P = pre + "_"
+        for k, fr in (mt.get("frames") or {}).items():
+            if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, P + fr["body"]) >= 0:
+                frames[P + k] = dict(body=P + fr["body"], pos=fr["pos"], quat=fr.get("quat", [1, 0, 0, 0]))
+        txt = json.dumps(mt.get("bindings") or []).replace("{P}", P).replace("{N}", pre)
+        for k, v in (subs or {}).items():
+            txt = txt.replace(k, v)
+        rows += [(P, r) for r in json.loads(txt)]
+    bound = {r["name"] for r in room_rows}
+    claimed = {t for r in room_rows for t in _outputs(r, TYPES)}
+    names = {r["name"] for _, r in rows} | bound
+    keep, out = [], []
+    for P, r in rows:
+        cls = TYPES.get(r.get("type"))
+        why = ("bound by the room" if r["name"] in bound or (cls is not None and claimed & set(_outputs(r, TYPES)))
+               else "unresolved placeholder" if re.search(r"\{[A-Z]+\}", json.dumps(r))
+               else f"unknown type {r.get('type')}" if cls is None else None)
+        if why is None:
+            ports = {**cls.inputs, **getattr(cls, "outputs", {})}
+            for role, v in (r.get("bind") or {}).items():
+                p = ports.get(role)
+                for t in (v if isinstance(v, list) else list(v.values()) if isinstance(v, dict) else [v]):
+                    if p is None or p.kind in OUT_VIS or not isinstance(t, str) or not t.startswith(P):
+                        continue
+                    if p.kind == "observable":
+                        if t.split(".")[0] not in names:
+                            why = f"reads {t}, not bound"
+                    elif t not in frames and all(mujoco.mj_name2id(model, o, t) < 0 for o in ELEMENTS):
+                        why = f"{t} not in the model"
+        (keep if why is None else out).append((P, r, why))
+    while True:                                              # a row reading a left-out row is left out too
+        gone = {r["name"] for _, r, _ in out if r["name"] not in bound}
+        drop = [(P, r, f"reads {t}, left out") for P, r, _ in keep for t in _strings(r.get("bind")) if t.split(".")[0] in gone and "." in t]
+        if not drop:
+            break
+        ids = {id(r) for _, r, _ in drop}
+        keep = [x for x in keep if id(x[1]) not in ids]
+        out += list({id(r): (P, r, w) for P, r, w in drop}.values())
+    return [r for _, r, _ in keep], frames, [(r, w) for _, r, w in out if w not in QUIET]
+
+
+QUIET = ("bound by the room", "unresolved placeholder")    # left out by the room's choice, not missing: not reported as skipped
+
+
+def _outputs(row, types):
+    """The names a row's outputs write (joints, actuators, visual keys)."""
+    cls = types.get(row.get("type"))
+    outs = getattr(cls, "outputs", {}) or {}
+    return [t for role, v in (row.get("bind") or {}).items() if role in outs for t in _strings(v)]
+
+
+def _strings(x):
+    if isinstance(x, str):
+        return [x]
+    if isinstance(x, dict):
+        x = list(x.values())
+    return [s for v in (x or ()) for s in _strings(v)] if isinstance(x, list) else []

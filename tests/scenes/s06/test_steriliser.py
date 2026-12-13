@@ -5,7 +5,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
-from benchmark.s06.devices import steriliser as st
+from benchmark.s06.devices import steriliser
 from benchmark.s06.devices.common import ring
 from tests.scenes.s06.devkit import Bench
 from tests.unit.behaviors.rig import Check
@@ -21,8 +21,8 @@ def part_xml(name, x, y, z):
 
 
 def bench(cycle_s=360.0, extra=""):
-    specs, frames = st.bindings("ster", cycle_s=cycle_s)
-    w, a, c = st.parts("ster")
+    specs, frames = steriliser.bindings("ster", cycle_s=cycle_s)
+    w, a, c = steriliser.parts("ster")
     b = Bench(w + extra, specs, frames, asset=a, contact=c)
     b.run(0.5)
     return b
@@ -83,18 +83,17 @@ C.ok("after 360 s: done, not running", b.obs("ster.done") and not b.obs("ster.ru
 hood(b, True)
 C.ok("opening after the cycle clears done", not b.obs("ster.done"))
 
-# ---- battery powered: a mains power cut does not stop it
+# ---- always powered: a press on a filled, shut unit starts it
 b = bench()
 b.w.command("ster_reservoir", "fill", liters=0.09, temp_c=20.0)
-b.w.fields["power"].set_on("mains", False)
 b.run(0.2)
 press(b)
-C.ok("battery powered: with the mains off a press still starts it (no no_power refusal)", b.obs("ster.running") and b.obs("ster.refused") != "no_power",
+C.ok("always powered: a press starts it (no refusal)", b.obs("ster.running") and b.obs("ster.refused") == "",
      b.obs("ster.refused"))
 
 # ---- basket: bottle bodies mouth-down over the pegs stay on their pegs with the hood shut over them
-pegs = st.PEGS[:2]
-z = st.BASE_H + st.RES_DEPTH + 0.13
+pegs = steriliser.PEGS[:2]
+z = steriliser.BASE_H + steriliser.RES_DEPTH + 0.13
 extra = "".join(part_xml(f"part{i}", x + 0.006, y - 0.004, z) for i, (x, y) in enumerate(pegs))
 b = bench(extra=extra)
 b.run(2.0)

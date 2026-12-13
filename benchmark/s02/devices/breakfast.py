@@ -12,6 +12,8 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from roboaide.physics import contacts
+
 SINK_ITEMS = ("porridge_bowl", "side_dish", "plate", "chopsticks", "chopstick_2")
 BUNS = ("bun_1", "bun_2")
 RIGHT_HAND_ITEMS = ("medicine", "water_cup")
@@ -28,10 +30,12 @@ OBSERVATIONS = (
     "@s02.breakfast_dropped", "@s02.original_water_l", "@s02.medicine_blister_seated",
 )
 LID_TOL_M, LID_TOL_RAD = 0.006, math.radians(8.0)
-# regions in a body's frame (pos in the body frame, box lo / hi about it, axes of the body)
+# regions in a body's frame (pos in the body frame, box lo / hi about it, axes of the body); a container's region can
+# instead come from its asset: cavity=(object, wall, headroom) is the asset's bounds inset by the wall on the sides,
+# from the floor of the bounds up to the rim plus the headroom
 REGIONS = {
     "sink": dict(body="north_carcass", frame=("run_north_sink", "sink_basin"), lo=[-0.24, -0.18, -0.005], hi=[0.24, 0.18, 0.20]),
-    "food_box": dict(body="food_box_box", pos=[0.0, 0.0, 0.0], lo=[-0.091, -0.066, 0.0], hi=[0.091, 0.066, 0.075]),
+    "food_box": dict(body="food_box_box", pos=[0.0, 0.0, 0.0], cavity=("food_box_glass", 0.004, 0.005)),
     "chilled": dict(body="fridge_housing", pos=[0.0, 0.30, 1.63], lo=[-0.38, -0.27, -0.50], hi=[0.38, 0.27, 0.56]),
 }
 _SIGNS = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
@@ -56,18 +60,31 @@ def rows(model):
     return B, F
 
 
+def _object_json(obj):
+    import json
+    import os
+
+    from roboaide import paths
+    return json.load(open(os.path.join(paths.object_dir(obj), "object.json")))
+
+
+def _region_box(spec):
+    if "lo" not in spec:
+        obj, wall, headroom = spec["cavity"]
+        lo, hi = (np.asarray(v, float) for v in _object_json(obj)["bounds"])
+        spec["lo"] = [lo[0] + wall, lo[1] + wall, lo[2]]
+        spec["hi"] = [hi[0] - wall, hi[1] - wall, hi[2] + headroom]
+    return np.asarray(spec["lo"]), np.asarray(spec["hi"])
+
+
 def _region_pose(b, spec):
     d = b.data
     body = d.body(spec["body"])
     R = body.xmat.reshape(3, 3)
     pos = spec.get("pos")
     if pos is None:
-        import json
-        import os
-
-        from roboaide import paths
         obj, fr = spec["frame"]
-        pos = json.load(open(os.path.join(paths.object_dir(obj), "object.json")))["frames"][fr]["pos"]
+        pos = _object_json(obj)["frames"][fr]["pos"]
         spec["pos"] = pos
     return body.xpos + R @ np.asarray(pos), R
 
@@ -89,7 +106,8 @@ def _box_points(b, item):
 def inside(b, item, region, margin=0.001):
     spec = REGIONS[region]
     p, R = _region_pose(b, spec)
-    lo, hi = np.asarray(spec["lo"]) - margin, np.asarray(spec["hi"]) + margin
+    lo, hi = _region_box(spec)
+    lo, hi = lo - margin, hi + margin
     for pts in _box_points(b, item):
         loc = (pts - p) @ R
         if not ((loc >= lo).all() and (loc <= hi).all()):
@@ -99,17 +117,16 @@ def inside(b, item, region, margin=0.001):
 
 def support_loads(b, item):
     m, d = b.model, b.data
-    f = np.zeros(6)
+    T = contacts.table(m, d)                   # sleeping items keep the contacts they fell asleep on
     out = {}
-    for i in range(d.ncon):
-        c = d.contact[i]
-        if c.efc_address < 0:
+    for i in range(T.n):
+        if not T.active[i] or T.body[i, 0] < 0 or T.body[i, 1] < 0:
             continue
-        a, o = (b.owner(int(m.geom_bodyid[g])) for g in c.geom)
+        a, o = (b.owner(int(x)) for x in T.body[i])
         if a == o or item not in (a, o):
             continue
-        mujoco.mj_contactForce(m, d, i, f)
-        fz = float(c.frame.reshape(3, 3)[:, 2] @ f[:3])
+        f = T.force(i)
+        fz = float(T.frame[i].reshape(3, 3)[:, 2] @ f[:3])
         if o == item and fz > 0:
             out[a] = out.get(a, 0.0) + fz
         if a == item and fz < 0:
@@ -190,8 +207,9 @@ class Evidence:
                 door_geoms = set(np.flatnonzero(np.isin(m.geom_bodyid, [m.body("fridge_door_l").id, m.body("fridge_door_r").id])))
                 robot = set(b.robot.geoms())
                 moving = max(abs(float(d.joint(n).qvel[0])) for n in ("fridge_door_l", "fridge_door_r")) > 0.05
-                touching = any(c.efc_address >= 0 and ((c.geom1 in door_geoms and c.geom2 in robot) or (c.geom2 in door_geoms and c.geom1 in robot))
-                               for c in d.contact[:d.ncon])
+                T = contacts.table(m, d)
+                touching = any(T.active[i] and ((g1 in door_geoms and g2 in robot) or (g2 in door_geoms and g1 in robot))
+                               for i, (g1, g2) in enumerate(T.geom.tolist()))
                 return not moving and not touching
         if key.startswith("lid_"):
             lp, lr = _frame(b, "food_box_lid_lid", [0, 0, 0])
@@ -233,12 +251,15 @@ class History:
 
     def impacts(self, incoming):
         b, st = self.b, self.state
-        c = b.data.contact
-        geom = c.geom
+        T = contacts.table(b.model, b.data)
+        geom = T.geom
         ids = self.ids[geom]
-        ok = (c.efc_address >= 0) & ~(c.dist > 0) & (ids[:, 0] != ids[:, 1])
-        for i in np.flatnonzero(ok):
-            con = c[int(i)]
+        ok = T.active & ~(T.dist > 0) & (ids[:, 0] != ids[:, 1])
+        # numpy prefilter: a side can count only when it is an item and the other side is the floor, or the item comes in faster than
+        # 1 m/s against a surface facing up or down; the exact test below runs on those rows alone, in the same order
+        inc = np.array([incoming[n] for n in self.items] + [0.0])          # [-1] (not an item) never counts as incoming
+        maybe = (ids >= 0) & ((geom[:, ::-1] == self.floor) | ((inc[ids] < -1.0) & (np.abs(T.frame[:, 2]) >= 0.5)[:, None]))
+        for i in np.flatnonzero(ok & maybe.any(1)):
             for k, item_id in enumerate(ids[i]):
                 if item_id < 0:
                     continue
@@ -246,7 +267,7 @@ class History:
                 other_g = int(geom[i, 1 - k])
                 other = int(b.model.geom_bodyid[other_g])
                 floor = other_g == self.floor
-                into = abs(con.frame[2]) >= 0.5 and other not in b.robot_bodies
+                into = abs(T.frame[i, 2]) >= 0.5 and other not in b.robot_bodies
                 if floor or (incoming[item] < -1.0 and into and not b.robot.holds(item)):
                     st["breakfast_dropped"] = True
                     if not any(r["object"] == item for r in st["drops"]):

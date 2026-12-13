@@ -154,11 +154,11 @@ class Probe:
         bad = self.client.call("look", dict(cameras=["overhead"])).get("result", {})
         c.ok(f"{name}: naming a room camera is refused", bad.get("ok") is False, bad.get("error"))
         # camera intrinsics and pose; depth (only where the real robot has a depth camera)
-        from roboaide.robots import tool_layer as LL
+        from roboaide.robots import tool_layer
         ci = self.call("camera_info")
         c.ok(f"{name}: camera_info gives the intrinsics and the pose relative to the base of every body camera", ci.get("ok") and all("T_base_cam" in v for v in ci.get("cameras", {}).values()) and robot_cams[0] in ci.get("cameras", {}),
              list(ci.get("cameras", {})))
-        dcams = list(LL.depth_cameras(L.rob.name))
+        dcams = list(tool_layer.depth_cameras(L.rob.name))
         names_ops = next(t for t in self.ep.tools if t["name"] == "robot")["parameters"]["properties"]["op"]["enum"]
         c.ok(f"{name}: depth appears in the tool if and only if the robot has a depth camera", ("depth" in names_ops) == bool(dcams), dict(depth_cams=dcams))
         if dcams:
@@ -173,19 +173,19 @@ class Probe:
             import numpy as np
             m_, d_ = self.ep.b.model, self.ep.b.data
             seen = []
-            LL.DEPTH_ERROR = False                              # the geometry first, without the device's error
+            tool_layer.DEPTH_ERROR = False                              # the geometry first, without the device's error
             for cam in dcams:
                 r = self.call("depth", dict(camera=cam))
                 z = np.load(os.path.join(self.ep.log.dir, "workspace", r["path"])) if r.get("ok") else np.zeros((1, 1))
-                K, cid = r.get("intrinsics", {}), mujoco.mj_name2id(m_, mujoco.mjtObj.mjOBJ_CAMERA, LL.PREFIX + cam)
+                K, cid = r.get("intrinsics", {}), mujoco.mj_name2id(m_, mujoco.mjtObj.mjOBJ_CAMERA, tool_layer.PREFIX + cam)
                 Rb, pb, T = d_.xmat[L.rob.base_body].reshape(3, 3), d_.xpos[L.rob.base_body], np.array(r.get("T_base_cam", np.eye(4)))
                 R, P, off = Rb @ T[:3, :3], pb + Rb @ T[:3, 3], []      # the camera in the world, from what the tool reports
-                lo, hi = LL.depth_cameras(L.rob.name)[cam][2:4]
+                lo, hi = tool_layer.depth_cameras(L.rob.name)[cam][2:4]
                 hh, ww = z.shape
                 for (fu, fv) in ((0.5, 0.5), (0.16, 0.17), (0.84, 0.83), (0.31, 0.69), (0.70, 0.28)):
                     u, v = int(fu * ww), int(fv * hh)
                     c_ray = np.array([(u + 0.5 - K["cx"]) / K["fx"], -(v + 0.5 - K["cy"]) / K["fy"], -1.0])
-                    dist = float(LL.cast_rays(m_, d_, P, (R @ c_ray / np.linalg.norm(c_ray))[None], LL.housing(m_, cid), 1e3, 1)[0])
+                    dist = float(tool_layer.cast_rays(m_, d_, P, (R @ c_ray / np.linalg.norm(c_ray))[None], tool_layer.housing(m_, cid), 1e3, 1)[0])
                     zc = dist / np.linalg.norm(c_ray) if dist >= 0 else None
                     want = zc if zc is not None and lo <= zc <= hi else None
                     off.append(abs(float(z[v, u]) - want) if want is not None and np.isfinite(z[v, u]) else (0.0 if want is None and not np.isfinite(z[v, u]) else 9.0))
@@ -197,12 +197,12 @@ class Probe:
                  max(x[1] or 0 for x in seen) > 0.25 and all((x[1] or 0) > 0.05 for x in seen) and all(x[2] < 0.002 for x in seen), seen)
             # the device's error: same instant, same picture; the error has the size the device's record gives
             exact = {cam: np.load(os.path.join(self.ep.log.dir, "workspace", self.call("depth", dict(camera=cam))["path"])) for cam in dcams}
-            LL.DEPTH_ERROR = True
+            tool_layer.DEPTH_ERROR = True
             rows = []
             for cam in dcams:
                 a1, a2 = (np.load(os.path.join(self.ep.log.dir, "workspace", self.call("depth", dict(camera=cam))["path"])) for _ in range(2))
                 ok_px = np.isfinite(exact[cam]) & np.isfinite(a1)
-                k = LL.CAM.depth_error(L.rob.name, cam)
+                k = tool_layer.CAM.depth_error(L.rob.name, cam)
                 ratio = float(np.sqrt(np.mean(((1.0 / a1[ok_px].astype(float) - 1.0 / exact[cam][ok_px].astype(float)) / k) ** 2))) if ok_px.sum() > 500 else None      # the noise is on 1 / distance
                 far = float(np.nanmax(a1))
                 rows.append((cam, bool(np.array_equal(a1, a2, equal_nan=True)), bool(np.array_equal(np.isfinite(a1), np.isfinite(exact[cam]))), None if ratio is None else round(ratio, 3), round(far, 2)))

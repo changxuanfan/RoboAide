@@ -70,8 +70,8 @@ import weakref
 import mujoco
 import numpy as np
 
-from . import materials as _MT
-from . import step as _step
+from ..names import resolve
+from . import materials, step
 
 ENABLED = True              # module switch (default on once installed); off: the hooks return at once, nothing is written
 V_MIN = 0.3                 # m/s: a contact approaching faster opens an event (Bullet 0.2, PhysX bounceThreshold; measured: 0.1/0.2 m/s
@@ -148,11 +148,13 @@ E_OBJECT = {
     "fruit_skin": 0.3,              # apple 0.3-0.5 on steel, cap 0.3
     "wax": 0.3,                     # n/t: paraffin, brittle-plastic, as ceramic
 }
-# Soft or absorbing supports limit e to their own value (a ball on a rug, a cup onto a sofa cushion or an empty carton); all other
-# support materials are hard and do not limit (the object's value onto a hard floor / table applies).
-SOFT_SUPPORT = frozenset(("fabric", "fabric_knit", "foam", "mattress", "cover_spring_surface", "antislip_pad", "leather", "skin",
-                          "paper", "plastic_soft", "food_dry", "eggshell", "cardboard"))
-SOFT_SOLREF = 0.0095        # contact time constant >= this: the soft / cushion contact classes (materials.CONTACT 0.01 / 0.02)
+# Soft or absorbing supports limit e to their own value (a ball on a rug, a cup onto a sofa cushion or an empty carton): the materials
+# with absorbs=True (materials.MATERIALS); all other support materials are hard and do not limit (the object's value onto a hard
+# floor / table applies).
+SOFT_SUPPORT = frozenset(k for k, v in materials.MATERIALS.items() if v.get("absorbs"))
+# A geom whose contact time constant is at least this reads as a soft or cushion material (material_of_friction): just under the
+# stiffer of the two soft classes, from the classes themselves (0.95 x the soft class's 10 ms)
+SOFT_SOLREF = 0.95 * min(float(materials.CONTACT[c]["solref"].split()[0]) for c in ("soft", "cushion"))
 
 _FREE = int(mujoco.mjtJoint.mjJNT_FREE)
 _ELL = int(mujoco.mjtConstraint.mjCNSTR_CONTACT_ELLIPTIC)
@@ -160,7 +162,7 @@ _FRL = int(mujoco.mjtConstraint.mjCNSTR_CONTACT_FRICTIONLESS)
 
 
 def e_object(mat):
-    return float(E_OBJECT.get(mat, E_OBJECT[_MT.DEFAULT]))
+    return float(E_OBJECT.get(mat, E_OBJECT[materials.DEFAULT]))
 
 
 def e_support(mat):
@@ -191,7 +193,7 @@ def _mesh_index():
             continue
         for an in (name,):
             for k, b in (meta.get("bodies") or {}).items():
-                mat = b.get("material") or _MT.DEFAULT
+                mat = b.get("material") or materials.DEFAULT
                 gm = b.get("geom_material") or {}
                 body[(an, k)] = mat
                 for c in b.get("collision") or ():
@@ -211,10 +213,10 @@ def _strip_room(name):
 
 def _friction_candidates():
     out = []
-    for k, v in _MT.MATERIALS.items():
+    for k, v in materials.MATERIALS.items():
         mus = {round(float(v["mu"]), 6)}
         try:
-            mus.add(round(float(_MT.friction(k)[0]), 6))              # the "mu" rule switch (table_rules.py), when on
+            mus.add(round(float(materials.friction(k)[0]), 6))              # the "mu" rule switch (table_rules.py), when on
         except Exception:
             pass
         out.append((k, mus, float(v["tors"]), float(v["roll"])))
@@ -230,10 +232,10 @@ def material_of_friction(fr, solref0, cands=None):
     if hit:
         exact = [c for c in hit if abs(c[3] - roll) < 1e-7]
         hit = exact or hit
-        cls = [c for c in hit if (_MT.CONTACT_OF.get(c[0]) in ("soft", "cushion")) == soft]
+        cls = [c for c in hit if (materials.contact_of(c[0]) in ("soft", "cushion")) == soft]
         hit = cls or hit
         return min(hit, key=lambda c: (e_object(c[0]), c[0]))[0]
-    return "fabric" if soft else _MT.DEFAULT
+    return "fabric" if soft else materials.DEFAULT
 
 
 def geom_materials(model, geom_material=None):
@@ -245,7 +247,7 @@ def geom_materials(model, geom_material=None):
     gname = [_strip_room(m.geom(g).name) for g in range(m.ngeom)]
     if geom_material:
         for key, mat in geom_material.items():
-            g = key if isinstance(key, (int, np.integer)) else mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, key)
+            g = key if isinstance(key, (int, np.integer)) else resolve(m, "geom", key)
             if 0 <= g < m.ngeom:
                 mats[g] = mat
                 src["explicit"] += 1
@@ -430,7 +432,11 @@ class Room:
         """Energy guard: while an event is open its contact only takes energy out, so the group (the event's trees and their contact
         partners) may never hold more than the lowest energy it had so far in the event (E_min; at the start the energy when each tree
         joined), plus `added` = what this event's own impulse just gave back (bounded by e^2 x the energy the contact took). Above that
-        (+ slack) the group's awake velocities are scaled so that KE = ceiling - PE. A partner joining later raises E_min by its own energy."""
+        (+ slack) the group's awake velocities are scaled so that KE = ceiling - PE. A partner joining later raises E_min by its own energy.
+        The energies compared are net of W_ext, the work that bodies outside the group did on it through their contacts since the event
+        opened (_external_work): a driven drawer or door, a robot hand, keeps pushing a struck object while its event is open, and that
+        energy is real (without it, a box slammed shut at 250 N had the cutlery and soap it pushed held back to their pre-event energy,
+        so they sank through its 12-19 mm walls: s01 side_table, s02 run_west_oak drawer_a1)."""
         if not ENERGY_GUARD:
             return
         grp = set(evt["trees"]) | set(evt.get("partners", ()))
@@ -438,7 +444,8 @@ class Room:
         if not len(Dg):
             return
         E_grp = evt["E_pre"] + evt.get("E_partners", 0.0)
-        E_now = self._energy(m, d, grp, d.qvel, True)
+        W = evt.get("W_ext", 0.0)
+        E_now = self._energy(m, d, grp, d.qvel, True) - W
         tol = GUARD_TOL_J + GUARD_TOL_REL * evt.get("KE_pre", 0.0)
         E_min = min(evt.get("E_min", E_grp), E_grp) + evt.get("E_min_add", 0.0)
         evt["E_min_add"] = 0.0
@@ -447,6 +454,8 @@ class Room:
             evt["E_min"] = min(E_min, E_now) if not added else E_min
             return
         E_grp = ceiling
+        E_now += W
+        E_grp += W
         ke = self._kinetic(m, d, grp, d.qvel)
         target = max(E_grp - (E_now - ke), 0.0)
         f = min(math.sqrt(target / ke) if ke > 0 else 0.0, 1.0)
@@ -457,6 +466,49 @@ class Room:
         if LOG:
             self.guard_log.append(dict(t=float(d.time), t_open=evt["t0"], trees=sorted(evt["trees"]), partners=sorted(evt.get("partners", ())),
                                        E_grp=E_grp, E_now=E_now, KE=ke, KE_after=ke * f * f))
+
+    def _external_work(self, m, d, grp):
+        """Work done on the trees grp in the step just taken by the contacts they have with moving bodies outside grp:
+        h sum min(F.v_out, F.v_in), F the contact force on the grp side (world frame), v_out / v_in the outside / grp body's velocity at
+        the contact point (v_{k+1}). F.v_in is the power the contact puts into the grp body, F.v_out what the outside body spends; the
+        difference F.v_rel is the contact's own spring-damper. While the contact dissipates (F.v_rel <= 0) the credit is what the
+        body really got (F.v_in); when it pushes the bodies apart faster than the outside body moves (F.v_rel > 0: a penetration
+        recovered) only the outside body's share (F.v_out) is credited, so the energy a soft contact injects is still caught by the
+        guard. Only a driven outside tree gives credit: one with an energy source of its own in this step (an applied force or torque,
+        qfrc_applied / xfrc_applied, or an actuator force on its dofs). A passive outside body only hands back energy it got (a chair's
+        footrest or the rug under its legs, books leaning on the struck one): crediting it let the energy circulate (ReadingStand,
+        SpinMop: joints still turning at the end). Only power into the group counts (a step's credit is never negative): what the
+        group gives away to an outside body is a real loss, already in E_now. Static and sleeping bodies give no credit."""
+        n = d.ncon
+        if n == 0:
+            return 0.0
+        g = d.contact.geom
+        ok = (g[:, 0] >= 0) & (g[:, 1] >= 0)
+        b1 = np.where(ok, m.geom_bodyid[np.maximum(g[:, 0], 0)], 0)
+        b2 = np.where(ok, m.geom_bodyid[np.maximum(g[:, 1], 0)], 0)
+        t1, t2 = m.body_treeid[b1], m.body_treeid[b2]
+        G = np.fromiter(grp, np.int64, len(grp))
+        in1, in2 = np.isin(t1, G), np.isin(t2, G)
+        idx = np.flatnonzero(ok & (in1 ^ in2) & (d.contact.efc_address >= 0))
+        if not len(idx):
+            return 0.0
+        src = np.abs(d.qfrc_applied) + np.abs(d.qfrc_actuator)       # driven trees: an energy source of their own this step
+        driven = set(m.dof_treeid[src > 0].tolist()) | set(m.body_treeid[np.abs(d.xfrc_applied).sum(axis=1) > 0].tolist())
+        w, f, jac = 0.0, np.zeros(6), np.zeros((3, m.nv))
+        for i in idx.tolist():
+            out_b, in_b = (int(b2[i]), int(b1[i])) if in1[i] else (int(b1[i]), int(b2[i]))
+            t_out = int(m.body_treeid[out_b])
+            if t_out < 0 or d.tree_asleep[t_out] >= 0 or t_out not in driven:
+                continue                                             # static, asleep or passive: no energy source of its own
+            mujoco.mj_contactForce(m, d, i, f)
+            F = d.contact.frame[i].reshape(3, 3).T @ f[:3]           # force on geom2, world frame
+            if not in2[i]:
+                F = -F                                               # the grp body is geom1
+            mujoco.mj_jac(m, d, jac, None, d.contact.pos[i], out_b)
+            p_out = float(F @ (jac @ d.qvel))
+            mujoco.mj_jac(m, d, jac, None, d.contact.pos[i], in_b)
+            w += max(min(p_out, float(F @ (jac @ d.qvel))), 0.0)
+        return m.opt.timestep * w
 
     def _partners(self, m, d):
         """pre-step2 (qvel = v_k, kinematics at q_k): every dynamic tree touching an open event's trees joins its partners with its energy now,
@@ -618,6 +670,8 @@ class Room:
             if not len(D):                                           # everything fell asleep: nothing to do
                 self.events.remove(evt)
                 continue
+            if ENERGY_GUARD:
+                evt["W_ext"] = evt.get("W_ext", 0.0) + self._external_work(m, d, set(evt["trees"]) | set(evt.get("partners", ())))
             self._guard(m, d, evt)
             rows = self._rows(m, d, evt)
             if rows is None:
@@ -907,9 +961,9 @@ def install(model, data, geom_material=None):
         return dict(installed=False, reason="needs the discrete integrator (contact changes after mj_step1)")
     r = Room(model, data, geom_material)
     _ROOMS[id(data)] = r
-    _step.register_contact_hook(_pre2_hook)
-    _step.register_post_hook(_post_hook)
-    _step.register_state("restitution", _capture, _restore)
+    step.register_contact_hook(_pre2_hook)
+    step.register_post_hook(_post_hook)
+    step.register_state("restitution", _capture, _restore)
     return r.summary()
 
 
@@ -920,8 +974,8 @@ def uninstall(model=None, data=None):
     else:
         _ROOMS.pop(id(data), None)
     if not _ROOMS:
-        _step.unregister_contact_hook(_pre2_hook)
-        _step.unregister_post_hook(_post_hook)
+        step.unregister_contact_hook(_pre2_hook)
+        step.unregister_post_hook(_post_hook)
 
 
 def room(data):

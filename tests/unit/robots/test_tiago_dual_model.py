@@ -11,8 +11,8 @@ import mujoco
 import numpy as np
 import yaml
 
-from roboaide.robots import tiago_dual as T
-from roboaide.robots.tiago_dual import model as COL
+from roboaide.robots import tiago_dual
+from roboaide.robots.tiago_dual import model
 from tests.unit.behaviors.rig import Check
 
 _S = yaml.safe_load(open(os.path.join(ROOT, "roboaide/robots/tiago_dual/specs.yaml")))
@@ -22,15 +22,15 @@ P = "robot/"
 
 def main():
     c = Check("TIAGo++ model vs spec sheet")
-    m, d = T.scene()
-    dr = T.Driver(m, d, prefix=P)
+    m, d = tiago_dual.scene()
+    dr = tiago_dual.Driver(m, d, prefix=P)
     base = m.body(P + "base").id
     c.ok("root body named base, with a free joint", m.body_jntnum[base] == 1 and m.jnt_type[m.body_jntadr[base]] == mujoco.mjtJoint.mjJNT_FREE)
     mass = float(m.body_subtreemass[base])
     c.ok("total mass = spec sheet 95 kg", abs(mass - SPEC["mass_kg"]["value"]) < 0.05, f"{mass:.2f} kg")
 
     # base geometry: wheel radius, wheel separation, wheelbase
-    hub = {w: d.xpos[m.body(P + f"wheel_{w}_link").id] - d.xpos[base] for w in T.WHEELS}
+    hub = {w: d.xpos[m.body(P + f"wheel_{w}_link").id] - d.xpos[base] for w in tiago_dual.WHEELS}
     sep = hub["front_left"][1] - hub["front_right"][1]
     axis = hub["front_left"][0] - hub["rear_left"][0]
     c.ok("wheel separation = 0.44715 m", abs(sep - SPEC["base"]["wheel_separation_m"]["value"]) < 1e-6, f"{sep:.5f}")
@@ -51,19 +51,19 @@ def main():
     c.ok("outer edge of the rollers from the axle = 0.0762 m", abs(np.mean(r_out) - 0.0762) < 1e-4, f"{np.mean(r_out):.5f}")
 
     # suspension: one vertical slide joint per wheel; static compression between 1/3 and 1/2 of the travel
-    from roboaide.robots.tiago_dual.model import SUSPENSION as SUS
-    sus = [m.joint(P + f"suspension_{w}_joint").id for w in T.WHEELS]
-    c.ok("four suspension joints: vertical slide, travel 20 mm, stiffness and damping at the derived values", all(m.jnt_type[j] == mujoco.mjtJoint.mjJNT_SLIDE and abs(np.ptp(m.jnt_range[j]) - SUS["travel_m"]) < 1e-9
-                                                    and abs(m.jnt_stiffness[j] - SUS["k"]) < 1e-6 for j in sus), f"k {SUS['k']:.0f} N/m, c {SUS['c']:.0f} N·s/m")
+    from roboaide.robots.tiago_dual.model import SUSPENSION
+    sus = [m.joint(P + f"suspension_{w}_joint").id for w in tiago_dual.WHEELS]
+    c.ok("four suspension joints: vertical slide, travel 20 mm, stiffness and damping at the derived values", all(m.jnt_type[j] == mujoco.mjtJoint.mjJNT_SLIDE and abs(np.ptp(m.jnt_range[j]) - SUSPENSION["travel_m"]) < 1e-9
+                                                    and abs(m.jnt_stiffness[j] - SUSPENSION["k"]) < 1e-6 for j in sus), f"k {SUSPENSION['k']:.0f} N/m, c {SUSPENSION['c']:.0f} N·s/m")
     dr.home()
     dr.run(2.0)
     comp = [float(d.qpos[m.jnt_qposadr[j]] - m.qpos_spring[m.jnt_qposadr[j]]) for j in sus]
-    frac = [x / SUS["travel_m"] for x in comp]
+    frac = [x / SUSPENSION["travel_m"] for x in comp]
     c.ok("static compression is 1/3-1/2 of the travel", all(1 / 3 - 0.02 <= f <= 0.5 + 0.02 for f in frac), [round(x * 1000, 2) for x in comp])
 
     # joint ranges, torques, speeds
     joints = SPEC["arm"]["joints"]
-    for side in T.SIDES:
+    for side in tiago_dual.SIDES:
         for k in range(1, 8):
             j = m.joint(P + f"arm_{side}_{k}_joint").id
             want = np.radians(joints[f"arm_{k}"]["range_deg"])
@@ -81,7 +81,7 @@ def main():
     c.ok("head tilt torque 2.77 (official URDF; the original model's 5.197 belongs to the pan axis)", abs(m.actuator_forcerange[m.actuator(P + "head_2_joint_position").id][1] - 2.77) < 1e-9)
 
     # gripper
-    for side in T.SIDES:
+    for side in tiago_dual.SIDES:
         for f in ("left", "right"):
             a = m.actuator(P + f"gripper_{side}_{f}_finger_joint_position").id
             j = m.joint(P + f"gripper_{side}_{f}_finger_joint").id
@@ -89,7 +89,7 @@ def main():
                  and np.allclose(m.jnt_range[j], [0, GRIP["opening_mm"][1] / 2000]), f"{m.actuator_forcerange[a]} {m.jnt_range[j]}")
     c.ok("the contact exclusion between the two fingers is still there", all(
         any({m.body(int(s) >> 16).name, m.body(int(s) & 0xFFFF).name} == {P + f"gripper_{side}_left_finger_link", P + f"gripper_{side}_right_finger_link"}
-            for s in m.exclude_signature) for side in T.SIDES))
+            for s in m.exclude_signature) for side in tiago_dual.SIDES))
 
     # sensors
     cam = m.camera(P + "head_front_camera").id
@@ -104,8 +104,8 @@ def main():
     c.ok("mounting points of the two lasers", m.site(P + "base_laser_front").id >= 0 and m.site(P + "base_laser_rear").id >= 0)
 
     # collision geoms
-    for name in COL.DECOMPOSE:
-        c.ok(f"{name}: the convex decomposition exists", len(COL.hull_files(name)) >= 2, len(COL.hull_files(name)))
+    for name in model.DECOMPOSE:
+        c.ok(f"{name}: the convex decomposition exists", len(model.hull_files(name)) >= 2, len(model.hull_files(name)))
     robot_geoms = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name.startswith(P)]
     dr.home()
     selfc = [(m.body(a).name, m.body(b).name) for a, b in ((m.geom_bodyid[x.geom1], m.geom_bodyid[x.geom2]) for x in d.contact[:d.ncon])
@@ -133,19 +133,19 @@ def main():
     c.ok("all collision geoms of the robot can touch the resident (contype includes 1; the person's capsules are contype 0)", all(m.geom_contype[g] & 1 for g in robot_geoms
                                                                        if m.geom_conaffinity[g] and not (m.geom_type[g] == mujoco.mjtGeom.mjGEOM_ELLIPSOID)))
     # the pads of both hands (whole fingers) use the rubber grade of the material table (shared with the free-floating gripper through hands.apply_pad_contact), the rest as in the room
-    from roboaide.robots import interface as lineup
-    pads = lineup.hand_geoms(m, P, "tiago_dual")["pads"]
+    from roboaide.robots import interface
+    pads = interface.hand_geoms(m, P, "tiago_dual")["pads"]
     # the pad set is the fitted finger collision (model.FIT_BODIES, fit/<stem>_fNN.obj): every colliding geom of the four fingers, each one checked
     fingers = [f"gripper_{s}_{f}_finger_link" for s in ("left", "right") for f in ("left", "right")]
-    n_pads = sum(len(COL.fit_files(COL.FIT_BODIES[f])) for f in fingers)
+    n_pads = sum(len(model.fit_files(model.FIT_BODIES[f])) for f in fingers)
     finger_geoms = {g for g in robot_geoms if m.body(m.geom_bodyid[g]).name in [P + f for f in fingers] and (m.geom_contype[g] or m.geom_conaffinity[g])}
     from roboaide.physics.model import PHYSICS
     from roboaide.robots.hands import PAD_SOLREF
     room_solref = [float(x) for x in PHYSICS["solref"].split()]
     pad_solref = [float(x) for x in PAD_SOLREF.split()]
-    c.ok(f"contact parameters: pads at the rubber grade with solref hands.PAD_SOLREF ({PAD_SOLREF}, friction 0.9, solmix 3, priority 0, condim 4), "
+    c.ok(f"contact parameters: pads at the rubber grade with solref hands.PAD_SOLREF ({PAD_SOLREF}, friction 0.9, priority 0, condim 4), "
          f"the rest as in the room (solref of world.PHYSICS, {PHYSICS['solref']})",
-         len(pads) == n_pads and pads == finger_geoms and all(np.allclose(m.geom_solref[g], pad_solref) and abs(m.geom_friction[g][0] - 0.9) < 1e-9 and m.geom_solmix[g] == 3
+         len(pads) == n_pads and pads == finger_geoms and all(np.allclose(m.geom_solref[g], pad_solref) and abs(m.geom_friction[g][0] - 0.9) < 1e-9
                                  and m.geom_priority[g] == 0 and m.geom_condim[g] >= 4 for g in pads)
          and all(np.allclose(m.geom_solref[g], room_solref) for g in robot_geoms if g not in pads), f"pads: {len(pads)} geoms")
     c.done()

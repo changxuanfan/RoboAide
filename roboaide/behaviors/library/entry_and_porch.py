@@ -17,8 +17,7 @@ What is real physics and what is computed here:
                    hold), the strap holding the ribs closed.
                    computed: the canopy collision panels switch on when open, the strap ring's collision when fastened; rain
                    water held in the canopy, dripping (through the liquid field) and drying.
-    StrapSnap      the strap's press stud: a spring pulling it home within snap_deg of closed (like care_aids.SnapLid, kept
-                   separate so that this module does not depend on care_aids).
+    StrapSnap      the strap's press stud: a spring pulling it home within snap_deg of closed.
 
 Ported from an earlier code base (not in this repository), logic unchanged; display texts and contact names are English
 (module table TEXT and the binding helpers' defaults).
@@ -42,7 +41,7 @@ class Telephone(Behavior):
     off hook or pressing the speaker key while it rings answers. Hanging up (handset back on the hook switch, or the speaker key
     again in speaker mode) ends the call. With the handset not seated (hook switch not pressed) an incoming call cannot get
     through and counts one busy_reject."""
-    every = 2
+    every_s = 0.004
     contract = ("Hook switch slide joint `hook` (pressing down is positive, limited); key slide joints (keys: {key name: joint}, names "
                 "d0-d9, star, hash, p1-p4, spk); volume slider joint `vol` (optional).")
     inputs = dict(hook=In("joint_pos", "hook switch joint"), keys=In("joint_pos", "{key name: key joint}", many=True),
@@ -225,7 +224,7 @@ class Telephone(Behavior):
 class ComboDials(Behavior):
     """State of a four-wheel combination key lockbox, read-only: opening is entirely the asset's geometry (pawls, notches, push
     rod, catch, hook); this converts the wheel angles to digits and reports the door."""
-    every = 5
+    every_s = 0.01
     contract = ("Wheel hinge joints `wheels` (list, left to right; one step_deg forward adds 1 to the digit); push-button slide "
                 "joint `slider`; door hinge joint `door`; optional dust cover `cover`.")
     inputs = dict(wheels=In("joint_pos", "wheel joints (list)", many=True), slider=In("joint_pos", "push button"), door=In("joint_pos", "door"),
@@ -281,7 +280,7 @@ class KeyCylinder(Behavior):
     angle_ok of its direction) the plug's rotation limit is released; otherwise the plug is pinned at its current angle (the real
     thing: pins not lifted flush, the plug cannot turn). Turning the plug is the key blade pushing on the keyway walls (real
     contact); the bolt holding the door is real contact too."""
-    every = 2
+    every_s = 0.004
     contract = ("Plug hinge joint `cyl` (limited, 0 = locked); keyway frame `keyway` (z: insertion direction); key tip frames `keys` "
                 "({key name: frame}, z: insertion direction); optional door joint `door`.")
     inputs = dict(cyl=In("joint_pos", "plug joint"), keyway=In("frame_pose", "keyway frame"),
@@ -375,7 +374,7 @@ class UmbrellaState(Behavior):
     open, and the strap ring's collision when the strap is fastened around the closed umbrella. After rain (commands rain / soak)
     it holds water and every drip_every seconds drips once from its lowest drip point (into the container right below, e.g. an
     umbrella stand's drip tray, otherwise a wet patch on the surface); drying is fast when open, slow when closed."""
-    every = 5
+    every_s = 0.01
     fields = ("liquid",)
     contract = ("Runner slide joint `runner` (0 = closed); one rib's joint `rib`; strap joint `strap` (0 = fastened); canopy collision "
                 "panel bodies `panels` (list); strap ring body `strap_body`; drip point frames `drips` (list: ferrule, rib tips).")
@@ -490,7 +489,7 @@ class StrapSnap(Behavior):
     """Snap fastener on a hinged flap: within snap_deg of the closed position a spring pulls it home (torque rising linearly with
     the angle, `torque` at snap_deg); pulled further it lets go and the spring disappears. Closing, the flap is caught once it
     comes within snap_deg. Reports the state and counts."""
-    every = 1
+    every_s = 0.0
     contract = "A limited hinge joint for the flap; the closed position is the limit nearest qpos0; the hinge's own friction must hold the flap."
     inputs = dict(lid=In("joint_pos", "flap joint"), t=In("time"))
     outputs = dict(spring=Out("joint_spring", "snap spring, bind the same joint"))
@@ -544,7 +543,7 @@ def phone_equality(H="phone_handset_big_button", B="big_button_phone_corded"):
     phone with the same pose (handset in its cradle) so that the constraint holds exactly in the initial state."""
     a = PHONE["socket"]
     return (f'<connect name="{H}_cord_pin" body1="{H}_cord{PHONE["cord_n"] - 1}" body2="{B}_base" anchor="{a[0]} {a[1]} {a[2]}" '
-            f'solref="0.004 1" solimp="0.95 0.99 0.001 0.5 2"/>')
+            f'solimp="0.95 0.99 0.001 0.5 2"/>')
 
 
 def bindings_phone(P="big_button_phone_corded", name="phone", contacts=None, directory=None):
@@ -563,7 +562,7 @@ def bindings_keybox(P="key_lockbox_combination", name="keybox", keys=None, code=
                 params=dict(code=code or KEYBOX["code"]))]
     if keys:
         B = KEYBOX
-        out.append(dict(name=f"{name}_keys", type="RegionCount", every=25, bind=dict(frames=dict(box=f"{P}_housing"), items=dict(keys)),
+        out.append(dict(name=f"{name}_keys", type="RegionCount", every_s=0.05, bind=dict(frames=dict(box=f"{P}_housing"), items=dict(keys)),
                         params=dict(regions={"inside": dict(frame="box", box=[[-B["hx"] + B["t"], -B["d"] + 0.004, B["t"]], [B["hx"] - B["t"], -B["t"], B["front_z0"]]])})))
     return out
 
@@ -580,7 +579,7 @@ def bindings_mailbox(P="mailbox_wall_lockable", name="mailbox", keys=None, lette
     out = [dict(name=name, type="KeyCylinder", bind=bind, params=dict(right=right, depth=MAILBOX["key_depth"], depth_ok=MAILBOX["key_depth"] - 0.002))]
     if letters:
         B = MAILBOX
-        out.append(dict(name=f"{name}_mail", type="RegionCount", every=25, bind=dict(frames=dict(box=f"{P}_box"), items=dict(letters)),
+        out.append(dict(name=f"{name}_mail", type="RegionCount", every_s=0.05, bind=dict(frames=dict(box=f"{P}_box"), items=dict(letters)),
                         params=dict(regions={"inside": dict(frame="box", box=[[-B["hx"] + B["t"], -B["d"] + B["t"], B["door_z0"] - 0.002],
                                                                               [B["hx"] - B["t"], -B["t"], B["slot_z1"]]])})))
     return out
@@ -589,7 +588,7 @@ def bindings_mailbox(P="mailbox_wall_lockable", name="mailbox", keys=None, lette
 def mailbox_equality(P="mailbox_wall_lockable", keys=None):
     """One weld per key between the key and the plug (inactive at the start; KeyCylinder switches it). keys: {key name: key asset prefix}."""
     keys = {"mailbox": "key_tagged_mailbox"} if keys is None else keys
-    return "".join(f'<weld name="{P}_hold_{k}" body1="{P}_cyl" body2="{pre}_key" active="false" solref="0.004 1" solimp="0.95 0.99 0.001 0.5 2"/>'
+    return "".join(f'<weld name="{P}_hold_{k}" body1="{P}_cyl" body2="{pre}_key" active="false" solimp="0.95 0.99 0.001 0.5 2"/>'
                    for k, pre in keys.items())
 
 

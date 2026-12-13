@@ -247,10 +247,10 @@ rom:   # values for people over 65 where found (otherwise values of younger adul
 
 # ---------------------------------------------------------------- contact stiffness per body part
 # Tissue stiffness k = FP430 p. 35, Table 16 (mean maximum force of transient semi-sharp contact) / p. 37, Table 17 (the matching
-# mean maximum deformation), N/mm; where a part maps to several sites the median is taken. Parts without data (neck, foot: not
-# measured by FP430 or not a site) use the rubber grade of the "skin" material (time constant 8 ms).
-# Written to MuJoCo in the "direct stiffness and damping" form: solref = (-k/m_ref, -2*zeta*sqrt(k/m_ref)), solimp still rubber
-#   grade (0.99 0.999 0.001 0.5 2).
+# mean maximum deformation), N/mm; where a part maps to several sites the median is taken (neck and foot: no data, not measured by
+# FP430 or not a site). Used only by contact_force's impact force estimate, never by the simulated contact (that is the skin
+# material's class, contact below). An earlier variant wrote it to MuJoCo in the direct form, solref = (-k/m_ref, -2*zeta*sqrt(k/m_ref));
+# the notes on it:
 #   MuJoCo's contact is a spring in acceleration terms: for an impactor whose effective mass equals m_ref, the peak v*sqrt(k*m_ref)
 #   and the contact time pi*sqrt(m_ref/k) match a linear tissue spring; for heavier impactors the simulated peak grows linearly
 #   with mass (a tissue spring grows with sqrt(mass)) and the contact time does not change with mass. m_ref is 2 kg (the effective
@@ -297,13 +297,9 @@ self_contact_ext:
 # roboaide/resident/contact_body.py). The tissue stiffness per part above does not enter the contact parameters; it only
 # feeds contact_force's impact force estimate.
 contact:
-  # time constant 4 ms (= 2 timesteps, the stiffest the engine allows), damping ratio 1 (critical, no rebound). Independent of how heavy the
-  # impactor is
-  solref: [0.004, 1.0]
-  solimp: [0.99, 0.999, 0.001, 0.5, 2]
-  # as the rubber grade of the material table: mixed with hard things (1) the resident's side weighs 3/4, mixed with soft pads (10) the pad
-  # dominates
-  solmix: 3
+  # solref / solimp: the "skin" material's contact class (roboaide/physics/materials.py, SPECIAL "tissue": 4 ms, damping ratio 1, no
+  # rebound), mixed in series with the other side (model.PHYSICS solmix): against a hard thing the tissue's own 4 ms, against a soft
+  # pad the pad dominates
   internal: [upperleg01.L_8, upperleg01.R_8]   # blocks fully inside other blocks of the same bone in every pose: collide with nothing
   # blocks that could neither be cut nor dropped: do not meet these classes
   exclude: {upperleg01.L_0: [chest], upperleg01.L_1: [chest], upperleg01.R_0: [chest], upperleg01.R_1: [chest]}

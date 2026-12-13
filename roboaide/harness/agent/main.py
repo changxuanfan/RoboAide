@@ -73,10 +73,9 @@ def main(argv=None):
     ap.add_argument("--mode", default="run", choices=["run", "probe"])
     ap.add_argument("--net", default="")
     a = ap.parse_args(argv if argv is not None else [x for x in sys.argv[1:] if x != "-c"])
-    from . import jail as sandbox
-    from . import rpc
+    from . import jail, rpc
     hosts = [h for h in a.net.split(",") if h]
-    sandbox.install_jail(a.workspace, hosts)
+    jail.install_jail(a.workspace, hosts)
     chan = rpc.Channel.from_fd(a.fd)
     if a.mode == "probe":
         return probe(chan, a.workspace)

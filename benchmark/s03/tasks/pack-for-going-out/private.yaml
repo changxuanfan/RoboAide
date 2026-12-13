@@ -34,9 +34,9 @@ grader:
         all:
           - &bag
             all:
-              - {supported_by: {object: foyer_keys, surface: tote_bag}}
-              - {supported_by: {object: ct_shelf_glasses, surface: tote_bag}}
-              - {supported_by: {object: ctable_pills, surface: tote_bag}}
+              - {inside: {object: foyer_keys, region: tote_bag/inside}}
+              - {inside: {object: ct_shelf_glasses, region: tote_bag/inside}}
+              - {inside: {object: ctable_pills, region: tote_bag/inside}}
           - &umbrella {supported_by: {object: stand_umbrella, surface: entry_bench}}
       milestones:
         - {id: bag, desc: "Keys, glasses case and pill organizer rest in the tote bag.", when: *bag}

@@ -19,11 +19,10 @@ import json
 import os
 
 from roboaide import paths
-from roboaide.physics import materials as _MT
+from roboaide.physics import materials
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))          # the room folder
-SPEC = os.path.join(HERE, "data", "shell.json")
-HOME = os.path.join(paths.ROOT, "benchmark", "home", "data", "home.json")
+SPEC = paths.room_data("s04", "shell.json")
+HOME = paths.room_data("home", "home.json")
 ROOM = "s04"
 T_WEST, T = 0.30, 0.20            # exterior west wall, the other walls
 NORTH_TILE = 0.006                 # S01's 6 mm tile layer on the wall it shares with the bath (room_shell room_a1_2, face at local
@@ -31,7 +30,7 @@ NORTH_TILE = 0.006                 # S01's 6 mm tile layer on the wall it shares
 FLOOR_T, CEIL_T = 0.10, 0.10
 def _fr(name):
     """Friction triple of a named material (roboaide/physics/materials.py), no literals."""
-    M = _MT.MATERIALS[name]
+    M = materials.MATERIALS[name]
     return f"{M['mu']} {M['tors']} {M['roll']}"
 
 

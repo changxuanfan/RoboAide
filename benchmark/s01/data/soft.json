@@ -291,10 +291,9 @@
    "contact": {
     "friction": 0.6,
     "condim": 3,
-    "solref": "0.01 1",
-    "solimp": ".95 .99 .001",
     "selfcollide": "none",
-    "passive": false
+    "passive": false,
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00088,
    "reference": {
@@ -345,10 +344,9 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1",
-    "solimp": ".95 .99 .001",
     "selfcollide": "none",
-    "passive": false
+    "passive": false,
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.0162,
    "reference": {
@@ -403,10 +401,9 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.01 1",
-    "solimp": ".95 .99 .001",
     "selfcollide": "none",
-    "passive": false
+    "passive": false,
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.0081,
    "reference": {
@@ -933,9 +930,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00162,
    "reference": {
@@ -1003,8 +998,7 @@
     "selfcollide": "none",
     "passive": false,
     "solref": "-15000 -245",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "solimp": "0.99 0.999 0.001 0.5 2"
    },
    "reference": {
     "source": [
@@ -1097,8 +1091,7 @@
     "selfcollide": "none",
     "passive": false,
     "solref": "-15000 -245",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "solimp": "0.99 0.999 0.001 0.5 2"
    },
    "reference": {
     "source": [
@@ -1187,9 +1180,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.0015,
    "reference": {
@@ -1252,9 +1243,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00153,
    "reference": {
@@ -1327,9 +1316,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00153,
    "reference": {
@@ -1415,9 +1402,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00154,
    "reference": {
@@ -1492,8 +1477,7 @@
     "selfcollide": "none",
     "passive": false,
     "solref": "-15000 -245",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "solimp": "0.99 0.999 0.001 0.5 2"
    },
    "reference": {
     "source": [
@@ -1593,9 +1577,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00643,
    "reference": {
@@ -1681,8 +1663,7 @@
     "selfcollide": "none",
     "passive": false,
     "solref": "-15000 -245",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "solimp": "0.99 0.999 0.001 0.5 2"
    },
    "reference": {
     "source": [
@@ -1793,9 +1774,7 @@
     "condim": 3,
     "selfcollide": "none",
     "passive": false,
-    "solref": "0.02 1",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1000
+    "contact_class": "cloth_flex"
    },
    "air_damping_Ns_m": 0.00057,
    "reference": {
@@ -1901,9 +1880,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -1970,9 +1946,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2039,9 +2012,6 @@
    "contact": {
     "friction": 0.4,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2108,9 +2078,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -2177,9 +2144,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -2247,9 +2211,6 @@
    "contact": {
     "friction": 0.4,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2316,9 +2277,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -2385,9 +2343,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.008 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 3,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "rubber"
@@ -2454,9 +2409,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2526,9 +2478,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2616,9 +2565,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2706,9 +2652,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2796,9 +2739,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2883,9 +2823,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -2947,9 +2884,6 @@
    "contact": {
     "friction": 0.9,
     "condim": 3,
-    "solref": "0.008 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 3,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "rubber"
@@ -3011,9 +2945,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -3075,9 +3006,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -3139,9 +3067,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -3203,9 +3128,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -3269,9 +3191,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -3333,9 +3252,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -3397,9 +3313,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -3465,9 +3378,6 @@
    "contact": {
     "friction": 0.45,
     "condim": 3,
-    "solref": "0.004 1.5",
-    "solimp": "0.99 0.999 0.001 0.5 2",
-    "solmix": 1,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "hard"
@@ -3537,9 +3447,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"
@@ -3629,9 +3536,6 @@
    "contact": {
     "friction": 0.5,
     "condim": 3,
-    "solref": "0.01 1.5",
-    "solimp": "0.99 0.999 0.002 0.5 2",
-    "solmix": 5,
     "selfcollide": "none",
     "passive": false,
     "contact_class": "soft"

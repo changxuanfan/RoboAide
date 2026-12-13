@@ -53,7 +53,7 @@ class WaterDispenser(Behavior):
     the outlet: into a cup or the drip tray, otherwise onto the table. The drip tray's float (a real joint that FollowValue moves
     with the tray's water) above float_trip stops the water and shows the full text. Tank not seated or empty: no water. Water on
     the drip tray's grille (cup overflowing, missed) drains into the tray."""
-    every = 5
+    every_s = 0.01
     fields = ("liquid", "heat")
     contract = ("Three keys and the child-lock slider: limited slide joints at rest at qpos0; outlet frame `outlet` (z down); the tank is the "
                 "LiquidContainer named in parameter tank (listed before this behaviour); optional: the drip tray's LiquidContainer (parameter "
@@ -267,7 +267,7 @@ class MahjongTable(Behavior):
     face down / on edge; stacks on a rack (two tiles on top of each other, both face down, count one stack); which suit each tray
     tier holds (one suit: sorted; several: mixed); the case's two latches fastened, the lid closed. A tile's identity comes from
     its name (each tile kind is one asset)."""
-    every = 25
+    every_s = 0.05
     contract = "One free body per tile (origin at the tile's bottom centre, +z the face); trays' frame `inside` (inner floor centre); racks' frame `bed` (centre line of the rack's top)."
     inputs = dict(tiles=In("body_pose", "{tile name: body}", many=True), trays=In("frame_pose", "{tray: inside frame}", required=False, many=True),
                   racks=In("frame_pose", "{rack: bed frame}", required=False, many=True), latches=In("joint_pos", "{latch: lever joint}", required=False, many=True),
@@ -362,7 +362,7 @@ class ReadingStand(Behavior):
     """Book stand readings (read-only): the back's angle, which slot the prop's cross bar sits in (notch; -1 when not in a slot),
     the two page clips, the book on the stand (foot on the ledge, back against the board), the open page (front cover and each
     bundle of leaves are real hinges; counts the bundles turned to the left). Contact holds the angle; no force is applied."""
-    every = 25
+    every_s = 0.05
     contract = ("The book stand asset: joints back, prop, clip_l, clip_r; frames prop_tip, ledge, board; the base's slot positions in the "
                 "meta's reading_stand.slots. The large-print book (optional).")
     inputs = dict(back=In("joint_pos", "back board"), prop_tip=In("frame_pose", "the prop's cross bar"), base=In("body_pose", "base body"),

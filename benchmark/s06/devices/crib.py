@@ -126,12 +126,12 @@ def bindings(p="crib"):
 @register
 class S06Crib(Behavior):
     """Reads the crib's drop side, its two catches and the base height from the joints (state only; the mechanism is contact)."""
-    every = 5
+    every_s = 0.01
     contract = "Joints <p>_rail, <p>_catch_head/foot, <p>_base_z, <p>_base_tilt, <p>_pin_head/foot as built by benchmark/s06/devices/crib.py."
     inputs = dict(rail=In("joint_pos", "drop side slide"), catch_head=In("joint_pos", "head-end tongue"), catch_foot=In("joint_pos", "foot-end tongue"),
                   base_z=In("joint_pos", "base lift"), base_tilt=In("joint_pos", "base tilt"), pin_head=In("joint_pos", "head-end pin"),
                   pin_foot=In("joint_pos", "foot-end pin"))
-    params = dict(up_tol=(0.012, "m", "the side counts as up within this of full travel"), out_tol=(0.003, "m", "a tongue or pin this close to 0 is out"),
+    params = dict(up_tol=(0.012, "m", "the side counts as up within this of full travel"),
                   hole_tol=(0.006, "m", "an end within this of a hole centre is at that height"))
     observables = dict(rail_up=Obs("bool", "", "drop side raised"), rail_height_m=Obs("float", "m", "drop side travel (0 lowered, 0.20 raised)"),
                        catch_head=Obs("bool", "", "head-end catch engaged (tongue out and in the notch)"),
@@ -143,22 +143,24 @@ class S06Crib(Behavior):
                        base_locked=Obs("bool", "", "both pins out and in holes"))
 
     def setup(self, info):
+        # engaged: a tongue or pin pressed back by less than half its travel (its joint range; 0 = out) is still in its notch or hole
+        self.engaged_q = {k: 0.5 * min(info[k]["range"]) for k in ("catch_head", "catch_foot", "pin_head", "pin_foot")}
         self.s.update(rail_up=False, rail_height_m=0.0, catch_head=False, catch_foot=False, secured=False, base_head_idx=-1,
                       base_foot_idx=-1, base_idx=-1, base_level_mm=0.0, base_locked=False)
 
-    def _end(self, z, tilt, sx, pin):
+    def _end(self, z, tilt, sx, pin, pin_role):
         h = z - sx * PIN_X * math.sin(tilt)            # rotation about +y lowers the +x end
         k = round((h + (HOLE_HALF - PIN_R)) / PITCH)
         at = 0 <= k < N_HEIGHTS and abs(h + (HOLE_HALF - PIN_R) - k * PITCH) <= self.p["hole_tol"]
-        return (k if at else -1), h, (pin >= -self.p["out_tol"] and at)
+        return (k if at else -1), h, (pin > self.engaged_q[pin_role] and at)
 
     def step(self, inp, dt):
         p, s = self.p, self.s
         r = inp["rail"]
         up = r >= RAIL_TRAVEL - p["up_tol"]
-        ch, cf = (up and inp[k] >= -p["out_tol"] for k in ("catch_head", "catch_foot"))
-        hi, hh, ph = self._end(inp["base_z"], inp["base_tilt"], 1, inp["pin_head"])
-        fi, hf, pf = self._end(inp["base_z"], inp["base_tilt"], -1, inp["pin_foot"])
+        ch, cf = (up and inp[k] > self.engaged_q[k] for k in ("catch_head", "catch_foot"))
+        hi, hh, ph = self._end(inp["base_z"], inp["base_tilt"], 1, inp["pin_head"], "pin_head")
+        fi, hf, pf = self._end(inp["base_z"], inp["base_tilt"], -1, inp["pin_foot"], "pin_foot")
         s.update(rail_up=bool(up), rail_height_m=float(r), catch_head=bool(ch), catch_foot=bool(cf), secured=bool(up and ch and cf),
                  base_head_idx=int(hi), base_foot_idx=int(fi), base_idx=int(hi) if hi == fi else -1,
                  base_level_mm=float((hh - hf) * 1000.0), base_locked=bool(ph and pf))

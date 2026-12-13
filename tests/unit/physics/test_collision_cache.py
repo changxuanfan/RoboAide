@@ -27,18 +27,18 @@ def stats(d):
 
 
 def unit(C):
-    from roboaide.physics import asset as A
-    saved = A.COLLISION_CACHE
+    from roboaide.physics import asset
+    saved = asset.COLLISION_CACHE
     cache = tempfile.mkdtemp(prefix="roboaide_collcache_")
     try:
-        A.COLLISION_CACHE = cache
-        from roboaide.physics import collision_pack as CP
-        files = A.collision_texts(OBJ)
-        infos = sorted(CP.listing(os.path.join(A.folder(OBJ), "collision.npz")))
+        asset.COLLISION_CACHE = cache
+        from roboaide.physics import collision_pack
+        files = asset.collision_texts(OBJ)
+        infos = sorted(collision_pack.listing(os.path.join(asset.folder(OBJ), "collision.npz")))
 
         def fresh():
-            A._unpacked.pop(OBJ, None)
-            return A.collision_folder(OBJ)
+            asset._unpacked.pop(OBJ, None)
+            return asset.collision_folder(OBJ)
 
         def exact(d):
             return all(open(os.path.join(d, f), "rb").read() == b for f, b in files.items())
@@ -56,7 +56,7 @@ def unit(C):
         os.remove(os.path.join(out, names[3]))
         with open(os.path.join(out, names[0]), "r+b") as f:
             f.truncate(10)
-        C.ok("damaged folder is incomplete for the check", not A._complete(out, infos))
+        C.ok("damaged folder is incomplete for the check", not asset._complete(out, infos))
         rep = fresh()
         C.ok("damaged folder (1 file removed, 1 truncated): repaired at the same path", rep == out and exact(out), names[3] + ", " + names[0])
         C.ok("no temporary or set-aside folder left after the repair", not leftovers(), leftovers())
@@ -66,8 +66,8 @@ def unit(C):
             os.remove(os.path.join(out, f))
         C.ok("empty folder: repaired", fresh() == out and exact(out) and not leftovers())
     finally:
-        A.COLLISION_CACHE = saved
-        A._unpacked.clear()
+        asset.COLLISION_CACHE = saved
+        asset._unpacked.clear()
         shutil.rmtree(cache, ignore_errors=True)
 
 

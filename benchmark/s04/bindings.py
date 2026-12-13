@@ -6,12 +6,15 @@ behaviour reads and writes. The shower's suction handle and seat are read by dev
 import mujoco
 
 import roboaide.behaviors.library  # noqa: F401  (ToiletFlush, SoftClose, FloorDrain, SuctionCup, ...)
-from roboaide.behaviors import types
+from benchmark.common import asset_rows
+from roboaide.behaviors import devices
 from roboaide.physics.asset import description
 
-from .devices import column as _column  # noqa: F401  (registers S04ThermoShower)
+from .devices import (
+    column,  # noqa: F401  (registers S04ThermoShower)
+    wash,  # noqa: F401  (registers S04VanityBasin)
+)
 from .devices import soap as _soap  # noqa: F401  (registers S04HandSoap)
-from .devices import wash as _wash  # noqa: F401  (registers S04VanityBasin)
 
 # instance name -> published asset, for the frames the bindings read (vanity, tap, shower column and hand shower)
 FRAMED = {"shower_drain": "drain_linear_serviced", "vanity": "vanity_terrazzo_accessible", "tap": "tap_basin_lever", "shower_column": "shower_column_thermostatic",
@@ -52,8 +55,9 @@ WALL_ROCKER_TORQUE = 0.060          # 2.5 N at the 24.1 mm press face (0.045 swi
 SMALL_ROCKER_TORQUE = {"bath_night": 0.010, "bath_path": 0.014, "bath_magnifier": 0.025, "rail_heat": 0.040}
 
 
-def frames():
-    """Named frames the bindings use, from the published assets' own frames (instance prefix added)."""
+def frames(model=None):
+    """Named frames the bindings use, from the published assets' own frames (instance prefix added). With the model, also the frames
+    of every placed instance whose object.json has bindings (benchmark.common.asset_rows, '<prefix>_<frame>')."""
     soap = description(SOAP_ASSET)["frames"]["outlet"]
     out = {}
     for inst, asset in FRAMED.items():
@@ -74,6 +78,8 @@ def frames():
             for inst in names:
                 for key, f in description(obj)["frames"].items():
                     out[f"{inst}_{key}"] = dict(f, body=f"{inst}_{f['body']}")
+    if model is not None:
+        out.update({k: v for k, v in asset_rows(model)[1].items() if k not in out})
     return out
 
 
@@ -84,9 +90,9 @@ FUNC_FRAMED = {"wet_wipes_2", "tissue_box", "hearing_aid_case", "glasses_case", 
 
 
 def _instances():
-    from . import room as _room
+    from . import room
     out = {}
-    for r in _room.layout()["rows"]:
+    for r in room.layout()["rows"]:
         if "object" in r and r.get("name"):
             out.setdefault(r["object"], []).append(r["name"])
     return out
@@ -103,7 +109,6 @@ def _root(model, prefix):
 
 def functional(model):
     """Bindings of the functional items (each is skipped if its parts are not in the model)."""
-    from roboaide.behaviors import devices as D
     from roboaide.behaviors.library import bathroom_water, care_aids, rehabilitation
     has_b = lambda n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n) >= 0
     has_j = lambda n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, n) >= 0
@@ -115,22 +120,22 @@ def functional(model):
     for obj, name in (("wet_wipes_2", "wipes"), ("tissue_box", "tissue_box")):
         P = first(obj)
         if P and has_b(f"{P}_s0_sheet"):
-            out += D.bindings_dispenser(obj, P=P, name=name, count=60)
+            out += devices.bindings_dispenser(obj, P=P, name=name, count=60)
     # hearing aid case (mirror cabinet): lid + catch, both aids counted in their slots
     P = first("hearing_aid_case")
     if P and has_b(f"{P}_aid_l_aid"):
-        out += D.bindings_hearing_case(P=P, name="hearing_case", aids={"l": f"{P}_aid_l_aid", "r": f"{P}_aid_r_aid"})
+        out += devices.bindings_hearing_case(P=P, name="hearing_case", aids={"l": f"{P}_aid_l_aid", "r": f"{P}_aid_r_aid"})
     # glasses case (vanity top drawer): bistable lid; the reading glasses (vanity deck) counted when they are in the case
     P = first("glasses_case")
     g = _root(model, "reading_glasses")
     if P and has_j(f"{P}_lid"):
-        out += D.bindings_glasses_case(P=P, name="glasses_case", glasses={"glasses": g} if g else None)
+        out += devices.bindings_glasses_case(P=P, name="glasses_case", glasses={"glasses": g} if g else None)
     # blister card (mirror cabinet pill drawer) with 10 tablets; the press (vanity bottom drawer) pops them; the catch drawer counts them
     card, press, drawer = first("blister_card"), first("blister_box"), first("blister_box_drawer")
     if card and has_b(f"{card}_p0_pill"):
-        out += D.bindings_blister(card, press=press if press and has_b(f"{press}_plunger") else None, name="blister_pop")
+        out += devices.bindings_blister(card, press=press if press and has_b(f"{press}_plunger") else None, name="blister_pop")
         if drawer and has_b(f"{drawer}_drawer"):
-            out += D.bindings_drawer_count([f"{card}_p{i}_pill" for i in range(10)], drawer=drawer, name="blister_drawer")
+            out += devices.bindings_drawer_count([f"{card}_p{i}_pill" for i in range(10)], drawer=drawer, name="blister_drawer")
     # the pocket radio on the WC shelf (battery, no cord): red power key, 12-step volume knob
     if has_j("f_wc_shelf_2_power") and has_j("f_wc_shelf_2_volume"):
         out += [dict(name="f_wc_shelf_2_power", type="SpringReturnButton", bind=dict(joint="f_wc_shelf_2_power"), params=dict(force=4.5)),
@@ -153,9 +158,6 @@ def functional(model):
     # body lotion pump (mirror cabinet): pump press doses (library.care_aids DosePump, no lock)
     P = first("lotion_pump")
     if P and has_j(f"{P}_press"):
-        # its screw cap first (the asset's own ThreadedCap + SealedCap, as S01 binds them): the head cannot be pressed with the cap on
-        import json as _json
-        out += _json.loads(_json.dumps(description("lotion_pump")["bindings"]).replace("{P}", P + "_"))
         out.append(dict(name="lotion_pump", type="DosePump", bind=dict(pump=f"{P}_press", outlet=f"{P}_spout", stream=f"{P}_stream"),
                         params=dict(dose_l=0.002, volume_l=0.25, kind="lotion")))
     # dose-counter pump bottle on the vanity deck (library.care_aids): lock twist, pump, counter wheel
@@ -180,6 +182,8 @@ def functional(model):
                 if r:
                     items[obj.replace("_c16", "")] = r
         out += rehabilitation.bindings_grabber(P=P, items=items, name="reacher")
+    # the casement window (win_s04_w): handle and restrictor detents, an open reader per sash, as S02 / S03 / S05 bind theirs
+    out += [b for b, _ in devices.bindings_window(model, "win_s04_w")]
     return out
 
 
@@ -190,8 +194,8 @@ def hang_frames():
     import math
     import re
 
-    from . import room as _room
-    rows = _room.layout()["rows"]
+    from . import room
+    rows = room.layout()["rows"]
     by_name = {r.get("name"): r for r in rows if "object" in r}
     out = {}
     for r in rows:
@@ -224,7 +228,7 @@ CATCHES = ([(f"linen_cabinet_door_{d}", 1.2, 0.02) for d in ("le", "lw", "ue", "
 
 def make(model, lighting_mode, preset=None):
     """The binding list for the room as built."""
-    out = types.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion")
+    out = devices.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion")
     out.append(dict(name="door_bath", type="Latch", bind=dict(door="bath_door_door")))
     # library.bathroom_water on S04's own pieces: WC flush + soft-close seat and lid, shower floor drain,
     # pedal-bin soft-close lid
@@ -254,8 +258,8 @@ def make(model, lighting_mode, preset=None):
                         params=dict(close_damping=0.35, open_damping=0.12)))
     # the suction grab bar on the landing tile (load_bearing_aids SuctionCup x2 + GrabBarState): prepare-shower's @s04.handle_secure reads it
     if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_handle_bar") >= 0:
-        from roboaide.behaviors.library import load_bearing_aids as _ge
-        out.extend(_ge.bindings_suction_bar("shower_handle", surfaces={"landing": "shower_mount/face"},
+        from roboaide.behaviors.library import load_bearing_aids
+        out.extend(load_bearing_aids.bindings_suction_bar("shower_handle", surfaces={"landing": "shower_mount/face"},
                                             surface_specs={"landing": LANDING_SURFACE}, name="shower_handle"))
     # closed detent on every cabinet door and drawer: a magnetic catch holds each shut against small nudges
     # (doors 1.2 N m within 0.02 rad, drawers 4 N within 6 mm); a deliberate pull lets go
@@ -269,24 +273,24 @@ def make(model, lighting_mode, preset=None):
                  bind=dict(joint=NIGHT_ROCKER, spring=NIGHT_ROCKER, damping=NIGHT_ROCKER, frictionloss=NIGHT_ROCKER),
                  params=dict(initial="on" if lighting_mode == "night" else "off", torque=SMALL_ROCKER_TORQUE["bath_night"])),
             dict(name="bath_night_light", type="Lamp", bind=dict(switch=["bath_night_switch.on"], light=NIGHT_GLOW),
-                 params=dict(zones={"bath": 0.5}, watts=0.5)),
+                 params=dict(zones={"bath": 0.5})),
         ))
     # wall switches by the slider (kit double rocker: main circuit, mirror lights) and the path light's rocker: each rocker starts on
     # the side its circuit's presets give for this lighting mode, so the picture and the behaviour state agree from step 0
-    from . import room as _room
-    lights = _room.rows("light")
+    from . import room
+    lights = room.rows("light")
     for circuit, joint in CIRCUITS.items():
         if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, joint) < 0:
             continue
         mine = [r for r in lights if r.get("switch") == circuit]
-        on = any(_room.light_on(r, lighting_mode, preset) > 0 for r in mine)        # the opening's preset (lights.json) or the time
+        on = any(room.light_on(r, lighting_mode, preset) > 0 for r in mine)        # the opening's preset (lights.json) or the time
         out.append(dict(name=f"{circuit}_switch", type="BistableRocker", bind=dict(joint=joint, spring=joint, damping=joint, frictionloss=joint),
                         params=dict(initial="on" if on else "off", torque=WALL_ROCKER_TORQUE if circuit not in LIGHT_ROCKERS else SMALL_ROCKER_TORQUE.get(circuit, 0.02),
                                     on_side=ROCKER_ON_SIDE.get(circuit, "hi"))))
         for r in mine:
             # illuminance added to the bath zone at full brightness: lumens x utilisation 0.5 / 10.5 m2
             out.append(dict(name=r["light"], type="Lamp", bind=dict(switch=[f"{circuit}_switch.on"], light=r["light"]),
-                            params=dict(zones={"bath": round(float(r["lumens"]) * 0.5 / 10.5, 1)}, watts=round(float(r["lumens"]) / 100.0, 2))))
+                            params=dict(zones={"bath": round(float(r["lumens"]) * 0.5 / 10.5, 1)})))
     out.extend((
         dict(name="daily_soap", type="S04HandSoap",
              bind=dict(press="wash_soap_press", twist="wash_soap_twist", outlet="wash_soap/outlet", stream=SOAP_STREAM)),
@@ -329,7 +333,6 @@ def make(model, lighting_mode, preset=None):
     call = {}
     for cord in ("cord_wc", "cord_shower"):
         if has_joint(f"{cord}_pull"):
-            out.append(dict(name=f"{cord}_call", type="SpringReturnButton", bind=dict(joint=f"{cord}_pull")))
             call[cord] = f"{cord}_call.pressed"
     # call system (bound the way S01 binds its own): a pull on either cord, or the panel's call key or
     # short cord, raises a call; the panel's cancel key resets it; the panel's red LED is the in-room indicator. The keys carry their
@@ -359,10 +362,12 @@ def make(model, lighting_mode, preset=None):
     out.extend(functional(model))
     # ---- keys own a 3.5 N return spring (the call panel's own springs press at 1-2 N; the pull cords keep
     # the asset's cord spring), flip lids hold >= 2 N at the edge
+    # every placed object's own behaviours, from its object.json (the lotion pump's screw cap: the head cannot be pressed with the
+    # cap on), except the rows the room binds itself (benchmark.common.asset_rows; their frames come with frames(model))
+    out += asset_rows(model, out)[0]
     from roboaide.behaviors.devices import tune_keys
     tune_keys(out, keep=("pull", "cord"))
-    for j, v in (("wash_denture_case_lid", 0.23), ("f_mc_shelf1_e_1_lid", 0.14),      # denture case 117 mm, hearing case 70 mm
-                 ("f_shelf_e1_0_RevoluteJoint_clock007_middle", 0.05), ("f_shelf_e1_0_RevoluteJoint_clock007_middle1", 0.05),  # clock hands
+    for j, v in (("f_mc_shelf1_e_1_lid", 0.14),                                       # hearing case 70 mm
                  ("f_floor_3_zero_ring", 0.08)):                                         # bathroom scale zero ring
         if has_joint(j):
             out.append(dict(name=f"{j}_hold", type="JointFriction", bind=dict(frictionloss=[j]), params=dict(value=v)))

@@ -5,12 +5,12 @@ are not bound because something is missing in the model.
 The target names of visual outputs (bulbs, screens) are provisional; they are aligned with the Blender object names when the renderer
 reads the timeline.
 """
-import json
 import os
 
 import mujoco
 import numpy as np
 
+from benchmark.common import asset_rows
 from roboaide.behaviors import devices as types
 from roboaide.physics.asset import description, folder
 
@@ -19,11 +19,10 @@ DISPENSER_HOLD_S = 0.01      # tissue box / wet wipes: how long a pull must exce
 
 def asset_frames(asset):
     """Named frames from the object's description, {name: {body, pos, quat, ...}}; an empty dict when there is no such object."""
-    return (_asset_meta(asset) or {}).get("frames", {})
+    return (description(asset) if os.path.isdir(folder(asset)) else {}).get("frames", {})
 
 FIELDS = {"clock": {"start": "07:12"},                                  # the wall clock shows 07:12
           "light": {"zones": ["room", "entry", "bath"], "windows": {"south_window": {"room": 0.025}}}}
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def _has(m, obj, name):
@@ -100,14 +99,14 @@ def make(model, data):
     #      scripted brake is added on top and WheelchairState below reads its state
     for s in ("lr" if not _has(m, O.mjOBJ_BODY, "wheelchair_frame_r") else ""):
         add(dict(name=f"wheelchair_brake_{s}", type="WheelBrake", bind=dict(lever=f"wheelchair_brake_{s}", wheel=f"wheelchair_wheel_{s}", wheel_damping=f"wheelchair_wheel_{s}",
-                                                                           wheel_frictionloss=f"wheelchair_wheel_{s}", lever_frictionloss=f"wheelchair_brake_{s}")),
+                                                                           wheel_frictionloss=f"wheelchair_wheel_{s}", lever_spring=f"wheelchair_brake_{s}")),
             [f"wheelchair_brake_{s}", f"wheelchair_wheel_{s}"])
     if _has(m, O.mjOBJ_BODY, "wheelchair_frame_r"):              # full-function wheelchair (prefix wheelchair): brakes, armrests, footrests, folding, safe-transfer state
         for b in types.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion"):
             add(b, [j for k, j in b["bind"].items() if k not in ("frame", "cushion")], bodies=[b["bind"]["frame"]])
     # ---- room door, bathroom door, window: latch bolts, crescent locks and stays are real parts that work by contact; here only the
     #      open state is read for scoring
-    for name, j in (("door_room", "door_door"), ("door_bath", "bath_door_door"), ("window_sash", "window_sash_in"), ("window_screen", "window_screen")):
+    for name, j in (("door_room", "door_door"), ("door_bath", "bath_door_door")):
         add(dict(name=name, type="Latch", bind=dict(door=j)), [j])
     # the bathroom door's privacy lock (S04's hinged door door_bath_hinged_af2, also in S01's layout): the thumb-turn
     # bath_door_privacy, two positions, 0 = vacant, 90° = occupied (the same binding S04 makes, benchmark/s04/bindings.py)
@@ -115,8 +114,7 @@ def make(model, data):
         add(dict(name="door_bath_lock", type="StopDetent", bind=dict(joint="bath_door_privacy", spring="bath_door_privacy", damping="bath_door_privacy"),
                  params=dict(stops=[0.0, 1.5707963], labels=["vacant", "occupied"], torque=0.15)), ["bath_door_privacy"])
     # ---- cabinet doors: magnetic catches
-    for name, j in (("wardrobe_door_r", "wardrobe_white_RevoluteJoint_right"), ("wardrobe_door_l", "wardrobe_white_RevoluteJoint_left"),
-                    ("desk_door", "desk_RevoluteJoint_down")):
+    for name, j in (("wardrobe_door_r", "wardrobe_white_RevoluteJoint_right"), ("wardrobe_door_l", "wardrobe_white_RevoluteJoint_left")):
         add(dict(name=name, type="Latch", bind=dict(door=j, door_spring=j), params=dict(magnet_torque=0.4, magnet_range=0.02)), [j])
     # ---- EKET cabinet door: push-to-open (press once to pop open, press again to latch)
     add(dict(name="eket_door", type="PushLatch", bind=dict(door="cube_cabinet_RevoluteJoint_middle", door_range="cube_cabinet_RevoluteJoint_middle", door_spring="cube_cabinet_RevoluteJoint_middle")),
@@ -133,32 +131,27 @@ def make(model, data):
     # on): the wall rockers' press point is 23.7 mm from the hinge, so 0.09 N·m needed 3.8 N and 3 N did nothing; 0.045 switches at about
     # 2 N, the same as S04's WALL_ROCKER_TORQUE. The bed head light's rocker has a 9 mm lever (stuck even at 6 N with 0.09): 0.018
     # tuned to 2.5 N at the press face (rule 2-4 N): wall rockers 24.1 mm -> 0.060, bed head light 10.8 mm -> 0.027
-    WALL_ROCKER_TORQUE, HEAD_LIGHT_ROCKER_TORQUE = 0.060, 0.027
+    WALL_ROCKER_TORQUE = 0.060            # the bed head light's 0.027 is in bed_head_light's object.json
     rocker("switch_door_0", "switch_door_rocker0", torque=WALL_ROCKER_TORQUE)
     rocker("switch_bed", "switch_bed_rocker0", torque=WALL_ROCKER_TORQUE)
     on = [f"{sw}.on" for sw, j in (("switch_door_0", "switch_door_rocker0"), ("switch_bed", "switch_bed_rocker0")) if _has(m, O.mjOBJ_JOINT, j)]
     if on:
         # lighting: ceiling_main 4800 lm, and two more lamps on the same circuit (recessed downlights) (bed 1500 lm, armchair
         # 3500 lm), switched together from the door and from the bed (zone lux scaled with the lumens: 180 lx per 3600 lm)
-        B.append(dict(name="ceiling_main", type="Lamp", bind=dict(switch=on, light="ceiling_main"), params=dict(zones={"room": 240.0}, watts=48.0)))
+        B.append(dict(name="ceiling_main", type="Lamp", bind=dict(switch=on, light="ceiling_main"), params=dict(zones={"room": 240.0})))
         if _has(m, O.mjOBJ_BODY, "lamp_bed_trim"):
-            B.append(dict(name="ceiling_bed", type="Lamp", bind=dict(switch=on, light="ceiling_bed"), params=dict(zones={"room": 75.0}, watts=15.0)))
+            B.append(dict(name="ceiling_bed", type="Lamp", bind=dict(switch=on, light="ceiling_bed"), params=dict(zones={"room": 75.0})))
         if _has(m, O.mjOBJ_BODY, "lamp_armchair_trim"):
-            B.append(dict(name="ceiling_armchair", type="Lamp", bind=dict(switch=on, light="ceiling_armchair"), params=dict(zones={"room": 175.0}, watts=35.0)))
+            B.append(dict(name="ceiling_armchair", type="Lamp", bind=dict(switch=on, light="ceiling_armchair"), params=dict(zones={"room": 175.0})))
     if rocker("switch_door_1", "switch_door_rocker1", torque=WALL_ROCKER_TORQUE):
-        B.append(dict(name="ceiling_entry", type="Lamp", bind=dict(switch=["switch_door_1.on"], light="ceiling_entry"), params=dict(zones={"entry": 120.0, "room": 15.0}, watts=12.0)))
-    if rocker("bed_head_light_rocker", "bed_head_light_rocker", torque=HEAD_LIGHT_ROCKER_TORQUE):
-        B.append(dict(name="bed_head_light", type="Lamp", bind=dict(switch=["bed_head_light_rocker.on"], light="bed_head_light"), params=dict(zones={"room": 80.0}, watts=10.0)))
+        B.append(dict(name="ceiling_entry", type="Lamp", bind=dict(switch=["switch_door_1.on"], light="ceiling_entry"), params=dict(zones={"entry": 120.0, "room": 15.0})))
     rocker("switch_bath", "switch_bath_rocker0", torque=WALL_ROCKER_TORQUE)
-    # floor lamp: the foot button on its base (press to toggle)
-    if button("floor_lamp_button", "floor_lamp_foot_button", force=4.5):
-        B.append(dict(name="floor_lamp", type="Lamp", bind=dict(button="floor_lamp_button.press_count", light="floor_lamp_bulb"), params=dict(zones={"room": 6.0}, watts=8.0)))
     if has("lamp2") and has("switch_door"):       # second ceiling lamp in the west half of the entry, on the same switch as the entry lamp (switch_door_1)
-        B.append(dict(name="ceiling_entry2", type="Lamp", bind=dict(switch=["switch_door_1.on"], light="ceiling_entry2"), params=dict(zones={"entry": 80.0, "room": 10.0}, watts=12.0)))
+        B.append(dict(name="ceiling_entry2", type="Lamp", bind=dict(switch=["switch_door_1.on"], light="ceiling_entry2"), params=dict(zones={"entry": 80.0, "room": 10.0})))
     # this button weighs 0.12 kg in the asset with its axis pointing down, so its own weight is 1.2 N and the return force must be 6 N;
     # it can go back to 1.5 N once the asset's button mass is a few grams
     if button("lamp_bedside_button", "lamp_bedside_joint_powerButton_01_joint_00", force=6.0):
-        B.append(dict(name="lamp_bedside", type="Lamp", bind=dict(button="lamp_bedside_button.press_count", light="lamp_bedside_bulb"), params=dict(zones={"room": 5.0}, watts=7.0)))
+        B.append(dict(name="lamp_bedside", type="Lamp", bind=dict(button="lamp_bedside_button.press_count", light="lamp_bedside_bulb"), params=dict(zones={"room": 5.0})))
     # the pocket radio on the wall shelf (battery, no cord): red power key on top, volume knob
     R = "on_wall_shelf_pocket_radio"
     if button(f"{R}_power", f"{R}_power", force=4.5):
@@ -168,11 +161,6 @@ def make(model, data):
                       bind=dict(button=f"{R}_power.press_count", at=f"{R}_body", **({"volume": f"{R}_volume.angle_deg"} if vol else {})),
                       params=dict(watts=3.0, sound_on="", sound_off="", sound_running="radio", sound_period_s=5.0, running_db=65.0,
                                   running_db_min=35.0, volume_max=270.0)))
-    # ---- the resident's phone: the 19 keys only read state; the screen shows the time; the SOS key on the back joins the call system
-    for k in ["call", "hangup", "up", "down", "star", "hash", "vol_up", "vol_down", "sos"] + [str(i) for i in range(10)]:
-        key(f"keypad_phone_{k}", f"keypad_phone_key_{k}")
-    if has("keypad_phone"):
-        B.append(dict(name="keypad_phone_screen", type="Clock", bind=dict(text="keypad_phone_screen"), params=dict(offset_min=0.0)))
     # ---- call system: bedside pendant, the call key and pull cord of the wall panel, the phone's SOS key
     ok = [key("call_button", "call_button_call_press"), key("call_panel_call", "call_panel_panel_call"), key("call_panel_cancel", "call_panel_panel_cancel")]
     for i in (1, 2):
@@ -187,7 +175,7 @@ def make(model, data):
                                                                 indicators=["call_panel_led_call", "head_unit_call_led", "corridor_door_light"])))
     # ---- nursing bed handset: the bed axis moves while its key is held
     HS, AX = "bed_handset", ("backrest", "knee", "height")
-    hs_ok = [key(f"{HS}_{k}", f"{HS}_key_{k}") for k in [f"{a}_{dd}" for a in AX for dd in ("up", "down")] + ["flat", "chair"]]
+    hs_ok = [_has(m, O.mjOBJ_JOINT, f"{HS}_key_{k}") for k in [f"{a}_{dd}" for a in AX for dd in ("up", "down")] + ["flat", "chair"]]
     if all(hs_ok):
         add(dict(name="bed_control", type="BedHandset",
                  bind=dict(buttons={f"{a}_{dd}": f"{HS}_{a}_{dd}.pressed" for a in AX for dd in ("up", "down")}, joints={a: f"bed_{a}" for a in AX},
@@ -201,24 +189,7 @@ def make(model, data):
     if not _has(m, O.mjOBJ_EQUALITY, "pedal_bin_pedal_lid"):
         add(dict(name="pedal_bin", type="CoupledJoints", bind=dict(leader="pedal_bin_pedal_hinge", follower="pedal_bin_lid_hinge", follower_spring="pedal_bin_lid_hinge")),
             ["pedal_bin_pedal_hinge", "pedal_bin_lid_hinge"])
-    add(dict(name="overbed_table_lift", type="CoupledJoints", bind=dict(leader="overbed_table_table_lever", follower="overbed_table_table_lift",
-                                                                        follower_actuator="overbed_table_table_lift_hold"), params=dict(mode="release")),
-        ["overbed_table_table_lever", "overbed_table_table_lift"], ["overbed_table_table_lift_hold"])
-    # ---- the two braked casters of the overbed table: pressing the tab more than 12° locks rolling and swivel
-    for i in (0, 1):
-        add(dict(name=f"overbed_table_brake{i}", type="WheelBrake", bind=dict(lever=f"overbed_table_caster{i}_brake", wheel=f"overbed_table_caster{i}_roll", wheel_damping=f"overbed_table_caster{i}_roll",
-                                                                              wheel_frictionloss=f"overbed_table_caster{i}_roll", lever_frictionloss=f"overbed_table_caster{i}_brake"),
-                 params=dict(engage_deg=12.0, damping=0.05, frictionloss=2.0, lever_friction=0.15)), [f"overbed_table_caster{i}_brake", f"overbed_table_caster{i}_roll"])
-        add(dict(name=f"overbed_table_brake{i}_swivel", type="WheelBrake", bind=dict(lever=f"overbed_table_caster{i}_brake", wheel=f"overbed_table_caster{i}_swivel", wheel_damping=f"overbed_table_caster{i}_swivel",
-                                                                                     wheel_frictionloss=f"overbed_table_caster{i}_swivel"),
-                 params=dict(engage_deg=12.0, damping=0.05, frictionloss=1.5)), [f"overbed_table_caster{i}_brake", f"overbed_table_caster{i}_swivel"])
-    # ---- the two front braked casters of the bedside table: pressing the tab (brake_0 / brake_1) more than 12° locks rolling and swivel
-    for k, n in ((0, "01"), (1, "05")):
-        lever, roll, swivel = f"bedside_table_brake_{k}_lever", f"bedside_table_joint_wheel_{n}_joint_00", f"bedside_table_joint_wheelAttachment_{n}_joint_00"
-        add(dict(name=f"bedside_table_brake{k}", type="WheelBrake", bind=dict(lever=lever, wheel=roll, wheel_damping=roll, wheel_frictionloss=roll, lever_frictionloss=lever),
-                 params=dict(engage_deg=12.0, damping=0.05, frictionloss=2.0, lever_friction=0.15)), [lever, roll])
-        add(dict(name=f"bedside_table_brake{k}_swivel", type="WheelBrake", bind=dict(lever=lever, wheel=swivel, wheel_damping=swivel, wheel_frictionloss=swivel),
-                 params=dict(engage_deg=12.0, damping=0.05, frictionloss=1.5)), [lever, swivel])
+    # ---- the braked casters of the overbed table and the bedside table: WheelBrake rows in their object.json
     # ---- hanging things: one per hang_* equality in the scene. The hook frame is the object's position while hanging (the assets have
     #      no hook/loop frames)
     for e in range(m.neq):
@@ -238,17 +209,12 @@ def make(model, data):
                           params=dict(lift_force=4.0, hold_s=0.15)))
     # ---- radiator, air conditioner, TV, clocks, readouts
     # the valve creeps under MuJoCo's soft friction and any opening would read "on": TRV detents 0-5 and a 10 % dead band
-    add(dict(name="radiator_valve", type="StopDetent", bind=dict(joint="radiator_radiator_valve", spring="radiator_radiator_valve"),
-             params=dict(stops=[round(4.71238898 * k / 5, 6) for k in range(6)], labels=["0", "1", "2", "3", "4", "5"], torque=0.1)), ["radiator_radiator_valve"])
-    add(dict(name="radiator", type="Heater", bind=dict(valve="radiator_radiator_valve", glow="radiator_glow"), params=dict(node="room_air", watts=800.0, min_level=0.1)), ["radiator_radiator_valve"])
     # air conditioner: ac_split_wall placed as "ac"; the asset's own binding, named "ac" on channel "ac" (the S01 tasks read ac.*)
     frame("ac_receiver", "ac", "ac_split_wall", "receiver")
     add(dict(name="ac", type="AirConditioner", bind=dict(louvre="ac_flap", louvre_spring="ac_flap", display="ac_display", led="ac_led",
                                                           **({"receiver": "ac_receiver"} if "ac_receiver" in frames else {})),
-             params=dict(channel="ac", thermal_w=3500.0, elec_w=1000.0, fan_w=25.0, setpoint=26.0, open_frac=0.75, louvre_stiffness=12.0,
+             params=dict(channel="ac", thermal_w=3500.0, setpoint=26.0, open_frac=0.75, louvre_stiffness=12.0,
                          louvre_rate=0.3)), ["ac_flap"])
-    if has("tv"):
-        B.append(dict(name="tv", type="Television", bind=dict(screen="tv_screen", led="tv_led", osd="tv_osd"), params=dict(start_on=True, channels=["tv_news", "tv_opera", "tv_weather"])))
     # ---- remote controls: one button per key; the commands Television and AirConditioner understand go through RemoteControl, the
     #      other keys only have state
     TV_KEYS = ["power", "mute", "vol_up", "vol_down", "ch_up", "ch_down"] + [str(i) for i in range(10)]
@@ -266,15 +232,11 @@ def make(model, data):
                                                                         **({"emitter": "remote_ac_emitter"} if "remote_ac_emitter" in frames else {})), params=dict(channel="ac")))
         if any(b["name"] == "ac" for b in B):
             B.append(dict(name="remote_ac_lcd", type="Display", bind=dict(source="ac.setpoint_c", screen="remote_ac_lcd"), params=dict(fmt="{:.0f}°C", period_s=0.5)))
-    # ---- set-top box: each press of the power key toggles on/off and the indicator follows (there is no set-top box type; it is bound as
-    #      an indicator lamp)
-    if key("set_top_box_power", "set_top_box_key_power"):
-        B.append(dict(name="set_top_box", type="Lamp", bind=dict(button="set_top_box_power.press_count", light="set_top_box_led_power"), params=dict(zones={}, watts=8.0, initial_on=True)))
-    # ---- the night light (battery powered like every device: no cords or plugs; the wall sockets are decor)
+    # ---- the night light (always powered like every device: no cords or plugs; the wall sockets are decor)
     # rocker torque 0.0095 N m: both faces toggle at 2.75 N (on and off; none at <= 2.5 N), so the 3 N rocker audit and a
     # 2-4 N press work both ways; 0.011 left the off face at 3.25 N (stuck at 3 N)
     if _has(m, O.mjOBJ_JOINT, "night_light_rocker") and rocker("night_light_switch", "night_light_rocker", torque=0.0095):
-        B.append(dict(name="night_light", type="Lamp", bind=dict(switch=["night_light_switch.on"], light="night_light_glow"), params=dict(zones={"room": 0.5}, watts=0.5)))
+        B.append(dict(name="night_light", type="Lamp", bind=dict(switch=["night_light_switch.on"], light="night_light_glow"), params=dict(zones={"room": 0.5})))
     # ---- contents that are only counted: paper towel dispenser (refill only with the cover open; the slot always dispenses), mask box
     if _has(m, O.mjOBJ_JOINT, "paper_towel_box_cover") and frame("paper_towel_box_access", "paper_towel_box", "paper_towel_dispenser", "access"):
         B.append(dict(name="paper_towel", type="Inventory", bind=dict(access={"box": "paper_towel_box_access"}), params=dict(compartments={"box": {"paper towel": 200}})))
@@ -285,13 +247,7 @@ def make(model, data):
             B.append(dict(name=f"clock_{pre}", type="Clock", bind=dict(hour_hand=f"{pre}_hour", minute_hand=f"{pre}_minute", text=f"{pre}_text"), params=dict(offset_min=off)))
     if has("hygrometer"):
         B.append(dict(name="hygrometer", type="Display", bind=dict(source="@heat.room_air.temp_c", screen="hygrometer_lcd"), params=dict(fmt="{:.1f}°C", period_s=5.0)))
-    if has("thermometer"):
-        B.append(dict(name="thermometer", type="Display", bind=dict(screen="thermometer_lcd"), params=dict(fmt="{:.1f}°C", measure_s=10.0, value=36.5)))
-    if has("glucometer"):
-        B.append(dict(name="glucometer", type="Display", bind=dict(screen="glucometer_lcd"), params=dict(fmt="{:.1f} mmol/L", measure_s=5.0, value=6.1)))
-    # ---- weekly pill organiser: the flip lids of the seven compartments are real joints, the pills are only counted
-    lids = {dname: f"pill_organizer_{dname}_hinge" for dname in DAYS}
-    add(dict(name="pill_organizer", type="Inventory", bind=dict(lids=lids), params=dict(compartments={dname: {"blood pressure pill": 1, "calcium tablet": 1} for dname in DAYS})), list(lids.values()))
+    # ---- weekly pill organiser: the flip lids of the seven compartments are real joints (rows in its object.json)
     # ---- water containers (the opening frame is estimated from the top centre of the bounding box, centred on the vessel's wall; the inner
     #      dimensions are estimates)
     cups = (("lidded_cup", "lidded_cup_cup_lid", dict(capacity_l=0.2, radius=0.03, height=0.08, volume_l=0.15, temp_c=45.0)),)
@@ -315,20 +271,19 @@ def make(model, data):
     for tc in ("teacup_white", "teacup_blue"):
         if _has(m, O.mjOBJ_BODY, f"{tc}_lid") and frame(f"{tc}_seat", tc, tc, "seat") and frame(f"{tc}_lid_seat", tc, tc, "lid_seat"):
             B.append(dict(name=f"{tc}_lid", type="SeatedLid", bind=dict(lid=f"{tc}_seat", seat=f"{tc}_lid_seat"), params=dict(tol=0.006, tol_deg=12.0)))
-    # ---- electric kettle: jug and base are one body in the asset, so whether it sits on the base is not checked; the opening frame is
-    #      estimated from the top of the bounding box (above the lid, not at the spout)
+    # ---- electric kettle: jug and base are one body in the asset, so whether it sits on the base is not checked. The opening (the
+    #      mouth under the lid) and the spout come from the asset's frames, and it pours from the spout (SpoutPour); an asset without
+    #      them falls back to the top of the bounding box and pours over the rim
     KE = "kettle_joint_sm_kitchenware_kettle_n01_"
     if _has(m, O.mjOBJ_JOINT, KE + "switch_joint_00"):
         body = m.body(m.body_parentid[m.jnt_bodyid[m.joint(KE + "switch_joint_00").id]]).name
-        frames["kettle_opening"] = top_frame(m, d, body)
-        B.append(dict(name="kettle", type="ElectricKettle", bind=dict(opening="kettle_opening", lid=KE + "lid_joint_00", lever=KE + "switch_joint_00", lever_spring=KE + "switch_joint_00", lever_damping=KE + "switch_joint_00",
-                                                                      level="kettle_water", steam="kettle_steam", led="kettle_led"),
-                      params=dict(capacity_l=1.5, radius=0.065, height=0.17, volume_l=0.6, temp_c=22.0, lever_torque=0.02)))
-        # the asset's lid opens at 0.2-0.5 N, so it is bolted shut and released by its button (slide -2.31..-0.31 mm, rest at
-        # the -0.31 end: pressed 1.2 mm counts), like the microwave door; the bolt stays out while the lid is open
-        if _has(m, O.mjOBJ_JOINT, KE + "button_joint_00"):
-            B.append(dict(name="kettle_lid_latch", type="Latch", bind=dict(door=KE + "lid_joint_00", handles=[KE + "button_joint_00"], door_range=KE + "lid_joint_00"),
-                          params=dict(release_angle=0.0012, tol=0.03, play=0.004)))
+        if not frame("kettle_opening", "kettle", "kettle", "opening"):
+            frames["kettle_opening"] = top_frame(m, d, body)
+        spout = {k: f"kettle_spout_{k}" for k in ("tip", "root") if frame(f"kettle_spout_{k}", "kettle", "kettle", f"spout_{k}")}
+        bind = dict(opening="kettle_opening", lid=KE + "lid_joint_00", lever=KE + "switch_joint_00", lever_spring=KE + "switch_joint_00", lever_damping=KE + "switch_joint_00",
+                    level="kettle_water", steam="kettle_steam", led="kettle_led")
+        if "tip" in spout:
+            bind.update(spout=spout["tip"], **({"root": spout["root"]} if "root" in spout else {}))
     # ---- procedurally built functional devices
     for j in range(m.njnt):                                        # rotary weekly pillbox: the day it is set to (placed with a random prefix, found by suffix)
         jn = m.joint(j).name
@@ -347,87 +302,13 @@ def make(model, data):
     if all(curtains):
         fields = dict(FIELDS, light=dict(FIELDS["light"], windows={}))
     _fx_s01(m, d, B, frames, skipped, names)
-    _capped(m, B, frames, skipped, names)
-    # ---- four zipped bags: zips closed at the start, the mouths not spread. The templates are the bindings in each bag's description
-    #      (Zipper; the cosmetic bag also has ZipRail)
-    for asset, pres in ZIPPED.items():
-        meta = _asset_meta(asset)
-        if not meta or not meta.get("bindings"):
-            continue
-        root = [k for k, b in meta["bodies"].items() if not b["parent"]][0]
-        for pre in pres:
-            if f"{pre}_{root}" not in names:
-                continue
-            for b in meta["bindings"]:
-                b2 = json.loads(json.dumps(b).replace("{P}", pre + "_"))
-                bd = b2["bind"]
-                add(b2, [bd["slider"], *(bd.get("lips") or [])] if b2["type"] == "Zipper" else [bd["slider"]])
+    # ---- every placed object's own behaviours, from its object.json (screw and snap caps, zipped bags, ...): the rows the room
+    #      does not bind itself (benchmark.common.asset_rows; an instance placed fixed keeps its frames, its cap rows are skipped)
+    rows, fr, left = asset_rows(m, B)
+    B += rows
+    frames.update({k: v for k, v in fr.items() if k not in frames})
+    skipped += [(r["name"], [why]) for r, why in left]
     return B, frames, fields, skipped
-
-
-ZIPPED = {"tote_bag": ("tote_bag",), "briefcase": ("briefcase",), "handbag": ("handbag",), "shoulder_bag": ("shoulder_bag",)}
-
-
-# ---- objects whose cap is a separate part: the behaviour templates are the bindings in each object's description ({P} is the scene
-# prefix) and are bound as they are. Each instance in the scene is recognised by its prefix: the object name, the
-# "<two letters><two digits>_<object name>" of a thing packed into a container, or a name listed in CAPPED_ALIASES. Body names alone are
-# ambiguous (toothpaste_1 and toothpaste_2, tea_tin and tea_tin_round have the same body names with different parameters), so
-# the prefix must contain the object name. The weld equalities of slip-on and snap caps are added by the scene (Scene.put, from the
-# meta equality); without the binding the stand-in cap and the jointed cap rest in the same place and push each other apart, so
-# they must be merged together with the object.
-CAPPED = ("thermos_steel", "soy_bottle", "toothpaste_1", "face_cream_2",
-          "thermos_cup", "toothpaste_2", "tea_tin_round", "tea_tin", "coffee_cup",
-          "thermos_green", "lotion_pump", "dropper_bottle",
-          "pack_milkpowder", "pack_tea", "pack_swabs", "glue_bottle",
-          "pill_bottle", "pill_bottle_small", "water_bottle", "floral_water", "medicated_oil",                          # procedural, stand-in cap_free
-          "face_cream", "honey_jar", "peanut_butter", "nasal_spray",                             # converted
-          "contact_lens_case")                                                                      # two screw caps pressed on (weld + PressFitPlug)
-CAPPED_ALIASES = {"soy_bottle": ("soy_bottle",), "lotion_pump": ("on_shoe_bench_lotion_pump",), "water_bottle": ("water_spare0", "water_spare1", "water_spare2"),
-                  "pack_swabs": ("swabs_shelf",), "tea_tin": ("tea_tin_wshelf",),
-                  "tea_tin_round": ("on_wall_shelf_tea_tin_round",)}
-
-
-def _asset_meta(asset):
-    return description(asset) if os.path.isdir(folder(asset)) else None
-
-
-def _capped_instances(names):
-    """Every instance of a capped object in the scene, as (object name, meta, prefix, missing bodies). _capped (binds behaviours) and
-    park_twins (parks the stand-ins when the scene is built) share this recognition."""
-    import re
-    for asset in CAPPED:
-        meta = _asset_meta(asset)
-        if not meta or not meta.get("bindings"):
-            continue
-        bodies = list(meta["bodies"])
-        pat = re.compile(r"^(?:" + "|".join(re.escape(p) for p in (asset,) + CAPPED_ALIASES.get(asset, ())) + r"|(?:in|on)_[a-z_]+_\d\d_" + re.escape(asset) + r")$")          # an instance put by a fill group: <place>_<NN>_<object>
-        for pre in sorted({n[: -len(bodies[0]) - 1] for n in names if n.endswith("_" + bodies[0])}):
-            if pat.match(pre):
-                yield asset, meta, pre, [k for k in bodies if f"{pre}_{k}" not in names]
-
-
-def _pinned(m, meta, pre):
-    """The root bodies of an instance placed fixed (lite mode places everything not in the task list with fixed=True, so no root body
-    has a free joint)."""
-    return [k for k, b in meta["bodies"].items() if not b.get("parent") and m.body(f"{pre}_{k}").jntnum == 0]
-
-
-def _capped(m, B, frames, skipped, names):
-    for asset, meta, pre, miss in _capped_instances(names):
-        if miss:
-            skipped.append((f"{pre}_caps", [f"{pre}_{k}" for k in miss]))
-            continue
-        for k, fr in (meta.get("frames") or {}).items():
-            frames[f"{pre}_{k}"] = dict(body=f"{pre}_{fr['body']}", pos=fr["pos"], quat=fr.get("quat", [1, 0, 0, 0]))
-        # An instance placed fixed: the stand-in cap has no free joint and behaviours such as ThreadedCap cannot connect (free_qpos
-        # would point to a missing '<prefix>_cap_free_free'). The whole object is immovable, so the cap mechanism is not bound (the
-        # named frames are still registered) and it goes into skipped. park_twins turns off collision and display of its stand-in
-        # cap when the scene is built. Binding it anyway would raise BindingError in a lite scene.
-        pinned = _pinned(m, meta, pre)
-        if pinned:
-            skipped.append((f"{pre}_caps", [f"{pre}_{k} (placed fixed, no free joint; stand-in cap collision off)" for k in pinned]))
-            continue
-        B.extend(json.loads(json.dumps(meta["bindings"]).replace("{P}", pre + "_")))
 
 
 def park_twins(m, d):
@@ -435,25 +316,17 @@ def park_twins(m, d):
     current): turn off collision and display, hold them with large damping and put them at the pose of their jointed cap (which is
     also how ThreadedCap carries the position over on release), so that without a bound behaviour they are neither pushed away nor
     drawn. core.park_body records the compiled values, and a ThreadedCap bound later restores those values when it releases the cap.
-    The list of stand-ins is the ThreadedCap bindings that make() produces (the same as for binding behaviours); instances placed
-    fixed are added with the recognition of _capped. Returns the names of the parked stand-in bodies."""
+    The stand-ins are those of the ThreadedCap rows make() binds, and of those asset_rows leaves out (an instance placed fixed: the
+    whole object is immovable, its stand-in only loses collision and display). Returns the names of the parked stand-in bodies."""
     from roboaide.behaviors.core import park_body
-    names = {m.body(i).name for i in range(m.nbody)}
     out = []
-    for b in make(m, d)[0]:
-        if b["type"] != "ThreadedCap":
+    for b, bound in [(b, True) for b in make(m, d)[0]] + [(r, False) for r, _ in asset_rows(m)[2]]:
+        free = b["bind"].get("free_collide") if b["type"] == "ThreadedCap" else None
+        if not free or free in out or mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, free) < 0:
             continue
-        bd = b["bind"]
-        cap = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, bd["cap"])
-        park_body(m, d, bd["free_collide"], qpos=np.concatenate([d.xpos[cap], d.xquat[cap]]) if cap >= 0 else None)
-        out.append(bd["free_collide"])
-    for asset, meta, pre, miss in _capped_instances(names):
-        if miss or not _pinned(m, meta, pre):
-            continue
-        for b in meta["bindings"]:
-            if b["type"] == "ThreadedCap" and b["bind"].get("free_collide"):
-                park_body(m, d, b["bind"]["free_collide"].replace("{P}", pre + "_"))
-                out.append(b["bind"]["free_collide"].replace("{P}", pre + "_"))
+        cap = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, b["bind"]["cap"]) if bound else -1
+        park_body(m, d, free, qpos=np.concatenate([d.xpos[cap], d.xquat[cap]]) if cap >= 0 else None)
+        out.append(free)
     return out
 
 
@@ -491,7 +364,7 @@ def _fx_s01(m, d, B, frames, skipped, names):
             frames["nasal_cannula_prongs"] = prongs_frame()
         else:
             reg("nasal_cannula", "nasal_cannula")
-        # battery-powered, no cord or plug: the power field's battery source (the default), no Plug behaviour
+        # always powered, no cord or plug
         add(types.bindings_oxygen(name="oxy", water_l=0.15, on=False), ["oxygen_humidifier_bottle_cup", "nasal_cannula_cannula"])
         # the screwed-on humidifier cup: held by the layout's oxygen_humidifier_hold weld, released by a 6 N pull and caught again when
         # put back on the seat (the same DetachableLid as the cannula's connector)
@@ -502,7 +375,7 @@ def _fx_s01(m, d, B, frames, skipped, names):
                       params=dict(release_force=6.0, tol=0.008, tol_deg=30.0, rearm=0.025, max_speed=0.12))], ["oxygen_humidifier_bottle_cup"])
     if body("fan_heater_base"):                                   # fan heater: settings, thermostat, tip-over switch
         reg("fan_heater", "fan_heater")
-        # battery-powered, no cord or plug: battery source (the default; powered stays True), the mode knob (index 0 off) is its on/off
+        # always powered, no cord or plug (powered stays True): the mode knob (index 0 off) is its on/off
         B.extend(types.bindings_heater(name="heater"))
     if body("commode_frame"):                                    # commode chair: leg height pins, seat ring, armrests, pail and lid (empty)
         for p, a in (("commode", "commode"), ("commode_pail", "commode_pail"), ("commode_pail_lid", "commode_pail_lid")):
@@ -557,8 +430,12 @@ def _fx_s01(m, d, B, frames, skipped, names):
             add(vital_signs.bindings_grip("grip_dynamometer_dial", name="grip"), ["grip_dynamometer_dial_frame", "grip_dynamometer_dial_carriage", "grip_dynamometer_dial_pointer"])
     if body("pillbox_rotary_base"):                                  # rotary weekly pillbox: one tablet and one capsule in each of the seven cells; pillbox_day is bound above by joint suffix
         reg("pillbox_rotary", "pillbox_rotary")
+        # the lid's slide lock: a bolt (Latch) that holds the shut lid until the lock is slid more than 6 of its 10 mm (its contact
+        # piece only touches the lid's hook, so the hold is the behaviour's, not an overlap)
+        B.append(dict(name="pillbox_lock", type="Latch", bind=dict(door="pillbox_rotary_lid", handles=["pillbox_rotary_lock"], door_range="pillbox_rotary_lid"),
+                      params=dict(release_angle=0.006)))
         pills = {n[:-5]: n for n in sorted(names) if n.startswith("pillbox_day") and n.endswith("_pill")}   # sorted: a set's order changes per process
         if pills:
             regions = description("pillbox_rotary")["regions"]
-            B.append(dict(name="pillbox_pills", type="RegionCount", every=10, bind=dict(frames=dict(carousel="pillbox_rotary_carousel"), items=pills),
+            B.append(dict(name="pillbox_pills", type="RegionCount", every_s=0.02, bind=dict(frames=dict(carousel="pillbox_rotary_carousel"), items=pills),
                           params=dict(regions=regions, class_prefix=dict(tab="tab", cap="cap", gel="gel"))))

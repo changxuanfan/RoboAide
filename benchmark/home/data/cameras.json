@@ -299,8 +299,9 @@
    "fovy": 40,
    "ortho": 12.4,
    "group": "plan",
-   "desc": "top-down plan: orthographic, ortho 12.4 = the view's HEIGHT (19.8 x 12.4 m at 1600x1000, y -3.5..8.9); rendered from the plan build (opening plan_cut=2.05: every wall cut at 2.05 m with white section tops, no ceilings; no black walls), camera above at 6 m; metered on the rooms (final_review.py plan-projection mask); ceiling fixtures (downlights, pendants, ceiling lamps, detectors) hidden from camera rays only, so they still light the plan; by day -1.6 EV (metering down to 3.1 stops) with the AgX Punchy look: the interior bright and vivid, the ground pale grey-white",
+   "desc": "top-down plan: orthographic, ortho 12.4 = the view's HEIGHT (19.8 x 12.4 m at 1600x1000, y -3.5..8.9); rendered from the plan build (opening plan_cut=2.05: every wall cut at 2.05 m with white section tops, no ceilings; no black walls), camera above at 6 m; the renderer cuts every mesh at 2.05 m as well, closing the cut with a light cap (a room shell without a plan variant, such as S01's, and tall furniture); metered on the rooms' interiors (home.json; meter); ceiling fixtures (downlights, pendants, ceiling lamps, detectors) hidden from camera rays only, so they still light the plan",
    "opening": "plan_cut=2.05",
+   "meter": [[[-1.8, -2.7, 0.0], [2.0, 2.7, 0.0]], [[-5.7, 2.9, 0.0], [-0.7, 6.9, 0.0]], [[-0.5, 2.9, 0.0], [4.6, 6.4, 0.0]], [[4.6, 2.9, 0.0], [7.6, 4.8, 0.0]], [[-5.5, -0.3, 0.0], [-2.0, 2.7, 0.0]], [[2.2, -0.9, 0.0], [6.1, 2.7, 0.0]], [[6.3, -0.93, 0.0], [10.62, 2.7, 0.0]]],
    "hide_camera": [
     "*downlight*",
     "s04/dl_*",
@@ -319,11 +320,6 @@
     "s04/bath_fan*"
    ],
    "lights_camera": false,
-   "ae_limits": {
-    "day": {
-     "down": 3.1
-    }
-   },
    "render": {
     "day": {
      "look": "AgX - Punchy"

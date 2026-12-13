@@ -1,5 +1,4 @@
-"""Aquarium prototypes: the 60 L tank with a hinged lid and a side feed port, the two-bay dry feeder (S05TwoBayFeeder),
-and the water-change kit (dipper, fish bucket, aged-water jug, drinking jug).
+"""Aquarium prototypes: the 60 L tank with a hinged lid and a side feed port, the two-bay dry feeder (S05TwoBayFeeder).
 
 Tank frame: origin at the centre of the inner floor, x along the tank, y towards the back, z up. Inner size 0.630 x 0.294 x 0.360 m,
 waterline 0.254 m (47.0 L). The liquid field models containers as cylinders: the tank's radius is chosen so that the cylinder has the
@@ -9,7 +8,7 @@ import math
 
 from benchmark.s05.devices import room_behaviors  # noqa: F401  (registers the S05 behaviour types)
 from benchmark.s05.devices.mechanisms_spec import Proto, body, box, cyl, frame, free, joint, sphere
-from roboaide.physics import materials as MT
+from roboaide.physics import materials
 
 HX, HY, H = 0.315, 0.147, 0.36
 GLASS = 0.006
@@ -51,14 +50,13 @@ def tank(prefix="aquarium", pos=(0, 0, 0.6), volume_l=None):
                  info=dict(lid=f"{P}_lid_hinge", waterline=WATERLINE, area=AREA, body=f"{P}_tank", liquid=P, pos=pos))
 
 
-# Feeder grains: 0.2 g each, not a real 0.055 g. Reason: materials.LIGHT_MIN_MASS records that 0.05-0.1 g
-# bodies blew up at the 2 ms step between a robot hand and a table (mass ratio > 1e4) while 0.2 g pills behave; at 0.2 g a grain is
-# a light object under the rule (LIGHT_CONTACT, as the asset pipeline gives every 0.15-35 g asset), with the dry-food material's
-# friction. Six grains stay (the S05TwoBayFeeder behaviour counts three per tray). A real 3.7 mm pellet is about 0.03 g: the extra
-# mass is a stability choice, recorded here.
-GRAIN_MASS = 0.0002
-assert MT.is_light(GRAIN_MASS)
-GRAIN_CONTACT = dict(solref=MT.LIGHT_CONTACT["solref"], solimp=MT.LIGHT_CONTACT["solimp"], solmix=MT.LIGHT_CONTACT["solmix"])
+# Feeder grains: 0.055 g each, a real 3.7 mm pellet. A light object under the rule (LIGHT_CONTACT, as the asset pipeline gives every
+# asset under 35 g), with the dry-food material's friction. At the 1 ms step a 0.055 g pellet pressed or pinched by a robot hand
+# stays as calm as the 0.2 g grain used at 2 ms (top speed 0.57 m/s, no warnings). Six grains stay (the S05TwoBayFeeder behaviour
+# counts three per tray).
+GRAIN_MASS = 0.000055
+assert materials.is_light(GRAIN_MASS)
+GRAIN_CONTACT = dict(solref=materials.LIGHT_CONTACT["solref"], solimp=materials.LIGHT_CONTACT["solimp"])
 
 
 def feeder(prefix="feeder", tank_prefix="aquarium"):
@@ -78,13 +76,13 @@ def feeder(prefix="feeder", tank_prefix="aquarium"):
         g.append(box(f"{P}_chute_wall_{suffix}", (xc, y, zc + 0.007), (half, 0.0015, 0.009), "yellow", euler=(0, -slope, 0)))
     plunger = body(f"{P}_plunger", (0.426, -0.018, 0.371),
                    joint(f"{P}_plunger_joint", "slide", (-1, 0, 0), (0, PLUNGER_TRAVEL), stiffness=55, damping=1.1, armature=0.002,
-                         solreflimit=MT.LIMIT_SOLREF)
+                         solreflimit=materials.LIMIT_SOLREF)
                    + cyl(f"{P}_button_face", (0, 0, 0), 0.013, 0.005, "yellow", mass=0.025, euler=(0, 90, 0), friction=(0.55, 0.005, 0.0001)))
     gates, acts, grains, names = "", "", "", []
     for i, (s, y) in enumerate((("a", 0.010), ("b", 0.042))):
         jn = f"{P}_gate_{s}_slide"
         gates += body(f"{P}_gate_{s}", (0.362, y, 0.345),
-                      joint(jn, "slide", (1, 0, 0), (0, 0.029), damping=1.2, armature=0.003, solreflimit=MT.LIMIT_SOLREF)
+                      joint(jn, "slide", (1, 0, 0), (0, 0.029), damping=1.2, armature=0.003, solreflimit=materials.LIMIT_SOLREF)
                       + box(f"{P}_gate_{s}_tray", (0, 0, 0), (0.010, 0.009, 0.0016), "yellow", mass=0.025, friction=(0.16, 0.003, 0.0002)))
         for sign, lab in ((-1, "lo"), (1, "hi")):
             g.append(box(f"{P}_gate_{s}_side_{lab}", (0.362, y + sign * 0.009, 0.356), (0.011, 0.0015, 0.008), "dark"))
@@ -95,7 +93,7 @@ def feeder(prefix="feeder", tank_prefix="aquarium"):
             n = f"{P}_grain_{i}_{j}"
             names.append(n)
             grains += (f'<body name="{n}" pos="{0.362 + dx} {y + dy} {0.3495}">' + free(n)
-                       + sphere(f"{n}_g", (0, 0, 0), 0.00185, "yellow", mass=GRAIN_MASS, condim=3, friction=MT.friction("food_dry"),
+                       + sphere(f"{n}_g", (0, 0, 0), 0.00185, "yellow", mass=GRAIN_MASS, condim=3, friction=materials.friction("food_dry"),
                                 **GRAIN_CONTACT) + "</body>")
     inner = "".join(g) + plunger + gates
     b = [dict(name=P, type="S05TwoBayFeeder", bind=dict(button=f"{P}_plunger_joint", tank=f"{T}_frame", grains=names,
@@ -117,33 +115,3 @@ def tank_with_feeder(pos=(0, 0, 0.6)):
     p = Proto("aquarium", world=world + gw, actuator=fd.actuator, bindings=t.bindings + fd.bindings, frames=t.frames,
               info={**t.info, **{k: v for k, v in fd.info.items() if k != "grains_world"}})
     return p
-
-
-def vessel(name, pos, radius, height, wall=0.003, mass=0.15, volume_l=0.0, capacity_l=None, color="light", handle=True, n=12):
-    """A free cylindrical vessel with thin walls (n sector boards) and an optional side handle; registers a LiquidContainer whose
-    opening frame sits at the rim centre."""
-    g = [cyl(f"{name}_bottom", (0, 0, wall / 2), radius, wall / 2, color, mass=mass * 0.3, condim=4)]
-    seg = 2 * radius * math.tan(math.pi / n) + 0.002
-    for k in range(n):
-        a = 2 * math.pi * k / n
-        g.append(box(f"{name}_wall_{k}", ((radius - wall / 2) * math.cos(a), (radius - wall / 2) * math.sin(a), height / 2),
-                     (wall / 2 + 0.0005, seg / 2, height / 2), color, mass=mass * 0.6 / n, condim=4, euler=(0, 0, math.degrees(a))))
-    if handle:
-        g.append(box(f"{name}_handle", (radius + 0.03, 0, height * 0.6), (0.03, 0.008, 0.01), color, mass=mass * 0.1, condim=4))
-    world = body(name, pos, free(name) + "".join(g))
-    cap = capacity_l if capacity_l is not None else math.pi * radius ** 2 * height * 1e3 * 0.95
-    b = [dict(name=name, type="LiquidContainer", bind=dict(opening=f"{name}_opening", level=f"{name}_water", steam=f"{name}_steam"),
-              params=dict(capacity_l=cap, radius=radius - wall, height=height - wall, volume_l=volume_l, q_max=0.4))]
-    return Proto(name, world=world, bindings=b, frames={f"{name}_opening": frame(name, (0, 0, height))},
-                 info=dict(body=name, radius=radius, height=height, capacity_l=cap))
-
-
-def water_kit(tank_name="aquarium"):
-    """Dipper (0.5 L) that scoops from the tank, fish bucket (6 L), aged-water jug (1.2 of 2 L) and the child's drinking jug."""
-    dip = vessel("aquarium_dipper", (0.62, -0.2, 0.6), 0.05, 0.08, mass=0.12, capacity_l=0.5, color="sage")
-    dip.bindings.append(dict(name="aquarium_dipper_scoop", type="S05Scoop", bind=dict(opening="aquarium_dipper_opening"),
-                             params=dict(dipper="aquarium_dipper", sources=[tank_name])))
-    bucket = vessel("aquarium_bucket", (1.0, -0.6, 0.0), 0.11, 0.20, wall=0.003, mass=0.45, capacity_l=6.0, color="blue", handle=False)
-    jug = vessel("fish_water_jug", (-0.5, -0.2, 0.6), 0.065, 0.18, mass=0.25, volume_l=1.2, capacity_l=2.0, color="light")
-    drink = vessel("drinking_water_jug", (-0.7, -0.2, 0.6), 0.06, 0.17, mass=0.25, volume_l=1.0, capacity_l=1.5, color="blue")
-    return dip + bucket + jug + drink

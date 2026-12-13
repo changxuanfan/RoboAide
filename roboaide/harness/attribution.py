@@ -43,6 +43,8 @@ import copy
 import mujoco
 import numpy as np
 
+from roboaide.physics import contacts
+
 AGENTS = ("robot", "physics")
 R, P = 0, 1
 AG = {"robot": R, "physics": P}
@@ -71,10 +73,13 @@ class Attribution:
     """The attribution ledger of one episode. MujocoBackend feeds it in every physics step (pre / mark / contacts / tick); Episode.begin calls
     start(). All state is in self.s (can be saved)."""
 
-    def __init__(self, b, every=5):
-        self.b, self.every = b, int(every)
+    def __init__(self, b, every_s=0.01):
+        from roboaide.behaviors.core import steps_of
+        self.b = b
+        self._whole = True                          # take the robot's whole state() at the next settlement (tick)
         m = b.model
         self.dt = float(m.opt.timestep)
+        self.every = steps_of(every_s, self.dt)        # steps between ticks: every_s of simulated time at any timestep
         human, robotb = set(b.human), set(b.robot_bodies)
         # ---- things: objects first, then joints
         self.names, self.kind = [], []
@@ -136,7 +141,6 @@ class Attribution:
                     p = parent.get(p, -1)
                 self.group[t] = sorted(set(g))
         self.struct = np.asarray([(t, p) for t, p in parent.items() if p >= 0], int).reshape(-1, 2)
-        self.gleaf = self.leaf[m.geom_bodyid]
         self.grob = np.isin(m.geom_bodyid, list(robotb)) if robotb else np.zeros(m.ngeom, bool)
         # ---- qpos / qvel / ctrl index -> thing
         self.q2t = np.full(m.nq, -1, int)
@@ -267,6 +271,7 @@ class Attribution:
             dirR=np.zeros(n, bool), edges=[])
         self.s["hot"] = np.zeros(n, bool)
         self.on = True
+        self._whole = True
         self.moved_now = {}
         self._snap()
         self.obs_tick(t, first=True)
@@ -306,13 +311,16 @@ class Attribution:
     def contacts(self):
         """The contacts of this step: which things the robot's own body touched; contacts between things (only those where at least one side
         "is moving", for chain attribution)."""
-        d, s = self.b.data, self.s
-        n = d.ncon
-        if not n:
+        s = self.s
+        T = contacts.table(self.b.model, self.b.data)
+        if not T.n:
             return
-        g = d.contact.geom[:n]
-        la, lb = self.gleaf[g[:, 0]], self.gleaf[g[:, 1]]
-        ra, rb = self.grob[g[:, 0]], self.grob[g[:, 1]]
+        g, bd = T.geom, T.body
+        # by body, so a flex side (geom -1) is the thing its vertex belongs to; for a geom side the leaf of the geom's body
+        L = np.where(bd >= 0, self.leaf[np.maximum(bd, 0)], -1)
+        R = self.grob[np.maximum(g, 0)] & (g >= 0)
+        la, lb = L[:, 0], L[:, 1]
+        ra, rb = R[:, 0], R[:, 1]
         hr = np.concatenate([lb[ra & (lb >= 0)], la[rb & (la >= 0)]])
         if hr.size:
             for x in np.unique(hr):
@@ -329,9 +337,17 @@ class Attribution:
         s, d, b = self.s, self.b.data, self.b
         s["k"] += 1
         # gripped or held: direct action (a real robot layer grasps through contacts and constraints, the stand-in by writing poses; both are
-        # added once more here)
+        # added once more here). Only what it holds is read: the line-up layer's _holding() is what its state() gives as "holding", without
+        # the rest of the state. The whole state() is still taken once, at the first settlement after start or restore, as it always was:
+        # the first state() fills a robot's lazily computed tables (the G1 hand's opening table), whose last bits depend on the pose they
+        # are computed in. After that state() changes nothing anyone reads (tests/unit/harness/test_holding_read.py).
         try:
-            for nm in b.robot.state().get("holding", ()):
+            if self._whole or not hasattr(b.robot, "_holding"):
+                held = b.robot.state().get("holding", ())
+                self._whole = False
+            else:
+                held = b.robot._holding()
+            for nm in held:
                 if nm in self.obj_index:
                     s["dirR"][self.obj_index[nm]] = True
         except Exception:                                       # the robot layer sometimes cannot give its state from a tool thread; next time
@@ -710,5 +726,6 @@ class Attribution:
         self.s["act_writer"] = {int(k): v for k, v in self.s["act_writer"].items()}
         self.s["hot"] = np.asarray(self.s["hot"], bool)
         self.on = True
+        self._whole = True
         self.moved_now = {}
         self._snap()

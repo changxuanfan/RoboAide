@@ -14,8 +14,7 @@ import re
 import mujoco
 import numpy as np
 
-from roboaide.physics import model as world
-from roboaide.physics import step as stepper
+from roboaide.physics import model, step
 from roboaide.physics.asset import Asset
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -23,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 
 def _model(integrator=None, floor=False):
     a = Asset("remote_tv")
-    head = world.HEAD
+    head = model.HEAD
     if integrator:
         head = re.sub(r'integrator="[a-zA-Z]+"', f'integrator="{integrator}"', head)
     ground = '<geom name="floor" type="plane" size="1 1 0.1"/>' if floor else ""
@@ -41,16 +40,16 @@ def _spin(integrator=None, on=True, w0=(-15.0, 95.0, 15.0), T=1.0):
     d.qvel[m.jnt_dofadr[j] + 3:m.jnt_dofadr[j] + 6] = w0
     mujoco.mj_forward(m, d)
     e0 = d.energy[1]
-    old = stepper.GYRO_FIX
-    stepper.GYRO_FIX = on
+    old = step.GYRO_FIX
+    step.GYRO_FIX = on
     try:
         out = []
         for n in range(int(T / m.opt.timestep)):
-            stepper.step(m, d)
+            step.step(m, d)
             if (n + 1) % 50 == 0:
                 out.append(d.energy[1] / e0 if np.isfinite(d.energy[1]) else np.inf)
     finally:
-        stepper.GYRO_FIX = old
+        step.GYRO_FIX = old
     return np.array(out)
 
 
@@ -65,13 +64,13 @@ def test_bit_identical_below_gate():
     res = []
     for on in (False, True):
         m, d = _model(floor=True)
-        old = stepper.GYRO_FIX
-        stepper.GYRO_FIX = on
+        old = step.GYRO_FIX
+        step.GYRO_FIX = on
         try:
             for _ in range(500):
-                stepper.step(m, d)
+                step.step(m, d)
         finally:
-            stepper.GYRO_FIX = old
+            step.GYRO_FIX = old
         res.append(d.qpos.copy())
     assert np.array_equal(res[0], res[1])
 

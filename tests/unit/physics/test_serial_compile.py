@@ -44,6 +44,19 @@ class Peak:
         self.n -= self.base + 1              # threads added during the block (the sampler itself not counted)
 
 
+def peak(compile_, mode, tries=5):
+    """(threads added during the compile, model). A threaded compile is repeated (up to tries times) until the 1 ms sampler sees
+    its pool: on a loaded machine the pool's threads can come and go between two samples."""
+    best = -1
+    for _ in range(tries if mode == "threaded" else 1):
+        with Peak() as p:
+            m = compile_()
+        best = max(best, p.n)
+        if best > 4:
+            break
+    return best, m
+
+
 def arrays(m):
     import numpy as np
     return {k: np.ascontiguousarray(getattr(m, k)) for k in dir(m) if not k.startswith("_") and isinstance(getattr(m, k, None), np.ndarray)}
@@ -57,11 +70,11 @@ def same(a, b):
 def unit(C):
     import mujoco
 
-    from roboaide.physics import serial_compile as S
+    from roboaide.physics import serial_compile
     from roboaide.physics.asset import Asset
-    C.ok("wanted: OMP_NUM_THREADS=1", S.wanted({"OMP_NUM_THREADS": "1"}))
-    C.ok("not wanted: OMP_NUM_THREADS=8 / unset", not S.wanted({"OMP_NUM_THREADS": "8"}) and not S.wanted({}))
-    x = S.serial_xml('<mujoco model="a"><compiler angle="radian"/><worldbody><body euler="0 0 1.5"><geom size=".1"/></body></worldbody></mujoco>')
+    C.ok("wanted: OMP_NUM_THREADS=1", serial_compile.wanted({"OMP_NUM_THREADS": "1"}))
+    C.ok("not wanted: OMP_NUM_THREADS=8 / unset", not serial_compile.wanted({"OMP_NUM_THREADS": "8"}) and not serial_compile.wanted({}))
+    x = serial_compile.serial_xml('<mujoco model="a"><compiler angle="radian"/><worldbody><body euler="0 0 1.5"><geom size=".1"/></body></worldbody></mujoco>')
     C.ok("serial_xml: tag right after <mujoco ...>", x.startswith('<mujoco model="a"><compiler usethread="false"/><compiler angle="radian"/>'), x[:70])
 
     a = Asset("fill_plunger")
@@ -69,20 +82,16 @@ def unit(C):
     path = os.path.join(tempfile.mkdtemp(prefix="roboaide_serialcompile_xml_"), "asset.xml")
     with open(path, "w") as f:
         f.write(xml)
-    S.uninstall()
+    serial_compile.uninstall()
     res = {}
     for mode in ("threaded", "serial"):
         if mode == "serial":
-            S.install(force=True)
-        with Peak() as p1:
-            m1 = mujoco.MjModel.from_xml_string(xml)
-        spec = mujoco.MjSpec.from_string(xml)
-        with Peak() as p2:
-            m2 = spec.compile()
-        with Peak() as p3:
-            m3 = mujoco.MjModel.from_xml_path(path)
-        res[mode] = (p1.n, p2.n, arrays(m1), arrays(m2), p3.n, arrays(m3))
-    S.uninstall()
+            serial_compile.install(force=True)
+        n1, m1 = peak(lambda: mujoco.MjModel.from_xml_string(xml), mode)
+        n2, m2 = peak(lambda: mujoco.MjSpec.from_string(xml).compile(), mode)
+        n3, m3 = peak(lambda: mujoco.MjModel.from_xml_path(path), mode)
+        res[mode] = (n1, n2, arrays(m1), arrays(m2), n3, arrays(m3))
+    serial_compile.uninstall()
     t, s = res["threaded"], res["serial"]
     C.ok("asset: the compiler's own pool when threaded (from_xml_string, MjSpec.compile, from_xml_path)", t[0] > 4 and t[1] > 4 and t[4] > 4,
          (t[0], t[1], t[4]))
@@ -90,14 +99,14 @@ def unit(C):
     C.ok("asset: from_xml_string arrays bit-identical", not same(t[2], s[2]), same(t[2], s[2])[:8])
     C.ok("asset: MjSpec.compile arrays bit-identical", not same(t[3], s[3]), same(t[3], s[3])[:8])
     C.ok("asset: from_xml_path arrays bit-identical", not same(t[5], s[5]), same(t[5], s[5])[:8])
-    S.install()
+    serial_compile.install()
 
 
 def build_one(room, dump, flag):
     import numpy as np
 
-    from roboaide.physics import serial_compile as S
-    S.uninstall() if flag == "0" else S.install(force=True)
+    from roboaide.physics import serial_compile
+    serial_compile.uninstall() if flag == "0" else serial_compile.install(force=True)
     with Peak() as p:
         from tests.stress import common
         B = common.build(room)

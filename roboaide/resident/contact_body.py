@@ -42,20 +42,19 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as R
 
 from roboaide import paths
-from roboaide.paths import ROOT
 
 # Published data, not a cache: the fitted shapes are part of the resident (the openings and the settled room were made with exactly these).
 # Refitting from the current code does not reproduce them (a fresh fit in another checkout gave seated shapes centimetres away and
 # the wheelchair opening blew up), so the file is tracked in git and only written when a part is missing for a new body mesh.
 # One file, three parts: "rest" (fit), "seated" (fit_sit), "palm_pads" (palm_pads), each with the version of its fitting method; the
 # key "body_hash" (_skin_hash) says which body mesh they were fitted to. A part is used only when the hash and its version match.
-SHAPES = os.path.join(ROOT, "roboaide", "resident", "data", "contact_shapes.json")
+SHAPES = os.path.join(paths.PACKAGE, "resident", "data", "contact_shapes.json")
 
 
 # Further bodies (household members) and the S01 tight set: one file, one row per body, keyed by the body's quantized hash
 # (and "s01_tight"). The published rows are read only; a part missing for a new body is fitted once and stored in the user cache
 # (DERIVED: read-modify-write under a lock, atomic replace), never in the package.
-BODIES = os.path.join(ROOT, "roboaide", "resident", "data", "contact_shapes_bodies.json")
+BODIES = os.path.join(paths.PACKAGE, "resident", "data", "contact_shapes_bodies.json")
 DERIVED = os.path.join(paths.USER_CACHE, "resident", "contact_shapes_bodies.json")
 
 
@@ -324,30 +323,49 @@ def _clusters(V, k, seed=0):
 
 
 # ---------------------------------------------------------------- skin
+_CAV_CHUNK = 16          # vertices per batch of rays
+_CAV_CELL = 0.03         # m: grid the rays' origins are ordered by, so that a batch covers a small region
+_CAV_MARGIN = 1e-4       # m: a triangle is tested only when its box comes this close to a batch's box of ray segments
+
+
 def _cavity(V, F, N, sel, reach=0.06):
     """Vertices inside cavities such as mouth, nostrils and ear canals: a ray cast outward along the normal hits skin again within
-    6 cm. Only for sel (the head); gaps between fingers and the armpits do not count."""
+    6 cm. Only for sel (the head); gaps between fingers and the armpits do not count.
+    The rays are cast in batches of neighbouring vertices, each against the triangles whose box meets the box of the batch's ray
+    segments (a hit lies on the segment and in the triangle, so no other triangle can be hit); each ray and triangle are tested with
+    the same arithmetic as when every ray met every triangle."""
     A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     lo, hi = V[sel].min(0) - reach, V[sel].max(0) + reach
     near = ((np.minimum(np.minimum(A, B), C) <= hi) & (np.maximum(np.maximum(A, B), C) >= lo)).all(1)
     A, B, C = A[near], B[near], C[near]
+    tlo, thi = np.minimum(np.minimum(A, B), C), np.maximum(np.maximum(A, B), C)
     e1, e2 = B - A, C - A
     hit = np.zeros(len(sel), bool)
-    for k0 in range(0, len(sel), 256):
-        idx = sel[k0:k0 + 256]
+    cell = np.floor((V[sel] - V[sel].min(0)) / _CAV_CELL).astype(np.int64)
+    order = np.lexsort((cell[:, 2], cell[:, 1], cell[:, 0]))
+    for k0 in range(0, len(sel), _CAV_CHUNK):
+        pos = order[k0:k0 + _CAV_CHUNK]
+        idx = sel[pos]
+        o2 = V[idx] + N[idx] * 1e-4
+        end = o2 + N[idx] * reach
+        blo, bhi = np.minimum(o2, end).min(0) - _CAV_MARGIN, np.maximum(o2, end).max(0) + _CAV_MARGIN
+        tri = np.flatnonzero(((tlo <= bhi) & (thi >= blo)).all(1))
+        if not tri.size:
+            continue
+        At, e1t, e2t = A[tri], e1[tri], e2[tri]
         o = V[idx][:, None, :] + N[idx][:, None, :] * 1e-4
-        d = np.broadcast_to(N[idx][:, None, :], (len(idx), len(A), 3))
-        p = np.cross(d, e2[None])
-        det = np.einsum("ijk,jk->ij", p, e1)
+        d = np.broadcast_to(N[idx][:, None, :], (len(idx), len(At), 3))
+        p = np.cross(d, e2t[None])
+        det = np.einsum("ijk,jk->ij", p, e1t)
         ok = np.abs(det) > 1e-12
         inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
-        tv = o - A[None]
+        tv = o - At[None]
         u = np.einsum("ijk,ijk->ij", tv, p) * inv
-        q = np.cross(tv, e1[None])
+        q = np.cross(tv, e1t[None])
         v = np.einsum("ijk,ijk->ij", d, q) * inv
-        t = np.einsum("jk,ijk->ij", e2, q) * inv
+        t = np.einsum("jk,ijk->ij", e2t, q) * inv
         h = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-3) & (t < reach)
-        hit[k0:k0 + 256] = h.any(1)
+        hit[pos] = h.any(1)
     return sel[hit]
 
 
@@ -1320,8 +1338,9 @@ def install(human, bones=None):
 # damping ratio 1): friction direction b = 2/(dmax*tc); the normal is unchanged.
 FRICTION_REF = None               # Off by default (switched on, the thumb of the lying opening gets pinned in the quilt, and the
 #                                    semi-reclined hand still slides). To switch on: (time constant s, damping ratio); the best
-#                                    setting tried is (0.004, 1.0) (0.004 = 2 x timestep, MuJoCo's lower bound; in the positive form
-#                                    the damping ratio has no effect)
+#                                    setting tried is (0.004, 1.0) (tried at the former 2 ms step, where 0.004 = 2 x timestep; MuJoCo's
+#                                    refsafe floor is timestep / damping ratio, not 2 x timestep; in the positive form the damping
+#                                    ratio has no effect)
 # Only for "quasi-static" contacts (set on all contacts involving the resident, the friction direction turns very stiff at once on
 # curved surfaces such as an impactor hitting the head or the fingers: the peak of a 3 kg impactor on the head goes from 164 N to
 # 644-1570 N):
@@ -2245,19 +2264,16 @@ def proxies_of(model, prefix="p_"):
 def apply_contact(model, prefix="p_"):
     """The tissue contact parameters: called after dynamic.Body._contact_params sets the basic contact parameters (via
     grip_contact); Body's mj_setConst then recomputes the body masks.
-    Original blocks: solref / solimp / solmix from contact; they meet only other things (contype 0, conaffinity 1), and those in
+    Original blocks: solref / solimp of the skin material's contact class (materials.SPECIAL "tissue"); they meet only other things (contype 0, conaffinity 1), and those in
     the internal table meet nothing;
     self-collision: each block is classified by SELF3_CLASSES and gets its own class bit and its partner classes' bits; where the
     proxy table gives a cut, the proxy takes part instead of the original, and drop blocks do not take part.
     Returns dict(n_geoms, n_internal, n_proxy, n_drop, n_self)."""
     cfg = contact_cfg(prefix)
-    from roboaide.physics.materials import (
-        SPECIAL,  # body.yaml "contact" is authoritative; the tissue class is the fallback
-    )
-    tissue = SPECIAL["tissue"]
-    sr = np.asarray(cfg.get("solref", [float(x) for x in tissue["solref"].split()]), float)
-    si = np.asarray(cfg.get("solimp", [float(x) for x in tissue["solimp"].split()]), float)
-    sm = float(cfg.get("solmix", tissue["solmix"]))
+    from roboaide.physics.materials import contact_class, contact_of
+    tissue = contact_class(contact_of("skin"))          # the skin material's class (SPECIAL "tissue"): the single source
+    sr = np.asarray([float(x) for x in tissue["solref"].split()], float)
+    si = np.asarray([float(x) for x in tissue["solimp"].split()], float)
     internal = set(cfg.get("internal") or ())
     excl_tab = {k: frozenset(v) for k, v in (cfg.get("exclude") or {}).items()}
     tab = proxy_table(prefix)
@@ -2295,7 +2311,6 @@ def apply_contact(model, prefix="p_"):
         name = (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or "")[len(tag):]
         model.geom_solref[g] = sr
         model.geom_solimp[g] = si
-        model.geom_solmix[g] = sm
         model.geom_contype[g] = 0
         model.geom_conaffinity[g] = 0 if name in internal else 1
         n_int += name in internal
@@ -2322,7 +2337,6 @@ def apply_contact(model, prefix="p_"):
     for p, s in prox.items():
         model.geom_solref[p] = sr
         model.geom_solimp[p] = si
-        model.geom_solmix[p] = sm
         model.geom_friction[p] = model.geom_friction[s]
         model.geom_condim[p] = 3
         if hasattr(model, "geom_sameframe"):

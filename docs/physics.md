@@ -1,6 +1,6 @@
 # Physics
 
-The room is simulated with MuJoCo 4.0.1. This page lists the settings, explains what the room's own step function adds to the
+The room is simulated with MuJoCo 4.1.0. This page lists the settings, explains what the room's own step function adds to the
 engine and why, and states what the simulation does not do well. The code is in `roboaide/physics/`.
 
 ## Engine settings
@@ -9,34 +9,84 @@ Set in `roboaide/physics/model.py`.
 
 | Setting | Value | Reason |
 |---|---|---|
-| Time step | 2 ms | 1 ms gives the same results at half the speed; 4 ms makes sub-gram spring parts and stiff position actuators diverge |
+| Time step | 1 ms | Against a 0.25 ms reference, 2 ms errs 2 to 13 times more at impacts, and contact parameters cannot make up for it (table below); costs twice the CPU per simulated second. 4 ms makes sub-gram spring parts and stiff position actuators diverge |
 | Integrator | `discrete` | Needed for the elasticity of flexible bodies; contacts and joint limits are treated implicitly |
 | Friction cone | elliptic | Slip angle error 0.04 degree; with the pyramidal cone 0.3 to 1.5 degree, and grasps slip |
 | `impratio` | 30 | Creep of a loaded resting body is inversely proportional to it; at 100 grasps show false sideways sliding |
 | Solver | Newton, 100 iterations, tolerance 1e-15 | With 1e-8 the solver stopped early and the force on gram-scale parts jumped from step to step |
-| Default contact | `solref 0.005 1.5`, `solimp 0.99 0.999 0.001 0.5 2` | A 5 cm drop sinks 0.47 mm at most; over-damped, so a dropped object is at rest within a second |
+| Default contact | `solref 0.004 1.5`, `solimp 0.99 0.999 0.001 0.5 2` | Set as two time steps at 2 ms; at 1 ms (four steps) still the best of a tuning sweep; over-damped, so a dropped object is at rest within a second |
+| Contact mixing | `solmix series`, `fricmix max` | Two touching geoms combine like two springs in series, so the softer side dominates; friction is the larger coefficient (in range for 56 of 57 real material pairs) |
 | Joint limits | 5 ms, damping ratio 1.5 | A door swung to its stop overshoots 0.3 degree |
+| Constraint class | 2 time steps (2 ms), damping ratio as written | Threaded caps (`limit_thread`), the resident's joint and tendon limits, and every equality that does not write its own `solref` (the scene default). Measured in every room against the former 4 ms: overshoot past limits and equality drift 20 to 45% lower, no stability, safety-value or test regression, Newton iterations +0.1%, time per step within ±1.1% |
+| Light-part floor | 3 time steps (3 ms) | Every joint limit, tendon limit and equality whose moving side weighs under 35 g (subtree mass; for an equality the lighter non-world body), authored values included (`materials.constraint_floor`, applied when a scene is compiled). A 6.8 g lid pressed into its stop rebounds below 2.5 steps |
 | Predicted contacts | on (`speculative`) | See below |
 | Sleeping | on with a real robot | Resting bodies are skipped; one thread and several threads give bit-identical results |
 | `margin`, `gap` | not used | Bodies would hover at the margin |
 
 Movable objects use `condim` 4 or more, so that a pinched object does not swing down under its own weight.
 
+### Time step
+
+Measured against a 0.25 ms reference with the same parameters (sleeping off; 78 scenes, 758 runs). Median error of each step size;
+"2 ms tuned" is the best contact parameter set for 2 ms under the same resting-penetration budget.
+
+| Scene | Quantity | 2 ms | 2 ms tuned | 1 ms |
+|---|---|---|---|---|
+| Drop 1.0 / 1.5 m onto the floor | peak penetration, mm | 5.7 / 7.0 | 5.2 / 6.9 | 2.3 / 2.6 |
+| Drop 0.3 m onto a cushion / a cloth | peak penetration, mm | 5.4 / 2.1 | 3.4 / 2.0 | 1.3 / 0.5 |
+| Drop 0.3 / 1.0 m onto a cloth | rest position, mm | 96 / 156 | 20 / 123 | 3 / 5 |
+| 70 kg body sitting or falling hard | peak penetration, mm | 2.3 | 1.4 | 0.2 |
+| G1 standing and stepping | foot penetration, mm | 1.2 | 0.8 | 0.2 |
+| Grasp held 10 s | slip, mm | 0.11 | 0.04 | 0.06 |
+| Stacks at rest 10 s | creep, mm | < 0.001 | < 0.001 | < 0.001 |
+| Any drop or 3 m/s throw | tunnelling | none | none | none |
+
+Predicted contacts already stop tunnelling at 2 ms; what 1 ms adds is the impact itself. Resting, sliding, rolling and grasping
+agree with the reference at both step sizes. Drops of thin boards from 1 m or more do not converge even at 0.5 ms (the bounce is
+chaotic) and are not counted for either.
+
 ### Materials
 
 Every geom has a material (`materials.py`). The material gives the friction coefficients and one of four contact classes.
 
-| Class | Used for | Time constant | `solmix` |
-|---|---|---|---|
-| hard | ceramic, glass, metal, stone, wood, hard plastic, cardboard | 5 ms | 1 |
-| rubber | rubber, soles, silicone, leather, skin | 8 ms | 3 |
-| soft | cloth shells, soft plastic | 10 ms | 5 |
-| cushion | foam, mattress, seat pads, pillows | 20 ms | 10 |
+| Class | Used for | Time constant |
+|---|---|---|
+| hard | ceramic, glass, metal, stone, wood, hard plastic, cardboard | 4 ms |
+| rubber | rubber, soles, silicone, leather, skin | 8 ms |
+| soft | cloth shells, soft plastic | 10 ms |
+| cushion | foam, mattress, seat pads, pillows | 20 ms |
 
-When two geoms touch, MuJoCo takes the larger friction and mixes the contact parameters by `solmix`: the softer side dominates,
-as two elastic bodies in series do. A few surfaces set `priority` 1 so that their own values are used (the bed deck under the
-mattress, glide pads, wheels). Objects lighter than 35 g use a slightly stiffer contact with a very high `solmix`, and free bodies
+When two geoms touch, MuJoCo takes the larger friction and mixes the contact parameters in series (`solmix series`): the softer
+side dominates, as two elastic bodies in series do (hard against cushion: 14 ms). A few surfaces set `priority` 1 so that their own
+values are used (the bed deck under the mattress, glide pads, wheels). Objects lighter than 35 g use a slightly stiffer contact, and free bodies
 lighter than 100 g get a floor on their rotational inertia; without these, gram-scale parts are pushed around by solver noise.
+
+### Joint roles
+
+Every hinge and slide that a hand operates names a role in its object.json (`materials.ROLES`): door, drawer, knob, cap, button,
+latch and so on. There is no table keyed by object or joint names, and no role is guessed from a name; a test fails when a joint
+other than a generic one has none. A role carries a force band (a door 5-22.2 N at the handle, ADA 404.2.9; a screw cap
+0.2-0.6 N m; a key 1.5-5 N) and a kind: hold (stays where it is left), return (springs back) or fall (drops under gravity).
+When the model is built, `fit_band` moves each joint into its band by a continuous rule: for hold and fall roles the dry friction
+(the start force at the hand, counting gravity, the asset's own passive actuators such as a door closer, and a written spring such as
+a lid's lift spring); for return roles the
+spring, so that spring plus friction at the end of the travel is in the band; for caps mu x seat force x seat radius. A value
+already inside the band is kept. Knobs and caps also get the armature of the fingers on them (5e-5 kg m2): dry friction is a soft
+constraint, and on a part of a few grams without it the cap crept round under a fraction of its friction.
+
+Wheel brakes are an over-centre detent (`WheelBrake`): a spring on the lever pushes it towards whichever end it is nearer, so
+it snaps on or off past its dead point and stays, instead of being held by a large friction. Adjacent links of a ball-joint
+chain (a pull cord, a hose) meet at the ball joint, whose cone limit is the bend limit; the self-collision rules leave that pair
+out instead of making the links push each other apart.
+
+Where a behaviour owns a joint's spring or detent (a rotary dial's stops, a rocker switch), it also sets that joint's dry friction,
+and the role band leaves the joint alone: a band friction added on top of a detent would hold the dial between its stops.
+
+A joint that its own spring brings back to rest is a return part whatever its use, and a return spring is preloaded past its rest
+end by BAND_MARGIN x (friction + the load towards the travel at rest) / k, as long as the force at the end of the travel stays in
+the band: referenced at the rest end, the spring leaves a dead band of friction / stiffness (a stapler's press handle stopped 16 %
+short) and lets the part sag under its weight. A fall part's friction stays under half its largest gravity torque, so it does fall
+back. A fold joint (a wheelchair's frame) is worked with the object's other folds stowed, as a person folds it.
 
 ## The step function
 
@@ -57,9 +107,10 @@ step, and gives it an effective distance such that the solver stops the approach
 passed through: of 6,520 test cases (every kind of object thrown at a 5 mm shelf and at the floor at 1 to 6 m/s, and a 20 mm
 hard ball thrown at its thinnest part) 553 pass through, in 216 of 352 kinds of object. With it, 24 cases in 6 kinds.
 
-A smaller time step is not a substitute. At 1 ms and 0.5 ms more cases pass through (39 and 150 with predicted contacts on),
-because stopping a body takes the contact's time constant, not one step, and the engine predicts less often when a step moves a
-body less.
+A smaller time step is not a substitute. Measured with MuJoCo 4.0 and the earlier trigger for predicted contacts, more cases
+passed through at 1 ms and 0.5 ms (39 and 150 with predicted contacts on), because stopping a body takes the contact's time
+constant, not one step, and the engine predicts less often when a step moves a body less. With MuJoCo 4.1 and the current
+trigger, 1 ms is not worse than 2 ms: 4 against 7 of 280 cases (20 objects dropped on a 6 mm board in 7 poses from 0.5 and 1 m).
 
 Predicted contacts cost time, so the step function switches them on only in steps where some pair is moving fast enough to need
 them (`spec_needed`): half the thinnest half-thickness per step.
@@ -114,11 +165,13 @@ each of them would keep the whole room computing for that long.
 
 ## What the simulation does not do well
 
-- **Impacts sink in.** A contact is a critically damped spring with a 5 ms time constant. A body hitting a surface sinks about
-  2 mm per m/s of impact speed for a few milliseconds. A 12 g cork flicked at 3 m/s dips 14 mm into the table and comes back.
+- **Impacts sink in.** A contact is an over-damped spring (4 ms time constant, damping ratio 1.5). A body hitting a surface sinks
+  for a few milliseconds; the figures below were measured with the former 5 ms contact (about 2 mm per m/s of impact speed). A 12 g cork flicked at 3 m/s dips 14 mm into the table and comes back.
   Dropped from 0.3 to 0.5 m onto a 12 mm board (2.4 to 3.1 m/s), the movable objects sink 5 mm at the median; cloth,
   soft packs and cushions sink 12 to 24 mm before they come back.
-- **No bounce.** Hard things do not rebound; real ceramic and metal have a restitution of 0.2 to 0.5.
+- **Bounce is added, not simulated.** The contact itself never rebounds. An impact faster than 0.3 m/s gets a velocity
+  correction with a restitution coefficient per material pair (roboaide/physics/restitution.py: rubber up to 0.75, soft goods 0);
+  slower contacts, resting and grasping ones included, do not bounce at all.
 - **One friction coefficient.** Static and kinetic friction are equal and do not depend on speed, pressure or moisture.
 - **Resting depth does not depend on weight.** Mattresses and seat pads do not give under load.
 - **Very thin shapes.** Collision shapes thinner than 1 mm are unreliable; a 0.3 mm card dropped from 20 cm passes a 5 mm board.
@@ -139,7 +192,13 @@ each of them would keep the whole room computing for that long.
   come to rest within a second and move again only while something else in their contact group is being moved. The resident in bed
   is part of the bed's contact group: while a robot touches the bed or anything on it, his head creeps about 0.7 mm per minute when
   he is half reclined (0.2 mm lying flat); left alone, the group sleeps and he does not move at all.
-- **Light parts are heavier than real.** Some gram-scale parts carry more mass or inertia than the real thing, for stability.
+- **Light parts are heavier than real.** Some gram-scale parts carry more mass or inertia than the real thing, for stability:
+  a jointed part's effective inertia is at least 5e-7 kg m^2 (hinge) or 5 g (slide) at its joint, a quarter of the floor the
+  former 2 ms step needed, so a 1 g button moves like a 5 g one. A joint spring adds what keeps it stable at the 1 ms step.
+  Joints in a chain of three or more light links in series (a coiled phone cord, a tube) get more, since a chain of rigid
+  links flung by its heavy end diverges otherwise (a proper cable model is future work).
+  Instead of extra inertia, the end stops of parts under 35 g are stiffer (time constant down to 3 ms, from 5 ms), so a
+  light switch or lever hit hard does not run far past its stop.
 - **Cloth is rigid shells and proxies**, apart from the pieces modelled as flexible bodies. Liquids are quantities, not fluid: a
   volume per vessel, a volume per wet patch. The picture shows them as a level in the vessel (drawn as a cylinder, not slanted
   when the vessel is tilted), a film where spilled and a straight stream while pouring.
@@ -173,7 +232,7 @@ them before changing a physics parameter or a collision set.
 
 ### Thin, overlapping collision hulls
 
-At the 2 ms time step a falling object travels about 11 mm per step at 5.4 m/s. When a body's collision set is several thin hulls
+At the 2 ms time step this was measured with, a falling object travels about 11 mm per step at 5.4 m/s (5.4 mm at today's 1 ms). When a body's collision set is several thin hulls
 that interpenetrate each other (a crumpled towel, a folded garment), an object can enter it 5-9 mm deep in one step and touch
 several hulls at once whose contact normals disagree. The solver then produces forces of the order of 100 kN and adds energy: a
 corn cob dropped on a tea towel gained 123 J.

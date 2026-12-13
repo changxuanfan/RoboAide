@@ -10,9 +10,9 @@ about 6 turns a minute) with its tune; it stops on its own after `run_s` (15 min
 """
 import math
 
-from roboaide.behaviors.core import Behavior, In, Obs, Out, register
+from roboaide.behaviors.core import Behavior, In, Obs, Out, register, stable_gain
 
-from .common import published
+from .common import published_parts
 
 UP, ARM = 0.45, 0.35
 
@@ -23,9 +23,8 @@ ASSET = "crib_mobile"
 FIGURES = ("felt_fox", "felt_sheep", "felt_whale", "felt_bird", "felt_bear")
 
 
-def parts(p="mobile", pos=(0, 0, 0), yaw=0.0, fixed=False):
-    """pos: the clamp seat on top of the rail (the asset origin); the arm reaches along local -y (over the mattress). Root body <p>_base."""
-    return published(ASSET, p, pos, yaw, fixed)
+parts = published_parts(ASSET, "mobile", "pos is the clamp seat on top of the rail (the asset origin); the arm reaches along local -y "
+                                         "(over the mattress). Root body <p>_base.")
 
 
 def xml(p="mobile", pos=(0, 0, 0), yaw=0.0):
@@ -61,7 +60,8 @@ def bindings(p="mobile", seat_body="crib_frame", seat_pos=(0, 0, 0), seat_yaw=0.
 @register
 class S06Mobile(Behavior):
     """Clamp (weld held while the knob is tight and the base on its seat), removal, and the timed motor of the hanger."""
-    every = 2
+    every_s = 0.004
+    feedback = ("motor",)
     contract = "Knob hinge (0 tight), the mobile body and a seat frame on the crib rail, a weld <p>_clamp (crib first), a button press counter, the hanger hinge."
     inputs = dict(knob=In("joint_pos", "clamp knob"), base=In("body_pose", "the mobile"), seat=In("frame_pose", "clamp seat on the rail"),
                   press=In("observable", "button press counter"), hanger_vel=In("joint_vel", "hanger hinge"), t=In("time"))
@@ -100,7 +100,9 @@ class S06Mobile(Behavior):
             s["running"] = False
         s["run_left_s"] = max(p["run_s"] - (inp["t"] - s["_t0"]), 0.0) if s["running"] else 0.0
         w = inp["hanger_vel"]
-        tau = max(-p["torque_max"], min(p["torque_max"], 0.05 * (p["speed"] - w))) if s["running"] else 0.0
+        g = stable_gain(0.05, inp.get("motor.m_eff"), dt)          # speed-loop gain, within what the hanger's inertia allows at this rate,
+        ff = inp.get("motor.damping", 0.0) * p["speed"]           # plus the torque that holds the set speed against the joint's own drag
+        tau = max(-p["torque_max"], min(p["torque_max"], ff + g * (p["speed"] - w))) if s["running"] else 0.0
         out["motor"] = tau
         s.update(knob_tight=bool(tight), on_crib=bool(on), removed=bool(d >= p["removed_m"]))
         return out

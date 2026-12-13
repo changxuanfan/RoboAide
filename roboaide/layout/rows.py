@@ -99,7 +99,9 @@ class RowScene:
         if act and self.meta_equality:
             self.actuator += act.replace("{P}", inst + "_")
         import os
-        path = next((t for t in self.selfcollide if os.path.exists(t) and a.name in SC.table(t).get("assets", {})), SC.TABLE)
+        # the room's own tables first, else the union of every room's table (an object whose row another room wrote: pocket_radio
+        # in S03, its row in S04's file); an object has one row in the union, so the result does not depend on the room
+        path = next((t for t in self.selfcollide if os.path.exists(t) and a.name in SC.table(t).get("assets", {})), None)
         self.contact += SC.contact_xml(a, inst, fixed=fixed, body_xml=frag, path=path)
         self.looks.extend(a.look_assets())
         if not collide:

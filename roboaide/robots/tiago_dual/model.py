@@ -22,7 +22,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 from roboaide.paths import THIRD_PARTY
 from roboaide.robots import meshpack
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 MENAGERIE = os.path.join(THIRD_PARTY, "mujoco_menagerie/pal_tiago_dual")
 HULLS = os.path.join(HERE, "hulls")
 # The OBJ pieces of hulls/ and fit/ are kept in one archive, collision.npz (unchanged file bytes, members "hulls/<f>.obj" and
@@ -164,7 +163,7 @@ PROJECT = dict(
     # takes only 10% of the rated torque at the rated speed.
     joint_viscous_frac_at_vmax=0.10,
     # Motor rotor inertia reflected to the joint (armature): not given officially. Typical values for harmonic-drive collaborative arms,
-    # keeping the position loop stable at a 2 ms step
+    # chosen to keep the position loop stable at a 2 ms step; at the 1 ms step the margin is larger (tracking checked at 0.5, 1 and 2 ms)
     armature={1: 0.10, 2: 0.10, 3: 0.05, 4: 0.05, 5: 0.01, 6: 0.01, 7: 0.01, "head": 0.005, "torso": 5.0, "finger": 0.05},
     # wheel velocity loop gain N·m/(rad/s): full 6 N·m at a wheel speed error of 0.2 rad/s (about 1.5 cm/s). With 8, moving
     # sideways at 1 m/s is off by 6%, with 30 by less than 1.4%
@@ -396,7 +395,7 @@ def build(hulls=True):
                       range=[-S["static_m"], S["travel_m"] - S["static_m"]], stiffness=[S["k"], 0, 0], springref=-S["static_m"],
                       damping=[S["c"], 0, 0], armature=0.0)
         ws = _wheel_spec("link", (0.0, 0.0, 0.0), hands[name], r)
-        sus.add_frame().attach_body(ws.body("link"), f"wheel_{name}_", "")
+        meshpack.attach_body(spec, sus.add_frame(), ws.body("link"), f"wheel_{name}_")
         hub = spec.body(body_name)
         spec.joint(body_name + "_spin").name = f"wheel_{name}_joint"
         hub.inertia = [0.00035492, 0.00040131, 0.00035529]                 # wheel inertia of the official URDF (its axle is z, here the axle is y)
@@ -447,7 +446,7 @@ def build(hulls=True):
             spec.delete(g)
         frame = ft.add_frame(pos=[0, 0, -z])
         for finger in (f"gripper_{side}_left_finger_link", f"gripper_{side}_right_finger_link"):
-            frame.attach_body(spec.body(finger), "mv_", "")
+            meshpack.attach_body(spec, frame, spec.body(finger), "mv_")
             spec.delete(spec.body(finger))
             spec.body("mv_" + finger).name = finger
         # the mass of the gripper housing moves from link 7 to behind the force sensor (gripper 800 g minus the two fingers); link 7 keeps the link, flange and sensor body

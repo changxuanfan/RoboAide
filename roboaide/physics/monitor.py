@@ -7,7 +7,9 @@ import mujoco
 import numpy as np
 
 DEEP = (0.001, 0.003, 0.010)          # penetration bins (m)
-FAST = 0.002                          # tunnelling is checked only when a body moved more than this in one step
+FAST = 0.002                          # m: tunnelling is checked only when a body moved more than this since the previous check,
+FAST_SPEED = 1.0                      # m/s: or faster than this on average over that time, whichever is less (dt-independent: at one
+#                                       check per 2 ms step both are 2 mm; at 1 ms per check the speed keeps the 1 m/s criterion)
 BLOWUP = 30.0                         # m/s; faster counts as numerical blow-up
 FAST_SLIDE = 0.5      # m/s: touching something else with a horizontal speed above this is recorded (see Monitor.fast_slides)
 
@@ -48,15 +50,16 @@ class Monitor:
         self.fbody = np.array([model.jnt_bodyid[j] for j in self.free], int)
         self.fadr = np.array([model.jnt_dofadr[j] for j in self.free], int)
         self.prev = data.xipos[self.fbody].copy()
+        self._t_prev = float(data.time)     # simulated time of the previous check (the gate is a distance or a speed over it)
         self.prev_pos, self.prev_mat = data.xpos.copy(), data.xmat.copy()
         lo, hi = data.xpos[1:].min(0), data.xpos[1:].max(0)
         self.bounds = (lo - [0.5, 0.5, 0.3], hi + [0.5, 0.5, 0.5])
         self.deep = {}                      # (object, object) -> deepest real penetration (impacts included)
         self.held = {}                      # (object, object) -> deepest penetration while held
-        self.run = {}                       # (object, object) -> (consecutive steps in penetration, deepest in this run)
+        self.run = {}                       # (object, object) -> (seconds in penetration without a break, deepest in this run)
         self.reported = 0                   # contacts reported deeper than 1 mm without real penetration (predicted contacts' equivalent distance)
         self.tunnels, self.escaped, self.blowups = {}, {}, {}      # tunnelling deduplicated by (object, object passed through): count and top speed
-        self.fast_slides = {}               # object -> (steps touching something with horizontal speed above FAST_SLIDE, top horizontal
+        self.fast_slides = {}               # object -> (seconds touching something with horizontal speed above FAST_SLIDE, top horizontal
         #                                     speed). Recorded, not judged: in the engine's contact model a sliding object is pushed off
         #                                     its support (about 1.8 mm at 1 m/s, and tall thin things fall over spuriously); this counts
         #                                     whether anything actually reaches that speed range
@@ -87,6 +90,7 @@ class Monitor:
     def step(self):
         m, d = self.m, self.d
         self.steps += 1
+        span = max(float(d.time) - self._t_prev, float(m.opt.timestep))     # simulated time since the previous check
         now = collections.defaultdict(set)
         seen = {}
         for i in range(d.ncon):
@@ -107,21 +111,20 @@ class Monitor:
                     continue
                 key = (a, b) if a < b else (b, a)
                 seen[key] = min(seen.get(key, 0.0), real)
-        limit = max(int(HELD / m.opt.timestep), 1)
         for key, depth in seen.items():
             if depth < self.deep.get(key, 0.0):
                 self.deep[key] = depth
-            count, worst = self.run.get(key, (0, 0.0))
-            count, worst = count + 1, min(worst, depth)
-            self.run[key] = (count, worst)
-            if count >= limit and depth < self.held.get(key, 0.0):          # held for 0.2 s or more: record the depth now (not the moment of impact)
+            secs, worst = self.run.get(key, (0.0, 0.0))
+            secs, worst = secs + span, min(worst, depth)
+            self.run[key] = (secs, worst)
+            if secs >= HELD - 1e-9 and depth < self.held.get(key, 0.0):          # held for 0.2 s or more: record the depth now (not the moment of impact)
                 self.held[key] = depth
         for key in [k for k in self.run if k not in seen]:
             del self.run[key]
         position = d.xipos[self.fbody]
         move = position - self.prev
         distance = np.linalg.norm(move, axis=1)
-        for k in np.flatnonzero(distance > FAST):
+        for k in np.flatnonzero(distance > min(FAST, FAST_SPEED * span)):
             body = int(self.fbody[k])
             hit = mujoco.mj_ray(m, d, self.prev[k], move[k] / distance[k], None, 1, body, self._geomid)
             if not (0 <= hit < distance[k]) or self._geomid[0] < 0:
@@ -156,7 +159,7 @@ class Monitor:
             if not through:
                 continue
             count, fastest, first = self.tunnels.get(key, (0, 0.0, round(d.time, 3)))
-            self.tunnels[key] = (count + 1, max(fastest, round(length / m.opt.timestep, 2)), first)
+            self.tunnels[key] = (count + 1, max(fastest, round(length / span, 2)), first)
         vel = com_velocity(m, d, self.fbody, self.fadr)
         speed = np.abs(vel).max(axis=1)
         for k in np.flatnonzero(speed > BLOWUP):
@@ -166,12 +169,13 @@ class Monitor:
             root = int(m.body_rootid[self.fbody[k]])
             if now.get(root):
                 name = self.owner(int(self.fbody[k]))
-                count, fastest = self.fast_slides.get(name, (0, 0.0))
-                self.fast_slides[name] = (count + 1, max(fastest, round(float(planar[k]), 2)))
+                secs, fastest = self.fast_slides.get(name, (0.0, 0.0))
+                self.fast_slides[name] = (secs + span, max(fastest, round(float(planar[k]), 2)))
         out = ((position < self.bounds[0]) | (position > self.bounds[1])).any(axis=1)
         for k in np.flatnonzero(out):
             self.escaped.setdefault(self.owner(int(self.fbody[k])), [round(float(x), 2) for x in position[k]])
         self.prev = position.copy()
+        self._t_prev = float(d.time)
         self.prev_pos[:], self.prev_mat[:] = d.xpos, d.xmat
         self.touched = now
 
@@ -187,23 +191,24 @@ class Monitor:
                     tunnels=len(self.tunnels), tunnel_events=[dict(body=a, through=b, steps=n, speed=v, t=t) for (a, b), (n, v, t) in
                                                               sorted(self.tunnels.items(), key=lambda kv: -kv[1][0])[:60]],
                     escaped=self.escaped, blowups=self.blowups,
-                    fast_slides={k: dict(seconds=round(n * self.m.opt.timestep, 3), top_speed=v) for k, (n, v) in
+                    fast_slides={k: dict(seconds=round(n, 3), top_speed=v) for k, (n, v) in
                                  sorted(self.fast_slides.items(), key=lambda kv: -kv[1][0])[:40]},
                     warnings={mujoco.mjtWarning(w).name: int(d.warning[w].number) for w in range(len(d.warning)) if d.warning[w].number},
                     finite=bool(np.isfinite(d.qpos).all()))
 
 
 # ====================================================================================================
-# Penetration watch over a whole episode: Monitor (penetration, tunnelling, leaving the room, divergence) run every EVERY steps,
+# Penetration watch over a whole episode: Monitor (penetration, tunnelling, leaving the room, divergence) run every EVERY_S seconds of
+# simulated time (EVERY_S / timestep steps, at least 1),
 # with held penetration measured in simulated time and warnings raised once per pair or object.
 
 
-EVERY = 10
+EVERY_S = 0.02
 WARN_HELD_M = DEEP[1]
 
 
 class BenchMonitor(Monitor):
-    def __init__(self, backend, every=EVERY, on_warning=None):
+    def __init__(self, backend, every_s=EVERY_S, on_warning=None):
         self.b = backend
         cache = {}
 
@@ -213,7 +218,8 @@ class BenchMonitor(Monitor):
                 v = cache[body] = backend.owner(body)
             return v
         super().__init__(backend.model, backend.data, owner)
-        self.every = max(int(every), 1)
+        self.every_s = float(every_s)
+        self.every = max(int(round(self.every_s / float(backend.model.opt.timestep))), 1)      # steps between checks
         self.on_warning = on_warning
         self._k = 0
         self.wall = 0.0
@@ -233,7 +239,7 @@ class BenchMonitor(Monitor):
         self._last_t = float(self.d.time)
         self.step()
         self.checks += 1
-        for key, (count, worst) in self.run.items():
+        for key, (_, worst) in self.run.items():
             dur = self.longest.get(key, (0.0, 0.0))
             secs = getattr(self, "_secs", {}).get(key, 0.0) + span
             self._secs = getattr(self, "_secs", {})
@@ -276,5 +282,5 @@ class BenchMonitor(Monitor):
         r["worst_held"] = [dict(pair=[a, b], depth_mm=round(-v * 1000, 2), longest_s=round(self.longest.get((a, b), (0.0, 0.0))[0], 3)) for (a, b), v in held[:25]]
         r["deepest_held"] = r["worst_held"][0] if r["worst_held"] else None
         r["longest_contact_in_depth"] = sorted(([list(k), round(v[0], 3), round(-v[1] * 1000, 2)] for k, v in self.longest.items()), key=lambda x: -x[1])[:10]
-        r.update(every_steps=self.every, checks=self.checks, monitor_wall_s=round(self.wall, 3), held_threshold_s=HELD, deep_bins_mm=[t * 1000 for t in DEEP])
+        r.update(every_s=self.every_s, every_steps=self.every, checks=self.checks, monitor_wall_s=round(self.wall, 3), held_threshold_s=HELD, deep_bins_mm=[t * 1000 for t in DEEP])
         return r

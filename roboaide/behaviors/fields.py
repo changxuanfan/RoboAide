@@ -3,7 +3,6 @@ they only read and write fields.
 
   clock   one clock shared by the whole scene
   signal  one-shot signals such as a remote control (infrared), delivered on the next step
-  power   electricity: source -> socket -> appliance, checked level by level for power, trips on overload
   heat    heat: a network of first-order thermal nodes (water, cups, room air, outdoors)
   liquid  liquid: one scalar volume per container, poured out by tilt; what is spilled becomes a wet patch (on the floor: a spreading
           film on a 1 cm grid, liquid_grid.py; wet floors lower contact friction, physics/wet.py)
@@ -20,7 +19,7 @@ from .core import BindingError, Obs
 
 
 class Field:
-    every = 1
+    every_s = 0.0
     defaults = {}
 
     def __init__(self, cfg, world):
@@ -82,31 +81,25 @@ class ClockField(Field):
 
 class SignalField(Field):
     """One-shot signals (infrared remote): a signal emitted can be received once on the next physics step and is cleared on the step
-    after that. The receiver decides by distance and by the angle to the emitter's direction whether it gets the signal; occlusion is
-    not modelled."""
+    after that. A receiver gets a signal whose emitter is within its range; remote aiming is not checked (room-scale infrared reaches a
+    receiver off the walls and ceiling). The same rule holds in room and home mode: range only; walls and occlusion are not modelled."""
 
     def __init__(self, cfg, world):
         super().__init__(cfg, world)
         self.s.update(now=[], prev=[])
 
-    def emit(self, channel, code, pos=None, direction=None, sender=""):
-        self.s["now"].append([channel, code, None if pos is None else [float(x) for x in pos],
-                              None if direction is None else [float(x) for x in direction], sender])
+    def emit(self, channel, code, pos=None, sender=""):
+        self.s["now"].append([channel, code, None if pos is None else [float(x) for x in pos], sender])
 
-    def receive(self, channel, pos=None, half_angle_deg=35.0, max_range=8.0):
-        """Return the codes delivered this step on the matching channel and aimed at pos. If the emitter or the receiver has no pose,
-        aiming is not checked."""
+    def receive(self, channel, pos=None, max_range=8.0):
+        """Return the codes delivered this step on the matching channel whose emitter is within max_range of pos. If the emitter or
+        the receiver has no pose, the range is not checked."""
         out = []
-        for ch, code, p, d, _ in self.s["prev"]:
+        for ch, code, p, *_ in self.s["prev"]:
             if ch != channel:
                 continue
-            if p is not None and pos is not None:
-                v = [pos[0] - p[0], pos[1] - p[1], pos[2] - p[2]]
-                dist = math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2)
-                if dist > max_range:
-                    continue
-                if d is not None and dist > 1e-6 and (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dist < math.cos(math.radians(half_angle_deg)):
-                    continue
+            if p is not None and pos is not None and math.dist(p, pos) > max_range:
+                continue
             out.append(code)
         return out
 
@@ -116,110 +109,6 @@ class SignalField(Field):
             s["prev"], s["now"] = s["now"], []
 
 
-BATTERY = "battery"        # power node of battery-powered devices (every device is battery-powered; no cords or plugs)
-
-
-class PowerField(Field):
-    """Electricity: nodes form a tree (main supply -> socket -> appliance; a power strip can branch further). A node is powered when it
-    is switched on, not tripped and its parent is powered.
-    Each node that can supply others has a rating max_w; it trips when the load below it exceeds that (and stays off until reset).
-    The source "battery" (BATTERY) is always there: a root with no rating, so it never trips and carries no load_w / tripped
-    observables. A device connected to it is powered exactly while its own switch is on; it has no charge level.
-    Unit W."""
-    every = 25
-    defaults = dict(sources={"mains": {"max_w": 8000.0}, BATTERY: {"max_w": None}})
-
-    def __init__(self, cfg, world):
-        super().__init__(cfg, world)
-        self.s["n"] = {}                       # node name -> [parent, on, power W, rating W or None, tripped]
-        for n, c in self.p["sources"].items():
-            self.add(n, parent=c.get("parent"), on=c.get("live", True), max_w=c.get("max_w", 2500.0), root=c.get("parent") is None)
-        if BATTERY not in self.s["n"]:         # a configuration that names its own sources still has the battery
-            self.add(BATTERY, max_w=None, root=True)
-
-    def add(self, name, parent=None, on=True, max_w=None, root=False):
-        """Register a node. parent=None with root=False means unplugged. A node with max_w can supply other nodes."""
-        if name in self.s["n"]:
-            raise BindingError(f"the power field already has a node {name!r}")
-        if parent is not None and not root and parent not in self.s["n"]:
-            raise BindingError(f"the power field has no node {parent!r} ({name!r} connects to it); existing: {sorted(self.s['n'])}. "
-                               f"A socket's behaviour must come before the appliances that use it")
-        self.s["n"][name] = [("" if root else parent), bool(on), 0.0, max_w, False]
-
-    def _need(self, name):
-        if name not in self.s["n"]:
-            raise BindingError(f"the power field has no node {name!r}; existing: {sorted(self.s['n'])}")
-        return self.s["n"][name]
-
-    def connect(self, name, parent):
-        """Plug in (parent=None unplugs)."""
-        if parent is not None:
-            self._need(parent)
-        self._need(name)[0] = parent
-
-    def set_on(self, name, on):
-        self._need(name)[1] = bool(on)
-
-    def set_draw(self, name, watts):
-        self.s["n"][name][2] = float(watts)
-
-    def reset(self, name):
-        self._need(name)[4] = False
-
-    def parent(self, name):
-        return self.s["n"][name][0] or None
-
-    def powered(self, name):
-        n = self.s["n"]
-        for _ in range(12):
-            node = n.get(name)
-            if node is None or not node[1] or node[4]:
-                return False
-            if node[0] == "":
-                return True
-            name = node[0]
-        return False
-
-    def load(self, name):
-        """Total power of all powered loads below this node (W)."""
-        n = self.s["n"]
-        tot = 0.0
-        for k, node in n.items():
-            if node[2] > 0 and self.powered(k):
-                p = k
-                for _ in range(12):
-                    if p == name:
-                        tot += node[2]
-                        break
-                    p = n[p][0] if p in n else None
-                    if not p:
-                        break
-        return tot
-
-    def step(self, t, dt):
-        for k, node in self.s["n"].items():
-            if node[3] is not None and not node[4] and self.load(k) > node[3]:
-                node[4] = True
-
-    def schema(self):
-        out = {}
-        for k, node in self.s["n"].items():
-            out[f"{k}.powered"] = Obs("bool", "", "whether this node is powered now")
-            if node[3] is not None:
-                out[f"{k}.load_w"] = Obs("float", "W", "power of the load it carries")
-                out[f"{k}.tripped"] = Obs("bool", "", "whether it tripped on overload")
-        return out
-
-    def observables(self):
-        out = {}
-        for k, node in self.s["n"].items():
-            out[f"{k}.powered"] = self.powered(k)
-            if node[3] is not None:
-                out[f"{k}.load_w"] = self.load(k)
-                out[f"{k}.tripped"] = node[4]
-        return out
-
-
 WATER_C = 4186.0          # specific heat of water J/(kg·K), with 1 L = 1 kg
 BOIL_J_PER_L = 2.26e6     # heat of vaporisation J/kg
 
@@ -227,14 +116,14 @@ BOIL_J_PER_L = 2.26e6     # heat of vaporisation J/kg
 class HeatField(Field):
     """Heat: node i has temperature T_i (°C), heat capacity C_i (J/K), input power P_i (W); nodes are linked by conductances G_ij (W/K):
         C_i dT_i/dt = P_i + Σ_j G_ij (T_j − T_i)
-    Fixed-temperature nodes (outdoors, building) are not updated. Every `every` steps the update uses the exponential form (stable for
+    Fixed-temperature nodes (outdoors, building) are not updated. Every `every_s` seconds the update uses the exponential form (stable for
     any step size):
         T_eq = (P_i + Σ G_ij T_j) / Σ G_ij ;  T_i ← T_eq + (T_i − T_eq)·exp(−Δt·ΣG_ij / C_i)
     A node with a maximum temperature t_max (water, 100 °C) puts heat beyond it into boiled_j, which the liquid field converts into
     evaporated water.
     "Heating surfaces" (hot plate, cup warmer): a cylindrical region whose power is shared equally among the nodes whose bottom lies
     inside it."""
-    every = 25
+    every_s = 0.05
     defaults = dict(nodes={"building": {"temp": 22.0, "fixed": True}, "outdoor": {"temp": 8.0, "fixed": True},
                            "room_air": {"temp": 22.0, "capacity": 4.0e5}},
                     links=[["room_air", "building", 100.0]], ambient="room_air")
@@ -409,7 +298,7 @@ class LiquidField(Field):
     Contents: every container and patch carries mix ({kind: litres}, summing to the volume) and attrs ({attribute: number}, a volume
     weighted mean, such as steep_s of tea); pouring, stream, overflow and spilling carry the contents along in proportion. kind is the
     largest component of mix (it keeps its last value once the container is empty)."""
-    every = 5
+    every_s = 0.01
     defaults = dict(tau=0.15, film=0.0015, evap_l_per_m2_h=0.0, max_drop=1.2, floor_z=0.05, mass=True, wake_kg=0.05, density={},
                     grid=True, grid_dx=0.01, grid_dx_big=0.02, grid_big_m2=1.0, grid_update_s=0.02, grid_dmin_dt=1e-3, grid_surfaces={},
                     wet_friction=True)
@@ -1147,7 +1036,7 @@ class LightField(Field):
     Outdoor illuminance E_out = e_noon · max(0, sin(π (h − sunrise)/(sunset − sunrise))), h the clock's hour.
     Curtains lower the transmission from 1 to t_closed: transmission = t_closed + (1 − t_closed)·open fraction. Illuminance below
     dark_lux counts as "dark"."""
-    every = 50
+    every_s = 0.1
     defaults = dict(zones=["room"], windows={}, e_noon=20000.0, sunrise=6.5, sunset=17.5, dark_lux=50.0, t_closed=0.05)
 
     def __init__(self, cfg, world):
@@ -1217,7 +1106,7 @@ class SoundField(Field):
     - Task checks use any_sound(kind=, since=, source=), the predicate any_sound, or the event log: the harness copies every event
       there as type "sound".
     - The robot gets the events that are new since its previous tool call as sound_events, beside the call's result."""
-    every = 25
+    every_s = 0.05
     defaults = dict(keep_s=30.0, max_events=256)
 
     def __init__(self, cfg, world):
@@ -1263,7 +1152,7 @@ class SoundField(Field):
         return dict(count=self.s["n"], last_seq=self.s["n"], events=[dict(e) for e in ev])
 
 
-ORDER = (("clock", ClockField), ("signal", SignalField), ("power", PowerField), ("heat", HeatField), ("liquid", LiquidField), ("light", LightField), ("sound", SoundField))
+ORDER = (("clock", ClockField), ("signal", SignalField), ("heat", HeatField), ("liquid", LiquidField), ("light", LightField), ("sound", SoundField))
 
 
 def make(cfg, world):

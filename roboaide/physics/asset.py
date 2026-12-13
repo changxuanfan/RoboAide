@@ -42,9 +42,9 @@ def description(name):
 
 def collision_texts(name):
     """{piece file name: OBJ bytes} of the object's collision.npz (the pieces as MuJoCo reads them)."""
-    from roboaide.physics import collision_pack as CP
-    pieces, _ = CP.read(os.path.join(folder(name), "collision.npz"))
-    return {p.name: CP.obj_text(p).encode() for p in pieces}
+    from roboaide.physics import collision_pack
+    pieces, _ = collision_pack.read(os.path.join(folder(name), "collision.npz"))
+    return {p.name: collision_pack.obj_text(p).encode() for p in pieces}
 
 
 def collision_folder(name):
@@ -54,8 +54,8 @@ def collision_folder(name):
     (an interrupted write, a partial restore) is written anew into a temporary folder and swapped in by rename."""
     if name in _unpacked:
         return _unpacked[name]
-    from roboaide.physics import collision_pack as CP
-    infos = sorted(CP.listing(os.path.join(folder(name), "collision.npz")))
+    from roboaide.physics import collision_pack
+    infos = sorted(collision_pack.listing(os.path.join(folder(name), "collision.npz")))
     key = hashlib.sha256(repr(infos).encode()).hexdigest()[:12]
     out = os.path.join(COLLISION_CACHE, f"{name}-{key}")
     if not _complete(out, infos):
@@ -152,20 +152,21 @@ class Asset:
                           convex pieces)
           inertial        dict(pos, inertia): centre of mass and inertia tensor per unit mass (6 numbers) of a hollow object as a thin
                           shell; when given, the solid convex pieces are not used for the inertia
-          contact_class   a contact class of materials (SPECIAL or CONTACT names) for all the body's geoms: solref, solimp and solmix
+          contact_class   a contact class of materials (SPECIAL or CONTACT names) for all the body's geoms: solref and solimp
                           together (contact_solref, the older form, replaces the time constant only)
           mass_real_kg    optional, documentation only: the real object's mass (kg) when the body's simulated mass differs on purpose
                           (a mechanism pad made heavier for stability, a hollow shell); a number, or a dict of numbers and a "note"
                           at the top level of the description. Never read by the engine
         Joint fields besides the dynamics: limit_class (materials.LIMITS, e.g. "limit_thread"), limit_solref / limit_solimp (win over
-        the class), limit_margin.
+        the class), limit_margin. A joint with neither gets the default limit, whose time constant follows the mass of the body the
+        joint moves (its own body, scaled with the asset; materials.limit_tc: shorter below LIGHT_MASS).
         Joint damping / frictionloss / armature / stiffness / springref: taken from the description when written there, otherwise computed
         from the joint role (materials.tuned_joint).
         angle: the unit of the hinge ranges (range) and spring zero (springref) written out. the description holds degrees; the whole room
         (world.head(), MuJoCo compiles in degrees by default) uses the default "degree"; pass "radian" when splicing into a model with
         compiler angle="radian" (HEAD in tests/unit/behaviors/rig.py). Slide joints are in metres and unaffected.
         _bare is only for measuring inertia internally: no joint parameters are written."""
-        from . import materials as MT
+        from . import materials
         P = (prefix or self.name) + "_"
         self.prefix = P
         total = sum(b["mass"] for b in self.meta["bodies"].values())
@@ -202,14 +203,16 @@ class Asset:
                     rng = f'range="{lo:.5f} {hi:.5f}"' if ang == 1.0 else f'range="{lo * ang:.7f} {hi * ang:.7f}"'
                 damp = ""
                 if not _bare:
-                    dy = MT.tuned_joint(self, j)
+                    dy = materials.tuned_joint(self, j)
                     c, f = dy["damping"], dy["frictionloss"]
                     if dy["auto"] and ms != 1.0:               # total mass changed by the scene: rule-computed damping and friction scale with the inertia
                         sc = ms ** 0.5 if "stiffness" in dy else ms
                         c, f = c * sc, (f if "stiffness" in dy else f * sc)
+                    if dy.get("stiffness"):                    # the discrete step adds k·dt of damping to a joint spring (materials.spring_damping)
+                        c = materials.spring_damping(c, dy["stiffness"])
                     damp = f'damping="{c:.6g}" frictionloss="{f:.6g}"'
                     if f > 0:                                  # stiffer dry-friction constraint, so parts at rest do not creep under gravity
-                        damp += f' solimpfriction="{MT.SOLIMP_FRICTION}"'
+                        damp += f' solimpfriction="{materials.SOLIMP_FRICTION}"'
                     if j["range"]:                             # stiffer limits: no overshoot when swung to the stop (values and experiments at materials.LIMIT_SOLREF)
                         # joints that need a stiffer limit than the common value write limit_solref / limit_solimp in the meta's joint
                         # (lift slider of a screw cap: with the common value a tightened cap pulled outward with 50 N rises 0.9 mm,
@@ -217,8 +220,9 @@ class Asset:
                         # limits without their own limit_solimp get impedance 0.99–0.9999 (materials.LIMIT_SOLIMP_LIGHT; how stiff a
                         # limit is depends on the part's inertia, see the explanation there)
                         # limit_class names a class of materials.LIMITS ("limit_thread"); limit_solref / limit_solimp written in the
-                        # meta still win over it
-                        lim_ref, lim_imp = MT.limit_attr(j)
+                        # meta still win over it; without either, the default limit's time constant follows this body's mass
+                        # (materials.limit_tc)
+                        lim_ref, lim_imp = materials.limit_attr(j, mass=float(b.get("mass") or 0.0) * ms if b.get("mass") else None)
                         damp += f' solreflimit="{lim_ref}" solimplimit="{lim_imp}"'
                         # limit_margin (radians for hinges, metres for slides; MuJoCo does not convert joint margin by compiler angle):
                         # the limit row exists while dist < margin, so a part resting at its stop already has an active limit in the
@@ -245,41 +249,40 @@ class Asset:
             if b.get("roll_radius") and not fixed:            # round body: rolling friction from its material
                 condim = 6
                 if roll_b is None:
-                    roll_b = MT.rolling_lever(mat, b["roll_radius"])
+                    roll_b = materials.rolling_lever(mat, b["roll_radius"])
             # movable objects get at least condim=4: torsional friction about the contact normal. With 3, things on a single contact
             # point (a bottle held by spherical fingertips, round-bottomed things) have no resistance about the normal, spin in place
             # and swing down under the gravity torque when gripped. The measured cost is negligible (27% more constraints, same speed).
             gm = b.get("geom_material") or {}
             # collision pieces of light movable bodies (not a root body fixed to the world) use the light contact (materials.LIGHT_CONTACT)
-            light = MT.is_light(total * ms) and not (top and fixed)        # light contact: the whole asset is light (see materials.LIGHT_MASS)
+            light = materials.is_light(total * ms) and not (top and fixed)        # light contact: the whole asset is light (see materials.LIGHT_MASS)
             # assets with light_contact: true at the top of their meta (small items a bit heavier than LIGHT_MASS that a robot hand can
             # equally press onto a table top) use the light contact too; only this asset's own meta counts, others are unaffected
             # (e.g. call_button, 50 g, see the notes in its meta)
             if not light and self.meta.get("light_contact") and not (top and fixed):
                 light = True
-            attr = MT.geom_attr(mat, condim, b.get("wheel"), light=light, roll=roll_b)
-            # contact_class: a class of materials.SPECIAL / CONTACT ("latch_direct", "seat_stiff", ...) written on all this body's geoms in
-            # place of the material's contact: solref, solimp and solmix together, and the class's priority when it has one.
+            attr = materials.geom_attr(mat, condim, b.get("wheel"), light=light, roll=roll_b)
+            # contact_class: a class of materials.SPECIAL / CONTACT ("latch_direct", "tissue", ...) written on all this body's geoms in
+            # place of the material's contact: solref and solimp together, and the class's priority when it has one.
             # contact_solref (older form): this body's own contact time constant and damping ratio ("0.002 1") in place of the
-            # material's (a light hinged part that must not be driven into a dropped object: the rollator seat, qa set 4); solimp and
-            # solmix are written out next to it as each geom's material gives them (unchanged values), so the three always travel
-            # together in the model text. Prefer contact_class for new descriptions.
+            # material's (a light hinged part that must not be driven into a dropped object: the rollator seat, qa set 4); solimp is
+            # written out next to it as each geom's material gives it (unchanged value), so the two always travel together in the
+            # model text. Prefer contact_class for new descriptions.
             ccl, csr = b.get("contact_class"), b.get("contact_solref")
 
             def fix(t, ccl=ccl, csr=csr):
                 if ccl:
-                    keys = "solref|solimp|solmix|priority" if MT.contact_class(ccl).get("priority") else "solref|solimp|solmix"
-                    return re.sub(rf' ({keys})="[^"]*"', "", t) + MT.contact_attr(ccl)
+                    keys = "solref|solimp|priority" if materials.contact_class(ccl).get("priority") else "solref|solimp"
+                    return re.sub(rf' ({keys})="[^"]*"', "", t) + materials.contact_attr(ccl)
                 if csr:
-                    imp, mix = re.search(r' solimp="([^"]*)"', t), re.search(r' solmix="([^"]*)"', t)
-                    t = re.sub(r' (solref|solimp|solmix)="[^"]*"', "", t)
-                    return (t + f' solref="{csr}" solimp="{imp.group(1) if imp else MT.CONTACT["hard"]["solimp"]}"'
-                            f' solmix="{mix.group(1) if mix else MT.CONTACT["hard"]["solmix"]}"')
+                    imp = re.search(r' solimp="([^"]*)"', t)
+                    t = re.sub(r' (solref|solimp)="[^"]*"', "", t)
+                    return t + f' solref="{csr}" solimp="{imp.group(1) if imp else materials.CONTACT["hard"]["solimp"]}"'
                 return t
             attr = fix(attr)
             dens = f'density="{b["density"] * ms:.2f}" rgba="0.9 0.3 0.3 0.5"'
             for c in b["collision"]:
-                s += f'<geom name="{P}{c}" type="mesh" mesh="{self.name}_{c}" group="3" {dens}{fix(MT.geom_attr(gm[c], condim, b.get("wheel"), light=light, roll=roll_b)) if c in gm else attr}/>'
+                s += f'<geom name="{P}{c}" type="mesh" mesh="{self.name}_{c}" group="3" {dens}{fix(materials.geom_attr(gm[c], condim, b.get("wheel"), light=light, roll=roll_b)) if c in gm else attr}/>'
             if shell := b.get("collision_shell"):
                 s += "".join(f'<geom name="{P}{k}_shell{i}" type="mesh" mesh="{self.name}_{k}_shell{i}" group="3" {dens}{attr}/>'
                              for i in range(len(shell["triangles"])))
@@ -287,13 +290,13 @@ class Asset:
                 gq = g.get("quat", (1, 0, 0, 0))
                 s += (f'<geom name="{P}{k}_prim{i}" type="{g["type"]}" size="{" ".join(f"{x:.5f}" for x in g["size"])}" '
                       f'pos="{g["pos"][0]:.5f} {g["pos"][1]:.5f} {g["pos"][2]:.5f}" quat="{gq[0]:.6f} {gq[1]:.6f} {gq[2]:.6f} {gq[3]:.6f}" group="3" {dens}'
-                      f'{fix(MT.geom_attr(g.get("material", mat), condim, b.get("wheel"), light=light, roll=roll_b))}/>')
+                      f'{fix(materials.geom_attr(g.get("material", mat), condim, b.get("wheel"), light=light, roll=roll_b))}/>')
             if (fl := b.get("fluid")) and not _bare:          # air-drag proxy (physics.drag): no contact, no mass, ellipsoid fluid model
                 fs, fp = fl["size"], fl.get("pos", (0, 0, 0))
                 s += (f'<geom name="{P}{k}_fluid" type="box" size="{fs[0]:.5f} {fs[1]:.5f} {fs[2]:.5f}" '
                       f'pos="{fp[0]:.5f} {fp[1]:.5f} {fp[2]:.5f}" contype="0" conaffinity="0" density="0" mass="0" group="5" '
                       f'fluidshape="ellipsoid" fluidcoef="{" ".join(f"{x:g}" for x in fl.get("coef", (1.3, 0.25, 1.5, 1.0, 1.0)))}"/>')
-            li = MT.light_inertial(self, k, ms) if (MT.wants_inertia_floor(b["mass"] * ms, top and not fixed) and not _bare) else ""   # inertia floor (materials.LIGHT_RG)
+            li = materials.light_inertial(self, k, ms) if (materials.wants_inertia_floor(b["mass"] * ms, top and not fixed) and not _bare) else ""   # inertia floor (materials.LIGHT_RG)
             if li:
                 s += li
             elif b.get("inertial"):                            # hollow object: mass distributed as a thin shell, not as solid convex pieces

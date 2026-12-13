@@ -17,7 +17,6 @@ what S04's room shows, and nothing is copied into home code by hand:
 Every value comes from benchmark/home/data/home.json (interior, origin) and benchmark/s04/data/shell.json.
 """
 import json
-import os
 import re
 
 from roboaide import paths
@@ -29,12 +28,12 @@ SIDES = ("west", "east", "south", "north")
 
 
 def _home():
-    with open(os.path.join(paths.ROOT, "benchmark", "home", "data", "home.json"), encoding="utf-8") as f:
+    with open(paths.room_data("home", "home.json"), encoding="utf-8") as f:
         return json.load(f)
 
 
 def _spec():
-    p = os.path.join(paths.ROOT, "benchmark", ROOM, "data", "shell.json")
+    p = paths.room_data(ROOM, "shell.json")
     with open(p, encoding="utf-8") as f:
         return json.load(f)
 

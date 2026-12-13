@@ -8,16 +8,16 @@ The home is six rooms in one physical world. Three files describe it:
 | `benchmark/<room>/data/layout.json` | that room only | everything inside the room, in the room's local frame (layout v2 rows below) |
 | `benchmark/<room>/data/shell.json` | that room only | what the room needs from the shell: wall finishes, switches, sockets, niches, reserved zones |
 
-S01 is not changed. Its `layout.json` is already layout v2 (a strict subset), its local frame is the home frame,
+s01 care_room is not changed. Its `layout.json` is already layout v2 (a strict subset), its local frame is the home frame,
 and in home mode the shell only replaces the outer faces of its walls.
 
 ## Frames
 
-- Units are metres and degrees; +x east, +y toward the balcony, +z up. The home frame is the S01 frame.
+- Units are metres and degrees; +x east, +y toward the balcony, +z up. The home frame is the s01 care_room frame.
 - A room's local frame has its origin at the room's interior south-west floor corner (`rooms.<id>.origin` in `home.json`), axes
-  parallel to the home frame. A room never rotates. S01: local = home.
+  parallel to the home frame. A room never rotates. s01 care_room: local = home.
 - A room is built and tested alone in its local frame (single-room mode: the shell builds this room's walls, doors and windows
-  only). In home mode every room's rows are shifted by its origin and prefixed with `<room>/` (S01 keeps its names).
+  only). In home mode every room's rows are shifted by its origin and prefixed with `<room>/` (s01 care_room keeps its names).
 
 ## Layout v2 rows
 
@@ -33,8 +33,8 @@ and in home mode the shell only replaces the outer faces of its walls.
 
 Common optional keys:
 
-- `when`: `{option: [allowed values, ...]}`, as in S01. The row belongs to an opening only if, for every key it names, the
-  opening's value is in the list. A room declares its options and their values in `OPTIONS` in `room.py` (as S01 does).
+- `when`: `{option: [allowed values, ...]}`, as in s01 care_room. The row belongs to an opening only if, for every key it names, the
+  opening's value is in the list. A room declares its options and their values in `OPTIONS` in `room.py` (as s01 care_room does).
 - `zone`: the room's named zone the row belongs to (`island`, `bath_wet`, `crib_corner`...). Zones drive per-opening active
   sets, census reports and review cameras.
 
@@ -44,7 +44,7 @@ Rules:
   instances of one asset once.
 - Names are unique within a room; in home mode they get the `<room>/` prefix, so rooms never collide.
 - A row that is needed only in some openings carries `when`; it is never duplicated.
-- Every pose is a settled pose: after building, the room settles with the S01 method and the poses are written back.
+- Every pose is a settled pose: after building, the room settles with the s01 care_room method and the poses are written back.
 
 ## shell.json (what a room asks of the shell)
 
@@ -66,7 +66,7 @@ A wall may carry `panels`, partial finishes over part of its face (a tiled wet z
 finish and its extent along the wall (`at`, `width`) and in height (`z0`, `z1`), in the room's local frame.
 
 `at` is measured along the wall in the room's local frame (x for north/south walls, y for east/west walls). Switches and
-sockets are shell objects with physical travel and behaviour-driven state (S01's `wall_socket` / switch assets are the pattern).
+sockets are shell objects with physical travel and behaviour-driven state (s01 care_room's `wall_socket` / switch assets are the pattern).
 
 ## The shell generator (`benchmark/home/shell/`)
 
@@ -82,17 +82,17 @@ It builds:
    one finish per side).
 2. **Floors** per room (material from `shell.json`), flush thresholds (brass or steel strip, no step) at every door.
 3. **Ceilings** at each room's height; a drop or bulkhead where heights change (2.7 public / 2.6 bedrooms / 2.4 bath).
-4. **Doors**: one door family for the whole home (timber leaf, slim casing matching S01). Hinged doors have a latch, a handle
+4. **Doors**: one door family for the whole home (timber leaf, slim casing matching s01 care_room). Hinged doors have a latch, a handle
    with travel, a closer or damper where real; sliders have rails, end stops and soft-close. Every door is a published
-   articulated object with fitted collision and joint limits, never a slab without a mechanism. S01's door and slider are reused
+   articulated object with fitted collision and joint limits, never a slab without a mechanism. s01 care_room's door and slider are reused
    as they are.
 5. **Windows**: frames, sashes that slide or tilt with locks, sills; `win_s04_w` has obscured glass.
 6. **Switches and sockets** as declared by the rooms, wired to the behaviour layer (`roboaide/behaviors/devices.py`).
-7. **Exterior**: one panorama for every window, near building masses and planting, the balcony slab and railing (S03).
+7. **Exterior**: one panorama for every window, near building masses and planting, the balcony slab and railing (s03 living_foyer).
 
 Collision: walls, floors and ceilings are boxes (exact); casings and skirting have their own fitted geometry. Walls are static
 world geometry (architecture, not decoration).
 
 Acceptance (single-room and home mode): no gaps at wall joints seen from any review camera; every door opens through its full
-range without touching furniture; every opening keeps its clear width; the S01 fingerprint is unchanged in single-room mode;
-a wheelchair (S01's) passes `door_s01` and reaches the dining turning circle in home mode.
+range without touching furniture; every opening keeps its clear width; the s01 care_room fingerprint is unchanged in single-room mode;
+a wheelchair (s01 care_room's) passes `door_s01` and reaches the dining turning circle in home mode.

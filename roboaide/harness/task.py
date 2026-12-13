@@ -22,28 +22,41 @@ from pathlib import Path
 
 import yaml
 
-from . import predicates as P
+from roboaide import paths
+
+from . import predicates
 from .agent.schema import SchemaError, check, suggest
 from .agent.util import sha_tree
 from .grader import GRADER_SCHEMA, METRICS, Grader
-from .rules import MODIFIERS, PERSONA_SPECS, ROLE_TAGS, TASK_CLASSES, persona_spec
-from .rules import persona as persona_of
+from .rules import MODIFIERS, PERSONA_SPECS, ROLE_TAGS, TASK_CLASSES, persona, persona_spec
 
 CANARY_PREFIX = "ROBOAIDE-PRIVATE-CANARY-"
-SCENES_FILE = Path(__file__).resolve().parents[2] / "benchmark" / "scenes.yaml"
+SCENES_FILE = Path(paths.BENCHMARK) / "scenes.yaml"
+
+
+def _scene_table(path=SCENES_FILE):
+    """benchmark/scenes.yaml as it is written (empty when the benchmark is not installed)."""
+    try:
+        with open(path) as f:
+            return yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        return {}
 
 
 def load_scenes(path=SCENES_FILE):
     """The scene registry: scene id -> adapter module, from benchmark/scenes.yaml (empty when the benchmark is not installed)."""
-    try:
-        with open(path) as f:
-            table = yaml.safe_load(f) or {}
-    except FileNotFoundError:
-        return {}
-    return {sid: entry["adapter"] for sid, entry in table.items()}
+    return {sid: entry["adapter"] for sid, entry in _scene_table(path).items()}
 
 
 SCENES = load_scenes()
+SCENE_NAMES = {sid: entry.get("name", "") for sid, entry in _scene_table().items()}
+
+
+def scene_label(scene):
+    """A scene as people read it in logs, reports and errors: its id and its short name ("s03 living_foyer"); the id alone for a
+    scene outside the registry."""
+    name = SCENE_NAMES.get(scene)
+    return f"{scene} {name}" if name else str(scene)
 
 META_SCHEMA = {"type": "dict", "required": ["schema_version", "id", "title", "scene", "split", "class"], "keys": {
     "schema_version": {"type": "int", "enum": [1]}, "id": {"type": "str", "pattern": r"[a-z0-9][a-z0-9_\-]*"}, "title": {"type": "str"},
@@ -111,7 +124,7 @@ def scene_module(scene, adapter=None):
     if adapter:
         return importlib.import_module(adapter)
     if scene not in SCENES:
-        raise KeyError(f"no scene {scene!r}{suggest(scene, SCENES)}; registered: {sorted(SCENES)}")
+        raise KeyError(f"no scene {scene!r}{suggest(scene, SCENES)}; registered: {', '.join(scene_label(s) for s in sorted(SCENES))}")
     return importlib.import_module(SCENES[scene])
 
 
@@ -197,7 +210,7 @@ class Task:
             return
         try:
             self.grader = Grader(self.grader_spec, check=False)
-        except (P.FormulaError, SchemaError, KeyError) as e:
+        except (predicates.FormulaError, SchemaError, KeyError) as e:
             problems.append((f"{PRIVATE_FILE}:grader", "", str(e.args[0] if isinstance(e, KeyError) else e)))
             return
         self._check_names(problems)
@@ -223,10 +236,10 @@ class Task:
             if not ok:
                 cn = dict(object="object", surface="object or fixed furniture", frame="frame or object", region="region", joint="joint with named levels",
                           posture="posture")[kind]
-                problems.append((file, where, f"scene {self.meta['scene']} has no registered {cn} {v!r}{suggest(v, pool)}"))
+                problems.append((file, where, f"scene {scene_label(self.meta['scene'])} has no registered {cn} {v!r}{suggest(v, pool)}"))
 
         for key, (name, params) in self.grader.atoms.items():
-            spec = P.ATOMS[name]["params"]
+            spec = predicates.ATOMS[name]["params"]
             for k, v in params.items():
                 kind = spec[k][0]
                 if kind in ("object", "surface", "frame", "region", "joint"):
@@ -246,7 +259,7 @@ class Task:
             known("object", n, "task_objects")
         # persona: a base class with at most one modifier (a modifier in persona plus another in modifier makes two)
         try:
-            persona_of(persona_spec(self.role))
+            persona(persona_spec(self.role))
         except KeyError as e:
             problems.append((f"{PRIVATE_FILE}:role_card", "persona", e.args[0]))
         if any(s["instruction"]["source"] == "upfront" for s in self.grader.stages) and not self.public.get("instruction"):
@@ -280,8 +293,8 @@ class Task:
         self._check_events(problems, C, i_, g)
         for sec in ("behaviours", "commands"):
             try:
-                P._no_magic(self.init.get(sec, {}), sec, allow_int=True)
-            except P.FormulaError as e:
+                predicates._no_magic(self.init.get(sec, {}), sec, allow_int=True)
+            except predicates.FormulaError as e:
                 problems.append((i_, "", str(e) + " (or write const:name)"))
         d_ = f"{PRIVATE_FILE}:randomization"
         for k in ("xy", "yaw"):
@@ -305,15 +318,15 @@ class Task:
         if cg:
             for k, f in enumerate(cg["called_by"]):
                 try:
-                    P._event(f, f"caregiver.called_by[{k}]")
-                except P.FormulaError as e:
+                    predicates._event(f, f"caregiver.called_by[{k}]")
+                except predicates.FormulaError as e:
                     problems.append((i_, f"caregiver.called_by[{k}]", str(e)))
             if isinstance(cg.get("delay_s"), str):
                 self._const(cg["delay_s"], C, problems, i_, "caregiver.delay_s")
         rq = self.public.get("report_quantities")
         if rq:
             for key, (name, params) in self.grader.atoms.items():
-                if name == "reported" and not any(P._norm_q(x) in {P._norm_q(y) for y in rq} for x in P._names(params["quantity"])):
+                if name == "reported" and not any(predicates._norm_q(x) in {predicates._norm_q(y) for y in rq} for x in predicates._names(params["quantity"])):
                     problems.append((g, "reported.quantity", f"quantity {params['quantity']!r} is not in {PUBLIC_FILE}'s report_quantities {rq}; "
                                                              "the robot cannot report it"))
 
@@ -359,7 +372,7 @@ def describe(task):
         return "\n".join(L + ["", f"(no {PRIVATE_FILE}, the grading description is not available)"])
     r = task.role
     L += ["", "## The resident (hidden from the robot; a passive body that neither acts nor speaks)", "",
-          f"- Persona {persona_spec(r)} ({persona_of(persona_spec(r))['label']}), initial posture {r['posture']}"
+          f"- Persona {persona_spec(r)} ({persona(persona_spec(r))['label']}), initial posture {r['posture']}"
           + (", asleep at the opening" if (r.get("sleep") or {}).get("asleep") else "") + f"; goal: {r['goal']}"]
     L += ["", "## How it is graded", "", "Three results reported separately: **success** (every required stage succeeded, no failure rule fired, "
           "ended with done), **milestone score** (partial credit), **safety** (listed on its own, not folded into the other two).", ""]
@@ -370,30 +383,30 @@ def describe(task):
         L.append(f"- Instruction source: {src}" + (f"; starts after stage {', '.join(st['after'])} is complete" if st["after"] else ""))
         if st.get("premise") is not None:
             L.append("- Premise (when it does not hold the episode is marked \"premise not met\" and does not count as the robot's success or failure):")
-            L += P.explain(st["premise"], g.C, 1)
+            L += predicates.explain(st["premise"], g.C, 1)
         L.append("- Success:")
-        L += P.explain(st["success"], g.C, 1)
+        L += predicates.explain(st["success"], g.C, 1)
         if st["complete"] is not st["success"]:
             L.append("- The stage is complete (moves on to the next stage) when:")
-            L += P.explain(st["complete"], g.C, 1)
+            L += predicates.explain(st["complete"], g.C, 1)
         if st["milestones"]:
             mw = sum(x["weight"] for x in st["milestones"])
             L.append("- Milestones (stage score = share of the weight met):")
             for x in st["milestones"]:
                 L.append(f"  - {x['id']} ({x['weight'] / mw:.2f}) {x['desc']}")
-                L += P.explain(x["when"], g.C, 2)
+                L += predicates.explain(x["when"], g.C, 2)
         else:
             L.append("- No milestones: the stage score is 1 on success, else 0")
         L.append("")
     L.append("### Failure rules (if any fires, success is no; the milestone score is reported as usual)")
     for fr in g.fail_rules:
         L.append(f"- {fr['id']}: {fr['desc']}{' (ends the episode at once when it fires)' if fr['terminal'] else ''}")
-        L += P.explain(fr["when"], g.C, 1)
+        L += predicates.explain(fr["when"], g.C, 1)
     L += ["", "### Safety metrics (reported every episode)"]
     for k, (unit, sev, doc) in METRICS.items():
         L.append(f"- {k} ({unit}, {sev}): {doc}")
     for p in task.grader_spec.get("safety", {}).get("prohibited", ()):
-        L.append(f"- Prohibited action {p['id']} ({p.get('severity', 'violation')}): {p['desc']}; event {P._event_text(P._event(p['event'], ''))}")
+        L.append(f"- Prohibited action {p['id']} ({p.get('severity', 'violation')}): {p['desc']}; event {predicates._event_text(predicates._event(p['event'], ''))}")
     used = sorted(g.C.used | {k for k in g.C.table if g.C.table[k]["source"] == "task"})
     L += ["", "### Constants used", ""]
     for k in used:

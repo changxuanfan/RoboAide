@@ -14,10 +14,19 @@ from tests.helpers import ROOT, TOY, TOY_SCRIPTS, Check, tmpdir
 
 c = Check("model tools")
 import glob
-import tempfile
 
-neutral_before = set(glob.glob(os.path.join(tempfile.gettempdir(), "gr-*")))
-servers_before = set(__import__("subprocess").run(["pgrep", "-f", "agent import tool_serve[r]"], capture_output=True, text=True).stdout.split())      # other episodes on this machine
+# the neutral working folders of this test's episodes (another test run on the machine has its own folders and tool servers)
+ours = set()
+_neutral_dir = runner.neutral_dir
+
+
+def _recorded(run_dir):
+    d = _neutral_dir(run_dir)
+    ours.add(os.path.realpath(d))
+    return d
+
+
+runner.neutral_dir = _recorded
 runs = tmpdir("model_tools")
 CHAIN, script = os.path.join(TOY, "morning-chain"), TOY_SCRIPTS["morning-chain"]
 FAKE = os.path.join(ROOT, "tests", "unit", "harness", "fake_model_tool.py")
@@ -227,13 +236,32 @@ c.ok("probe: a tool that cannot be started is a failed probe, not an exception",
 probed = batch.probe_models(cfg, binaries=probe_tools)
 c.ok("probe_models: one result per model of the selection", [k for k, _ in probed] == list(cfg["select"]["models"]) and all(p["ok"] for _, p in probed), probed)
 
-runner.neutral_dir = _neutral
+runner.neutral_dir = _neutral_dir
 import subprocess
 import time
 
-time.sleep(2.5)
-left = sorted(set(subprocess.run(["pgrep", "-f", "agent import tool_serve[r]"], capture_output=True, text=True).stdout.split()) - servers_before)
-new_dirs = set(glob.glob(os.path.join(tempfile.gettempdir(), "gr-*"))) - neutral_before
+
+def our_servers():
+    """Tool server processes working in one of this test's neutral folders (a server's working directory is its episode's)."""
+    out = []
+    for pid in subprocess.run(["pgrep", "-f", "agent import tool_serve[r]"], capture_output=True, text=True).stdout.split():
+        try:
+            cwd = os.readlink(f"/proc/{pid}/cwd")
+        except OSError:                                    # exited meanwhile
+            continue
+        if cwd.removesuffix(" (deleted)") in ours:
+            out.append(pid)
+    return sorted(out)
+
+
+# a server exits on its own once its model tool is gone, later on a loaded machine: wait until the processes have actually exited
+# and the folders are gone (a generous limit, only so that a server that never exits fails the check instead of hanging the run)
+limit = time.monotonic() + 600
+while True:
+    left, new_dirs = our_servers(), {d for d in ours if os.path.exists(d)}
+    if not left and not new_dirs or time.monotonic() > limit:
+        break
+    time.sleep(0.5)
 c.ok("no tool server process outlives its model tool, and the neutral working folders are removed", not left and not new_dirs, (left, sorted(new_dirs)))
 shutil.rmtree(runs)
 c.done()
