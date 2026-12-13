@@ -114,17 +114,6 @@ pytest -m render              # camera images through Blender (needs the GPU)
 [docs/testing.md](docs/testing.md) lists what is tested; [docs/physics.md](docs/physics.md) gives the physics settings and what
 the simulation does not do well and the lessons behind the collision sets.
 
-## Citation
-
-```bibtex
-@software{roboaide,
-  author  = {Fan, Changxuan},
-  title   = {{RoboAide}: a benchmark for language models that drive a robot to help a person who needs assistance},
-  version = {0.3.0},
-  year    = {2026}
-}
-```
-
 ## Licence
 
 The code is under the MIT License (`LICENSE`). The benchmark data is mixed: most of it is under CC BY 4.0 or CC0 1.0, but some
