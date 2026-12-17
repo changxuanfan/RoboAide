@@ -16,9 +16,14 @@ Online checkpoints rotate between `checkpoint.bin` and `checkpoint.prev.bin`. By
 
 ## What did the robot see?
 
-Keep `workspace/images/` with the online log. Camera requests save JPEGs; depth requests save float32 NPY arrays in metres along the optical axis, with NaN for missing pixels. The log stores paths and metadata; the CLI bridge can also send JPEGs. TIAGo's `laser_scan` returns angles and ranges in the reply, not a depth file.
+Online images are saved on request under `workspace/images/`:
 
-The [depth archive tool](depth-archive.md) makes separate, lossless copies by default. With `--quantize`, specify `--role head` for **1 cm** or `--role wrist` for **1 mm**. This manual step leaves live depth, LiDAR and originals unchanged.
+- RGB: `0001_<camera>.jpg`. One call can request more than one camera.
+- Depth: `depth_0001_<camera>.npy`. Values are float32 metres along the optical axis, with NaN for missing pixels.
+
+The two counters start at 1 and advance independently across cameras. **Matching numbers do not mean matching views or times.** Match each file to its logged call, path and camera. RGB timestamps are relative to the episode; depth timestamps use the simulator clock, which can include initial settling. The CLI bridge can send JPEGs alongside replies. TIAGo's `laser_scan` returns angles and ranges in the reply, not a depth file.
+
+Batch archives keep the raw NPY files by default. [Quantized depth archives](depth-archive.md) are optional for new development batches. They change storage at sealing, not live depth or LiDAR readings.
 
 ## What can I verify?
 
@@ -38,6 +43,8 @@ du -sb -- "$run"                         # apparent bytes
 du -ah --max-depth=1 -- "$run"           # breakdown for a directory
 ```
 
-Keep `batch.json`, `index.jsonl` and each original `.tar` in the batch folder (default `runs/<batch>/`). The index records archive sizes and SHA-256 hashes. Only the log and motion are gzipped. Workspace files and any Claude Code session copy also take space. Sealing creates a second copy; the batch runner verifies it before removing the episode directory.
+A batch uses `runs/<batch>/` by default. Keep `batch.json` (configuration), `index.jsonl` (episode results, archive sizes and SHA-256 hashes) and each original `.tar`.
+
+Each episode starts in `<task>__<robot>__<model-key>__NN/` (`NN` starts at `00`). The harness appends to `log.jsonl` and `motion.bin` as it runs. Sealing creates a sibling `<task>__<robot>__<model-key>__NN.tar` with `log.jsonl.gz` and `motion.bin.gz` inside. There is no second compression pass over the tar. Allow space for both copies, including workspace files. The batch runner checks the archive before removing the episode directory.
 
 **Keep records private.** Codex CLI manages its own session files. The harness does not copy them into new runs, but may log the session ID and usage. Existing archives are unchanged. Direct API runs may save `workspace/conversation.json`. Archive checks do not guarantee that private text or images have been removed.

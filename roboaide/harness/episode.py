@@ -59,6 +59,77 @@ def response_sha256(response):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _depth_receipt(folder, backend, args, response):
+    """Bind an online depth result to the camera's actual NPY before returning the workspace.
+
+    Never follow a path from a tool response. A missing receipt prevents archive conversion,
+    not delivery of the robot's original reply. The sealer must also reject reused paths.
+    """
+    import io
+    import re
+    import stat
+    from contextlib import ExitStack
+
+    import numpy as np
+
+    from roboaide.robots.tool_layer import LineupLayer, depth_cameras
+
+    robot = backend.robot
+    result = response.get("result") if isinstance(response, dict) else None
+    if not isinstance(robot, LineupLayer) or not isinstance(result, dict) or result.get("ok") is not True:
+        return None
+    try:
+        if robot.b is not backend or backend.workspace_robot != os.path.join(folder, WORKSPACE):
+            return None
+        camera, turn = args["data"]["camera"], result["turned_quarters"]
+        number = robot._nd
+        width, height = depth_cameras(robot.rob.name)[camera][:2]
+        if type(number) is not int or number < 1 or type(turn) is not int or not 0 <= turn <= 3:
+            return None
+        name = f"depth_{number:04d}_{camera}.npy"
+        shape = [width, height] if turn % 2 else [height, width]
+        if (result["camera"] != camera or result["path"] != "images/" + name
+                or result["dtype"] != "float32" or result["unit"] != "m (z along the optical axis)"
+                or result["shape"] != shape or any(type(n) is not int for n in result["shape"])):
+            return None
+        # The camera saves a contiguous float32 matrix. Recreate only the short, fixed
+        # header so no file-supplied dtype, shape or length controls allocation.
+        header = io.BytesIO()
+        np.lib.format.write_array_header_1_0(header, dict(descr="<f4", fortran_order=False, shape=tuple(shape)))
+        size = header.tell() + 4 * width * height
+        with ExitStack() as stack:
+            def directory(path, parent=None):
+                handle = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+                stack.callback(os.close, handle)
+                return handle
+
+            root = directory(folder)
+            # run_code.neutral_workspace intentionally relocates the active workspace.
+            if stat.S_ISLNK(os.stat(WORKSPACE, dir_fd=root, follow_symlinks=False).st_mode):
+                target = os.readlink(WORKSPACE, dir_fd=root)
+                if not re.fullmatch(r"/var/tmp/ws-[a-z0-9_]+", target):
+                    return None
+                workspace = directory(target)
+                owner = os.fstat(workspace)
+                if owner.st_uid != os.getuid() or owner.st_mode & 0o077:
+                    return None
+            else:
+                workspace = directory(WORKSPACE, root)
+            images = directory("images", workspace)
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=images)
+            stack.callback(os.close, fd)
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid() or info.st_size != size:
+                return None
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read(size + 1)
+            if len(data) == size and data.startswith(header.getvalue()):
+                return hashlib.sha256(data).hexdigest()
+    except (AttributeError, KeyError, OSError, TypeError, ValueError):
+        return None
+    return None
+
+
 def check_capture_task(task):
     """Only installed benchmark designs have reviewed recording-time behavior."""
     from .task import DEVELOPMENT
@@ -71,6 +142,10 @@ def check_capture_task(task):
 
 
 class Episode:
+    depth_archive = None  # Set only by the development batch runner for a selected archive.
+    _replaying = False
+    _check_depth_tail = False
+
     def __init__(self, task, backend, log=None, realized=None, overrides=None, observation=None, tool_profile=None, budget=None,
                  *, capture_only=False):
         if not isinstance(capture_only, bool):
@@ -355,6 +430,11 @@ class Episode:
     def _log_call(self, row):
         if self.capture_only:
             row["response_sha256"] = response_sha256(row.pop("response"))
+        elif (self.depth_archive == "quantized" and not self._replaying and self.log.dir and not self.log.mute
+              and row["tool"] == "robot" and isinstance(row["args"], dict) and row["args"].get("op") == "depth"):
+            digest = _depth_receipt(self.log.dir, self.b, row["args"], row["response"])
+            if digest is not None:
+                row["depth_sha256"] = digest
         self.log.call(row)
 
     def robot_call(self, tool, args, key=None, paused_s=0.0):
@@ -671,6 +751,46 @@ class Episode:
     def fast_forward(self, audit_rows, mute=True):
         """Replays the calls already made according to the log and checks the state hash after each call. Used by replay and resume.
         Returns the calls that do not match: [(call number, hash in the log, hash now)]."""
+        self._replaying = True
+        try:
+            return self._fast_forward(audit_rows, mute)
+        finally:
+            self._replaying = False
+
+    def _repeat_depth(self, row):
+        """Recompute a retained depth call without overwriting what the agent saw."""
+        import io
+
+        import numpy as np
+
+        checked = False
+        expected = row["response"]["result"]
+        digest = row.get("depth_sha256")
+        if not digest or expected.get("ok") is not True:
+            raise RuntimeError("Missing or inconsistent depth receipt during recovery")
+
+        def verify(call_id, path, image):
+            nonlocal checked
+            if (call_id, path) != (expected.get("call_id"), expected.get("path")):
+                raise RuntimeError("Different depth call ID/path during recovery")
+            # Use the camera's NPY format, but never open the historical file for writing.
+            data = io.BytesIO()
+            np.lib.format.write_array(data, image, allow_pickle=False)
+            if hashlib.sha256(data.getbuffer()).hexdigest() != digest:
+                raise RuntimeError("Recomputed depth differs from the recording")
+            if _depth_receipt(self.log.dir, self.b, row["args"], row["response"]) != digest:
+                raise RuntimeError("Recorded depth file missing or changed during recovery")
+            checked = True
+
+        self.b._verify_depth = verify
+        try:
+            reply = self.robot_call(row["tool"], row["args"], key=row.get("key"))
+        finally:
+            del self.b._verify_depth
+        if not checked or reply.get("result", {}).get("ok") is not True:
+            raise RuntimeError("Could not reproduce recorded depth call during recovery")
+
+    def _fast_forward(self, audit_rows, mute):
         self.wall["start"] = time.time()
         self.log.mute, bad = mute, []
         for row in audit_rows:
@@ -680,7 +800,12 @@ class Episode:
             else:
                 self._handed = None                              # the model's time cannot be reproduced: it is taken from the log
                 self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
-                self.robot_call(row["tool"], row["args"], key=row.get("key"))
+                if (self._check_depth_tail and row["tool"] == "robot" and isinstance(row["args"], dict)
+                        and row["args"].get("op") == "depth"
+                        and ("depth_sha256" in row or row["response"]["result"].get("ok") is True)):
+                    self._repeat_depth(row)
+                else:
+                    self.robot_call(row["tool"], row["args"], key=row.get("key"))
                 if row.get("over") == "wall_cap" and self.s["over"] is None:
                     self._end(row["over"])
             # A skipped call has no replayed hash, even if the current state happens to match.
@@ -694,7 +819,14 @@ class Episode:
         """After restore(): do again, without recording, the calls that finished after the checkpoint was taken (`rows`: their records,
         which the log still holds), so that the room is where the agent last saw it. Returns the calls whose state hash is not the
         recorded one. A checkpoint that came due on the way is written when the room has not stepped since."""
-        bad = self.fast_forward(rows, mute=True) if rows else []
+        if rows and self.depth_archive == "quantized" and self.log.dir:
+            self._check_depth_tail = True
+            try:
+                bad = self.fast_forward(rows, mute=True)
+            finally:
+                self._check_depth_tail = self.log.mute = False
+        else:
+            bad = self.fast_forward(rows, mute=True) if rows else []
         if self._cp_unwritten and self._cp_steps == self.s["steps"] and self.s["over"] is None:
             self._cp_unwritten = False
             self.log.checkpoint(self.capture())

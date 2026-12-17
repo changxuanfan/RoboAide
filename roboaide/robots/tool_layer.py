@@ -553,8 +553,12 @@ class LineupLayer:
         self._nd = getattr(self, "_nd", 0) + 1
         import os
         rel = os.path.join("images", f"depth_{self._nd:04d}_{cam}.npy")
-        os.makedirs(os.path.join(ws, "images"), exist_ok=True)
-        np.save(os.path.join(ws, rel), z)
+        verify = getattr(self.b, "_verify_depth", None)
+        if verify is not None:  # A completed call is being repeated after a checkpoint.
+            verify(cid, rel, z)
+        else:
+            os.makedirs(os.path.join(ws, "images"), exist_ok=True)
+            np.save(os.path.join(ws, rel), z)
         valid = np.isfinite(z)
         return _plain(dict(ok=True, call_id=cid, camera=cam, path=rel, t=round(float(self.d.time), 3), shape=list(z.shape), dtype="float32", unit="m (z along the optical axis)",
                            invalid="NaN (nearer than %.3g m, or nothing met within %g m)" % (lo, hi), valid_fraction=round(float(valid.mean()), 4), nearest_m=lo,

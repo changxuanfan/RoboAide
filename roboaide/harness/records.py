@@ -32,6 +32,7 @@ import re
 import struct
 import tarfile
 import zlib
+from contextlib import contextmanager
 
 import numpy as np
 
@@ -103,17 +104,23 @@ class Log:
             self._f.close()
 
 
+@contextmanager
 def _open_member(source, name):
-    """A binary stream of file `name` of an episode: `source` is the episode folder or its sealed .tar (members may be gzipped)."""
+    """Keep the underlying tar open for exactly the lifetime of its member stream."""
     if os.path.isdir(source):
-        return open(os.path.join(source, name), "rb")
-    tar = tarfile.open(source, "r")
-    names = tar.getnames()
-    if name in names:
-        return tar.extractfile(name)
-    if name + ".gz" in names:
-        return gzip.GzipFile(fileobj=tar.extractfile(name + ".gz"))
-    raise FileNotFoundError(f"{name} is not in {source}")
+        with open(os.path.join(source, name), "rb") as f:
+            yield f
+        return
+    with tarfile.open(source, "r") as tar:
+        names = tar.getnames()
+        if name in names:
+            with tar.extractfile(name) as f:
+                yield f
+        elif name + ".gz" in names:
+            with tar.extractfile(name + ".gz") as src, gzip.GzipFile(fileobj=src) as f:
+                yield f
+        else:
+            raise FileNotFoundError(f"{name} is not in {source}")
 
 
 def read_log(source, name="log.jsonl"):
@@ -253,18 +260,16 @@ class MotionWriter:
 def read_motion(source, name="motion.bin"):
     """(header, frames) of a motion record from an episode folder or a sealed tar; frames yields (time, the whole vector as float64)
     for every recorded frame, each within the tier's eps of what was offered. Stops before a torn or damaged frame."""
-    f = _open_member(source, name)
-    it = _frames(f)
-    first = next(it, None)
-    if first is None or first[0] != 0:
-        f.close()
-        raise ValueError(f"{name} in {source} is not a motion file")
-    header = json.loads(first[1])
-    dtype, n = np.dtype(header["dtype"]), header["n"]
-
     def frames():
-        cur = None
-        try:
+        with _open_member(source, name) as f:
+            it = _frames(f)
+            first = next(it, None)
+            if first is None or first[0] != 0:
+                raise ValueError(f"{name} in {source} is not a motion file")
+            header = json.loads(first[1])
+            dtype, n = np.dtype(header["dtype"]), header["n"]
+            yield header
+            cur = None
             for kind, payload, _ in it:
                 t = struct.unpack_from("<d", payload)[0]
                 if kind == 1:
@@ -275,9 +280,9 @@ def read_motion(source, name="motion.bin"):
                 else:
                     return
                 yield t, cur.copy()
-        finally:
-            f.close()
-    return header, frames()
+
+    stream = frames()
+    return next(stream), stream
 
 
 # ---------------------------------------------------------------------------------------------------------------- checkpoints
@@ -724,20 +729,41 @@ def find_secrets(folder):
     return bad
 
 
-def seal(folder, out=None):
+def _depth_mode(manifest, mode):
+    if mode not in ("raw", "quantized") or manifest.get("depth_archive", "raw") != mode:
+        raise SealError("depth archive mode does not match the run manifest")
+    if mode == "quantized" and (manifest.get("formal") is not False or manifest.get("capture_only", False) is not False):
+        raise SealError("quantized depth is for development runs only")
+
+
+def seal(folder, out=None, *, depth_archive="raw"):
     """Turn a finished episode folder into one file, <folder>.tar, and return its path. Refuses (SealError) when result.json is missing
     or when find_secrets finds anything. The folder itself is left in place; the caller removes it after `check_sealed` passes."""
     folder = os.path.abspath(folder)
     if not os.path.exists(os.path.join(folder, "result.json")):
         raise SealError("the episode has no result.json: it is not finished")
-    online_manifest(folder)
+    manifest = online_manifest(folder)
+    _depth_mode(manifest, depth_archive)
+    if depth_archive == "quantized":
+        from . import depth_members
+        depth_members.check_tree(folder)
     bad = find_secrets(folder)
     if bad:
         raise SealError("not sealed, the folder holds what must not leave this machine: " + "; ".join(f"{r} ({w})" for r, w in bad))
-    out = out or folder + ".tar"
+    out = os.fspath(out or folder + ".tar")
+    if depth_archive == "quantized":
+        return depth_members.seal(folder, out, manifest)
     tmp = out + f".{os.getpid()}.tmp"
+    _write_tar(folder, tmp)
+    os.replace(tmp, out)
+    return out
+
+
+def _write_tar(folder, tmp, depth=None):
     with tarfile.open(tmp, "w", format=tarfile.PAX_FORMAT) as tar:
         for rel, p in _files(folder):
+            if depth is not None and rel in depth:
+                continue
             if rel in LEFT_OUT or os.path.islink(p) and not os.path.exists(p):
                 continue
             if rel in GZIP_MEMBERS:
@@ -754,19 +780,37 @@ def seal(folder, out=None):
                 tar.addfile(info, buf)
             else:
                 tar.add(p, arcname=rel, recursive=False)
+        if depth is not None:
+            from . import depth_members
+            depth_members.append(tar, folder, depth)
     with open(tmp, "rb") as f:
         os.fsync(f.fileno())
-    os.replace(tmp, out)
-    return out
 
 
-def check_sealed(folder, tar_path):
+def check_depth_archive(tar_path, depth_archive):
+    """Validate a sealed depth inventory without the original run. Not a source-equivalence check."""
+    from . import depth_members
+    depth_members.check(tar_path, depth_archive)
+    return True
+
+
+def check_sealed(folder, tar_path, *, depth_archive="raw"):
     """True when every file of the folder that seal() keeps is in the tar with the same content (gzipped members compared after
-    decompression). Call it before removing the folder."""
+    decompression). For quantized runs, compare depth to the exact nearest codes or lossless fallback.
+    Call it before removing the folder."""
+    replaced = ()
+    if depth_archive != "raw":
+        from . import depth_members
+        try:
+            replaced = depth_members.check(tar_path, depth_archive, folder)
+        except SealError:
+            return False
     with tarfile.open(tar_path, "r") as tar:
         names = set(tar.getnames())
+        if depth_archive == "raw" and "depth_archive/index.json" in names:
+            return False
         for rel, p in _files(folder):
-            if rel in LEFT_OUT:
+            if rel in LEFT_OUT or rel in replaced:
                 continue
             if os.path.islink(p):
                 if rel not in names:

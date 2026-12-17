@@ -111,8 +111,14 @@ def _check_images(scene, options, formal):
         raise ValueError("mujoco_proxy is only for S02, S06 and HOME development diagnostics, never formal episodes")
 
 
+def _check_depth_archive(mode, formal):
+    if mode not in ("raw", "quantized") or (mode == "quantized" and formal is not False):
+        raise ValueError("depth_archive must be raw or, for development only, quantized")
+
+
 def _check_recorded_images(manifest):
     # Check before rewinding a run or starting a model. A saved proxy run must be explicitly nonformal.
+    _check_depth_archive(manifest.get("depth_archive", "raw"), manifest.get("formal"))
     scene = manifest.get("scene", {})
     _check_images(scene.get("id"), scene.get("options"), manifest.get("formal") is not False)
 
@@ -130,13 +136,15 @@ def episode_budget(overrides=None, budget=None):
 
 
 def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides=None, isolation="jail", run_id=None, observation=None, scene_options=None,
-                tool_profile=None, budget=None, motion="compact", formal=False):
+                tool_profile=None, budget=None, motion="compact", formal=False, *, depth_archive="raw"):
     """Make the episode folder with its manifest and the robot agent's workspace. Returns the folder.
     scene_options / tool_profile / budget: episode-level settings laid over the task file (another robot, another tool profile, a
     smaller budget). They go into the manifest; the episode runs by the manifest and so does a replay.
+    depth_archive: "quantized" marks a development batch for post-run depth conversion; raw is unchanged.
     motion: the tier of the motion record, "compact" or "fine" (records.TIERS).
     formal: True only for an episode of a batch that uses no development setting (batch.py); it is what result tables count."""
     from .task import Task
+    _check_depth_archive(depth_archive, formal)
     task = Task(task_dir)
     runs_root = os.path.abspath(runs_root) if runs_root else os.path.join(ROOT, "runs")
     run_id = run_id or f"{task.id}__ep{episode}__{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}"
@@ -168,6 +176,8 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
         config=dict(overrides=dict(overrides or {}), constants={k: v[0] for k, v in rules.CONSTANTS.items()}),
         isolation=dict(mode=isolation), records=dict(motion=motion), formal=bool(formal),
         host=dict(python=platform.python_version(), platform=platform.platform(), mujoco=_mujoco_version()))
+    if depth_archive == "quantized":
+        manifest["depth_archive"] = depth_archive
     if task.calibration:
         manifest["task"]["calibration"] = task.calibration
     if formal:
@@ -251,7 +261,11 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
     from .task import Task, service_paths
     if not isinstance(capture_only, bool):
         raise TypeError("capture_only must be a boolean")
+    depth_archive = manifest.get("depth_archive", "raw")
+    _check_depth_archive(depth_archive, manifest.get("formal"))
     if capture_only:
+        if depth_archive != "raw":
+            raise ValueError("Offline recording cannot use depth_archive")
         if manifest.get("formal") is not False or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
             raise ValueError("capture requires an explicitly nonformal v1 manifest")
         if manifest.get("code_tool") or manifest.get("tool_profile") != "standard":
@@ -266,7 +280,9 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
                    (records.RECORDING, records.LOG, records.MOTION, records.CHECKPOINT, records.CHECKPOINT_PREV, records.RESULT)):
                 raise records.RunModeError("Recording files already exist; start a fresh capture")
         else:
-            records.online_manifest(run_dir)
+            saved = records.online_manifest(run_dir)
+            if saved.get("depth_archive", "raw") != depth_archive or (depth_archive == "quantized" and saved.get("formal") is not False):
+                raise records.RunModeError("Recorded depth_archive differs from the requested mode")
             if manifest.get("capture_only", False) is not False:
                 raise records.RunModeError("Offline recording: cannot open an online episode writer")
         _check_recorded_images(manifest)
@@ -298,6 +314,8 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
     log = log or records.EpisodeRecords(run_dir, (manifest.get("records") or {}).get("motion", "compact"))
     ep = Episode(task, b, log, realized, overrides=manifest["config"]["overrides"], observation=manifest.get("observation"),
                  tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"), capture_only=capture_only)
+    if depth_archive == "quantized":
+        ep.depth_archive = depth_archive
     ep.start_info = dict(randomization=realized, scene=b.info, model_fingerprint=fingerprint(b.model), assets_digest=assets_digest(),
                          obs_keys=len(b.obs_keys()))
     return ep

@@ -9,6 +9,9 @@ A batch is described by one YAML file (see docs/running.md for the scope of this
     machine:  {parallel: 4, threads: 1, gpu: 0, ...}                       how to run it here; may be replaced when a batch moves
     dev:      {...}                                                         development knobs; using any marks the batch not formal
 
+For the public development requests of one scene use `select: {tasks: primary, models: [opus]}`
+and `dev: {profile: standard}`. The catalog fixes one robot and opening per request.
+
 Settings fall into four kinds and only two of them are in this file:
   - what the benchmark IS (physics, grading constants, image sizes, the 24 h budget, the tools) is in the repository and cannot be set here;
   - what to run (`select`, `models`) and how to run it on this machine (`machine`) are set here;
@@ -26,6 +29,7 @@ import copy
 import json
 import os
 import re
+from pathlib import Path
 
 HARNESSES = ("claude_code", "codex")
 MOTION_TIERS = ("compact", "fine")              # compact: 10 frames per simulated second with a 0.1 mm threshold; fine: 30, lossless
@@ -54,6 +58,7 @@ MACHINE_DEFAULTS = dict(
 )
 SELECT_DEFAULTS = dict(tasks="all", robots="all", models=None, episodes=1)
 DEV_KEYS = dict(
+    depth_archive=str,              # quantized: convert depth copies at final sealing, never live observations
     robot=str,                      # e.g. the stand-in robot, for checks of the task files and the grading
     images=str,                     # another image back end
     profile=str,                    # a tool profile other than the task's
@@ -99,6 +104,14 @@ def _names(value, known, where, problems):
     return list(value)
 
 
+def depth_archive(cfg):
+    """Missing is the unmarked legacy format. Never infer opt-in from the machine or an episode folder."""
+    mode = cfg["dev"].get("depth_archive", "raw")
+    if mode not in ("raw", "quantized") or (mode == "quantized" and cfg["formal"] is not False):
+        raise ConfigError([("dev.depth_archive", "expected raw or quantized (development only)")])
+    return mode
+
+
 def selection_problems(tasks, calibration, formal):
     """Keep explicitly requested calibration cases in their own development batch."""
     if any(name in calibration for name in tasks):
@@ -109,6 +122,23 @@ def selection_problems(tasks, calibration, formal):
         ids = [calibration[name] for name in tasks if name in calibration]
         if len(ids) != len(set(ids)):
             yield ("select.tasks", "two revisions of the same service cannot share a batch")
+
+
+def _primary(scene, tasks):
+    """Resolve the catalog assignments once, including task folders whose names differ from their service IDs."""
+    from .. import catalog
+    from .task import current_services
+
+    try:
+        rows = [r for r in catalog.requests() if r["scene"] == scene]
+    except (OSError, ValueError) as exc:
+        raise ConfigError([("select.tasks", f"cannot verify public catalog: {exc}")]) from exc
+    assigned = {Path(r["file"]).parent.name: r for r in rows}
+    if not rows or current_services(scene, tasks) != {t: r["id"] for t, r in assigned.items()}:
+        raise ConfigError([("select.tasks", "primary requires the current task folders for every catalog request in the scene")])
+    if any(type(r["ordinal"]) is not int or not 0 <= r["ordinal"] < r["starts"] for r in rows):
+        raise ConfigError([("select.tasks", "invalid primary opening in the public catalog")])
+    return [dict(task=t, robot=r["robot"], episode=r["ordinal"]) for t, r in assigned.items()]
 
 
 def validate(raw, known_tasks, known_robots):
@@ -138,6 +168,8 @@ def validate(raw, known_tasks, known_robots):
             else:
                 dev[k] = copy.deepcopy(dev_raw[k])
 
+    if dev.get("depth_archive", "raw") not in ("raw", "quantized"):
+        problems.append(("dev.depth_archive", "must be raw or quantized"))
     if dev.get("images") == "mujoco_proxy" and cfg["scene"] not in PROXY_SCENES:
         problems.append(("dev.images", "mujoco_proxy is a development diagnostic for S02, S06 and HOME only"))
     models_raw = raw.get("models")
@@ -172,14 +204,29 @@ def validate(raw, known_tasks, known_robots):
     calibration = DEVELOPMENT.get(cfg["scene"], {}) if isinstance(cfg["scene"], str) else {}
     # Adding calibration tasks must never expand an existing batch, including a development batch.
     tasks = [name for name in known_tasks if sel["tasks"] != "all" or name not in calibration]
-    if sel["tasks"] == "services" and isinstance(cfg["scene"], str):
+    primary = None
+    if sel["tasks"] == "primary":
+        for key in ("robots", "episodes"):
+            if key in sel_raw:
+                problems.append((f"select.{key}", "omit this key; primary uses the catalog assignment"))
+        if "robot" in dev:
+            problems.append(("dev.robot", "primary cannot override the catalog robot"))
+        primary = _primary(cfg["scene"], tasks)
+        sel["tasks"] = [row["task"] for row in primary]
+        sel["robots"] = list(dict.fromkeys(row["robot"] for row in primary))
+    elif sel["tasks"] == "services" and isinstance(cfg["scene"], str):
         tasks = list(current_services(cfg["scene"], tasks))
         sel["tasks"] = "all"
     select = dict(tasks=_names(sel["tasks"], tasks, "select.tasks", problems),
                   robots=[dev["robot"]] if "robot" in dev else _names(sel["robots"], list(known_robots), "select.robots", problems),
                   models=_names(sel["models"] if sel["models"] is not None else "all", list(models), "select.models", problems),
                   episodes=sel["episodes"])
-    problems.extend(selection_problems(select["tasks"], calibration, not dev))
+    if primary is not None:
+        select["primary"] = primary
+    if primary is not None and not dev:
+        problems.append(("select.tasks", "primary requires a nonempty dev section"))
+    else:
+        problems.extend(selection_problems(select["tasks"], calibration, not dev))
     if "robot" in dev and dev["robot"] not in robots_known:
         problems.append(("dev.robot", f"no such robot: {dev['robot']!r}"))
     if "robot" in dev and "robots" in sel_raw:
@@ -253,6 +300,9 @@ def load(path, known_tasks, known_robots, machine_overrides=None):
 def episodes(cfg):
     """The episodes of a batch, in a fixed order: [{task, robot, model, episode}], episode counted from 0. The random variation of an
     episode follows from (task, episode) alone and cannot be configured."""
+    sel = cfg["select"]
+    if "primary" in sel:
+        return [dict(row, model=m) for row in sel["primary"] for m in sel["models"]]
     return [dict(task=t, robot=r, model=m, episode=e)
             for t in cfg["select"]["tasks"] for r in cfg["select"]["robots"] for m in cfg["select"]["models"] for e in range(cfg["select"]["episodes"])]
 
@@ -271,6 +321,7 @@ def freeze(cfg, folder, release=None, check_only=False):
     """Write the effective configuration to <folder>/batch.json when the batch starts. If the file exists the batch is being
     continued: everything except `machine` must be the same as what is frozen (otherwise ConfigError), and `machine` is replaced.
     Each (re)start is appended to `segments` with the machine section it used. Returns the frozen dict."""
+    mode = depth_archive(cfg)
     path = os.path.join(folder, "batch.json")
     seg = dict(machine=cfg["machine"])
     if os.path.exists(path):
@@ -282,6 +333,8 @@ def freeze(cfg, folder, release=None, check_only=False):
             raise ConfigError([("release", "the benchmark version differs from the one this batch was started with")])
         frozen = dict(old, machine=cfg["machine"], segments=old.get("segments", []) + [seg])
     else:
+        if mode == "quantized" and os.path.isdir(folder) and os.listdir(folder):
+            raise ConfigError([("dev.depth_archive", "start a new batch; refusing to adopt an unfrozen directory")])
         frozen = dict(name=cfg["name"], scene=cfg["scene"], formal=cfg["formal"], release=release, select=cfg["select"], models=cfg["models"],
                       dev=cfg["dev"], machine=cfg["machine"], segments=[seg])
     if check_only:                  # validate before probing a model or recording a new segment
@@ -306,9 +359,13 @@ def plan_text(cfg):
     """What `--dry-run` prints: the effective values and the number of episodes."""
     from .task import scene_label
     eps = episodes(cfg)
+    sel = cfg["select"]
+    if "primary" in sel:
+        plan = f"{len(sel['primary'])} primary requests (assigned robot and opening) x {len(sel['models'])} models"
+    else:
+        plan = f"{len(sel['tasks'])} tasks x {len(sel['robots'])} robots x {len(sel['models'])} models x {sel['episodes']} episodes"
     lines = [f"batch {cfg['name']}  scene {scene_label(cfg['scene'])}  {'formal' if cfg['formal'] else 'NOT formal (dev section used)'}",
-             f"  {len(cfg['select']['tasks'])} tasks x {len(cfg['select']['robots'])} robots x {len(cfg['select']['models'])} models x "
-             f"{cfg['select']['episodes']} episodes = {len(eps)} episodes"]
+             f"  {plan} = {len(eps)} episodes"]
     for k, m in cfg["models"].items():
         lines.append(f"  model {k}: {m['harness']} {m['model']}" + (f" effort {m['effort']}" if m.get("effort") else ""))
     lines += [f"  machine.{k}: {v}" for k, v in cfg["machine"].items()]

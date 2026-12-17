@@ -30,13 +30,33 @@ With the [verified scene pack](assets.md) installed, run `MUJOCO_GL=disable pyth
 
 ## Pick a task and opening
 
-The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-based primary `ordinal`. The catalog display counts from one. For D06-22 and X01-01, the designated opening is the second of two; every other task has one. Do not multiply 240 by three or use a batch cross-product as a primary score. Use `services` for the current development set. The earlier 20 tasks are maintained in a [separate revision](install.md#earlier-simulator).
+The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-based primary `ordinal`. The catalog display counts from one. For D06-22 and X01-01, the designated opening is the second of two; every other task has one. The earlier 20 tasks are maintained in a [separate revision](install.md#earlier-simulator).
 
 Each task directory holds three files. `public.yaml` contains the request and opening. `private.yaml` supplies evaluator-only setup, randomization and grading; `synthetic.yaml` supplies authored logic tests. These are development fixtures, not unseen test data. The model must not read the checkout, evaluator install, request index or grader records. Keep them outside its environment and supply only the projected request, interface and permitted observations. Do not install the evaluator in the model's interpreter.
 
 To try the assigned robot without a model, [record a script and inspect the motion](offline.md). The offline `grade` command checks the recording without replaying physics or awarding credit. Use `grade --replay` only when you want to re-simulate and evaluate the task.
 
 See [what to keep after a run](recordings.md) for disk usage, replay files and optional depth archives.
+
+### Plan one episode per request
+
+Use `select.tasks: primary` for the [assigned robot and opening](benchmark.md) of each request. This development batch selects all 30 kitchen requests for one model. It is not a formal evaluation:
+
+```yaml
+name: kitchen-primary
+scene: s02
+select: {tasks: primary, models: [pilot]}
+models:
+  pilot: {harness: codex, model: REPLACE_WITH_MODEL_ID}
+dev: {profile: standard}
+```
+
+`pilot` is a local key, not the model ID. It appears in episode names such as `d02-06__tiago_dual__pilot__00` (task folder, robot, model key, zero-based opening). Replace the placeholder before use. A valid plan is not a preflight check: you still need the [simulator inputs](#before-simulating-a-room), configured model tool and authorization. A live run can incur charges.
+
+- **Primary:** Omit `select.robots`, `select.episodes` and `dev.robot`. Keep a nonempty `dev` section. Each selected model gets the same assignments. For all 240 requests per model, use seven distinct batch names, one per scene: `s01` through `s06` (30 each) and `home` (60). G1, TIAGo Dual and RB-Y1 each have 80 assignments.
+- **Services:** `select.tasks: services` selects the current task folders but still combines them with the selected robots, models and episode numbers. Use it for comparisons, not the primary plan.
+
+The batch freezes its selection at first launch. Use a new name for a different plan or to opt into [quantized depth archives](depth-archive.md).
 
 ## Choose a camera view
 

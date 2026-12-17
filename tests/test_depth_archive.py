@@ -2,6 +2,8 @@
 import importlib.util
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -12,6 +14,7 @@ if importlib.util.find_spec('numpy') is None or importlib.util.find_spec('zstand
 
 import numpy as np
 
+from roboaide.harness import depth_archive as codec
 from tools import depth_archive as archive
 
 
@@ -34,6 +37,7 @@ class DepthArchive(unittest.TestCase):
             x[0, 0] = bad
             data = npy(x)
             self.assertEqual(archive.pack(data, scale), archive.pack(data))
+            self.assertEqual(codec.verify(data, archive.pack(data, scale), scale), 0)
             self.assertEqual(archive.unpack(archive.pack(data, scale)), data)
 
     def test_quantization_and_nan_mask(self):
@@ -42,6 +46,7 @@ class DepthArchive(unittest.TestCase):
             for image in (x, x[:, :1], x[:, 2:3], np.full((2, 2), np.nan, dtype='<f4')):
                 blob = archive.pack(npy(image), k)
                 self.assertEqual(archive.HEADER.unpack_from(blob)[1], k)
+                self.assertEqual(codec.verify(npy(image), blob, k), k)
                 y = np.load(io.BytesIO(archive.unpack(blob)), allow_pickle=False)
                 self.assertEqual(y.dtype, image.dtype)
                 np.testing.assert_array_equal(np.isnan(y), np.isnan(image))
@@ -61,6 +66,35 @@ class DepthArchive(unittest.TestCase):
         wrong[archive.HEADER.size - 1] ^= 1
         with self.assertRaisesRegex(ValueError, 'mask'):
             archive.unpack(bytes(wrong) + archive.SHA(wrong).digest())
+
+    def test_verify_policy_and_source(self):
+        data = npy(np.array([[1.125, np.nan]], dtype='<f4'))  # 112.5 head steps rounds to 112
+        exact, head, wrist = (codec.pack(data, k) for k in (0, 100, 1000))
+        self.assertEqual(codec.verify(data, exact, 0), 0)
+        self.assertEqual(codec.verify(data, head, 100), 100)
+        for blob, requested in [(head, 0), (head, 1000), (wrist, 100), (exact, 100), (exact, 1)]:
+            with self.assertRaises(ValueError):
+                codec.verify(data, blob, requested)
+        for wrong in ([[1.13, np.nan]], [[np.nan, 1.125]], [[1.125], [np.nan]]):
+            with self.assertRaises(ValueError):
+                codec.verify(data, codec.pack(npy(np.array(wrong, dtype='<f4')), 100), 100)
+        x = np.array([[np.inf, np.nan]], dtype='<f4')
+        fallback = codec.pack(npy(x), 1000)
+        x.view('<u4')[0, 1] ^= 1  # same NaN mask, different source bytes
+        with self.assertRaisesRegex(ValueError, 'source bytes'):
+            codec.verify(npy(x), fallback, 1000)
+
+    def test_source_cli_without_install(self):
+        self.assertIs(archive.pack, codec.pack)
+        self.assertIs(archive.verify, codec.verify)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = root / 'depth.npy'
+            path.write_bytes(npy(np.array([[0.025, np.nan]], dtype='<f4')))
+            cmd = [sys.executable, '-IB', str(Path(archive.__file__).resolve())]
+            subprocess.run([*cmd, 'pack', 'depth.npy', 'frame.rad'], cwd=root, check=True, capture_output=True)
+            subprocess.run([*cmd, 'restore', 'frame.rad', 'copy.npy'], cwd=root, check=True, capture_output=True)
+            self.assertEqual((root / 'copy.npy').read_bytes(), path.read_bytes())
 
     def test_cli_opt_in_and_exclusive_writes(self):
         with tempfile.TemporaryDirectory() as folder, redirect_stderr(io.StringIO()):

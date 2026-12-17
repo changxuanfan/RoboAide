@@ -1,0 +1,170 @@
+"""Synthetic batch archive lifecycle. No model, robot, scene files or network."""
+import importlib.util
+import json
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from roboaide.harness import batch, config, records, runner
+
+codec = unittest.skipUnless(importlib.util.find_spec('zstandard'), 'Optional depth codec')
+
+
+class DepthBatch(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.raw = dict(name='trial', select={}, models={'demo': dict(harness='codex', model='unused')},
+                        machine={'runs_dir': str(self.root)})
+        self.cfg = self.setting(depth_archive='quantized')
+        self.ep, = config.episodes(self.cfg)
+        self.name = config.episode_name(self.ep)
+        self.folder = self.root / 'trial'
+        self.original = self.folder / self.name
+        self.tar = self.folder / (self.name + '.tar')
+        self.index = self.folder / batch.INDEX
+        task = SimpleNamespace(id='demo', scene='s01', dir=str(self.root), calibration=None,
+                               public={'tool_profile': 'standard'}, meta={'class': 'demo', 'split': 'dev'},
+                               hashes=lambda: dict(task='example'))
+        self.enterContext(patch('roboaide.harness.task.Task', return_value=task))
+        self.enterContext(patch.object(runner, 'realize', return_value={'episode': 0}))
+        self.enterContext(patch.object(runner, 'code_version', return_value={'tree_sha': 'test'}))
+        self.enterContext(patch.object(runner, 'scene_options', return_value={'robot': 'tiago_dual'}))
+        self.enterContext(patch.object(runner.fetch, 'require_robot_sources'))
+        self.enterContext(patch.object(batch, 'depth_threads', return_value=1))
+        self.launch = self.enterContext(patch.object(runner, 'run_model_tool', side_effect=self.finish))
+
+    def setting(self, **dev):
+        return config.validate(dict(self.raw, dev=dev), ['demo'], ['tiago_dual'])
+
+    def finish(self, folder, **kwargs):
+        self.assertFalse(self.tar.exists())
+        log = records.EpisodeRecords(folder)
+        try:
+            log.note('start')
+            log.frame(0., lambda: [0.], force=True)
+            log.result(dict(state='finished', grade=dict(task_id='demo', valid=True, terminated='done',
+                                                         success=False, milestone_score=0., efficiency={})))
+        finally:
+            log.close()
+
+    def execute(self, cfg=None):
+        return batch.run(cfg or self.cfg, str(self.root), say=lambda _: None)
+
+    def test_opt_in_is_frozen_and_never_formal(self):
+        self.assertTrue(self.setting()['formal'])
+        self.assertNotIn('depth_archive', self.setting()['dev'])
+        self.assertFalse(self.cfg['formal'])
+        for mode in ('', None, True, 'head', 'lossless', 'QUANTIZED'):
+            with self.subTest(mode=mode), self.assertRaisesRegex(config.ConfigError, 'dev.depth_archive'):
+                self.setting(depth_archive=mode)
+        for key, name in [('tasks', 'demo'), ('models', 'demo'), ('robots', 'tiago_dual')]:
+            with self.subTest(key=key), self.assertRaisesRegex(config.ConfigError, 'twice'):
+                config.validate(dict(self.raw, select={key: [name, name]}), ['demo'], ['tiago_dual'])
+        with self.assertRaises(config.ConfigError):
+            config.with_machine(self.cfg, {'depth_archive': 'raw'})
+        with self.assertRaises(config.ConfigError):
+            batch.check_inputs(dict(self.cfg, formal=True))
+        with self.assertRaises(ValueError):
+            runner.prepare_run('demo', formal=True, depth_archive='quantized')
+        for formal in (True, None):
+            with self.assertRaises(ValueError):
+                runner.build_episode(None, dict(formal=formal, depth_archive='quantized'))
+        self.folder.mkdir()
+        (self.folder / 'legacy').touch()
+        with self.assertRaises(config.ConfigError):
+            config.freeze(self.cfg, self.folder)
+        config.freeze(self.setting(depth_archive='raw'), self.folder)
+        with self.assertRaises(config.ConfigError):
+            config.freeze(self.cfg, self.folder)
+        self.launch.assert_not_called()
+
+    def test_raw_keeps_legacy_format_and_dependency_is_lazy(self):
+        probe = Mock()
+        with patch.dict(sys.modules, {'zstandard': None}):
+            with self.assertRaisesRegex(config.ConfigError, 'zstandard'):
+                batch.run(self.cfg, str(self.root), before_start=probe)
+            probe.assert_not_called()
+            self.launch.assert_not_called()
+            self.assertEqual(self.execute(self.setting(depth_archive='raw'))['sealed'], 1)
+        self.assertNotIn('depth_archive', json.loads(self.index.read_text()))
+        self.assertNotIn('depth_archive', records.read_json_member(self.tar, records.MANIFEST))
+        with tarfile.open(self.tar) as arc:
+            self.assertNotIn('depth_archive/index.json', arc.getnames())
+        with self.assertRaises(records.SealError):
+            batch._check_owner(self.cfg, self.ep, str(self.root), self.tar)
+
+    @codec
+    def test_verified_index_and_resume(self):
+        self.assertEqual(self.execute()['sealed'], 1)
+        self.assertFalse(self.original.exists())
+        row = json.loads(self.index.read_text())
+        self.assertEqual(row['depth_archive'], 'quantized')
+        m = records.read_json_member(self.tar, records.MANIFEST)
+        self.assertEqual(m['depth_archive'], 'quantized')
+        self.assertIs(m['formal'], False)
+        backend = SimpleNamespace(model=None, info={}, obs_keys=lambda: ())
+        with (patch.object(runner, 'build_backend', return_value=(backend, {})),
+              patch('roboaide.harness.episode.Episode', return_value=SimpleNamespace()),
+              patch.object(runner, 'fingerprint'), patch.object(runner, 'assets_digest')):
+            self.assertEqual(runner.build_episode(None, m).depth_archive, 'quantized')
+        with patch.object(records, 'check_depth_archive', side_effect=records.SealError('corrupt')):
+            for line in (json.dumps(row), ''):
+                self.index.write_text(line)
+                with self.assertRaisesRegex(records.SealError, 'corrupt'):
+                    self.execute()
+        del row['depth_archive']
+        self.index.write_text(json.dumps(row))
+        with self.assertRaisesRegex(records.SealError, 'depth_archive'):
+            self.execute()
+        self.index.write_text('')
+        self.assertEqual(self.execute()['sealed'], 1)
+        self.tar.rename(self.root / 'held.tar')
+        with self.assertRaisesRegex(records.SealError, 'missing indexed'):
+            self.execute()
+        self.launch.assert_called_once()
+
+    @codec
+    def test_legacy_folder_rejected_before_probe(self):
+        duplicate = dict(self.cfg, select=dict(self.cfg['select'], models=['demo', 'demo']))
+        with self.assertRaisesRegex(config.ConfigError, 'distinct archive names'):
+            batch.check_inputs(duplicate)
+        config.freeze(self.cfg, self.folder, release='test')
+        self.original.mkdir()
+        manifest = self.original / records.MANIFEST
+        manifest.write_text(json.dumps(dict(scene=dict(id='s01'), formal=False)))
+        probe = Mock()
+        with self.assertRaisesRegex(records.SealError, 'depth_archive'):
+            batch.run(self.cfg, str(self.root), before_start=probe)
+        probe.assert_not_called()
+        self.launch.assert_not_called()
+        self.assertTrue(manifest.exists())
+
+    @codec
+    def test_round_trip_or_conversion_failure_keeps_original(self):
+        with patch.object(records, 'seal', side_effect=records.SealError('no conversion')):
+            self.assertEqual(self.execute()['sealed'], 0)
+        with patch.object(records, 'check_sealed', return_value=False):
+            self.assertEqual(self.execute()['sealed'], 0)
+        with patch.object(records, 'check_depth_archive', side_effect=records.SealError('bad payload')):
+            self.assertEqual(self.execute()['sealed'], 0)
+        self.assertTrue(self.tar.exists())
+        with patch.object(records, 'check_sealed', return_value=False):
+            with self.assertRaises(records.SealError):
+                self.execute()
+        self.assertTrue((self.original / records.MOTION).exists())
+        self.assertFalse(self.index.exists())
+        self.launch.assert_called_once()
+
+    @codec
+    def test_failed_index_write_keeps_original(self):
+        self.folder.mkdir()
+        config.freeze(self.cfg, self.folder, release='test')
+        self.index.mkdir()  # appending the index must fail
+        with self.assertRaises(OSError):
+            batch._run_pending(self.cfg, str(self.root), str(self.folder), [self.ep], {}, None, lambda _: None)
+        self.assertTrue(self.tar.exists())
+        self.assertTrue((self.original / records.MOTION).exists())
