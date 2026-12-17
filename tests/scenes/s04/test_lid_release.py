@@ -48,6 +48,28 @@ class LidRelease(TestCase):
         self.assertFalse(self.complete(.502))
         self.assertTrue(self.complete(1.002))
 
+    def test_mat_and_lid_witnesses_in_a_large_table(self):
+        # Keep the floor reaction and both wheel loads at their original row IDs.
+        n = 160
+        for key in ('body', 'geom', 'frame', 'pos', 'dist'):
+            values = getattr(self.t, key)
+            padding = np.zeros((n, *values.shape[1:]), dtype=values.dtype)
+            setattr(self.t, key, np.concatenate((padding, values)))
+        self.t.active = np.concatenate((np.ones(n, dtype=bool), self.t.active))
+        calls = []
+
+        def force(k):
+            calls.append(k)
+            return self.f[k - n]
+
+        self.t.force = force
+        self.assertFalse(self.complete(0.))
+        self.assertTrue(self.complete(.5))
+        self.assertEqual(calls, [n, n + 1, n + 2] * 2)
+        self.t.body[-1] = (6, 5)  # A basket props the lid, without touching the robot.
+        self.t.active[-1] = True
+        self.assertFalse(self.complete(.501))
+
     def test_not_just_any_mat_contact(self):
         self.assertFalse(self.complete(0.))
         for pair in ((4, 1), (1, 6), (5, 6), (5, 4), (2, 6)):

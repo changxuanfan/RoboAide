@@ -4,21 +4,35 @@ import numpy as np
 from roboaide.physics import contacts
 
 
+def robot_contact_rows(table, robot_bodies, *, include_body=None):
+    """Yield (row, first body, second body) across the robot boundary, in table order.
+
+    Include active sleeping contacts, even at positive distance. A support check
+    may also need every contact of one body, such as a mat touching the floor.
+    """
+    active = table.active
+    prefiltered = np.count_nonzero(active) >= 128
+    if prefiltered:
+        on_robot = np.isin(table.body, list(robot_bodies))
+        selected = on_robot[:, 0] ^ on_robot[:, 1]
+        if include_body is not None:
+            first, second = table.body.T
+            selected |= (first == include_body) | (second == include_body)
+        active = active & selected
+
+    rows = np.flatnonzero(active)
+    first, second = table.body[rows].T
+    for k, i, j in zip(rows, first, second, strict=True):
+        if prefiltered or (i in robot_bodies) != (j in robot_bodies) or include_body in (i, j):
+            yield k, i, j
+
+
 def released(b, *, living=False):
     """A held item or direct prop contact invalidates the current hold, not the whole episode."""
     if b.robot_state()['holding']:
         return False
     table = contacts.table(b.model, b.data)
-    # On large contact tables, preselect robot crossings before iterating.
-    # Keep active rows in order, including sleepers and positive-distance rows.
-    active = table.active
-    prefiltered = np.count_nonzero(active) >= 128
-    if prefiltered:
-        on_robot = np.isin(table.body, list(b.robot_bodies))
-        active = active & (on_robot[:, 0] ^ on_robot[:, 1])
-    for i, j in table.body[active]:
-        if not prefiltered and (i in b.robot_bodies) == (j in b.robot_bodies):
-            continue
+    for _, i, j in robot_contact_rows(table, b.robot_bodies):
         other = j if i in b.robot_bodies else i
         if other == 0:
             continue

@@ -643,8 +643,9 @@ class Trace:
         self.t.append(float(t))
         self.call.append(int(call))
         for k, v in values.items():
-            col = self.sig.setdefault(k, [False] * n)
-            col.append(bool(v))
+            if k not in self.sig:
+                self.sig[k] = [False] * n
+            self.sig[k].append(bool(v))
         for k, col in self.sig.items():
             if len(col) <= n:
                 col.append(col[-1] if col else False)

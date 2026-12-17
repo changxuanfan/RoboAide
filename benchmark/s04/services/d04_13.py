@@ -1,7 +1,7 @@
 """Raise the lid alone without changing the adjacent support rail."""
 import numpy as np
 
-from benchmark.services.equipment import released
+from benchmark.services.equipment import released, robot_contact_rows
 from benchmark.services.measure import joint
 from roboaide.physics import contacts
 
@@ -39,10 +39,10 @@ def _parked(b, table, state):
             return False
     floor = wheels = shear = 0.
     mu = np.inf
-    for k in table.active.nonzero()[0]:
-        i, j = table.body[k]
+    for k, i, j in robot_contact_rows(table, b.robot_bodies, include_body=mat):
         if mat not in (i, j):
-            if i and j and (i in b.robot_bodies) != (j in b.robot_bodies):
+            # All remaining rows cross the robot boundary. Only the world is exempt.
+            if i and j:
                 return False
             continue
         other = j if i == mat else i
@@ -97,8 +97,9 @@ class Lid(Monitor):
         # A propped lid is not an unsupported endpoint. Only the toilet
         # assembly itself may touch it during the dwell.
         lid = b.model.body('toilet_lid').id
-        for i, j in table.body[table.active]:
-            if lid in (i, j) and not b.model.body(j if i == lid else i).name.startswith('toilet_'):
+        first, second = table.body.T
+        for i, j in table.body[table.active & ((first == lid) | (second == lid))]:
+            if not b.model.body(j if i == lid else i).name.startswith('toilet_'):
                 return False
         return True
 

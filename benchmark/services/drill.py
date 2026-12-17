@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from roboaide.physics import contacts
 
-from .equipment import released
+from .equipment import released, robot_contact_rows
 from .measure import held
 
 
@@ -36,11 +36,10 @@ class LineDrill:
     def protected_contact(self, b):
         if self.bedside:
             table = contacts.table(b.model, b.data)
-            for i, j in table.body[table.active]:
-                if (i in b.robot_bodies) != (j in b.robot_bodies):
-                    other = j if i in b.robot_bodies else i
-                    if b.model.body(other).name.startswith(('call_button_', 'keypad_phone_')):
-                        return True
+            for _, i, j in robot_contact_rows(table, b.robot_bodies):
+                other = j if i in b.robot_bodies else i
+                if b.model.body(other).name.startswith(('call_button_', 'keypad_phone_')):
+                    return True
         return False
 
     def sample(self, b):

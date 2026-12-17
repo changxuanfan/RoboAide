@@ -1,5 +1,6 @@
 """Device release in S03, counting only the owner's feet as rug supports."""
 
+from benchmark.services.equipment import robot_contact_rows
 from roboaide.physics import contacts
 
 _G1_FEET = frozenset(("robot/left_ankle_roll_link", "robot/right_ankle_roll_link"))
@@ -10,9 +11,7 @@ def clear_g1(b):
     if b.robot_state()["holding"]:
         return False
     table = contacts.table(b.model, b.data)
-    for i, j in table.body[table.active]:
-        if (i in b.robot_bodies) == (j in b.robot_bodies):
-            continue
+    for _, i, j in robot_contact_rows(table, b.robot_bodies):
         link, env = (i, j) if i in b.robot_bodies else (j, i)
         name = b.model.body(env).name
         if not env or name.startswith("world__cell"):

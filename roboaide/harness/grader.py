@@ -523,8 +523,12 @@ class Grader:
                     started.append(st["id"])
                     changed = True
                 if rec["start"] is not None and rec["end"] is None:
-                    v, _ = predicates.evaluate(st["complete"], tr, rec["start"], i)
-                    if predicates.truth(v, tr, rec["start"], i):
+                    # Only the last value matters before done for a state formula. An event
+                    # still sees the whole stage. Final scoring needs the full history.
+                    first = rec["start"]
+                    at = i if tr.done_i is None and predicates.is_state(st["complete"]) else first
+                    v, _ = predicates.evaluate(st["complete"], tr, at, i, e0=first)
+                    if predicates.truth(v, tr, at, i):
                         rec["end"] = i
                         completed.append(st["id"])
                         changed = True
