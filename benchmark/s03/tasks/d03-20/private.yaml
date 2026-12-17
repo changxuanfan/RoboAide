@@ -1,6 +1,6 @@
 meta:
   schema_version: 1
-  id: s03-file-parcel-notice
+  id: s03-d03-20
   title: Inspect the porch mailbox and file only an exposed parcel notice
   scene: s03
   class: general

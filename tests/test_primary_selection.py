@@ -39,13 +39,12 @@ class PrimarySelection(unittest.TestCase):
         self.assertEqual(len({config.episode_name(e) for e in plans}), 240)
         self.assertEqual(Counter(e['robot'] for e in plans), dict(g1=80, tiago_dual=80, rby1a=80))
         self.assertEqual(Counter(r['id'][0] for r in rows), {'D': 180, 'X': 60})
-        self.assertEqual({e['task'] for e in plans if e['episode']}, {'pass-the-pacifier', 'x01-01'})
+        self.assertEqual({e['task'] for e in plans if e['episode']}, {'d06-22', 'x01-01'})
         names = {config.episode_name(e) for e in plans}
         self.assertIn('d02-06__tiago_dual__first__00', names)
-        self.assertIn('pass-the-pacifier__g1__first__01', names)
+        self.assertIn('d06-22__g1__first__01', names)
         self.assertIn('x01-01__tiago_dual__first__01', names)
-        self.assertTrue({'file-parcel-notice', 'find-helicopter', 'pass-the-pacifier', 'clear-trolley-and-park'}
-                        <= {e['task'] for e in plans})
+        self.assertEqual({e['task'] for e in plans}, {r['id'].lower() for r in rows})
 
     def test_chosen_models_and_frozen_continuation(self):
         raw = request('home')
@@ -83,7 +82,7 @@ class PrimarySelection(unittest.TestCase):
         with patch.object(catalog, 'requests', side_effect=ValueError('bad catalog')), self.assertRaises(config.ConfigError):
             config.validate(raw, known, ROBOTS)
         with self.assertRaises(config.ConfigError):
-            config.validate(request('s06'), [*folders('s06'), 'd06-22'], ROBOTS)
+            config.validate(request('s06'), [n for n in folders('s06') if n != 'd06-22'], ROBOTS)
         rows = catalog.requests()
         row = next(r for r in rows if r['id'] == 'D02-06')
         for ordinal in (-1, 1, False):

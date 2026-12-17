@@ -1,6 +1,6 @@
 meta:
   schema_version: 1
-  id: s05-find-helicopter
+  id: s05-d05-16
   title: Find the child's helicopter and leave the drawers shut
   scene: s05
   class: general

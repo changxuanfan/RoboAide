@@ -4,7 +4,7 @@ The [request index](../benchmark/requests.json) lists one record per task. Each 
 
 ## Download the request table
 
-The [Hugging Face table](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/fa37b3858b942ff719ba3a338e651e9c4dfecbb9/__benchmark__/requests-v1/requests.jsonl) has one JSON object per line. It contains all 240 public requests, not the grading examples or scene files. Each row has `id`, `robot`, `scene`, `instruction`, `opening`, `file` and `sha256`. The last two fields refer to the original YAML file under `benchmark/`, not to the JSON line. Join on `id` to find the opening counts and primary opening in the repository index.
+The [Hugging Face table](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/fa37b3858b942ff719ba3a338e651e9c4dfecbb9/__benchmark__/requests-v1/requests.jsonl) has one JSON object per line. It contains all 240 public requests, not the grading examples or scene files. Each row has `id`, `robot`, `scene`, `instruction`, `opening`, `file` and `sha256`. The last two fields describe the YAML at the time of export. [Join by `id`](#work-with-the-index) for current paths, opening counts and primary openings.
 
 To download just the table from a fixed revision, use a new directory with `curl` and `sha256sum`:
 
@@ -21,7 +21,7 @@ Choose a task to read its original request. `D` identifies a single-room task an
 | --- | --- | --- |
 | 01 · Care room | [D01-01 · The beanie](../benchmark/s01/tasks/d01-01/public.yaml) | [X01-02 · A call-button test](../benchmark/home/tasks/x01-02/public.yaml) |
 | 02 · Kitchen | [D02-10 · A spoon within reach](../benchmark/s02/tasks/d02-10/public.yaml) | [X02-03 · Breakfast notes and supplies](../benchmark/home/tasks/x02-03/public.yaml) |
-| 03 · Living room and entry | [D03-20 · The porch mailbox](../benchmark/s03/tasks/file-parcel-notice/public.yaml) | [X03-03 · A handbell at lunch](../benchmark/home/tasks/x03-03/public.yaml) |
+| 03 · Living room and entry | [D03-20 · The porch mailbox](../benchmark/s03/tasks/d03-20/public.yaml) | [X03-03 · A handbell at lunch](../benchmark/home/tasks/x03-03/public.yaml) |
 | 04 · Accessible bathroom | [D04-12 · Hearing and glasses cases](../benchmark/s04/tasks/d04-12/public.yaml) | [X04-07 · A purse and a brush](../benchmark/home/tasks/x04-07/public.yaml) |
 | 05 · Child’s room | [D05-12 · Access to a basketball](../benchmark/s05/tasks/d05-12/public.yaml) | [X05-07 · A tangerine and a dinosaur](../benchmark/home/tasks/x05-07/public.yaml) |
 | 06 · Nursery | [D06-10 · The changing pad](../benchmark/s06/tasks/d06-10/public.yaml) | [X06-03 · Nap time](../benchmark/home/tasks/x06-03/public.yaml) |
@@ -39,7 +39,18 @@ Both openings mention a beanie, a rolling table and a bedside lamp. Read the two
 
 ## Work with the index
 
-Use `id` for joins and `file` for the path relative to `benchmark/`. Do not construct filenames from IDs. For example, `D03-20` points to [file-parcel-notice](../benchmark/s03/tasks/file-parcel-notice/public.yaml), not a directory named `d03-20`. `sha256` identifies the exact YAML bytes.
+Join the pinned Hugging Face v1 table to [requests.json](../benchmark/requests.json) by `id`, not `file`. Open the **repository** row’s `file` relative to `benchmark/`. Its `sha256` checks the YAML bytes, not the path or JSON line.
+
+Four directories now use the lowercase task ID. The pinned table retains their earlier names:
+
+| Task | v1 directory | Current directory |
+| --- | --- | --- |
+| D03-20 | `file-parcel-notice` | [d03-20](../benchmark/s03/tasks/d03-20/public.yaml) |
+| D05-16 | `find-helicopter` | [d05-16](../benchmark/s05/tasks/d05-16/public.yaml) |
+| D06-22 | `pass-the-pacifier` | [d06-22](../benchmark/s06/tasks/d06-22/public.yaml) |
+| X03-01 | `clear-trolley-and-park` | [x03-01](../benchmark/home/tasks/x03-01/public.yaml) |
+
+Use the matching checkout and assets to resume or replay older runs. Do not rename archived episodes or edit their manifests. Use a fresh batch name with the new paths.
 
 `robot` is the primary assignment. Each robot has 60 single-room and 20 cross-room tasks. The 240 tasks are not a grid of 240 requests times three robots. To inspect the distribution directly from the JSON output, run this from the repository root:
 

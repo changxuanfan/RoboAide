@@ -56,10 +56,25 @@ def code_version():
     return dict(tree_sha=sha(canon(files)), n_files=len(files), git=git, bench_version=VERSION, rpc_version=RPC_VERSION)
 
 
+# Public opening seeds are immutable. These four tasks were renamed after release;
+# preserve the original hash inputs for the draw only, never for paths or run identity.
+_SEED_IDS = {
+    "s03-d03-20": "s03-file-parcel-notice",
+    "s05-d05-16": "s05-find-helicopter",
+    "s06-d06-22": "s06-pass-the-pacifier",
+    "home-x03-01": "home-clear-trolley-and-park",
+}
+
+
+def _opening_seed(task_id, base_seed, episode):
+    key = _SEED_IDS.get(task_id, task_id)
+    return int(sha(f"{base_seed}:{key}:{episode}")[:12], 16)
+
+
 def realize(task, episode):
     """The randomization actually drawn for this episode. Determined only by (base seed, task, episode number); the result goes into the manifest."""
     rd = task.rand
-    seed = int(sha(f"{rd['base_seed']}:{task.id}:{episode}")[:12], 16)
+    seed = _opening_seed(task.id, rd["base_seed"], episode)
     rng = random.Random(seed)
     out = dict(seed=seed, episode=episode, persona=rules.persona_spec(task.role), placements={}, distractors={}, jitter=None)
     for obj in sorted(rd.get("placements", {})):

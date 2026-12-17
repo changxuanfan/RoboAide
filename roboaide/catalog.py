@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent / 'benchmark'
 def requests():
     """Load the 240 public requests and verify the original task files."""
     payload = (ROOT / 'requests.json').read_bytes()
-    if hashlib.sha256(payload).hexdigest() != 'e5e792fe1f62c016502564db6f9a10064e99415554e6982cc800bc1f2fdcd957':
+    if hashlib.sha256(payload).hexdigest() != '9eca39c49c2d258e485261352ea2db2aad105e3baabd9c45e82396fc939f3fab':
         raise ValueError('Public request index changed')
     rows = json.loads(payload)
     expected = {f'{p}{room:02}-{i:02}' for room in range(1, 7) for p, n in [('D', 30), ('X', 10)] for i in range(1, n + 1)}
@@ -22,16 +22,12 @@ def requests():
         raise ValueError('Unexpected robot assignment')
     if {r['id']: r['starts'] for r in rows if r['starts'] != 1} != {'D06-22': 2, 'X01-01': 2}:
         raise ValueError('Unexpected opening counts')
-    found = set()
     for row in rows:
         key = row['id']
         scene = 'home' if key.startswith('X') else 's' + key[1:3]
-        path = Path(row['file'])
-        if (row['scene'] != scene or len(path.parts) != 4 or path.parts[:2] != (scene, 'tasks')
-                or path.name != 'public.yaml' or '..' in path.parts or path in found):
+        if row['scene'] != scene or row['file'] != f'{scene}/tasks/{key.lower()}/public.yaml':
             raise ValueError(f'Invalid task path: {key}')
-        found.add(path)
-        task = ROOT / path
+        task = ROOT / row['file']
         if task.resolve(strict=True) != task or hashlib.sha256(task.read_bytes()).hexdigest() != row['sha256']:
             raise ValueError(f'Public request changed: {key}')
         if not row['instruction'].strip() or not row['opening'].strip():

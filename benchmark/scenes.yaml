@@ -23,7 +23,7 @@ s03:
   adapter: benchmark.s03.adapter
   tasks: s03/tasks
   calibration:
-    file-parcel-notice: D03-20
+    d03-20: D03-20
 s04:
   name: care_bathroom
   title: Accessible bathroom
@@ -35,18 +35,18 @@ s05:
   adapter: benchmark.s05.adapter
   tasks: s05/tasks
   calibration:
-    find-helicopter: D05-16
+    d05-16: D05-16
 s06:
   name: nursery
   title: Nursery
   adapter: benchmark.s06.adapter
   tasks: s06/tasks
   calibration:
-    pass-the-pacifier: D06-22
+    d06-22: D06-22
 home:
   name: home
   title: Whole apartment
   adapter: benchmark.home.adapter
   tasks: home/tasks
   calibration:
-    clear-trolley-and-park: X03-01
+    x03-01: X03-01
