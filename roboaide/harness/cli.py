@@ -169,8 +169,8 @@ def cmd_run(a):
     if a.task.endswith((".yaml", ".yml")):
         if a.render_device:
             raise SystemExit("For a batch, set machine.render_device: cpu and dev.images: blender in the YAML")
-        if a.images == "mujoco_proxy":
-            raise SystemExit("For a batch, set dev.images: mujoco_proxy in the YAML instead of --images")
+        if a.images is not None:
+            raise SystemExit(f"For a batch, set dev.images: {a.images} in the YAML instead of --images")
         return cmd_batch(a)
     from . import runner
     if a.render_device and a.images != "blender":
@@ -396,7 +396,7 @@ def main(argv=None):
     p.add_argument("--robot", help="change the robot (scene option robot): stretch3 / tiago_dual / rby1a / g1; the task file's when not given")
     p.add_argument("--profile", help="change the tool profile: standard (the robot's own interface) / standin_skills (the scripted stand-in of the tests); the task file's when not given")
     p.add_argument("--images", choices=["mujoco", "blender", "mujoco_proxy"],
-                   help="image backend (mujoco_proxy: S02, S06 and HOME development diagnostics only)")
+                   help="lineup default: Blender Cycles; mujoco and mujoco_proxy (S02/S06/HOME only) are development diagnostics")
     p.add_argument("--render-device", choices=["cpu"], help="explicit CPU Cycles and denoising; requires --images blender")
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
     p.add_argument("--cores", type=int, help="with a batch file: CPU cores the batch may use (default min(32, usable - headroom); see roboaide/cores.py)")

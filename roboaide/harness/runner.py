@@ -126,6 +126,32 @@ def _check_images(scene, options, formal):
         raise ValueError("mujoco_proxy is only for S02, S06 and HOME development diagnostics, never formal episodes")
 
 
+def _lineup(scene, options):
+    # S04 and S06 choose TIAGo when the task omits robot. Other adapters default to the stand-in.
+    return options.get("robot", "tiago_dual" if scene in ("s04", "s06") else "standin") != "standin"
+
+
+def _check_live_images(scene, options, formal):
+    from .config import IMAGE_MODES
+    _check_images(scene, options, formal)
+    if "images" in options and options["images"] not in IMAGE_MODES:
+        raise ValueError(f"images must be one of {IMAGE_MODES}")
+    if _lineup(scene, options):
+        if "images" not in options:
+            raise ValueError("No recorded image backend for this robot; start a new run instead of mixing RGB observations")
+        if formal and options["images"] != "blender":
+            raise ValueError("Formal robot observations require Blender Cycles; MuJoCo images are development diagnostics only")
+
+
+def _online_options(task, extra=None, *, formal=False):
+    """Freeze camera selection for new runs, not physics-only recordings or historical replays."""
+    options = dict(scene_options(task, extra))
+    if _lineup(task.scene, options):
+        options.setdefault("images", "blender")
+    _check_live_images(task.scene, options, formal)
+    return options
+
+
 def _check_depth_archive(mode, formal):
     if mode not in ("raw", "quantized") or (mode == "quantized" and formal is not False):
         raise ValueError("depth_archive must be raw or, for development only, quantized")
@@ -135,7 +161,12 @@ def _check_recorded_images(manifest):
     # Check before rewinding a run or starting a model. A saved proxy run must be explicitly nonformal.
     _check_depth_archive(manifest.get("depth_archive", "raw"), manifest.get("formal"))
     scene = manifest.get("scene", {})
-    _check_images(scene.get("id"), scene.get("options"), manifest.get("formal") is not False)
+    options = scene.get("options") or {}
+    _check_live_images(scene.get("id"), options, manifest.get("formal") is not False)
+    kind = manifest.get("agents", {}).get("robot", {}).get("kind")
+    if options.get("images") == "blender" and kind in (*MODEL_TOOLS, "chat", "anthropic"):
+        from .observe import require_blender
+        require_blender()
 
 
 def episode_budget(overrides=None, budget=None):
@@ -151,7 +182,7 @@ def episode_budget(overrides=None, budget=None):
 
 
 def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides=None, isolation="jail", run_id=None, observation=None, scene_options=None,
-                tool_profile=None, budget=None, motion="compact", formal=False, *, depth_archive="raw"):
+                tool_profile=None, budget=None, motion="compact", formal=False, *, depth_archive="raw", capture_only=False):
     """Make the episode folder with its manifest and the robot agent's workspace. Returns the folder.
     scene_options / tool_profile / budget: episode-level settings laid over the task file (another robot, another tool profile, a
     smaller budget). They go into the manifest; the episode runs by the manifest and so does a replay.
@@ -166,8 +197,13 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
     run_dir = os.path.join(runs_root, run_id)
     if formal and task.calibration:
         raise ValueError("calibration tasks cannot run as formal episodes")
-    options = globals()["scene_options"](task, scene_options)
-    _check_images(task.scene, options, formal)
+    if not isinstance(capture_only, bool) or (formal and capture_only):
+        raise ValueError("capture_only must be a boolean and is never formal")
+    if capture_only:
+        options = globals()["scene_options"](task, scene_options)
+        _check_images(task.scene, options, formal)
+    else:
+        options = _online_options(task, scene_options, formal=formal)
     if formal:
         pack = paths.check_pack(strict=True)
     fetch.require_robot_sources([options.get("robot")])
@@ -191,6 +227,8 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
         config=dict(overrides=dict(overrides or {}), constants={k: v[0] for k, v in rules.CONSTANTS.items()}),
         isolation=dict(mode=isolation), records=dict(motion=motion), formal=bool(formal),
         host=dict(python=platform.python_version(), platform=platform.platform(), mujoco=_mujoco_version()))
+    if capture_only:
+        manifest["capture_only"] = True
     if depth_archive == "quantized":
         manifest["depth_archive"] = depth_archive
     if task.calibration:
@@ -300,7 +338,9 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
                 raise records.RunModeError("Recorded depth_archive differs from the requested mode")
             if manifest.get("capture_only", False) is not False:
                 raise records.RunModeError("Offline recording: cannot open an online episode writer")
-        _check_recorded_images(manifest)
+            if saved.get("scene") != manifest.get("scene") or saved.get("formal") is not manifest.get("formal"):
+                raise records.RunModeError("Recorded scene or formal status differs from the requested run")
+            _check_recorded_images(manifest)
     if run_dir is not None and manifest.get("formal"):
         pack = paths.check_pack(strict=True)
         if manifest.get("asset_manifest_sha256", pack) != pack:
@@ -322,13 +362,23 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
     # Old manifests may still name a shared render directory. Formal episodes always start cold, including on resume.
     if manifest.get("formal") and options and "render_cache" in options:
         options = dict(options, render_cache=None)
-    b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if prewarm else None,
+    live = run_dir is not None and not capture_only
+    kind = manifest.get("agents", {}).get("robot", {}).get("kind")
+    # A script may never request a view. Render lazily there and never warm a replay or a recording.
+    warm = live and prewarm and kind not in ("scripted", "inproc")
+    b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if warm else None,
                                 capture_only=capture_only)
+    expected = (options or {}).get("images") if live else None
+    if expected in ("blender", "mujoco_proxy"):
+        from .observe import check_renderer
+        check_renderer(expected, getattr(b, "images", None))
     if play_opening and hasattr(b, "play_opening"):
         b.play_opening()
     log = log or records.EpisodeRecords(run_dir, (manifest.get("records") or {}).get("motion", "compact"))
     ep = Episode(task, b, log, realized, overrides=manifest["config"]["overrides"], observation=manifest.get("observation"),
                  tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"), capture_only=capture_only)
+    if expected is not None:
+        ep.cameras.expected_images = expected
     if depth_archive == "quantized":
         ep.depth_archive = depth_archive
     ep.start_info = dict(randomization=realized, scene=b.info, model_fingerprint=fingerprint(b.model), assets_digest=assets_digest(),
@@ -740,7 +790,7 @@ def run_inproc(task_dir, robot_agent, episode=0, runs_root=None, overrides=None,
         task = Task(task_dir)
         run_dir = None
         manifest = dict(task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, episode),
-                        scene=dict(options=globals()["scene_options"](task, scene_options)), config=dict(overrides=dict(overrides or {})), observation=observation,
+                        scene=dict(options=_online_options(task, scene_options)), config=dict(overrides=dict(overrides or {})), observation=observation,
                         tool_profile=tool_profile, budget=episode_budget(overrides, budget))
     ep = build_episode(run_dir, manifest, prewarm=True)
     ep.log.note("start", **ep.start_info)

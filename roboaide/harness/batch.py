@@ -194,7 +194,10 @@ def _check_owner(cfg, ep, tasks_root, source):
     budget = runner.episode_budget(dev.get("set"), {"time_s": float(dev["budget_h"]) * 3600} if "budget_h" in dev else {})
     if cfg["formal"] and manifest.get("asset_manifest_sha256") != paths.pack_release()["manifest_sha256"]:
         raise records.SealError(f"{source} does not identify the required asset pack")
-    images = dev.get("images", runner.scene_options(task).get("images"))
+    extra = {"robot": ep["robot"]}
+    if "images" in dev:
+        extra["images"] = dev["images"]
+    images = runner._online_options(task, extra, formal=cfg["formal"]).get("images")
     if (manifest["scene"]["options"].get("render_device") == "cpu") != (cfg["machine"].get("render_device") == "cpu"):
         raise records.SealError(f"{source} cannot switch between CPU and GPU rendering; start a new batch")
     if (manifest["run_id"] != config.episode_name(ep) or manifest["formal"] is not cfg["formal"]
@@ -353,6 +356,11 @@ def run(cfg, tasks_root, binaries=None, say=print, before_start=None):
         frozen = config.freeze(cfg, folder, release=release, check_only=True)
         done = _restore_index(frozen, tasks_root, folder, eps)
         if before_start and len(done) < len(eps):
+            # A real model probe may incur cost. Check the selected renderer first.
+            from .observe import require_blender
+            if any(cfg["dev"].get("images", "blender" if e["robot"] != config.STAND_IN else None) == "blender"
+                   for e in eps if config.episode_name(e) not in done):
+                require_blender()
             before_start(cfg)
         frozen = config.freeze(cfg, folder, release=release)
         _run_pending(frozen, tasks_root, folder, eps, done, binaries, say)

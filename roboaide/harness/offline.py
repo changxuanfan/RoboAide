@@ -155,7 +155,7 @@ def record_inproc(task_dir, robot_agent, episode=None, *, runs_root, run_id=None
     pack = paths.check_pack(strict=True)
     # prepare_run creates a fresh folder exclusively, never resumes or overwrites an old run.
     run_dir = runner.prepare_run(task, runs_root=str(root), episode=episode, robot_agent={'kind': 'inproc'},
-                                 isolation='none', run_id=run_id, scene_options=options, motion='compact', formal=False)
+                                 isolation='none', run_id=run_id, scene_options=options, motion='compact', formal=False, capture_only=True)
     folder = Path(run_dir)
     folder.chmod(0o700)  # never depend on the caller’s umask for the recording directory
     manifest = read_json(folder / records.MANIFEST)

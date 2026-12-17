@@ -158,6 +158,24 @@ class BlenderImages:
 IMAGE_BACKENDS = {"mujoco": MujocoImages, "blender": BlenderImages}
 
 
+def require_blender():
+    """Check the worker's Python without loading bpy into the simulation process."""
+    from importlib.util import find_spec
+    if find_spec("bpy") is None:
+        raise RuntimeError('Blender Cycles RGB requires bpy. Install the render extra (pip install -e ".[render]"); no MuJoCo fallback.')
+
+
+def check_renderer(expected, images):
+    """Never let the stand-in default silently replace a requested renderer."""
+    if expected == "blender":
+        from roboaide.render.agent_view import BlenderImages as DirectBlenderImages
+        if isinstance(images, (BlenderImages, DirectBlenderImages)):
+            return
+    elif isinstance(images, MujocoImages) and images.proxy is (expected == "mujoco_proxy"):
+        return
+    raise RuntimeError(f"Expected {expected} RGB, got {type(images).__name__}; refusing to substitute another renderer")
+
+
 def _turned(jpeg, quarter_turns):
     """The JPEG turned by quarter turns counter-clockwise; returns (bytes, width, height)."""
     import io
@@ -172,6 +190,7 @@ def _turned(jpeg, quarter_turns):
 class Cameras:
     def __init__(self, ep, observation, images=None):
         self.ep, self.observation, self.images = ep, observation, images or MujocoImages()
+        self.expected_images = None  # set from the live manifest only; replay and capture never render
         b = ep.b
         self.fixed = {} if getattr(b.robot, "ROBOT_CAMERAS_ONLY", False) else dict(getattr(b.reg, "cameras", {}))      # the line-up robot layer never gets the room cameras
         rc = b.robot.cameras() if hasattr(b.robot, "cameras") else {}
@@ -218,6 +237,10 @@ class Cameras:
             return [], f"there is no camera {bad}; the cameras are {self.names()}"
         if len(names) > MAX_IMAGES_PER_CALL:
             return [], f"at most {MAX_IMAGES_PER_CALL} images per call"
+        if names and ep.log.dir and not ep.log.mute and self.expected_images is not None:
+            check_renderer(self.expected_images, self.images)
+            if self.expected_images == "blender":
+                require_blender()
         out, size = [], SIZES[self.observation]
         for n in names:
             self.n += 1

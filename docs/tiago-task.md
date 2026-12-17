@@ -30,7 +30,7 @@ Open `kitchen-view/before.jpg` and `after.jpg`. TIAGo turns its head by 0.05 rad
 
 **These are collision shapes, not surface materials.** Plain MuJoCo can show little more than the room shell because it hides the collision group used by the furniture. The diagnostic colors those shapes by body. Do not use the colors to judge materials, water levels or reflections.
 
-The example is specific to D02-06. The same diagnostic is available in S02, S06 and HOME. See [Choose a camera view](running.md#choose-a-camera-view) for the three known default-view omissions and how to select the Blender appearance or diagnostic geometry in an existing setup. Only this example selects software EGL for you.
+This example explicitly selects `mujoco_proxy` and software EGL for D02-06. The proxy is available in S02, S06 and HOME. For the [default material view](running.md#choose-a-camera-view) in a new online TIAGo run, install the Blender dependencies instead.
 
 ## Score and replay an unfinished request
 

@@ -35,6 +35,7 @@ HARNESSES = ("claude_code", "codex")
 MOTION_TIERS = ("compact", "fine")              # compact: 10 frames per simulated second with a 0.1 mm threshold; fine: 30, lossless
 RENDER_DEVICES = ("auto", "optix", "cuda", "cpu")  # auto prefers OptiX then CUDA; CPU is explicit
 STAND_IN = "standin"
+IMAGE_MODES = ("blender", "mujoco", "mujoco_proxy")
 PROXY_SCENES = ("s02", "s06", "home")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
@@ -170,6 +171,8 @@ def validate(raw, known_tasks, known_robots):
 
     if dev.get("depth_archive", "raw") not in ("raw", "quantized"):
         problems.append(("dev.depth_archive", "must be raw or quantized"))
+    if "images" in dev and dev["images"] not in IMAGE_MODES:
+        problems.append(("dev.images", f"must be one of {IMAGE_MODES}"))
     if dev.get("images") == "mujoco_proxy" and cfg["scene"] not in PROXY_SCENES:
         problems.append(("dev.images", "mujoco_proxy is a development diagnostic for S02, S06 and HOME only"))
     models_raw = raw.get("models")

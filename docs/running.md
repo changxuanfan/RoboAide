@@ -40,7 +40,7 @@ See [what to keep after a run](recordings.md) for disk usage, replay files and o
 
 ### Plan one episode per request
 
-Save this development example as `kitchen.yaml` in the checkout root. `select.tasks: primary` uses the [assigned robot and opening](benchmark.md) for each of the 30 kitchen requests. Blender shows materials; the default MuJoCo view can miss furniture.
+Save this development example as `kitchen.yaml` in the checkout root. `select.tasks: primary` uses the [assigned robot and opening](benchmark.md) for each of the 30 kitchen requests. This plan explicitly selects [Blender Cycles](#choose-a-camera-view).
 
 ```yaml
 name: kitchen-primary
@@ -78,18 +78,27 @@ Expect **30 episodes**. `pilot` is the model key in names such as `d02-06__tiago
 
 ## Choose a camera view
 
-The default MuJoCo `look` can omit geometry. At the tested TIAGo Dual openings it missed kitchen furniture ([D02-06](../benchmark/s02/tasks/d02-06/public.yaml)), a nursery door and handle ([D06-04](../benchmark/s06/tasks/d06-04/public.yaml)), and a sideboard and its contents in the full home ([X01-01](../benchmark/home/tasks/x01-01/public.yaml)). A missing image feature does not mean the object is absent from physics. These are three examples, not a survey of all openings.
+**New online harness runs with G1, TIAGo Dual or RB-Y1 use Blender Cycles for RGB by default.** This covers `look` and images requested with an action. Install the [rendering dependencies](#cpu-cycles-for-development) before launching a model. If Cycles fails, the harness does not switch to MuJoCo. Scripted runs without RGB requests and [motion-only recordings](offline.md) do not start the renderer.
 
-- For the scene's material appearance, select the Blender image backend (`--images blender` on a single development run) with its rendering dependencies. Verify the view for your task. A renderer override is not a formal benchmark result.
-- For a **geometry diagnostic only**, use `--images mujoco_proxy` on a single development run in S02, S06 or HOME, or set `dev: {images: mujoco_proxy}` in a development batch. This exposes collision shapes in artificial colors, not the appearance of materials, liquids or reflections. Try the [two kitchen views](tiago-task.md#see-the-kitchen-through-the-head-camera) without a model account.
+In [D02-06](../benchmark/s02/tasks/d02-06/public.yaml), the same TIAGo head camera showed a nearly empty kitchen in plain MuJoCo and two open drawers and a trolley in Cycles. The raw depth files matched: depth uses rays cast against physical geometry, not the RGB image. Plain MuJoCo also missed a nursery door and handle in [D06-04](../benchmark/s06/tasks/d06-04/public.yaml) and a sideboard and its contents in [X01-01](../benchmark/home/tasks/x01-01/public.yaml). These checks cover specific views, not every opening.
 
-Choose the renderer before starting a new run, not inside `look`. Keep diagnostic images separate from formal observations. The manifest identifies `mujoco_proxy` and image logs identify `MujocoProxyImages`. Formal runs reject this mode, including on resume. No renderer is substituted automatically.
+Choose the renderer when starting a development run, not inside `look`. Use `--images` for a single task or `dev.images` in a batch YAML file. Do not pass `--images` alongside a YAML file.
+
+| Renderer | Use |
+| --- | --- |
+| `blender` | Materials and lighting. Check the camera view for your task. |
+| `mujoco` | Development diagnostic. Furniture can be missing even when it affects contact and depth. |
+| `mujoco_proxy` | [Collision shapes](tiago-task.md#see-the-kitchen-through-the-head-camera) in artificial colors, only in S02, S06 and HOME. Not suitable for checking materials, water levels or reflections. |
+
+Formal runs reject both diagnostic modes. Choosing Cycles does not turn the 240 development requests into formal tests.
+
+**Comparing runs?** Check `scene.options.images` in the new manifest and `backend` in each image log entry. Use the original checkout for old runs. If a robot run has no recorded renderer, this version will not resume it. Start a fresh run or batch to change renderers. [Physics replay](recordings.md#what-can-i-verify) cannot restore details missing from saved JPEGs.
 
 ### CPU Cycles for development
 
 For a single material image without a model, follow the [TIAGo kitchen example](tiago-smoke.md#see-the-kitchen-through-tiagos-head-camera) first. A working MuJoCo installation alone is not enough: use the verified assets and the locked `bpy` and `trimesh` dependencies in that guide. Occupied tasks also need their resident and controller dependencies.
 
-For an existing single-task development run, add `--images blender --render-device cpu`. In Python pass `scene_options={"images": "blender", "render_device": "cpu"}` to `runner.run_inproc`. For a new development batch, set `dev.images: blender` and `machine.render_device: cpu` in the corresponding YAML sections. Use a new batch name when changing between GPU and CPU. The manifest records the requested device; the image log records the device reported by Cycles.
+For a new single-task development run, add `--images blender --render-device cpu`. In Python pass `scene_options={"images": "blender", "render_device": "cpu"}` and a `runs_root` directory to `runner.run_inproc` so it writes the images. For a new development batch, set `dev.images: blender` and `machine.render_device: cpu` in the corresponding YAML sections. Use a new batch name when changing between GPU and CPU. The manifest records the requested device; the image log records the device reported by Cycles.
 
 This selects CPU rendering and denoising, not a lower-quality preset or a collision preview. The normal agent preset still uses six samples and JPEG quality 85; the low-resolution condition remains separate. CPU rendering can be slow and needs temporary space. Without an explicit CPU request, the Blender backend still prefers the GPU. The renderer accepts frame and lighting requests, not Python commands.
 
