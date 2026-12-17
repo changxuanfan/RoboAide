@@ -1,6 +1,8 @@
 # Review a recording without rerunning physics
 
-`record` simulates a script once. **`grade` checks the recording without running physics or awarding credit.** Only `grade --replay` rebuilds the scene and evaluates the task rules.
+`record` simulates a script once and saves a v2 recording. **`grade` checks the recording without running physics or awarding credit.** Only `grade --replay` rebuilds the scene and evaluates the task rules.
+
+Already have a scored online run? [Read its result or check the recorded conditions](recordings.md#what-can-i-verify) instead. Offline `grade` takes only v2 recordings.
 
 Trusted local development only. There is no sandbox or formal score. Keep scripts, recordings and reports private: scene metadata, command arguments and free text remain visible. Checksums detect corruption, not authorship.
 

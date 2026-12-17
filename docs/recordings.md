@@ -27,8 +27,18 @@ Batch archives keep the raw NPY files by default. [Quantized depth archives](dep
 
 ## What can I verify?
 
-- **Online replay** uses the manifest, complete log and result with matching code, assets and dependencies. It reruns physics and compares state hashes and selected grade fields without calling the model or reading saved images. Check `scene_changed` separately. A match does not verify images, replies or task success.
-- **V2 review** needs the manifest, log, motion and receipt. It checks integrity and inspects poses without scoring. Use `grade --replay` for physics and task evaluation.
+During a scored run, the harness monitors contacts, tracks which objects the robot moves and samples task conditions. These checks run online because a terminal rule can stop an action midway. A v2 pose recording lacks that history.
+
+| What do you want to know? | Use |
+| --- | --- |
+| How did an online batch run score? | Read its row in `index.jsonl` after sealing. For details, see `result.json`. |
+| Which condition failed? | For a supported, trusted online development archive, run [the rule audit](rule-audit.md) (`tools/audit_rules.py`) with the tar’s SHA-256 saved separately at sealing. It checks logged predicates without physics or a new grade. |
+| Does the online run reproduce? | Online replay reruns physics with the original manifest, complete log, result, matching code, assets and dependencies. It compares state hashes and selected grade fields. Check `scene_changed` separately. |
+| What moved in a v2 recording? | [Offline `grade`](offline.md) checks integrity and inspects sampled poses without running physics or scoring. |
+| Did the recorded script meet the task rules? | [Offline `grade --replay`](offline.md#optional-evaluate-the-task) rebuilds the scene and evaluates the v2 actions in simulation. |
+| What would the head camera show? | [CPU Cycles preview](motion-preview.md) renders new views from supported TIAGo Dual v2 poses, not the original observations. |
+
+Online replay does not call the model or verify saved images or replies. A match does not imply task success. None of these checks establishes safety around real people.
 
 Keep `motion.bin` for pose review. Compact motion samples at 10 Hz plus endpoints and stores changes between keyframes. Even the optional online `fine` setting (30 Hz) can miss brief contacts. Neither is video or a continuous force trace.
 
