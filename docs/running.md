@@ -12,6 +12,20 @@ python3 -m unittest discover -s tests -p test_public.py
 
 The spoon request has three written examples. The full set has 741, including 499 expected rejections. `validate services --public` checks the public view only. `roboaide.examples` compares the grader with the expected decisions in the examples. It does not load scene adapters, apply forces or prove that the initial state can be built. Neither command starts an agent.
 
+## Run the repository tests
+
+The full `tests/` directory also checks the scene code, import boundaries and what the agent may see. From the checkout root on Linux x86-64 with CPython 3.13, use a fresh environment:
+
+```bash
+python3.13 -m venv .venv-tests
+. .venv-tests/bin/activate
+python -m pip install --index-url https://pypi.org/simple --only-binary=:all: -c requirements-lock.txt -r requirements-tiago.txt trimesh pytest
+python -m pip check
+MUJOCO_GL=disable python -m pytest -q --strict-config --strict-markers
+```
+
+This reuses the [TIAGo dependency list](../requirements-tiago.txt) for the simulator imports. No robot download, scene pack, GPU or model account is needed. The default selection excludes tests marked `render` or `stress`. Run the [Workshop checks](../workshop/README.md) separately.
+
 ## Pick a task and opening
 
 The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-based primary `ordinal`. The catalog display counts from one. For D06-22 and X01-01, the designated opening is the second of two; every other task has one. Do not multiply 240 by three or use a batch cross-product as a primary score. Use `services` for the current development set. The earlier 20 tasks are maintained in a [separate revision](install.md#earlier-simulator).

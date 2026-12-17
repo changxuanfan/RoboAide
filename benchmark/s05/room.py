@@ -295,7 +295,8 @@ def shell_available():
 # The downlights (kit asset "downlight", deep anti-glare: the 43 mm lens 45 mm up a cone): their lens glow is the shared
 # presets.downlight_lens (the kit trim is open, asset set downlight_trim_open), its strength from the light's
 # lumens and CCT in data/lights.json.
-_LIGHTS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "lights.json"), encoding="utf-8"))["lights"]
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "lights.json"), encoding="utf-8") as _stream:
+    _LIGHTS = json.load(_stream)["lights"]
 
 
 def _dl_lens(light, body):

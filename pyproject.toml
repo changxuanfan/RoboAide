@@ -42,6 +42,11 @@ include = ["roboaide*", "benchmark*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "render: needs a rendering backend",
+    "stress: long-running stress check",
+]
 python_files = ["test_*.py"]
 addopts = "-m 'not render and not stress' --import-mode=importlib -p no:cacheprovider"
 

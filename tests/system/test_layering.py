@@ -20,6 +20,7 @@ import ast
 import os
 import re
 import sys
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOPS = ("roboaide", "benchmark", "workshop", "tests")
@@ -38,7 +39,7 @@ def modname(p):
 
 def imports(path):
     """(line, absolute dotted name) of every import of project code in a file."""
-    tree = ast.parse(open(os.path.join(ROOT, path), encoding="utf-8").read())
+    tree = ast.parse(Path(ROOT, path).read_text(encoding="utf-8"))
     me = modname(path)
     pkg = me if path.endswith("__init__.py") else me.rsplit(".", 1)[0]
     for n in ast.walk(tree):
@@ -104,7 +105,7 @@ def main():
     env_bad, names = [], set()
     for f in files:
         if f.startswith(("roboaide/", "benchmark/")):
-            for k, line in enumerate(open(os.path.join(ROOT, f), encoding="utf-8").read().splitlines(), 1):
+            for k, line in enumerate(Path(ROOT, f).read_text(encoding="utf-8").splitlines(), 1):
                 for name in ENV_NAME.findall(line):
                     names.add(name)
                     if name not in STANDARD + INTERNAL:
@@ -114,6 +115,10 @@ def main():
     print(("FAIL" if env_bad else "PASS") + f"  no option comes from the environment: the engine and the benchmark name {len(names)} environment variables, "
           f"{len(env_bad)} of them neither another software's standard nor a value passed between our own processes  [{sorted(names)}]")
     return 1 if bad or env_bad else 0
+
+
+def test_layering():
+    assert main() == 0
 
 
 if __name__ == "__main__":

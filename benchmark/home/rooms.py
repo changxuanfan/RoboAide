@@ -218,7 +218,8 @@ def _s01(time="day", state="lying", lights=None):
 
 def _kit_fixture_rows():
     """{opening id: kit object}: rows of a room that place a kit door or window in a home opening are the shell's in home mode."""
-    kit = json.load(open(_os_path("benchmark", "home", "data", "kit.json")))
+    with open(_os_path("benchmark", "home", "data", "kit.json"), encoding="utf-8") as stream:
+        kit = json.load(stream)
     return {oid: obj for oid, obj in kit.get("openings", {}).items()}
 
 
@@ -236,7 +237,10 @@ def _shell_owned(row):
 def spec_lights(room):
     """The room's task-opening lights (benchmark/<room>/data/lights.json "lights"; about 90 % of openings have all on)."""
     p = _os_path("benchmark", room, "data", "lights.json")
-    return list(json.load(open(p, encoding="utf-8"))["lights"]) if os.path.exists(p) else []
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as stream:
+        return list(json.load(stream)["lights"])
 
 
 def _force_on(rows, names):

@@ -46,7 +46,8 @@ def room_rules(room):
     from roboaide import paths
     f = os.path.join(paths.ROOT, "benchmark", room, "data", "room_state.json")
     try:
-        v = json.load(open(f, encoding="utf-8")).get("physics_rules") or []
+        with open(f, encoding="utf-8") as stream:
+            v = json.load(stream).get("physics_rules") or []
     except (OSError, ValueError, AttributeError):
         return []
     return sorted(_names(v))

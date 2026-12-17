@@ -247,7 +247,7 @@ class CollisionProxy:
         groups = model.geom_group == 3
         collision = (model.geom_conaffinity | model.geom_contype) != 0
         bodies = model.geom_bodyid
-        excluded = np.array([model.body(i).name.startswith(("mc_", "ma_", "mb_", "p_", "robot_"))
+        excluded = np.array([model.body(i).name.startswith(("mc_", "ma_", "mb_", "p_", "robot_", "robot/"))
                              for i in range(model.nbody)])
         self.ids = np.flatnonzero(groups)
         proxy = collision & ~excluded[bodies] & (model.geom_rgba[:, 3] > 0)
