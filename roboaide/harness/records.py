@@ -10,8 +10,7 @@ While an episode runs its folder holds a fixed number of files, however long it 
     checkpoint.prev.bin  ... and the one before it, in case the newest is damaged.
     result.json          written once at the end: the grade, the grading history it was computed from, the fingerprints of the files
     process.log          what the processes wrote to stderr; folded into the log and removed when the episode ends
-    model_session/       a copy of the model tool's own session files (Claude Code, Codex), in which the account the tool is logged
-                         in with and this machine's folders are replaced (without_machine_names).
+    model_session/       optional Claude Code session copy, filtered by without_machine_names. Codex session files are not copied.
     workspace/           the model's own files
 
 `EpisodeRecords` is the one writer of log, motion and checkpoints while an episode runs.

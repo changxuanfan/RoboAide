@@ -638,7 +638,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
         server.kill()
         server.wait()
     plog.close()
-    if session:                                                 # the model tool's own record of the session: a copy for the episode folder
+    if session and tool.name != "codex":  # Codex resumes by ID; keep its transcript out of the episode.
         import shutil
         dst = os.path.join(run_dir, "model_session")
         os.makedirs(dst, exist_ok=True)

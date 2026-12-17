@@ -2,8 +2,8 @@
 
 The tool runs its own agent loop, keeps its own session file and manages its own prompt cache. We give it three things and nothing
 else: the text of the task, one MCP server with the robot's tools (agent/tool_server.py), and an empty working directory. Its
-built-in tools (shell, file editing, web search, sub-agents) are switched off. We never write into its session files; when an
-episode ends its session file is copied into the episode folder (`model_session/`).
+built-in tools (shell, file editing, web search, sub-agents) are switched off. We never write into the CLI's session files. The runner may copy
+Claude Code session files into `model_session/`; it does not copy Codex session files.
 
 Each tool is described by a small class with the same methods:
     prepare(binary, folder)   whatever must exist before the first start (Codex: a model catalog without sub-agents)
@@ -16,7 +16,7 @@ Each tool is described by a small class with the same methods:
                        {"event": "waited", "seconds": x}                                                      a retry wait reported by the tool
                        {"event": "end", "ok": bool, "detail": ..., "totals": {...}}                           the tool's own verdict; totals,
                                                                                 when given, are the token counts of the whole run of the process
-    session_files(home, cwd, session_id)   the files of a session, to copy into the episode folder
+    session_files(cwd, session_id)   locate session files; the runner only calls this for Claude Code
 
 The flags are exercised without a model by the stand-in in tests/unit/harness/fake_model_tool.py. They were run against the real tools
 with Claude Code 2.1.316, 2.1.332 and 2.1.333 and Codex 0.165.0 and 0.172.0 (the last pair on Node 26.14, the earlier ones on Node 22.12). Two things seen there:

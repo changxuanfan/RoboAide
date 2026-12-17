@@ -10,7 +10,7 @@
 | `result.json` | Grade, diagnostics and hashes of the three files above | Absent |
 | `recording.json` | Absent | Receipt with sizes and hashes of the first three files |
 | `workspace/` | Agent configuration, generated files and requested observations | Not required for review; no RGB or depth capture |
-| `model_session/` | Possible CLI session copy | Absent |
+| `model_session/` | May contain a Claude Code session copy; none created for Codex | Absent |
 
 Online checkpoints rotate between `checkpoint.bin` and `checkpoint.prev.bin`. By default, the harness saves at startup, then at the first counted call ending at least five simulated seconds after each save. Finalization removes the checkpoints and moves the last 64 KiB of `process.log`, if present, into `log.jsonl`. V2 cannot resume.
 
@@ -38,6 +38,6 @@ du -sb -- "$run"                         # apparent bytes
 du -ah --max-depth=1 -- "$run"           # breakdown for a directory
 ```
 
-Keep `batch.json`, `index.jsonl` and each original `.tar` in the batch folder (default `runs/<batch>/`). The index records archive sizes and SHA-256 hashes. Only the log and motion are gzipped. Workspace files and session copies also take space. Sealing creates a second copy; the batch runner verifies it before removing the episode directory.
+Keep `batch.json`, `index.jsonl` and each original `.tar` in the batch folder (default `runs/<batch>/`). The index records archive sizes and SHA-256 hashes. Only the log and motion are gzipped. Workspace files and any Claude Code session copy also take space. Sealing creates a second copy; the batch runner verifies it before removing the episode directory.
 
-**Keep records private.** With a Codex CLI session ID, the runner tries to copy matching files from separate CLI storage. The copy may be empty or incomplete. Direct API runs may instead save `workspace/conversation.json`. Archive checks do not guarantee that private text or images have been removed.
+**Keep records private.** Codex CLI manages its own session files. The harness does not copy them into new runs, but may log the session ID and usage. Existing archives are unchanged. Direct API runs may save `workspace/conversation.json`. Archive checks do not guarantee that private text or images have been removed.
