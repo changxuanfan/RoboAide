@@ -1,3 +1,5 @@
+from math import pi
+
 from benchmark.common import load_home
 from benchmark.home.indirect import _bounds
 from benchmark.home.service import configure
@@ -21,7 +23,9 @@ LOCKS = ('shell_win_s02_n_lock_in','shell_win_s02_n_lock_out')
 
 
 def prepare(b,setup):
-    openings={GLASS:1.51,FAN:.874,PANES[0]:.18,PANES[1]:.178}
+    # The inner pane starts beyond the engaged 100 mm stop. Fold it before
+    # settling, rather than forcing it out of a 22 mm overlap with the sash.
+    openings={GLASS:1.51,FAN:.874,PANES[0]:.18,PANES[1]:.178,'shell_win_s02_n_stop':pi/2}
     stage={BOOK:[3.150,7.979,.445],RADIO:[3.818,7.955,.445]}
     configure(b,setup,dict(seat_origin=CHAIR,opening=openings,stage=stage,
                            keep=[BASE,"shell_balcony_slider_leaf",FAN,*PANES,*LOCKS]))

@@ -26,6 +26,8 @@ MUJOCO_GL=disable python -m pytest -q --strict-config --strict-markers
 
 This reuses the [TIAGo dependency list](../requirements-tiago.txt) for the simulator imports. No robot download, scene pack, GPU or model account is needed. The default selection excludes tests marked `render` or `stress`. Run the [Workshop checks](../workshop/README.md) separately.
 
+With the [verified scene pack](assets.md) installed, run `MUJOCO_GL=disable python -m pytest -q tests/scenes/s03/native_wind_window.py` separately. This native check measures the X03-10 window clearance in MuJoCo before settling. The default suite checks the opening and projected clearance from fixed dimensions without loading the pack.
+
 ## Pick a task and opening
 
 The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-based primary `ordinal`. The catalog display counts from one. For D06-22 and X01-01, the designated opening is the second of two; every other task has one. Do not multiply 240 by three or use a batch cross-product as a primary score. Use `services` for the current development set. The earlier 20 tasks are maintained in a [separate revision](install.md#earlier-simulator).
