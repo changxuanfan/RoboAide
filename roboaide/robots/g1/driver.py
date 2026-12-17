@@ -25,6 +25,7 @@ running; reason says why). Malformed input (non-finite numbers, wrong length, un
 """
 import json
 import os
+from functools import cache
 
 import mujoco
 import numpy as np
@@ -80,6 +81,7 @@ class Driver:
     by default)."""
 
     def __init__(self, model, data, prefix="", gravity_ff=False):
+        names = _robot_body_names()
         self.m, self.d, self.prefix = model, data, prefix
         self.robot = sdk.G1Robot(model, data, prefix)
         self.loco, self.groot, self.arm_sdk, self.dex3, self.odom = self.robot.loco, self.robot.groot, self.robot.arm_sdk, self.robot.dex3, self.robot.odom
@@ -91,7 +93,7 @@ class Driver:
         self.grip_since = {"left": None, "right": None}
         self.grip_plan = {"left": None, "right": None}
         self.ee = {s: model.site(prefix + f"{s}_ee").id for s in ("left", "right")}
-        self.robot_bodies = [b for b in range(model.nbody) if model.body(b).name[len(prefix):] in _ROBOT_BODIES and model.body(b).name.startswith(prefix)]
+        self.robot_bodies = [b for b in range(model.nbody) if model.body(b).name[len(prefix):] in names and model.body(b).name.startswith(prefix)]
         self._scratch = mujoco.MjData(model)
         self._gap = {}
         self._arm_joint_names = {g: [BODY_JOINTS[k] for k in idx] for g, idx in ARM_GROUPS.items()}
@@ -101,6 +103,9 @@ class Driver:
         be the standard stance)."""
         self.robot.place(x, y, yaw)
         self.robot.hand_cmd = {"left": None, "right": None}
+        # Low-level placement resets the mode to ACTIVE even before the stance check.
+        # Only a successful handoff may enable the policy for the next simulation step.
+        self.robot.mode = sdk.DAMP
         status, reason, _ = self.groot.activate()
         return _result(status, reason, dict(mode=self.robot.mode))
 
@@ -484,10 +489,9 @@ def _is_under(m, body, top):
     return body == top
 
 
-_ROBOT_BODIES = None
-
-
+@cache
 def _robot_body_names():
+    """Compile the optional model only when constructing the first driver, not on import."""
     import warnings
 
     from .model import _raw
@@ -498,9 +502,6 @@ def _robot_body_names():
     names.discard("pelvis")
     names.add("base")
     return names
-
-
-_ROBOT_BODIES = _robot_body_names()
 
 
 _GRIP_TABLE = None

@@ -147,8 +147,11 @@ class Robot:
 
     def place(self, x=0.0, y=0.0, yaw=0.0):
         """Start placement without advancing the simulation (G1 is put in the standard stance, then GR00T takes over). Returns the
-        package's result (None where there is none). Placing writes the state: physics.speed.wake before the simulation steps on."""
+        package's result (None where there is none). A rejected G1 handoff raises RuntimeError; placement has already written the pose."""
         out = self._place(x, y, yaw)
+        # Scene builders and clearance searches do not consume package-specific status dictionaries.
+        if self.name == "g1" and out["status"] != "accepted":
+            raise RuntimeError(f"G1 controller activation failed at placement: {out['reason']}")
         speed.wake(self.m, self.d)
         return out
 

@@ -9,7 +9,7 @@ from roboaide.behaviors.core import Timeline
 from roboaide.behaviors.fields import SoundField
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
-from roboaide.physics import step
+from roboaide.physics import speed, step
 from roboaide.resident.contact_body import friction_reference
 from roboaide.resident.person import Resident
 from roboaide.robots import clearance
@@ -326,6 +326,8 @@ def build(scene_state="wheelchair", persona=None, options=None):
     # Enable normal sleep on request; only a staged opening may pre-sleep whole rooms.
     if opt.get("sleep"):
         b.enable_sleep()
+    # HOME may defer sleep until apply_initial; the thread pool survives its reset.
+    speed.threads(b.data, opt.get("threads", 1))
     b.info = dict(scene=SCENE_ID, state=scene_state, robot=name, standin_robot=robot is None, sleep=b.sleep, images=opt["images"],
                   robot_pose=list(pose), n_body=b.model.nbody, n_geom=b.model.ngeom)
     if robot is None:

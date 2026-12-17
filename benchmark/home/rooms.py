@@ -495,9 +495,7 @@ def _s05(time="day", posture="absent", adult=False, lights=None):
     look = dict(assets=S.looks, lights=[L for L in (lamp_row(r, time) for r in S.lights) if L])
     if hasattr(m, "lamp_targets"):                       # room.build: each lamp's glow targets (the Lamp behaviours drive them)
         look["targets"] = m.lamp_targets({r.get("name") for r in m.layout(posture=posture, time=time, adult=adult)})
-    gaps = ["s05 child_room build() raises NotImplementedError once benchmark.home.shell is importable (its single-room mode must switch to "
-            "shell.build('single:s05')); home mode builds it from its Scene/layout here"]
-    return dict(scene=_scene(S), look=look, qinit=dict(S.qinit), gaps=gaps, skipped=skipped, cameras=S.cameras, lights=lights_check("s05", look, lights),
+    return dict(scene=_scene(S), look=look, qinit=dict(S.qinit), gaps=[], skipped=skipped, cameras=S.cameras, lights=lights_check("s05", look, lights),
                 bindings=list(S.bindings), frames=dict(S.frames))       # the adapter's World rows (benchmark/home/behaviors.py)
 
 

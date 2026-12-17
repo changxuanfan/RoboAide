@@ -14,7 +14,8 @@ Assembly:
 - the look: S01's (lights, targets, states; no projected backdrop), the shell fragment (kit textures, sky portals of every exterior glazed
   opening, the HDRI residential_garden at 200 deg as the infinite world), and every room's lamps, targets and textures in home names;
 - opening state: the kitchen's glass stack open (home.json: normally open), each room's joint opening values (prefixed).
-A room that fails to build or compile is left out and listed in meta["rooms"][room]["error"]; nothing of a room's files is edited.
+Full builds with behaviours require every room and the shared controllers. Partial room and geometry-only builds
+retain diagnostics in meta without requiring a complete apartment.
 """
 import argparse
 import json
@@ -86,6 +87,31 @@ def robot_args(robot):
     return dict(name=str(robot["name"]), pose=pose, prefix=str(robot.get("prefix", "robot/")))
 
 
+def _require_complete_home(rooms, behaviours, meta, worlds):
+    """Reject a partial simulation, not a deliberate room subset or geometry inspection."""
+    if not behaviours or not set(ORDER).issubset(rooms):
+        return
+    errors = []
+    for name in ("s01", *ORDER, "home"):
+        if name != "home":
+            room = meta["rooms"].get(name, {})
+            if room.get("ok") is not True or room.get("error"):
+                errors.append(f"{name}: {room.get('error') or 'room not attached'}")
+            for error in room.get("device_state_errors", ()):
+                errors.append(f"{name}: device state: {error}")
+        info = meta["behaviours"].get(name, {})
+        if info.get("error"):
+            errors.append(f"{name}: {info['error']}")
+        # Skipped bindings have another owner. Dropped bindings failed construction, even if a retry succeeded.
+        for row in info.get("dropped", ()):
+            errors.append(f"{name}: dropped {row['name']}: {row['reason']}")
+        world = worlds.get(name)
+        if world is None or not world.bindings or len(world.bindings) != info.get("rows"):
+            errors.append(f"{name}: missing or incomplete behaviour world")
+    if errors:
+        raise RuntimeError("Incomplete HOME initialization: " + "; ".join(errors))
+
+
 def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=False, ceilings=True, ground=None,
           extra_spec=None, lamps=None, s01_state="lying", humans=(), openings=None, lights=None, people=None, behaviours=True,
           home_settled=True, plan_cut=None, settled=None, robot=None, practice=None):
@@ -110,6 +136,7 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
     from . import people as PP
     from .shell import build as shell_build
     t0 = _time.time()
+    rooms = tuple(rooms)
     plan = PP.resolve(people)
     s01_state = PP.s01_state(plan, s01_state)
     cast = PP.humans(plan)
@@ -213,6 +240,7 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
         worlds, meta["behaviours"] = behaviors.attach(model, data, locs, dict(time=time, lights=lights, openings=openings, practice=practice,
                                                                         wiring=(sh.get("meta") or {}).get("wiring")), rooms=("s01",) + tuple(rooms))
         meta["timing"]["behaviours_s"] = round(_time.time() - tb, 2)
+    _require_complete_home(rooms, behaviours, meta, worlds)
     meta["sleep_allowed"] = allow_sleep(model)
     look = _look(model, s01, sh, locs, home, time, shell_looks=S.looks)
     if plan_cut:                                          # the renderer cuts every mesh at this height too (blender_worker.plan_cut):
