@@ -125,6 +125,8 @@ class S01Backend(MujocoBackend):
 
     def step(self):
         super().step()
+        if getattr(self, "capture_only", False):
+            return
         if self.bed_service is not None:
             self.bed_service.sample(self)
         if self.resident_state()["posture"] == "wheelchair":

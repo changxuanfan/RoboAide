@@ -71,6 +71,7 @@ class Log:
     """Append-only event log. Opening it cuts off a torn tail left by a killed process (`repaired` says how many bytes went)."""
 
     def __init__(self, path):
+        _guard_reopen(path)
         self.path = path
         self.count, self.repaired = 0, 0
         if os.path.exists(path):
@@ -169,6 +170,7 @@ class MotionWriter:
     def __init__(self, path, n, tier="compact", layout=""):
         if tier not in TIERS:
             raise ValueError(f"motion tier must be one of {sorted(TIERS)}")
+        _guard_reopen(path)
         self.path, self.n, self.tier = path, int(n), tier
         t = TIERS[tier]
         self.dt, self.eps, self.dtype = 1.0 / t["fps"], t["eps"], np.dtype(t["dtype"])
@@ -288,6 +290,7 @@ CHECKPOINT, CHECKPOINT_PREV = "checkpoint.bin", "checkpoint.prev.bin"
 def write_checkpoint(folder, payload):
     """Make `payload` the newest checkpoint; the previous newest becomes checkpoint.prev.bin. Never leaves the folder without a whole
     checkpoint: the new one is written to a temporary file and synced before any rename."""
+    online_manifest(folder)
     cur, prev, tmp = (os.path.join(folder, n) for n in (CHECKPOINT, CHECKPOINT_PREV, CHECKPOINT + ".tmp"))
     with open(tmp, "wb") as f:
         f.write(_CP.pack(b"GRCP", len(payload), zlib.crc32(payload) & 0xffffffff))
@@ -332,6 +335,49 @@ def read_checkpoint(folder):
 # ---------------------------------------------------------------------------------------------------------------- one episode
 LOG, MOTION, RESULT, MANIFEST, PROCESS_LOG = "log.jsonl", "motion.bin", "result.json", "manifest.json", "process.log"
 KINDS = ("call", "event", "image", "visual", "note")
+RECORDING = "recording.json"
+
+
+class RunModeError(ValueError):
+    """A recording, or a folder that cannot safely be treated as an online run."""
+
+
+def online_manifest(folder):
+    """Check the directory itself before any online launch, repair, rewind or finalization.
+
+    The receipt is written last. An interrupted capture already has capture_only in its
+    manifest, and an absent or unreadable manifest is never permission to delete logs.
+    """
+    path = os.path.join(folder, MANIFEST)
+    if os.path.lexists(os.path.join(folder, RECORDING)):
+        raise RunModeError("Offline recording: use 'python -m roboaide.harness.offline grade', not online resume or replay")
+    if not os.path.isfile(path) or os.path.islink(path):
+        raise RunModeError("Cannot identify an online run without a regular manifest.json")
+
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("ambiguous manifest")
+        return result
+
+    try:
+        with open(path, encoding="utf-8") as f:
+            manifest = json.load(f, object_pairs_hook=unique)
+    except (OSError, ValueError) as exc:
+        raise RunModeError("Cannot identify an online run: unreadable manifest.json") from exc
+    if not isinstance(manifest, dict):
+        raise RunModeError("Cannot identify an online run: invalid manifest.json")
+    if manifest.get("capture_only", False) is not False:
+        raise RunModeError("Offline recording: capture_only episodes cannot be resumed or finalized online")
+    if not isinstance(manifest.get("scene"), dict) or not manifest["scene"].get("id"):
+        raise RunModeError("Cannot identify an online run: missing manifest scene")
+    return manifest
+
+
+def _guard_reopen(path):
+    # The first write belongs to the recorder. Opening for append can repair (truncate) a torn tail.
+    if os.path.basename(path) in (LOG, MOTION) and os.path.lexists(path):
+        online_manifest(os.path.dirname(path))
 
 
 def pack_state(state):
@@ -370,6 +416,8 @@ class EpisodeRecords:
     """
 
     def __init__(self, folder=None, motion_tier="compact"):
+        if folder and any(os.path.lexists(os.path.join(folder, n)) for n in (MOTION, RECORDING)):
+            online_manifest(folder)
         self.dir, self.mute, self.tier = folder, False, motion_tier
         self.mem = {k: [] for k in KINDS}
         self.log = Log(os.path.join(folder, LOG)) if folder else None
@@ -442,6 +490,7 @@ class EpisodeRecords:
         between the checkpoint and that end stay recorded, and the simulation does them again without recording). Returns the
         checkpoint's dict, or None when the episode has no usable checkpoint -- then log and motion are removed and the episode
         starts over."""
+        online_manifest(folder)
         payload, which = read_checkpoint(folder)
         cp = None
         if payload is not None:
@@ -539,6 +588,7 @@ def _kept_tail(path, offset):
 
 def write_result(folder, obj):
     """result.json, written to a temporary file and renamed: it is either whole or absent."""
+    online_manifest(folder)
     p = os.path.join(folder, RESULT)
     with open(p + ".tmp", "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=1)
@@ -550,6 +600,7 @@ def write_result(folder, obj):
 def finish(folder):
     """The last step of a finished episode, done by whoever ran it once no process writes any more: fold the process output into the
     log, put the size and SHA-256 of manifest, log and motion into result.json, remove the checkpoints. Can be repeated."""
+    online_manifest(folder)
     fold_process_log(folder)
     res = read_json_member(folder, RESULT)
     files = {}
@@ -592,6 +643,7 @@ def records(source, kind=None):
 def append_note(folder, what, **kw):
     """Add one note to the log of an episode whose writer is not running (the runner uses it before the simulation process starts
     and after it has exited)."""
+    online_manifest(folder)
     log = Log(os.path.join(folder, LOG))
     log.append(dict(k="note", what=what, keep=True, **_plain(kw)))
     log.close()
@@ -611,6 +663,7 @@ def without_machine_names(text, names=()):
 
 def fold_process_log(folder, limit=65536):
     """Move what the processes wrote to stderr into the log (its last `limit` bytes) and remove the file."""
+    online_manifest(folder)
     p = os.path.join(folder, PROCESS_LOG)
     if not os.path.exists(p):
         return
@@ -678,6 +731,7 @@ def seal(folder, out=None):
     folder = os.path.abspath(folder)
     if not os.path.exists(os.path.join(folder, "result.json")):
         raise SealError("the episode has no result.json: it is not finished")
+    online_manifest(folder)
     bad = find_secrets(folder)
     if bad:
         raise SealError("not sealed, the folder holds what must not leave this machine: " + "; ".join(f"{r} ({w})" for r, w in bad))

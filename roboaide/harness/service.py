@@ -45,7 +45,30 @@ def prepare(backend, init, realized):
     return setup
 
 
+def begin_capture(backend, init, setup):
+    """Install the environment part of a settled request, never its scoring observer."""
+    key = init["service"]
+    if not getattr(backend, "capture_only", False) or setup.get("service") != key:
+        raise ValueError("Expected a matching capture-only opening")
+    module = resolve(backend.scene_id, key)
+    start = getattr(module, "begin_capture", None)
+    if key in {"D02-01", "X01-02", "X02-09", "X03-06"} and not callable(start):
+        raise ValueError(f"Capture is missing the environment hook for {key}")
+    backend.service = None
+    if start is not None:
+        start(backend, setup)
+
+
+def capture_tick(backend):
+    """After simulation and before scene-specific post-step hooks, update live outputs only."""
+    update = getattr(backend, "capture_devices", None)
+    if update is not None:
+        update()
+
+
 def begin(backend, init, setup):
+    if getattr(backend, "capture_only", False):
+        return begin_capture(backend, init, setup)
     key = init["service"]
     monitor = resolve(backend.scene_id, key).begin(backend, setup)
     monitor.sample(backend)

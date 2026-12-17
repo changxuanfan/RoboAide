@@ -250,10 +250,10 @@ class HomeBackend(MujocoBackend):
         self.mark_initial()
         if init.get("service"):
             services.begin(self, init, setup)
-            if self.info['state'] in ('x02', 'x04'):
+            if not getattr(self, 'capture_only', False) and self.info['state'] in ('x02', 'x04'):
                 from .stationary import Stationary
                 self.service = Stationary(self, self.service)
-        else:
+        elif not getattr(self, "capture_only", False):
             self.passage = Passage(self)
         self.drain_events()
 

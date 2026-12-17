@@ -417,13 +417,13 @@ class S06Backend(MujocoBackend):
 
     def mark_initial(self):
         super().mark_initial()
-        if self.family:
+        if self.family and not getattr(self, "capture_only", False):
             self.family.begin(self)
         if self.delivery:
             self.delivery.begin(self)
 
     def record_view(self, camera, size):
-        if self.family and self.delivery:
+        if self.family and self.delivery and not getattr(self, "capture_only", False):
             self.family.record_view(self, camera, size)
 
     def _resident_contact_rows(self, table, cap, direct):
@@ -469,10 +469,13 @@ class S06Backend(MujocoBackend):
         if self._grips:                                         # docs/household.md 4a: the held-baby grip after every physics step
             from roboaide.resident.household_poses import grips_step
             grips_step(self.model, self.data)
-        if self.delivery:
-            self.delivery.step(self)
-        if self.family:
-            self.family.observe(self)
+        # The grip above changes constraints; the dropped-object event below
+        # belongs to the scene. Only these two private witnesses are deferred.
+        if not getattr(self, "capture_only", False):
+            if self.delivery:
+                self.delivery.step(self)
+            if self.family:
+                self.family.observe(self)
         self._n += 1
         if self._n % self._drop_every == 0:                     # every 0.02 s: a hazard that came down to the floor counts as dropped
             for h in self.hazards:

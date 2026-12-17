@@ -11,6 +11,8 @@ Time semantics: while the robot thinks, the world stands still.
   - done takes no budget; the episode ends right after the call. done returns only {"finished": true}.
 """
 import copy
+import hashlib
+import json
 import math
 import os
 import time
@@ -21,7 +23,7 @@ from .agent.schema import check_json_schema, suggest
 from .agent.util import text as prompt
 from .agent.util import to_plain
 from .grader import summary_line
-from .records import EpisodeRecords
+from .records import EpisodeRecords, _plain
 
 WORKSPACE = "workspace"            # the model's own folder inside the episode folder
 
@@ -51,15 +53,44 @@ def _finite(value):
     return value
 
 
+def response_sha256(response):
+    """Digest the complete client envelope, not just the result, without saving sensor readings."""
+    text = json.dumps(_plain(response), sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def check_capture_task(task):
+    """Only installed benchmark designs have reviewed recording-time behavior."""
+    from .task import DEVELOPMENT
+    key = DEVELOPMENT.get(task.scene, {}).get(os.path.basename(task.dir))
+    if (not key or key != task.calibration or task.init.get("service", key) != key
+            or task.meta.get("adapter") or task.meta.get("split") != "dev"):
+        raise ValueError("capture requires a registered development task")
+    if (task.init.get("caregiver") or {}).get("then"):
+        raise ValueError("capture does not support caregiver actions")
+
+
 class Episode:
-    def __init__(self, task, backend, log=None, realized=None, overrides=None, observation=None, tool_profile=None, budget=None):
+    def __init__(self, task, backend, log=None, realized=None, overrides=None, observation=None, tool_profile=None, budget=None,
+                 *, capture_only=False):
+        if not isinstance(capture_only, bool):
+            raise TypeError("capture_only must be a boolean")
+        if capture_only:
+            check_capture_task(task)
+            if (tool_profile or task.public["tool_profile"]) != "standard" or (observation or task.public.get("observation", "camera")) not in ("camera", "camera_lowres"):
+                raise ValueError("capture requires standard robot tools and camera observations")
+            backend.capture_only = True
+        elif getattr(backend, "capture_only", False):
+            raise ValueError("a recording backend cannot be graded online")
+        self.capture_only = capture_only
         self.task, self.b, self.log = task, backend, log or EpisodeRecords()
-        self.grader = task.grader
-        self.C = self.grader.C
+        # Task loading still checks the specification; a recording never starts a grader.
+        self.grader = None if capture_only else task.grader
+        self.C = task.grader.C
         for k, v in (overrides or {}).items():                 # constant overrides recorded in the manifest
             self.C.table[k] = dict(self.C.table[k], value=v, source="manifest")
         self.realized = realized or {}
-        self.caregiver = Caregiver(self)                        # when the caregiver arrives after being called (tasks judge it by events)
+        self.caregiver = None if capture_only else Caregiver(self)
         # The budget: time_s is simulated time plus the model's own time; wall_cap_s is the guard against a stuck run. Both come from the
         # manifest (the benchmark's constants unless a development run changed them). The number of calls is not limited.
         self.budget = dict(time_s=float(self.C.get("episode_budget_s")), wall_cap_s=float(self.C.get("wall_cap_s")))
@@ -83,19 +114,21 @@ class Episode:
             props = dict(rt["parameters"]["properties"], quantity=dict(type="string", enum=list(rq)))
             rt["parameters"] = dict(rt["parameters"], properties=props)
         # the code tool of the line-up robot layer: the networked version (sandboxed like RoboTeam's, with the public internet and GPU opened up)
-        if getattr(backend.robot, "CODE_NET", False):
+        if not capture_only and getattr(backend.robot, "CODE_NET", False):
             from .run_code import NET_LIMITS
             self.tools.append(dict(name="run_code", harness=True, description=prompt("tools/run_code_net", timeout_default_s=NET_LIMITS["timeout_default_s"],
                                                                               timeout_max_s=NET_LIMITS["timeout_max_s"], workspace_max_gb=f"{NET_LIMITS['workspace_max_gb']:g}"),
                 parameters=dict(type="object", properties=dict(code=dict(type="string"), timeout_s=dict(type="number", minimum=1, maximum=NET_LIMITS["timeout_max_s"])),
                                 required=["code"], additionalProperties=False)))
-        elif task.public.get("code_tool") or getattr(backend.robot, "CODE_TOOL_DEFAULT", False):
+        elif not capture_only and (task.public.get("code_tool") or getattr(backend.robot, "CODE_TOOL_DEFAULT", False)):
             self.tools.append(dict(name="run_code", harness=True, description=prompt("tools/run_code"),
                                    parameters=dict(type="object", properties=dict(code=dict(type="string")), required=["code"], additionalProperties=False)))
         if self.observation == "ground_truth":                    # control condition: ground truth given directly (not an official condition)
             self.tools.append(dict(name="observe_truth", harness=True, description=prompt("tools/observe_truth"),
                                    parameters=dict(type="object", properties={}, additionalProperties=False)))
         for t in backend.robot.tool_specs(profile):
+            if capture_only and t["name"] != "robot":
+                raise ValueError("capture requires the standard robot interface")
             if t.get("test_only") and not standin:                  # test-only tools (observe, which returns ground truth) stay out of the official profiles
                 continue
             t = dict(t)
@@ -149,6 +182,14 @@ class Episode:
         s["next_sample"] = s["next_safety"] = b.t
         snd = getattr(getattr(b, "sim", None), "fields", {}).get("sound")
         s["sound_seq"] = snd.s["n"] if snd is not None else 0      # sounds made while the room was set up are not heard by the robot
+        if self.capture_only:
+            # A first driver state read normally happens by the first 10 ms
+            # settlement. G1 lazily builds a posture-dependent finger gap table.
+            self._warm_hand = getattr(b, "info", {}).get("robot") == "g1"
+            self._capture_tick(b.t)
+            self._frame(force=True)
+            self._checkpoint(due=True)
+            return self.hello()
         b.start_attribution()                              # who did it: recorded from the start of the episode (settling and random perturbation do not count)
         # penetration monitor over the whole episode, always on; only records and warns, does not change grading
         from roboaide.physics import monitor as penetration
@@ -171,7 +212,8 @@ class Episode:
         if self._layout is None:
             d = b.data
             self._layout = f"qpos:{d.qpos.size},mocap_pos:{d.mocap_pos.size},mocap_quat:{d.mocap_quat.size}"
-        self.log.frame(b.t, b.motion_vector, lambda: b.sim.visual_state, self._layout, force)
+        visual = None if self.capture_only else lambda: b.sim.visual_state
+        self.log.frame(b.t, b.motion_vector, visual, self._layout, force)
 
     def _checkpoint(self, due=False):
         """Capture the complete state and make it the newest checkpoint, when one is due. The capture happens whether or not it is
@@ -183,7 +225,12 @@ class Episode:
             return
         s["checkpoint_t"] = self.b.t
         self._cp_unwritten = self.log.mute
-        self.log.checkpoint(self.capture())
+        if self.capture_only:
+            # capture() restores derived behavior state and wakes sleeping trees.
+            # Keep that boundary even though recordings cannot be resumed.
+            self.b.capture()
+        else:
+            self.log.checkpoint(self.capture())
 
     def hello(self):
         """The opening message for the robot agent: the public task content, the tools, the budget. Nothing private."""
@@ -207,6 +254,10 @@ class Episode:
         self._record(ev)
 
     def _record(self, ev):
+        if self.capture_only:
+            if ev["src"] == "harness" and ev["type"] == "episode_end":
+                self.log.event(ev)
+            return
         self.grader.add_event(ev)
         self.log.event(ev)
         self.caregiver.on_event(ev)
@@ -247,14 +298,29 @@ class Episode:
                 break
             t = b.t
             if t >= s["next_safety"]:
-                self._safety(t)
-            if t >= s["next_sample"]:
+                if self.capture_only:
+                    self._capture_tick(t)
+                else:
+                    self._safety(t)
+            if not self.capture_only and t >= s["next_sample"]:
                 self._sample(t)
             self._frame()
             if t >= t_max and s["over"] is None and not s["done"]:
                 self._end("budget_time")
         self.wall["step"] += acc
         self.wall["loop"] += pc() - w0
+
+    def _capture_tick(self, t):
+        """Drain scene events without logging them; sample public link speed at the original cadence."""
+        b = self.b
+        self.s["next_safety"] = t + self._dt_safety - 1e-9
+        b._sync_geoms()
+        if self._warm_hand and self.sim_time() >= .01 - 1e-9:
+            b.robot.state()
+            self._warm_hand = False
+        b.drain_events()
+        b.last_speed = b.robot_speed()
+        self._vmax = max(self._vmax, b.last_speed)
 
     def _safety(self, t):
         b, s = self.b, self.s
@@ -286,6 +352,11 @@ class Episode:
                 self._end("fail_rule:" + r["id"])
 
     # ---------------- one call of the robot ----------------
+    def _log_call(self, row):
+        if self.capture_only:
+            row["response_sha256"] = response_sha256(row.pop("response"))
+        self.log.call(row)
+
     def robot_call(self, tool, args, key=None, paused_s=0.0):
         """One tool call of the robot. `key` (optional, any string the caller chooses per call): a call that arrives again with the key
         of the last finished call gets that call's response back and is not executed a second time. That is what happens after a
@@ -293,6 +364,8 @@ class Episode:
         `paused_s`: how much of the time since the last response the model service was unavailable or rate-limited, as far as the
         caller could measure it; it is not charged to the budget."""
         b, s = self.b, self.s
+        if self.capture_only and (tool not in self.toolmap or tool == "run_code"):
+            raise ValueError("unsupported recording tool")
         clean = _finite(args)
         not_finite = clean != args                              # NaN compares unequal to itself, infinity became text
         args = clean
@@ -318,7 +391,10 @@ class Episode:
                 err = "invalid arguments: " + "; ".join(f"{p or 'arguments'}: {m}" for p, m in bad)
         counted = tool != "done" or err is not None
         if counted and self.used() >= self.budget["time_s"]:
-            self._end("budget_time")
+            if self.capture_only:
+                self.external_end("budget_time")  # no action accepted; seal the final model time and state
+            else:
+                self._end("budget_time")
             return dict(finished=True)
         # Optional private listener. A previous response cannot authorize anything
         # inside the same call. Cached replies never consume or deliver twice.
@@ -397,7 +473,7 @@ class Episode:
                     result = dict(ok=False, error=why)
         if s["over"] is None and time.time() - self.wall["start"] > self.budget["wall_cap_s"]:
             self._end("wall_cap")                               # a guard, not a rule: the episode is marked invalid (see _finalize)
-        if getattr(b, "pen", None) is not None and s["steps"] > 0:
+        if not self.capture_only and getattr(b, "pen", None) is not None and s["steps"] > 0:
             b.pen.tick(force=True)                           # checked once at the end of every tool call (event-driven)
         if self.guard and result is not None and not (spec or {}).get("harness"):
             bad = self._truth_in(result, coords=False)
@@ -422,9 +498,11 @@ class Episode:
         # state hash at the moment this call finished: written to the log and compared on replay (a later checkpoint wakes sleeping
         # bodies, which changes the hash)
         self.last_hash = b.state_hash()
-        self.log.call(dict(call=self.cur_call, counted=counted, tool=tool, key=key, args=args if shots is None else dict(args, cameras=shots), response=resp, t0=round(t0, 4), t1=round(b.t, 4),
-                           wall_s=round(time.time() - w0, 4), model_s=round(s["model_s"], 3), calls=s["calls"], steps=s["steps"], over=s["over"],
-                           state_hash=self.last_hash))
+        self._log_call(dict(call=self.cur_call, counted=counted, tool=tool, key=key,
+                            args=args if shots is None else dict(args, cameras=shots), response=resp,
+                            t0=round(t0, 4), t1=round(b.t, 4), wall_s=round(time.time() - w0, 4),
+                            model_s=s["model_s"] if self.capture_only else round(s["model_s"], 3),
+                            calls=s["calls"], steps=s["steps"], over=s["over"], state_hash=self.last_hash))
         s["last_key"], s["last_resp"] = key, (copy.deepcopy(resp) if key is not None else None)
         if counted:
             self._checkpoint()
@@ -474,7 +552,7 @@ class Episode:
         s = self.s
         rec = dict(id=len(s["reports"]) + 1, t=round(self.sim_time(), 2), call=self.cur_call, kind="measure" if q is not None else "todo",
                    **{k: args[k] for k in ("quantity", "value", "unit", "todo", "item", "where", "note") if k in args})
-        if q is not None:
+        if q is not None and not self.capture_only:
             rec["truth"] = {}
             for key, (name, p) in self.grader.atoms.items():
                 if name == "reported" and predicates.matches_quantity(rec, p):
@@ -487,8 +565,9 @@ class Episode:
         s = self.s
         s["done"] = True
         self.event("robot", "done")
-        self.grader.sample(self.b, self.b.t, s["calls"])
-        self.grader.trace.done_i = len(self.grader.trace.t) - 1        # state judgements take this moment
+        if not self.capture_only:
+            self.grader.sample(self.b, self.b.t, s["calls"])
+            self.grader.trace.done_i = len(self.grader.trace.t) - 1        # state judgements take this moment
         self._end("done")
 
     # ---------------- end ----------------
@@ -498,15 +577,23 @@ class Episode:
             return
         s["over"] = reason
         self.event("harness", "episode_end", reason=reason)
-        self._finalize()
+        if self.capture_only:
+            self.cameras.close()
+            self._frame(force=True)
+        else:
+            self._finalize()
 
     def external_end(self, reason, detail=""):
         """The episode ended for an outside reason: the agent crashed, timed out, stopped by itself, or the wall time ran out. Graded as usual."""
         if self.s["over"] is None:
             self.cur_call = self.s["calls"] + 1
             self.last_hash = self.b.state_hash()
-            self.log.call(dict(call=self.cur_call, counted=False, tool="<external>", args=dict(reason=reason, detail=detail), response=None, t0=round(self.b.t, 4),
-                               t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"], steps=self.s["steps"], over=reason, state_hash=self.last_hash))
+            extra = {"model_s": self.s["model_s"]} if self.capture_only else {}
+            # Free text supplied to bye() may quote sensor output and is not needed for replay.
+            args = dict(reason=reason, detail="" if self.capture_only else detail)
+            self._log_call(dict(call=self.cur_call, counted=False, tool="<external>", args=args, response=None,
+                                t0=round(self.b.t, 4), t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"],
+                                steps=self.s["steps"], over=reason, state_hash=self.last_hash, **extra))
             self._end(reason)
 
     def _finalize(self):
@@ -559,6 +646,8 @@ class Episode:
     def capture(self):
         """The complete state of the episode. The backend part is taken anew only when the simulation has stepped since the last
         capture: a call that only looked leaves the world exactly as the last capture left it."""
+        if self.capture_only:
+            raise RuntimeError("recordings have no resumable checkpoints")
         if self._cp_backend is None or self._cp_steps != self.s["steps"]:
             self._cp_backend, self._cp_steps = self.b.capture(), self.s["steps"]
         pen = getattr(self.b, "pen", None)
@@ -566,6 +655,8 @@ class Episode:
                     n_img=self.cameras.n, pen=generic.save(pen, own=("roboaide.physics",)) if pen is not None else None)
 
     def restore(self, snap):
+        if self.capture_only:
+            raise RuntimeError("recordings cannot be resumed")
         self.b.restore(snap["backend"])
         self.s = copy.deepcopy(snap["episode"])
         self.cur_call = snap["cur_call"]

@@ -179,5 +179,11 @@ class Weigh(Released, History):
         return bool(success), a["overload"]
 
 
+def begin_capture(backend, setup):
+    # The scale display is visible even when no weighing outcome is being evaluated.
+    backend.capture_devices = ScaleLCD(backend.sim).sample
+    backend.capture_devices()
+
+
 def begin(backend, setup):
     return Weigh(1, backend, setup)

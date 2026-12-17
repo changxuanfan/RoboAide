@@ -15,7 +15,8 @@ def _policy_env():
     sandbox sees the interpreter's path, which must not carry a user or project name."""
     import hashlib
     lock = os.path.join(os.path.dirname(os.path.abspath(__file__)), "requirements.lock")
-    return "/var/tmp/pyenv-" + hashlib.sha256(open(lock, "rb").read()).hexdigest()[:12]
+    with open(lock, "rb") as stream:
+        return "/var/tmp/pyenv-" + hashlib.sha256(stream.read()).hexdigest()[:12]
 
 
 CODE_ENV_NET = _policy_env()

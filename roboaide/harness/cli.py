@@ -411,4 +411,13 @@ def main(argv=None):
     p.add_argument("--assets-only", action="store_true", help="only the asset pack")
     p.add_argument("--assets-dir", help="unpack or check here; the simulator still reads assets/"); p.set_defaults(fn=cmd_fetch)
     a = ap.parse_args(argv)
+    if a.cmd in ("resume", "replay"):
+        import sys
+
+        from .records import RunModeError
+        try:
+            return a.fn(a)
+        except RunModeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
     return a.fn(a)

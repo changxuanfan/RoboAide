@@ -66,10 +66,15 @@ def _check(a, b):
     return bool(ok and not bad and released(b) and all(a.resting(b, name, base) for name, base in a.supports)), bool(bad)
 
 
-def begin(b, setup):
-    m = b.model
+def begin_capture(b, setup):
+    # The setup-only sleep override ends at the same instant in both modes.
     tree, policy = setup.pop('warm_tree')
-    m.tree_sleep_policy[tree] = policy
+    b.model.tree_sleep_policy[tree] = policy
+
+
+def begin(b, setup):
+    begin_capture(b, setup)
+    m = b.model
     names = [m.body(i).name or '' for i in range(m.nbody)]
     permitted = (LOUNGE + 'tuning', LOUNGE + 'volume', KITCHEN + 'tuning', KITCHEN + 'volume', KITCHEN + 'antenna')
     controls = {}

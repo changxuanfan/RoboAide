@@ -101,7 +101,7 @@ class S03Backend(MujocoBackend):
             self.mail = None
             parcel.prepare(self.data, realized["episode"])
         super().apply_initial(init, realized, C, before_settle=before_settle)
-        if self.parcel_service:
+        if self.parcel_service and not getattr(self, "capture_only", False):
             self.mail = parcel.ParcelAudit(self)
             self.scene_parts = dict(self.scene_parts or {}, mail=self.mail)
 
@@ -111,6 +111,8 @@ class S03Backend(MujocoBackend):
 
     def step(self):
         out = super().step()
+        if getattr(self, "capture_only", False):
+            return out
         if self.mail is not None:
             self.mail.update(self)
         if self.garment is not None:

@@ -78,6 +78,12 @@ def match(state, routes, entries, physical, audible, active, down, ready, delive
     return bool(active) == bool(state['active'])
 
 
+def begin_capture(b, setup):
+    # Validate the settled installation and arm its device just as online. The
+    # receiver owns the sound listener; discard the unused scoring history.
+    Rehearsal(b, setup)
+
+
 class Rehearsal:
     def __init__(self, b, setup):
         self.unit = receiver(b, setup)

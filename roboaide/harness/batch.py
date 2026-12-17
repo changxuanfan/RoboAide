@@ -167,7 +167,7 @@ def check_inputs(cfg):
 def _check_owner(cfg, ep, tasks_root, source):
     """A matching path alone does not identify a resumed episode or an unindexed archive."""
     from .task import Task
-    manifest = records.read_json_member(source, records.MANIFEST)
+    manifest = records.online_manifest(source) if os.path.isdir(source) else records.read_json_member(source, records.MANIFEST)
     task = Task(os.path.join(tasks_root, ep["task"]))
     model = cfg["models"][ep["model"]]
     agent = manifest["agents"]["robot"]

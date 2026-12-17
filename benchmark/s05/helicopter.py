@@ -63,6 +63,8 @@ class SearchBackend(MujocoBackend):
     def mark_initial(self):
         super().mark_initial()
         self.resident.R.mark_start()
+        if getattr(self, "capture_only", False):
+            return
         self.monitor = Monitor(self.model, self.data)
         self.monitor.resident[list(self.human)] = True
         self.monitor.robot[list(self.robot_bodies)] = True

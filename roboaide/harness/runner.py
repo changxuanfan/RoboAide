@@ -199,7 +199,7 @@ def _mujoco_version():
         return None
 
 
-def build_backend(task, realized, options, before_settle=None):
+def build_backend(task, realized, options, before_settle=None, *, capture_only=False):
     """The one route to a built task: the scene with its resident and robot (scene options), this episode's randomisation, the task's
     initial state. build_episode (server, in-process runs, replay, validate --deep) and the opening checks both come through here.
     before_settle(backend): called once the initial state is set, before it settles (build_episode passes prewarm_images there).
@@ -207,9 +207,16 @@ def build_backend(task, realized, options, before_settle=None):
     from ..resident.body_model import anny_session
     from .task import scene_module
     options = dict(options or {})
+    if not isinstance(capture_only, bool):
+        raise TypeError("capture_only must be a boolean")
+    if capture_only:
+        from .episode import check_capture_task
+        check_capture_task(task)
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                            options=clock_time_options(task, resident_sleep_options(task, options)))
+    if capture_only:
+        b.capture_only = True  # before any settling or task-specific opening hook
     C = task.grader.C
     jit = realized.get("jitter")
     if jit:
@@ -233,21 +240,43 @@ def prewarm_images(b):
     imgs.prewarm(b, cams=[dict(mj_camera=c) for c in rc.values()])
 
 
-def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False):
+def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False, *, capture_only=False):
     """Build the scene by the manifest, set the initial state, apply the randomisation; returns the Episode (not yet begun). The
     simulation process, in-process runs and replays all come through here. `start_info` on the episode is what the "start" note of
     the log records: what was actually randomised, the scene's own description, the fingerprint of the compiled model.
     prewarm: start the image renderer as soon as the initial state is set, before it settles (prewarm_images); runs that take
-    images pass True, replay does not render."""
+    images pass True, replay does not render.
+    capture_only: ungraded local trajectory; the caller owns closing and sealing the records."""
     from .episode import Episode
-    from .task import Task
+    from .task import Task, service_paths
+    if not isinstance(capture_only, bool):
+        raise TypeError("capture_only must be a boolean")
+    if capture_only:
+        if manifest.get("formal") is not False or type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
+            raise ValueError("capture requires an explicitly nonformal v1 manifest")
+        if manifest.get("code_tool") or manifest.get("tool_profile") != "standard":
+            raise ValueError("capture requires standard tools without code execution")
+        selected = os.path.join(ROOT, manifest["task"]["dir"])
+        if selected not in service_paths():
+            raise ValueError("unknown recording task")
     if run_dir is not None:
+        if capture_only:
+            # A recording can only be opened for its first write, never continued.
+            if any(os.path.lexists(os.path.join(run_dir, n)) for n in
+                   (records.RECORDING, records.LOG, records.MOTION, records.CHECKPOINT, records.CHECKPOINT_PREV, records.RESULT)):
+                raise records.RunModeError("Recording files already exist; start a fresh capture")
+        else:
+            records.online_manifest(run_dir)
+            if manifest.get("capture_only", False) is not False:
+                raise records.RunModeError("Offline recording: cannot open an online episode writer")
         _check_recorded_images(manifest)
     if run_dir is not None and manifest.get("formal"):
         pack = paths.check_pack(strict=True)
         if manifest.get("asset_manifest_sha256", pack) != pack:
             raise RuntimeError("The asset manifest differs from the one recorded for this episode.")
     task = Task(os.path.join(ROOT, manifest["task"]["dir"]))
+    if capture_only and (manifest["scene"].get("id") != task.scene or manifest["task"].get("id") != task.id):
+        raise ValueError("recording task and scene must match the installed task")
     if task.calibration and manifest.get("formal"):
         raise RuntimeError("calibration tasks cannot resume as formal episodes")
     if manifest["task"].get("calibration", task.calibration) != task.calibration:
@@ -262,12 +291,13 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
     # Old manifests may still name a shared render directory. Formal episodes always start cold, including on resume.
     if manifest.get("formal") and options and "render_cache" in options:
         options = dict(options, render_cache=None)
-    b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if prewarm else None)
+    b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if prewarm else None,
+                                capture_only=capture_only)
     if play_opening and hasattr(b, "play_opening"):
         b.play_opening()
     log = log or records.EpisodeRecords(run_dir, (manifest.get("records") or {}).get("motion", "compact"))
     ep = Episode(task, b, log, realized, overrides=manifest["config"]["overrides"], observation=manifest.get("observation"),
-                 tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"))
+                 tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"), capture_only=capture_only)
     ep.start_info = dict(randomization=realized, scene=b.info, model_fingerprint=fingerprint(b.model), assets_digest=assets_digest(),
                          obs_keys=len(b.obs_keys()))
     return ep
@@ -308,6 +338,9 @@ def assets_digest(root=None):
 def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
     """Before the run: starts an agent process exactly as a real run does and has it try to read private paths and environment variables,
     start subprocesses and connect to the network. If anything is not as expected, the run does not start."""
+    records.online_manifest(run_dir)
+    if manifest.get("capture_only", False) is not False:
+        raise records.RunModeError("Offline recording: cannot start an online agent")
     from .agent.rpc import Channel
     task_dir = os.path.join(ROOT, manifest["task"]["dir"])
     priv = [os.path.join(task_dir, f) for f in sorted(os.listdir(task_dir)) if not f.startswith("public")]     # private.yaml, synthetic.yaml
@@ -353,7 +386,7 @@ def run(run_dir, resume=False, server_timeout=None):
     """Run a prepared episode, or go on with an interrupted one: probe the boundary, then the simulation process and the agent process.
     Returns the grade. When the simulation process died without finishing the episode: {"valid": False, "terminated": "sim_crash"},
     and the folder is left as it is, ready for run(run_dir, resume=True)."""
-    manifest = read_json(os.path.join(run_dir, records.MANIFEST))
+    manifest = records.online_manifest(run_dir)
     _check_recorded_images(manifest)
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
         raise RuntimeError("this episode is finished")
@@ -423,6 +456,7 @@ def neutral_dir(run_dir):
 
 
 def _start_server(run_dir, sock, resume, plog, extra_env=None):
+    records.online_manifest(run_dir)
     cmd = [sys.executable, "-m", "roboaide.harness.server", "--run-dir", run_dir, "--listen", sock] + (["--resume"] if resume else [])
     env = dict(os.environ, MUJOCO_GL=os.environ.get("MUJOCO_GL", "egl"), PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""), **(extra_env or {}))
     return subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=plog, stderr=plog)
@@ -447,13 +481,14 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     processes; either may die and is brought back (the simulation from its newest checkpoint, the model tool by its own session
     resume), up to `max_resumes` times in total, waiting resume_wait_s[i] before the i-th. Returns the grade, or
     {"valid": False, "terminated": ...} when it was given up; then the folder is left ready for another call with resume=True."""
+    manifest = records.online_manifest(run_dir)
     import threading
 
     from .agent import model_tools
     from .agent.rpc import Closed, Timeout
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
         raise RuntimeError("this episode is finished")
-    _check_recorded_images(read_json(os.path.join(run_dir, records.MANIFEST)))
+    _check_recorded_images(manifest)
     spec = read_json(os.path.join(run_dir, WORKSPACE, "agent.json"))
     tool = model_tools.make(spec, home)
     binary = binary or spec.get("cli") or {"claude_code": "claude", "codex": "codex"}[tool.name]
@@ -626,7 +661,8 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
 
 
 def state(run_dir):
-    """Where an episode stands: "finished" (result.json is there), "interrupted" (it began and has no result), "prepared"."""
+    """Where an online episode stands. Recordings are not resumable episodes."""
+    records.online_manifest(run_dir)
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
         return "finished"
     return "interrupted" if os.path.exists(os.path.join(run_dir, records.LOG)) else "prepared"
@@ -710,7 +746,9 @@ def _grade_diff(a, b, path=""):
 def replay(run_dir):
     """Run the episode again from its log, in this process (no agent, no model), and compare the grade and the state hash after every
     call with what was recorded. `run_dir` is an episode folder or a sealed tar. Returns the report."""
-    manifest = records.read_json_member(run_dir, records.MANIFEST)
+    manifest = records.online_manifest(run_dir) if os.path.isdir(run_dir) else records.read_json_member(run_dir, records.MANIFEST)
+    if manifest.get("capture_only", False) is not False:
+        raise records.RunModeError("Offline recording: use offline grade instead of replay")
     old = records.read_result(run_dir)["grade"]
     ep = build_episode(None, manifest, log=records.EpisodeRecords(None))
     start = next((n for n in records.records(run_dir, "note") if n["what"] == "start"), {})

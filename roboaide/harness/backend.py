@@ -32,6 +32,7 @@ import numpy as np
 from roboaide.physics import contacts
 from roboaide.physics import speed as _speed
 
+from . import service
 from .agent.util import sha
 
 _BADQPOS, _BADQVEL, _BADQACC = int(mujoco.mjtWarning.mjWARN_BADQPOS), int(mujoco.mjtWarning.mjWARN_BADQVEL), int(mujoco.mjtWarning.mjWARN_BADQACC)
@@ -130,6 +131,7 @@ def _root_index(model):
 
 
 class MujocoBackend:
+    capture_only = False
     unstable = False
     sleep = False
     from roboaide.physics import speed as _sim_speed
@@ -271,7 +273,7 @@ class MujocoBackend:
 
     def step(self):
         dt = self.dt
-        A = self.attrib if (self.attrib is not None and self.attrib.on) else None
+        A = self.attrib if not self.capture_only and self.attrib is not None and self.attrib.on else None
         if A is not None:
             pc = _pc()
             A.begin_phase("robot")
@@ -300,6 +302,11 @@ class MujocoBackend:
             A.begin_phase("beh")
             A.wall += _pc() - pc
         self.sim.step()
+        if self.capture_only:
+            # Device outputs remain live. Contact ledgers and service observers
+            # are replay work; they are not part of stepping the physical world.
+            service.capture_tick(self)
+            return
         if A is not None:
             pc = _pc()
             A.end_phase()
@@ -681,7 +688,6 @@ class MujocoBackend:
             self.resident.wear_hat_now(init["worn_hat"])
         setup = None
         if "service" in init:
-            from . import service
             self.service = None
             setup = service.prepare(self, init, realized)
             mujoco.mj_forward(m, d)

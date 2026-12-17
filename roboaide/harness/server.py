@@ -20,15 +20,14 @@ def main(argv=None):
     ap.add_argument("--listen")
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args(argv)
-    os.environ.setdefault("MUJOCO_GL", "egl")
     from . import records
-    from .agent import rpc
-    from .agent.util import read_json
-    from .runner import build_episode
     run_dir = a.run_dir
-    robot = rpc.Channel.from_fd(a.robot_fd) if a.robot_fd is not None else None
     try:
-        manifest = read_json(os.path.join(run_dir, records.MANIFEST))
+        manifest = records.online_manifest(run_dir)
+        os.environ.setdefault("MUJOCO_GL", "egl")
+        from .agent import rpc
+        from .runner import build_episode
+        robot = rpc.Channel.from_fd(a.robot_fd) if a.robot_fd is not None else None
         cp = None
         tail = None
         if a.resume:                                            # the runner has already cut log and motion back to the last finished call
@@ -57,6 +56,9 @@ def main(argv=None):
             serve_listening(ep, a.listen, test_die=not a.resume)
         log.close()
         return 0
+    except records.RunModeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     except Exception:
         print(traceback.format_exc(), file=sys.stderr, flush=True)
         return 2

@@ -1,0 +1,270 @@
+"""Real record writers, episode, grader and replay; small clock instead of a furnished room."""
+import hashlib
+import json
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import TestCase
+from unittest.mock import patch
+
+import numpy as np
+
+from roboaide import paths
+from roboaide.harness import offline, records, runner
+from roboaide.harness.offline_grade import grade_recording
+
+
+class _Room:
+    checkpoints = unstable = False
+    last_speed = 0.
+    objects = {}
+    info = {'scene': 's02', 'robot': 'tiago_dual'}
+    model = NS(nq=1, njnt=1, nmocap=0, opt=NS(timestep=.001), jnt_type=[3], jnt_qposadr=[0],
+               joint=lambda _: NS(name='clock'))
+
+    def __init__(self, fail_at):
+        self.tick = 0
+        self.fail_at = fail_at
+        self.robot = NS(tool_specs=lambda profile: [], manual=lambda profile: '')
+        self.data = NS(qpos=np.zeros(1), mocap_pos=np.zeros(0), mocap_quat=np.zeros(0))
+        self.reg = NS(cameras={})
+        self.sim = NS(fields={}, visual_state={}, timeline=NS(to_json=dict))
+
+    @property
+    def t(self):
+        return self.tick * .001
+
+    def step(self):
+        self.tick += 1
+        self.data.qpos[0] = self.t
+
+    def motion_vector(self):
+        return self.data.qpos
+
+    def state_hash(self):
+        return f'{self.tick:016x}'
+
+    def obs(self, key):
+        return key == '@service.complete' and self.tick >= 200
+
+    def resident_state(self):
+        return {'posture': 'seated'}
+
+    def robot_state(self):
+        return dict(holding=[])
+
+    def proximity(self):
+        # A single over-limit safety sample interrupts an action, before a later successful endpoint.
+        return dict(min_dist=.2, robot_speed=0., closing=0., forces={'head': 1000.} if self.tick == self.fail_at else {})
+
+    def start_attribution(self):
+        pass
+
+    def _sync_geoms(self):
+        pass
+
+    def robot_speed(self):
+        return self.last_speed
+
+    def drain_events(self):
+        return []
+
+    movable = obs_keys = drain_events
+
+
+class OfflineGradeTests(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.fail_at = None
+        self.runs = []
+        self.enterContext(patch.object(paths, 'check_pack', return_value='a' * 64))
+        self.enterContext(patch.object(runner.fetch, 'require_robot_sources'))
+        self.enterContext(patch.object(runner.fetch, 'check_manifest', return_value=[]))
+        self.enterContext(patch.object(runner, 'scene_options', side_effect=lambda *args: {'robot': 'tiago_dual'}))
+        self.enterContext(patch.object(runner, 'fingerprint', return_value='b' * 20))
+        self.enterContext(patch.object(runner, 'assets_digest', return_value='c' * 20))
+        self.enterContext(patch.object(runner, 'build_backend', side_effect=self.build))
+        self.enterContext(patch('roboaide.physics.monitor.BenchMonitor', return_value=NS(
+            wall=0., summary=dict, tick=lambda force=False: None)))
+        self.enterContext(patch.object(runner, 'prewarm_images', side_effect=AssertionError('renderer called')))
+        code = runner.code_version()
+        self.enterContext(patch.object(runner, 'code_version', return_value=code))
+
+    def build(self, task, realized, options, before_settle, *, capture_only):
+        self.assertIsNone(before_settle)
+        world = _Room(self.fail_at)
+        self.runs.append((capture_only, world))
+        return world, realized
+
+    def record(self, done=True):
+        def run(client):
+            client.call('wait', {'seconds': .2})
+            client.call('wait', {'seconds': .1})
+            if done:
+                client.call('done', {})
+        receipt, ep, folder = offline.record_inproc('D02-06', NS(run=run), runs_root=self.root)
+        self.assertIsNone(ep.grade)
+        self.assertEqual(receipt['steps'], 300)
+        self.runs.clear()
+        return Path(folder)
+
+    def reseal(self, folder, member):
+        p = folder / offline.RECORDING
+        receipt = json.loads(p.read_bytes())
+        data = (folder / member).read_bytes()
+        receipt['files'][member] = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        p.write_text(json.dumps(receipt))
+
+    def change_call(self, folder, index, **changes):
+        rows = list(records.read_log(str(folder)))
+        [r for r in rows if r['k'] == 'call'][index].update(changes)
+        self.rewrite_log(folder, rows)
+
+    def rewrite_log(self, folder, rows):
+        p = folder / records.LOG
+        p.unlink()
+        stream = records.Log(str(p))
+        for row in rows:
+            stream.append(row)
+        stream.close()
+        self.reseal(folder, records.LOG)
+
+    def test_recompute_without_writes(self):
+        folder = self.record()
+        before = {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()}
+        report = grade_recording(folder)
+        self.assertTrue(report['verified'] and report['grade']['success'])
+        self.assertFalse(report['tail_unused'] or report['formal'])
+        self.assertEqual((report['graded_calls'], report['graded_steps']), (2, 300))
+        self.assertEqual([(flag, b.tick) for flag, b in self.runs], [(False, 300)])
+        self.assertEqual(before, {p: p.read_bytes() for p in folder.rglob('*') if p.is_file()})
+
+    def test_external_stop_is_not_done(self):
+        report = grade_recording(self.record(done=False))
+        self.assertEqual(report['grade']['terminated'], 'agent_stopped')
+        self.assertFalse(report['grade']['success'])
+
+    def test_terminal_during_wait_checks_tail_without_credit(self):
+        folder = self.record()
+        self.fail_at = 30
+        report = grade_recording(folder)
+        self.assertEqual(report['grade']['terminated'], 'fail_rule:G1')
+        self.assertFalse(report['grade']['success'])
+        self.assertTrue(report['tail_unused'] and report['full_capture_rechecked'])
+        self.assertEqual((report['unused_calls'], report['unused_steps'], report['unused_rows']), (1, 270, 2))
+        self.assertEqual([(flag, b.tick) for flag, b in self.runs], [(False, 30), (True, 300)])
+        self.change_call(folder, 1, state_hash='f' * 16)
+        with self.assertRaisesRegex(ValueError, 'state_hash'):
+            grade_recording(folder)
+
+    def test_reject_forbidden_or_damaged_tail_before_build(self):
+        folder = self.record()
+        for tool, args in [('run_code', {}), ('look', {}), ('unknown', {}), ('robot', {'op': 'depth', 'data': {}})]:
+            self.change_call(folder, 1, tool=tool, args=args)
+            with self.subTest(tool=tool), self.assertRaises(ValueError):
+                grade_recording(folder)
+        p = folder / records.LOG
+        p.write_bytes(p.read_bytes()[:-2])
+        self.reseal(folder, records.LOG)
+        with self.assertRaises(ValueError):
+            grade_recording(folder)
+        self.assertFalse(self.runs)
+
+    def test_reject_graded_legacy_changed_or_linked_run(self):
+        folder = self.record()
+        p = folder / records.RESULT
+        p.write_text('{}')
+        with self.assertRaises(ValueError):
+            grade_recording(folder)
+        p.unlink()
+        p = folder / records.MANIFEST
+        manifest = json.loads(p.read_bytes())
+        for change in [dict(recording_version=1), dict(recording_version=2.), dict(capture_only=False),
+                       dict(code={'tree_sha': 'e' * 64}), dict(formal=True),
+                       dict(asset_manifest_sha256='d' * 64), dict(scene={'options': {'threads': -1}}),
+                       dict(task=dict(manifest['task'], dir='../elsewhere')), dict(budget={'time_s': 1})]:
+            p.write_text(json.dumps(dict(manifest, **change)))
+            self.reseal(folder, records.MANIFEST)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                grade_recording(folder)
+        p.rename(folder / 'original')
+        p.symlink_to('original')
+        with self.assertRaises(ValueError):
+            grade_recording(folder)
+        self.assertFalse(self.runs)
+
+    def test_reject_resealed_divergence(self):
+        folder = self.record()
+        with patch.object(runner, 'fingerprint', return_value='changed'), self.assertRaisesRegex(ValueError, 'Opening'):
+            grade_recording(folder)
+        self.change_call(folder, 0, steps=199)
+        with self.assertRaisesRegex(ValueError, 'steps'):
+            grade_recording(folder)
+        self.change_call(folder, 0, steps=200, response={'invented': True})
+        with self.assertRaisesRegex(ValueError, 'response'):
+            grade_recording(folder)
+
+    def test_recompute_response_digests_even_for_interrupted_action_and_unused_tail(self):
+        for failure, index in [(None, 0), (None, 2), (30, 0), (30, 1), (30, 2)]:
+            with self.subTest(failure=failure, index=index):
+                folder = self.record()
+                self.fail_at = failure
+                self.change_call(folder, index, response_sha256='a' * 64)
+                with self.assertRaisesRegex(ValueError, f'Call {index + 1}: response digest'):
+                    grade_recording(folder)
+
+    def test_reject_resealed_extra_data_and_invalid_digests_before_build(self):
+        folder = self.record(done=False)
+        rows = list(records.read_log(str(folder)))
+        for extra in [dict(k='visual', state={}), dict(k='event', src='scene', type='impact')]:
+            self.rewrite_log(folder, rows[:1] + [extra] + rows[1:])
+            with self.assertRaisesRegex(ValueError, 'Unexpected log record'):
+                grade_recording(folder)
+        for index, change in [(0, dict(response_sha256='BAD')), (0, dict(pressure=10)),
+                              (-1, dict(response_sha256='f' * 64)),
+                              (-1, dict(args={'reason': 'agent_stopped', 'detail': 'unexpected'}))]:
+            self.rewrite_log(folder, rows)
+            self.change_call(folder, index, **change)
+            with self.assertRaises(ValueError):
+                grade_recording(folder)
+        self.assertFalse(self.runs)
+
+    def test_rebuild_motion_index_before_replay(self):
+        folder = self.record()
+        p = folder / records.MANIFEST
+        manifest = json.loads(p.read_bytes())
+        manifest['motion_index']['nq'] += 1
+        p.write_text(json.dumps(manifest))
+        self.reseal(folder, records.MANIFEST)
+        with self.assertRaisesRegex(ValueError, 'motion index'):
+            grade_recording(folder)
+        self.assertEqual(self.runs[0][1].tick, 0)
+
+    def test_exhausted_budget_records_an_explicit_stop(self):
+        def run(client):
+            client.ep._handed = None
+            client.ep.s['model_s'] = client.ep.budget['time_s']
+            client.call('wait', {'seconds': .1})
+        _, _, folder = offline.record_inproc('D02-06', NS(run=run), runs_root=self.root)
+        report = grade_recording(folder)
+        self.assertEqual(report['grade']['terminated'], 'budget_time')
+        self.assertEqual((report['graded_calls'], report['graded_steps']), (0, 0))
+        self.change_call(Path(folder), 0, model_s=0.)
+        with self.assertRaisesRegex(ValueError, 'budget'):
+            grade_recording(folder)
+
+    def test_seal_and_call_chain(self):
+        folder = self.record()
+        p = folder / records.MOTION
+        data = p.read_bytes()
+        p.write_bytes(data[:-1])
+        with self.assertRaisesRegex(ValueError, 'Seal'):
+            grade_recording(folder)
+        p.write_bytes(data)
+        self.change_call(folder, 1, call=4)
+        with self.assertRaisesRegex(ValueError, 'Call count'):
+            grade_recording(folder)
+        self.change_call(folder, 1, call=2, t0=.201)
+        with self.assertRaisesRegex(ValueError, 'clock'):
+            grade_recording(folder)
+        self.assertFalse(self.runs)

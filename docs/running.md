@@ -34,6 +34,8 @@ The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-b
 
 Each task directory holds three files. `public.yaml` contains the request and opening. `private.yaml` supplies evaluator-only setup, randomization and grading; `synthetic.yaml` supplies authored logic tests. These are development fixtures, not unseen test data. The model must not read the checkout, evaluator install, request index or grader records. Keep them outside its environment and supply only the projected request, interface and permitted observations. Do not install the evaluator in the model's interpreter.
 
+To try the assigned robot without a model, [record a script and inspect the motion](offline.md). The offline `grade` command checks the recording without replaying physics or awarding credit. Use `grade --replay` only when you want to re-simulate and evaluate the task.
+
 ## Choose a camera view
 
 The default MuJoCo `look` can omit geometry. At the tested TIAGo Dual openings it missed kitchen furniture ([D02-06](../benchmark/s02/tasks/d02-06/public.yaml)), a nursery door and handle ([D06-04](../benchmark/s06/tasks/d06-04/public.yaml)), and a sideboard and its contents in the full home ([X01-01](../benchmark/home/tasks/x01-01/public.yaml)). A missing image feature does not mean the object is absent from physics. These are three examples, not a survey of all openings.
