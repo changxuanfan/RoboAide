@@ -115,13 +115,14 @@ python -m roboaide.examples
 
 The last command checks **741 written examples** across all 240 tasks. A match means the grader reached the expected decision, including on negative examples. These are development tests, not 741 robot trials or a hidden test set. See [Install and verify](docs/install.md) for setup, YAML validation and expected output.
 
-**Try the physics or rebuild the house.** These are separate steps. Neither starts a robot or calls a model.
+**Try the simulator.** Choose a check below. None calls a language model.
 
 | Goal | Start here |
 | :--- | :--- |
 | Run one second of MuJoCo physics on a CPU | [Drop a test sphere in the unfurnished kitchen](docs/shell-smoke.md). No scene download needed. |
 | Reconstruct the scene files for the 240 tasks | [Build the scene pack](docs/assets.md). Allow 12 GiB of free space. Robot models and controllers are separate. |
 | Check the kitchen with its furniture and objects | [Step the furnished kitchen](docs/kitchen-smoke.md) with the scene pack. Ten short steps check initialization, not task completion. |
+| Send a command to a simulated robot | [Turn TIAGo Dual’s head](docs/tiago-smoke.md) in the kitchen and read back the joint angle. |
 
 <details>
 <summary>Looking for the earlier simulator and its 20 tasks?</summary>
