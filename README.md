@@ -121,6 +121,7 @@ The last command checks **741 written examples** across all 240 tasks. A match m
 | :--- | :--- |
 | Run one second of MuJoCo physics on a CPU | [Drop a test sphere in the unfurnished kitchen](docs/shell-smoke.md). No scene download needed. |
 | Reconstruct the scene files for the 240 tasks | [Build the scene pack](docs/assets.md). Allow 12 GiB of free space. Robot models and controllers are separate. |
+| Check the kitchen with its furniture and objects | [Step the furnished kitchen](docs/kitchen-smoke.md) with the scene pack. Ten short steps check initialization, not task completion. |
 
 <details>
 <summary>Looking for the earlier simulator and its 20 tasks?</summary>
