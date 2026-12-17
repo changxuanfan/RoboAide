@@ -1,8 +1,98 @@
 {
- "version": "0.3.1+local.noprops1",
- "manifest_sha256": "28e160767694b9a93420aab0bb5cb432553779e0a49644820a2e595897ca9b78",
- "hf_dataset_url": "<private offline derivative; no published archives>",
- "hf_uploaded": false,
- "note": "No shard set. Use the authorized local filtering recipe on the verified original pack, then fetch --assets-only --check.",
- "shards": []
+ "version": "0.3.1+data82",
+ "manifest_sha256": "480d418b894fe8d8082661111a60d9712bee3a020bfb0321bc6e2430a99e98f5",
+ "hf_dataset_url": "https://huggingface.co/datasets/fanchangxuan/roboaide-assets",
+ "hf_uploaded": true,
+ "shards": [],
+ "composite": {
+  "base_revision": "464d9bbdd3587b9970c3caa4707617bc70e03249",
+  "revision": "a59218a98cef53d62bcf72abbbadde36f6830d7e",
+  "path": "__releases__/data82",
+  "files": {
+   "Apache-2.0.txt": {
+    "bytes": 11358,
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+   },
+   "CHANGES.json": {
+    "bytes": 516658,
+    "sha256": "48b2483534b607f4957a773e7a32171a21d04b60afcf7867eb973dd8f766caea"
+   },
+   "LICENSE": {
+    "bytes": 1077,
+    "sha256": "c5775c1791024650bd27c153f9e3ea9e2f99fc943cb07952dd56e41943da7b7f"
+   },
+   "NOTICE": {
+    "bytes": 9386,
+    "sha256": "b043007d8f2f1fa70bf5636612a0c55682ad8d740d24bc3d7009e615b28cdc69"
+   },
+   "PATCH.json": {
+    "bytes": 1017,
+    "sha256": "049479af9231f6496c48c1fe8db50b53d522b46249834149d35361182544cacb"
+   },
+   "README.md": {
+    "bytes": 3248,
+    "sha256": "89fe2551d30c18599ceb733fd037fa81e43d7b95682d3becac4609b42b90aa2d"
+   },
+   "SHA256SUMS": {
+    "bytes": 1665,
+    "sha256": "cc869f42ad9589b5ef736d0d13f733eeb8b91c42e5095ea56d41c84ced983ce7"
+   },
+   "base/library.files.tsv": {
+    "bytes": 611121,
+    "sha256": "067d173bec86c099c5b4c908b31e07fd61fdb97419c8368a069153494cf6aa80"
+   },
+   "base/objects.files.tsv": {
+    "bytes": 642258,
+    "sha256": "25b28eeb19e1e7a4e2f51d0d8012b1a58b853bcd0029bc53e0039661755fa08b"
+   },
+   "base/prints.files.tsv": {
+    "bytes": 99404,
+    "sha256": "0a310519b0e492ed3ccc5784cd3ad8c47be34afdb90ea7253efb2f35d145cc83"
+   },
+   "base/release.json": {
+    "bytes": 1833,
+    "sha256": "5237b74b0fddca10a7eb236d35bde3b33332bf0346d3287db6b773ecfb9e8f5e"
+   },
+   "base/resident.files.tsv": {
+    "bytes": 7647,
+    "sha256": "61b3b909d23240ed9735728c104880bd89518b7636579a73604a5467ceb2600d"
+   },
+   "base/wear.files.tsv": {
+    "bytes": 7376,
+    "sha256": "7e72c35018a8317c1e8b4974f1cc9635737f7e3c98a3b71d5f3defa0e10a274e"
+   },
+   "delta/apache.zip": {
+    "bytes": 1083864,
+    "sha256": "cf8e83caadb4a0b62e7bcdcbd2b122e3cf404960727eb5100ab830c5c8ac01eb"
+   },
+   "delta/attributed.zip": {
+    "bytes": 288845142,
+    "sha256": "36e4d98606cdb645d8407408c777e6e95a622300ba18cdae7cd4539f60615502"
+   },
+   "delta/dependencies.zip": {
+    "bytes": 20107301,
+    "sha256": "c732d0ecdecb6fd4bd60fa5eadb3c691a60f7ccc1c59155e8008982f69dbaaa3"
+   },
+   "delta/noncommercial.zip": {
+    "bytes": 28436546,
+    "sha256": "178697940dd77d09646f1f9f944c22517b8a15d8d63cff468570760dd6a5a131"
+   },
+   "delta/woodland.zip": {
+    "bytes": 2282158,
+    "sha256": "502d6244716ee875e3be7753a5ee2dc1aec9d858be28f3274d2e15242c613d28"
+   },
+   "licences.json": {
+    "bytes": 205064,
+    "sha256": "c485f44aa89be63293cd52aa00e9a08458e2c105a2c940c00d074842d7ac1afb"
+   },
+   "manifest.json": {
+    "bytes": 2730942,
+    "sha256": "480d418b894fe8d8082661111a60d9712bee3a020bfb0321bc6e2430a99e98f5"
+   },
+   "objects_index.json": {
+    "bytes": 359319,
+    "sha256": "8617d4949fbb64cef7b93922b0946b36726084d392e4b89066c3edce0992cec6"
+   }
+  }
+ }
 }

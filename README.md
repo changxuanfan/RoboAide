@@ -12,7 +12,7 @@
 
 **240 tasks in one home** · 180 single-room · 60 cross-room · 80 per robot
 
-[Browse the six rooms](docs/benchmark.md#room-guide) · [Try a request](#run-the-public-version) · [Check the grader](docs/install.md#check-the-development-grader)
+[Browse the six rooms](docs/benchmark.md#room-guide) · [240 requests on Hugging Face](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/fa37b3858b942ff719ba3a338e651e9c4dfecbb9/__benchmark__/requests-v1/requests.jsonl) · [Get started](#run-the-public-version) · [Workshop](workshop/README.md)
 
 The animation shows staged scenes, not agent runs. The blue and amber overlays show selected collision shapes, not forces. The six room comparisons omit people from the collision views.
 
@@ -43,7 +43,7 @@ The robot leaves the nursery carrying one object and returns with another. The v
 
 ## What the agent sees and controls
 
-The agent receives a written request, an opening description, house rules and robot instructions. The simulated residents are passive. There is no conversation, overhead view or `fetch` command.
+The agent receives a written request, an opening description, house rules and robot instructions. The simulated residents are passive. The robot cannot ask follow-up questions, see an overhead view or fetch an object with a single command.
 
 The agent chooses when to request an image with `look`, read robot state or send a motion command. On G1 it can set walking velocity and duration, specify joint targets and control the hands. It gets neither ground-truth object coordinates nor a running score.
 
@@ -91,7 +91,7 @@ Each request counts once, under its main purpose. Some requests depend on what t
 
 RoboAide separates three questions: **Was the request completed? How much progress did the robot make? Did it respect the person’s limits?** A final image cannot answer all three. The evaluation design considers the sequence of events as well as the final state.
 
-The checks below exercise the requests and grading logic. They do not run a robot. A matching scene pack is still needed to test the 240 tasks in simulation, and a simulation result would not establish safety in a real home.
+The examples below test grading decisions, not robot performance. Even a successful simulation would not establish safety in a real home.
 
 ## Run the public version
 
@@ -103,7 +103,7 @@ python3 -m roboaide.catalog --show D02-10
 python3 -m roboaide.catalog --show X06-03
 ```
 
-`--check` verifies the files and robot counts. `--show` prints the robot, opening and request.
+`--check` verifies the files and robot counts. `--show` prints the robot, opening and request. To work with just the text, [download the JSONL table](docs/benchmark.md#download-the-request-table).
 
 **Check the development grader.** In a fresh Python 3.13 environment at the repository root, install PyYAML and run the examples. No simulator installation is needed.
 
@@ -115,14 +115,21 @@ python -m roboaide.examples
 
 The last command checks **741 written examples** across all 240 tasks. A match means the grader reached the expected decision, including on negative examples. These are development tests, not 741 robot trials or a hidden test set. See [Install and verify](docs/install.md) for setup, YAML validation and expected output.
 
+**Try the physics or rebuild the house.** These are separate steps. Neither starts a robot or calls a model.
+
+| Goal | Start here |
+| :--- | :--- |
+| Run one second of MuJoCo physics on a CPU | [Drop a test sphere in the unfurnished kitchen](docs/shell-smoke.md). No scene download needed. |
+| Reconstruct the scene files for the 240 tasks | [Build the scene pack](docs/assets.md). Allow 12 GiB of free space. Robot models and controllers are separate. |
+
 <details>
 <summary>Looking for the earlier simulator and its 20 tasks?</summary>
 
-The [earlier checkout](https://github.com/changxuanfan/RoboAide/tree/9afd6de59ea880ef1a0f519d026ebda5a55991d8) and its matching **0.3.0** scene pack are separate from the 240 requests. Follow the [cup example](docs/install.md#earlier-simulator) in a separate directory. The old pack is not a scene download for this version.
+The [earlier checkout](https://github.com/changxuanfan/RoboAide/tree/9afd6de59ea880ef1a0f519d026ebda5a55991d8) and its matching **0.3.0** scene pack are separate from the 240 requests. Follow the [cup example](docs/install.md#earlier-simulator) in a separate directory. The old pack alone is not enough for this version.
 
 </details>
 
-[Workshop: asset checks, contact tests, flicker and observation timing](workshop/README.md) · [Developer checks and simulation prerequisites](docs/running.md)
+[Why a cup can look right and still fail a drop test](workshop/docs/collision-and-timing.md) · [Developer checks and simulation prerequisites](docs/running.md)
 
 ## Licensing and credits
 

@@ -24,7 +24,6 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/changxuanfan/RoboAide"
 Issues = "https://github.com/changxuanfan/RoboAide/issues"
-Changelog = "https://github.com/changxuanfan/RoboAide/blob/main/CHANGELOG.md"
 Assets = "https://huggingface.co/datasets/fanchangxuan/roboaide-assets"
 
 [project.optional-dependencies]

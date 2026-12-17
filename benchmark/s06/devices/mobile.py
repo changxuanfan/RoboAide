@@ -19,10 +19,11 @@ UP, ARM = 0.45, 0.35
 ASSET = "crib_mobile"
 # Separate objects supply the individual figures' reference masses, not five extra bodies.
 FIGURES = ("felt_fox", "felt_sheep", "felt_whale", "felt_bird", "felt_bear")
+# Woodland edition. Exact file identity as well as the self-contact table is required.
 _CONTACT_FILES = {
-    "object.json": "42ebb823177f4d3966d33adf3e1a0834d6bd8e272d2ef4a352cda5a4dbaa56a4",
-    "collision.npz": "0b2f50a62c2f5a08a48a9b8d82c6dd25f858abfbb15c364466c646fddfe32872",
-    "look.blend": "49db5ee920e01a271bd7c8ded812fc92fe45e9e0b7b24834a766aae3bf24a669",
+    "object.json": "6e5ef3b31ef240259c87e51cf207fc1109eb4a34c08cf945f77ac8b3418bb263",
+    "collision.npz": "8c18484321515011d5a284a6e11ff72bbca0fd5c0a2a60a11611e583d5a78b4e",
+    "look.blend": "993c763a9fe4be3fb96e42b541b90947dbbc30c9efc6db9ebd3856002877fc56"
 }
 
 

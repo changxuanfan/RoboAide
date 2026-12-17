@@ -9,10 +9,10 @@ Robot models and controller weights are downloaded unchanged from their own repo
 git (a partial, sparse clone: only the listed folders are transferred). Every file named in sources.json is then compared with
 its SHA-256; a mismatch is an error.
 
-This branch lists no archives in roboaide/data/asset_release.json. Use --assets-only --check for an existing offline pack.
+The composite installer checks the five original archives and the matching delta. Use a new destination.
 --assets-dir selects the check or extraction directory, not the simulator's asset directory. File checks do not qualify a scene.
 
-For releases with archives, each listed shard is downloaded (or copied from a local folder), checked by SHA-256, and unpacked
+For legacy releases with direct archive lists, each listed shard is downloaded (or copied from a local folder), checked by SHA-256, and unpacked
 (file times kept to the nanosecond); then every file of the pack is checked against assets/manifest.json. An assets/ folder that
 already holds files is left alone: move it away first, or fetch into another folder with --assets-dir.
 """
@@ -25,6 +25,7 @@ import tarfile
 import tempfile
 import urllib.parse
 import urllib.request
+import zipfile
 from xml.etree import ElementTree
 
 from roboaide.paths import ASSETS, PACKAGE, ROOT, THIRD_PARTY, read_pack_manifest
@@ -225,6 +226,10 @@ def fetch_assets(source=None, dest=None, say=print):
                 if not problems:
                     return []
                 return [(item, f"{dest} already holds files ({problems[0][0]}: {problems[0][1]}); move it aside or use --assets-dir")]
+        if rel.get("composite"):
+            from .asset_delta import install
+            install(rel, dest, source, say)
+            return []
         if not rel["shards"]:
             return [(item, "no archives listed for this build; see docs/install.md before preparing an offline pack")]
         source = os.fspath(source or rel["hf_dataset_url"])
@@ -253,7 +258,7 @@ def fetch_assets(source=None, dest=None, say=print):
                 shutil.copymode(dest, stage)
             os.rename(stage, dest)
         return []
-    except (OSError, ValueError, http.client.HTTPException, tarfile.TarError, zstandard.ZstdError) as e:
+    except (OSError, ValueError, http.client.HTTPException, tarfile.TarError, zipfile.BadZipFile, zstandard.ZstdError) as e:
         return [(item, f"could not install the asset pack: {e}")]
 
 

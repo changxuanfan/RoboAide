@@ -64,21 +64,19 @@ Python packages used at run time keep their own licences: MuJoCo (Apache 2.0), N
 ONNX Runtime (MIT), zstandard (BSD), Anny (Apache 2.0), PyTorch, and Blender as a Python module (GPL; it runs in a separate
 process).
 
-Private filtered inventory (supplement to the original notices above)
---------------------------------------------------------------------
-The original 1,804-object pack is the parent, not this installation. The
-private derivative retains 1,796 objects and 11,045 listed payloads, of
-which 129 objects and 737 payloads are explicitly marked CC BY-NC 4.0.
-An additional 91 objects reference noncommercial material. Four of those
-91 (art_print_hare, art_print_fox, art_print_seeds and crib_mobile) have
-CC-BY-NC-4.0 at the root of object.json but CC-BY-4.0 in about, the
-catalogue and the file manifest. Preserve both records for review. Check
-all dependencies and their original credits; the counts are not clearance.
-The filter removes eight unused household props, the associated print
-namespace, two textures and the old changelog, and rebuilds the inventory.
-Keep the parent and its notices. No new rights or download are offered.
-Device appearance adaptations ship separately from this inventory. Retain
-their individual modification records, original credits and font terms.
+Asset release 0.3.1+data82
+-------------------------
+The current inventory has 1,796 objects and 11,026 listed payloads.
+124 objects and 713 payloads are explicitly marked CC BY-NC 4.0.
+These counts exclude indirect dependencies. Check all linked assets and
+preserve their credits and terms. The full pack is noncommercial.
+The composite installer checks the original 0.3.0 archives but skips
+superseded assets when constructing this revision. It omits eight unused
+household devices and related materials, replaces the nine nursery objects
+listed below and omits 22 nonshared files used by the earlier designs.
+See CHANGES.json in the dataset release for additions, replacements,
+omissions and adjustments to Blender image-path padding. Device appearance
+adaptations shipped with the code retain their own modification records.
 
 Data distributed with the Python package
 ----------------------------------------
@@ -115,3 +113,16 @@ Development task data and corrective fields
   MIT License. This grant covers those eight correction fields only; it does
   not change the terms for MakeHuman, Anny or any other upstream material.
 - All third-party licences, credits and restrictions above remain in force.
+
+Woodland nursery revision (data82)
+----------------------------------
+The three prints, crib mobile and five matching loose figures are
+new procedural designs, credited to The RoboAide Authors under CC BY 4.0. See
+https://creativecommons.org/licenses/by/4.0/ and CHANGES.json. This grant covers
+the replacement works, not earlier versions, footage, software or other assets.
+No licence of any earlier work is changed. Project interface measurements were used
+to construct compatible shapes. The illustrations, textures, models and contact
+geometry were built by code, without importing earlier illustration or model files.
+Five loose figures have been replaced even though only three are on the ledge.
+Shared material records used elsewhere are retained. All upstream notices, including
+noncommercial restrictions on other components, still apply.

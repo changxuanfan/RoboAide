@@ -4678,45 +4678,45 @@
 "review": []
 },
 "training_peg_red": {
-"signature": "31f34d260e458479",
+"signature": "3f3c65da024d01b1",
 "n_bodies": 1,
-"n_geoms": 1,
+"n_geoms": 3,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},
 "review": []
 },
 "training_peg_yellow": {
-"signature": "31f34d260e458479",
+"signature": "3f3c65da024d01b1",
 "n_bodies": 1,
-"n_geoms": 1,
+"n_geoms": 3,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},
 "review": []
 },
 "training_peg_blue": {
-"signature": "31f34d260e458479",
+"signature": "3f3c65da024d01b1",
 "n_bodies": 1,
-"n_geoms": 1,
+"n_geoms": 3,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},
 "review": []
 },
 "training_peg_green": {
-"signature": "31f34d260e458479",
+"signature": "3f3c65da024d01b1",
 "n_bodies": 1,
-"n_geoms": 1,
+"n_geoms": 3,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},
 "review": []
 },
 "training_peg_white": {
-"signature": "31f34d260e458479",
+"signature": "3f3c65da024d01b1",
 "n_bodies": 1,
-"n_geoms": 1,
+"n_geoms": 3,
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},

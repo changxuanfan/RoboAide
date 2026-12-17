@@ -20,6 +20,8 @@ Each task directory holds three files. `public.yaml` contains the request and op
 
 ## Before simulating a room
 
+If you only want to run MuJoCo, try the [unfurnished kitchen](shell-smoke.md) first. That check advances the physics engine without a renderer or scene download. It does not exercise the robot, furniture, resident or task grader. In two runs with MuJoCo 4.1.0, the 60 mm test sphere first contacted the floor at step 256 of 1,000. Its centre settled about 30 mm above the floor. The maximum overlap was about 4.04 mm, so a successful drop does not mean the surfaces never overlapped.
+
 The main project is distinct from the [standalone catalog](quickstart.md). It targets Linux and Python 3.13. Its [lock file](../requirements-lock.txt) includes large runtime, rendering and development dependencies. Building a wheel or installing these packages alone does not provide a compatible house. For an isolated developer installation with a prepared local wheelhouse, use a fresh checkout and virtual environment, without a model login:
 
 ```bash
@@ -31,8 +33,15 @@ python -m pip install --no-index --find-links "$WHEELHOUSE" -e '.[render,dev]' -
 python -m pip check
 ```
 
-The wheelhouse must include build dependencies from [pyproject.toml](../pyproject.toml). This optional preparation is not required for the checks above. Do not use an earlier scene pack for this checkout. See [assets and file checks](assets.md), [room layout](home-layout.md), [home mode](home-mode.md), [resident models](household.md), and [physics](physics.md).
+The wheelhouse must include build dependencies from [pyproject.toml](../pyproject.toml). This optional preparation is not required for the checks above. Use the [scene installer](assets.md#build-from-public-downloads) for this checkout. Do not use the older base archives on their own. See [assets and file checks](assets.md), [room layout](home-layout.md), [home mode](home-mode.md), [resident models](household.md), and [physics](physics.md).
 
-A full episode also needs a matching installation, the selected vendor models and the separate runtime for code execution. Stop at the offline checks if any part is absent or incompatible. The source does not include a qualified 240-task batch, a model login or an official score. Invoking an external model can send data off the machine and incur charges. Record the exact code and pack revisions, opening, robot, renderer and any overrides for any separately authorized experiment. A successful replay is a consistency check, not proof of task success.
+A full episode also needs the [upstream robot files](assets.md#what-still-comes-from-upstream) and the separate runtime for code execution. After installing the application dependencies and the scene pack, these commands check the existing files and environment without downloading them:
+
+```bash
+python -m roboaide.harness fetch --assets-only --check
+python -m roboaide.harness fetch --check
+```
+
+The first check covers only the scene files. The second also checks the robot files and looks for the code environment. An asset-only installation will not pass the second check. Stop at the offline checks if any part is absent or incompatible. The source does not include a qualified 240-task batch, a model login or an official score. Invoking an external model can send data off the machine and incur charges. Record the exact code and pack revisions, opening, robot, renderer and any overrides for any separately authorized experiment. A successful replay is a consistency check, not proof of task success.
 
 [Workshop tools](../workshop/README.md) · [Task guide](benchmark.md) · [Back to RoboAide](../README.md)

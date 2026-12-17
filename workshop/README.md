@@ -1,6 +1,6 @@
 # RoboAide workshop
 
-These are the checks we use when a shelf looks solid but drops objects, a clean still flickers in motion, or a camera meets its average frame rate and still misses the action. The examples use invented measurements. You can run them without a simulator, models, assets or a GPU.
+These are the checks we use when a shelf looks solid but drops objects, a clean still flickers in motion, or a camera meets its average frame rate and still misses the action. The command-line examples use invented measurements. You can run them without a simulator, models, assets or a GPU.
 
 | Question | Field notes | Tool |
 | --- | --- | --- |
@@ -8,6 +8,8 @@ These are the checks we use when a shelf looks solid but drops objects, a clean 
 | Which contacts should I test first? | [Drops, seams and thin panels](docs/physics.md) | [Plan drops](tools/plan_drops.py) · [Find crossings](tools/panel_crossings.py) |
 | Did the shimmer appear before or after encoding? | [Rendering a moving shot](docs/rendering.md) | [Measure a static crop](tools/flicker.py) |
 | Was a new observation ready in time? | [A camera that can see the action](docs/observation.md) | [Check cadence](tools/cadence.py) |
+
+**Why can a ball stop above an empty cup?** A single convex collision shape can seal the opening even when the rendered rim looks perfect. [Compare the visible surface and the contact model](docs/collision-and-timing.md), then use paired drops to distinguish an alignment error from a seam or a timing regression.
 
 ## Try it
 

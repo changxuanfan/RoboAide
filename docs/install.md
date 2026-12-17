@@ -1,12 +1,14 @@
 # Install and verify RoboAide
 
-Use the **240-task checkout** for the request catalog and the development grader. Use the [earlier simulator](#earlier-simulator) in a separate directory for its 20 original tasks. The commands below use a Linux shell. Start each section at the repository root unless noted otherwise.
+Use the **240-task checkout** for the request catalog, development grader, kitchen physics check and scene installer. Use the [earlier simulator](#earlier-simulator) in a separate directory for its 20 original tasks. The commands below use a Linux shell. Start each section at the repository root unless noted otherwise.
 
 | Goal | What you need | What you learn |
 | --- | --- | --- |
 | Read a request | Python 3.11 or newer | What the resident asks for and which robot is assigned |
 | Validate the request files | Python and PyYAML | Whether the public YAML files match the expected structure and index |
 | Check the development grader | Python and PyYAML | Whether the grader agrees with the written examples |
+| [Step the kitchen shell](shell-smoke.md) | Linux x86-64, Python 3.13 and the small physics environment | Whether the unfurnished kitchen floor supports a falling test sphere |
+| [Build the scene pack](assets.md) | Linux with glibc, Python 3.11+, `zstandard` and 12 GiB free | Whether all 11,026 payloads can be reconstructed and verified |
 | Build an earlier room | Earlier checkout, Python 3.13, simulator dependencies and matching assets | Whether that earlier room builds on your machine |
 
 ## Read a request
@@ -47,9 +49,13 @@ The first command checks three examples for the spoon request. The second checks
 
 These development examples are visible to researchers. When testing an agent, give it only its task instructions, opening, rules and robot interface. Keep the repository, grader and example traces out of its workspace.
 
-The standalone catalog does not include the grader. If `roboaide.examples` is missing, use the development checkout, not the catalog wheel or the earlier simulator. No model login, robot weights, GPU or scene files are needed for these checks. A full robot episode additionally requires compatible scene assets, models and runtime components. The earlier pack cannot supply these for the 240-task set.
+The standalone catalog does not include the grader. If `roboaide.examples` is missing, use the development checkout, not the catalog wheel or the earlier simulator. No model login, robot weights, GPU or scene files are needed for these checks. A full robot episode additionally requires compatible scene assets, models and runtime components. The earlier pack alone cannot supply these for the 240-task set.
 
-See [what a scene run requires](running.md) before installing simulation dependencies. For a file-check failure, start with [scene assets](assets.md).
+## Try physics or prepare a scene
+
+For a first physics check, follow the [kitchen example](shell-smoke.md) in a fresh environment. It uses the room geometry already in this checkout. You do **not** need the scene pack to run it.
+
+To prepare furnished rooms, [reconstruct the scene pack](assets.md) from the base archives and update. The installer can download both from fixed revisions or use a local mirror. Do not reuse an old `assets/` folder. The [simulation prerequisites](running.md#before-simulating-a-room) explain which files still come from other sources.
 
 ## Earlier simulator
 

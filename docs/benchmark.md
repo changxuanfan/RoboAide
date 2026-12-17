@@ -2,6 +2,17 @@
 
 The [request index](../benchmark/requests.json) lists one record per task. Each record pairs the resident’s **instruction** with an **opening**, a short description of the situation at the start. The opening tells you what is there. It does not grant permission to use everything in the room.
 
+## Download the request table
+
+The [Hugging Face table](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/fa37b3858b942ff719ba3a338e651e9c4dfecbb9/__benchmark__/requests-v1/requests.jsonl) has one JSON object per line. It contains all 240 public requests, not the grading examples or scene files. Each row has `id`, `robot`, `scene`, `instruction`, `opening`, `file` and `sha256`. The last two fields refer to the original YAML file under `benchmark/`, not to the JSON line. Join on `id` to find the opening counts and primary opening in the repository index.
+
+To download just the table from a fixed revision, use a new directory with `curl` and `sha256sum`:
+
+```bash
+curl -fL 'https://huggingface.co/datasets/fanchangxuan/roboaide-assets/resolve/fa37b3858b942ff719ba3a338e651e9c4dfecbb9/__benchmark__/requests-v1/requests.jsonl' -o requests.jsonl
+printf '%s  requests.jsonl\n' 'defc2a87e0e876a930d3ffef94635676f72b05600948086d542fbfeaee669822' | sha256sum -c -
+```
+
 ## Room guide
 
 Choose a task to read its original request. `D` identifies a single-room task and `X` a cross-room task. The next two digits identify the room associated with the request. For example, `X06-03` belongs to the nursery group but takes place in the connected `home` scene.
