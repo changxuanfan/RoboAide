@@ -1,4 +1,6 @@
 """Release witness for occupied-room device services, evaluated during endpoint dwell."""
+import numpy as np
+
 from roboaide.physics import contacts
 
 
@@ -7,8 +9,15 @@ def released(b, *, living=False):
     if b.robot_state()['holding']:
         return False
     table = contacts.table(b.model, b.data)
-    for i, j in table.body[table.active]:
-        if (i in b.robot_bodies) == (j in b.robot_bodies):
+    # On large contact tables, preselect robot crossings before iterating.
+    # Keep active rows in order, including sleepers and positive-distance rows.
+    active = table.active
+    prefiltered = np.count_nonzero(active) >= 128
+    if prefiltered:
+        on_robot = np.isin(table.body, list(b.robot_bodies))
+        active = active & (on_robot[:, 0] ^ on_robot[:, 1])
+    for i, j in table.body[active]:
+        if not prefiltered and (i in b.robot_bodies) == (j in b.robot_bodies):
             continue
         other = j if i in b.robot_bodies else i
         if other == 0:

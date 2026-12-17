@@ -344,7 +344,7 @@ class Episode:
         import json as _j
         import re as _re
         text = _j.dumps(to_plain(obj), ensure_ascii=False)
-        out = [f"object name {n}" for n in sorted(self.b.objects) if len(n) >= 3 and _re.search(r"(?<![A-Za-z0-9_])" + _re.escape(n) + r"(?![A-Za-z0-9_])", text)][:5]
+        out = [f"object name {n}" for n in sorted(self.b.objects) if len(n) >= 3 and n in text and _re.search(r"(?<![A-Za-z0-9_])" + _re.escape(n) + r"(?![A-Za-z0-9_])", text)][:5]
         if coords and _re.search(r"\[\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*\]", text):
             out.append("coordinate triple")
         if dist and _re.search(r'"(min_dist|dist|distance|proximity|closing)[a-z_]*"', text):

@@ -401,7 +401,11 @@ class World:
         name = b["name"]
         beh, bind = self.behaviors[name], self.behaviors[b["name"]]._bind
         who = f"behaviour {name} ({b['type']})"
-        info, readers, writers = {"dt": self.dt}, [], {}
+        info, readers, writers, inp = {"dt": self.dt}, [], {}, {}
+        # Only a concrete class may opt in: neither inherited policies nor scene options.
+        # Skipped inputs become None. Both step and later commands must leave them unused.
+        local = vars(type(beh))
+        frames, welds = local.get("_demand_frames", {}), local.get("_demand_welds", {})
         for r, p in beh.inputs.items():
             if p.kind == "time":
                 readers.append((r, lambda d=self.data: d.time))
@@ -415,8 +419,17 @@ class World:
                 readers.append((r, fns))
             elif isinstance(fns, dict):
                 readers.append((r, lambda fns=tuple(fns.items()): {k: f() for k, f in fns}))
+            elif p.kind == "constraint_force" and r in welds and len(fns) > 1:
+                readers.append((r, partial(self._selected_welds, tuple(fns), beh, welds[r])))
             else:
                 readers.append((r, lambda fns=tuple(fns): [f() for f in fns]))
+            if p.kind == "frame_pose" and r in frames:
+                source, needed = frames[r]
+                # The scheduler fills inp in declaration order, reusing the dict each tick.
+                if not any(role == source for role, _ in readers[:-1]):
+                    raise BindingError(f"{who}: {r} requires earlier input {source}")
+                _, read = readers[-1]
+                readers[-1] = (r, lambda read=read, needed=needed, src=source: read() if needed(inp[src]) else None)
         for r, p in beh.outputs.items():
             if r not in bind:
                 if p.kind in OUT_VIS and not p.many:          # unbound visual output: behaviour.role is the key, still recorded in the timeline
@@ -440,7 +453,7 @@ class World:
         m = self.model
         beh._qtrees = {r: tuple(sorted({int(m.body_treeid[m.jnt_bodyid[self._id("joint", t, who)]]) for t in _targets(bind[r])}))
                        for r, p in beh.outputs.items() if p.kind == "joint_qpos" and r in bind}
-        beh._readers, beh._writers, beh._inp = readers, writers, {}
+        beh._readers, beh._writers, beh._inp = readers, writers, inp
         for r, v in (beh.setup(info) or {}).items():       # setup may return one-off static outputs (stiffness of a return spring and the like)
             if r in writers:
                 writers[r](v)
@@ -605,6 +618,21 @@ class World:
         rows = [sel[row] for row in M]
         _PORT_MASKS[self] = PA, PB, U, pairs, rows
         return rows
+
+    def _selected_welds(self, reads, beh, key):
+        # Keep the first query (contact synchronization after a writer), even if nothing
+        # is exposed. Prime, standalone queries and held-query diagnostics stay eager.
+        cs = contacts.Contacts.of(self.model, self.data)
+        if not cs._scope or cs.CHECK_HELD:
+            return [read() for read in reads]
+        out = [None] * len(reads)
+        out[0] = reads[0]()
+        i = beh.s.get(key)
+        if type(i) is not int or not -1 <= i < len(reads):  # preserve normal handling of invalid state
+            out[1:] = [read() for read in reads[1:]]
+        elif i > 0:
+            out[i] = reads[i]()
+        return out
 
     def _eqforce(self, e):
         return contacts.weld_force(self.model, self.data, e)

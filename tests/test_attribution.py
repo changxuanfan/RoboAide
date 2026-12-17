@@ -88,6 +88,27 @@ class AttributionTest(unittest.TestCase):
         a.tick(.02)
         self.assertEqual(a.moved_now, {0: R})
 
+    def test_phase_snapshots(self):
+        a = ledger()
+        d = a.b.data
+        ctrl = np.zeros(1)
+        a.act_scene, a.act_beh = np.array([True]), {0: 'switch'}
+        with patch.object(a.b, 'data', SimpleNamespace(ctrl=ctrl)):
+            a.begin_phase('beh')  # No position or velocity baseline needed here.
+            ctrl[0] = 1.
+            a.end_phase()
+        self.assertEqual(a.s['act_writer'], {0: [None, 'switch']})
+        with patch.object(a.b, 'data', SimpleNamespace(qpos=d.qpos, qvel=d.qvel, ctrl=ctrl)):
+            a.restore(a.capture())
+            d.qpos[14] += .1  # Before the robot phase, not the robot's write.
+            a.begin_phase('robot')
+            d.qpos[0] += .1
+            d.qvel[6] += .1
+            ctrl[0] = 2.
+            a.end_phase()
+        self.assertEqual(a.s['act_writer'], {0: [R, None]})
+        self.assertEqual(a.s['dirR'].tolist(), [True, True, False])
+
     def test_driven_joint_seeds_structural_chain(self):
         model = mujoco.MjModel.from_xml_string('''<mujoco><worldbody>
             <body><joint name="outer"/><geom size=".1"/>

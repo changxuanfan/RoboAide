@@ -26,6 +26,8 @@ Expect `mode: motion_review`, `graded: false`, 100 steps and two sampled poses. 
 
 The default review needs only the Python package, the standard library and four files: `recording.json` (the `roboaide-recording-v2` receipt), `manifest.json`, `log.jsonl` and `motion.bin`. The log stores reply hashes, not raw replies or a force trace. Requested forces and user reports remain in the arguments. Use a fresh directory per run. No resumable checkpoints, v1 recordings, graded runs, videos or standalone motion files are accepted.
 
+For TIAGo Dual, you can also [reconstruct a head-camera JPEG sequence](motion-preview.md) from the sampled poses. These are new CPU Cycles renders, not recorded images.
+
 ## Optional: evaluate the task
 
 ```bash

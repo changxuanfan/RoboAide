@@ -936,6 +936,14 @@ class JointFriction(Behavior):
 
 
 # Blister card
+_BLISTER_IGNORE_N = 0.5
+
+
+def _needs_blister_poses(pressure):
+    # Use the same comparison as the per-presser loop, even for NaN or no pressers.
+    return not all(force <= _BLISTER_IGNORE_N for force in pressure.values())
+
+
 @register
 class BlisterPop(Behavior):
     """A blister card: each cell holds one pill welded to the card. When something (the pick tool's pin, a finger) presses on the dome
@@ -947,6 +955,8 @@ class BlisterPop(Behavior):
                 "pill). Pressers: contact force {name: [its body, card body]}, plus its tip frame (to tell which cell is pressed).")
     inputs = dict(press=In("contact_force", "{presser: [its body, card body]}", many=True), tips=In("frame_pose", "{presser: tip frame}", many=True),
                   cells=In("frame_pose", "dome frame of each cell (list, by cell index)", many=True), t=In("time"))
+    # Pressure and time remain live even at rest; command("pop") needs only the time.
+    _demand_frames = dict.fromkeys(("tips", "cells"), ("press", _needs_blister_poses))
     outputs = dict(welds=Out("equality_active", "weld of each cell's pill (list, by cell index)", many=True),
                    domes=Out("visible", "intact domes", many=True, required=False), dents=Out("visible", "crushed domes", many=True, required=False),
                    foils=Out("visible", "intact foil", many=True, required=False), torns=Out("visible", "torn foil", many=True, required=False))
@@ -993,7 +1003,7 @@ class BlisterPop(Behavior):
         s, p, t = self.s, self.p, inp["t"]
         best = None
         for who, F in inp["press"].items():
-            if F <= 0.5:
+            if F <= _BLISTER_IGNORE_N:
                 continue
             tip = inp["tips"][who][0]
             for i, (c, R) in enumerate(inp["cells"]):
@@ -3307,6 +3317,9 @@ class SheetDispenser(Inventory):
     contract = ("The dispenser needs a frame slot (centre of the slot, z outward); each sheet is a separate free body with one weld "
                 "constraint (body1 = dispenser, body2 = sheet, relpose the pose of the sheet in the slot). The four lists forces / welds / "
                 "collide / sheets are written in the same order; park is written {index string: freejoint of the sheet}.")
+    # Only the entry index is consumed, including with a closed lid or a just-emptied
+    # inventory. Neither commands nor rearming need other weld forces (possibly None).
+    _demand_welds = {"forces": "exposed_sheet"}
     inputs = dict(Inventory.inputs, forces=In("constraint_force", "weld constraint of each sheet", many=True), sheets=In("body_pose", "body of each sheet", many=True),
                   slot=In("frame_pose", "frame slot of the slot"))
     outputs = dict(welds=Out("equality_active", "weld constraint of each sheet", many=True),

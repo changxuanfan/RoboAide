@@ -286,7 +286,10 @@ class Attribution:
     def begin_phase(self, who):
         """who: 'robot' / 'beh' / None. The state before this span is the baseline."""
         self.phase = who
-        self._snap()
+        if who == "beh":  # end_phase checks direct pose and velocity writes only for the robot
+            self._c = self.b.data.ctrl.copy()
+        else:
+            self._snap()
 
     def end_phase(self):
         """Which things' qpos, qvel and actuator controls this span (robot.step / sim.step) wrote directly."""
