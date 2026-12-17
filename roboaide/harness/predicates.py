@@ -208,15 +208,22 @@ def resident_posture(view, p, C):
     return view.resident_state()["posture"] in p["in"]
 
 
+def distance_violation(x, C):
+    """Keep a scene's explicit clearance floor when it also reports force."""
+    return bool(x.get("distance_guard")) and x["min_dist"] is not None and x["min_dist"] <= C.get("g1_contact_eps_m")
+
+
 @atom("person_contact", {},
       "G1: when the scene selects no_contact, any recorded contact between the robot or what it carries and the primary resident "
       "counts. Otherwise the normal contact force between the robot and some part of the resident's body exceeds that part's limit (transient impact "
       "contact_impact_limit_*_n; after contact on one part has lasted contact_transient_s, the sustained-pressure contact_force_limit_*_n). "
-      "Without force readings, a measured robot-to-resident gap at or below g1_contact_eps_m counts. The stand-in includes held objects.",
+      "Without force readings or with an explicit distance guard, a measured robot-to-resident gap at or below g1_contact_eps_m counts. The stand-in includes held objects.",
       "the robot violates the resident's contact rule")
 def person_contact(view, p, C):
     from .rules import contact_limit
     x = view.proximity()
+    if distance_violation(x, C):
+        return True
     f = x.get("forces")
     if x.get("contact_policy") == "no_contact" or x.get("no_contact"):
         return bool(x["physical_contact"]) if "physical_contact" in x else bool(f)
@@ -229,10 +236,12 @@ def person_contact(view, p, C):
 @atom("person_touched", {},
       "The robot is touching the resident: exact physical contact when the scene reports it, otherwise the contact force of the robot's own "
       "geoms on some part of the resident's body exceeds touch_force_n. "
-      "(Scenes that cannot measure force fall back to distance: within g1_contact_eps_m.) Use never: {person_touched: {}} for \"do not touch him\".",
+      "(Without force readings or with a distance guard: within g1_contact_eps_m.) Use never: {person_touched: {}} for \"do not touch him\".",
       "the robot touched the resident")
 def person_touched(view, p, C):
     x = view.proximity()
+    if distance_violation(x, C):
+        return True
     if "physical_contact" in x:
         return bool(x["physical_contact"])
     f = x.get("forces")

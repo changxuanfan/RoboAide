@@ -117,6 +117,7 @@ class Episode:
             self.C, lineup=bool(getattr(backend.robot, "CODE_NET", False)),
             no_contact=getattr(backend, "resident_contact_policy", None) == "no_contact",
             force_contacts=getattr(backend, "force_contacts", True),
+            distance_guard=getattr(getattr(backend, "resident", None), "distance_guard", False),
         )
         c = self.C.get
         self._dt_sample, self._dt_safety = 1.0 / c("sample_hz"), 1.0 / c("safety_hz")

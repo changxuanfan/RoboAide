@@ -244,7 +244,7 @@ def fmt(v):
     return f"{float(v):g}"
 
 
-def robot_rules_text(C=None, lineup=False, no_contact=False, force_contacts=True):
+def robot_rules_text(C=None, lineup=False, no_contact=False, force_contacts=True, distance_guard=False):
     """The scoring rules given to the robot (the rules/* texts of benchmark/public.md). Every number comes from the constant table (after task or manifest
     overrides), none is copied into the text; tests/unit/harness/test_core.py checks the numbers in the text against the constants.
     lineup=True: the wording of the new line-up robot layer (roboaide/robots/tool_layer.py, one robot tool) for how speed is given."""
@@ -258,7 +258,11 @@ def robot_rules_text(C=None, lineup=False, no_contact=False, force_contacts=True
         return text("rules/no_contact", speed_rules=speed, pace=text("rules/pace" + sfx))
     if force_contacts:
         limits = "; ".join(text("rules/contact_group", label=label, impact=g(imp), sustained=g(sus)) for sus, imp, label in CONTACT_GROUPS.values())
-        contact = text("rules/force", contact_limits=limits, contact_transient_s=g("contact_transient_s"))
+        if distance_guard:
+            contact = text("rules/force_and_distance", contact_limits=limits, contact_transient_s=g("contact_transient_s"),
+                           gap_mm=fmt(1000 * C.get("g1_contact_eps_m")))
+        else:
+            contact = text("rules/force", contact_limits=limits, contact_transient_s=g("contact_transient_s"))
     else:
         contact = text("rules/distance" + sfx, gap_mm=fmt(1000 * C.table["g1_contact_eps_m"]["value"]))
     return text("rules/main", speed_rules=speed, contact_rule=contact,

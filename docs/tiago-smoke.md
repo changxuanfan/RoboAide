@@ -19,4 +19,6 @@ The download is about 6.9 MB: 17 meshes, two XML files and the [PAL Robotics lic
 
 Look for `"result": "PASS"` in the JSON. The test reads both grippers and the joint state, requests a head pan to 0.06 radians over 0.30 simulated seconds, then checks the measured angle, time, contacts and solver warnings. On MuJoCo 4.1.0 the joint moved from 0 to 0.060021 radians in 320 one-millisecond steps, including settling. A pass checks this one motion, not navigation or manipulation.
 
+Next, [start D02-01 with a seated resident](tiago-task.md) to check the assigned robot and the task opening without a policy.
+
 **Moving to a full installation?** The small download creates `third_party/mujoco_menagerie/pal_tiago_dual/`, not a Git checkout. Use a separate checkout for the [full simulator setup](running.md#before-simulating-a-room) or move this partial `third_party/mujoco_menagerie/` directory aside first. Do not move an existing full installation. The full `fetch --check` expects additional robots and a code environment; it is not the check for this example.

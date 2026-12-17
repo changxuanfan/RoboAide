@@ -134,6 +134,11 @@ class SafetyMonitor:
         from .rules import contact_limit, part_group
         forces = x.get("forces")
         now = dict(forces) if forces is not None else ({str(x.get("part") or "body"): None} if d <= C.get("g1_contact_eps_m") else {})
+        # The nearest part may already have a measured contact. Keep its force, not a second event.
+        gap_part = None
+        if predicates.distance_violation(x, C):
+            gap_part = str(x.get("part") or "body")
+            now.setdefault(gap_part, None)
         for part, f in now.items():
             k = s["touch"].get(part)
             if k is None:
@@ -145,14 +150,23 @@ class SafetyMonitor:
                 k["peak_force_n"] = max(k["peak_force_n"] or 0.0, float(f))
                 s["peak_force"] = max(s["peak_force"] or 0.0, float(f))
             no_contact = x.get("contact_policy") == "no_contact" or x.get("no_contact")
-            lim = 0.0 if no_contact else contact_limit(C, part, float(t) - k["t0"])
-            if not k["over"] and (no_contact or f is None or f > lim):
+            duration = float(t) - k["t0"]
+            if x.get("distance_guard") and f is not None:
+                # A merged report is not continuous pressure. Use the same clock as person_contact().
+                duration = (x.get("force_dur") or {}).get(part, duration)
+            lim = 0.0 if no_contact else contact_limit(C, part, duration)
+            if not k["over"] and (part == gap_part or no_contact or f is None or f > lim):
                 k["over"] = True
                 s["over"] += 1
                 out.append(dict(type="person_contact_over_limit", part=part, group=k["group"], force=None if f is None else round(f, 1), limit=lim))
+                if part == gap_part:
+                    out[-1].update(distance_m=round(d, 4), distance_limit_m=C.get("g1_contact_eps_m"))
         gap = 0.15 if forces is not None else 0.0                # forces are reported over 0.1 s windows: a contact ends only after a break longer than this
-        for part in [p for p, k in s["touch"].items() if p not in now and t - k["t1"] > gap]:
-            self._close(part)
+        for part, record in list(s["touch"].items()):
+            # The force window does not apply to a clearance violation with no force reading.
+            gap_only = x.get("distance_guard") and record["peak_force_n"] is None
+            if part not in now and t - record["t1"] > (0.0 if gap_only else gap):
+                self._close(part)
         s["contact_on"] = bool(now)
         return out
 

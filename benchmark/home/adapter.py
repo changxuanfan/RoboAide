@@ -283,13 +283,29 @@ class HomeBackend(MujocoBackend):
             self.passage.state = deepcopy(state["passage"])
 
 
+class HomeResident(Resident):
+    """Use the primary resident's fitted shapes and keep HOME's original distance limit."""
+
+    distance_guard = True
+
+    @property
+    def body_contact(self):
+        return bool(self.parts)
+
+    def contact_parts(self):
+        return dict(self.parts)
+
+    def proximity(self):
+        return dict(super().proximity(), distance_guard=self.distance_guard)
+
+
 def _backend(apartment):
     m, d = apartment["model"], apartment["data"]
     step.register_contact_hook(friction_reference)
     from roboaide.resident.household import MemberPort
     people = iter(apartment["people"].items())
     _, first = next(people)
-    resident = Resident(m, d, first["human"], first["body"], first["posture"])
+    resident = HomeResident(m, d, first["human"], first["body"], first["posture"])
     members = [MemberPort(name, m, d, who["human"], who["body"], who["posture"]) for name, who in people]
     reg = Registry(places=PLACES, cameras=apartment["cameras"], static=NAMES)
     b = HomeBackend(SCENE_ID, m, d, Apartment(apartment["worlds"]), resident, reg, object_names=NAMES["objects"],

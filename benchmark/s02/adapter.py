@@ -21,6 +21,7 @@ from roboaide.behaviors import World
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
 from roboaide.physics import model as physics
+from roboaide.resident.person import Resident
 
 from . import bindings, room
 from .devices import breakfast
@@ -48,6 +49,11 @@ class KitchenBackend(MujocoBackend):
     """The S02 backend: clear-breakfast's evidence and impact history when the breakfast items are in the scene."""
     breakfast = None
     evidence = None
+
+    def _scan_contacts(self):
+        # Include the held implement only for services with a contact-row observer.
+        select = getattr(self.service, "resident_force_rows", None)
+        super()._scan_contacts(None if select is None else lambda *args: select(self, *args))
 
     def mark_initial(self):
         super().mark_initial()
@@ -108,11 +114,6 @@ class NoResident:
     def contact_parts(self):
         return {}
 
-
-def spawn_floors(model, data):
-    """The geoms a robot start may touch (roboaide.robots.clearance.spawn_pose): the floor slab."""
-    return ("s02_shell_floor",)
-
     def frame(self, name):
         return None
 
@@ -121,6 +122,11 @@ def spawn_floors(model, data):
 
     def proximity(self):
         return dict(min_dist=None, closing=0.0, part=None)
+
+
+def spawn_floors(model, data):
+    """The geoms a robot start may touch (roboaide.robots.clearance.spawn_pose): the floor slab."""
+    return ("s02_shell_floor",)
 
 
 def registry(cameras):
@@ -165,6 +171,23 @@ def apply_people(model, data, snap):
     return n
 
 
+class KitchenResident(Resident):
+    """Expose the fitted S02 collision geometry without replacing the resident used by services."""
+
+    # The original distance rule remains in force even with a working force sensor.
+    distance_guard = True
+
+    def proximity(self):
+        return dict(super().proximity(), distance_guard=self.distance_guard)
+
+    @property
+    def body_contact(self):
+        return bool(self.parts)
+
+    def contact_parts(self):
+        return dict(self.parts)
+
+
 def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
     """Brakes locked, the old person posed in his wheelchair from the published opening (without its stale chair entries, CHAIR_STALE), then
     the opening's settled people snapshot when there is one (as HOME's people.py does), his dynamic body; returns the resident port."""
@@ -172,7 +195,6 @@ def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
 
     from benchmark.s01 import room as s01
     from roboaide.resident import resident_in_home
-    from roboaide.resident.person import Resident
     h.bind(model, data)
     s01.set_wheelchair(model, data, "parked")             # before the opening: it moves the brake levers' reference
     rec = dict(resident_in_home.load_openings()[spec["opening"]])
@@ -182,7 +204,7 @@ def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
         apply_people(model, data, people_snapshot(state))
     mujoco.mj_forward(model, data)
     body = resident_in_home.old_person_body(model, data, h)
-    return Resident(model, data, h, body, "wheelchair")
+    return KitchenResident(model, data, h, body, "wheelchair")
 
 
 TIME_OPTION = "time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)

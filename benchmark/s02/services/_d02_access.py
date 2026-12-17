@@ -94,11 +94,11 @@ class Access(Released, History):
             return int(body)
         return None
 
-    def _reattached_caps(self, b):
+    def _reattached_caps(self, b, *, advance=True):
         # A live contact belongs to the solve before ThreadedCap parks its twin.
         # Keep only free twins observed one step ago, including through restore.
         now, dt = float(b.data.time), float(b.model.opt.timestep)
-        previous = self.state.pop("free_caps", {})
+        previous = self.state.pop("free_caps", {}) if advance else self.state.get("free_caps", {})
         attached = set()
         for body, jar in self.twins.items():
             s = b.sim.behaviors[jar].s
@@ -106,7 +106,7 @@ class Access(Released, History):
             if count is None or release is None:
                 continue
             if not s["engaged"]:
-                if release == count + 1:
+                if advance and release == count + 1:
                     self.state.setdefault("free_caps", {})[jar] = [int(body), now, int(release)]
                 continue
             prior = previous.get(jar)
@@ -118,12 +118,26 @@ class Access(Released, History):
         return attached
 
     def carried_contact(self, b):
+        return bool(self._carried_rows(b, contacts.table(b.model, b.data), advance=True))
+
+    def resident_force_rows(self, b, table, cap, direct):
+        # The force scan precedes sample(). Inspect the edge without consuming it.
+        # Do not add unrelated tableware or contacts with the protected spare bowl.
+        eligible = cap.any(axis=1) & ~direct & table.active & (table.dist <= 0)
+        if not eligible.any():
+            return direct
+        result = direct.copy()
+        for row in self._carried_rows(b, table, advance=False):
+            if eligible[row]:
+                result[row] = True
+        return result
+
+    def _carried_rows(self, b, table, *, advance):
         # Same two distinct pad bodies on one hand as the lineup grip, but use
         # current physical rows on both edges, not a time-cached holding list.
-        table = contacts.table(b.model, b.data)
         hit = table.active & (table.dist <= 0) & (table.geom >= 0).all(axis=1)
         pairs, geoms = table.body[hit], table.geom[hit]
-        attached = self._reattached_caps(b)
+        attached = self._reattached_caps(b, advance=advance)
         live = table.live[hit] if attached else None
 
         def owner(i, side):
@@ -133,9 +147,13 @@ class Access(Released, History):
                 return int(body)
             return self._implement_owner(b, body, geom, geoms[i, 1 - side])
 
-        touched = {owner(i, side) for i, side in zip(*np.nonzero(self.no_touch[pairs[:, ::-1]]))} - {None}
+        touched = {}
+        for i, side in zip(*np.nonzero(self.no_touch[pairs[:, ::-1]])):
+            item = owner(i, side)
+            if item is not None:
+                touched.setdefault(item, []).append(i)
         if not touched:
-            return False
+            return []
         grips = {}
         for i, (g, h) in enumerate(geoms):
             for pad, side in ((g, 0), (h, 1)):
@@ -147,9 +165,11 @@ class Access(Released, History):
                 if item in touched:
                     links = grips.setdefault((hand, item), set())
                     links.add(link)
-                    if len(links) >= 2:
-                        return True
-        return False
+        held = {item for (_, item), links in grips.items() if len(links) >= 2}
+        if not held:
+            return []
+        rows = np.flatnonzero(hit)
+        return [rows[i] for item in held for i in touched[item]]
 
     def sample(self, b):
         s = self.state
