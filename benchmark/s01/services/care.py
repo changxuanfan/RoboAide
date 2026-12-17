@@ -64,7 +64,9 @@ def resting(b, name, support, fraction=0.6):
     # A resident, tray or bin must actually bear the object after release.
     robot = getattr(b, 'robot', None)
     if robot is not None:
-        for held in robot.state().get('holding', ()):
+        # This check needs the current grip, not every link velocity and smoothed joint sensor.
+        held_objects = getattr(robot, 'held_objects', None)
+        for held in (held_objects() if held_objects is not None else robot.state().get('holding', ())):
             geoms = b.objects[held]['geoms']
             if any(b.model.body_rootid[b.model.geom_bodyid[g]] == body for g in geoms):
                 return False

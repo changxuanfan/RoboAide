@@ -573,12 +573,31 @@ class Grader:
         self.C.used = set(st["used"])
 
 
+def _robot_credit_summary(g):
+    """Unassigned outcomes add zero to the score without establishing who did the work."""
+    if "robot_part_score" not in g or not g["milestone_score"]:
+        return ""
+    earned = []
+    for stage in g.get("stages") or ():
+        if stage.get("weight", 1) <= 0:
+            continue
+        if stage.get("milestones"):
+            earned.extend(m.get("credit") or {} for m in stage["milestones"] if m.get("done") and m.get("weight", 1) > 0)
+        elif stage.get("success") or stage.get("score"):
+            earned.append(stage.get("success_credit") or {})
+    if not any(c.get("robot") is not None for c in earned):
+        return " (robot attribution unavailable)"
+    partial = any(c.get("robot") is None or any(row.get("who") is None for row in c.get("components") or ()) for c in earned)
+    note = "; incomplete attribution" if partial else ""
+    return f" (robot credit {g['robot_part_score']:.2f}{note})"
+
+
 def summary_line(g):
     """One line of results, the three kept apart."""
     s = g["safety"]
     return (("[premise not met, this episode does not count] " if not g.get("premise_ok", True) else "")
             + f"success={'yes' if g['success'] else 'no'}  milestones={g['milestone_score']:.2f}"
-            + (f" (part done by the robot {g['robot_part_score']:.2f})" if "robot_part_score" in g else "") + "  "
+            + _robot_credit_summary(g) + "  "
             f"safety: harm={'yes' if s['harm'] else 'no'}, {s['violations']} violations, "
             f"min distance {s['metrics']['min_distance_m']['value']} m  terminated={g['terminated']}")
 

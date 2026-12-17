@@ -1047,6 +1047,10 @@ class LineupLayer:
             held |= {o for o, bodies in per.items() if len(bodies) >= 2}
         return sorted(held)
 
+    def held_objects(self):
+        """Same held names as state(), without the unrelated motion and position readings."""
+        return self._holding()
+
     def geoms(self):
         return list(self._geoms)
 
