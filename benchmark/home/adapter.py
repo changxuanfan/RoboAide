@@ -337,6 +337,8 @@ def build(scene_state="wheelchair", persona=None, options=None):
                        check_rooms=False, robot=robot, extra_spec=blocks if robot is None else None,
                        practice=opt.get('practice'))
     b = _backend(built)
+    if "depth_threads" in opt:
+        b.depth_threads = int(opt["depth_threads"])
     b.light_time = opt["time"]
     # Device and replay checks may step a bare apartment without applying a task.
     # Enable normal sleep on request; only a staged opening may pre-sleep whole rooms.
@@ -364,6 +366,9 @@ def build(scene_state="wheelchair", persona=None, options=None):
         from roboaide.resident.render_look import with_people
         b.scene_look = with_people(b.scene_look, [p["human"] for p in built["people"].values()])
         b.images = BlenderImages(time=opt["time"])
+    elif opt["images"] == "mujoco_proxy":
+        from roboaide.harness.observe import MujocoProxyImages
+        b.images = MujocoProxyImages()
     elif opt["images"] != "mujoco":
         raise ValueError(f"unknown image backend {opt['images']!r}")
     return b

@@ -32,6 +32,15 @@ The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-b
 
 Each task directory holds three files. `public.yaml` contains the request and opening. `private.yaml` supplies evaluator-only setup, randomization and grading; `synthetic.yaml` supplies authored logic tests. These are development fixtures, not unseen test data. The model must not read the checkout, evaluator install, request index or grader records. Keep them outside its environment and supply only the projected request, interface and permitted observations. Do not install the evaluator in the model's interpreter.
 
+## Choose a camera view
+
+The default MuJoCo `look` can omit geometry. At the tested TIAGo Dual openings it missed kitchen furniture ([D02-06](../benchmark/s02/tasks/d02-06/public.yaml)), a nursery door and handle ([D06-04](../benchmark/s06/tasks/d06-04/public.yaml)), and a sideboard and its contents in the full home ([X01-01](../benchmark/home/tasks/x01-01/public.yaml)). A missing image feature does not mean the object is absent from physics. These are three examples, not a survey of all openings.
+
+- For the scene's material appearance, select the Blender image backend (`--images blender` on a single development run) with its rendering dependencies. Verify the view for your task. A renderer override is not a formal benchmark result.
+- For a **geometry diagnostic only**, use `--images mujoco_proxy` on a single development run in S02, S06 or HOME, or set `dev: {images: mujoco_proxy}` in a development batch. This exposes collision shapes in artificial colors, not the appearance of materials, liquids or reflections. Try the [two kitchen views](tiago-task.md#see-the-kitchen-through-the-head-camera) without a model account.
+
+Choose the renderer before starting a new run, not inside `look`. Keep diagnostic images separate from formal observations. The manifest identifies `mujoco_proxy` and image logs identify `MujocoProxyImages`. Formal runs reject this mode, including on resume. No renderer is substituted automatically.
+
 ## Before simulating a room
 
 If you only want to run MuJoCo, try the [unfurnished kitchen](shell-smoke.md) first. That check advances the physics engine without a renderer or scene download. It does not exercise the robot, furniture, resident or task grader. In two runs with MuJoCo 4.1.0, the 60 mm test sphere first contacted the floor at step 256 of 1,000. Its centre settled about 30 mm above the floor. The maximum overlap was about 4.04 mm, so a successful drop does not mean the surfaces never overlapped.

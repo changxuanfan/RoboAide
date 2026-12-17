@@ -23,6 +23,11 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+# Workers are launched by file path, including shard builders. Resolve only this
+# package's helpers when Python's safe-path mode omits the script directory.
+_WORKER_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_WORKER_DIR))
 import thread_limit  # machine.threads: Blender's task scheduler limited to this process's thread share, before bpy starts (beside this file)
 
 THREAD_STAT = thread_limit.early(sys.argv)
@@ -30,6 +35,8 @@ import bpy
 import gpu_handoff  # the first-frame flag (beside this file)
 from mathutils import Euler, Matrix, Vector
 
+# Libraries contain appearance data, never trusted Python startup scripts.
+bpy.context.preferences.filepaths.use_scripts_auto_execute = False
 T_START = time.time()
 STAGES = {}                       # time of each start-up stage (s)
 _t_stage = time.time()
@@ -392,7 +399,7 @@ if SHARD_JOB is None and CP.get("base"):          # the dynamic models, built be
     BASE, N_STORED = CP["base"], len(CP["dyn"])
 if BASE:
     try:
-        bpy.ops.wm.open_mainfile(filepath=BASE, load_ui=False)
+        bpy.ops.wm.open_mainfile(filepath=BASE, load_ui=False, use_scripts=False)
         os.utime(BASE)
     except Exception as e:
         print("reading the dynamic models' file failed, building them again:", e)
@@ -1893,6 +1900,13 @@ DEVICE_NAMES = []                  # the devices Cycles renders on (reported in 
 
 def setup_devices():
     sc.render.engine = "CYCLES"
+    global DEVICE
+    if MACHINE.get("device") == "cpu":
+        sc.cycles.device = "CPU"
+        sc.cycles.denoising_use_gpu = False
+        DEVICE = "CPU"
+        DEVICE_NAMES[:] = ["CPU"]
+        return
     prefs = bpy.context.preferences.addons["cycles"].preferences
     # OptiX by default (when available): acceleration structures are built on the GPU and only updated when objects move, so a
     # frame with scene changes does not rebuild the BVH on the CPU (saves over 3 s per frame on S01); the image is the same as
@@ -1900,7 +1914,6 @@ def setup_devices():
     # kernels for about 3.5 minutes, cached afterwards. Known weakness: slower than CUDA when rays pass many layers of
     # semi-transparent surfaces (a view right behind a sheer curtain). The scene option render_device (machine.render_device in a
     # batch file) names one of the two to try first.
-    global DEVICE
     for kind in ([str(MACHINE["device"]).upper()] if str(MACHINE.get("device", "auto")).lower() in ("optix", "cuda") else []) + ["OPTIX", "CUDA"]:
         try:
             prefs.compute_device_type = kind
@@ -2007,6 +2020,10 @@ def apply_settings(req_settings, samples):
     s = dict(DEFAULTS)
     s.update(look.get("render", {}))                 # a scene may bring its own defaults
     s.update(req_settings or {})
+    if DEVICE == "CPU":
+        if s["engine"].upper().startswith("EEVEE"):
+            raise ValueError("The CPU option requires Cycles")
+        s["denoise_gpu"] = False
     if s["samples"] is None:
         s["samples"] = samples
     if s["exposure"] is None:

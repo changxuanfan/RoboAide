@@ -167,6 +167,8 @@ def _check_tools(cfg, dry_run=False):
 
 def cmd_run(a):
     if a.task.endswith((".yaml", ".yml")):
+        if a.images == "mujoco_proxy":
+            raise SystemExit("For a batch, set dev.images: mujoco_proxy in the YAML instead of --images")
         return cmd_batch(a)
     from . import runner
     robot = dict(kind="scripted", calls=json.load(open(a.script))) if a.script else None
@@ -386,7 +388,8 @@ def main(argv=None):
     p.add_argument("--set", action="append", help="override a constant: name=value (written to the manifest)")
     p.add_argument("--robot", help="change the robot (scene option robot): stretch3 / tiago_dual / rby1a / g1; the task file's when not given")
     p.add_argument("--profile", help="change the tool profile: standard (the robot's own interface) / standin_skills (the scripted stand-in of the tests); the task file's when not given")
-    p.add_argument("--images", choices=["mujoco", "blender"], help="image backend (scene option images)")
+    p.add_argument("--images", choices=["mujoco", "blender", "mujoco_proxy"],
+                   help="image backend (mujoco_proxy: S02, S06 and HOME development diagnostics only)")
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
     p.add_argument("--cores", type=int, help="with a batch file: CPU cores the batch may use (default min(32, usable - headroom); see roboaide/cores.py)")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)

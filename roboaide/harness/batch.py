@@ -80,7 +80,7 @@ def gpu_notes(cfg, table=None):
     here: a render process that does not get its memory ends its episode as a harness fault, which is not counted and can be
     resumed. `table`: as gpu_table() returns it (tests pass their own)."""
     mach, dev = cfg["machine"], cfg["dev"]
-    if dev.get("images") == "mujoco" or dev.get("robot") == config.STAND_IN:
+    if dev.get("images") in ("mujoco", "mujoco_proxy") or dev.get("robot") == config.STAND_IN:
         return []
     table = gpu_table() if table is None else table
     gpus = mach["gpu"] if isinstance(mach["gpu"], list) else [mach["gpu"]]

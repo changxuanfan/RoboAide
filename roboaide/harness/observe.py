@@ -99,6 +99,18 @@ class MujocoImages:
         return buf.getvalue()
 
 
+class MujocoProxyImages(MujocoImages):
+    """Diagnostic geometry, not material appearance. Keep this name distinct in image and performance logs."""
+
+    def __init__(self):
+        super().__init__(proxy=True)
+
+    def close(self):
+        for renderer in self.r.values():
+            renderer.close()
+        self.r.clear()
+
+
 class BlenderImages:
     """Image backend: Blender (S01's appearance exists only in Blender; MuJoCo offscreen rendering shows the room black). Same interface as
     MujocoImages. The rendering is in roboaide/render/agent_view.py: a resident Blender process that loads the scene once, at the first image

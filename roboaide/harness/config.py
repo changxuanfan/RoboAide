@@ -31,6 +31,7 @@ HARNESSES = ("claude_code", "codex")
 MOTION_TIERS = ("compact", "fine")              # compact: 10 frames per simulated second with a 0.1 mm threshold; fine: 30, lossless
 RENDER_DEVICES = ("auto", "optix", "cuda")      # auto: OptiX when the GPU offers it, CUDA otherwise; the one used is recorded per episode
 STAND_IN = "standin"
+PROXY_SCENES = ("s02", "s06", "home")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
 MACHINE_DEFAULTS = dict(
@@ -137,6 +138,8 @@ def validate(raw, known_tasks, known_robots):
             else:
                 dev[k] = copy.deepcopy(dev_raw[k])
 
+    if dev.get("images") == "mujoco_proxy" and cfg["scene"] not in PROXY_SCENES:
+        problems.append(("dev.images", "mujoco_proxy is a development diagnostic for S02, S06 and HOME only"))
     models_raw = raw.get("models")
     models = {}
     if not (isinstance(models_raw, dict) and models_raw):

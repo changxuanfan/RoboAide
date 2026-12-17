@@ -38,15 +38,32 @@ def offer(b, pose):
     mujoco.mj_forward(model, data)
 
 
-def load(b, name, support, normal=False):
+def _holding(b):
+    robot = getattr(b, 'robot', None)
+    if robot is None:
+        return ()
+    held_objects = getattr(robot, 'held_objects', None)
+    return held_objects() if held_objects is not None else robot.state().get('holding', ())
+
+
+class SupportSample:
+    """Share grip and contact lookups inside one read-only measure(), never across steps or writes."""
+
+    def __init__(self, b):
+        self.held = tuple(_holding(b))
+        self.table = contacts.table(b.model, b.data)
+        self.roots = b.model.body_rootid[self.table.body].T
+
+
+def load(b, name, support, normal=False, *, sample=None):
     """Net upward support on the cargo, including friction and retained sleeping rows."""
     m = b.model
-    table = contacts.table(m, b.data)
-    roots = m.body_rootid
+    table = contacts.table(m, b.data) if sample is None else sample.table
     cargo = int(m.body(name).id)
     sup = {m.body(k).id for k in support} if not isinstance(support, str) else {m.body(support).id}
     first, second = table.body.T
-    a, c = roots[first] == cargo, roots[second] == cargo
+    left, right = (m.body_rootid[first], m.body_rootid[second]) if sample is None else sample.roots
+    a, c = left == cargo, right == cargo
     value = 0.
     for i in np.flatnonzero(table.active & (a ^ c)):
         if (second[i] if a[i] else first[i]) not in sup:
@@ -59,20 +76,16 @@ def load(b, name, support, normal=False):
     return value
 
 
-def resting(b, name, support, fraction=0.6):
+def resting(b, name, support, fraction=0.6, *, sample=None):
     body = b.model.body(name).id
     # A resident, tray or bin must actually bear the object after release.
-    robot = getattr(b, 'robot', None)
-    if robot is not None:
-        # This check needs the current grip, not every link velocity and smoothed joint sensor.
-        held_objects = getattr(robot, 'held_objects', None)
-        for held in (held_objects() if held_objects is not None else robot.state().get('holding', ())):
-            geoms = b.objects[held]['geoms']
-            if any(b.model.body_rootid[b.model.geom_bodyid[g]] == body for g in geoms):
-                return False
+    for held in (_holding(b) if sample is None else sample.held):
+        geoms = b.objects[held]['geoms']
+        if any(b.model.body_rootid[b.model.geom_bodyid[g]] == body for g in geoms):
+            return False
     amount = float(b.model.body_subtreemass[body]) * 9.81
     return (np.linalg.norm(b.data.cvel[body, 3:]) < .05
-            and load(b, name, support) >= fraction * amount)
+            and load(b, name, support, sample=sample) >= fraction * amount)
 
 
 def palm(b, name):

@@ -247,6 +247,8 @@ def build(scene_state="empty", persona=None, options=None):
         from roboaide.robots.tool_layer import LineupLayer
         robot = LineupLayer(rob, backend=b)
     b.attach_robot(robot)
+    if "depth_threads" in opt:
+        b.depth_threads = int(opt["depth_threads"])
     b.parcel_service = bool(opt.get("parcel_service", False))
     if opt["wet_garment"]:
         b.garment = flexcloth.PoleCheck.bind(model, data)    # the drying-pole task's success check

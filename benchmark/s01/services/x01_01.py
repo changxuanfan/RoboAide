@@ -7,9 +7,8 @@ from benchmark.home.indirect import Boundary
 from benchmark.home.service import configure
 from benchmark.services.equipment import released
 from benchmark.services.measure import held
-from roboaide.physics import contacts
 
-from .care import Monitor, load, resting
+from .care import Monitor, SupportSample, load, resting
 
 SCENE_STATE = 'x01'
 SETUP = {'settle_s': .6}
@@ -74,28 +73,30 @@ class Setting(Monitor):
     def measure(self, b):
         self.guard(not self.person.violation(b, self.data))
         self.fixed(b, TABLE, .005)
+        sample = SupportSample(b)
         for dish in SAUCERS:
             self.fixed(b, dish, .005)
-            self.guard(resting(b, dish, TABLE) and b.data.body(dish).xmat[8] > .97)
-        self.guard(resting(b, GUEST, self.taken))
+            self.guard(resting(b, dish, TABLE, sample=sample) and b.data.body(dish).xmat[8] > .97)
+        self.guard(resting(b, GUEST, self.taken, sample=sample))
         self.fixed(b, GUEST, .005)
         self.fixed(b, BOWL, .015)
         self.fixed(b, SPOON, .015)
         liquid = b.home['worlds']['s01'].fields['liquid'].s['c']['lidded_cup']
         self.guard(b.data.body(CUP).xmat[8] > .95)
         self.guard(liquid['closed'] and .149 <= liquid['V'] <= .151)
-        tab = contacts.table(b.model, b.data)
-        a, c = tab.body[tab.active & (tab.dist <= 0.)].T
-        other = np.concatenate((a[self.robot[c]], c[self.robot[a]]))
+        tab = sample.table
+        a, c = tab.body.T
+        active = tab.active & (tab.dist <= 0.)
+        other = np.concatenate((a[active & self.robot[c]], c[active & self.robot[a]]))
         self.guard(not self.untouched[other].any())
         ready = (dist(b.data.body(BLOCKER).xipos[:2], self.data['vacancy']) < .04
                  and b.data.body(BLOCKER).xmat[8] > .97 and not self.glass[other].any()
-                 and resting(b, BLOCKER, self.approach))
+                 and resting(b, BLOCKER, self.approach, sample=sample))
         here = dist(b.data.body(CUP).xipos[:2], RESIDENT) < .04
-        landed = here and load(b, CUP, TABLE) > 0.
+        landed = here and load(b, CUP, TABLE, sample=sample) > 0.
         self.guard(_order(self.data, _stationary(self.data, ready, b.t), landed))
         return (ready and here and b.data.body(CUP).xmat[8] > .97
-                and resting(b, CUP, TABLE) and released(b))
+                and resting(b, CUP, TABLE, sample=sample) and released(b))
 
 
 begin = Setting

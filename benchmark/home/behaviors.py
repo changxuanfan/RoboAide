@@ -693,29 +693,42 @@ def step(worlds):
     stepped until one of those trees wakes: its inputs cannot change and it has nothing left to do (the full step of ~700
     behaviours cost 420 ms per physics step). Behaviours with a time or observable input, or targets that cannot be told, always step."""
     import copy
+
+    from roboaide.physics.contacts import Contacts
+
     for w in worlds.values():
         w.k = k = w.k + 1
         dt, awake = w.dt, w.data.tree_awake
-        for (beh, every, readers, writers, inp), (trees, st) in zip(w._order, _gates(w)):
-            if k % every:
-                continue
-            cand = False
-            if trees is not None:
-                if any(awake[t] for t in trees):
-                    st["dormant"] = False
-                elif st["dormant"]:
+        # As in World.step, readers and behavior steps do not write physics. Let the first
+        # force query synchronize normally and reuse that check only until a writer runs.
+        cs = Contacts.of(w.model, w.data)
+        previous = cs._scope
+        cs._scope, cs._held = True, False
+        try:
+            for (beh, every, readers, writers, inp), (trees, st) in zip(w._order, _gates(w)):
+                if k % every:
                     continue
-                else:
-                    cand = True
-            before = copy.deepcopy(beh.s) if cand else None
-            for r, f in readers:
-                inp[r] = f()
-            out = beh.step(inp, dt * every)
-            if out:
-                for r, v in out.items():
-                    writers[r](v)
-            if cand and beh.s == before:
-                st["dormant"] = True
+                cand = False
+                if trees is not None:
+                    if any(awake[t] for t in trees):
+                        st["dormant"] = False
+                    elif st["dormant"]:
+                        continue
+                    else:
+                        cand = True
+                before = copy.deepcopy(beh.s) if cand else None
+                for r, f in readers:
+                    inp[r] = f()
+                out = beh.step(inp, dt * every)
+                if out:
+                    cs._scope = cs._held = False
+                    for r, v in out.items():
+                        writers[r](v)
+                    cs._scope = True
+                if cand and beh.s == before:
+                    st["dormant"] = True
+        finally:
+            cs._scope, cs._held = previous, False
         if w._wake:
             w._do_wake()
         t = w.data.time

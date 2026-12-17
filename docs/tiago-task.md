@@ -18,6 +18,20 @@ The simulation runs offline. It loads the published task and its single start, v
 
 Look for `"result": "PASS"`, `"force_channel": true`, `"distance_guard": true` and `"warnings": 0`. On the reference build, there were 632 fitted contact shapes, 21 reported robot joints, two grippers and 922 saved poses with no stale entries. Contact counts in this report are live MuJoCo rows for the entire room, not robot–person touches. Both service flags should still be false. This tests the opening, not visual observation, navigation, a human handoff, task success or safety throughout an episode.
 
+## See the kitchen through the head camera
+
+After the setup above, try two `look` calls on the public [D02-06](../benchmark/s02/tasks/d02-06/public.yaml) opening. This optional CPU example needs Linux Mesa EGL with llvmpipe and the GLVND vendor file `/usr/share/glvnd/egl_vendor.d/50_mesa.json`. It selects the software device for this process only. No display, model account or Blender installation is required.
+
+```bash
+python -IB tools/look_d02_06.py kitchen-view
+```
+
+Open `kitchen-view/before.jpg` and `after.jpg`. TIAGo turns its head by 0.05 radians between the two views. Check `diagnostic.json` for the measured angles, renderer and image size. Choose a new directory on each run. The run is deliberately unfinished: turning the head does not close the fridge, so `task_success: false` is expected.
+
+**These are collision shapes, not surface materials.** Plain MuJoCo can show little more than the room shell because it hides the collision group used by the furniture. The diagnostic colors those shapes by body. Do not use the colors to judge materials, water levels or reflections.
+
+The example is specific to D02-06. The same diagnostic is available in S02, S06 and HOME. See [Choose a camera view](running.md#choose-a-camera-view) for the three known default-view omissions and how to select the Blender appearance or diagnostic geometry in an existing setup. Only this example selects software EGL for you.
+
 ## Score and replay an unfinished request
 
 Keep the same environment and assets. In [D02-06](../benchmark/s02/tasks/d02-06/public.yaml), the resident asks TIAGo to close both fridge doors and both freezer drawers without removing the dumplings. What happens if the robot only turns its head and says it is done?

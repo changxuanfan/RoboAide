@@ -595,7 +595,10 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
         from roboaide.resident.render_look import with_people
         backend.scene_look = with_people(backend.scene_look, [h for h, _, _ in scene["members"]], opt["render_cache"],
                                          dict(cache_gb=opt["render_cache_gb"], device=opt["render_device"]))
-    if images != "mujoco":
+    if images == "mujoco_proxy":
+        from roboaide.harness.observe import MujocoProxyImages
+        backend.images = MujocoProxyImages()
+    elif images != "mujoco":
         from roboaide.harness.observe import IMAGE_BACKENDS
         backend.images = IMAGE_BACKENDS[images](time=su["opening"]["time"]) if images == "blender" else IMAGE_BACKENDS[images]()   # the opening's time
     sleep = not standin if opt["sleep"] is None else bool(opt["sleep"])

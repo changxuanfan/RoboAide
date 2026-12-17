@@ -186,6 +186,8 @@ def build(scene_state="absent", persona=None, options=None):
     else:
         from roboaide.robots.tool_layer import LineupLayer
         b.attach_robot(LineupLayer(rob, backend=b))
+    if "depth_threads" in opt:
+        b.depth_threads = int(opt["depth_threads"])
     b.scene_look = sc["look"]
     b.light_time = opt["time"]
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it

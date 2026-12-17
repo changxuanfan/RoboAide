@@ -105,6 +105,18 @@ def scene_options(task, extra=None):
     return {**defaults, **task.meta.get("scene_options", {}), **(extra or {})}
 
 
+def _check_images(scene, options, formal):
+    from .config import PROXY_SCENES
+    if (options or {}).get("images") == "mujoco_proxy" and (formal or scene not in PROXY_SCENES):
+        raise ValueError("mujoco_proxy is only for S02, S06 and HOME development diagnostics, never formal episodes")
+
+
+def _check_recorded_images(manifest):
+    # Check before rewinding a run or starting a model. A saved proxy run must be explicitly nonformal.
+    scene = manifest.get("scene", {})
+    _check_images(scene.get("id"), scene.get("options"), manifest.get("formal") is not False)
+
+
 def episode_budget(overrides=None, budget=None):
     """The budget an episode runs with: the benchmark's constants (time_s: simulated plus model time; wall_cap_s: the guard), unless a
     development run overrides them (`budget`, or the constants in `overrides`)."""
@@ -131,9 +143,10 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
     run_dir = os.path.join(runs_root, run_id)
     if formal and task.calibration:
         raise ValueError("calibration tasks cannot run as formal episodes")
+    options = globals()["scene_options"](task, scene_options)
+    _check_images(task.scene, options, formal)
     if formal:
         pack = paths.check_pack(strict=True)
-    options = globals()["scene_options"](task, scene_options)
     fetch.require_robot_sources([options.get("robot")])
     os.makedirs(run_dir)
     robot_agent = robot_agent or dict(kind="scripted", calls=[dict(tool="done")])
@@ -228,6 +241,8 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
     images pass True, replay does not render."""
     from .episode import Episode
     from .task import Task
+    if run_dir is not None:
+        _check_recorded_images(manifest)
     if run_dir is not None and manifest.get("formal"):
         pack = paths.check_pack(strict=True)
         if manifest.get("asset_manifest_sha256", pack) != pack:
@@ -242,6 +257,7 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
         raise RuntimeError(f"the files of task {task.id} do not match the hash recorded in the manifest (manifest {manifest['task']['hashes']['task'][:12]}, "
                            f"now {h[:12]}); a changed task needs a new episode")
     options = manifest["scene"].get("options")
+    _check_images(task.scene, options, manifest.get("formal"))
     fetch.require_robot_sources([(options or {}).get("robot")])
     # Old manifests may still name a shared render directory. Formal episodes always start cold, including on resume.
     if manifest.get("formal") and options and "render_cache" in options:
@@ -338,6 +354,7 @@ def run(run_dir, resume=False, server_timeout=None):
     Returns the grade. When the simulation process died without finishing the episode: {"valid": False, "terminated": "sim_crash"},
     and the folder is left as it is, ready for run(run_dir, resume=True)."""
     manifest = read_json(os.path.join(run_dir, records.MANIFEST))
+    _check_recorded_images(manifest)
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
         raise RuntimeError("this episode is finished")
     if read_json(os.path.join(run_dir, WORKSPACE, "agent.json")).get("kind") in MODEL_TOOLS:
@@ -436,6 +453,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     from .agent.rpc import Closed, Timeout
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
         raise RuntimeError("this episode is finished")
+    _check_recorded_images(read_json(os.path.join(run_dir, records.MANIFEST)))
     spec = read_json(os.path.join(run_dir, WORKSPACE, "agent.json"))
     tool = model_tools.make(spec, home)
     binary = binary or spec.get("cli") or {"claude_code": "claude", "codex": "codex"}[tool.name]

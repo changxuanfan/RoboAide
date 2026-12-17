@@ -211,8 +211,8 @@ TIME_OPTION = "time"       # the scene option of the look's time of day (runner.
 
 
 def build(scene_state="empty", persona=None, options=None):
-    """Build an S02 opening. options: robot, robot_pose, massing (planning blocks), gate (design-gate block-out), images ("mujoco" / "blender"), sleep, threads,
-    time (day / evening / night, for the look), lights (None: time-of-day presets; "all_on" / "one_on:<light>": task lighting)."""
+    """Build an S02 opening. options: robot, robot_pose, massing (planning blocks), gate (design-gate block-out), images ("mujoco" / "blender" / diagnostic "mujoco_proxy"), sleep, threads,
+    render_device ("cpu" for CPU Cycles), time (day / evening / night, for the look), lights (None: time-of-day presets; "all_on" / "one_on:<light>": task lighting)."""
     opt = dict(robot="standin", robot_pose=None, massing=False, gate=False, images="mujoco", sleep=None, threads=1, time="day", settled=True, lights=None,
                people_snapshot=True)
     opt.update(options or {})
@@ -270,6 +270,8 @@ def build(scene_state="empty", persona=None, options=None):
     else:
         from roboaide.robots.tool_layer import LineupLayer
         b.attach_robot(LineupLayer(rob, backend=b))
+    if "depth_threads" in opt:
+        b.depth_threads = int(opt["depth_threads"])
     b.scene_look = scene["look"]
     if scene_state == "breakfast":                      # clear-breakfast: evidence of the @s02. observations, drop history
         b.evidence = breakfast.Evidence(b)
@@ -280,7 +282,12 @@ def build(scene_state="empty", persona=None, options=None):
         from roboaide.harness.observe import BlenderImages
         from roboaide.resident.render_look import with_people
         b.scene_look = with_people(b.scene_look, humans)
+        if opt.get("render_device") == "cpu":
+            b.scene_look["machine"] = dict(b.scene_look.get("machine") or {}, device="cpu")
         b.images = BlenderImages(time=opt["time"])
+    elif opt["images"] == "mujoco_proxy":
+        from roboaide.harness.observe import MujocoProxyImages
+        b.images = MujocoProxyImages()
     elif opt["images"] != "mujoco":
         raise ValueError(f"unknown image backend {opt['images']!r}")
     sleep = opt["sleep"] if opt["sleep"] is not None else rob is not None

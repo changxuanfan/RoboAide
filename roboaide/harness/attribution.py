@@ -142,6 +142,8 @@ class Attribution:
                 self.group[t] = sorted(set(g))
         self.struct = np.asarray([(t, p) for t, p in parent.items() if p >= 0], int).reshape(-1, 2)
         self.grob = np.isin(m.geom_bodyid, list(robotb)) if robotb else np.zeros(m.ngeom, bool)
+        self._contact_leaf = np.append(self.leaf, -1)
+        self._contact_robot = np.append(self.grob, False)
         # ---- qpos / qvel / ctrl index -> thing
         self.q2t = np.full(m.nq, -1, int)
         self.v2t = np.full(m.nv, -1, int)
@@ -316,21 +318,23 @@ class Attribution:
         if not T.n:
             return
         g, bd = T.geom, T.body
-        # by body, so a flex side (geom -1) is the thing its vertex belongs to; for a geom side the leaf of the geom's body
-        L = np.where(bd >= 0, self.leaf[np.maximum(bd, 0)], -1)
-        R = self.grob[np.maximum(g, 0)] & (g >= 0)
-        la, lb = L[:, 0], L[:, 1]
-        ra, rb = R[:, 0], R[:, 1]
-        hr = np.concatenate([lb[ra & (lb >= 0)], la[rb & (la >= 0)]])
-        if hr.size:
-            for x in np.unique(hr):
+        # Table uses -1 for an absent body or a flex geom. The extra last entries map both
+        # sentinels without constructing clipped copies or dropping flex-side body evidence.
+        robot = np.flatnonzero(self._contact_robot[g])
+        hits, chain = robot.size, s["hot"].any()
+        if not (hits or chain):
+            return
+        leaf = self._contact_leaf[bd]
+        if hits:
+            opposite = leaf.ravel()[robot ^ 1]  # swap the sides of each two-column row
+            for x in np.unique(opposite[opposite >= 0]):
                 s["dirR"][self.group.get(int(x), [int(x)])] = True
-        mk = (la >= 0) & (lb >= 0) & (la != lb)
-        if mk.any():
-            hot = self.s["hot"]
-            mk &= hot[np.maximum(la, 0)] | hot[np.maximum(lb, 0)]
+        if chain:
+            a, b = leaf[:, 0], leaf[:, 1]
+            # Both endpoints must be tracked. Negative indices cannot contribute to the result.
+            mk = (a >= 0) & (b >= 0) & (a != b) & (s["hot"][a] | s["hot"][b])
             if mk.any():
-                s["edges"].append(np.stack([la[mk], lb[mk]], 1))
+                s["edges"].append(leaf[np.flatnonzero(mk)])
 
     # ---------------- settlement every 10 ms ----------------
     def tick(self, t):
@@ -465,6 +469,11 @@ class Attribution:
                     cause[i] = c
             if i in cause:
                 prio[i] = start(i)
+        # Neither pass can propagate anything without a seed. In a settling scene the only motion
+        # is often passive: skip the full structural/contact graph, never the per-step evidence.
+        if not cause and not any((ep := s["ep"].get(int(i))) is not None and ep["agent"] is not None
+                                 and t - ep["last"] <= REST_S for i in idx):
+            return dict.fromkeys(idx.tolist(), P)
         # chain: spreads only between things that "are moving in this span"
         ed = [self.struct] + list(s["edges"])
         e = np.concatenate([x for x in ed if len(x)]) if any(len(x) for x in ed) else np.zeros((0, 2), int)

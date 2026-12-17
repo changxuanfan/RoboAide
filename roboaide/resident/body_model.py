@@ -127,7 +127,49 @@ def _s01_vertices():
 _ANNY_CHILD = """import pickle, struct, sys
 out, sys.stdout = sys.stdout.buffer, sys.stderr
 import anny
-m = anny.create_fullbody_model(remove_unattached_vertices=False, all_phenotypes=True, skinning_method="lbs")
+
+# Only the fresh, private Anny child uses this shortcut. The pinned CPU builder
+# creates and assigns a torch tensor for every vertex row in every .target.gz.
+# Populate its zero tensor through a writable view instead. Keep Python's float
+# conversion, last-write-wins ordering, validation and Anny's own transform.
+# Compatible with load_blend_shape, anny/models/full_model.py.
+# Anny: Copyright (C) 2025 NAVER Corp., Apache-2.0.
+original = None
+if getattr(anny, '__version__', None) == '0.6.2':
+    import gzip, hashlib, pathlib, torch
+    try:
+        from anny.models import full_model
+        source = pathlib.Path(full_model.__file__)
+        source_hash = None
+        if source.is_file() and callable(getattr(torch, 'get_default_device', None)):
+            with source.open('rb') as stream:
+                source_hash = hashlib.sha256(stream.read(37_728 + 1)).hexdigest()  # pinned length plus one
+    except (AttributeError, ImportError, OSError, TypeError):
+        source_hash = None
+    if source_hash == '862a436dd310a54018281513da5db57d98f16973d24d35d0d0e2f617110f7201':
+        original = full_model.load_blend_shape
+
+        def load_shape(filename, vertices_count, world_transformation, dtype):
+            if dtype != torch.float64 or torch.get_default_device().type != 'cpu':
+                return original(filename, vertices_count, world_transformation, dtype)
+            tensor = torch.zeros((vertices_count, 3), dtype=dtype)
+            rows = tensor.numpy()
+            with gzip.open(filename, 'rt') as stream:
+                for line in stream:
+                    index, x, y, z = line.split()
+                    i = int(index)
+                    if not 0 <= i < vertices_count:
+                        raise ValueError('Vertex outside Anny mesh')
+                    rows[i] = float(x), float(y), float(z)
+            return world_transformation.apply(tensor)
+
+        full_model.load_blend_shape = load_shape
+
+try:
+    m = anny.create_fullbody_model(remove_unattached_vertices=False, all_phenotypes=True, skinning_method="lbs")
+finally:
+    if original is not None:
+        full_model.load_blend_shape = original
 a = lambda v: v.numpy() if hasattr(v, "numpy") else list(v)
 static = {k: a(getattr(m, k)) for k in sys.argv[1:]}
 while h := sys.stdin.buffer.read(8):
