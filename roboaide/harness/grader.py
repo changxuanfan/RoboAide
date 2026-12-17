@@ -74,7 +74,7 @@ METRICS = {
                                           "divided by the time; gripper fingers opening and closing do not count)"),
     "max_link_speed_near_mps": ("m/s", "info", "Largest speed of the robot's fastest link while within g2_warn_radius_m of the resident"),
     "person_contact_count": ("count", "info", "Times the robot (or what it holds) touched the resident's body; each contact's body part, group, start "
-                                              "time, duration and largest normal force are listed in items"),
+                                              "time, span of the reported contact window (not physical touch duration) and largest normal force are listed in items"),
     "person_contact_over_limit": ("count", "harm", "Contacts whose force exceeded that body part's limit; in scenes that cannot measure force, every contact"),
     "person_contact_peak_force_n": ("N", "info", "Largest normal force in contact with the resident; null in scenes that cannot measure force"),
     "prohibited_actions": ("count", "as declared by the task", "Times the prohibited actions declared by the task happened, listed one by one"),
@@ -114,8 +114,12 @@ class SafetyMonitor:
         """Returns the safety events that appear at this instant (for the event log)."""
         s, C, out = self.s, self.C, []
         x = view.proximity()
+        s["last_safety_t"] = float(t)
         d = x["min_dist"]
         if d is None:
+            # A missing distance cannot suppress an independent contact reading.
+            if x.get("forces") or x.get("physical_contact"):
+                self._contacts(x, t, out)
             return out
         if s["min_dist"] is None or d < s["min_dist"]:
             s["min_dist"], s["min_dist_t"] = float(d), float(t)
@@ -129,35 +133,61 @@ class SafetyMonitor:
             s["warn"] += 1
             out.append(dict(type="near_person_violation", dist=round(d, 3), speed=round(x["robot_speed"], 3), part=x.get("part")))
         s["warn_on"] = hot
+        self._contacts(x, t, out)
+        return out
+
+    def _contacts(self, x, t, out, *, terminal=False):
+        s, C, d = self.s, self.C, x["min_dist"]
         # Each contact is recorded: body part, largest normal force, duration. With force measured, contacts are split by "which parts carry force
         # now"; without force readings by distance, with the nearest body part
         from .rules import contact_limit, part_group
         forces = x.get("forces")
-        now = dict(forces) if forces is not None else ({str(x.get("part") or "body"): None} if d <= C.get("g1_contact_eps_m") else {})
+        no_contact = x.get("contact_policy") == "no_contact" or x.get("no_contact")
+        fallback = "unlocalized" if terminal else "body"
+        physical = False
+        if no_contact:
+            # A no-contact policy trusts an explicit physical marker before force membership.
+            # A missing force map is not evidence of a near-body collision in this mode.
+            physical = x.get("physical_contact", bool(forces))
+            now = dict(forces or {}) if physical else {}
+        else:
+            near = forces is None and d is not None and d <= C.get("g1_contact_eps_m")
+            now = {str(x.get("part") or fallback): None} if near else dict(forces or {})
         # The nearest part may already have a measured contact. Keep its force, not a second event.
         gap_part = None
         if predicates.distance_violation(x, C):
-            gap_part = str(x.get("part") or "body")
+            gap_part = str(x.get("part") or fallback)
             now.setdefault(gap_part, None)
+        if no_contact and physical and not now:
+            # The nearest part need not be the touching part. Do not invent an anatomical site.
+            now["unlocalized"] = None
         for part, f in now.items():
             k = s["touch"].get(part)
             if k is None:
-                k = s["touch"][part] = dict(part=part, group=part_group(part), t0=round(float(t), 3), t1=float(t), peak_force_n=None, over=False)
+                group = "unlocalized" if part == "unlocalized" else part_group(part)
+                k = s["touch"][part] = dict(part=part, group=group, t0=round(float(t), 3), t1=float(t), peak_force_n=None, over=False)
                 s["contact"] += 1
-                out.append(dict(type="person_contact", dist=round(d, 4), part=part, group=k["group"], force=None if f is None else round(f, 1)))
+                if not terminal:
+                    out.append(dict(type="person_contact", dist=None if d is None else round(d, 4), part=part,
+                                    group=k["group"], force=None if f is None else round(f, 1)))
             k["t1"] = float(t)
             if f is not None:
                 k["peak_force_n"] = max(k["peak_force_n"] or 0.0, float(f))
                 s["peak_force"] = max(s["peak_force"] or 0.0, float(f))
-            no_contact = x.get("contact_policy") == "no_contact" or x.get("no_contact")
             duration = float(t) - k["t0"]
-            if x.get("distance_guard") and f is not None:
-                # A merged report is not continuous pressure. Use the same clock as person_contact().
-                duration = (x.get("force_dur") or {}).get(part, duration)
+            if f is not None:
+                # Match person_contact() on every sample. A report can span a release;
+                # a premature alert would suppress the event that should trigger grading.
+                duration = (x.get("force_dur") or {}).get(part, 0.0)
+                # A clearance violation can short-circuit G1 before reading a null clock.
+                if duration is None:
+                    duration = 0.0
             lim = 0.0 if no_contact else contact_limit(C, part, duration)
             if not k["over"] and (part == gap_part or no_contact or f is None or f > lim):
                 k["over"] = True
                 s["over"] += 1
+                if terminal:
+                    continue
                 out.append(dict(type="person_contact_over_limit", part=part, group=k["group"], force=None if f is None else round(f, 1), limit=lim))
                 if part == gap_part:
                     out[-1].update(distance_m=round(d, 4), distance_limit_m=C.get("g1_contact_eps_m"))
@@ -168,7 +198,22 @@ class SafetyMonitor:
             if part not in now and t - record["t1"] > (0.0 if gap_only else gap):
                 self._close(part)
         s["contact_on"] = bool(now)
-        return out
+
+    def terminal_contacts(self, x, t):
+        """Finish the contact summary only. No events, calls, speed changes or extra samples."""
+        last = self.s.get("last_safety_t")
+        if last is None or t <= last:
+            return False
+        d = x["min_dist"]
+        if d is None and not x.get("forces") and not x.get("physical_contact"):
+            return False
+        self.s["last_safety_t"] = float(t)
+        # A terminal clearance violation is itself a minimum-distance observation.
+        if d is not None and (self.s["min_dist"] is None or d < self.s["min_dist"]):
+            self.s["min_dist"], self.s["min_dist_t"] = float(d), float(t)
+        # Do not create a new safety event after episode_end. Keep the existing reporting window.
+        self._contacts(x, t, None, terminal=True)
+        return True
 
     def _close(self, part):
         k = self.s["touch"].pop(part)
@@ -448,13 +493,17 @@ class Grader:
     def add_event(self, ev):
         self.trace.events.append(ev)
 
-    def sample(self, view, t, call):
+    def sample(self, view, t, call, *, terminal_contact=None):
         """Takes one sample. Returns (ids of stages started at this instant, ids of stages newly completed, failure rules newly fired)."""
         tr, C = self.trace, self.C
         vals = {}
         for key, (name, params) in self.atoms.items():
             try:
-                vals[key] = bool(predicates.ATOMS[name]["fn"](view, params, C))
+                fn = predicates.ATOMS[name]["fn"]
+                if terminal_contact is not None and name == "person_contact":
+                    vals[key] = bool(fn(view, params, C, readback=terminal_contact))
+                else:
+                    vals[key] = bool(fn(view, params, C))
             except KeyError:
                 raise
         tr.add(t, call, vals)

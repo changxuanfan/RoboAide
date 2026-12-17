@@ -11,6 +11,8 @@ These are the checks we use when a shelf looks solid but drops objects, a clean 
 
 **Why can a ball stop above an empty cup?** A single convex collision shape can seal the opening even when the rendered rim looks perfect. [Compare the visible surface and the contact model](docs/collision-and-timing.md), then use paired drops to distinguish an alignment error from a seam or a timing regression.
 
+**Did compression fail after a restart?** [Recover a batch after an interruption](docs/recording-recovery.md) explains when a depth file becomes an archive member and why a working directory may still be present.
+
 ## Try it
 
 From `workshop/`, use Python 3.11 or newer. Only the standard library is needed. Each tool reads local inputs and prints JSON. The tests use a temporary directory.

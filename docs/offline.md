@@ -42,3 +42,5 @@ Keep the original checkout, assets, robot files and exact Python and MuJoCo vers
 By default `record` uses the assigned robot and the [index](../benchmark/requests.json) entry’s primary `ordinal` (1 for D06-22 and X01-01, 0 otherwise). `--episode` explicitly selects a zero-based opening. Each task needs its own dependencies. The only scene override is `--threads` (1–32).
 
 Use `wait`, `report`, `done` or [supported `robot` operations](../roboaide/harness/offline.py) with `op` and `data`. No `look`, depth capture or `run_code`.
+
+For a custom `record_inproc` agent, `client.hello()["tools"]` lists the calls available during recording. The robot manual and camera list describe the hardware. You can query `camera_info` where supported, but cannot attach `cameras` to a call. Each `action_batch` entry must be a supported motion command.

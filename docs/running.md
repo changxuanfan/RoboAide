@@ -40,7 +40,7 @@ See [what to keep after a run](recordings.md) for disk usage, replay files and o
 
 ### Plan one episode per request
 
-Use `select.tasks: primary` for the [assigned robot and opening](benchmark.md) of each request. This development batch selects all 30 kitchen requests for one model. It is not a formal evaluation:
+Save this development example as `kitchen.yaml` in the checkout root. `select.tasks: primary` uses the [assigned robot and opening](benchmark.md) for each of the 30 kitchen requests. Blender shows materials; the default MuJoCo view can miss furniture.
 
 ```yaml
 name: kitchen-primary
@@ -48,15 +48,33 @@ scene: s02
 select: {tasks: primary, models: [pilot]}
 models:
   pilot: {harness: codex, model: REPLACE_WITH_MODEL_ID}
-dev: {profile: standard}
+dev: {profile: standard, images: blender, depth_archive: quantized}
+machine: {render_device: auto}
 ```
 
-`pilot` is a local key, not the model ID. It appears in episode names such as `d02-06__tiago_dual__pilot__00` (task folder, robot, model key, zero-based opening). Replace the placeholder before use. A valid plan is not a preflight check: you still need the [simulator inputs](#before-simulating-a-room), configured model tool and authorization. A live run can incur charges.
+**Check the plan locally.** With PyYAML installed, you can leave the placeholder in place. This checks the selection only: no downloads, simulator, model calls or login checks.
 
-- **Primary:** Omit `select.robots`, `select.episodes` and `dev.robot`. Keep a nonempty `dev` section. Each selected model gets the same assignments. For all 240 requests per model, use seven distinct batch names, one per scene: `s01` through `s06` (30 each) and `home` (60). G1, TIAGo Dual and RB-Y1 each have 80 assignments.
-- **Services:** `select.tasks: services` selects the current task folders but still combines them with the selected robots, models and episode numbers. Use it for comparisons, not the primary plan.
+```bash
+python3 - <<'PY'
+from pathlib import Path
+import yaml
+from roboaide import catalog
+from roboaide.harness import config
+from roboaide.harness.task import find_tasks
 
-The batch freezes its selection at first launch. Use a new name for a different plan or to opt into [quantized depth archives](depth-archive.md).
+plan = yaml.safe_load(Path('kitchen.yaml').read_text())
+tasks = find_tasks(catalog.ROOT / plan['scene'] / 'tasks')
+robots = {row['robot'] for row in catalog.requests()}
+cfg = config.validate(plan, [Path(t).name for t in tasks], robots)
+print(config.plan_text(cfg))
+PY
+```
+
+Expect **30 episodes**. `pilot` is the model key in names such as `d02-06__tiago_dual__pilot__00`. For all 240 requests per model, use seven YAML files, changing `scene` and `name` for each batch: `s01` through `s06` (30 each) and `home` (60). Each robot gets 80 assignments. Only `d06-22` and `x01-01` use opening `01`.
+
+- **Selection:** Leave out `select.robots`, `select.episodes` and `dev.robot`. Keep `dev` nonempty. `select.tasks: services` instead combines tasks with the selected robots, models and openings.
+- **Images and storage:** Install the [simulator inputs](#before-simulating-a-room), Blender dependencies and `zstandard` separately. `auto` targets an NVIDIA GPU (OptiX or CUDA); without one, set `render_device: cpu` under `machine`. [Quantization](depth-archive.md) only affects sealed depth frames. Omit `depth_archive` to keep exact sensor NPYs. Use a fresh batch name for a different plan.
+- **Before launch:** Replace `REPLACE_WITH_MODEL_ID` and authorize the CLI in its batch environment. Unlike the local check, batch `--dry-run` checks robot files and CLI login status. A live batch probes models before starting episodes and can incur charges.
 
 ## Choose a camera view
 

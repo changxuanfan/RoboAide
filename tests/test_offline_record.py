@@ -31,7 +31,7 @@ class _Capture:
         self.log.frame(0., lambda: [0.], force=True)
 
     def hello(self):
-        return {'finished': False}
+        return {'finished': False, 'tools': list(self.toolmap.values())}
 
     def robot_call(self, tool, args):
         counted = tool not in ('done', '<external>')
@@ -137,6 +137,40 @@ class OfflineRecord(TestCase):
         with self.assertRaisesRegex(ValueError, 'Manifest changed'):
             offline.record_inproc('D02-06', SimpleNamespace(run=alter), runs_root=self.root, run_id='altered')
         self.assertFalse((self.root / 'altered' / offline.RECORDING).exists())
+
+    def test_recording_hello_only_advertises_callable_tools(self):
+        cameras = {'type': 'array', 'items': {'type': 'string'}}
+        ops = ['camera_info', 'depth', 'state', 'native', 'gripper', 'action_batch']
+        props = {'op': {'type': 'string', 'enum': ops}, 'data': {'type': 'object'}, 'cameras': cameras}
+        robot = {'name': 'robot', 'parameters': {'type': 'object', 'properties': props,
+                                                  'required': ['op', 'data'], 'additionalProperties': False}}
+        tools = [*HARNESS_TOOLS, {'name': 'run_code'}, robot]
+        opening = {'tools': tools, 'task': {'cameras': {'robot': [{'name': 'head'}]}}, 'calls_done': 0}
+        original = json.dumps(opening)
+
+        def run(client):
+            client.ep.toolmap = {t['name']: t for t in tools}
+            client.ep.hello = lambda: opening
+            hello = client.hello()
+            visible = {t['name']: t for t in hello['tools']}
+            self.assertEqual(set(visible), set(offline.TOOLS))
+            self.assertEqual(hello['task'], opening['task'])
+            schema = visible['robot']['parameters']
+            self.assertNotIn('cameras', schema['properties'])
+            self.assertEqual(schema['properties']['op']['enum'], ['camera_info', 'state', 'gripper', 'action_batch'])
+            self.assertEqual(schema['required'], ['op', 'data'])
+            self.assertEqual(client.hello(), hello)
+            self.assertEqual(json.dumps(runner.InprocClient(client.ep).hello()), original)
+            for name, args in [('look', {'cameras': ['head']}), ('run_code', {}), ('robot', {'op': 'depth', 'data': {}}),
+                               ('robot', {'op': 'state', 'data': {}, 'cameras': ['head']}),
+                               ('robot', {'op': 'action_batch', 'data': {'actions': [{'op': 'native'}]}})]:
+                with self.subTest(name=name, args=args), self.assertRaises(ValueError):
+                    client.call(name, args)
+            client.call('robot', {'op': 'camera_info', 'data': {'camera': 'head'}})
+            client.call('done', {})
+
+        receipt, _, _ = offline.record_inproc('D02-06', SimpleNamespace(run=run), runs_root=self.root)
+        self.assertEqual(receipt['calls'], 1)
 
     def test_stopped_and_failed_agents(self):
         receipt, _, folder = offline.record_inproc('D02-06', SimpleNamespace(run=lambda c: None), runs_root=self.root)

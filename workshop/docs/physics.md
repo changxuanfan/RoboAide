@@ -33,7 +33,19 @@ Use the same pose, units and part-local frame. Sample both surfaces by triangle 
 
 Report the median, upper tail, worst patch and sample coverage in millimeters or percent as appropriate. Flag missing shapes separately. For a non-watertight surface, compare first hits along the intended approach instead of assigning an unreliable inside/outside sign. For openings, compare a swept insert against the free space: matching the outer silhouette alone tells you very little.
 
-Measure support, squeeze and impact separately. Rotate each contact force into a common frame, retain which side it acts on and sum over a fixed time window. Opposing jaw forces can cancel even during a severe squeeze. Compare vertical support with weight only at rest. For impacts compare integrated impulse with the momentum change, including gravity and any explicit velocity corrections.
+## When a small net force hides a squeeze
+
+In a drop test, a calculator sank into a washer top. The underside of the cover pushed down while the backing pushed up. Both pieces belonged to the same rigid body. Their forces nearly canceled, and the trapped part barely moved. Neither a small net force nor a quiet energy trace ruled out the jam.
+
+A row number is not a contact ID. For each pair, save the body and collision piece names on both sides, the contact point and the normal directed into the dropped object. Read and copy the force before stepping again. Match it to the pose that generated the contact, not the next pose. Distinguish retained contacts on sleeping bodies from fresh impacts.
+
+- **Support:** Rotate the forces into world coordinates, include friction and sum the signed vertical components. Compare with weight only at rest and account for other supports.
+- **Squeeze:** Record each side's normal load and how long the loads overlap. To report pressure rather than force, you also need a contact area.
+- **Impact:** Integrate force over the impact interval. Compare with the change in momentum, including gravity, other external impulses and any separate velocity correction.
+
+Inspect the [first change in contact direction](collision-and-timing.md), not just the peak. Probe just outside the loaded face. Does the probe enter another piece of the same body, or is this a real edge?
+
+Replay the failing drop alongside a slow release, an edge drop and an ordinary placement with the intended object. Reserve other angles and spins for a final test after tuning. Check that the part did not simply pass through or slide off the support.
 
 ## Choose the repair
 

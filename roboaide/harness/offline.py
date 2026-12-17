@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
@@ -165,6 +166,24 @@ def record_inproc(task_dir, robot_agent, episode=None, *, runs_root, run_id=None
     write_json(folder / records.MANIFEST, manifest)
 
     class Client(runner.InprocClient):
+        def hello(self):
+            # Episode shares nested schemas with the online tools. Project only this client's copy.
+            opening = deepcopy(super().hello())
+            tools = []
+            for tool in opening['tools']:
+                if tool['name'] not in TOOLS:
+                    continue
+                props = tool['parameters']['properties']
+                props.pop('cameras', None)
+                if tool['name'] == 'robot':
+                    ops = [op for op in props.get('op', {}).get('enum', ()) if op in ROBOT_OPS]
+                    if not ops:
+                        continue
+                    props['op']['enum'] = ops
+                tools.append(tool)
+            opening['tools'] = tools
+            return opening
+
         def call(self, tool, args):
             check_call(tool, args)
             spec = self.ep.toolmap.get(tool)

@@ -29,4 +29,27 @@ For a sharp rise near first impact, inspect the contacting piece IDs and orient 
 3. Interleave baseline and candidate measurements. Save each paired difference, the median and the range. Measure thread CPU time for compute and elapsed time for user-visible latency. A long wall-clock delay with little CPU use warrants a quiet rerun.
 4. Record worker sequence and host load. A slow first round during oversubscription is a reason to repeat the case, not a reason to discard it. If the delay persists late in a quiet run, isolate the modified object and its collision neighbours before changing the whole model.
 
+## Why a faster collision check may barely change a whole-house run
+
+A turn in an occupied kitchen and dining room exposed a cost that a quiet house hid. Many candidate pairs shared the same moving shape. Even a short wait after the turn was expensive: a stationary robot command does not mean that nearby objects have settled. Count candidate pairs, awake bodies and final contacts separately. A small contact list can still be expensive to produce.
+
+In an **engine experiment, not part of the distributed runtime**, we reused each shape's displacement and sweep bound within one collision pass. Rotation still contributed to the bound. We applied the thickness test separately for each partner: the same movement can matter against a thin wall but not a thick one. We discarded the cache after the pass, even if the next pass had the same simulation timestamp. Clearing a large temporary table on quiet steps cost enough to matter, so we initialized only the validity flags and filled entries on demand.
+
+### Use two baselines
+
+- **Official package vs. candidate:** measures the net change a user would see, including differences in the build.
+- **Unmodified source vs. modified source, built alike:** isolates the edit. Match the source revision, compiler, floating-point flags, vector instructions, link-time optimization, thread pool and dependencies. An unmodified rebuild can itself be slower than the official package.
+
+Check binary compatibility before timing. A native contact test once passed even though the Python bindings and the engine used incompatible C++ string layouts. In an isolated environment, verify which library loaded, round-trip short and long names and vectors through `MjSpec`, compile a scene and compare its initial state. Stop at the first mismatch.
+
+### Time the path the user waits for
+
+Use a frozen state to locate a cost, then replay a continuous sequence without resetting between actions. Include a quiet interval, a loaded movement and its settling period. Compare the actual room and the whole house separately. In the kitchen case, the main gain came from filtering candidate pairs during the turn and subsequent wait. The same change barely affected the quiet whole-house loop.
+
+For an edit intended to preserve results, compare the ordered contact pairs, positions, distances, frames, constraint forces, sleep state and integrated motion after every step. Check responses, warnings and scores as well. Keep safety and sampling rates unchanged. Matching the final pose alone can hide a transient impact.
+
+**Example with invented numbers.** A 1 ms simulation step needs at most 10 ms of wall time on average to sustain 0.1×. Suppose the measured loop takes 17 ms, of which the application step takes 15 ms, including 4 ms of collision work. Halving collision time saves 2 ms on that path: the loop now takes 15 ms, not 8.5 ms. Do not add the three nested timers. Even eliminating all 4 ms would miss the target. Profile the remaining step work before trying more collision settings.
+
+Report simulated seconds divided by elapsed seconds for each boundary: application step, loop including monitoring, and complete calls including response handling. Report initialization separately. Say whether rendering, model inference and verification were timed. A physics-only rate is not a camera frame rate or an end-to-end agent result.
+
 [Plan a drop test](physics.md) · [Back to the workshop](../README.md)

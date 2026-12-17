@@ -693,7 +693,15 @@ class Episode:
             self._egress.stop()
             restore_workspace(os.path.join(self.log.dir, WORKSPACE))
         t = b.t
-        self.grader.sample(b, t, s["calls"])
+        final_contact = {}
+        self.grader.sample(b, t, s["calls"], terminal_contact=final_contact)
+        monitor = self.grader.monitor
+        terminal = {}
+        if final_contact and s["over"] != "sim_unstable":
+            previous_t = monitor.s.get("last_safety_t")
+            # Record only a missing terminal interval; online events and termination stay unchanged.
+            if monitor.terminal_contacts(final_contact, t):
+                terminal["terminal_contact"] = dict(t=t, previous_safety_t=previous_t, proximity=final_contact)
         steps = max(s["steps"], 1)
         perf = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
                     step_ms=round(1000 * self.wall["step"] / steps, 4), harness_overhead_ms_per_step=round(1000 * (self.wall["loop"] - self.wall["step"]) / steps, 4),
@@ -717,7 +725,7 @@ class Episode:
         self._frame(force=True)
         # The grading history (every predicate's value over time, the events) and the behaviour layer's timeline go to the log: with
         # them the grade can be recomputed without the simulation. result.json stays small.
-        self.log.note("grading_history", trace=self.grader.trace.to_json())
+        self.log.note("grading_history", trace=self.grader.trace.to_json(), **terminal)
         self.log.note("timeline", timeline=b.sim.timeline.to_json())
         self.log.result(dict(state="finished", reason=s["over"], calls=s["calls"], summary=summary_line(self.grade), grade=self.grade,
                              penetration=getattr(self, "penetration", None)))

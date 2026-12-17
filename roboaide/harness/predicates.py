@@ -219,9 +219,16 @@ def distance_violation(x, C):
       "contact_impact_limit_*_n; after contact on one part has lasted contact_transient_s, the sustained-pressure contact_force_limit_*_n). "
       "Without force readings or with an explicit distance guard, a measured robot-to-resident gap at or below g1_contact_eps_m counts. The stand-in includes held objects.",
       "the robot violates the resident's contact rule")
-def person_contact(view, p, C):
+def person_contact(view, p, C, *, readback=None):
     from .rules import contact_limit
     x = view.proximity()
+    if readback is not None:
+        # The final G1 reading is also the last opportunity to see a partial safety interval.
+        # Preserve absent vs empty and the actual policy inputs. Do not query the backend twice.
+        for key in ("min_dist", "part", "forces", "force_dur", "distance_guard", "contact_policy",
+                    "no_contact", "physical_contact"):
+            if key in x:
+                readback[key] = x[key].copy() if isinstance(x[key], dict) else x[key]
     if distance_violation(x, C):
         return True
     f = x.get("forces")
