@@ -161,6 +161,7 @@ class Contacts:
         self._qtree = qtree                     # qpos index -> tree
         self._qref = np.zeros(m.nq)             # qpos of each recorded tree at its record (where _qrec)
         self._qrec = np.zeros(m.nq, bool)
+        self._weld_rows = [None, {}]            # equality layout and row indexes, never forces
         self._eq = {}                           # weld id -> recorded 3-force on body2
         self._just = None                       # trees recorded at the last update (data.contact still holds their rows)
         self._fp = None                         # _live_fp() at the last update
@@ -429,7 +430,7 @@ class Contacts:
         m, d = self.m, self.d
         if not d.eq_active[e]:
             return (0.0, 0.0, 0.0)
-        live = _weld_live(m, d, e)
+        live = _weld_live(m, d, e, self._weld_rows)
         if live is None and e in self._eq and self._eq[e] is not None:
             return self._eq[e]
         return live or (0.0, 0.0, 0.0)
@@ -461,14 +462,28 @@ def _keys(m, r, sel):
     return side[:, 0] * n + side[:, 1]
 
 
-def _weld_live(m, d, e):
+def _weld_live(m, d, e, cache=None):
     if not d.eq_active[e] or d.ne == 0:
         return None
-    ids = d.efc_id[:d.ne]
-    rows = np.flatnonzero((ids == e) & (d.efc_type[:d.ne] == _EQ))
-    if len(rows) < 3:
+    ids, types = d.efc_id[:d.ne], d.efc_type[:d.ne]
+    # Only the integer IDs returned by mj_name2id use the row cache. Keep NumPy
+    # indexing semantics for other inputs, and read scratch data directly.
+    rows = None
+    if cache is not None and type(e) is int:
+        key = ids.tobytes(), types.tobytes()
+        rows = cache[1]
+        if cache[0] != key:
+            cache[0] = key
+            rows.clear()
+    if rows is not None and e in rows:
+        r = rows[e]
+    else:
+        match = np.flatnonzero((ids == e) & (types == _EQ))
+        r = int(match[0]) if len(match) >= 3 else None
+        if rows is not None:
+            rows[e] = r
+    if r is None:
         return None
-    r = int(rows[0])
     f = d.efc_force
     return (-f.item(r), -f.item(r + 1), -f.item(r + 2))       # efc_force acts on body1; negate it for the force on body2
 

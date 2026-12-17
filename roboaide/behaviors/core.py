@@ -475,7 +475,19 @@ class World:
             b = self._id("body", fr["body"], f"{who} (body that frame {t} is attached to)")
             lp, lR = np.asarray(fr.get("pos", (0, 0, 0)), float), _mat(fr.get("quat", (1, 0, 0, 0)))
             xp, xm = d.xpos[b], d.xmat[b].reshape(3, 3)
-            return (lambda: (xp + xm @ lp, xm @ lR)), b
+            # Cache just the last exact transform, not a simulation time. A pose can be
+            # rewritten within a tick. Return new arrays as before, even on a hit.
+            key = pos = rot = None
+
+            def pose():
+                nonlocal key, pos, rot
+                current = xp.tobytes(), xm.tobytes(), lp.shape, lp.dtype, lp.tobytes()
+                if key != current:
+                    pos, rot = xp + xm @ lp, xm @ lR
+                    key = current
+                return pos.copy(), rot.copy()
+
+            return pose, b
         i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, t) if isinstance(t, str) else -1
         if i >= 0:
             tup = (d.site_xpos[i], d.site_xmat[i].reshape(3, 3))
