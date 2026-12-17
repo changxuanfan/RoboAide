@@ -80,6 +80,8 @@ def gpu_notes(cfg, table=None):
     here: a render process that does not get its memory ends its episode as a harness fault, which is not counted and can be
     resumed. `table`: as gpu_table() returns it (tests pass their own)."""
     mach, dev = cfg["machine"], cfg["dev"]
+    if mach.get("render_device") == "cpu":
+        return ["CPU Cycles requested; no Blender GPU allocation."]
     if dev.get("images") in ("mujoco", "mujoco_proxy") or dev.get("robot") == config.STAND_IN:
         return []
     table = gpu_table() if table is None else table
@@ -174,6 +176,8 @@ def _check_owner(cfg, ep, tasks_root, source):
     if cfg["formal"] and manifest.get("asset_manifest_sha256") != paths.pack_release()["manifest_sha256"]:
         raise records.SealError(f"{source} does not identify the required asset pack")
     images = dev.get("images", runner.scene_options(task).get("images"))
+    if (manifest["scene"]["options"].get("render_device") == "cpu") != (cfg["machine"].get("render_device") == "cpu"):
+        raise records.SealError(f"{source} cannot switch between CPU and GPU rendering; start a new batch")
     if (manifest["run_id"] != config.episode_name(ep) or manifest["formal"] is not cfg["formal"]
             or manifest["code"]["tree_sha"] != (cfg.get("release") or runner.code_version()["tree_sha"])
             or manifest["config"]["overrides"] != dev.get("set", {})
@@ -329,7 +333,7 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
             t0 = time.time()
             try:
                 row = run_episode(cfg, ep, folder, tasks_root, binary=(binaries or {}).get(cfg["models"][ep["model"]]["harness"]),
-                                  extra_env=dict(CUDA_VISIBLE_DEVICES=str(gpus[slot % len(gpus)])))
+                                  extra_env=dict(CUDA_VISIBLE_DEVICES="" if cfg["machine"]["render_device"] == "cpu" else str(gpus[slot % len(gpus)])))
             except Exception as e:                              # one episode's failure must not stop the batch
                 row = None
                 say(f"{name}: {type(e).__name__}: {e}")

@@ -1,0 +1,77 @@
+"""Exercise the CPU choice without Blender, a GPU, a model account, or scene downloads."""
+
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from roboaide.harness import batch, cli, config, observe, runner
+from roboaide.render import blender, presets
+
+
+class RenderDeviceTest(unittest.TestCase):
+    def test_cli(self):
+        with tempfile.TemporaryDirectory() as root, redirect_stdout(io.StringIO()):
+            script = Path(root, 'script.json')
+            script.write_text('[]')
+            args = ['run', 'example', '--script', str(script), '--images', 'blender']
+            with patch.object(runner, 'run_task', return_value=(root, {'valid': False})) as launch:
+                cli.main(args)
+                self.assertEqual(launch.call_args.kwargs['scene_options'], {'images': 'blender'})
+                cli.main(args + ['--render-device', 'cpu'])
+                self.assertEqual(launch.call_args.kwargs['scene_options'], {'images': 'blender', 'render_device': 'cpu'})
+
+    def test_invalid_combinations(self):
+        for suffix in ([], ['--images', 'mujoco'], ['--images', 'mujoco_proxy']):
+            with self.assertRaisesRegex(SystemExit, 'requires --images blender'):
+                cli.main(['run', 'example', '--render-device', 'cpu', *suffix])
+        with self.assertRaisesRegex(SystemExit, 'machine.render_device'):
+            cli.main(['run', 'batch.yaml', '--render-device', 'cpu'])
+
+    def test_batch(self):
+        raw = dict(name='camera', scene='s02', select=dict(tasks=['example'], robots=['tiago_dual'], episodes=1),
+                   models={'example': {'harness': 'codex', 'model': 'unused'}})
+        cfg = config.validate(raw, ['example'], ['tiago_dual'])
+        self.assertEqual(cfg['machine']['render_device'], 'auto')
+        with self.assertRaisesRegex(config.ConfigError, 'dev.images'):
+            config.with_machine(cfg, {'render_device': 'cpu'})
+        raw['machine'] = {'render_device': 'cpu'}
+        with self.assertRaisesRegex(config.ConfigError, 'dev.images'):
+            config.validate(raw, ['example'], ['tiago_dual'])
+        cfg = config.validate(dict(raw, dev={'images': 'blender'}), ['example'], ['tiago_dual'])
+        self.assertFalse(cfg['formal'])
+        with patch.object(batch, 'gpu_table', side_effect=AssertionError):
+            self.assertIn('CPU', batch.gpu_notes(cfg)[0])
+
+    def test_worker_receives_cpu_and_private_tmp(self):
+        model = SimpleNamespace(njnt=0, nbody=1)
+        with (tempfile.TemporaryDirectory() as root, patch.object(blender, 'Exporter') as exporter,
+              patch.object(blender, '_daylight', side_effect=lambda look: look),
+              patch.object(blender.subprocess, 'Popen') as launch, patch.object(blender.threading, 'Thread')):
+            view = blender.BlenderRenderer(model, {'machine': {'device': 'cpu'}}, workdir=root, wait=False)
+            view.close()
+            self.assertEqual(exporter.return_value.write_static.call_args.args[1]['machine']['device'], 'cpu')
+            self.assertEqual(launch.call_args.kwargs['env']['TMPDIR'], root)
+            self.assertEqual(launch.call_args.kwargs['env']['CUDA_VISIBLE_DEVICES'], '')
+
+    def test_actual_device_only_in_image_log(self):
+        camera = 'head_front_camera'
+        robot = SimpleNamespace(cameras=lambda: {}, ROBOT_CAMERAS_ONLY=True)
+        with tempfile.TemporaryDirectory() as root:
+            backend = SimpleNamespace(robot=robot)
+            log = SimpleNamespace(dir=root, mute=False, image=Mock())
+            ep = SimpleNamespace(b=backend, log=log, sim_time=lambda: 0., cur_call=1)
+            for wrapped in (True, False):
+                impl = SimpleNamespace(av=SimpleNamespace(br=SimpleNamespace(startup_stat={'device': 'CPU'})))
+                images = SimpleNamespace(impl=impl) if wrapped else impl
+                images.render = Mock(return_value=b'test')
+                cameras = observe.Cameras(ep, 'camera', images=images)
+                cameras.robot[camera] = {'mj_camera': camera}
+                reply, error = cameras.shoot([camera])
+                self.assertIsNone(error)
+                self.assertEqual(log.image.call_args.args[0]['render_device'], 'CPU')
+                self.assertNotIn('render_device', reply[0])
+        self.assertEqual((presets.AGENT['samples'], presets.AGENT['jpeg_quality']), (6, 85))

@@ -81,10 +81,13 @@ class BlenderRenderer:
         self.verbose = verbose
         self.settings = dict(settings or {})
         self.n = 0
-        self.last_stat, self.startup_stat, self.result = {}, {}, None
+        self.last_stat, self.startup_stat = {}, {}
         self.phases = {}
         e = dict(os.environ)
         e.update(env or {})
+        if machine.get("device") == "cpu":
+            # Keep this worker and its shard children off the GPU and inside the transient render workspace.
+            e.update(CUDA_VISIBLE_DEVICES="", TMPDIR=os.path.abspath(self.dir))
         self._t0 = t
         self._pending = []              # requests sent but not waited for: (token, function run once it has arrived)
         self._held = None               # a warm-up request waiting for the scene to load: (request, token, done), see _send
@@ -171,8 +174,6 @@ class BlenderRenderer:
                 if self.last_stat.get("headfx_fallback") and not getattr(self, "headfx_fallback", None):
                     self.headfx_fallback = self.last_stat["headfx_fallback"]     # the resident's head detail fell back to the plain look (resident_detail.py)
                     print("HEADFX_FALLBACK warning: the resident's head detail was not applied; this image has the textured-shell hair:", self.headfx_fallback, flush=True)
-            elif line.startswith("@@RESULT"):
-                self.result = json.loads(line[8:])
             elif line.startswith("@@ERROR"):
                 raise RuntimeError("Blender process error:\n" + json.loads(line[7:]))
             elif line.startswith(token):
@@ -285,12 +286,6 @@ class BlenderRenderer:
         if "targets" in look:                         # targets from the objects' descriptions are kept; same-named scene targets take precedence
             look["targets"] = dict(self.exp.meta_targets, **look["targets"])
         self._send(dict(op="look", look=look))
-
-    def exec(self, code):
-        """For debugging: run a piece of Python in the render process and return the value of the variable _."""
-        self.result = None
-        self._send(dict(op="exec", code=code))
-        return self.result
 
     def close(self):
         self._drop_held()

@@ -242,7 +242,12 @@ class Cameras:
                     f.write(data)
                 rec["bytes"] = len(data)
                 missing = self.images.unresolved() if hasattr(self.images, "unresolved") else []
-                ep.log.image(dict(rec, call=ep.cur_call, render_wall_s=self.wall[-1], backend=type(self.images).__name__, **({"unresolved": missing} if missing else {})))
+                # The worker reports the actual device after startup. Keep this in the run log, not the robot reply.
+                impl = getattr(self.images, "impl", self.images)
+                worker = getattr(getattr(impl, "av", None), "br", None)
+                device = (getattr(worker, "startup_stat", None) or {}).get("device")
+                ep.log.image(dict(rec, call=ep.cur_call, render_wall_s=self.wall[-1], backend=type(self.images).__name__,
+                                  **({"render_device": device} if device else {}), **({"unresolved": missing} if missing else {})))
             # A task can record exposure from the camera pose. Replay skips pixels but visits the same pose.
             record_view = getattr(ep.b, "record_view", None)
             if record_view is not None:

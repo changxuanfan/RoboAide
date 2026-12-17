@@ -31,13 +31,6 @@ class S04BlenderImages(BlenderImages):
         state = BlenderImages._state(backend)
         return fit_dipper_water(state, backend) if state else state
 
-    def _view(self, backend, **kw):          # kw: the render side's own options (wait=False when pre-warming)
-        previous = self.av
-        view = super()._view(backend, **kw)
-        if view is not previous and backend.scene_look["machine"]["device"] == "cpu":
-            view.br.exec("sc.cycles.device = 'CPU'")
-        return view
-
     def unresolved(self):
         return list((getattr(getattr(self.av, "br", None), "last_stat", None) or {}).get("unresolved", ()))
 

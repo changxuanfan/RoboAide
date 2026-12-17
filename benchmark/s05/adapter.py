@@ -196,6 +196,8 @@ def build(scene_state="absent", persona=None, options=None):
         if occupied:
             from roboaide.resident.render_look import with_people
             b.scene_look = with_people(b.scene_look, humans, opt.get("render_cache"))
+        if opt.get("render_device") == "cpu":
+            b.scene_look = dict(b.scene_look, machine=dict(b.scene_look.get("machine") or {}, device="cpu"))
         b.images = BlenderImages(time=opt["time"])
     if opt["sleep"]:
         b.enable_sleep(SLEEP_TOL, threads=int(opt["threads"]))

@@ -167,17 +167,24 @@ def _check_tools(cfg, dry_run=False):
 
 def cmd_run(a):
     if a.task.endswith((".yaml", ".yml")):
+        if a.render_device:
+            raise SystemExit("For a batch, set machine.render_device: cpu and dev.images: blender in the YAML")
         if a.images == "mujoco_proxy":
             raise SystemExit("For a batch, set dev.images: mujoco_proxy in the YAML instead of --images")
         return cmd_batch(a)
     from . import runner
-    robot = dict(kind="scripted", calls=json.load(open(a.script))) if a.script else None
+    if a.render_device and a.images != "blender":
+        raise SystemExit("--render-device cpu requires --images blender")
+    robot = None
+    if a.script:
+        with open(a.script) as stream:
+            robot = dict(kind="scripted", calls=json.load(stream))
     if a.robot_model:
         robot = dict(kind=a.robot_api, model=a.robot_model, api_key_env=a.robot_key_env, **({"url": a.robot_url} if a.robot_url else {}), **({"effort": a.effort} if a.effort else {}))
     if robot is None:
         raise SystemExit("give --script or --robot-model")
     ov = dict(kv.split("=") for kv in a.set or ())
-    so = {k: v for k, v in (("robot", a.robot), ("images", a.images)) if v}
+    so = {k: v for k, v in (("robot", a.robot), ("images", a.images), ("render_device", a.render_device)) if v}
     run_dir, grade = runner.run_task(a.task, robot, episode=a.episode, runs_root=a.runs, overrides={k: float(v) if "." in v else int(v) for k, v in ov.items()},
                                      scene_options=so or None, tool_profile=a.profile, budget=dict(time_s=a.budget_s) if a.budget_s else None)
     from .grader import summary_line
@@ -390,6 +397,7 @@ def main(argv=None):
     p.add_argument("--profile", help="change the tool profile: standard (the robot's own interface) / standin_skills (the scripted stand-in of the tests); the task file's when not given")
     p.add_argument("--images", choices=["mujoco", "blender", "mujoco_proxy"],
                    help="image backend (mujoco_proxy: S02, S06 and HOME development diagnostics only)")
+    p.add_argument("--render-device", choices=["cpu"], help="explicit CPU Cycles and denoising; requires --images blender")
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
     p.add_argument("--cores", type=int, help="with a batch file: CPU cores the batch may use (default min(32, usable - headroom); see roboaide/cores.py)")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)

@@ -41,6 +41,14 @@ The default MuJoCo `look` can omit geometry. At the tested TIAGo Dual openings i
 
 Choose the renderer before starting a new run, not inside `look`. Keep diagnostic images separate from formal observations. The manifest identifies `mujoco_proxy` and image logs identify `MujocoProxyImages`. Formal runs reject this mode, including on resume. No renderer is substituted automatically.
 
+### CPU Cycles for development
+
+For a single material image without a model, follow the [TIAGo kitchen example](tiago-smoke.md#see-the-kitchen-through-tiagos-head-camera) first. A working MuJoCo installation alone is not enough: use the verified assets and the locked `bpy` and `trimesh` dependencies in that guide. Occupied tasks also need their resident and controller dependencies.
+
+For an existing single-task development run, add `--images blender --render-device cpu`. In Python pass `scene_options={"images": "blender", "render_device": "cpu"}` to `runner.run_inproc`. For a new development batch, set `dev.images: blender` and `machine.render_device: cpu` in the corresponding YAML sections. Use a new batch name when changing between GPU and CPU. The manifest records the requested device; the image log records the device reported by Cycles.
+
+This selects CPU rendering and denoising, not a lower-quality preset or a collision preview. The normal agent preset still uses six samples and JPEG quality 85; the low-resolution condition remains separate. CPU rendering can be slow and needs temporary space. Without an explicit CPU request, the Blender backend still prefers the GPU. The renderer accepts frame and lighting requests, not Python commands.
+
 ## Before simulating a room
 
 If you only want to run MuJoCo, try the [unfurnished kitchen](shell-smoke.md) first. That check advances the physics engine without a renderer or scene download. It does not exercise the robot, furniture, resident or task grader. In two runs with MuJoCo 4.1.0, the 60 mm test sphere first contacted the floor at step 256 of 1,000. Its centre settled about 30 mm above the floor. The maximum overlap was about 4.04 mm, so a successful drop does not mean the surfaces never overlapped.

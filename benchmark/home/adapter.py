@@ -365,6 +365,8 @@ def build(scene_state="wheelchair", persona=None, options=None):
         from roboaide.harness.observe import BlenderImages
         from roboaide.resident.render_look import with_people
         b.scene_look = with_people(b.scene_look, [p["human"] for p in built["people"].values()])
+        if opt.get("render_device") == "cpu":
+            b.scene_look = dict(b.scene_look, machine=dict(b.scene_look.get("machine") or {}, device="cpu"))
         b.images = BlenderImages(time=opt["time"])
     elif opt["images"] == "mujoco_proxy":
         from roboaide.harness.observe import MujocoProxyImages

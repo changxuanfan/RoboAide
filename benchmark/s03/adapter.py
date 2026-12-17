@@ -261,6 +261,9 @@ def build(scene_state="empty", persona=None, options=None):
         from roboaide.resident.render_look import with_people
         b.scene_look = with_people(b.scene_look, hs)
 
+        if opt.get("render_device") == "cpu":
+            b.scene_look = dict(b.scene_look, machine=dict(b.scene_look.get("machine") or {}, device="cpu"))
+
         class RoomImages(BlenderImages):          # the agent preset, then the shell's portals and world environment again
             def _impl(self):
                 if self.impl is None:

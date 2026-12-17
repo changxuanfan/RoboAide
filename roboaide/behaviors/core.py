@@ -577,15 +577,22 @@ class World:
         if masks is None or len(masks[0]) != len(self._cports):
             PA = np.array([a for a, _ in self._cports], bool)
             PB = np.array([b for _, b in self._cports], bool)
-            masks = _PORT_MASKS[self] = (PA, PB, (PA | PB).any(0))
-        PA, PB, U = masks
+            masks = PA, PB, (PA | PB).any(0), None, None
+        PA, PB, U, previous, rows = masks
+        # A sleeping home can have thousands of unchanged body pairs. Only row membership
+        # depends on these pairs; always read forces from the current table in _contact.
+        pairs = (T.body.shape, T.body.dtype, T.body.tobytes())
+        if pairs == previous:
+            return rows
         b0, b1 = T.body[:, 0], T.body[:, 1]
         ok = (b0 >= 0) & (b1 >= 0)
         b0, b1 = np.where(ok, b0, 0), np.where(ok, b1, 0)
         sel = np.flatnonzero(ok & (U[b0] | U[b1]))
         s0, s1 = b0[sel], b1[sel]
         M = (PA[:, s0] & PB[:, s1]) | (PB[:, s0] & PA[:, s1])
-        return [sel[row] for row in M]
+        rows = [sel[row] for row in M]
+        _PORT_MASKS[self] = PA, PB, U, pairs, rows
+        return rows
 
     def _eqforce(self, e):
         return contacts.weld_force(self.model, self.data, e)

@@ -8,7 +8,6 @@ Requests (each one line of JSON):
   {"frame": pose file, "camera": {...}, "out": image, "res": [width, height], "samples": N,
    "settings": {...}, "state": {"emission:name": value, ...}, "views": [{"camera": {...}, "out": ...}, ...]}
   {"op": "look", "look": {...}}      rebuild only lights, sky and exterior (no process restart when changing the lighting)
-  {"op": "exec", "code": "..."}      for debugging: run a piece of Python and send the variable _ back as "@@RESULT <JSON>"
   {"quit": true}
 All settings keys and their defaults are in DEFAULTS below; the presets are in roboaide/render/presets.py.
 """
@@ -3354,13 +3353,8 @@ for line in sys.stdin:
     if req.get("quit"):
         break
     try:
-        if req.get("op") == "exec":
-            env = globals()
-            env["_"] = None
-            exec(req["code"], env)
-            print("@@RESULT", json.dumps(env.get("_"), default=str), flush=True)
-            print("@@DONE exec", flush=True)
-            continue
+        if req.get("op") not in (None, "look"):
+            raise ValueError("unsupported renderer operation")
         if req.get("op") == "look":
             look.update(req["look"])
             build_look(look)

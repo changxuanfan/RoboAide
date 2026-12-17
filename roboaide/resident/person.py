@@ -163,7 +163,7 @@ class Resident:
         spheres' bound. Within FAR_M: every pair under it, measured in the order of its bound. Beyond: the smallest bound of all pairs,
         searched body pair by body pair from the closest. Each pair's bound is computed by the same arithmetic as in the full matrix, so
         the result is the full search's to the last bit (_nearest_reference, compared in tests/unit/resident/test_nearest.py); equal
-        bounds among the pairs measured, whose order only the full sort decides, and positions that are not finite go to it."""
+        bounds at the winning pair, whose order only the full sort decides, and positions that are not finite go to it."""
         d = self.d
         R = self._robot if geoms is None else np.asarray(geoms, int)
         if not len(R) or not len(self._g):
@@ -172,30 +172,39 @@ class Resident:
         if not (np.isfinite(xr).all() and np.isfinite(xg).all()):
             return self._nearest_reference(R)
         H = self._pairs_of(R)
-        cA, rA = _spheres(xr, H["rr"], H["A"])
-        cB, rB = _spheres(xg, H["rg"], H["B"])
+        # Cache the grouping, not the radii: a change of posture can resize collision shapes.
+        rr, rg = self.m.geom_rbound[R], self.m.geom_rbound[self._g]
+        if not (np.isfinite(rr).all() and np.isfinite(rg).all()):
+            return self._nearest_reference(R)
+        cA, rA = _spheres(xr, rr, H["A"])
+        cB, rB = _spheres(xg, rg, H["B"])
         gb = (np.linalg.norm(cA[:, None, :] - cB[None, :, :], axis=2) - rA[:, None] - rB[None, :]).ravel()     # bound of every body pair
-        args = (xr, xg, H["rr"], H["rg"], H["I"], H["J"], H["boff"])
+        if not np.isfinite(gb).all():
+            return self._nearest_reference(R)
+        args = (xr, xg, rr, rg, H["I"], H["J"], H["boff"])
         lb, ci, cj = _pair_bounds(*args, np.flatnonzero(gb < FAR_M + _SLACK), FAR_M)
         if lb.size:
             best, k = self._measure(R, lb, ci, cj)
-            if k is None:                                  # tied bounds on the way, or no measured distance was a number
+            if k is None:                                  # unresolved order, or no measured distance was a number
                 return self._nearest_reference(R)
             return best, self.parts[int(self._g[cj[k]])]
         # nothing within FAR_M: the smallest bound and its part. The closest body pair's own smallest bound caps the answer; only body
         # pairs whose bound is not above that cap can hold a smaller one.
-        cap = _pair_bounds(*args, np.array([int(np.argmin(gb))]), np.inf)[0].min()
+        bounds = _pair_bounds(*args, np.array([int(np.argmin(gb))]), np.inf)[0]
+        if not bounds.size:  # even finite positions may overflow during the squared norm
+            return self._nearest_reference(R)
+        cap = bounds.min()
         lb, ci, cj = _pair_bounds(*args, np.flatnonzero(gb <= cap + _SLACK), np.inf)
         k = int(np.argmin(lb))
         if np.count_nonzero(lb == lb[k]) > 1:              # a tie for the smallest
             return self._nearest_reference(R)
         return float(max(lb[k], FAR_M)), self.parts[int(self._g[cj[k]])]
 
-    def _measure(self, R, lb, ci, cj, head=1024):
+    def _measure(self, R, lb, ci, cj, head=2048):
         """Measure the pairs under FAR_M in the order of their bound until the bound reaches the best distance: (best, index into lb of
-        its pair), or (None, None) when the order is not decided by the bounds alone (two equal bounds among the pairs measured and the
-        one that stopped the search) or no distance was a number. Only the `head` smallest bounds are sorted first; if the search
-        gets past them, it starts again on the full sort."""
+        its pair), or (None, None) if the winning bound is tied or no distance was a number.
+        Sort only the `head` smallest bounds first. Some turns examine just over 1,024 pairs. If the prefix
+        is exhausted, start again on the full sort."""
         m, d = self.m, self.d
         n = lb.size
         for part in ((np.argpartition(lb, head)[:head],) if n > head else ()) + (None,):
@@ -213,7 +222,13 @@ class Resident:
                 t = len(ls)
                 if part is not None:                       # every one of the head measured: not enough, take the full sort
                     continue
-            if any(ls[q] == ls[q + 1] for q in range(min(t, len(ls) - 1))) or kb is None:
+            if kb is None:
+                return None, None
+            # Only a tie at the winning bound can change the answer. Earlier groups were exhausted
+            # without stopping and all their distances were strictly worse. Later groups cannot
+            # replace the winner on equality (strict <). Include the first unmeasured neighbour:
+            # on a partial sort we either stopped inside the prefix or retried the full list.
+            if (kb > 0 and ls[kb - 1] == ls[kb]) or (kb + 1 < len(ls) and ls[kb + 1] == ls[kb]):
                 return None, None
             return best, int(order[kb])
         return None, None
@@ -235,7 +250,7 @@ class Resident:
                     I.append(np.repeat(ia, len(jb)))
                     J.append(np.tile(jb, len(ia)))
                     boff.append(boff[-1] + len(ia) * len(jb))
-            H = dict(A=A, B=B, I=np.concatenate(I), J=np.concatenate(J), boff=np.array(boff), rr=m.geom_rbound[R].copy(), rg=m.geom_rbound[self._g].copy())
+            H = dict(A=A, B=B, I=np.concatenate(I), J=np.concatenate(J), boff=np.array(boff))
             if len(cache) >= 4:
                 cache.clear()
             cache[key] = H

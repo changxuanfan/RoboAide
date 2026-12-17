@@ -29,7 +29,7 @@ import re
 
 HARNESSES = ("claude_code", "codex")
 MOTION_TIERS = ("compact", "fine")              # compact: 10 frames per simulated second with a 0.1 mm threshold; fine: 30, lossless
-RENDER_DEVICES = ("auto", "optix", "cuda")      # auto: OptiX when the GPU offers it, CUDA otherwise; the one used is recorded per episode
+RENDER_DEVICES = ("auto", "optix", "cuda", "cpu")  # auto prefers OptiX then CUDA; CPU is explicit
 STAND_IN = "standin"
 PROXY_SCENES = ("s02", "s06", "home")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
@@ -192,6 +192,8 @@ def validate(raw, known_tasks, known_robots):
         problems.append(("machine", "must be a mapping"))
         mach_raw = {}
     machine = _machine(mach_raw, problems)
+    if machine["render_device"] == "cpu" and dev.get("images") != "blender":
+        problems.append(("machine.render_device", "cpu requires dev.images: blender"))
 
     if problems:
         raise ConfigError(problems)
@@ -232,6 +234,8 @@ def with_machine(cfg, overrides):
     """The configuration with some `machine` values replaced (command-line overrides, or another machine's section). Validated."""
     problems = []
     machine = _machine(dict(cfg["machine"], **overrides), problems)
+    if machine["render_device"] == "cpu" and cfg["dev"].get("images") != "blender":
+        problems.append(("machine.render_device", "cpu requires dev.images: blender"))
     if problems:
         raise ConfigError(problems)
     return dict(cfg, machine=machine)
