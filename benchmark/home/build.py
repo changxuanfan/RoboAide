@@ -71,8 +71,8 @@ ROBOT_KEYS = ("name", "pose", "prefix")
 
 
 def robot_args(robot):
-    """The robot argument of build() in its one normal form (plain data, the cache key): dict(name, pose=(x, y, yaw) floats in metres
-    and radians, prefix). A name alone means pose (0, 0, 0). Unknown keys are an error (they would key a build they do not change)."""
+    """The robot argument of build() in its one normal form (plain data): dict(name, pose=(x, y, yaw) floats in metres
+    and radians, prefix). A name alone means pose (0, 0, 0). Unknown keys are an error."""
     if isinstance(robot, str):
         robot = dict(name=robot)
     if not isinstance(robot, dict) or "name" not in robot:
@@ -86,9 +86,9 @@ def robot_args(robot):
     return dict(name=str(robot["name"]), pose=pose, prefix=str(robot.get("prefix", "robot/")))
 
 
-def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=True, verbose=False, ceilings=True, ground=None,
+def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=False, ceilings=True, ground=None,
           extra_spec=None, lamps=None, s01_state="lying", humans=(), openings=None, lights=None, people=None, behaviours=True,
-          home_settled=True, plan_cut=None, settled=None, robot=None):
+          home_settled=True, plan_cut=None, settled=None, robot=None, practice=None):
     """ground: the garden's ground parameters (benchmark.home.shell.home.GROUND by default; randomized_ground(seed) for training).
     extra_spec: a function called with the home MjSpec just before compiling (e.g. roboaide.robots.interface.attach for a robot).
     lamps: None (the lamps of `time`, the rooms' own presets) or a time ("evening"): `time`'s daylight with every lamp that time's
@@ -101,7 +101,7 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
     meta["lights"][room] says which spec lights light (rooms.lights_check).
     people: the home's cast (benchmark/home/people.py): None (nobody), "default" (old person in S01, mother and baby
     in S06, child in S05) or {person: "<room>/<opening>[@<place>]"}; the old person in S01 sets s01_state. Result["people"].
-    robot: a robot attached as plain data, so that benchmark.home.cache can key and store the build:
+    robot: a robot attached from a description in plain data:
     dict(name=<roboaide.robots.interface.NAMES>, pose=(x, y, heading in radians), prefix="robot/") (robot_args() fills the defaults).
     Same as extra_spec=lambda spec: roboaide.robots.interface.attach(spec, name, prefix, pose), at the same point (before
     extra_spec, if both are given). meta["robot"] = the normalised arguments."""
@@ -125,7 +125,7 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
         ceilings = False
     s01 = RM.local("s01", time, state=s01_state, **({"lights": lights} if lights else {}))
     t1 = _time.time()
-    sh = shell_build("home", near_field=near_field, upper=upper, ceilings=ceilings, ground=ground, plan_cut=plan_cut)
+    sh = shell_build("home", near_field=near_field, ceilings=ceilings, ground=ground, plan_cut=plan_cut)
     S = RowScene(selfcollide=_room_selfcollide())
     for row in sh["rows"]:
         S.add(row)
@@ -134,7 +134,7 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
         S.add(dict(camera=c["name"], pos=c["pos"], target=c["target"], fovy=c.get("fovy", 55), purpose=c.get("purpose", "review")))
     t2 = _time.time()
     base = dict(assets=_dedupe_assets(s01["scene"]["assets"] + S.mesh), world=s01["scene"]["world"] + S.world,
-                contact=s01["scene"]["contact"] + S.contact, equality=s01["scene"]["equality"] + S.equality + PP.extra_equality(cast),
+                contact=s01["scene"]["contact"] + S.contact, equality=s01["scene"]["equality"] + S.equality + PP.extra_equality(cast, plan),
                 actuator=s01["scene"]["actuator"] + S.actuator)
     for k in ("physics_rules", "physics_rules_names"):     # S01's own rule switches, on S01's elements only (not the shell's)
         if s01["scene"].get(k):
@@ -202,14 +202,15 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
     if plan.get("old_person", (None,))[0] != "s01":       # S01 without him: S01's apply_state without the posing (his chair parked,
         _s01_room_state(model, data, s01_state, meta)     # brakes locked; commode legs, settled poses)
     if home_settled:                                      # the one home settle (benchmark/home/data/settled.json), on top of the rooms' poses
-        meta["home_settled"] = apply_home_settled(model, data, path=settled)
+        own = ("s01",) if plan.get("old_person", (None,))[0] == "s01" else ()   # S01 with him: S01's own settled state
+        meta["home_settled"] = apply_home_settled(model, data, path=settled, own=own)
         mujoco.mj_forward(model, data)
     placed = PP.place(model, data, plan, cast, home, meta) if cast else {}
     worlds = {}
     if behaviours:                                        # the rooms' behaviours on the home model, primed (benchmark/home/behaviors.py)
         from benchmark.home import behaviors
         tb = _time.time()
-        worlds, meta["behaviours"] = behaviors.attach(model, data, locs, dict(time=time, lights=lights, openings=openings,
+        worlds, meta["behaviours"] = behaviors.attach(model, data, locs, dict(time=time, lights=lights, openings=openings, practice=practice,
                                                                         wiring=(sh.get("meta") or {}).get("wiring")), rooms=("s01",) + tuple(rooms))
         meta["timing"]["behaviours_s"] = round(_time.time() - tb, 2)
     meta["sleep_allowed"] = allow_sleep(model)
@@ -219,6 +220,19 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
     if lamps and lamps != time:
         meta["lamps"] = _add_lamps(model, look, home, tuple(locs), lamps)
     meta["lights"] = {r: L.get("lights") for r, L in [("s01", s01)] + list(locs.items()) if L.get("lights")}
+    if worlds:                                            # the rockers start on the side that lights each lamp as the look starts it
+        from roboaide.behaviors import switches
+
+        from . import behaviors
+        turned = {}
+        for wn, w in worlds.items():
+            t = switches.lamps_follow(w, model, data, lambda L: switches.look_lamp_state(look, L))
+            if t:
+                behaviors.prime(w)                        # the lamps' outputs again, from the rockers as they are now
+                turned[wn] = [r for r, _, _ in t]
+        if turned:
+            mujoco.mj_forward(model, data)
+        meta["lamp_rockers_turned"] = turned
     meta["timing"].update(rooms_s=round(t3 - t2, 2), compile_s=round(t4 - t3, 2), total_s=round(_time.time() - t0, 2))
     meta["model"] = dict(nbody=int(model.nbody), ngeom=int(model.ngeom), njnt=int(model.njnt), nq=int(model.nq), nv=int(model.nv),
                          neq=int(model.neq), nmesh=int(model.nmesh), nu=int(model.nu))
@@ -233,12 +247,15 @@ def build(time="day", rooms=ORDER, near_field=True, upper=False, check_rooms=Tru
 ROLLING_BIT = 16          # S01 wheel_rolling: the chair's tyre cylinders are contype 16 / conaffinity 4 and roll on floors only
 
 
-def apply_home_settled(model, data, tol=1e-4, path=None):
-    """benchmark/home/data/settled.json "default": {free joint: [pose at build, settled pose]}; a pair is applied only while the body
-    starts at its build pose (within tol), so a room's later change is never overridden. Returns dict(applied, stale, missing)."""
+def apply_home_settled(model, data, tol=1e-4, path=None, own=()):
+    """benchmark/home/data/settled.json "default": {joint: [pose at build, settled pose]}; a pair is applied only while the body
+    starts at its build pose (within tol), so a room's later change is never overridden. own: rooms whose own opening state replaced
+    the home's (S01 with the old person in it: benchmark.s01.room.apply_state); their pairs that do not match count as own_state, not
+    stale. Returns dict(applied, stale, missing, own_state); stale and missing are 0 for the published file
+    (tests/scenes/home/test_home_settled.py)."""
     # path (build(settled=...), --settled): another settled file, e.g. a replay of a run made before a re-settle
     p = path or paths.room_data("home", "settled.json")
-    out = dict(applied=0, stale=0, missing=0)
+    out = dict(applied=0, stale=0, missing=0, own_state=0)
     if not os.path.exists(p):
         return out
     for name, (q0, q1) in json.load(open(p, encoding="utf-8")).get("default", {}).items():
@@ -248,7 +265,8 @@ def apply_home_settled(model, data, tol=1e-4, path=None):
             continue
         a, n = model.jnt_qposadr[j], len(q0)                # free 7, ball 4, slide / hinge 1
         if float(np.max(np.abs(data.qpos[a:a + n] - np.asarray(q0)))) > tol:
-            out["stale"] += 1
+            room = room_of_body(model, model.jnt_bodyid[j])
+            out["own_state" if room in own else "stale"] += 1
             continue
         data.qpos[a:a + n] = q1
         nv = {7: 6, 4: 3, 1: 1}[n]
@@ -518,10 +536,6 @@ def main():
                           rooms={r: (v.get("ok"), v.get("error", "")[:200]) for r, v in meta["rooms"].items()})))
 
 
-if __name__ == "__main__":
-    main()
-
-
 # ------------------------------------------------------------------------------------------------ per-opening active set (sleep only)
 def room_of_body(model, b):
     """The room a body belongs to in home mode: its root's prefix ("s02/..."), "shell" for the shell's own bodies, "s01" otherwise."""
@@ -616,3 +630,7 @@ def asleep_except(model, data, active, keep_awake=()):
             getattr(data, k)[:] = v
     mujoco.mj_forward(model, data)
     return n
+
+
+if __name__ == "__main__":
+    main()

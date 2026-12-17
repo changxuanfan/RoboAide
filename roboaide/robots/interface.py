@@ -61,10 +61,7 @@ STATE_FORMAT = """The common state():
   native: the package's Driver.state() unchanged"""
 
 
-# Files outside this repository a robot's build() reads (MuJoCo reads the Menagerie XML and resolves its meshes / textures itself, in
-# C++, so a Python file tracer does not see them): the cached home build (benchmark/home/cache.py) keys a robot build by the content of
-# every file under these folders of third_party/ (and by the robot's package code, which is under roboaide/). Checked by
-# tests/scenes/home/test_robot_cache.py: every asset file the built robot names lies under one of these folders or the package.
+# MuJoCo reads each robot's XML and resolves its meshes and textures under these folders of third_party/.
 SOURCES = dict(stretch3=("mujoco_menagerie/hello_robot_stretch_3",), tiago_dual=("mujoco_menagerie/pal_tiago_dual",),
                rby1a=("mujoco_menagerie/rainbow_robotics_rby1",), g1=("mujoco_menagerie/unitree_g1",))
 
@@ -74,7 +71,6 @@ def source_files(name):
     import os
 
     from roboaide.paths import THIRD_PARTY
-    from roboaide.physics.model_cache import tree_files
     if name not in SOURCES:
         raise ValueError(f"unknown robot {name!r}; the current line-up: {NAMES}")
     out = []
@@ -82,7 +78,9 @@ def source_files(name):
         p = os.path.join(THIRD_PARTY, d)
         if not os.path.isdir(p):
             raise FileNotFoundError(f"robot {name}: source folder missing: {p}")
-        out += tree_files(p)
+        for root, dirs, files in os.walk(p):
+            dirs[:] = [x for x in dirs if x != "__pycache__" and not x.startswith(".")]
+            out.extend(os.path.join(root, f) for f in files if not f.endswith((".pyc", ".lock")))
     return sorted(out)
 
 

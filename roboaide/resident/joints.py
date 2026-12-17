@@ -460,8 +460,9 @@ def extra_xml(human, spec=None):
     # in the table, e.g. "hip_er{side}": {field: value}}); absent on the S01 resident
     tov = getattr(human, "tendon_override", None) or {}
     for kind in LIST_KEYS:
-        for it in spec.get(kind) or []:
-            if it.get("name") in tov:
+        added = [dict(v, name=k) for k, v in tov.items() if v.get("add") == kind]     # a member's own extra items
+        for it in [*(spec.get(kind) or []), *added]:
+            if it.get("name") in tov and it.get("add") is None:
                 it = dict(it, **tov[it["name"]])
             t = it.get("type", "tendon_limit" if kind == "tendon_limits" else None)
             names = [it.get("joint1", ""), it.get("joint2", ""), it.get("name", ""), *(it.get("joints") or {}).keys()]

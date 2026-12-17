@@ -1,0 +1,4 @@
+instruction: "I'm finished testing the taps. Stop the water in the kitchen and on the balcony. Close both doors under the sink and latch the washer door and detergent drawer. Leave the washer off and shut the balcony glass when you're back inside."
+opening: "Both taps run into their basins. The sink cupboard is open on both sides and the washer door and drawer are ajar beyond the open slider."
+tool_profile: standard
+observation: camera

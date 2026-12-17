@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-08
+  title: "Seat the filled pot for cooking later"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "g1"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-edd252c9-48a5-4510-9ada-f8925fbdb332
+  persona: P2
+  posture: old_person_table
+  goal: "I'll cook later. Put 260 to 340 mL of water in the inner pot, seat it in the cooker and latch the lid. Turn off the tap and leave the cooker off."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-edd252c9-48a5-4510-9ada-f8925fbdb332
+  service: D02-08
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-edd252c9-48a5-4510-9ada-f8925fbdb332
+  base_seed: 40208
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-edd252c9-48a5-4510-9ada-f8925fbdb332
+  stages:
+  - id: service
+    title: "Original pot holds 260-340 mL, centered within 8 mm on its support; lid caught; tap stopped; cooker stays off."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Activating heat or spilling outside the sink.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

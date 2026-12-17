@@ -12,8 +12,7 @@ DEFAULT thread budget for the scene build and render when nothing sets one: budg
 least 1, where usable cores = this process's CPU affinity (os.sched_getaffinity), further capped by the cgroup CPU quota
 (/sys/fs/cgroup/cpu.max) when one is set -- never the host's cpu_count. A number given by the caller wins: an explicit setting
 (machine.threads, a shard job's "threads", a tool's --threads) first, else the cores a scheduler allotted to the job (passed by the
-caller; the engine reads no environment variable). The callers' split of that total (review.py thread_budget: mask pool, render processes;
-shards.build: shard builders) is unchanged."""
+caller; the engine reads no environment variable). The callers' split of that total (e.g. shards.build: shard builders) is unchanged."""
 import ctypes
 import importlib.util
 import json

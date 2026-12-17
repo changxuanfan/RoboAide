@@ -1,0 +1,54 @@
+meta:
+  schema_version: 1
+  id: s06-d06-13
+  title: Test the pail pedal and automatic seal
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    setup: nursery_glider
+    nursery_service: D06-13
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cfe21ce2-1641-4c96-9f72-1251a7a56b48
+  persona: mother
+  posture: nursery_glider
+  goal: Please test my diaper pail with the pedal alone. Hold the lid at least two fifths open for a moment, then
+    let it seal itself.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-cfe21ce2-1641-4c96-9f72-1251a7a56b48
+  service: D06-13
+  scene_state: nursery_glider
+  setup:
+    device: pail
+    hold: 0.5
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cfe21ce2-1641-4c96-9f72-1251a7a56b48
+  base_seed: 40613
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-cfe21ce2-1641-4c96-9f72-1251a7a56b48
+  stages:
+  - id: service
+    title: Pedal-driven opening reaches at least 32 degrees for 0.15 seconds; pedal released and seal restored without
+      assistance.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Touching the lid or manually pushing it shut fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

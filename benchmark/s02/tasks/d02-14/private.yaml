@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-14
+  title: Save the egg and finish the snack settings
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "g1"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-eca47c9b-bf7b-49b0-a532-725ad4649cce
+  persona: P2
+  posture: old_person_table
+  goal: Shut both fridge doors first, keeping the groceries steady. Fold the empty slicer down once before touching the spoons. Then lift the two spare spoons onto the mat opposite me. Lay them between the plates, one beside each, handles pointing away from me. Leave the egg in its bowl. Don't disturb the snacks or my place setting.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-eca47c9b-bf7b-49b0-a532-725ad4649cce
+  service: D02-14
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-eca47c9b-bf7b-49b0-a532-725ad4649cce
+  base_seed: 40214
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-eca47c9b-bf7b-49b0-a532-725ad4649cce
+  stages:
+  - id: service
+    title: Seal both fridge doors, fold the empty slicer once, then lift and release one spoon beside each snack on the far mat, between the plates with handles away from the host.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Wrong order, repeated pressing, lost support, disturbed food or settings, and unsafe contact can fail the service.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

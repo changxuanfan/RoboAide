@@ -1,0 +1,52 @@
+meta:
+  schema_version: 1
+  id: s04-d04-07
+  title: One small flush
+  scene: s04
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 3.05
+    - 2.2
+    - 180.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-1d2f8ef4-e61a-4e62-82a8-6e00700acbe1
+  persona: P2
+  posture: wheelchair
+  goal: I'm finished with the toilet and it's empty. Give it one small flush for me and let the tank refill.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-1d2f8ef4-e61a-4e62-82a8-6e00700acbe1
+  service: D04-07
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-1d2f8ef4-e61a-4e62-82a8-6e00700acbe1
+  base_seed: 40407
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-1d2f8ef4-e61a-4e62-82a8-6e00700acbe1
+  stages:
+  - id: service
+    title: Exactly one reduced flush discharges more than 2 L; no full flush and neither flushing nor refilling
+      at the end.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Full, repeated or dry activation, water overflow or supply interruption.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -143,7 +143,7 @@ pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard sur
 derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"
 # Openings capped when the collision fit is judged (rule: an opening counts as closed only if its largest inscribed
 # circle is <= 10 mm; larger openings are design openings, stay open, and no collision goes inside them). Applied as a morphological
-# closing of the judge's voxel solid with a 10 mm ball (g1_cap.py, G1_CAP_MM=10); listed are the capped regions
+# closing of the judge's voxel solid with a 10 mm ball; listed are the capped regions
 # of 1 cm3 and more (body frame of the Menagerie body, mm; extent = box of the region). Used for torso_link and pelvis only; the other
 # refitted links pass uncapped. Open boundary loops of the meshes (real holes, all <= 2.2 mm inscribed) are sealed by the judge's grid
 # anyway: torso_link (67, -54, 179) 4 mm; pelvis (47, -55, -102) 7.6 and 8.3 mm long slits; right_wrist_yaw_link four of <= 3.4 mm.
@@ -160,7 +160,7 @@ collision_capped_openings:
 # The torso was not reduced: its det judge before is already 8.19 mm on "other" (official 7.08), so no reduced torso meets the rule.
 collision_fit_exceptions:
   - {body: torso_link, protrusion_mm: [6.08, 7.08], recess_mm: [0.2, 0.47], pieces: 270, note: "octree wall pieces of the hollow shell, judged with openings <= 10 mm capped"}
-  - {body: right_knee_link, protrusion_mm: [4.48, 4.96], recess_mm: [0.06, 0.07], pieces: 51, protrusion_det_mm: [4.53, 5.15], note: "octree pieces (target 3 mm, cell 5 mm, 217 pieces: official [3.94, 5.21], det [4.08, 5.21]), merged to 51 in the speed pass. Exception rule: the deterministic dense judge (collision_v2 via speed_judge.adaptive, look seed 0, collision seed 1, >= 100k samples per face class, cap 6M) <= before + 0.2 mm per class (a class within 5 mm only has to stay within 5), the official judge (tiago_judge, seed 1) <= 8 mm, recess <= 2 mm on both"}
+  - {body: right_knee_link, protrusion_mm: [4.48, 4.96], recess_mm: [0.06, 0.07], pieces: 51, protrusion_det_mm: [4.53, 5.15], note: "octree pieces (target 3 mm, cell 5 mm, 217 pieces: official [3.94, 5.21], det [4.08, 5.21]), merged to 51 in the speed pass. Exception rule: the deterministic dense judge (the same measure with adaptive sampling, look seed 0, collision seed 1, >= 100k samples per face class, cap 6M) <= before + 0.2 mm per class (a class within 5 mm only has to stay within 5), the official judge (seed 1) <= 8 mm, recess <= 2 mm on both"}
 
 # Collision fit rule of the piece-reduction pass
 collision_fit_rule:
@@ -168,10 +168,10 @@ collision_fit_rule:
   status: project choice
   note: 'collision pieces per link (protrusion = collision outside the look, recess = look outside the collision; p99.9 by face class,
     mm). Recess <= 2 everywhere. A link over its limit before the speed pass may stay at most 0.2 mm above its deterministic dense judge
-    value. Both judges must meet each limit: the official judge (tiago_judge, a development tool not in this repository; seed 1, collision_v2 p99.9, free-edge loops <=
-    10 mm capped; G1 torso and pelvis with openings <= 10 mm capped, g1_cap) and the deterministic dense judge (collision_v2 via speed_judge.adaptive,
+    value. Both judges must meet each limit: the official judge (the project collision judge; seed 1, p99.9 protrusion, free-edge loops <=
+    10 mm capped; G1 torso and pelvis with openings <= 10 mm capped) and the deterministic dense judge (the same measure with adaptive sampling,
     look seed 0, collision seed 1, >= 100k samples per face class, cap 6M), each link judged with the whole robot installed. Pieces:
-    made with development tools (not in this repository); numbers per link in the collision data''s speed records.'
+    made by fitting; numbers per link in the collision data''s speed records.'
   limits:
     'body: <= 10':
     - base

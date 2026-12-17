@@ -10,7 +10,7 @@ All three types only read state: the mechanisms are real physics; these gather j
     RampState      real: the hinge between the halves, the catch, the lips resting on the step (contact), the lower end on the
                    floor. Computed: unfolded or not, slope, whether the lips bear on the sill, alignment.
 
-Ported from an earlier code base (not in this repository), logic unchanged; text in English.
+Ported from an earlier implementation, logic unchanged; text in English.
 """
 import math
 
@@ -35,8 +35,9 @@ class RollatorState(Behavior):
     params = dict(park_deg=(-27.0, "deg", "lever pushed below this angle is parked (over-centre at -25.8 deg, limit -30 deg)"), brake_deg=(8.0, "deg", "lever pulled above this is braking"),
                   folded_deg=(40.0, "deg", "fold joint past this is folded (limit 45 deg)"), open_deg=(2.0, "deg", "below this is unfolded"), seat_up_deg=(60.0, "deg", "seat flipped past this is up"),
                   basket_tol=(0.015, "m", "basket this close to its hung position is on"), basket_half=([0.177, 0.077, 0.085], "m", "half sizes of the basket cavity"),
-                  basket_center=([0.0, -0.020, 0.385], "m", "centre of the basket cavity from the hook point (basket body frame)"),
-                  basket_origin=([0.0, 0.0, 0.0], "m", "basket body origin from its hook point (basket body frame); the hook point sits on the front frame's origin when hung"))
+                  basket_center=([0.0, -0.020, 0.385], "m", "centre of the basket cavity in the basket design frame"),
+                  basket_origin=([0.0, 0.0, 0.0], "m", "basket body origin in the basket design frame"),
+                  basket_hangers=([[0.0, 0.0, 0.0]], "m", "matching hanger axis points in basket design and front frame coordinates"))
     observables = dict(parked=Obs("bool", "", "both levers in the parking position"), parked_l=Obs("bool", "", ""), parked_r=Obs("bool", "", ""), braking=Obs("bool", "", "a lever pulled up, braking"),
                        lever_l_deg=Obs("float", "deg", ""), lever_r_deg=Obs("float", "deg", ""), handle_height_idx=Obs("int", "", "handle height step (-1 when they differ or a pin is out)"),
                        handles_even=Obs("bool", "", "both handles on the same step"), folded=Obs("bool", "", "folded"), unfolded=Obs("bool", "", "fully unfolded"),
@@ -57,9 +58,12 @@ class RollatorState(Behavior):
         on, items = False, []
         if "basket" in inp:
             bp, bR = inp["basket"]
-            bp = np.asarray(bp) - bR @ np.asarray(p["basket_origin"])  # hook point
-            rel = fR.T @ (bp - np.asarray(fp))
-            on = bool(np.linalg.norm(rel) < p["basket_tol"])
+            bp = np.asarray(bp) - bR @ np.asarray(p["basket_origin"])
+            # A hung basket swings around the cross tube. Its design origin
+            # moves during the swing, while the two hook axes stay on the tube.
+            offset = bp - np.asarray(fp)
+            rotation = bR - fR
+            on = all(np.linalg.norm(offset + rotation @ point) < p["basket_tol"] for point in p["basket_hangers"])
             if "items" in inp:
                 c, h = np.asarray(p["basket_center"]), np.asarray(p["basket_half"])
                 it = inp["items"]
@@ -158,7 +162,10 @@ def bindings_rollator(P="rollator_four_wheel", basket="rollator_basket_hooked", 
             bd["items"] = dict(items) if isinstance(items, dict) else {n: n for n in items}
     rs = dict(name=name, type="RollatorState", bind=bd)
     if basket in BASKET_ORIGIN:
-        rs["params"] = dict(basket_origin=BASKET_ORIGIN[basket])
+        # Hook centres at x = ±226 mm. The bar axis is 11 mm below the
+        # top of the hooks, at z = 0.300 + 0.1944 - 0.011 m.
+        rs["params"] = dict(basket_origin=BASKET_ORIGIN[basket],
+                            basket_hangers=[[-0.226, -0.020, 0.4834], [0.226, -0.020, 0.4834]])
     b.append(rs)
     return b
 

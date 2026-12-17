@@ -21,7 +21,7 @@ class BuiltinOven(Behavior):
     contract = "Hinge joints knob_function, knob_temperature (degrees from 0) and door; a frame `cavity` at the centre of the cavity."
     inputs = dict(func=In("joint_pos", "function knob"), temp=In("joint_pos", "temperature knob"), door=In("joint_pos", "door hinge"),
                   cavity=In("frame_pose", "centre of the cavity"), items=In("body_pose", "bodies that can go inside", required=False, many=True))
-    outputs = dict(lamp=Out("visible", "cavity lamp", required=False), display=Out("visible", "display", required=False))
+    outputs = dict(lamp=Out("emission", "cavity lamp", required=False), display=Out("text", "display", required=False))
     params = dict(heat_tau_s=(60.0, "s", "time constant of the last few degrees towards the set point (the ramp is heat_rate_kps)"),
                   heat_rate_kps=(0.3, "K/s", "preheat ramp of the elements (about 9 min from room to 180 C)"),
                   cool_tau_s=(1500.0, "s", "time constant of cooling, door shut"), vent_tau_s=(90.0, "s", "time constant of cooling with the door open"),
@@ -62,7 +62,8 @@ class BuiltinOven(Behavior):
                 s["temps_c"][n] = t0 + (T - t0) * dt / p["food_tau_s"]
         s["inside"] = inside
         on = s["mode"] != "off"
-        return dict(lamp=on or s["door_open"], display=on)
+        text = {"off": "", "lamp": "LAMP"}.get(s["mode"], f'{s["set_c"]:.0f} C')
+        return dict(lamp=float(on or s["door_open"]), display=text)
 
 
 @register
@@ -73,7 +74,7 @@ class Dishwasher(Behavior):
     contract = "Door hinge `door`; observables of SpringReturnButtons on the power and start keys; a frame `tub`."
     inputs = dict(door=In("joint_pos", "door hinge"), power=In("observable", "power key `pressed`"), start=In("observable", "start key `pressed`"),
                   tub=In("frame_pose", "centre of the tub"), items=In("body_pose", "dishes that can be loaded", required=False, many=True))
-    outputs = dict(led=Out("visible", "programme LED", required=False))
+    outputs = dict(led=Out("emission", "programme LED", required=False))
     params = dict(program_s=(3600.0, "s", "programme length (eco programmes are longer; a quick wash is about 30 min)"),
                   half=([0.27, 0.27, 0.34], "m", "half size of the tub"), door_open_rad=(0.04, "rad", "door angle counted as open"))
     observables = dict(state=Obs("str", "", "off / ready / running / paused / done"), remaining_s=Obs("float", "s", "programme time left"),
@@ -109,19 +110,20 @@ class Dishwasher(Behavior):
                     s["state"], s["clean"] = "done", [n for n in s["_batch"] if n in s["loaded"]]
         if s["state"] == "done" and s["door_open"]:
             s["state"] = "ready"
-        return dict(led=s["state"] in ("ready", "running", "paused", "done"))
+        return dict(led=[float(s["state"] != "off"), 1.0, 0.46, 0.05])
 
 
 @register
 class InductionHob(Behavior):
     """Four-zone induction hob with pan detection and residual heat. Zone levels 0-9 are set by the touch controls (command `set`,
     zone=k, level=n; `off` switches all zones off). A zone heats only when a pan of a magnetic material stands centred on it (within
-    pan_offset_m, its base within 25 mm of the glass); without a pan the zone shows the "no pan" sign and switches itself off after
+    pan_offset_m, its base within 25 mm of the glass and nearly parallel); without a pan the zone shows the "no pan" sign and switches itself off after
     no_pan_s. The glass under a zone warms with the power and cools slowly; "H" (residual heat) shows while it is above 50 °C."""
     contract = "Frames hob_zone_0..3 on the glass (the peninsula's); bodies of the pans that may stand on it."
     inputs = dict(zones=In("frame_pose", "zone centres (4)", many=True), pans=In("body_pose", "pan bodies", required=False, many=True))
     outputs = dict()
     params = dict(magnetic=([], "", "pan body names whose base is magnetic (steel, cast iron)"), pan_offset_m=(0.06, "m", "how far off centre a pan may stand"),
+                  base_xy=([], "m", "local xy centre of each pan base, in binding order; default at body origin"),
                   no_pan_s=(60.0, "s", "a zone without a pan switches off after this"), glass_tau_s=(240.0, "s", "glass warming time constant"),
                   cool_tau_s=(600.0, "s", "glass cooling time constant"), max_glass_c=(240.0, "°C", "glass temperature at level 9 (under a pan)"))
     observables = dict(levels=Obs("list", "", "set level of each zone 0-9"), active=Obs("list", "", "zone heating now (level > 0 and a pan detected)"),
@@ -129,6 +131,9 @@ class InductionHob(Behavior):
                        glass_c=Obs("list", "°C", "glass temperature under each zone"), residual=Obs("list", "", "residual-heat H shown"))
 
     def setup(self, info):
+        # The local origin of a long-handled pan is not its cooking surface centre.
+        offsets = self.p["base_xy"] or [(0., 0.)] * len(self._bind.get("pans") or [])
+        self._bases = tuple(np.asarray(xy, float) for xy in offsets)
         self.s.update(levels=[0] * 4, active=[False] * 4, pan=[""] * 4, no_pan=[False] * 4, glass_c=[AMBIENT_C] * 4, residual=[False] * 4,
                       _np=[0.0] * 4)
 
@@ -145,11 +150,14 @@ class InductionHob(Behavior):
         s, p = self.s, self.p
         names = self._bind.get("pans") or []
         poses = inp.get("pans") or []
-        for k, (zp, _R) in enumerate(inp["zones"][:4]):
+        bases = [(n, pos + rot[:, :2] @ xy, rot[:, 2])
+                 for n, (pos, rot), xy in zip(names, poses, self._bases, strict=True)]
+        for k, (zp, zone_rot) in enumerate(inp["zones"][:4]):
             pan = ""
-            for n, pose in zip(names, poses):
-                d = np.asarray(pose[0]) - np.asarray(zp)
-                if math.hypot(d[0], d[1]) <= p["pan_offset_m"] and -0.01 <= d[2] <= 0.15:
+            for n, centre, up in bases:
+                d = zone_rot.T @ (centre - zp)
+                # Over a 125 mm base radius, a normal cosine of 0.98 allows about 25 mm of tilt.
+                if -0.01 <= d[2] <= 0.025 and math.hypot(d[0], d[1]) <= p["pan_offset_m"] and up @ zone_rot[:, 2] >= 0.98:
                     pan = n
                     break
             s["pan"][k] = pan

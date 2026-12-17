@@ -511,36 +511,13 @@
 ]
 ],
 "counts": {
-"seat": 5,
+"seat": 3,
 "keep": 2,
 "design": 1,
 "collide": 8,
-"idle": 4
+"idle": 6
 },
-"review": [
-{
-"kind": "rest overlap",
-"b1": "tank",
-"b2": "lid",
-"g1": "tank_prim11",
-"g2": "lid_prim0",
-"depth_mm": 6.04,
-"where": "settled:aquarium",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-},
-{
-"kind": "rest overlap",
-"b1": "tank",
-"b2": "lid",
-"g1": "tank_prim12",
-"g2": "lid_prim0",
-"depth_mm": 6.04,
-"where": "settled:aquarium",
-"rel": "parent",
-"note": "overlaps at rest, not once the joint moves away: this pair of pieces is excluded; move the part or shrink the piece in the asset, then rescan"
-}
-]
+"review": []
 },
 "seat_cushion": {
 "signature": "25ec24bc33ecab85",
@@ -635,9 +612,9 @@
 "review": []
 },
 "dollhouse": {
-"signature": "9bc699b7b385f88d",
+"signature": "17302d0afb73d158",
 "n_bodies": 3,
-"n_geoms": 15,
+"n_geoms": 19,
 "exclude_bodies": [],
 "pairs": [
 [

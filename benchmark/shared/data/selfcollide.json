@@ -8224,9 +8224,9 @@
 "review": []
 },
 "washer_front_load": {
-"signature": "fde0e5feb0cfbd53",
+"signature": "8bb33d160c958814",
 "n_bodies": 10,
-"n_geoms": 209,
+"n_geoms": 212,
 "exclude_bodies": [],
 "pairs": [
 [

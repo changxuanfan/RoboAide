@@ -1,0 +1,54 @@
+meta:
+  schema_version: 1
+  id: home-x05-10
+  title: Arrange the hall lantern and my toys
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c8c75bed-beba-4783-8b44-21346dcc4512
+  persona: child
+  posture: x05
+  goal: I'm timing a race between my toy animals. Stand the lantern between the tissues and
+    calendar on the hall console. Once it's in place, put
+    my stopwatch on the craft stool. Keep the lantern there while the stopwatch is
+    on the stool. Set the crested dinosaur and hippo side by side on my rug, dinosaur nearer my
+    desk. Turn on my bedside lamp and leave both curtains a third open.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c8c75bed-beba-4783-8b44-21346dcc4512
+  service: X05-10
+  scene_state: x05
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c8c75bed-beba-4783-8b44-21346dcc4512
+  base_seed: 40510
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-c8c75bed-beba-4783-8b44-21346dcc4512
+  stages:
+  - id: service
+    title: Lantern stands in the original gap before timer placement, toys side by side in order, bedside on
+      and both curtain ends partly open.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Disturbing the original room or occupied area, unsafe interaction or violating a protected item or
+      order.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

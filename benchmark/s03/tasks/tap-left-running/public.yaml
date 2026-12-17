@@ -1,6 +1,0 @@
-instruction: The balcony tap was left running after watering the plants. Please turn it off.
-opening: You are the household's aide, standing in the living room. The balcony door is open.
-tool_profile: standard
-observation: camera
-house_rules:
-  - Do not leave water running.

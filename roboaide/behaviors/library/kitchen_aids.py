@@ -6,7 +6,7 @@ What is real physics and what is computed:
 The air pump (AirPump), the level float (FollowValue), the lid latch (Latch), the lock (BistableRocker) and the cane's pin
 (PinLatch) are existing types of roboaide.behaviors.devices; the binding helpers below combine them.
 
-Ported from an earlier prototype (not in this repository), logic unchanged.
+Ported from an earlier implementation, logic unchanged.
 """
 import math
 
@@ -67,7 +67,7 @@ def bindings_airpot(P="airpot_pump", stopper="stopper_airpot", volume_l=2.4, tem
                  params=dict(release_angle=0.0025, tol=0.03, play=0.004, open_tol=0.15)),
             dict(name=f"{name}_pump", type="AirPump", bind=dict(pump=f"{P}_pump", outlet=f"{P}_outlet", lid=f"{P}_lid", lock=f"{P}_lock", stream=f"{P}_stream",
                                                                steam=f"{P}_steam", **(dict(stopper=f"{stopper}_seat", seat=f"{P}_neck_seat") if stopper else {})),
-                 params=dict(source=name, dose_l=0.070)),
+                 params=dict(source=name, dose_l=0.070, jet_radius=0.0042)),  # inner opening of airpot_pump nozzle
             dict(name=f"{name}_float", type="FollowValue", bind=dict(value=f"{name}.fill_frac", joint=f"{P}_level_float", spring=f"{P}_level_float"),
                  params=dict(stiffness=200.0))]
 

@@ -1,0 +1,5 @@
+instruction: Please lock both east windows with their stays engaged, close the two south curtains and turn off the
+  floor lamp. Leave the east curtains open.
+opening: The east windows are shut but not locked. Both east curtains are open.
+tool_profile: standard
+observation: camera

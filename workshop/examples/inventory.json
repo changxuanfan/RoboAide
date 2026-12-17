@@ -1,0 +1,5 @@
+{
+  "objects": ["block", "ring", "cup"],
+  "supports": ["tray:center", "tray:rim", "shelf:center", "shelf:seam"],
+  "heights_m": [0.05, 0.15]
+}

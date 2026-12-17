@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-30
+  title: "Sort the groceries back into cold storage"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "tiago_dual"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7e3be567-9642-40e2-bedf-9fe6032da7a0
+  persona: P2
+  posture: old_person_table
+  goal: "I need these groceries put away. Stand the milk in the bottom pocket of the right fridge door. Put the open-top dumpling in the top freezer drawer and the wrapped one in the bottom drawer. Close all four fronts."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-7e3be567-9642-40e2-bedf-9fe6032da7a0
+  service: D02-30
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-7e3be567-9642-40e2-bedf-9fe6032da7a0
+  base_seed: 40230
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-7e3be567-9642-40e2-bedf-9fe6032da7a0
+  stages:
+  - id: service
+    title: "Right lower pocket floor bears at least 80% of the upright milk carton weight; freezer drawers support their respective snacks; all fronts shut and sealed."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Crushing groceries or damaging fittings.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

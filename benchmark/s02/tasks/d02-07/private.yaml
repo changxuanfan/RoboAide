@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-07
+  title: "One room-temperature pump measure"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "g1"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b60c12-ff38-4a1b-897d-486e3437fec5
+  persona: P2
+  posture: old_person_table
+  goal: "I need one full pump of room-temperature water in the rice pot. Lock the dispenser again and leave the pot between the chopping board and drying rack without spilling."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b60c12-ff38-4a1b-897d-486e3437fec5
+  service: D02-07
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b60c12-ff38-4a1b-897d-486e3437fec5
+  base_seed: 40207
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b60c12-ff38-4a1b-897d-486e3437fec5
+  stages:
+  - id: service
+    title: "Exactly one stroke into the original pot; 68-72 mL retained below 30  deg C; pot released upright on counter; pump sealed and locked."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Missed water or hot contents.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

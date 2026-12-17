@@ -18,7 +18,7 @@ New types:
                   pours even with a lid; here the mouth is the outlet)
 Reused: LiquidContainer, Faucet, SpringReturnButton, StopDetent, SeatedLid (roboaide.behaviors.devices), SpoutVessel (library.lidded_vessels).
 
-Ported from an earlier code base (not in this repository), logic unchanged; program names, soil states and log texts are
+Ported from an earlier implementation, logic unchanged; program names, soil states and log texts are
 English (module tables PROGRAM_NAMES, SOIL).
 """
 import math

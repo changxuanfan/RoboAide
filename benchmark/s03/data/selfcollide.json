@@ -2080,23 +2080,10 @@
 "pairs": [],
 "counts": {
 "design": 6,
-"jam": 1,
-"idle": 40,
+"idle": 41,
 "keep": 2
 },
-"review": [
-{
-"kind": "travel passes through part",
-"b1": "housing",
-"b2": "filter",
-"g1": "housing_wall_t",
-"g2": "filter_prim0",
-"depth_mm": 0.82,
-"where": "filter=0.0212",
-"rel": "parent",
-"note": "no overlap at rest, but the joint passes into the part mid-travel; collision would jam the mechanism, so this pair of pieces is excluded"
-}
-]
+"review": []
 },
 "side_table_2": {
 "signature": "0de093e18b032c4e",
@@ -4444,24 +4431,6 @@
 "exclude_bodies": [],
 "pairs": [],
 "counts": {},
-"review": []
-},
-"bell_push_camera": {
-"signature": "079f34af61dc9536",
-"n_bodies": 2,
-"n_geoms": 7,
-"exclude_bodies": [],
-"pairs": [
-[
-"housing_c0",
-"bell_button_c0",
-"collide"
-]
-],
-"counts": {
-"collide": 1,
-"idle": 4
-},
 "review": []
 },
 "pack_chess_2": {

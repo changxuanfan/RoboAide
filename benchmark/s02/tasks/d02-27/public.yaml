@@ -1,0 +1,4 @@
+instruction: I need the aisle clear. Please shut the cold oven door without turning the oven on.
+opening: The lower door beneath the microwave projects into the aisle.
+tool_profile: standard
+observation: camera

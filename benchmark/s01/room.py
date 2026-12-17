@@ -26,6 +26,7 @@ from scipy.spatial.transform import Rotation as R
 
 from benchmark.s01.devices import specs
 from roboaide import paths
+from roboaide.behaviors.devices import WHEELCHAIR_BRAKE_LOCK
 from roboaide.physics import selfcollide
 from roboaide.physics.asset import Asset
 
@@ -455,9 +456,8 @@ def set_bed(model, data, cfg):
             data.ctrl[aid] = val
 
 
-# locked brake (design A toggle, lever at its 53 deg stop): shoe arm angle (rad) and pad compression (m), measured on a brake bench;
-# the 2-D design gives 19.24 deg and 12.5 mm less the contacts' give
-WC_LOCK = dict(shoearm=0.33325, shoe=0.01085)
+# locked brake (design A toggle, lever at its 53 deg stop): shoe arm angle (rad) and pad compression (m), measured on a brake bench
+WC_LOCK = WHEELCHAIR_BRAKE_LOCK
 
 
 def set_wheelchair(model, data, state):
@@ -590,10 +590,13 @@ def _seat_props_on_quilt(model, data):
     """Small items on the bed start settling from the actual quilt surface instead of the mattress plane's height."""
     import mujoco
 
+    from roboaide.physics import speed
+
     quilt = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "quilt_quilt")
     if quilt < 0:
         return
-    patches = np.flatnonzero((model.geom_bodyid == quilt) & (model.geom_contype != 0))
+    patches = speed.body_geoms(model, quilt)
+    patches = patches[model.geom_contype[patches] != 0]
     for name in ("remote_tv_remote_free", "call_button_pendant_free"):
         joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
         if joint < 0:
@@ -647,6 +650,7 @@ def make_resident(state="lying", prefix="p_", asleep=None):
         RESIDENT_MALE_BAREFOOT,
         RESIDENT_MALE_CLOTH_SHOES,
         RESIDENT_SHAPE,
+        RESIDENT_SHAPE_TARGETS,
         Human,
     )
     # barefoot lying and semi-reclined; cloth shoes on from the bed edge onwards (standing, armchair, wheelchair)
@@ -654,7 +658,7 @@ def make_resident(state="lying", prefix="p_", asleep=None):
     if asleep is not None:
         base = RESIDENT_MALE_BAREFOOT if state in ("lying", "semi") else outfit
         outfit = dict(base, wear=[w for w in base["wear"] if not (asleep and "glasses" in w[0])])
-    h = Human(prefix, **RESIDENT_SHAPE, outfit=outfit)      # male, 82, 1.71 m, 70 kg (body shape parameters in human.RESIDENT_SHAPE)
+    h = Human(prefix, **RESIDENT_SHAPE, shape_targets=RESIDENT_SHAPE_TARGETS, outfit=outfit)      # male, 82, 1.71 m, 70 kg (body shape parameters in human.RESIDENT_SHAPE)
     from roboaide.resident import contact_body
     contact_body.install(h)          # collision shapes fitted to the body: installed before the model is built; off by default, switched on with the
                                      # dynamic body (resident_stepper)
@@ -816,6 +820,8 @@ def build_room(state="lying", lite=False, tv_on=True, sun=True, exposure=0.8, wa
     S.state, S.lite = state, lite
     for row in layout(state=state, lite=lite, tv_on=tv_on, walker_folded=walker_folded, worn_cannula=worn_cannula):
         S.add(row)
+    from benchmark.shared.scissors import add_grips
+    S.world = add_grips(S.world)
     from . import decor  # bed-wall mural, wainscot and dado rail, pinboard, framed painting (benchmark/s01/decor.py)
     lights = [dict(pos=(x, y, H - 0.06), size=(0.3, 0.3), power=p, color=(1.0, 0.95, 0.88)) for (x, y), p in zip(LAMPS, (55, 40))]
     look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=exposure, hidden=quilt_hidden(state, STATES[state][1]),

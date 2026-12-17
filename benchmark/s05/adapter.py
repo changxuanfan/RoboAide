@@ -1,10 +1,8 @@
 """S05 (the child's room of the whole home) for the benchmark framework: name tables, regions, places, cameras, the resident port and
 build().
 
-The room skeleton: the enclosure is the stand-in shell of room.py, the layout table holds the review and
-storage cameras and the light rows, and no household member is in the opening yet: the child's body (Anny at about 7 years, a
-passive physical body like S01's resident) comes from the household work (roboaide/resident/household.py).
-Until then the resident port reports an empty room (posture "absent"). Task files arrive in benchmark/s05/tasks/.
+The helicopter search and service openings use the occupied household standing opening. Other openings keep
+their original room-only resident port and camera configuration.
 """
 import copy
 
@@ -33,7 +31,7 @@ ROBOT_PLACES = {
 
 
 NAMES = dict(
-    objects=[], object_prefixes=[], fixtures=[],
+    objects=["p3_helicopter", "p3_diecast", "p3_stopwatch", "toy_basket", "rug_xylophone_r3"], object_prefixes=[], fixtures=[],
     frames=[], regions=sorted(f"zone/{z}" for z in room.ZONES) + ["floor/all"],                       # frames: filled below (FRAMES)
     levels={}, places=sorted(ROBOT_PLACES), postures=POSTURES, scene_states=SCENE_STATES,
     tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"],
@@ -134,6 +132,19 @@ def build(scene_state="absent", persona=None, options=None):
     if opt["images"] is None:
         opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
     sc = room.build(posture=scene_state, time=opt["time"], adult=bool(opt["adult"]))
+    search = opt.get("helicopter_search", False)
+    occupied = search or opt.get("s05_child", False)
+    humans = []
+    if occupied:
+        if scene_state != "standing":
+            raise ValueError("this service requires a standing child")
+        from benchmark.home import people
+        gesture = "stand_rx" if opt.get("s05_open_hand", False) else "stand"
+        if search and gesture != "stand":
+            raise ValueError("The helicopter opening requires neutral arms")
+        plan = people.resolve(dict(child=f"s05/{gesture}@floor"))
+        cast = people.humans(plan)
+        humans = [h for _, h in cast]
     from roboaide.robots import clearance
     place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, "door")
     rob = None
@@ -141,23 +152,35 @@ def build(scene_state="absent", persona=None, options=None):
         x, y, _ = pose
         from roboaide.harness.stand_in import mocap_xml
         sc["world"] += mocap_xml(x, y, 0.5, 1.2)
-        model, data = build_model(sc)
+        model, data = build_model(sc, humans)
     else:
         from roboaide.robots import tool_layer
-        model, data, rob = tool_layer.build(sc, [], opt["robot"], pose)
+        model, data, rob = tool_layer.build(sc, humans, opt["robot"], pose)
         rob.place(pose[0], pose[1], math.radians(pose[2]))
-        mujoco.mj_forward(model, data)
-        if place_name is not None:                          # the default or a named place: the nearest clear pose within 0.30 m, or an error
-            pose, _ = clearance.spawn_pose(rob, model, data, pose, name=place_name)
+    for name, value in sc["qinit"].items():
+        joint = model.joint(name)
+        data.joint(name).qpos[0] = math.radians(value) if joint.type[0] == mujoco.mjtJoint.mjJNT_HINGE else value
+    mujoco.mj_forward(model, data)
+    if occupied:
+        from roboaide.resident.household import MemberPort
+
+        from .helicopter import SearchBackend
+        row = people.place(model, data, plan, cast, {"rooms": {"s05": {"origin": [0., 0.]}}}, {})["child"]
+        res = MemberPort("child", model, data, row["human"], row["body"], scene_state)
+    else:
+        res = AbsentResident(scene_state, persona)
+    # Check the default or named spawn after the child is in place.
+    if rob is not None and place_name is not None:
+        pose, _ = clearance.spawn_pose(rob, model, data, pose, name=place_name)
     binds = list(sc.get("bindings", []))
     if sc.get("shell") is not None:             # window locks: the shell places win_s05_s (joints shell_win_s05_s_*);
         # two-position detents on handle0/1 (unlocked | locked) and restrictor0/1 (engaged | folded), an open reader per sash. Rest pose:
         # shut, unlocked, restrictor engaged. The readers carry the row name: win_s05_s_handle0.label, win_s05_s_sash0.open, ...
         binds += [b for b, _ in bindings_window(model, "shell_win_s05_s", name="win_s05_s")]
     sim = World(model, data, binds, frames=sc.get("frames", {}), fields={})
-    res = AbsentResident(scene_state, persona)
-    b = MujocoBackend(SCENE_ID, model, data, sim, res, registry(sc["cameras"]), object_names=sorted(sc["used"]),
-                      fixed_names=["standin_shell"])
+    backend = SearchBackend if search else MujocoBackend
+    b = backend(SCENE_ID, model, data, sim, res, registry(sc["cameras"]), object_names=sorted(sc["used"]),
+                human_prefix=res.prefix if occupied else "p_", fixed_names=["standin_shell"])
     if rob is None:
         b.attach_robot(ScriptedRobot(b))
     else:
@@ -165,13 +188,19 @@ def build(scene_state="absent", persona=None, options=None):
         b.attach_robot(LineupLayer(rob, backend=b))
     b.scene_look = sc["look"]
     b.light_time = opt["time"]
+    b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
+        if occupied:
+            from roboaide.resident.render_look import with_people
+            b.scene_look = with_people(b.scene_look, humans, opt.get("render_cache"))
         b.images = BlenderImages(time=opt["time"])
     if opt["sleep"]:
         b.enable_sleep(SLEEP_TOL, threads=int(opt["threads"]))
         passive_trees_may_sleep(model)
     b.info = dict(scene=SCENE_ID, state=scene_state, time=opt["time"], adult=bool(opt["adult"]), n_body=int(model.nbody),
                   n_geom=int(model.ngeom), objects_used=len(sc["used"]), standin_shell=True, robot=opt["robot"], sleep=bool(opt["sleep"]),
-                  images=opt["images"], resident="absent (child openings: the room's openings tool)")
+                  images=opt["images"], resident="standing child" if occupied else "absent (child openings: the room's openings tool)")
+    if occupied:
+        b.info["child_opening"] = gesture
     return b

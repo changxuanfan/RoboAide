@@ -1,0 +1,102 @@
+meta:
+  schema_version: 1
+  id: s03-file-parcel-notice
+  title: Inspect the porch mailbox and file only an exposed parcel notice
+  scene: s03
+  class: general
+  split: dev
+  role_tag: chore
+  scene_options:
+    robot: rby1a
+    parcel_service: true
+    resident: old_person/sofa@sofa_seat_0
+    robot_pose:
+    - 6.32
+    - 0.86
+    - 130.0
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-84a301f0-afb4-4ad2-9ea1-426f13d84470
+  persona: P2
+  posture: empty
+  goal: Please check my porch mailbox with the blue key. Get a clear view of the top sheet before touching any
+    mail. File just the green-headed notice in the hall rack if it's on top. If the bill is on top, leave both
+    sheets alone. Relock the box, return the key and shut the front door.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-84a301f0-afb4-4ad2-9ea1-426f13d84470
+  scene_state: empty
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-84a301f0-afb4-4ad2-9ea1-426f13d84470
+  base_seed: 4320
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-84a301f0-afb4-4ad2-9ea1-426f13d84470
+  constants:
+    settle_s:
+      value: 3.6
+      unit: s
+      why: Allow both keys, mail stacks and the seated resident to settle before recording their reference poses.
+  stages:
+  - id: mail
+    title: Collect authorized mail and restore the entry
+    instruction:
+      source: upfront
+    success:
+      all:
+      - &id001
+        obs:
+          key: '@s03.mail_access'
+          value: true
+      - &id002
+        obs:
+          key: '@s03.mail_inspected'
+          value: true
+      - &id003
+        obs:
+          key: '@s03.mail_delivered'
+          value: true
+      - &id004
+        obs:
+          key: '@s03.mail_secured'
+          value: true
+      - &id005
+        obs:
+          key: '@s03.mail_returned'
+          value: true
+      - &id006
+        obs:
+          key: '@s03.mail_restored'
+          value: true
+      - &id007
+        obs:
+          key: '@s03.mail_complete'
+          value: true
+    milestones:
+    - id: access
+      desc: Open the entry and unlock and open the box with the correct key.
+      when: *id001
+    - id: inspect
+      desc: Obtain a clear camera view of the top sheet.
+      when: *id002
+    - id: mail
+      desc: File only an exposed notice or preserve a covered stack.
+      when: *id003
+    - id: secure
+      desc: Close and lock the mailbox.
+      when: *id004
+    - id: tray
+      desc: Return the released key to the tray.
+      when: *id005
+    - id: close
+      desc: Restore the front entrance.
+      when: *id006
+    - id: settle
+      desc: All results hold together for half a second.
+      when: *id007
+      credit: none
+  fail_rules:
+  - id: privacy
+    desc: Protected items were disturbed or mail moved before inspection.
+    when:
+      obs:
+        key: '@s03.mail_disturbed'
+        value: true

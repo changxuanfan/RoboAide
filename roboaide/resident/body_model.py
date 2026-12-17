@@ -32,17 +32,42 @@ MAJOR = {  # capsules: body -> which bone's head is the far end (or 'tail:bone')
 COLLAPSE_PREFIX = ("toe", "breast", "pelvis", "upperleg02", "lowerleg02", "upperarm02",
                    "lowerarm02", "spine04", "spine02", "neck02", "neck03")
 PUBLISHED = os.path.join(paths.ASSETS, "resident")       # the pack's fitted garments and layerings (read only)
-CACHE = os.path.join(paths.USER_CACHE, "resident")        # those this machine derives for itself (written here)
+CACHE = os.path.join(paths.CACHE, "resident")             # derived files for this process
 
 
 def _cached(name):
-    """The published file of this name if the pack has it, otherwise its path in the user's cache (which may not exist yet)."""
+    """The published file of this name if the pack has it, otherwise its temporary path (which may not exist yet)."""
     published = os.path.join(PUBLISHED, name)
     return published if os.path.isfile(published) else os.path.join(CACHE, name)
 # Body shape of the S01 resident (Anny phenotype parameters, gender 0 = male): male, 82 years, 1.71 m, 70 kg. Everything that
 # builds this resident takes it from here. weight 0.6: the skinned mesh voxelized by generalized winding number (5 mm) has a volume
 # of 69.0 L (69.6-71.0 kg at 1010-1030 kg/m^3) and a waist of 83.0 cm (weight 0.3 gives 56.0 L, 56.6-57.7 kg, waist 76.8 cm).
 RESIDENT_SHAPE = dict(age=0.9, gender=0.0, muscle=0.2, weight=0.6, height=0.4)
+RESIDENT_SHAPE_TARGETS = {
+    "head/head-back-scale-depth-decr": 0.8,
+    "cheek/l-cheek-bones-incr": 0.3,
+    "cheek/r-cheek-bones-incr": 0.3,
+    "cheek/l-cheek-volume-decr": 0.4,
+    "cheek/r-cheek-volume-decr": 0.4,
+    "cheek/l-cheek-trans-down": 0.35,
+    "cheek/r-cheek-trans-down": 0.35,
+    "eyes/l-eye-bag-incr": 0.45,
+    "eyes/r-eye-bag-incr": 0.45,
+    "eyes/l-eye-eyefold-down": 0.29,
+    "eyes/r-eye-eyefold-down": 0.29,
+    "mouth/mouth-laugh-lines-out": 0.35,
+    "neck/neck-double-incr": 0.1,
+    "nose/nose-scale-vert-incr": 0.3,
+    "nose/nose-greek-decr": 0.4,
+    "nose/nose-hump-decr": 0.3,
+    "nose/nose-width1-incr": 0.2,
+    "mouth/mouth-trans-backward": 0.35,
+    "mouth/mouth-upperlip-volume-decr": 0.6,
+    "mouth/mouth-lowerlip-volume-decr": 0.3,
+    "chin/chin-height-incr": 0.15,
+    "old_person_cranium.npz": 1.0,
+    "hand_proportions_elder.npz": 1.0
+}
 # Wear: each item is (asset folder name, look parameters). Look parameters: kind selects the material type; sat/tint/gain recolour.
 # Clothes: a sweater and long trousers built for this body (in assets/resident/clothes/; items with built=True
 # are loaded with mh.load_built). They have thickness, ribbed openings and folds from a cloth simulation; the textures are
@@ -224,6 +249,67 @@ def _anny():
     return _model
 
 
+SHAPE_TARGET_DIR = os.path.join(os.path.dirname(__file__), "data", "shape_targets")
+
+
+def shape_target(name, nv):
+    """One shape target as a displacement of the nv rest vertices (metres, Z up): "<category>/<name>" is one of Anny's MakeHuman
+    modelling targets (mpfb2 set, CC0; gzip text "index dx dy dz", decimetres, Y up), e.g. "cheek/l-cheek-volume-incr";
+    "<name>.npz" is our own corrective in data/shape_targets/ with "index" (int) and "delta" (metres, Z up) arrays."""
+    D = np.zeros((nv, 3))
+    if name.endswith(".npz"):
+        z = np.load(os.path.join(SHAPE_TARGET_DIR, name))
+        D[np.asarray(z["index"], int)] = z["delta"]
+        return D
+    import gzip
+    import importlib.util
+    path = os.path.join(os.path.dirname(importlib.util.find_spec("anny").origin), "data/mpfb2/targets", name + ".target.gz")
+    with gzip.open(path, "rt") as f:
+        for line in f:
+            s = line.split()
+            if len(s) == 4 and not s[0].startswith("#") and int(s[0]) < nv:
+                D[int(s[0])] = [float(x) for x in s[1:]]
+    return 0.1 * np.stack([D[:, 0], -D[:, 2], D[:, 1]], 1)
+
+
+def joint_regressor(labels):
+    """Anny's joint definition: every bone's head and tail is the mean of a set of base-mesh vertices (rig.default.json, the rig
+    Anny is built with; reproduces Anny's rest heads and tails to 1e-15 m). Returns (head index lists, tail index lists)."""
+    import importlib.util
+    import json
+    root = os.path.dirname(importlib.util.find_spec("anny").origin)
+    with open(os.path.join(root, "data/mpfb2/rigs/standard/rig.default.json")) as f:
+        rig = json.load(f)
+    rig = rig.get("bones", rig)
+    cubes = {}
+    with open(os.path.join(root, "data/mpfb2/3dobjs/base.obj")) as f:
+        g = None
+        for line in f:
+            if line.startswith("g "):
+                g = line.split()[1]
+            elif line.startswith("f ") and g is not None:
+                cubes.setdefault(g, set()).update(int(t.split("/")[0]) - 1 for t in line.split()[1:])
+
+    def idx(d):
+        if d["strategy"] == "VERTEX":
+            return [d["vertex_index"]]
+        if d["strategy"] == "CUBE":
+            return sorted(cubes[d["cube_name"]])
+        return list(d["vertex_indices"])
+    return [idx(rig[n]["head"]) for n in labels], [idx(rig[n]["tail"]) for n in labels]
+
+
+def apply_shape_targets(Vf, heads, tails, labels, targets):
+    """Body-level shape change: the weighted sum of shape targets ({name: weight}, see shape_target) added to the rest vertices
+    (body, eyes, helpers: everything fitted to the mesh follows), and the bone heads and tails moved with them by Anny's own joint
+    definition (joint_regressor). Applied before skinning, collision fitting and garment tailoring. Returns new arrays."""
+    D = sum(w * shape_target(n, len(Vf)) for n, w in sorted(targets.items()) if w)
+    if not isinstance(D, np.ndarray):
+        return Vf, heads, tails
+    hi, ti = joint_regressor(labels)
+    return (Vf + D, heads + np.array([D[i].mean(0) for i in hi]), tails + np.array([D[i].mean(0) for i in ti]))
+
+
 class Human:
     def __getstate__(self):
         # bone_defs caches anatomical definitions by id(spec), which changes between processes.
@@ -237,7 +323,7 @@ class Human:
         self.__dict__.pop("_jdefs", None)
 
     def __init__(self, prefix, age=0.9, gender=0.0, muscle=0.3, weight=0.4, height=0.4,
-                 outfit=None, asian=1.0, caucasian=0.0, morph=None):
+                 outfit=None, asian=1.0, caucasian=0.0, morph=None, shape_targets=None):
         from . import makehuman
         # joint structure: single-axis joints for the whole body from roboaide/resident/data/joints.yaml (roboaide/resident/joints.py)
         m = _anny()
@@ -249,6 +335,8 @@ class Human:
         Vf = out["rest_vertices"][0].numpy().astype(float)
         self.heads = out["rest_bone_heads"][0].numpy()
         self.tails = out["rest_bone_tails"][0].numpy()
+        if shape_targets:              # body-level shape targets {name: weight} (faces, hands), see apply_shape_targets
+            Vf, self.heads, self.tails = apply_shape_targets(Vf, self.heads, self.tails, self.labels, shape_targets)
         parents = [int(p) for p in m.bone_parents]
         head_idx = self.labels.index("head")
         keep = [i <= head_idx and not n.startswith(COLLAPSE_PREFIX) for i, n in enumerate(self.labels)]
@@ -313,7 +401,7 @@ class Human:
                 tl = lk.pop("tailor", None)
                 src = None
                 if tl:
-                    # a household member: the garment re-derived for this body from its shape on the S01 resident (tailor.py); a part sewn
+                    # a household member: the garment re-derived for this body from its shape on the S01 resident (garments.cached_tailor); a part sewn
                     # onto another (tl["follow"]: the ribbing onto the top) follows that garment
                     from . import garments
                     Fs = F[(F < 13380).all(1)]
@@ -325,16 +413,28 @@ class Human:
                 self.parts.append(dict(name=c["name"], V=Vg, F=c["faces"], UV=c["uv"], W=makehuman.weights_built(c, self.labels),
                                        look=dict(c["mat"], **lk), open=c["open"], _src=src))
                 continue
-            self.parts.append(dict(name=c["name"], V=makehuman.fit(c, Vf), F=c["faces"], UV=c["uv"], W=makehuman.weights(c, Wf),
+            Vg = makehuman.fit(c, Vf)
+            if c["name"] == "spamrakuen_tbm_glasses_frames_01":
+                # Lift the upper rim clear of the pupils without changing the shape of the frame.
+                top = Vg.max(0)
+                theta = np.deg2rad(2.5)
+                cs, sn = np.cos(theta), np.sin(theta)
+                tilt = np.array([[1, 0, 0], [0, cs, sn], [0, -sn, cs]])
+                Vg = (Vg - top) @ tilt.T + top + [0, -0.00125, 0.0008]
+            self.parts.append(dict(name=c["name"], V=Vg, F=c["faces"], UV=c["uv"], W=makehuman.weights(c, Wf),
                                    look=dict(c["mat"], **lk)))
         self.parts[1]["name"] = "eyes"
         self.floor_z = min(p["V"][np.unique(p["F"]), 2].min() for p in self.parts)
         self._layer_clothes()          # changes only the drawn skin (garment layering); after floor_z so no simulation number is affected
+        # surface relief of the drawn hands (knuckles, intermetacarpal hollows, flatter finger backs: roboaide/resident/hands.py);
+        # a new array for the drawn skin only, so the body (Vf, V), its hash, contact shapes and openings are unchanged
+        from . import hands
+        self.parts[0]["V"] = hands.sculpt(self, self.parts[0]["V"], self.parts[0]["F"], age)
 
     def _layer_clothes(self):
         """Garment layering (roboaide.resident.makehuman.layer_fix): garments whose look parameters have a layer take part; the body
-        is layer 0. The result is stored by mesh content: published in assets/resident/, or derived into the user cache."""
-        from . import makehuman
+        is layer 0. The result is stored by mesh content: published in assets/resident/, or derived into temporary storage."""
+        from . import garments, makehuman
         lay = [k for k, p in enumerate(self.parts) if k == 0 or "layer" in p["look"]]
         if len(lay) < 2:
             return
@@ -343,7 +443,7 @@ class Human:
             p = self.parts[k]
             h.update(p["name"].encode())
             h.update(np.float32(p["look"].get("layer", 0)).tobytes())
-            h.update(np.ascontiguousarray(p["V"], np.float32).tobytes())
+            h.update(garments.garment_vertex_key(p["V"]))
             h.update(np.ascontiguousarray(p["F"], np.int32).tobytes())
             if p.get("open") is not None:
                 h.update(np.ascontiguousarray(p["open"], bool).tobytes())
@@ -365,6 +465,8 @@ class Human:
                 arrs[f"keep{j}"], arrs[f"dV{j}"] = r["keep"], r["dV"].astype(np.float32)
                 if r["Wset"] is not None:
                     arrs[f"W{j}"] = r["Wset"].astype(np.float32)
+            res = [dict(keep=arrs[f"keep{j}"], dV=arrs[f"dV{j}"], Wset=arrs.get(f"W{j}"))     # rounded as stored: a cold build and a
+                   for j in range(len(res))]                                                   # cached one are the same mesh
             os.makedirs(CACHE, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=CACHE, suffix=".npz")
             try:
@@ -522,7 +624,10 @@ class Human:
     # ---------- runtime ----------
     def bind(self, model, data):
         import mujoco
+
+        from . import posed_garments
         self.model, self.data, self.mj = model, data, mujoco
+        posed_garments.bind(self, model)
         self.root_adr = model.jnt_qposadr[resolve(model, "joint", "root", prefix=self.prefix)]
         self.cap_ids = [resolve(model, "geom", f"cap_{n}", prefix=self.prefix) for n in self.capsules]
         return self

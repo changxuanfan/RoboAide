@@ -1,0 +1,48 @@
+meta:
+  schema_version: 1
+  id: home-x03-06
+  title: "Match the radio dials"
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cf322043-b6a7-4b19-9dbb-605d68acc280
+  persona: P2
+  posture: x02
+  goal: "Please set the tuning and volume dials on the kitchen sideboard radio to match the current dial positions on the big lounge radio. Raise the kitchen aerial. Turn the lounge volume all the way down, but leave its tuning and the pocket radio alone."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-cf322043-b6a7-4b19-9dbb-605d68acc280
+  service: X03-06
+  scene_state: x02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cf322043-b6a7-4b19-9dbb-605d68acc280
+  base_seed: 40306
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-cf322043-b6a7-4b19-9dbb-605d68acc280
+  stages:
+  - id: service
+    title: "Both dial positions match the opening reference; leave the kitchen aerial upright, mute the original and preserve the other controls."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Disturbed a protected control, lost support or changed the original tuning.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

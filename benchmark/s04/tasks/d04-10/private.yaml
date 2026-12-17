@@ -1,0 +1,51 @@
+meta:
+  schema_version: 1
+  id: s04-d04-10
+  title: Open up my dry grooming area
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-531f3613-0997-41b7-914c-f6b48bc8d202
+  persona: P2
+  posture: wheelchair
+  goal: I want to freshen up without mirror glare. Move the tissues to the low entrance shelf. Open only the top
+    vanity drawer, lay my oval brush, balm and clean rolled face towel separately on the dry ledge, and close it
+    again. Swing out the magnifier and turn off the mirror strip. Leave both cases alone.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-531f3613-0997-41b7-914c-f6b48bc8d202
+  service: D04-10
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-531f3613-0997-41b7-914c-f6b48bc8d202
+  base_seed: 40410
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-531f3613-0997-41b7-914c-f6b48bc8d202
+  stages:
+  - id: service
+    title: Tissues supported on the low shelf; three supplies independently accessible on the dry ledge; top drawer
+      latched, magnifier extended and main mirror strip off.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject opening another compartment, changing either case, stacking the supplies or sweeping the mirror
+      across the resident.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

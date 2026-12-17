@@ -1,5 +1,5 @@
 {
- "about": "Whole-home review cameras (home frame, metres). Level (target at eye height: pitch 0), eye 1.2-1.5 m above the apartment floor, vertical field of view 50-60 deg; framing by lens shift only. Exterior cameras stand in the garden (ground at -0.45 m). Final review set: cross_room views (some open a door: joints {name or suffix: \"open\"}), s01_ceiling, home_plan_top (ortho width m, up); rendered with a development tool (not in this repository) that keeps those keys.",
+ "about": "Virtual whole-home review views (home frame, metres). Level (target at eye height: pitch 0), eye 1.2-1.5 m above the apartment floor, vertical field of view 50-60 deg; framing by lens shift only. Exterior viewpoints are in the garden (ground at -0.45 m). Final review set: cross_room views (some open a door: joints {name or suffix: \"open\"}), s01_ceiling, home_plan_top (ortho width m, up); renderers read those keys.",
  "cameras": [
   {
    "name": "home_living_to_kitchen",

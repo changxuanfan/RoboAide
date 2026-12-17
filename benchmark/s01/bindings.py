@@ -11,6 +11,7 @@ import mujoco
 import numpy as np
 
 from benchmark.common import asset_rows
+from benchmark.shared.keypad import feedback
 from roboaide.behaviors import devices as types
 from roboaide.physics.asset import description, folder
 
@@ -52,8 +53,20 @@ def top_frame(m, d, body, walls=None):
 NAV_KEYS = {"remote_tv_up", "remote_tv_down", "remote_tv_left", "remote_tv_right", "remote_tv_ok"}
 
 
+ENTRY_DOOR_STOP_DEG = 96.7
+
+
+def entry_door_stop(model):
+    """The entry door opens to 96.7 deg, where its leaf rests 3 mm short of the floor door stop (the asset's hinge allows 98 deg,
+    1.1 deg further than the door stop lets the leaf go: the leaf touches the stop's bumper at 96.9 deg)."""
+    j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "door_door")
+    if j >= 0 and model.jnt_range[j][1] > np.radians(ENTRY_DOOR_STOP_DEG):
+        model.jnt_range[j][1] = np.radians(ENTRY_DOOR_STOP_DEG)
+
+
 def make(model, data):
     m, d, O = model, data, mujoco.mjtObj
+    entry_door_stop(m)
     B, frames, skipped = [], {}, []
 
     def add(b, joints=(), acts=(), eqs=(), bodies=()):
@@ -103,7 +116,7 @@ def make(model, data):
             [f"wheelchair_brake_{s}", f"wheelchair_wheel_{s}"])
     if _has(m, O.mjOBJ_BODY, "wheelchair_frame_r"):              # full-function wheelchair (prefix wheelchair): brakes, armrests, footrests, folding, safe-transfer state
         for b in types.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion"):
-            add(b, [j for k, j in b["bind"].items() if k not in ("frame", "cushion")], bodies=[b["bind"]["frame"]])
+            add(b, [j for k, j in b["bind"].items() if k not in ("frame", "cushion")], bodies=[b["bind"]["frame"]] if "frame" in b["bind"] else [])
     # ---- room door, bathroom door, window: latch bolts, crescent locks and stays are real parts that work by contact; here only the
     #      open state is read for scoring
     for name, j in (("door_room", "door_door"), ("door_bath", "bath_door_door")):
@@ -178,7 +191,8 @@ def make(model, data):
     hs_ok = [_has(m, O.mjOBJ_JOINT, f"{HS}_key_{k}") for k in [f"{a}_{dd}" for a in AX for dd in ("up", "down")] + ["flat", "chair"]]
     if all(hs_ok):
         add(dict(name="bed_control", type="BedHandset",
-                 bind=dict(buttons={f"{a}_{dd}": f"{HS}_{a}_{dd}.pressed" for a in AX for dd in ("up", "down")}, joints={a: f"bed_{a}" for a in AX},
+                 bind=dict(presets={key: f"{HS}_{key}.pressed" for key in ("flat", "chair")},
+                           buttons={f"{a}_{dd}": f"{HS}_{a}_{dd}.pressed" for a in AX for dd in ("up", "down")}, joints={a: f"bed_{a}" for a in AX},
                            actuators={a: f"bed_{a}_hold" for a in AX}),
                  params=dict(speeds={"backrest": 0.05, "knee": 0.04, "height": 0.0182})),       # lift 18.2 mm/s: the maximum speed of a Linak LA 24
             [f"bed_{a}" for a in AX], [f"bed_{a}_hold" for a in AX])
@@ -215,10 +229,10 @@ def make(model, data):
                                                           **({"receiver": "ac_receiver"} if "ac_receiver" in frames else {})),
              params=dict(channel="ac", thermal_w=3500.0, setpoint=26.0, open_frac=0.75, louvre_stiffness=12.0,
                          louvre_rate=0.3)), ["ac_flap"])
-    # ---- remote controls: one button per key; the commands Television and AirConditioner understand go through RemoteControl, the
-    #      other keys only have state
+    # ---- remote controls. Both copies of the remote can navigate the TV guide.
     TV_KEYS = ["power", "mute", "vol_up", "vol_down", "ch_up", "ch_down"] + [str(i) for i in range(10)]
-    tv_ok = [key(f"remote_tv_{k}", f"remote_tv_key_{k}") for k in TV_KEYS + ["input", "menu", "back", "ok", "up", "down", "left", "right", "home"]]
+    TV_KEYS += ["input", "menu", "back", "ok", "up", "down", "left", "right", "home"]
+    tv_ok = [key(f"remote_tv_{k}", f"remote_tv_key_{k}") for k in TV_KEYS]
     if all(tv_ok):
         frame("remote_tv_emitter", "remote_tv", "remote_tv", "emitter")
         B.append(dict(name="remote_tv", type="RemoteControl", bind=dict(buttons={k: f"remote_tv_{k}.pressed" for k in TV_KEYS},
@@ -306,6 +320,15 @@ def make(model, data):
     #      does not bind itself (benchmark.common.asset_rows; an instance placed fixed keeps its frames, its cap rows are skipped)
     rows, fr, left = asset_rows(m, B)
     B += rows
+    feedback(B, "keypad_phone")
+    placed = {row["name"] for row in B}
+    for row in B:
+        if row["type"] == "RemoteControl" and row.get("params", {}).get("channel") == "tv":
+            # The second controller is placed by asset_rows, not the room.
+            for key_id in TV_KEYS:
+                button_id = f"{row['name']}_{key_id}"
+                if button_id in placed:
+                    row["bind"]["buttons"][key_id] = button_id + ".pressed"
     frames.update({k: v for k, v in fr.items() if k not in frames})
     skipped += [(r["name"], [why]) for r, why in left]
     return B, frames, fields, skipped
@@ -332,8 +355,7 @@ def park_twins(m, d):
 
 def _fx_s01(m, d, B, frames, skipped, names):
     """Functional devices placed with (benchmark/s01/room.py). Each is bound only when its bodies are in the model; the
-    default scene has none of them and nothing is added. The forehead thermometer uses the resident's forehead site; fingertips and
-    the hand that takes tissues are registered by the motion layer."""
+    default scene has none of them and nothing is added. The forehead thermometer uses the resident's forehead site; the oximeter senses the distal index pads of a mounted resident."""
     O = mujoco.mjtObj
     body = lambda n: _has(m, O.mjOBJ_BODY, n)
 
@@ -411,7 +433,19 @@ def _fx_s01(m, d, B, frames, skipped, names):
                 B.append(dict(name=f"{name}_lid_hold", type="JointFriction", bind=dict(frictionloss=[f"{P}_lid"]), params=dict(value=0.18)))   # 2 N at 91 mm
     if body("oximeter_base"):                                 # fingertip pulse oximeter: off; reads 96 % / 74 bpm on the resident
         reg("oximeter", "oximeter")
-        B.extend(types.bindings_oximeter(values={"resident": [96, 74]}))
+        fingers = {}
+        for side in ("R", "L"):
+            # The distal pad ellipsoid is mirrored and scaled with the resident.
+            geom = f"p_col_finger2-3.{side}_1"
+            if _has(m, O.mjOBJ_GEOM, geom):
+                g = m.geom(geom).id
+                frame_id = f"oximeter_index_{side}"
+                frames[frame_id] = dict(body=m.body(m.geom_bodyid[g]).name, pos=m.geom_pos[g].tolist())
+                fingers[f"resident_{side}"] = frame_id
+        pulse = types.bindings_oximeter(fingers, values={name: [96, 74] for name in fingers})
+        # World adds the text: prefix when writing a visual port.
+        pulse[0]["bind"]["text"] = "oximeter_screen_text"
+        B.extend(pulse)
     if body("blister_a_card"):                                   # blister press: all 10 pills of card A in place, the catch drawer empty
         reg("blister_box", "blister_box"); reg("blister_box_drawer", "blister_box_drawer"); reg("blister_a", "blister_card")
         pills = [f"blister_a_p{i}_pill" for i in range(10)]

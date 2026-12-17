@@ -1,0 +1,82 @@
+meta:
+  schema_version: 1
+  id: home-x06-07
+  title: Store nursery toys in two rooms
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-f72a7f13-7cf7-4746-843a-e18d7b0003fa
+  persona: mother
+  posture: x06_mother
+  goal: Bring the pineapple shaker to the bench just inside the children's room. Put the bird rattle away in
+    the nursery chest and close the lid.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-f72a7f13-7cf7-4746-843a-e18d7b0003fa
+  service: X06-07
+  scene_state: x06_mother
+  setup:
+    deliver:
+      s06/maraca_body: s05/entry_bench_bench
+      s06/rattle_bird_body: s06/toy_chest_box
+    hold: 0.5
+    near: []
+    opening:
+      doors:
+        shell_door_s05_: 1.665
+        shell_door_s06_: 1.665
+      opening: {}
+      stage:
+        s02/plant_e_body:
+        - 6.64
+        - 1.962
+        - 0.0003
+        s03/plant_sofa_end_body:
+        - 1.55
+        - 4.95
+        - 0.01235
+        s03/pouf_body:
+        - 0.8
+        - 4.35
+        - 0.0061
+        s05/floor_plant_body:
+        - 4.095
+        - 1.835
+        - 0.00075
+    outcomes: []
+    settle_s: 0.7
+    keep_awake:
+    - s06/toy_chest_box
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-f72a7f13-7cf7-4746-843a-e18d7b0003fa
+  base_seed: 40607
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-f72a7f13-7cf7-4746-843a-e18d7b0003fa
+  stages:
+  - id: service
+    title: Shaker on child entry bench; bird completely inside closed nursery chest.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving the bench, trapping the bird in the lid or disturbing the mother. Dropping cargo also fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s06/maraca_body
+  - s06/rattle_bird_body

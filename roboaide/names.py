@@ -4,15 +4,22 @@ resolve(model, "joint", "door_hinge") -> id. A missing name raises UnknownName (
 typo in a binding table or a scene file is found at build time, not as a silent -1 later. prefix= is prepended to the name (an
 instance's prefix: resolve(m, "body", "lid", prefix="kettle_")).
 """
+
 import difflib
 
 import mujoco
 
 # kind -> (MuJoCo object type, model size field): the kinds a name can be resolved as
-KINDS = [("body", mujoco.mjtObj.mjOBJ_BODY, "nbody"), ("joint", mujoco.mjtObj.mjOBJ_JOINT, "njnt"),
-         ("geom", mujoco.mjtObj.mjOBJ_GEOM, "ngeom"), ("site", mujoco.mjtObj.mjOBJ_SITE, "nsite"),
-         ("actuator", mujoco.mjtObj.mjOBJ_ACTUATOR, "nu"), ("equality", mujoco.mjtObj.mjOBJ_EQUALITY, "neq"),
-         ("camera", mujoco.mjtObj.mjOBJ_CAMERA, "ncam"), ("tendon", mujoco.mjtObj.mjOBJ_TENDON, "ntendon")]
+KINDS = [
+    ("body", mujoco.mjtObj.mjOBJ_BODY, "nbody"),
+    ("joint", mujoco.mjtObj.mjOBJ_JOINT, "njnt"),
+    ("geom", mujoco.mjtObj.mjOBJ_GEOM, "ngeom"),
+    ("site", mujoco.mjtObj.mjOBJ_SITE, "nsite"),
+    ("actuator", mujoco.mjtObj.mjOBJ_ACTUATOR, "nu"),
+    ("equality", mujoco.mjtObj.mjOBJ_EQUALITY, "neq"),
+    ("camera", mujoco.mjtObj.mjOBJ_CAMERA, "ncam"),
+    ("tendon", mujoco.mjtObj.mjOBJ_TENDON, "ntendon"),
+]
 
 
 class UnknownName(KeyError):
@@ -23,10 +30,10 @@ class UnknownName(KeyError):
 
 
 def _kind(kind):
-    for k, obj, size in KINDS:
-        if k == kind:
-            return obj, size
-    raise ValueError(f"no name kind {kind!r}; kinds: {[k for k, _, _ in KINDS]}")
+    for kind_name, object_type, size_field in KINDS:
+        if kind_name == kind:
+            return object_type, size_field
+    raise ValueError(f"no name kind {kind!r}; kinds: {[kind_name for kind_name, _, _ in KINDS]}")
 
 
 def has(model, kind, name, prefix=""):
@@ -36,11 +43,14 @@ def has(model, kind, name, prefix=""):
 
 def resolve(model, kind, name, prefix=""):
     """The id of the model's kind object named prefix + name; UnknownName (with similar names) when there is none."""
-    obj, size = _kind(kind)
-    full = prefix + name if isinstance(name, str) else name
-    i = mujoco.mj_name2id(model, obj, full) if isinstance(full, str) else -1
-    if i < 0:
-        n = int(getattr(model, size))
-        near = difflib.get_close_matches(str(full), [mujoco.mj_id2name(model, obj, j) or "" for j in range(n)], 5, 0.5)
-        raise UnknownName(f"the model has no {kind} {full!r}" + (f"; similar names: {near}" if near else f" (the model has {n} {kind}s)"))
-    return i
+    object_type, size_field = _kind(kind)
+    full_name = prefix + name if isinstance(name, str) else name
+    object_id = mujoco.mj_name2id(model, object_type, full_name) if isinstance(full_name, str) else -1
+    if object_id >= 0:
+        return object_id
+
+    count = int(getattr(model, size_field))
+    names = [mujoco.mj_id2name(model, object_type, index) or "" for index in range(count)]
+    similar = difflib.get_close_matches(str(full_name), names, 5, 0.5)
+    hint = f"; similar names: {similar}" if similar else f" (the model has {count} {kind}s)"
+    raise UnknownName(f"the model has no {kind} {full_name!r}{hint}")

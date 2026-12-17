@@ -1,0 +1,6 @@
+instruction: My hand is tired. Take the finger clip I'm holding, set it down on the locked rolling table, then
+  open the top bedside drawer. Leave the thermometer inside. Don't take any readings.
+opening: I'm holding the clip loosely in my right hand, not wearing it. The thermometer is in the top drawer
+  and the rolling table is already braked.
+tool_profile: standard
+observation: camera

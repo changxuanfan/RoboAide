@@ -1,0 +1,5 @@
+instruction: Check my forehead thermometer in its dock, pointing into empty space. Show the object reading for a
+  quarter second, then trigger body mode separately and leave the low indicator showing. Don't measure anyone.
+opening: The docked display is dark. An ear thermometer lies nearby.
+tool_profile: standard
+observation: camera

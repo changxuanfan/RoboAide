@@ -2,32 +2,37 @@
 
     python -m roboaide.harness fetch                          robot files (roboaide/robots/sources.json) and the asset pack
     python -m roboaide.harness fetch --assets-from <URL|dir>  the asset pack's shards from another place (a mirror, a local copy)
-    python -m roboaide.harness fetch --assets-only [--assets-dir <dir>]   only the asset pack (into <dir> instead of assets/)
+    python -m roboaide.harness fetch --assets-only [--assets-dir <dir>]   only the asset pack (use <dir> instead of assets/)
     python -m roboaide.harness fetch --check                  only checks what is there
 
 Robot models and controller weights are downloaded unchanged from their own repositories at fixed commits, into third_party/, with
 git (a partial, sparse clone: only the listed folders are transferred). Every file named in sources.json is then compared with
 its SHA-256; a mismatch is an error.
 
-The asset pack is released as a few shards (roboaide/data/asset_release.json: file names, sizes, SHA-256, and the dataset URL they
-are published at). Each shard is downloaded (or copied from a local folder), its SHA-256 checked, and unpacked into assets/
+This branch lists no archives in roboaide/data/asset_release.json. Use --assets-only --check for an existing offline pack.
+--assets-dir selects the check or extraction directory, not the simulator's asset directory. File checks do not qualify a scene.
+
+For releases with archives, each listed shard is downloaded (or copied from a local folder), checked by SHA-256, and unpacked
 (file times kept to the nanosecond); then every file of the pack is checked against assets/manifest.json. An assets/ folder that
 already holds files is left alone: move it away first, or fetch into another folder with --assets-dir.
 """
+import http.client
 import json
 import os
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import urllib.parse
 import urllib.request
+from xml.etree import ElementTree
 
-from roboaide.paths import ASSETS, PACKAGE, ROOT, THIRD_PARTY
+from roboaide.paths import ASSETS, PACKAGE, ROOT, THIRD_PARTY, read_pack_manifest
+from roboaide.paths import pack_release as release
 
 from .agent.util import sha_file
 
 SOURCES = os.path.join(PACKAGE, "robots", "sources.json")
-RELEASE = os.path.join(PACKAGE, "data", "asset_release.json")
 DOWNLOADS = os.path.join(ROOT, ".cache", "assets")             # downloaded shards (kept: a second fetch does not download again)
 MANIFEST = os.path.join(ASSETS, "manifest.json")
 
@@ -39,9 +44,76 @@ def check_files(root, files):
         p = os.path.join(root, rel)
         if not os.path.isfile(p):
             bad.append((rel, "missing"))
-        elif sha_file(p) != want:
-            bad.append((rel, "differs from the listed checksum"))
+            continue
+        try:
+            if sha_file(p) != want:
+                bad.append((rel, "differs from the listed checksum"))
+        except OSError:
+            bad.append((rel, "could not read file"))
     return bad
+
+
+# Entry XMLs loaded by the native drivers. A complete upstream checkout can hide omissions in a minimal install.
+_MODELS = {
+    "stretch3": "hello_robot_stretch_3/stretch.xml",
+    "tiago_dual": "pal_tiago_dual/tiago_dual.xml",
+    "rby1a": "rainbow_robotics_rby1/rby1a_1.2.xml",
+    "g1": "unitree_g1/g1_with_hands.xml",
+}
+
+
+def _model_dependencies(root, xml):
+    """Inspect the four pinned, self-contained XMLs, not arbitrary MJCF or a scene supplied by a caller."""
+    model = ElementTree.parse(os.path.join(root, xml)).getroot()
+    compiler = model.find("compiler")
+    options = {} if compiler is None else compiler.attrib
+    for node in model.iter():
+        if "file" not in node.attrib:
+            continue
+        if node.tag not in ("mesh", "texture"):
+            raise ValueError("unreviewed model file reference")
+        folder = options.get(node.tag + "dir", options.get("assetdir", ""))
+        yield os.path.normpath(os.path.join(os.path.dirname(xml), folder, node.attrib["file"]))
+
+
+def _check_source(name, src, robots=None):
+    root = os.path.join(THIRD_PARTY, name)
+    files = src["files"]
+    models = [xml for key, xml in _MODELS.items() if robots is None or key in robots]
+    if robots is not None and name == "mujoco_menagerie":
+        prefixes = tuple(os.path.dirname(xml) + "/" for xml in models)
+        files = {rel: h for rel, h in files.items() if rel.startswith(prefixes)}
+    bad = check_files(root, files)
+    if name == "mujoco_menagerie":
+        invalid = {rel for rel, _ in bad}
+        for xml in models:
+            if xml not in files:
+                bad.append((xml, "model not listed in sources.json"))
+            elif xml not in invalid:
+                try:
+                    missing = set(_model_dependencies(root, xml)).difference(files)
+                except (OSError, ValueError, ElementTree.ParseError):
+                    bad.append((xml, "cannot verify model dependencies"))
+                else:
+                    bad.extend((rel, f"needed by {xml} but not listed in sources.json") for rel in sorted(missing))
+    return bad
+
+
+def require_robot_sources(robots):
+    """Verify just the selected native drivers before preparing or constructing an episode. Never fetch."""
+    selected = set(robots).intersection(_MODELS)
+    if not selected:
+        return
+    with open(SOURCES) as stream:
+        sources = json.load(stream)
+    names = ["mujoco_menagerie"]
+    if "g1" in selected:
+        names.append("GR00T-WholeBodyControl")
+    for name in names:
+        problems = _check_source(name, sources[name], selected)
+        if problems:
+            rel, reason = problems[0]
+            raise RuntimeError(f"robot files: {name}/{rel}: {reason}; check the installation with fetch --check")
 
 
 def _git(args, cwd):
@@ -90,11 +162,6 @@ def fetch_source(name, src, into=None, say=print):
 
 
 # ------------------------------------------------------------------------------------------------------------------ asset pack
-def release():
-    with open(RELEASE, encoding="utf-8") as f:
-        return json.load(f)
-
-
 def _shard_file(source, shard, say):
     """The shard as a local file: `source` a folder (used in place) or a URL base (downloaded once into .cache/assets/<version>/)."""
     if urllib.parse.urlparse(source).scheme not in ("http", "https", "file"):
@@ -106,9 +173,11 @@ def _shard_file(source, shard, say):
     os.makedirs(os.path.dirname(local), exist_ok=True)
     url = source.rstrip("/") + "/" + shard["file"]
     say(f"assets: downloading {shard['file']} ({shard['bytes'] / 1e9:.2f} GB) from {url}")
-    with urllib.request.urlopen(url, timeout=600) as r, open(local + ".part", "wb") as f:
-        shutil.copyfileobj(r, f, 8 << 20)
-    os.replace(local + ".part", local)
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(local)) as tmp:
+        part = os.path.join(tmp, "download")
+        with urllib.request.urlopen(url, timeout=600) as r, open(part, "wb") as f:
+            shutil.copyfileobj(r, f, 8 << 20)
+        os.replace(part, local)
     return local
 
 
@@ -141,36 +210,51 @@ def _unpack(path, dest):
 
 
 def fetch_assets(source=None, dest=None, say=print):
-    """Download (or copy) the release's shards, check their SHA-256 and unpack them into dest (assets/ by default), then check
-    every file against the pack's manifest. Returns the list of problems."""
+    """Stage the pack on the destination filesystem. Only a fully verified pack becomes visible at dest."""
+    import zstandard
+
     rel = release()
-    dest = dest or ASSETS
-    source = source or rel["hf_dataset_url"]
-    if "<" in source:
-        return [("assets", f"the dataset URL is not published yet ({source}); give the shards' place with --assets-from <URL or folder>")]
-    if os.path.isdir(dest) and os.listdir(dest):
-        if os.path.isfile(os.path.join(dest, "manifest.json")) and not check_manifest(dest, say):
-            return []
-        return [("assets", f"{dest} already holds files that are not this release; move it away, or fetch into another folder with --assets-dir")]
-    os.makedirs(dest, exist_ok=True)
-    problems = []
-    for shard in rel["shards"]:
-        try:
-            path = _shard_file(source, shard, say)
-        except OSError as e:
-            problems.append((shard["file"], f"could not get it: {e}"))
-            continue
-        if not os.path.isfile(path):
-            problems.append((shard["file"], f"not found at {path}"))
-            continue
-        if os.path.getsize(path) != shard["bytes"] or sha_file(path) != shard["sha256"]:
-            problems.append((shard["file"], "differs from the release's size or SHA-256"))
-            continue
-        n = _unpack(path, dest)
-        say(f"assets: {shard['file']} checked and unpacked, {n} files")
-        if n != shard["files"]:
-            problems.append((shard["file"], f"{n} files unpacked, the release lists {shard['files']}"))
-    return problems + check_manifest(dest, say)
+    dest = os.path.realpath(dest or ASSETS)
+    item = "assets"
+    try:
+        if os.path.exists(dest):
+            if not os.path.isdir(dest):
+                return [(item, f"{dest} is not a directory")]
+            if os.listdir(dest):
+                problems = check_manifest(dest, say)
+                if not problems:
+                    return []
+                return [(item, f"{dest} already holds files ({problems[0][0]}: {problems[0][1]}); move it aside or use --assets-dir")]
+        if not rel["shards"]:
+            return [(item, "no archives listed for this build; see docs/install.md before preparing an offline pack")]
+        source = os.fspath(source or rel["hf_dataset_url"])
+        if "<" in source:
+            return [(item, f"the dataset URL is not published yet ({source}); give the shards' place with --assets-from <URL or folder>")]
+        parent = os.path.dirname(dest)
+        os.makedirs(parent, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent, prefix=".roboaide-fetch-") as tmp:
+            stage = os.path.join(tmp, "assets")
+            os.mkdir(stage)
+            for shard in rel["shards"]:
+                item = shard["file"]
+                path = _shard_file(source, shard, say)
+                if os.path.getsize(path) != shard["bytes"] or sha_file(path) != shard["sha256"]:
+                    return [(item, "differs from the release's size or SHA-256")]
+                n = _unpack(path, stage)
+                say(f"assets: {item} checked and unpacked, {n} files")
+                if n != shard["files"]:
+                    return [(item, f"{n} files unpacked, the release lists {shard['files']}")]
+            item = "assets"
+            problems = check_manifest(stage, say)
+            if problems:
+                return problems
+            # POSIX rename atomically refuses a nonempty directory, even if another fetch won the race.
+            if os.path.isdir(dest):
+                shutil.copymode(dest, stage)
+            os.rename(stage, dest)
+        return []
+    except (OSError, ValueError, http.client.HTTPException, tarfile.TarError, zstandard.ZstdError) as e:
+        return [(item, f"could not install the asset pack: {e}")]
 
 
 def check_manifest(dest=None, say=print):
@@ -178,8 +262,12 @@ def check_manifest(dest=None, say=print):
     dest = dest or ASSETS
     man = os.path.join(dest, "manifest.json")
     if not os.path.isfile(man):
-        return [("assets/manifest.json", "no asset pack here; run python -m roboaide.harness fetch (docs/assets.md)")]
-    files = {rel: e["sha256"] for rel, e in json.load(open(man, encoding="utf-8"))["files"].items()}
+        return [("assets/manifest.json", "no asset pack here; check the matching installation instructions in docs/install.md")]
+    try:
+        manifest = read_pack_manifest(dest, release(), strict=True)
+    except RuntimeError as e:
+        return [("assets/manifest.json", str(e))]
+    files = {rel: e["sha256"] for rel, e in manifest["files"].items()}
     bad = check_files(dest, files)
     extra = sorted(os.path.relpath(os.path.join(r, f), dest) for r, _, fs in os.walk(dest) for f in fs)
     extra = [p for p in extra if p not in files and p != "manifest.json"]
@@ -188,15 +276,14 @@ def check_manifest(dest=None, say=print):
 
 
 def run(check_only=False, assets_from=None, assets_only=False, assets_dir=None, say=print):
-    """Fetch (unless check_only) and check everything; returns the list of problems (empty: ready to run)."""
+    """Fetch (unless check_only) and check everything; returns file and environment problems, not scene compatibility."""
     problems = []
     if not assets_only:
         sources = {k: v for k, v in json.load(open(SOURCES)).items() if isinstance(v, dict)}
         for name, src in sources.items():
             if check_only:
-                dest = os.path.join(THIRD_PARTY, name)
-                bad = check_files(dest, src["files"])
-                say(f"{name}: {len(src['files']) - len(bad)} of {len(src['files'])} files match")
+                bad = _check_source(name, src)
+                say(f"{name}: {len(bad)} problem(s)" if bad else f"{name}: {len(src['files'])} files match")
                 problems += [(f"{name}/{rel}", why) for rel, why in bad]
             else:
                 problems += fetch_source(name, src, say=say)

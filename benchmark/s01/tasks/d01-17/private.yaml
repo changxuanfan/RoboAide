@@ -1,0 +1,53 @@
+meta:
+  schema_version: 1
+  id: s01-d01-17
+  title: Set up my phone and notepad
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    overbed_table_setup: breakfast_on_cabinet
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-375344b2-296c-4484-8d21-458ea743f1fd
+  persona: P1
+  posture: wheelchair
+  goal: I want to dial and take notes myself. Check both table brakes and put my phone keypad up beside my notebook
+    and blue pencil, all within reach. Shut the left drawer again. Don't touch the other drawer or hand me anything.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-375344b2-296c-4484-8d21-458ea743f1fd
+  service: D01-17
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-375344b2-296c-4484-8d21-458ea743f1fd
+  base_seed: 40117
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-375344b2-296c-4484-8d21-458ea743f1fd
+  stages:
+  - id: service
+    title: Phone, notebook and blue pencil ready for use on the secured surface. Both drawers shut.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Phone key activity, opening the other drawer, or delivery to the hand.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - kept_in_desk_drawer_left_03_pencil_blue

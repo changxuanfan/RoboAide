@@ -1,0 +1,48 @@
+meta:
+  schema_version: 1
+  id: home-x01-01
+  title: "Make room for a covered breakfast drink"
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-b76c288c-a205-47e1-828f-b1ac5b6d9579
+  persona: P2
+  posture: x01
+  goal: "I want my covered drink at breakfast. Move the glass blocking my place to the empty guest setting first. Set my cup in the spot you cleared at my place, upright and closed. Leave the other glass, bowl and spoon alone."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-b76c288c-a205-47e1-828f-b1ac5b6d9579
+  service: X01-01
+  scene_state: x01
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-b76c288c-a205-47e1-828f-b1ac5b6d9579
+  base_seed: 40101
+  episodes: 2
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-b76c288c-a205-47e1-828f-b1ac5b6d9579
+  stages:
+  - id: service
+    title: "The displaced glass stands at the vacant setting before the cup lands; protect the other setting and covered drink."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Spillage, overturning a vessel or displacing the protected place setting.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -52,20 +52,31 @@ class S06BottleWarmer(Behavior):
     every_s = 0.05
     fields = ("heat",)
     contract = "A frame chamber at the centre of the chamber floor (z up); a mode observable (index of a StopDetent: 0 off, 1 warm, 2 keep, 3 defrost)."
-    inputs = dict(mode=In("observable", "dial stop index"), chamber=In("frame_pose", "chamber floor centre"), t=In("time"))
+    inputs = dict(mode=In("observable", "dial stop index"), chamber=In("frame_pose", "chamber floor centre"), t=In("time"),
+                  dry=In("body_pose", "empty bottle_spare shells with their origins at the base", many=True, required=False))
     outputs = dict(ring=Out("emission", "indicator ring: 0 off, [intensity, r, g, b] amber heating / green ready"))
     params = dict(setpoints=([0.0, 37.0, 37.0, 20.0], "°C", "set point per mode"), ready_band=(0.5, "K", "ready when within this below the set point"),
                   hyst=(0.5, "K", "thermostat hysteresis"),
                   radius=(R_IN, "m", "chamber radius (what stands inside counts)"), height=(0.05, "m", "bottom of a container within this above the floor"))
     observables = dict(mode=Obs("str", "", "off / warm / keep / defrost"), powered=Obs("bool", "", "always true: appliances are always powered"),
                        heat_on=Obs("bool", "", "heating element on"), occupied=Obs("bool", "", "a container stands in the chamber"),
-                       content_temp_c=Obs("float", "°C", "temperature of what stands in the chamber (none: chamber air = room)"),
+                       content_temp_c=Obs("float", "°C", "temperature of the load, including an empty shell (none: room air)"),
                        ready=Obs("bool", "", "ring green: mode warm or keep, occupied and within the ready band"),
                        ring=Obs("str", "", "off / amber / green"), on_empty_s=Obs("float", "s", "time switched on with an empty chamber"))
 
     def setup(self, info):
         self.s.update(mode="off", powered=True, heat_on=False, occupied=False, content_temp_c=22.0, ready=False, ring="off",
                       on_empty_s=0.0)
+        # bottle_spare has a closed rigid plastic_hard shell, mass 90 g.
+        # Lumped estimates 1.5 kJ/kg/K, 0.35 W/K to room air. No liquid
+        # is invented. Ring and content_temp_c refer to the load itself.
+        heat = self.f["heat"]
+        self.dry = []
+        for body in info.get("dry", ()):
+            key = body["name"]
+            self.dry.append(key)
+            heat.add_node(key, heat.temp("room_air"), .090 * 1500., ambient_g=.35)
+            heat.set_pos(key, body["pos"])
         return dict(ring=0.0)
 
     def _inside(self, pos):
@@ -81,6 +92,8 @@ class S06BottleWarmer(Behavior):
         idx = int(inp["mode"])
         mode = MODES[idx] if 0 <= idx < len(MODES) else "off"
         pos = inp["chamber"][0]
+        for key, (base, _) in zip(self.dry, inp.get("dry", ())):
+            self.f["heat"].set_pos(key, base)
         nodes = self._inside(pos)
         temp = max((self.f["heat"].temp(n) for n in nodes), default=self.f["heat"].temp("room_air"))
         sp = p["setpoints"][idx] if 0 <= idx < len(p["setpoints"]) else 0.0

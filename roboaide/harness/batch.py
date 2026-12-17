@@ -12,15 +12,19 @@ is resumed from its checkpoint, the rest are started. Nothing but `machine` may 
 The model tools log in once per machine, in their own folders under the cache directory (machine.model_home: own), so a batch
 neither reads nor writes the user's personal Claude Code or Codex history; `preflight` says how when the login is missing.
 """
+import fcntl
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import cores as cores_
-from . import config, records, runner
+from .. import paths
+from . import config, fetch, records, runner
 from .agent.util import sha_file
 
 ROOT = runner.ROOT
@@ -144,11 +148,74 @@ def probe_models(cfg, binaries=None):
     return out
 
 
-def _index_line(ep, folder, tar):
+def check_inputs(cfg):
+    """Check the batch before asking any model tool to log in or make a request."""
+    if not config.episodes(cfg):
+        raise config.ConfigError([("select", "the selection contains no episodes")])
+    from .task import DEVELOPMENT
+    tasks = cfg["select"]["tasks"]
+    problems = list(config.selection_problems(tasks, DEVELOPMENT.get(cfg["scene"], {}), cfg["formal"] or not cfg["dev"]))
+    if problems:
+        raise config.ConfigError(problems)
+    if cfg["formal"]:
+        paths.check_pack(strict=True)
+    fetch.require_robot_sources(cfg["select"]["robots"])
+
+
+def _check_owner(cfg, ep, tasks_root, source):
+    """A matching path alone does not identify a resumed episode or an unindexed archive."""
+    from .task import Task
+    manifest = records.read_json_member(source, records.MANIFEST)
+    task = Task(os.path.join(tasks_root, ep["task"]))
+    model = cfg["models"][ep["model"]]
+    agent = manifest["agents"]["robot"]
+    dev = cfg["dev"]
+    budget = runner.episode_budget(dev.get("set"), {"time_s": float(dev["budget_h"]) * 3600} if "budget_h" in dev else {})
+    if cfg["formal"] and manifest.get("asset_manifest_sha256") != paths.pack_release()["manifest_sha256"]:
+        raise records.SealError(f"{source} does not identify the required asset pack")
+    images = dev.get("images", runner.scene_options(task).get("images"))
+    if (manifest["run_id"] != config.episode_name(ep) or manifest["formal"] is not cfg["formal"]
+            or manifest["code"]["tree_sha"] != (cfg.get("release") or runner.code_version()["tree_sha"])
+            or manifest["config"]["overrides"] != dev.get("set", {})
+            or manifest["budget"]["time_s"] != budget["time_s"]
+            or manifest["tool_profile"] != (dev.get("profile") or task.public["tool_profile"])
+            or manifest["task"].get("calibration") != task.calibration
+            or manifest["task"]["id"] != task.id or manifest["task"]["hashes"]["task"] != task.hashes()["task"]
+            or manifest["scene"]["id"] != task.scene or manifest["scene"]["options"]["robot"] != ep["robot"]
+            or manifest["scene"]["options"].get("images") != images
+            or manifest["randomization"] != runner.realize(task, ep["episode"])
+            or (agent["kind"], agent["model"], agent.get("effort")) != (model["harness"], model["model"], model["effort"])):
+        raise records.SealError(f"{source} does not belong to the selected episode")
+    if os.path.isdir(source):
+        spec = records.read_json_member(source, os.path.join(runner.WORKSPACE, "agent.json"))
+        if spec != {k: agent[k] for k in ("kind", "model", "effort") if k in agent}:
+            raise records.SealError(f"{source} has a different agent than its manifest")
+    return task.id
+
+
+def _index_line(cfg, ep, tasks_root, tar, previous=None):
+    size, digest = os.path.getsize(tar), sha_file(tar)
+    if previous and (size != previous["bytes"] or digest != previous["sha256"]):
+        raise records.SealError(f"{tar} differs from the indexed archive")
+    task_id = _check_owner(cfg, ep, tasks_root, tar)
     res = records.read_result(tar)
-    g = res.get("grade") or {}
-    return dict(ep, name=config.episode_name(ep), state=res.get("state"), terminated=g.get("terminated"), valid=g.get("valid"), success=g.get("success"),
-                milestone_score=g.get("milestone_score"), efficiency=g.get("efficiency"), file=os.path.basename(tar), bytes=os.path.getsize(tar), sha256=sha_file(tar))
+    g = res["grade"]
+    if res["state"] != "finished" or g["task_id"] != task_id or not isinstance(g["valid"], bool):
+        raise records.SealError(f"{tar} has no finished result for this task")
+    if previous is None:
+        # A crash after sealing but before indexing leaves no outer checksum. Verify the embedded ones.
+        for member in (records.MANIFEST, records.LOG, records.MOTION):
+            with records._open_member(tar, member) as f:
+                sha = hashlib.file_digest(f, "sha256").hexdigest()
+                if res["files"][member] != dict(bytes=f.tell(), sha256=sha):
+                    raise records.SealError(f"{tar} has a damaged {member}")
+    row = dict(ep, name=config.episode_name(ep), state=res["state"], terminated=g["terminated"], valid=g["valid"], premise_ok=g.get("premise_ok"), success=g["success"],
+               milestone_score=g["milestone_score"], efficiency=g["efficiency"], file=os.path.basename(tar), bytes=size, sha256=digest)
+    from .task import DEVELOPMENT
+    calibration = DEVELOPMENT.get(cfg["scene"], {}).get(ep["task"])
+    if calibration:
+        row["calibration"] = calibration
+    return row
 
 
 def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
@@ -157,16 +224,19 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
     name = config.episode_name(ep)
     d, tar = os.path.join(folder, name), os.path.join(folder, name + ".tar")
     if os.path.exists(tar):
-        return _index_line(ep, folder, tar)
+        return _index_line(cfg, ep, tasks_root, tar)
     model, mach, dev = cfg["models"][ep["model"]], cfg["machine"], cfg["dev"]
     if not os.path.isdir(d):
         budget = dict(wall_cap_s=float(mach["wall_limit_h"]) * 3600.0, **({"time_s": float(dev["budget_h"]) * 3600.0} if "budget_h" in dev else {}))
         so = dict(robot=ep["robot"], threads=mach["threads"], depth_threads=depth_threads(cfg), render_device=mach["render_device"],
-                  render_cache=mach["render_cache"] if os.path.isabs(mach["render_cache"]) else os.path.join(ROOT, mach["render_cache"]), render_cache_gb=mach["render_cache_gb"],
+                  render_cache=os.path.join(ROOT, mach["render_cache"]) if mach["render_cache"] and not cfg["formal"] else None,
+                  render_cache_gb=mach["render_cache_gb"],
                   **({"images": dev["images"]} if "images" in dev else {}))
         runner.prepare_run(os.path.join(tasks_root, ep["task"]), folder, episode=ep["episode"], run_id=name, motion=mach["motion"],
                            robot_agent=dict(kind=model["harness"], model=model["model"], **({"effort": model["effort"]} if model.get("effort") else {})),
                            scene_options=so, tool_profile=dev.get("profile"), overrides=dev.get("set"), budget=budget, formal=cfg["formal"])
+    else:
+        _check_owner(cfg, ep, tasks_root, d)
     if runner.state(d) != "finished":
         binary = binary or mach["claude" if model["harness"] == "claude_code" else "codex"]
         runner.run_model_tool(d, resume=runner.state(d) == "interrupted", max_resumes=mach["max_resumes"], resume_wait_s=tuple(mach["resume_wait_s"]),
@@ -178,28 +248,75 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
     if not records.check_sealed(d, tar):
         os.unlink(tar)
         raise RuntimeError(f"{name}: the sealed file does not match the folder; the folder is kept")
+    row = _index_line(cfg, ep, tasks_root, tar)
     shutil.rmtree(d)
-    return _index_line(ep, folder, tar)
+    return row
 
 
-def run(cfg, tasks_root, binaries=None, say=print):
-    """Run or continue a batch. `binaries`: {harness: command} to use instead of machine.claude / machine.codex (tests).
-    Returns {"folder", "episodes", "sealed", "open": [names not finished this time]}."""
-    folder = config.batch_dir(cfg, ROOT)
-    config.freeze(cfg, folder, release=runner.code_version()["tree_sha"])
-    eps = config.episodes(cfg)
-    done = {}
-    index_path = os.path.join(folder, INDEX)
-    if os.path.exists(index_path):
-        with open(index_path, encoding="utf-8") as f:
+def _restore_index(cfg, tasks_root, folder, eps):
+    """Reconstruct one row per verified archive, ignoring missing files and a torn last line."""
+    index = os.path.join(folder, INDEX)
+    old, done = {}, {}
+    if os.path.exists(index):
+        with open(index, "rb") as f:
             for line in f:
                 try:
                     row = json.loads(line)
-                    done[row["name"]] = row
                 except ValueError:
-                    pass
-    todo = [e for e in eps if config.episode_name(e) not in done or not os.path.exists(os.path.join(folder, done[config.episode_name(e)]["file"]))]
-    lock, open_names = threading.Lock(), []
+                    continue
+                if isinstance(row, dict) and isinstance(row.get("name"), str):
+                    old[row["name"]] = row
+    for ep in eps:
+        name = config.episode_name(ep)
+        tar = os.path.join(folder, name + ".tar")
+        if os.path.exists(tar):
+            try:
+                done[name] = _index_line(cfg, ep, tasks_root, tar, old.get(name))
+            except Exception as e:
+                raise records.SealError(f"cannot resume {name}: {e}") from e
+    if done or os.path.exists(index):
+        tmp = index + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            for row in done.values():
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, index)
+    return done
+
+
+def run(cfg, tasks_root, binaries=None, say=print, before_start=None):
+    """Run or continue a batch, with one writer for the batch folder. Tests may substitute model tool commands via binaries.
+    Returns {"folder", "episodes", "sealed", "open": [names not finished this time]}."""
+    check_inputs(cfg)
+    folder = config.batch_dir(cfg, ROOT)
+    os.makedirs(folder, exist_ok=True)
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as e:
+            raise RuntimeError(f"another launcher is running this batch in {folder}") from e
+        release = runner.code_version()["tree_sha"]
+        eps = config.episodes(cfg)
+        frozen = config.freeze(cfg, folder, release=release, check_only=True)
+        done = _restore_index(frozen, tasks_root, folder, eps)
+        if before_start and len(done) < len(eps):
+            before_start(cfg)
+        frozen = config.freeze(cfg, folder, release=release)
+        _run_pending(frozen, tasks_root, folder, eps, done, binaries, say)
+        missing = sorted(config.episode_name(e) for e in eps if config.episode_name(e) not in done)
+        return dict(folder=folder, episodes=len(eps), sealed=len(done), open=missing)
+    finally:
+        os.close(fd)
+
+
+def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
+    todo = [e for e in eps if config.episode_name(e) not in done]
+    if not todo:
+        return
+    index_path = os.path.join(folder, INDEX)
+    lock = threading.Lock()
     gpus = cfg["machine"]["gpu"] if isinstance(cfg["machine"]["gpu"], list) else [cfg["machine"]["gpu"]]
 
     def worker(slot):
@@ -218,19 +335,20 @@ def run(cfg, tasks_root, binaries=None, say=print):
                 say(f"{name}: {type(e).__name__}: {e}")
             with lock:
                 if row is None:
-                    open_names.append(name)
                     say(f"{name}: not finished (left in its folder; start the batch again to resume it)")
                 else:
-                    with open(index_path, "a", encoding="utf-8") as f:
-                        f.write(json.dumps(row, ensure_ascii=False) + "\n")
-                        f.flush()
-                        os.fsync(f.fileno())
+                    try:
+                        with open(index_path, "a", encoding="utf-8") as f:
+                            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+                            f.flush()
+                            os.fsync(f.fileno())
+                    except OSError:
+                        todo.clear()  # do not launch more episodes on a full disk
+                        raise
                     done[name] = row
                     say(f"{name}: {row['terminated']}  success={row['success']}  score={row['milestone_score']}  {round(time.time() - t0)} s  {row['bytes'] // 1024} KB")
 
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(cfg["machine"]["parallel"])]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    return dict(folder=folder, episodes=len(eps), sealed=sum(1 for e in eps if config.episode_name(e) in done), open=sorted(open_names))
+    # Propagate unexpected worker failures, including errors writing the index, to the caller.
+    workers = min(len(todo), cfg["machine"]["parallel"])
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(worker, range(workers)))

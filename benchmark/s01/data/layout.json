@@ -322,7 +322,7 @@
 {"object": "pack_oats", "xy": [1.895, -1.65], "yaw": 90.0, "z": 1.3048100487899776, "mass": 0.72, "fixed": false},
 {"object": "pack_tea", "xy": [1.91, -0.3], "yaw": 95.0, "z": 0.7399999998807907, "fixed": false},
 {"object": "newspaper0", "xy": [1.56, -2.05], "yaw": -85.0, "z": 0.759764988651525, "mass": 0.09, "fixed": false},
-{"object": "set_top_box", "xy": [1.91, -0.15999999999999998], "yaw": 90.0, "z": 0.7399999998807907, "mass": 0.3, "fixed": false},
+{"object": "set_top_box", "xy": [1.9083, -0.15999999999999998], "yaw": -90.0, "z": 0.7399999998807907, "mass": 0.3, "fixed": false},
 {"object": "photo_frame_family", "xy": [1.91, -0.462], "yaw": 180.0, "z": 0.7399999998807907, "mass": 0.3, "fixed": false},
 {"object": "remote_ac_wall", "name": "remote_ac", "xy": [1.91, -0.64], "yaw": 95.0, "z": 0.7399999998807907, "mass": 0.09, "fixed": false},
 {"object": "kettle", "xy": [1.73, 0.13], "yaw": -90.0, "z": 0.3559349988848056, "mass": 0.9, "fixed": false},

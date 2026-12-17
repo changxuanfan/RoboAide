@@ -135,7 +135,7 @@ CONTACT = {
 # Under the default soft limit that flap actually overshoots the stop by 7° and rests at 97°.
 # The impedance of every limit is LIMIT_SOLIMP_LIGHT below (0.99-0.9999).
 LIMIT_SOLREF = "0.005 1.5"
-FLOOR = "laminate_floor"        # floor and walls are written in s01.py / the room asset; this names the material they should use
+FLOOR = "laminate_floor"        # floor and walls are written by the room's build / the room asset; this names the material they should use
 
 # ---------------------------------------------------------------- rules for light objects and light parts (always on)
 # Mechanism (MuJoCo docs modeling.rst "Solver parameters", computation/index.rst "Parameters"; measured with MuJoCo 4.0.1):
@@ -543,7 +543,7 @@ def geom_attr(material, condim=None, wheel=None, light=False, roll=None):
     if light:
         c = LIGHT_CONTACT
         s += f' solref="{c["solref"]}" solimp="{c["solimp"]}"'
-    elif cls != "hard":                              # hard is the global default in world.py and is not written
+    elif cls != "hard":                              # hard is the model's global default and is not written
         c = contact_class(cls)
         s += f' solref="{c["solref"]}" solimp="{c["solimp"]}"'
     if m.get("priority") or wheel:                   # wheels get priority=1 too: torsional and rolling friction are the wheel's own, not the
@@ -580,7 +580,7 @@ def geom_attr(material, condim=None, wheel=None, light=False, roll=None):
 #                      over-centre angle (where the gravity torque on it changes sign): past it the open end is a rest of its own (a
 #                      pail lid at 105 deg, a carry handle laid over)
 #   stow       (fold) the object's other parts of this role are stowed first when one of them is worked: a wheelchair's footplates
-#              go up before it folds (the workshop bench holds them at their far end, as it holds the latches open)
+#              go up before it folds (the role bench holds them at their far end, as it holds the latches open)
 #   Parts that a hand moves only through another part (the trailing leaves of a telescopic sliding door, pushed along by the leading
 #   leaf) are linkage: the set is operated, and judged, at the leaf the hand moves.
 #              Roles without a band (generic, wheel, linkage, ...) are not operated by a hand.
@@ -590,8 +590,8 @@ def geom_attr(material, condim=None, wheel=None, light=False, roll=None):
 #              grip torque grows with the knob's size).
 #   Sources of the bands: ADA 2010 Standards 404.2.9 (interior doors <= 22.2 N) and 309.4 (operable parts <= 22.2 N); switch and
 #   push-button datasheets (tactile buttons 1.5-5 N over 1-3 mm; NKK maintained rockers 1.84 N); ball-bearing drawer runners 2-5 N
-#   (the 1.5 N floor plus a creep check: owner decision); re-closed screw caps 0.2-0.6 N m (owner decision); mop-wringer pedals
-#   50-150 N; child-safety catches: two actions (press, then pull or slide), each 2-30 N, never force alone (owner decision).
+#   (the 1.5 N floor plus a creep check: project choice); re-closed screw caps 0.2-0.6 N m (project choice); mop-wringer pedals
+#   50-150 N; child-safety catches: two actions (press, then pull or slide), each 2-30 N, never force alone (project choice).
 ROLES = {
     # 38 kg door: damping about 7, friction about 0.8 N·m; a little over 1 N at the handle moves it
     "door":          dict(zh="room door", tau=1.5, f0=0.30, fI=0.05, band=(5.0, 22.2, "N"), kind="hold"),

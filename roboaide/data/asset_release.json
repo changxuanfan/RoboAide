@@ -1,48 +1,8 @@
 {
- "version": "0.3.0",
- "hf_dataset_url": "https://huggingface.co/datasets/fanchangxuan/roboaide-assets/resolve/v0.3.0/",
- "hf_uploaded": true,
- "note": "The asset pack's shards: python -m roboaide.harness fetch downloads them from hf_dataset_url (or --assets-from), checks size and sha256, and unpacks them into assets/.",
- "shards": [
-  {
-   "name": "objects",
-   "file": "objects.tar.zst",
-   "bytes": 1652094835,
-   "sha256": "7191633e919667c8d72143f2fbfa78f9fcdbb49592c8c31ea3c5eaaad86981e3",
-   "files": 5620,
-   "unpacked_bytes": 2344966992
-  },
-  {
-   "name": "library",
-   "file": "library.tar.zst",
-   "bytes": 2581068233,
-   "sha256": "26f5213467adc32a9392dbb871fd9669f57c1363cdf04348ccd4a5d58fbac622",
-   "files": 4388,
-   "unpacked_bytes": 2835867212
-  },
-  {
-   "name": "prints",
-   "file": "prints.tar.zst",
-   "bytes": 225184456,
-   "sha256": "e924e32ec64efe70c1a11af8ccdd2dfa420d72ac23ee4b1e4e875dcd17cdde33",
-   "files": 922,
-   "unpacked_bytes": 228939775
-  },
-  {
-   "name": "resident",
-   "file": "resident.tar.zst",
-   "bytes": 19325973,
-   "sha256": "ffb3dc7f9ab33d58b9b2910bf4625432c0e0fac57e7ead0bb6ddcbfcae8d4063",
-   "files": 60,
-   "unpacked_bytes": 21823879
-  },
-  {
-   "name": "wear",
-   "file": "wear.tar.zst",
-   "bytes": 6693440,
-   "sha256": "5c7ccb5ca6fc6384be6b41bdb197bfc335877a5c6d26638497186b2ebbc43153",
-   "files": 77,
-   "unpacked_bytes": 6847312
-  }
- ]
+ "version": "0.3.1+local.noprops1",
+ "manifest_sha256": "28e160767694b9a93420aab0bb5cb432553779e0a49644820a2e595897ca9b78",
+ "hf_dataset_url": "<private offline derivative; no published archives>",
+ "hf_uploaded": false,
+ "note": "No shard set. Use the authorized local filtering recipe on the verified original pack, then fetch --assets-only --check.",
+ "shards": []
 }

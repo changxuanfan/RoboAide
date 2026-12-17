@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-11
+  title: Switch from television to quiet radio with privacy
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    lite: false
+    lighting_time: night
+    robot_pose: aisle_north
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-297ea453-ff1e-4faf-a028-ad458c871381
+  persona: P1
+  posture: armchair
+  goal: I'd rather listen to the radio. Turn the TV off first, start the shelf radio at its quietest setting
+    and draw both heavy curtains most of the way.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-297ea453-ff1e-4faf-a028-ad458c871381
+  service: D01-11
+  scene_state: armchair
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-297ea453-ff1e-4faf-a028-ad458c871381
+  base_seed: 40111
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-297ea453-ff1e-4faf-a028-ad458c871381
+  stages:
+  - id: service
+    title: Television off first, radio playing only on its lowest seated dial setting and both drapes below
+      one quarter.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Playback with an unseated or louder dial or without prior and continuing television shutdown.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

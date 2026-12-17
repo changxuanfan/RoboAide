@@ -133,7 +133,7 @@ def registry(cameras):
     return r
 
 
-# wheelchair v2: entries of an older chair record that are NOT applied: the brake, its new
+# The current wheelchair: entries of an older chair record that are NOT applied: the brake, its new
 # shoe arm and roller, the pad (now its spring compression), the chair's internals and the cushion. set_wheelchair("parked") locks the
 # brakes (lever, shoe arm, pad at WC_LOCK, in qpos0) and the cushion stays at its layout pose, centred on the seat rails.
 CHAIR_STALE = ("wheelchair_brake_", "wheelchair_shoe_", "wheelchair_shoearm_", "wheelchair_roller_", "wheelchair_fold",
@@ -253,6 +253,7 @@ def build(scene_state="empty", persona=None, options=None):
         b.evidence = breakfast.Evidence(b)
         b.breakfast = breakfast.History(b)
     b.light_time = opt["time"]
+    b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
         from roboaide.resident.render_look import with_people

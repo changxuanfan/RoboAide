@@ -538,6 +538,18 @@ class Body:
                         # the body" and their own pose is skipped in kinematics; to change the pose at run time this flag must be
                         # cleared, otherwise a changed geom_quat has no effect
                         self.m.geom_sameframe[g] = 0
+        if self._blend:
+            # Slerp with two keyframes is one rotation followed by a fraction of
+            # the relative rotation. All endpoints are fixed for this body.
+            ids, _, start, end = zip(*self._blend)
+            self._blend_ids = np.asarray(ids)
+            self._blend_start = R.from_quat([a[1] for a in start], scalar_first=True)
+            finish = R.from_quat([b[1] for b in end], scalar_first=True)
+            self._blend_rotation = (self._blend_start.inv() * finish).as_rotvec()
+            self._blend_linear = [
+                (np.array([a[j] for a in start]), np.array([b[j] for b in end]))
+                for j in (0, 2, 3, 4)  # position, size, bounding radius and AABB
+            ]
         self._hips, self._knees, self._elbows = {}, {}, {}           # for the flexed-elbow set
         for name, qi, _d, _k in self.hinges:                        # hips, knees, elbows use the flexion axis (contact_body.HingeFlex)
             nm = list(self.jio.dof_names(name))
@@ -563,25 +575,33 @@ class Body:
             w[f"upperarm01.{side}"] = w[f"lowerarm01.{side}"] = elbow_weight(joint_flex_deg(lim, d.qpos))
         return w
 
-    def update_shape(self, force=False):
+    def update_shape(self, force=False, saved=None):
         """Move the collision geoms of pelvis, lower trunk and thighs to the positions for the current hip flexion. Does nothing while
-        the hip angles do not change."""
+        the hip angles do not change. A checkpoint replays the exact weights last written to the model: the threshold below
+        can leave them slightly different from the weights calculated from the current joint angles."""
         if not self._blend:
             return
-        from scipy.spatial.transform import Rotation as _R
-        from scipy.spatial.transform import Slerp
-        w = self.sit_weights()
+        w = self.sit_weights() if saved is None else None
         m = self.m
-        for g, bone, a, b in self._blend:
-            wb = w.get(bone, 0.0)
+        changed, weights = [], []
+        for i, (g, bone, _, _) in enumerate(self._blend):
+            wb = w.get(bone, 0.0) if saved is None else saved[g]
+            if saved is not None and not 0 <= wb <= 1:
+                raise ValueError("blend weights must lie in [0, 1]")
             if not force and abs(wb - self._w.get(g, -1.0)) < 1e-4:
                 continue
-            self._w[g] = wb
-            m.geom_pos[g] = (1 - wb) * a[0] + wb * b[0]
-            m.geom_quat[g] = Slerp([0, 1], _R.from_quat([a[1], b[1]], scalar_first=True))([wb]).as_quat(scalar_first=True)[0]
-            m.geom_size[g] = (1 - wb) * a[2] + wb * b[2]
-            m.geom_rbound[g] = (1 - wb) * a[3] + wb * b[3]
-            m.geom_aabb[g] = (1 - wb) * a[4] + wb * b[4]
+            changed.append(i)
+            weights.append(wb)
+        if changed:
+            ids = self._blend_ids[changed]
+            t = np.asarray(weights)[:, None]
+            turn = R.from_rotvec(t * self._blend_rotation[changed])
+            m.geom_quat[ids] = (self._blend_start[changed] * turn).as_quat(scalar_first=True)
+            fields = (m.geom_pos, m.geom_size, m.geom_rbound, m.geom_aabb)
+            for field, (a, b) in zip(fields, self._blend_linear):
+                u = t[:, 0] if field.ndim == 1 else t
+                field[ids] = (1 - u) * a[changed] + u * b[changed]
+            self._w.update(zip(ids.tolist(), weights))
         from .contact_body import sync_proxies
         sync_proxies(m)              # the self-collision proxies follow the sitting blend
     # ---- every step

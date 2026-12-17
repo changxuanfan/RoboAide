@@ -22,14 +22,14 @@ import time
 
 from roboaide import paths
 
-from . import RPC_VERSION, VERSION, records, rules
+from . import RPC_VERSION, VERSION, fetch, records, rules
 from .agent import jail
 from .agent.util import canon, read_json, sha, sha_file, write_json
 from .episode import WORKSPACE
 
 ROOT = jail.ROOT
 CODE_DIRS = ("roboaide", "benchmark")          # the engine and the scenes: every .py file under them goes into the code version
-CODE_FILES = ()
+CODE_FILES = ("benchmark/scenes.yaml",)
 
 
 def code_version():
@@ -129,6 +129,12 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
     runs_root = os.path.abspath(runs_root) if runs_root else os.path.join(ROOT, "runs")
     run_id = run_id or f"{task.id}__ep{episode}__{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}"
     run_dir = os.path.join(runs_root, run_id)
+    if formal and task.calibration:
+        raise ValueError("calibration tasks cannot run as formal episodes")
+    if formal:
+        pack = paths.check_pack(strict=True)
+    options = globals()["scene_options"](task, scene_options)
+    fetch.require_robot_sources([options.get("robot")])
     os.makedirs(run_dir)
     robot_agent = robot_agent or dict(kind="scripted", calls=[dict(tool="done")])
     for k in (overrides or {}):
@@ -138,7 +144,7 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
     manifest = dict(
         schema_version=1, run_id=run_id, created=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         task=dict(id=task.id, dir=os.path.relpath(task.dir, ROOT), split=task.meta["split"], task_class=task.meta["class"], hashes={k: v for k, v in task.hashes().items() if k != "files"}),
-        scene=dict(id=task.scene, options=globals()["scene_options"](task, scene_options)),
+        scene=dict(id=task.scene, options=options),
         code=code_version(),
         randomization=realize(task, episode),
         agents=dict(robot=dict(public(robot_agent), n_scripted_calls=len(robot_agent.get("calls", ())), system_prompt_sha=_prompt_sha(_robot_prompt_name(task, scene_options))),
@@ -149,6 +155,10 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
         config=dict(overrides=dict(overrides or {}), constants={k: v[0] for k, v in rules.CONSTANTS.items()}),
         isolation=dict(mode=isolation), records=dict(motion=motion), formal=bool(formal),
         host=dict(python=platform.python_version(), platform=platform.platform(), mujoco=_mujoco_version()))
+    if task.calibration:
+        manifest["task"]["calibration"] = task.calibration
+    if formal:
+        manifest["asset_manifest_sha256"] = pack
     write_json(os.path.join(run_dir, records.MANIFEST), manifest)
     ws = os.path.join(run_dir, WORKSPACE)
     os.makedirs(os.path.join(ws, "tmp"))
@@ -218,12 +228,25 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
     images pass True, replay does not render."""
     from .episode import Episode
     from .task import Task
+    if run_dir is not None and manifest.get("formal"):
+        pack = paths.check_pack(strict=True)
+        if manifest.get("asset_manifest_sha256", pack) != pack:
+            raise RuntimeError("The asset manifest differs from the one recorded for this episode.")
     task = Task(os.path.join(ROOT, manifest["task"]["dir"]))
+    if task.calibration and manifest.get("formal"):
+        raise RuntimeError("calibration tasks cannot resume as formal episodes")
+    if manifest["task"].get("calibration", task.calibration) != task.calibration:
+        raise RuntimeError("recorded calibration id differs from the selected task")
     h = task.hashes()["task"]
     if h != manifest["task"]["hashes"]["task"]:
         raise RuntimeError(f"the files of task {task.id} do not match the hash recorded in the manifest (manifest {manifest['task']['hashes']['task'][:12]}, "
                            f"now {h[:12]}); a changed task needs a new episode")
-    b, realized = build_backend(task, manifest["randomization"], manifest["scene"].get("options"), before_settle=prewarm_images if prewarm else None)
+    options = manifest["scene"].get("options")
+    fetch.require_robot_sources([(options or {}).get("robot")])
+    # Old manifests may still name a shared render directory. Formal episodes always start cold, including on resume.
+    if manifest.get("formal") and options and "render_cache" in options:
+        options = dict(options, render_cache=None)
+    b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if prewarm else None)
     if play_opening and hasattr(b, "play_opening"):
         b.play_opening()
     log = log or records.EpisodeRecords(run_dir, (manifest.get("records") or {}).get("motion", "compact"))
@@ -254,7 +277,7 @@ def assets_digest(root=None):
     mismatch between them is not taken for nondeterminism.
     Two hashes, two scopes: this digest covers the physics inputs and goes into every episode's start note; freezing a pack release
     (and re-baselining against it) uses a manifest hash over every file of the pack (meshes, textures and licences included), kept
-    with the release, not with the episodes."""
+    with the release and in new formal episode manifests."""
     root = root or paths.OBJECTS
     h = hashlib.sha256()
     for name in sorted(os.listdir(root)):
@@ -676,14 +699,26 @@ def replay(run_dir):
     fp_logged = start.get("model_fingerprint")
     fp_now = fingerprint(ep.b.model)                               # a scene or an asset changed after the episode: every hash below will differ; say that first
     assets_logged, assets_now = start.get("assets_digest"), ep.start_info["assets_digest"]
+    pack_logged = manifest.get("asset_manifest_sha256")
+    pack_now = None
+    if pack_logged is not None:
+        try:
+            pack_now = sha_file(os.path.join(paths.ASSETS, "manifest.json"))
+        except OSError:
+            pack_now = None  # report the missing or unreadable manifest as a scene change
     ep.begin()
     bad = ep.fast_forward(list(records.records(run_dir, "call")), mute=False)
     if ep.s["over"] is None:
         ep.external_end(old.get("terminated", "agent_stopped"))
+        # The budget can expire before a call starts. Other endings need a recorded final call.
+        if ep.s["over"] != "budget_time":
+            bad.append((ep.cur_call, None, ep.last_hash))
     diffs = _grade_diff(old, ep.grade)
-    return dict(match=not diffs, grade_diffs=[dict(path=p, logged=a, replayed=b) for p, a, b in diffs], state_hash_mismatches=[dict(call=c, logged=a, replayed=b) for c, a, b in bad],
+    return dict(match=not diffs and not bad, grade_diffs=[dict(path=p, logged=a, replayed=b) for p, a, b in diffs],
+                state_hash_mismatches=[dict(call=c, logged=a, replayed=b) for c, a, b in bad],
                 calls=ep.s["calls"], steps=ep.s["steps"], perf=ep.grade["perf"],
-                scene_changed=(fp_logged is not None and fp_logged != fp_now) or (assets_logged is not None and assets_logged != assets_now),
+                scene_changed=(fp_logged is not None and fp_logged != fp_now) or (assets_logged is not None and assets_logged != assets_now) or pack_logged != pack_now,
+                asset_manifest_sha256=dict(logged=pack_logged, replayed=pack_now),
                 model_fingerprint=dict(logged=fp_logged, replayed=fp_now), assets_digest=dict(logged=assets_logged, replayed=assets_now))
 
 

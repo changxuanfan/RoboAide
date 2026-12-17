@@ -16,7 +16,7 @@ The tailor re-derives each garment for the member instead (appearance only; no s
   3. folds: the high-frequency part of the S01 distance field (what a 15-pass Laplacian of it removes) is added back at
      `fold` x its size, so the garment keeps soft cloth folds at elbows, knees and hem without the lumps.
 The result is stored as tailored_<hash>.npz by body mesh, garment and parameters (like the layer cache): read from the pack's
-assets/resident/ when published there, otherwise derived once into the user cache (roboaide.paths.USER_CACHE).
+assets/resident/ when published there, otherwise derived once in process-local scratch space.
 """
 import hashlib
 import os
@@ -387,6 +387,11 @@ def over(P, inner, skin, gap=0.003, reach=0.03):
     return P
 
 
+def garment_vertex_key(vertices):
+    """For cache keys only. Use a fixed 0.24 micrometre grid because float32 preserves Anny's thread-dependent noise near zero."""
+    return np.rint(np.asarray(vertices, float) * 2**22).astype("<i4").tobytes()
+
+
 def cached_tailor(name, Pg, Fg, V_src, V_dst, F_skin, params, cache_dirs, host=None, inner=None):
     """cache_dirs: (published folder, read only; folder to write). host: (source, tailored) vertices of the garment this one is sewn onto (params["follow"]): follow() instead of tailor().
     inner: [(V, F)] of the tailored garments this one is worn over (params["over"]): over() after tailoring."""
@@ -394,7 +399,7 @@ def cached_tailor(name, Pg, Fg, V_src, V_dst, F_skin, params, cache_dirs, host=N
     h.update(name.encode())
     h.update(repr(sorted(params.items())).encode())
     for a in (Pg, V_src, V_dst) + (tuple(host) if host is not None else ()) + tuple(v for v, _ in (inner or ())):
-        h.update(np.ascontiguousarray(a, np.float32).tobytes())
+        h.update(garment_vertex_key(a))
     h.update(np.ascontiguousarray(Fg, np.int32).tobytes())
     published, cache_dir = cache_dirs
     fname = f"tailored_{h.hexdigest()[:32]}.npz"
@@ -413,6 +418,11 @@ def cached_tailor(name, Pg, Fg, V_src, V_dst, F_skin, params, cache_dirs, host=N
                 D = 0.5 * D + 0.5 * (L @ D)
             P = P + 1.6 * D
         P = over(P, inner, (V_dst, F_skin), gap=g_)
+    if params.get("skin_gap"):
+        # a garment sewn onto another (follow) kept this far outside the skin too (a collar band following a close-cut top dipped
+        # into the neck); only garments that ask for it, so no other tailored result changes
+        used = np.unique(F_skin)
+        P = _push_out(P, V_dst[used], vertex_normals(V_dst, F_skin)[used], cKDTree(V_dst[used]), float(params["skin_gap"]))[0]
     os.makedirs(cache_dir, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=cache_dir, suffix=".npz")
     try:
@@ -423,4 +433,4 @@ def cached_tailor(name, Pg, Fg, V_src, V_dst, F_skin, params, cache_dirs, host=N
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-    return P
+    return P.astype(np.float32).astype(float)        # what the stored copy gives: a cold build and a cached one are the same mesh

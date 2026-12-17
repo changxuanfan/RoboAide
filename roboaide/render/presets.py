@@ -29,11 +29,11 @@ BEAUTY = dict(             # figures for papers: many samples, a little undenois
     clamp_indirect=20.0, texture_limit="OFF",
     bloom=0.15, vignette=0.12, grain=0.012,
 )
-# The robot's view: default P2 = 854x480, 6 samples, OIDN HIGH / ACCURATE with albedo and normal guides, JPEG q85
-# (chosen from compared quality tiers). res is the image size AgentView renders when the caller gives none.
+# The robot's view: 854x480, 6 samples, OIDN HIGH / ACCURATE with albedo and normal guides, JPEG q85 (chosen by comparing
+# image quality against render time). res is the image size AgentView renders when the caller gives none.
 # texture_limit, bounces and clamp are the same in every agent preset: changing them between requests rebuilds Cycles' whole
 # session (about 40 s), changing only samples / size / JPEG quality does not.
-AGENT_P2 = dict(
+AGENT = dict(
     res=(854, 480), samples=6, adaptive=0, min_samples=0,
     denoise=True, denoise_quality="HIGH", prefilter="ACCURATE", denoise_passes="RGB_ALBEDO_NORMAL", denoise_gpu=True, denoise_mix=1.0,
     max_bounces=6, diffuse_bounces=3, glossy_bounces=3, transmission_bounces=6, transparent_bounces=12,
@@ -44,15 +44,11 @@ AGENT_P2 = dict(
     # auto exposure like a camera: visible with the lights off and at night (each camera remembers its last compensation)
     auto_exposure=dict(target=0.48, lo=0.34, hi=0.64, up=2.6, down=1.5),
 )
-AGENT = AGENT_P2                            # the default robot view
-AGENT_MID = dict(AGENT, res=(960, 540), samples=8, jpeg_quality=92)
-AGENT_HIGH = dict(AGENT, res=(960, 540), samples=16, jpeg_quality=95)
 AGENT_LOWRES = dict(AGENT, res=(320, 180))  # 320x180 for comparison: the same settings at a lower resolution (alternating between the two does not trigger a scene resync)
 # debugging, checking placement: the agent settings saved as PNG (32 samples + adaptive 0.1 + 2 diffuse bounces were slower and
 # less accurate)
 PREVIEW = dict(AGENT, file_format="PNG", auto_exposure=None)
-PRESETS = dict(preview=PREVIEW, standard=STANDARD, beauty=BEAUTY, agent=AGENT, agent_p2=AGENT_P2, agent_mid=AGENT_MID,
-               agent_high=AGENT_HIGH, agent_lowres=AGENT_LOWRES)
+PRESETS = dict(preview=PREVIEW, standard=STANDARD, beauty=BEAUTY, agent=AGENT, agent_lowres=AGENT_LOWRES)
 
 # suggested depth of field per view (beauty only; noticeable only in close-ups)
 BEAUTY_DOF = dict(fstop=4.0, focus="auto")
@@ -156,6 +152,43 @@ def time_of_clock(hhmm):
     return next((name for start, name in reversed(CLOCK_TIMES) if t >= start), "night")
 
 
+def kettle_pilot(targets, bodies, channel):
+    """The kettle's heating light follows a narrow strip of its moving switch."""
+    switch = "kettle_sm_kitchenware_kettle_n01_switch_obj_00"
+    if switch in bodies:
+        # Only this lever owns the masked material. The housing uses the same plastic.
+        targets.setdefault(channel, [dict(body=switch, material="m_opaque__plastic__kettle_n01*",
+                                          mask=dict(axis="y", min=.018, max=.022, soft=.0002),
+                                          look_only=True, color=(1., .3, .1), emit=.3)])
+
+
+def _preset_targets(bodies, lights):
+    """Import a suite device as a unit, only where the suite hardware exists.
+
+    Never drop the second material/mesh of a partially broken lamp. In particular
+    an author-supplied target with a broken body selector must still be reported.
+    """
+    from fnmatch import fnmatchcase
+    out = {}
+    names = {light.get('name') for light in lights}
+    for name, entries in _lamp_targets().items():
+        anchors = [entry['body'] for entry in entries if 'body' in entry]
+        if anchors:
+            present = any(fnmatchcase(body, pat) for pat in anchors for body in bodies)
+        else:
+            # A light-only entry controls just its real lamp. An alias contains
+            # no geometry; the worker must resolve its destination on use.
+            present = any('alias' in e or e.get('light') in names for e in entries)
+        if present:
+            out[name] = entries
+    return out
+
+
+def _preset_state(look):
+    names = set(look['targets']) | {entry.get('name') for entry in look.get('lights', ())}
+    return {key: value for key, value in look['state0'].items() if key.partition(':')[2] in names}
+
+
 def s01_look(base_look, preset="standard", time="day", state=None):
     """Return a modified copy of the look (the original is untouched). time: "day" (bright daytime, default; "morning" is an
     alias), "evening" (just after dark, lights on) or "night".
@@ -173,7 +206,8 @@ def s01_look(base_look, preset="standard", time="day", state=None):
     # sky portal and garden lamps are re-added below per time of day (the scene's build() has already called this function once)
     names = {L["name"] for L in mine} | {"sky_portal"} | {L["name"] for L in NIGHT_STREET_LAMPS}
     look["lights"] = [L for L in base_lights if L.get("name") not in names] + mine
-    look["targets"] = dict(_lamp_targets(), **base_look.get("targets", {}))
+    look["targets"] = dict(_preset_targets(have, look["lights"]), **base_look.get("targets", {}))
+    kettle_pilot(look["targets"], have, "kettle_led")
     look["emit_levels"] = dict(EMIT_LEVELS)
     look["material_fx"] = list(base_look.get("material_fx", [])) + S01_MATERIAL_FX
     look["glass_shadows"] = True
@@ -188,13 +222,12 @@ def s01_look(base_look, preset="standard", time="day", state=None):
     if time in ("day", "morning"):          # by day every lamp is on: each target that switches a light starts lit (the room's own
         look["state0"].update({f"emission:{k}": 1.0 for k, v in look["targets"].items()            # lamps as well as S01's names)
                                if any(isinstance(e, dict) and e.get("light") for e in v)})
+    look["state0"] = _preset_state(look)
     if state:
         look["state0"].update(state)
     if preset.startswith("agent"):
-        # images for the model: the physical surveillance cameras (bodies named cam_*) are not rendered. A camera's optical centre is
-        # inside its own housing, which has over four hundred small parts; left in the scene they make sampling of the overhead and
-        # ceiling_ne views 2.5–3 times slower; making them invisible to rays alone does not help (they are still traversed), and
-        # hiding them per view costs 5 s more per image.
+        # Retain the legacy cam_ visibility filter for custom scenes. The benchmark home has no installed cameras;
+        # its fixed review views are virtual. Visibility filtering does not enforce the asset policy.
         look["hidden"] = list(look.get("hidden", ())) + ["cam_"]
     look["render"] = dict(PRESETS[preset])
     return look
@@ -555,13 +588,13 @@ def _night(look):
 # moves from it (robot cameras 2.6 stops up / 1.5 down, the other cameras REVIEW_AE). sun / sky / backdrop are kept for the rooms
 # that read them; daylight replaces them by the sky model's values.
 DAY = dict(sun=1.0, sky=0.0, exposure=-0.06, backdrop=1.0, ae=dict(up=2.6, down=1.5))
-# Auto exposure of the cameras no robot carries (fixed room cameras, review and home views): down to 6 stops below the base (a
+# Auto exposure of virtual room and home viewpoints: down to 6 stops below the base (a
 # sunlit exterior meters at EV100 about 15, the "sunny 16" rule: e about -5) and up to 4 renders per image, so a view that opens
 # far off (a garden after an interior) still converges; clip: with the median in range, at most 1 % of the image at white (a bright
 # window or balcony door in view: half a stop down per render). The robot's own cameras keep the lighting's limits (ae above) and
 # one correction render. AgentView applies them per camera.
 REVIEW_AE = dict(up=2.6, down=6.0, renders=4, clip=0.01)
-# The perspective review cameras (fixed room cameras, not carried by a robot) render at this absolute exposure, one per time of day,
+# Virtual perspective review views render at this absolute exposure, one per time of day,
 # so day and night stay comparable: auto exposure renormalised every image to the same median and made a night room read as bright
 # as the day. Owner-chosen by eye on six S01 / S04 review views: day +0.5 EV over the first fixed setting (the median AE result
 # under the 15 / 7.5 klx daylight, 1.205); day-night gap 60 % of the first setting's gap (median mean luma 136 by day, 126 after

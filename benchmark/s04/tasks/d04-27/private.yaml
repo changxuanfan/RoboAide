@@ -1,0 +1,59 @@
+meta:
+  schema_version: 1
+  id: s04-d04-27
+  title: Prepare the pump and dry hand-care supplies
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 3.05
+    - 2.2
+    - 180.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-3ec1acdf-f7de-4ec8-8b71-cd58c55cc624
+  persona: P2
+  posture: wheelchair
+  goal: I'm going to wash my hands. Unlock the counter pump without pressing it. Move the sealed tissues to the
+    low entrance shelf and put my lotion, barrier cream and hand balm from there on the dry ledge. Stand the bottle
+    and jar upright. Don't open or apply anything.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-3ec1acdf-f7de-4ec8-8b71-cd58c55cc624
+  service: D04-27
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-3ec1acdf-f7de-4ec8-8b71-cd58c55cc624
+  base_seed: 40427
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-3ec1acdf-f7de-4ec8-8b71-cd58c55cc624
+  stages:
+  - id: service
+    title: Counter pump unlocked with no dispensing; tissues on the vacated shelf; lotion and jar upright and balm
+      accessible, all three independently supported on the dry side.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject operating the other soap bottle, briefly dispensing liquid, wetting the products or opening a modeled
+      cap and closing it again.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - f_shelf_e0_0
+  - f_shelf_e0_1
+  - f_shelf_e0_2

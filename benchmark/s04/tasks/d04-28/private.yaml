@@ -1,0 +1,55 @@
+meta:
+  schema_version: 1
+  id: s04-d04-28
+  title: Free and test the bathroom scale
+  scene: s04
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 3.05
+    - 2.2
+    - 180.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-b09ef254-106f-4def-8de2-710c8cb06a6a
+  persona: P2
+  posture: wheelchair
+  goal: I'd like the scale checked without weighing me. Put the tissues on the dry vanity, set the empty scale to
+    zero, then use the laundry basket with its towel to check that the pointer moves and returns to zero. Leave
+    the basket beside the mat.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-b09ef254-106f-4def-8de2-710c8cb06a6a
+  service: D04-28
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-b09ef254-106f-4def-8de2-710c8cb06a6a
+  base_seed: 40428
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-b09ef254-106f-4def-8de2-710c8cb06a6a
+  stages:
+  - id: service
+    title: Unloaded and aligned for 0.25 seconds before testing; platform bears 85 to 115 percent of basket weight
+      with pointer deflected for 0.35 seconds; empty scale returns to zero and loaded basket rests on the floor
+      beside the mat.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject pressing the scale by hand, supporting the basket during the reading or removing the original towel.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -25,6 +25,7 @@ room uses its own furniture at the same support heights, or re-settles from the 
 import json
 import os
 import time
+import weakref
 
 import mujoco
 import numpy as np
@@ -269,7 +270,7 @@ CROSS_TILT = -26.0
 CROSS_TRUNK = {"spine05": (18, 0, 0), "spine03": (26, 0, 0), "spine01": (16, 0, 0), "neck01": (-20, 0, 0)}
 CROSS_HINGES = {"upperleg01.L": dict(flex=112, abd=40, rot=-35), "upperleg01.R": dict(flex=118, abd=38, rot=-35),
                 "lowerleg01.L": dict(flex=126), "lowerleg01.R": dict(flex=124), "foot.L": dict(tc=-50, st=16), "foot.R": dict(tc=-50, st=16)}
-# The child cross-legged (with the child's own range of motion, household.CHILD_ROM: hip abduction to 48 deg, external
+# The child cross-legged (with the child's own range of motion, household.CLINICAL: hip abduction to 48 deg, external
 # rotation to 45 deg, knee to 145 deg): the pelvis rolled back less, hips abducted and turned out further, knees fully bent, the
 # shins crossed low in front, the feet under the opposite knees.
 CROSS_TILT_CHILD = -2.0          # nearly upright: at -12 deg he rolled back, at +4 he fell forward; the hands on the knees (held arms,
@@ -286,12 +287,13 @@ KNEEL_SIT_TRUNK = {"spine05": (2, 0, 0), "spine03": (3, 0, 0), "spine01": (3, 0,
 KNEEL_SIT_HINGES = {"upperleg01.L": dict(flex=50, abd=4), "upperleg01.R": dict(flex=50, abd=4), "lowerleg01.L": dict(flex=140),
                     "lowerleg01.R": dict(flex=140), "foot.L": dict(tc=-45), "foot.R": dict(tc=-45)}
 # the baby sitting on the mat (mat_sitting): pelvis upright, trunk a little forward, legs in a wide V with the knees bent and
-# turned out, hands on the mat in front of the pelvis (forward, half spread, m)
+# turned out, the hands set on the thighs; they settle onto the nursing pillow's arms
 BABY_SIT_TILT = -12.0          # leaning back into the nursing pillow
 BABY_SIT_TRUNK = {"spine05": (4, 0, 0), "spine03": (6, 0, 0), "spine01": (4, 0, 0), "neck01": (-10, 0, 0)}
 BABY_SIT_HINGES = {"upperleg01.L": dict(flex=82, abd=34, rot=-25), "upperleg01.R": dict(flex=82, abd=34, rot=-25),
                      "lowerleg01.L": dict(flex=40), "lowerleg01.R": dict(flex=40), "foot.L": dict(tc=-10), "foot.R": dict(tc=-10)}
-BABY_SIT_HANDS = (0.13, 0.06)
+BABY_SIT_ALONG = 0.45           # hands set on the thighs this far from hip to knee (at 0.6 the right hand settled on the pillow
+                                # arm's edge, not a stable rest: the robustness check failed)
 # sitting on the floor with the legs out in front in a loose V, knees a little bent, hands on the thighs (a child playing on the rug)
 FLOOR_V_TRUNK = {"spine05": (2, 0, 0), "spine03": (4, 0, 0), "spine01": (4, 0, 0), "neck01": (-4, 0, 0)}
 FLOOR_V_HINGES = {"upperleg01.L": dict(flex=84, abd=24, rot=-12), "upperleg01.R": dict(flex=82, abd=22, rot=-10),
@@ -301,7 +303,10 @@ DESK = {"spine05": (6, 0, 0), "spine03": (8, 0, 0), "spine01": (8, 0, 0), "neck0
         "upperleg01": (-84, 0, -4), "lowerleg01": (78, 0, 0), "foot": (-2, 0, 0)}
 # comfort: the supine infant's hips set per side - flexed, opened and a little turned out (BABY_SUPINE's Euler legs left
 # one hip adducted at its stop)
-BABY_SUPINE_HIPS = {"upperleg01.L": dict(flex=45, abd=30, rot=-8), "upperleg01.R": dict(flex=45, abd=30, rot=-8)}
+# frog legs (an 8-month-old's own range, household.CLINICAL: abduction grows with flexion, external rotation 65): the thighs
+# flexed, opened and turned out so their outer sides lie towards the mat, the knees bent, the soles turned towards each other
+BABY_SUPINE_HIPS = {f"{b}.{s}": v for s in "LR" for b, v in (("upperleg01", dict(flex=60, abd=55, rot=-40)),
+                                                             ("lowerleg01", dict(flex=95)), ("foot", dict(tc=-10)))}
 BED_LYING_FORE = (0.7, 0.0, -0.7)   # bed_lying: the forearm out along the mattress beside his hip, elbow bent about 40 deg (straight, it settled at -4)
 BABY_LAP = {"spine05": (6, 0, 0), "spine03": (6, 0, 0), "spine01": (4, 0, 0), "neck01": (-6, 0, 0),
               "upperleg01": (-82, 0, -16), "lowerleg01": (52, 0, 0), "foot": (-6, 0, 0)}
@@ -316,15 +321,43 @@ SIT_SOFA_CHILD = {"spine05": (-2, 0, 0), "spine03": (2, 0, 0), "spine01": (4, 0,
 # name: dict(roles, posture, furniture [(kind, at, yaw)], support (furniture kind or "floor"), pose(fn name)
 ADULTS = ("mother",)
 CHANGING_TABLE_Y = -0.50   # changing_hand: the changing table's centre this far in front of her (her hand on the baby's belly)
+# hold_legs: the leg bones whose spring zeros stay at the posed angles while settling (True: the knees and ankles, a crossed sit)
+INFANT_LEGS = ("upperleg01", "lowerleg01", "foot")
+# the sleeping infant's arms (the lying frame: x out to its side, z towards its head): the upper arms raised beside the head,
+# the forearms folded back towards the crown, hands by the ears (the common "hands up" sleep posture of infants)
+# (upper arm about 95 deg from the trunk: raised further, 110 deg, it went past the infant's comfortable shoulder elevation)
+CRIB_UPPER = (0.9, 0.0, 0.15)
+CRIB_FORE = (-0.35, 0.15, 0.9)
+# awake on the play mat: the upper arms out and a little up off the mat, elbows bent about 100 deg, hands up by the chest and the
+# face (not the starfish of straight arms out to the sides; y is towards the mat, so -y lifts the arm)
+MAT_UPPER = (0.8, -0.25, -0.1)
+MAT_FORE = (-0.3, -0.55, 0.75)
+# seated on the chair, the child's knee joints this far (m) in front of the seat's front edge (his thighs are shorter than the seat).
+# A narrow window for the slimmer 25.5 kg body: 0.035 laid his thick calf block 30 mm into the seat's edge (popped him off the
+# front), 0.055 sat him too far out, 0 jammed the calves under the edge; 0.015 settles (sit_chair and sit_chair_rx)
+CHILD_KNEE_CLEAR = 0.015
+# kneeling at the crib: each hand on the rail this far (m) outside its shoulder
+KNEEL_CRIB_HAND_OUT = 0.05
+
+
+def _hold_legs_rec(v):
+    """The record's hold_legs: None, true (knees and ankles) or the list of held leg bones."""
+    return None if not v else (True if v is True else list(v))
+
+
 OPENINGS = {
     "stand": dict(roles=ADULTS + ("child",), posture="m_stand", furniture=[], support="floor"),
     "sit_chair": dict(roles=ADULTS + ("child",), posture="m_sit", furniture=[("chair", (0.0, 0.0), 0.0)], support="chair"),
     "sit_sofa": dict(roles=ADULTS + ("child",), posture="m_sit_sofa", furniture=[("sofa", (0.0, 0.0), 0.0)], support="sofa"),
     "kneel_crib": dict(roles=ADULTS, posture="m_kneel", furniture=[("crib", (0.0, -0.62), 0.0)], support="floor",
-                       kept_mm=120.0),        # the man's hips sink about 10 cm back towards his heels as he settles against the rail
-    "crib": dict(roles=("baby",), posture="m_lie", furniture=[("crib", (0.0, 0.0), 0.0)], support="crib"),
-    "changing": dict(roles=("baby",), posture="m_lie", furniture=[("changing", (0.0, 0.0), 0.0)], support="changing"),
-    "mat": dict(roles=("baby",), posture="m_lie", furniture=[("mat", (0.0, 0.0), 0.0)], support="mat"),
+                       kept_mm=120.0,         # the man's hips sink about 10 cm back towards his heels as he settles against the rail
+                       hold_arms=("L", "R")),  # hands on the rail held there (with her wider shoulders, released arms folded to the elbow stop)
+    # the supine infant holds its hips and knees flexed by its own tone (an 8-month-old's physiological flexion posture): its leg
+    # springs keep their posed zeros (hold_legs with the hips; INFANT_LEGS) instead of being re-zeroed where gravity let the legs fall
+    "crib": dict(roles=("baby",), posture="m_lie", furniture=[("crib", (0.0, 0.0), 0.0)], support="crib", hold_legs=INFANT_LEGS),
+    "changing": dict(roles=("baby",), posture="m_lie", furniture=[("changing", (0.0, 0.0), 0.0)], support="changing",
+                     hold_legs=INFANT_LEGS),
+    "mat": dict(roles=("baby",), posture="m_lie", furniture=[("mat", (0.0, 0.0), 0.0)], support="mat", hold_legs=INFANT_LEGS),
     # kneeling sitting back on her heels at the play mat (she sits back about 10 cm further onto her heels as she settles)
     "kneel_mat": dict(roles=ADULTS, posture="m_kneel", furniture=[("mat", (0.0, -0.75), 0.0)], support="floor", kept_mm=130.0),
     "bed_edge": dict(roles=ADULTS + ("child",), posture="m_sit", furniture=[("bed", (0.0, 0.0), 90.0)], support="bed"),
@@ -467,15 +500,20 @@ def pose_member(h, opening, frame, partner=None):
     """Kinematic pose of member h for the opening (before any physics): joint angles, root orientation and an approximate root
     position on the support (the physics lowers it exactly). frame: (support point, yaw deg)."""
     p, yaw = np.asarray(frame[0], float), float(frame[1])
+    from . import hands
     h.reset_pose()
+    for side in "LR":
+        hands.relax(h, side)
     up = R.from_euler("z", yaw, degrees=True)
     if opening == "stand":
         h.set_root(pos=[p[0], p[1], 1.0], rot=up)
-        _set_pose(h, STAND)
+        _set_pose(h, dict(STAND, neck01=(-8, 0, 0)))
         _lock_knees(h)
+        _set_hinges(h, {f"upperleg01.{s}": dict(flex=-3.0, abd=1.5, rot=0.0) for s in "LR"})
         h.arms(upper=(0.26, -0.04, -1), fore=(0.10, -0.28, -1))
         _level_feet(h)
-        h.balance_err = _balance_stance(h, yaw)
+        h.balance_frac = 0.31 if h.role == "mother" else 0.45
+        h.balance_err = _balance_stance(h, yaw, h.balance_frac)
         h.rest_on(p[2] + 0.004, names=["foot"])
     elif opening in ("glider", "lap", "glider_shoulder") and h.role != "baby":
         c = GLIDER
@@ -492,7 +530,7 @@ def pose_member(h, opening, frame, partner=None):
         _seat(h, p[2], p[1] + c["seat_d"] / 2)
         if h.role == "child":            # thighs shorter than the seat: sit forward so the backs of the knees clear the front edge by 3.5 cm
             q = h.data.qpos[h.root_adr:h.root_adr + 3].copy()
-            q[1] += (p[1] - c["seat_d"] / 2 - 0.035) - h.world_pos("lowerleg01.L")[1]
+            q[1] += (p[1] - c["seat_d"] / 2 - CHILD_KNEE_CLEAR) - h.world_pos("lowerleg01.L")[1]
             h.set_root(pos=q)
             h.rest_on(p[2] + 0.004, names=["upperleg01", "root", "spine05"])
         _feet_down(h, p[2] - CHAIR["seat_h"])
@@ -519,12 +557,12 @@ def pose_member(h, opening, frame, partner=None):
         rail_y = -0.62 + CRIB["in_w"] / 2 + CRIB["rail_t"] / 2
         sh = h.world_pos("upperarm01.L")
         for s, sx in (("L", 1.0), ("R", -1.0)):
-            tgt = np.array([sx * (abs(sh[0]) + 0.02), rail_y + 0.035, CRIB["rail_top"] + 0.03])
+            tgt = np.array([sx * (abs(sh[0]) + KNEEL_CRIB_HAND_OUT), rail_y + 0.035, CRIB["rail_top"] + 0.03])
             h.reach(s, tgt, pole=(sx * 1.0, 0.5, -0.8))
     elif opening in ("kneel_mat", "kneel_rug"):
         # kneeling sitting back on the heels (S06): shins and insteps flat on the floor, buttocks over the heels, trunk upright,
         # hands on the thighs; the shins give a long base (an upright kneel topples). Needs the adult's own knee range
-        # (household.ADULT_F_ROM: 145 deg)
+        # (household.CLINICAL: 145 deg)
         h.set_root(pos=[p[0], p[1], 1.0], rot=up)
         _set_pose(h, KNEEL_SIT_TRUNK)
         _set_hinges(h, KNEEL_SIT_HINGES)
@@ -556,7 +594,7 @@ def pose_member(h, opening, frame, partner=None):
             tgt = np.array([p[0] + sx * 0.13, p[1] - c["seat_d"] / 2 - c["desk_gap"] - 0.12, c["desk_h"] + 0.03])
             h.reach(s_, tgt, pole=(sx * 0.6, 0.6, -1.0))
     elif opening in ("floor_cross", "mat_sit"):
-        child = getattr(h, "rom_override", None) is not None and opening == "floor_cross"
+        child = opening == "floor_cross"        # the child's cross-legged sit (his own wider hips and knees, household.CLINICAL)
         tilt, trunk, hinges = (CROSS_TILT_CHILD, CROSS_TRUNK_CHILD, CROSS_HINGES_CHILD) if child else (CROSS_TILT, CROSS_TRUNK, CROSS_HINGES)
         if child and getattr(h, "_cross_tilt", None) is not None:      # floor_cross_sofa: leaning back against the sofa front
             tilt, trunk = h._cross_tilt, CROSS_TRUNK_SOFA
@@ -589,7 +627,7 @@ def pose_member(h, opening, frame, partner=None):
         q[1] += (p[1] + U_PILLOW["back_y"] - U_PILLOW["t"] / 2 - 0.003) - _rear(h, ("root", "spine05", "spine03", "spine01"))
         h.set_root(pos=q)
         h.rest_on(p[2] + 0.004, names=["upperleg01", "root", "spine05", "lowerleg01", "foot"])
-        _hands_on_thighs(h, along=0.6)
+        _hands_on_thighs(h, along=BABY_SIT_ALONG)
     elif opening == "floor_sit":
         h.set_root(pos=[p[0], p[1] + 0.2, 1.0], rot=up * R.from_euler("x", -12, degrees=True))
         _set_pose(h, FLOOR_V_TRUNK)
@@ -656,8 +694,10 @@ def pose_member(h, opening, frame, partner=None):
         _set_hinges(h, BABY_SUPINE_HIPS)                     # both hips opened (a frog-legged baby), not one leg adducted to its stop
         if opening in ("changing", "changing_hand"):            # between the pad's raised edges: elbows by the sides, hands up by the chest
             h.arms(upper=(0.45, -0.15, -1.0), fore=(-0.15, -0.45, 0.9), frame=lie)     # elbows about 120 deg (148 was the stop)
+        elif opening == "crib":                             # asleep: arms up by the head, elbows bent, hands beside the ears
+            h.arms(upper=CRIB_UPPER, fore=CRIB_FORE, frame=lie)
         else:
-            h.arms(upper=(1.0, 0.0, 0.35), fore=(0.25, 0.15, 1.0), frame=lie)
+            h.arms(upper=MAT_UPPER, fore=MAT_FORE, frame=lie)
         h.set_root(pos=[p[0] - 0.02, p[1], 1.0])
         h.rest_on(p[2] + 0.004)
     elif opening == "lap":                                      # the baby on the carer's lap, carer = partner (already posed)
@@ -807,7 +847,7 @@ def _sole_pads(h, side):
     m, d = h.model, h.data
     out = []
     for k, q in enumerate(h._contact_body[f"foot.{side}"]):
-        if q.get("role") != "sole":
+        if q.get("role") != "sole" or q.get("tread"):  # only the four flat pads define the standing plane
             continue
         g = resolve(m, "geom", f"col_foot.{side}_{k}", prefix=h.prefix)
         Rm = d.geom_xmat[g].reshape(3, 3)
@@ -1477,7 +1517,7 @@ def small_scene(opening, roles=None, prefixes=("ma_", "mb_"), extra_world=""):
         if rx and rx.get("arms") and spec.get("hold_arms") and mine:
             h._hold = sorted(set(h._hold) | set(spec["hold_arms"]))
         h._carry_arms = list(spec.get("carry_arms", ())) if mine else []
-        h._hold_legs = bool(spec.get("hold_legs"))
+        h._hold_legs = spec.get("hold_legs") or None
     # one inactive pelvis weld per person (settle2 holds the pelvis while the spring zeros are set; never active in a published state)
     eq = "".join(f'<weld name="{WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>' for h in hs)
     if spec.get("grip"):
@@ -1507,7 +1547,18 @@ GRIP_SOLREF = "0.02 1"
 GRIP_BREAK_N = 50.0
 GRIP_BREAK_S = 0.05
 ANCHOR_BREAK_N = 200.0
-_GRIP_OVER = {}
+_GRIP_OVER = weakref.WeakKeyDictionary()
+
+
+def _capture_grips(data):
+    return _GRIP_OVER.get(data, {}).copy()
+
+
+def _restore_grips(data, saved):
+    if saved:
+        _GRIP_OVER[data] = saved.copy()
+    else:
+        _GRIP_OVER.pop(data, None)
 
 
 def grip_xml(grip, prefixes):
@@ -1528,6 +1579,10 @@ def grip_xml(grip, prefixes):
 
 def apply_grip(model, data):
     """Make every grip of the scene at the current relative pose of its two bodies and switch it on. Returns {name: residual mm}."""
+    from roboaide.physics import step
+
+    step.register_state("held_grip_ticks", _capture_grips, _restore_grips)
+    _GRIP_OVER.pop(data, None)
     mujoco.mj_kinematics(model, data)
     out = {}
     for e in range(model.neq):
@@ -1557,6 +1612,7 @@ def grips_step(model, data):
     impulse); for good: a broken grip is not re-made. While a settle weld (hhweld_) holds anyone the grips do not break (settling
     loads the arm against a pinned pelvis). Returns the names released this step."""
     gone = []
+    ticks = _GRIP_OVER.setdefault(data, {})
     pinned = any(data.eq_active[e] and (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_EQUALITY, e) or "").startswith(WELD)
                  for e in range(model.neq))
     for e in range(model.neq):
@@ -1565,19 +1621,22 @@ def grips_step(model, data):
         name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_EQUALITY, e) or ""
         if not name.startswith(GRIP):
             continue
-        key = (id(data), e)
         rows = [i for i in range(data.nefc) if data.efc_type[i] == mujoco.mjtConstraint.mjCNSTR_EQUALITY and data.efc_id[i] == e]
         lim = GRIP_BREAK_N if model.eq_obj1id[e] else ANCHOR_BREAK_N       # a heel resting on the rug (world): a firmer friction hold
         over = (not pinned) and rows and float(np.linalg.norm(data.efc_force[rows[:3]])) > lim
-        _GRIP_OVER[key] = (_GRIP_OVER.get(key, 0) + 1) if over else 0
-        if _GRIP_OVER[key] * model.opt.timestep >= GRIP_BREAK_S:
+        if not over:
+            ticks.pop(name, None)
+            continue
+        ticks[name] = ticks.get(name, 0) + 1
+        if ticks[name] * model.opt.timestep >= GRIP_BREAK_S:
             data.eq_active[e] = 0
-            _GRIP_OVER.pop(key, None)
+            ticks.pop(name)
             gone.append(name)
     return gone
 
 
 UPRIGHT = ("spine05", "spine03", "spine01", "neck01", "head", "upperleg01")
+STAND_TONE = UPRIGHT          # standing: the joints whose spring zeros follow the posture tone (settle2.stand_tone)
 HOLD = {"m_sit": UPRIGHT, "m_sit_sofa": UPRIGHT, "m_lap": UPRIGHT,
         # standing: the legs carry the body by tone (knees locked at their extension stop), everything above them too
         "m_stand": UPRIGHT + ("lowerleg01", "foot"),
@@ -1618,15 +1677,33 @@ def settle2(m, d, people, bodies, advance, settle_s=2.0, rezero_s=1.0, free_s=2.
         for _ in range(int(round(seconds / m.opt.timestep))):
             advance()
 
+    # Standing posture tone: the held joints of a standing member (STAND_TONE: hips, trunk, neck, head) are posed upright, but their
+    # springs alone sag under the trunk's weight (the hips flexed 6.5 deg, the trunk leaned 18-24 deg forward, the head 23 cm ahead of
+    # the ankles). Postural muscles hold the posture, not a fixed torque: each re-zero round the spring zeros of these joints move
+    # against part of the remaining deflection. Under the pelvis weld the legs do not yet carry the trunk, so the upper
+    # body adapts first. The hips join in after release. No controller runs in the published scene.
+    tone = [dict() for _ in bodies]
+
+    def stand_tone(*, welded=False):
+        for (h, posture), b, off in zip(people, bodies, tone):
+            if posture != "m_stand":
+                continue
+            for name, qi, _, _ in b.hinges:
+                if welded and name.startswith("upperleg"):
+                    continue
+                if any(name == x or name.startswith(x + ".") for x in STAND_TONE):
+                    off[name] = off.get(name, np.zeros(len(qi))) - 0.4 * (d.qpos[qi] - b.target[name])
+
     def rezero():
-        for b, nm in zip(bodies, names):
+        for b, nm, off in zip(bodies, names, tone):
             b.retarget(nm)
-            b.set_spring(offsets={})
+            b.set_spring(offsets=dict(off))
     for b in bodies:
         b.retarget(None)
         b.set_spring(offsets={})
     for k_, dur in enumerate((settle_s, rezero_s, rezero_s)):
         run(dur)
+        stand_tone(welded=True)
         if k_ == 0 and stand:
             # standing: the trunk and hips have taken their deflection under the weld; lean the whole body about the ankles until the
             # centre of mass is over the feet again (joint angles kept, soles re-levelled), move the welds there, keep the feet's zeros
@@ -1654,6 +1731,7 @@ def settle2(m, d, people, bodies, advance, settle_s=2.0, rezero_s=1.0, free_s=2.
     d.qvel[:] = 0
     for dur in (free_s, free_s):
         run(dur)
+        stand_tone()
         rezero()
     track = [m.body(h.prefix + k).id for h, _ in people for k in TRACK]
     hist = [d.xpos[track].copy()]
@@ -1664,6 +1742,7 @@ def settle2(m, d, people, bodies, advance, settle_s=2.0, rezero_s=1.0, free_s=2.
         if len(hist) >= 3 and float(np.max(np.linalg.norm(hist[-1] - hist[-3], axis=1))) < tol_m:
             break
     for _ in range(2):                    # the last re-zero rounds (light fingers come to rest against what they touch)
+        stand_tone()
         rezero()
         run(1.0)
     return dict(extra_fall_s=extra, last_move_mm=round(1000 * float(np.max(np.linalg.norm(hist[-1] - hist[-3], axis=1))) if len(hist) >= 3 else -1, 2),
@@ -1892,7 +1971,7 @@ def record(m, d, h, b, posture, frame, opening):
         spring[bone] = {n: round(float(np.degrees(v)), 4) for n, v in zip(names, m.qpos_spring[qi])}
     return dict(role=h.role, opening=opening, posture=posture, body_qhash=contact_body._skin_qhash(h), receive=getattr(h, "_receive", None),
                 hold=getattr(h, "_hold", []), carry=getattr(h, "_carry_arms", []),
-                hold_legs=bool(getattr(h, "_hold_legs", False)) or None, finger_k=getattr(h, "_finger_k", None) or _default_finger_k(),
+                hold_legs=_hold_legs_rec(getattr(h, "_hold_legs", None)), finger_k=getattr(h, "_finger_k", None) or _default_finger_k(),
                 rest_finger_k=getattr(h, "_rest_finger_k", None),
                 root_rel=[round(float(x), 6) for x in np.r_[rel_p, rel_q]], joints_deg=joints, spring_deg=spring,
                 support=OPENINGS[opening]["support"], objects=_object_poses(h, frame) or None)
@@ -1964,7 +2043,7 @@ def apply_member_opening(h, key, frame=((0.0, 0.0, 0.0), 0.0), rec=None):
     h._finger_k = float(rec.get("finger_k") or 0.0)          # the open hand's finger tone the opening was settled with
     h._rest_finger_k = rec.get("rest_finger_k")               # the resting hands' finger tone floor it was settled with (None: none)
     h._carry_arms = list(rec.get("carry") or [])
-    h._hold_legs = bool(rec.get("hold_legs"))
+    h._hold_legs = rec.get("hold_legs") or None
     return rec
 
 
@@ -2056,10 +2135,46 @@ def check(model, data, people, advance, seconds=5.0, sample_every=10, furniture=
             sample()
     sample()
     hands()
+    stops = at_stops(m, d, people)
     return {P: dict(drift_deg=round(drift[P], 3), drift_at=drift_at[P], root_mm=round(root_mm[P], 2),
                     pen_furniture_mm=round(-worst[P]["furniture"] * 1000, 2), pen_furniture_at=worst[P]["furn_what"],
                     pen_person_mm=round(-worst[P]["person"] * 1000, 2),
-                    hand_clip_mm=round(-worst[P]["hand"] * 1000, 2), hand_clip_at=worst[P]["hand_what"]) for P in gsets}
+                    hand_clip_mm=round(-worst[P]["hand"] * 1000, 2), hand_clip_at=worst[P]["hand_what"], at_stop=stops[P]) for P in gsets}
+
+
+STOP_TOL_DEG = 0.5      # a hinge this close to an end of its range rests on its stop
+
+
+def stop_kind(angle, limits, finger=False):
+    """Angle and limits in radians. A large overshoot is a fault even at a neutral or intended stop."""
+    lo, hi = limits
+    margin = min(angle - lo, hi - angle)
+    tol = np.radians(STOP_TOL_DEG)
+    if margin < -tol:
+        return "past"
+    # Relaxed fingers and fully extended joints such as a straight knee may rest at neutral.
+    if not finger and ((lo != 0 and angle - lo < tol) or (hi != 0 and hi - angle < tol)):
+        return "at"
+    return None
+
+
+def at_stops(m, d, people):
+    """Per person, hinges at a non-neutral stop, plus overshoots on any hinge. An opening may name intentional
+    stops (OPENINGS[..]["at_stop"]: {role: ["bone:axis", ...]}). An overshoot never matches that exemption."""
+    adr = {int(m.jnt_qposadr[j]): j for j in range(m.njnt)}
+    out = {}
+    for h, _ in people:
+        io, hits = h.jio, []
+        for b in io.hinge_bones():
+            for qi, n in zip(io.qpos_idx(b), io.dof_names(b)):
+                j = adr.get(int(qi))
+                if j is None or not m.jnt_limited[j]:
+                    continue
+                kind = stop_kind(d.qpos[qi], m.jnt_range[j], b.startswith("finger"))
+                if kind:
+                    hits.append(f"{b}:{n}" + (" (past limit)" if kind == "past" else ""))
+        out[h.prefix] = hits
+    return out
 
 
 ACCEPT = dict(drift_deg=1.0, pen_mm=3.0, hand_mm=3.0, object_mm=5.0)
@@ -2084,6 +2199,34 @@ def check_scene(sc, seconds=5.0):
 def objects_kept(moved):
     return all(v <= ACCEPT["object_mm"] for v in moved.values())
 KEPT_MM = 90.0          # settling may lower the head and move the pelvis at most this much from the posed opening
+
+
+# An opening is a true rest, not a balance on a knife edge: run from the record as it is and `runs` more times with every hinge of every
+# person moved by a uniform random amount within +-q_rad (seeded); every run must pass with the worst drift <= margin * the drift limit.
+ROBUST = dict(runs=5, q_rad=1e-6, margin=0.5)
+
+
+def robust_check(opening, roles, allrec=None):
+    """Per role: dict(ok, worst_deg, at, run, failed=[runs that failed the opening checks])."""
+    out = {r: dict(ok=True, worst_deg=-1.0, at=None, run=None, failed=[]) for r in roles}
+    for run in range(ROBUST["runs"] + 1):           # run 0: the record as it is
+        sc = _scene_from(opening, roles, allrec) if allrec is not None else opening_scene(opening, roles)
+        m, d = sc["model"], sc["data"]
+        rng = np.random.default_rng(run)
+        for h, _ in sc["people"] if run else ():
+            qi = np.concatenate([h.jio.qpos_idx(b) for b in h.jio.hinge_bones()])
+            d.qpos[qi] += rng.uniform(-ROBUST["q_rad"], ROBUST["q_rad"], len(qi))
+        mujoco.mj_forward(m, d)
+        rep, moved = check_scene(sc)
+        for h, _ in sc["people"]:
+            r, o = rep[h.prefix], out[h.role]
+            if r["drift_deg"] > o["worst_deg"]:
+                o.update(worst_deg=r["drift_deg"], at=r["drift_at"], run=run)
+            if not passed({h.prefix: r}) or not objects_kept(moved):
+                o["failed"].append(run)
+    for o in out.values():
+        o["ok"] = not o["failed"] and o["worst_deg"] <= ROBUST["margin"] * ACCEPT["drift_deg"]
+    return out
 
 
 def passed(rep):
@@ -2135,10 +2278,12 @@ def _publish(recs, checks):
 
 def _main(argv=None):
     """python -m roboaide.resident.household_poses make <opening> [--role R]  (settle, check from the record, publish if it passes)
-       python -m roboaide.resident.household_poses check <opening> [--role R]"""
+       python -m roboaide.resident.household_poses check <opening> [--role R]
+       python -m roboaide.resident.household_poses resettle <opening> [--role R]  (settle again from the published record, publish if
+       it then passes; for a record that passes but is not robust)"""
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["make", "check"])
+    ap.add_argument("cmd", choices=["make", "check", "resettle"])
     ap.add_argument("opening")
     ap.add_argument("--role", action="append")
     ap.add_argument("--force", action="store_true", help="publish even if the check fails")
@@ -2169,15 +2314,22 @@ def _main(argv=None):
             tmp_all = load_openings()
             tmp_all.update(recs)
             sc2 = _scene_from(a.opening, roles, tmp_all)
+        elif a.cmd == "resettle":
+            tmp_all = load_openings()
+            recs = {f"{r}/{a.opening}": tmp_all[f"{r}/{a.opening}"] for r in roles}
+            sc2 = _scene_from(a.opening, roles, tmp_all)
         else:
             sc2 = opening_scene(a.opening, roles)
+        remake = a.cmd in ("make", "resettle")
         t0 = time.time()
         rep, objm = check_scene(sc2)
         dt = time.time() - t0
         ok = passed(rep) and objects_kept(objm)
+        rob = robust_check(a.opening, roles, tmp_all if remake else None) if ok else {}
+        ok = ok and all(v["ok"] for v in rob.values())
         # the lesson's "settle by resuming from the published state": when the record drifts once rebuilt, settle the rebuilt scene
         # (no weld: free rounds with re-zero of the supported joints), record it again and check again (at most twice)
-        for _ in range(spec.get("resettles", 3) if a.cmd == "make" else 0):
+        for _ in range(spec.get("resettles", 3) if remake else 0):
             if ok or any(r["pen_furniture_mm"] > ACCEPT["pen_mm"] or r["pen_person_mm"] > ACCEPT["pen_mm"] for r in rep.values()):
                 break
             sc3 = _scene_from(a.opening, roles, tmp_all)
@@ -2191,7 +2343,10 @@ def _main(argv=None):
             rep, objm = check_scene(sc2)
             dt = time.time() - t0
             ok = passed(rep) and objects_kept(objm)
-            print(json.dumps(dict(resettled=True, passed=ok, drift={h.role: rep[h.prefix]["drift_deg"] for h, _ in sc2["people"]})), flush=True)
+            rob = robust_check(a.opening, roles, tmp_all) if ok else {}
+            ok = ok and all(v["ok"] for v in rob.values())
+            print(json.dumps(dict(resettled=True, passed=ok, drift={h.role: rep[h.prefix]["drift_deg"] for h, _ in sc2["people"]},
+                                  robust={r: (v["worst_deg"], v["at"]) for r, v in rob.items()})), flush=True)
         if a.cmd == "make":
             kmm = spec.get("kept_mm", KEPT_MM)
             omm = spec.get("object_kept_mm", kmm)       # a carried object settles into the hands (it must not end on the floor)
@@ -2201,8 +2356,9 @@ def _main(argv=None):
                 ok = ok and all(v <= spec["max_grasp_err_mm"] for v in sc["log"].get("grasp_err_mm", {"-": 1e9}).values())
             if spec.get("legs_kept_deg") is not None:
                 ok = ok and all(k.get("legs_deg", 0.0) <= spec["legs_kept_deg"] for k in sc["log"]["kept"].values())
-        by_role = {h.role: rep[h.prefix] for h, _ in sc2["people"]}
-        if a.cmd == "make":                              # every joint inside its comfortable range (comfort.py)
+        by_role = {h.role: dict(rep[h.prefix], **({"robust_worst_deg": rob[h.role]["worst_deg"], "robust_at": rob[h.role]["at"]}
+                                                  if h.role in rob else {})) for h, _ in sc2["people"]}
+        if remake:                                       # every joint inside its comfortable range (comfort.py)
             from . import comfort
             for r in roles:
                 bad = comfort.check(recs[f"{r}/{a.opening}"]["joints_deg"], r) if f"{r}/{a.opening}" in recs else []
@@ -2213,7 +2369,7 @@ def _main(argv=None):
         if objm:
             by_role = dict(by_role, **{r: dict(by_role[r], objects_moved_mm=objm) for r in roles[:1]})
         print(json.dumps(dict(opening=a.opening, roles=roles, passed=ok, check=by_role, ms_per_step=round(dt / (5.0 / sc2["model"].opt.timestep) * 1000, 3))), flush=True)
-        if a.cmd == "make" and (ok or a.force) and not a.dry:
+        if remake and (ok or a.force) and not a.dry:
             publish(recs, {f"{r}/{a.opening}": dict(by_role[r], passed=ok) for r in roles})
 
 

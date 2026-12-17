@@ -1,0 +1,51 @@
+meta:
+  schema_version: 1
+  id: home-x01-05
+  title: Set out my reading case and phone by the sofa
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-33136382-ea4c-477e-9b8a-579856310caa
+  persona: P2
+  posture: x01
+  goal: I'll read on the sofa later. Take the phone and the glasses case from my bedroom stand and shut the
+    drawer. Put them at the bedroom end of the coffee table, phone keys up by the sofa and case opposite. Leave
+    the fruit bowl and keys alone. Give me reading light without the overhead spots.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-33136382-ea4c-477e-9b8a-579856310caa
+  service: X01-05
+  scene_state: x01
+  setup:
+    settle_s: 1.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-33136382-ea4c-477e-9b8a-579856310caa
+  base_seed: 40105
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-33136382-ea4c-477e-9b8a-579856310caa
+  stages:
+  - id: service
+    title: Case and face-up phone are supported in the assigned coffee table positions. Stand drawer closed,
+      fruit bowl undisturbed, reading lamp on and both sets of spots off.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving the fruit bowl or operating the phone.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

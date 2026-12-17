@@ -133,6 +133,7 @@ class S05Radio(Behavior):
     "radio" sound event every period_s (no audio; the sound field carries the event). Knob forces are the StopDetents'."""
     every_s = 0.05
     fields = ("sound",)
+    outputs = dict(indicator=Out("emission", "Tuning lens while a station is playing"))
     inputs = dict(volume=In("observable", "volume detent index (0 = off)"), band=In("observable", "band label (FM / AM)"),
                   station=In("observable", "tuning detent label (frequency)"), t=In("time"))
     params = dict(period_s=(5.0, "s", "interval of the radio sound events while playing"), db_max=(65.0, "dB(A)", "loudness at full volume, 1 m"),
@@ -151,10 +152,10 @@ class S05Radio(Behavior):
         t = float(inp["t"])
         if vol <= 0:
             s["_next"] = -1.0
-            return None
+            return {"indicator": [0., 1., .08, .02]}
         if s["_next"] < 0 or t >= s["_next"]:
             db = p["db_max"] - 30.0 * (1.0 - vol / float(p["steps"]))
             self.f["sound"].emit(self.name, "radio", time=t, loudness_db=round(db, 1))
             s["sound_count"] += 1
             s["_next"] = t + p["period_s"]
-        return None
+        return {"indicator": [1., 1., .08, .02]}

@@ -1,0 +1,56 @@
+meta:
+  schema_version: 1
+  id: s06-d06-17
+  title: Secure the two east windows and shade the south
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    setup: nursery_glider
+    nursery_service: D06-17
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-62c1159e-4afc-46fb-a18e-5b5d4c382bee
+  persona: mother
+  posture: nursery_glider
+  goal: Please lock both east windows with their stays engaged, close the two south curtains and turn off the floor
+    lamp. Leave the east curtains open.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-62c1159e-4afc-46fb-a18e-5b5d4c382bee
+  service: D06-17
+  scene_state: nursery_glider
+  setup:
+    outcomes:
+    - casements
+    - shade
+    - floor
+    hold: 0.5
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-62c1159e-4afc-46fb-a18e-5b5d4c382bee
+  base_seed: 40617
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-62c1159e-4afc-46fb-a18e-5b5d4c382bee
+  stages:
+  - id: service
+    title: Both handles locked on closed sashes; south pair shut and floor lamp off.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Any released stay, displaced east curtain or one-sided latch fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

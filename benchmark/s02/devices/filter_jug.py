@@ -6,6 +6,60 @@ in the reservoir socket by PressFitPlug welds, the lid is a hinge. This behaviou
 the cartridge allows (or fast and unfiltered with no cartridge) and keeps each cartridge's record.
 """
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
+from roboaide.behaviors.devices import LiquidContainer
+from roboaide.behaviors.library.lidded_vessels import SpoutVessel
+
+
+@register
+class FilterReservoir(LiquidContainer):
+    """Respect the upper lid even before the first 10 ms liquid update."""
+
+    def setup(self, info):
+        super().setup(info)
+        liquid = self.f["liquid"]
+        liquid.set_closed(self.name, self._closed(dict(lid=info["lid"]["pos"])))
+
+
+@register
+class FilteredWater(SpoutVessel):
+    """The lower chamber has no open rim. Only the cartridge socket feeds it; a side spout discharges it."""
+    contract = "opening is the centre of the lower chamber's ceiling; spout is its outlet. The upper vessel owns the lid."
+    outputs = LiquidContainer.outputs
+    observables = LiquidContainer.observables
+
+    def setup(self, info):
+        super().setup(info)
+        liquid = self.f["liquid"]
+        liquid.set_closed(self.name, True)
+        self.s["_jet"] = None
+
+    def _closed(self, inp):
+        return True  # No direct stream inlet or rim overflow. SpoutPour is independent of the rim.
+
+    def _jet(self, jet):
+        self.s["_jet"] = jet
+        jets = self.f["liquid"].__dict__.setdefault("jets", {})
+        if jet is None:
+            jets.pop(self.name, None)
+        else:
+            jets[self.name] = jet
+
+    def restore_state(self, st):
+        super().restore_state(st)
+        self._jet(self.s["_jet"])
+
+    def step(self, inp, dt):
+        before = self.s["spout_out_l"]
+        out = super().step(inp, dt)
+        # No decorative stream mesh on this asset. Publish only the actual metered jet.
+        if out.pop("stream"):
+            self._mix()
+            self.s["too_hot"] = self.s["volume_l"] > 1e-4 and self.s["temp_c"] > self.p["hot_c"]
+            self._jet(dict(top=inp["spout"][0].tolist(), into=self.s["spout_into"],
+                           rate_lps=(self.s["spout_out_l"] - before) / dt, radius=self.p["spout_bore"]))
+        elif self.s["_jet"] is not None:
+            self._jet(None)
+        return out
 
 
 @register
@@ -34,8 +88,8 @@ class FilterJug(Behavior):
     def setup(self, info):
         p = self.p
         self.s.update(cartridge="", filtering=False, indicator="off", left_frac=0.0, unfiltered_l=0.0, rinse_l=0.0,
-                      used_l={c: float(p["used_l"].get(c, 0.0)) for c in p["cartridges"]},
-                      fills={c: int(p["primed"].get(c, 0)) for c in p["cartridges"]}, _pass=0.0)
+                      used_l={c: float(p["used_l"].get(c, p["used_l"].get(c.rsplit("/", 1)[-1], 0.0))) for c in p["cartridges"]},
+                      fills={c: int(p["primed"].get(c, p["primed"].get(c.rsplit("/", 1)[-1], 0))) for c in p["cartridges"]}, _pass=0.0)
 
     def step(self, inp, dt):
         s, p, lq = self.s, self.p, self.f["liquid"]
@@ -74,5 +128,5 @@ class FilterJug(Behavior):
             s["indicator"] = "red" if left <= 0.0 else "amber" if left < p["amber_frac"] else "green"
         else:
             s["left_frac"], s["indicator"] = 0.0, "off"
-        col = {"green": [0.2, 1.0, 0.35, 1.0], "amber": [1.0, 0.65, 0.1, 1.0], "red": [1.0, 0.15, 0.1, 1.0]}.get(s["indicator"])
+        col = {"green": [1.0, 0.2, 1.0, 0.35], "amber": [1.0, 1.0, 0.65, 0.1], "red": [1.0, 1.0, 0.15, 0.1]}.get(s["indicator"])
         return dict(indicator=col or 0.0)

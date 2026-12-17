@@ -1,6 +1,6 @@
 """The batch configuration: what to run and how to run it on this machine. Read, validate, freeze.
 
-A batch is described by one YAML file (see batch.example.yaml at the top of the repository):
+A batch is described by one YAML file (see docs/running.md for the scope of this checkout):
 
     name: pilot-01
     scene: s01
@@ -12,7 +12,7 @@ A batch is described by one YAML file (see batch.example.yaml at the top of the 
 Settings fall into four kinds and only two of them are in this file:
   - what the benchmark IS (physics, grading constants, image sizes, the 24 h budget, the tools) is in the repository and cannot be set here;
   - what to run (`select`, `models`) and how to run it on this machine (`machine`) are set here;
-  - secrets (model service keys) come from the environment and are never written to any file.
+  - model tools use their own login. Credentials do not belong in the batch configuration.
 
 Rules this module enforces:
   - an unknown key is an error, at every level: a typo must not silently become a default;
@@ -38,7 +38,7 @@ MACHINE_DEFAULTS = dict(
     threads=1,                      # simulation threads per episode (bit-identical to one thread)
     gpu=0,                          # GPU index for rendering, or a list of indices to spread the episodes over
     render_device="auto",
-    render_cache="out/runtime/render-cache",     # the room's models as per-shard libraries for the render process, made once, used by every episode
+    render_cache=None,             # set a directory only to reuse render libraries during development
     render_cache_gb=80,             # how much the shard libraries may take; beyond it the ones used longest ago are removed
     runs_dir="runs",                # relative paths are relative to the repository
     cache_dir=".cache",
@@ -84,6 +84,8 @@ def _is_int(v, lo):
 def _names(value, known, where, problems):
     """`all` or a list of names out of `known` -> the list, in the order of `known` for `all` and as written otherwise."""
     if value == "all":
+        if not known:
+            problems.append((where, "no names available for this selection"))
         return list(known)
     if not (isinstance(value, list) and value and all(isinstance(x, str) for x in value)):
         problems.append((where, "must be `all` or a non-empty list of names"))
@@ -94,6 +96,18 @@ def _names(value, known, where, problems):
         if x not in known:
             problems.append((where, f"no such name: {x!r} (known: {', '.join(known)})"))
     return list(value)
+
+
+def selection_problems(tasks, calibration, formal):
+    """Keep explicitly requested calibration cases in their own development batch."""
+    if any(name in calibration for name in tasks):
+        if formal:
+            yield ("select.tasks", "calibration tasks require an explicit task list and a nonempty dev section")
+        if any(name not in calibration for name in tasks):
+            yield ("select.tasks", "run calibration tasks separately from legacy comparisons")
+        ids = [calibration[name] for name in tasks if name in calibration]
+        if len(ids) != len(set(ids)):
+            yield ("select.tasks", "two revisions of the same service cannot share a batch")
 
 
 def validate(raw, known_tasks, known_robots):
@@ -151,10 +165,18 @@ def validate(raw, known_tasks, known_robots):
     _unknown("select", sel_raw, SELECT_DEFAULTS, problems)
     sel = dict(SELECT_DEFAULTS, **{k: v for k, v in sel_raw.items() if k in SELECT_DEFAULTS})
     robots_known = list(known_robots) + ([STAND_IN] if dev.get("robot") == STAND_IN else [])
-    select = dict(tasks=_names(sel["tasks"], list(known_tasks), "select.tasks", problems),
+    from .task import DEVELOPMENT, current_services
+    calibration = DEVELOPMENT.get(cfg["scene"], {}) if isinstance(cfg["scene"], str) else {}
+    # Adding calibration tasks must never expand an existing batch, including a development batch.
+    tasks = [name for name in known_tasks if sel["tasks"] != "all" or name not in calibration]
+    if sel["tasks"] == "services" and isinstance(cfg["scene"], str):
+        tasks = list(current_services(cfg["scene"], tasks))
+        sel["tasks"] = "all"
+    select = dict(tasks=_names(sel["tasks"], tasks, "select.tasks", problems),
                   robots=[dev["robot"]] if "robot" in dev else _names(sel["robots"], list(known_robots), "select.robots", problems),
                   models=_names(sel["models"] if sel["models"] is not None else "all", list(models), "select.models", problems),
                   episodes=sel["episodes"])
+    problems.extend(selection_problems(select["tasks"], calibration, not dev))
     if "robot" in dev and dev["robot"] not in robots_known:
         problems.append(("dev.robot", f"no such robot: {dev['robot']!r}"))
     if "robot" in dev and "robots" in sel_raw:
@@ -190,7 +212,9 @@ def _machine(mach_raw, problems):
         problems.append(("machine.motion", f"must be one of {', '.join(MOTION_TIERS)}"))
     if not (isinstance(m["render_cache_gb"], (int, float)) and not isinstance(m["render_cache_gb"], bool) and m["render_cache_gb"] >= 4):
         problems.append(("machine.render_cache_gb", "must be a number of gigabytes, at least 4"))
-    for k in ("runs_dir", "cache_dir", "render_cache", "claude", "codex"):
+    if m["render_cache"] is not None and not (isinstance(m["render_cache"], str) and m["render_cache"]):
+        problems.append(("machine.render_cache", "must be a directory or null"))
+    for k in ("runs_dir", "cache_dir", "claude", "codex"):
         if not (isinstance(m[k], str) and m[k]):
             problems.append((f"machine.{k}", "must be a path or a command name"))
     w = m["resume_wait_s"]
@@ -236,7 +260,7 @@ def batch_dir(cfg, root):
     return os.path.join(d if os.path.isabs(d) else os.path.join(root, d), cfg["name"])
 
 
-def freeze(cfg, folder, release=None):
+def freeze(cfg, folder, release=None, check_only=False):
     """Write the effective configuration to <folder>/batch.json when the batch starts. If the file exists the batch is being
     continued: everything except `machine` must be the same as what is frozen (otherwise ConfigError), and `machine` is replaced.
     Each (re)start is appended to `segments` with the machine section it used. Returns the frozen dict."""
@@ -244,16 +268,18 @@ def freeze(cfg, folder, release=None):
     seg = dict(machine=cfg["machine"])
     if os.path.exists(path):
         old = load_frozen(folder)
-        diff = [k for k in ("name",) + FROZEN_KEYS if old.get(k) != cfg.get(k)]
+        diff = [k for k in ("name", "formal") + FROZEN_KEYS if old.get(k) != cfg.get(k)]
         if diff:
             raise ConfigError([(k, "differs from the frozen batch; a batch cannot change what it runs once started") for k in diff])
         if release is not None and old.get("release") != release:
             raise ConfigError([("release", "the benchmark version differs from the one this batch was started with")])
         frozen = dict(old, machine=cfg["machine"], segments=old.get("segments", []) + [seg])
     else:
-        os.makedirs(folder, exist_ok=True)
         frozen = dict(name=cfg["name"], scene=cfg["scene"], formal=cfg["formal"], release=release, select=cfg["select"], models=cfg["models"],
                       dev=cfg["dev"], machine=cfg["machine"], segments=[seg])
+    if check_only:                  # validate before probing a model or recording a new segment
+        return frozen
+    os.makedirs(folder, exist_ok=True)
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(frozen, f, ensure_ascii=False, indent=1)

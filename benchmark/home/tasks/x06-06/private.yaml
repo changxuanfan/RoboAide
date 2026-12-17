@@ -1,0 +1,78 @@
+meta:
+  schema_version: 1
+  id: home-x06-06
+  title: Bring the case and compare the chair lamps
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-44d04e4f-ab12-4a4f-811e-10dd696d7663
+  persona: mother
+  posture: x06_mother
+  goal: Bring my glasses case from the hall bench to my footstool. Then let me compare the globe lamp and floor
+    lamp one at a time, a full second each. Finish with both off and leave the moon lamp low.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-44d04e4f-ab12-4a4f-811e-10dd696d7663
+  service: X06-06
+  scene_state: x06_mother
+  setup:
+    deliver:
+      s03/f_glasses_case_0_body: s06/ottoman_top
+    hold: 0.5
+    near:
+    - s03/f_glasses_case_0_body
+    opening:
+      doors:
+        shell_door_s06_: 1.665
+      stage:
+        s02/plant_e_body:
+        - 6.64
+        - 1.962
+        - 0.0003
+        s03/f_glasses_case_0_body:
+        - 7.28
+        - 4.54
+        - 0.453
+        - 1.0
+        - 0.0
+        - 0.0
+        - 0.0
+    outcomes: []
+    keep_awake:
+    - s06/floor_lamp_lamp
+    - s06/side_table_lamp_body
+    - s06/night_light_body
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-44d04e4f-ab12-4a4f-811e-10dd696d7663
+  base_seed: 40606
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-44d04e4f-ab12-4a4f-811e-10dd696d7663
+  stages:
+  - id: service
+    title: The case remains by the mother during both exclusive displays and final darkness.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving lights, disturbing the mother or overlapping lights after starting a comparison. Dropping
+      cargo also fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s03/f_glasses_case_0_body

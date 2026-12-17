@@ -1,0 +1,4 @@
+instruction: "Please clear the tea tins from my dining table. Cover the two tall tins and stand them between the kitchen board and drying rack. Stand the two shorter round tins on the lounge coffee table."
+opening: "Use only the four tins on the dining table. The taller pair have removable flat lids. There are similar tins on the cart."
+tool_profile: standard
+observation: camera

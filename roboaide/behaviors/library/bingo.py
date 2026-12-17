@@ -6,7 +6,7 @@ the results of real physics; they move no body and change no joint:
 Which ball comes out, when, and where it stops is geometry, contact and gravity (the cage asset's pocket, track, gate, chute and
 exit tray).
 
-Ported from an earlier implementation (not in this repository), logic unchanged.
+Ported from an earlier implementation, logic unchanged.
 """
 import math
 import re

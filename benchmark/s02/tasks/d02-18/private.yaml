@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-18
+  title: "Set out an oat breakfast for a guest"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "g1"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-a53a93dc-a154-4f7d-bbaf-ccef94d8fad1
+  persona: P2
+  posture: old_person_table
+  goal: "I already took out the milk and left the fridge open. Stand the oats, milk and honey from the table on the opposite mat, with the empty bowl and loose spoon beside them. Shut both fridge doors."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-a53a93dc-a154-4f7d-bbaf-ccef94d8fad1
+  service: D02-18
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-a53a93dc-a154-4f7d-bbaf-ccef94d8fad1
+  base_seed: 40218
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-a53a93dc-a154-4f7d-bbaf-ccef94d8fad1
+  stages:
+  - id: service
+    title: "Three original packages stand on the opposite mat alongside the empty bowl and designated loose spoon; both fridge doors sealed."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Damaging groceries.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

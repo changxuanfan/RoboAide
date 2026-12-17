@@ -1,11 +1,8 @@
-"""Video intercom of the front door (S03, R-01): the indoor monitor's three keys, the porch bell push, the screen, and the electric
-release of the entry door's latch.
-
-The keys and the bell button are real spring-loaded parts (their own SpringReturnButton behaviours read them); this behaviour
-reads their press counts and keeps the intercom's state:
+"""Entrance audio intercom. Three physical keys control the status display, voice channel and latch.
+A call may be signalled by the opening or a resident. There is no view of the porch.
 
     idle --bell--> ringing --talk--> talking --talk--> idle
-    idle --monitor--> monitor (porch picture, no ring) --talk--> talking
+    idle --monitor--> monitor (status screen, no ring) --talk--> talking
     ringing / talking / monitor --unlock--> the latch is pulled back for unlock_s, then released (the door relocks when it shuts)
     unlock pressed while idle: nothing (no call, no release)
     ringing ends by itself after ring_s
@@ -14,17 +11,14 @@ The latch release is a motor on the door's latch joint: while unlocked, the latc
 is the retracted end (an electric mortice lock retracting its bolt); afterwards the asset's own spring is restored. The door is
 then opened by pushing it (closer and contact do the rest).
 
-Public state: state (idle / ringing / monitor / talking), ringing, talking, unlocked, visitor, unlock_count, last_unlock_time,
-ring_count. The screen shows the key `intercom:<ringing|monitor|talking|unlocked>[:<visitor>]` or `intercom:idle:<weather>`; the room's
-look maps each key to a picture in assets/prints/intercom (index.json). Visitors are fictitious, generated people (lin, meter, courier),
-never real photos.
+The visitor tag belongs to the scenario. Only weather and call state reach the display.
 """
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 
 
 @register
 class Intercom(Behavior):
-    contract = ("Press counts of the talk, unlock and monitor keys (SpringReturnButton behaviours) and of the bell push; optionally the "
+    contract = ("Press counts of the talk, unlock and monitor keys (SpringReturnButton behaviours) and optional call signal; optionally the "
                 "entry door's latch joint (slide) for the electric release.")
     inputs = dict(talk=In("observable", "press_count of the talk key"), unlock=In("observable", "press_count of the unlock key"),
                   monitor=In("observable", "press_count of the monitor key"), bell=In("observable", "press_count of the bell push", required=False),
@@ -34,7 +28,7 @@ class Intercom(Behavior):
                    latch_spring=Out("joint_spring", "door latch spring (the electric release)", required=False))
     params = dict(unlock_s=(5.0, "s", "how long the latch is held back after the unlock key"),
                   ring_s=(30.0, "s", "a ring ends by itself after this long"),
-                  visitor=("", "", "who stands at the door in this opening (a name tag shown on the screen; empty: nobody)"),
+                  visitor=("", "", "optional scenario caller tag"),
                   release_k=(400.0, "N/m", "stiffness of the latch motor while released"),
                   release_to=("hi", "", "the retracted end of the latch joint: lo / hi"),
                   start=("idle", "", "state at the start: idle / ringing"),
@@ -72,7 +66,7 @@ class Intercom(Behavior):
         if st == "idle":
             key = f"intercom:idle:{self.p['weather']}"
         else:
-            key = f"intercom:{st}" + (f":{s['visitor']}" if s["visitor"] else "")
+            key = f"intercom:{st}"
         out = dict(screen=key, status_led=1.0 if s["talking"] else 0.0, ring_led=1.0 if s["ringing"] else 0.0)
         if self._spring0 is not None:
             out["latch_spring"] = (self.p["release_k"], self._release_to) if s["unlocked"] else self._spring0

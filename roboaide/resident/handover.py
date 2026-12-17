@@ -316,7 +316,8 @@ def covering(model, data, h, obj, parts=("upperleg01", "lowerleg01"), frac=0.6, 
     """The object covers these parts of the person: from the centre of each of their collision blocks a vertical ray up meets the
     object (passing through the person's own blocks) within max_gap; ok when at least frac of the blocks are covered."""
     pg = person_geoms(model, h, parts)
-    allp = set(person_geoms(model, h))
+    # mj_ray also sees the person's inert bone capsules (cap_*), which are not among the fitted blocks.
+    allp = set(person_geoms(model, h)).union(h.cap_ids)
     og = set(object_geoms(model, obj))
     up = np.array([0.0, 0.0, 1.0])
     gid = np.array([-1], dtype=np.int32)
@@ -469,7 +470,7 @@ FINGER_SHAPES = {
     # the thumb along the cup's side, not standing in it (abd -5 / flex -10: the child's paired cupped hands pushed his forearm to 80.5
     # deg; -10 / -5 / 5 and -5 / 0 left the cloth on his cupped hands 40-47 % carried by them)
     "cupped": dict(mcp=25.0, pip=35.0, dip=20.0, thumb_abd=-8.0, thumb_flex=-5.0, thumb_mcp=8.0, thumb_ip=8.0),
-    "grip": dict(mcp=38.0, pip=50.0, dip=28.0, thumb_abd=45.0, thumb_flex=25.0),
+    "grip": dict(mcp=40.0, pip=35.0, dip=25.0, thumb_abd=5.0, thumb_flex=11.0, thumb_mcp=12.0, thumb_ip=8.0),
     "flat": dict(mcp=4.0, pip=6.0, dip=4.0, thumb_abd=0.0, thumb_flex=0.0),     # a hand laid flat on a surface
     # a palm-up hand cradling a mug from below: fingers and thumb curled up round a body about 8 cm across (a passive hand cannot hold a
     # mug in an upright C grip: nothing closes it, and the mug slid through the C)
@@ -480,10 +481,12 @@ FINGER_SHAPES = {
 
 
 def shape_fingers(h, side, shape):
-    """Set the finger joints of one hand to a FINGER_SHAPES shape (within range). None / "relaxed": unchanged."""
-    if not shape or shape == "relaxed":
+    """Set the finger joints of one hand to a FINGER_SHAPES shape (within range). None and "relaxed" select the resting curl."""
+    from . import hands
+    sp = FINGER_SHAPES[shape] if shape and shape != "relaxed" else None
+    hands.relax(h, side)
+    if sp is None:
         return
-    sp = FINGER_SHAPES[shape]
     io = h.jio
     for i in range(1, 6):
         for k, key in ((1, "mcp"), (2, "pip"), (3, "dip")):

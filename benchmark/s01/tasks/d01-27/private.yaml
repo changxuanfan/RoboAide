@@ -1,0 +1,59 @@
+meta:
+  schema_version: 1
+  id: s01-d01-27
+  title: Return my right hearing aid
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    overbed_table_setup: breakfast_on_cabinet
+    lighting_time: night
+    robot_pose: aisle_north
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d9ef8963-9f80-4681-92e4-5693179dd16d
+  persona: P1
+  posture: semi
+  goal: I'm worried about losing my right hearing aid. Please return the right one from the rolling table to
+    its empty well in the bedside case. Leave the lid open for me to check, and leave the drawers and glasses
+    case alone.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-d9ef8963-9f80-4681-92e4-5693179dd16d
+  service: D01-27
+  scene_state: semi
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-d9ef8963-9f80-4681-92e4-5693179dd16d
+  base_seed: 40127
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-d9ef8963-9f80-4681-92e4-5693179dd16d
+  stages:
+  - id: service
+    title: Each hearing aid in its own well; case open and stable on cabinet.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving the left aid or disturbing drawers or the glasses case.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

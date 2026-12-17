@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-13
+  title: Set my slippers out of the walking strip
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    lite: false
+    lighting_time: night
+    robot_pose: aisle_north
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-bed10153-34ec-4dda-a05f-d542e4183882
+  persona: P1
+  posture: armchair
+  goal: I'll put my slippers on myself. Leave each one flat a short step in front of the matching foot, heel
+    opening toward me. Turn on the floor lamp and close the heavy curtain by the armchair about three quarters.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-bed10153-34ec-4dda-a05f-d542e4183882
+  service: D01-13
+  scene_state: armchair
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-bed10153-34ec-4dda-a05f-d542e4183882
+  base_seed: 40113
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-bed10153-34ec-4dda-a05f-d542e4183882
+  stages:
+  - id: service
+    title: Both slippers stand upright on the floor separately in front of their corresponding feet with the
+      lamp lit and shade mostly drawn.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: No separate order constraint.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

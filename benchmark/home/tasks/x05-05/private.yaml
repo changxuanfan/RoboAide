@@ -1,0 +1,50 @@
+meta:
+  schema_version: 1
+  id: home-x05-05
+  title: Free the craft stool
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7dad065a-072a-4e19-91db-8deb2b5ff57e
+  persona: child
+  posture: x05
+  goal: Take the juice carton from my stool to the empty end of the hall bench away from the bag. I want the
+    stool clear for sitting.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-7dad065a-072a-4e19-91db-8deb2b5ff57e
+  service: X05-05
+  scene_state: x05
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-7dad065a-072a-4e19-91db-8deb2b5ff57e
+  base_seed: 40505
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-7dad065a-072a-4e19-91db-8deb2b5ff57e
+  stages:
+  - id: service
+    title: Juice carton upright at the free hall bench end, original stool upright and unobstructed.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Disturbing the original room or occupied area, unsafe interaction or violating a protected item or
+      order.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

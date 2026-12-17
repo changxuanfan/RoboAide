@@ -14,7 +14,7 @@ from roboaide.harness.backend import MujocoBackend, Registry, container_regions
 from roboaide.harness.stand_in import ScriptedRobot
 
 from . import room
-from .devices import flexcloth
+from .devices import flexcloth, parcel
 
 LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 SCENE_STATES = list(room.OPTIONS["state"])
@@ -90,13 +90,29 @@ class NoResident:
 
 
 class S03Backend(MujocoBackend):
-    """The framework's backend plus the wet garment's hung-on-the-pole check (devices/flexcloth.PoleCheck) in an opening that has the
-    garment (wet_garment=True); everywhere else garment is None and it is MujocoBackend unchanged."""
+    """Scene evidence exists only for the selected opening."""
     garment = None
     _actor_static = None
+    parcel_service = False
+    mail = None
+
+    def apply_initial(self, init, realized, C, before_settle=None):
+        if self.parcel_service:
+            self.mail = None
+            parcel.prepare(self.data, realized["episode"])
+        super().apply_initial(init, realized, C, before_settle=before_settle)
+        if self.parcel_service:
+            self.mail = parcel.ParcelAudit(self)
+            self.scene_parts = dict(self.scene_parts or {}, mail=self.mail)
+
+    def record_view(self, camera, size):
+        if self.mail is not None:
+            self.mail.record_view(self, camera, size)
 
     def step(self):
         out = super().step()
+        if self.mail is not None:
+            self.mail.update(self)
         if self.garment is not None:
             if self._actor_static is None:       # the robot's and the people's geoms: their contact means the garment is still held
                 self._actor_static = np.isin(self.model.geom_bodyid, list(self.robot_bodies | self.human))
@@ -105,9 +121,13 @@ class S03Backend(MujocoBackend):
 
     def obs_keys(self):
         keys = super().obs_keys()
+        if self.mail is not None:
+            keys = sorted(set(keys) | set(self.mail.observables()))
         return sorted(set(keys) | set(flexcloth.OBS_KEYS)) if self.garment is not None else keys
 
     def obs(self, key):
+        if self.mail is not None and key.startswith(parcel.PREFIX):
+            return self.mail.observables().get(key)
         if self.garment is not None and key in flexcloth.OBS_KEYS:
             return self.garment.observables()[key]
         return super().obs(key)
@@ -186,7 +206,7 @@ def build(scene_state="empty", persona=None, options=None):
         flexcloth.after_compile(model)
     settled = room.settled(f"{scene_state}|{'wet' if opt['raining'] else 'dry'}")
     if specs:
-        # the people opening's own settle (settle.py --people) moved the room's things that are near the person and the chair (the
+        # the people opening's own settle moved the room's things that are near the person and the chair (the
         # pouf beside the coffee place sat 43 mm inside the parked chair's left brake with the empty opening's poses):
         # its room entries win, as the whole home's build applies them (benchmark/home/people._place_s03)
         own = room.settled(f"{scene_state}|{'wet' if opt['raining'] else 'dry'}|" + "+".join(specs))
@@ -227,11 +247,13 @@ def build(scene_state="empty", persona=None, options=None):
         from roboaide.robots.tool_layer import LineupLayer
         robot = LineupLayer(rob, backend=b)
     b.attach_robot(robot)
+    b.parcel_service = bool(opt.get("parcel_service", False))
     if opt["wet_garment"]:
         b.garment = flexcloth.PoleCheck.bind(model, data)    # the drying-pole task's success check
     b.scene_look = scene.get("look")
     b.shell_look = scene.get("shell_look")
     b.light_time = opt["time"]
+    b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
         from roboaide.resident.render_look import with_people

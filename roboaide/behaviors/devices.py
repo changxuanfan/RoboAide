@@ -32,6 +32,7 @@ Index (class - what it models):
   OneWayDrive         one-way drive (ratchet): the input drives the output forward; when the input stops the output freewheels on
   OxygenConcentrator  household oxygen concentrator: runs when switched on; flow set by the needle valve lifts the flowmeter ball
   PinLatch            spring-pin telescopic tube (cane, walker or chair legs): reads locked and the hole position; optional locking collar
+  PinLock             push-button pin or sleeve locking a hinge at an end of its travel (wheelchair anti-tip bar, reacher fold); released, free
   PressFitPlug        press-fit stopper (cork, rubber plug) held by a weld: pulled out past release_force; put back and still for settle_s, seated again
   PushLatch           push-to-open door: press once and it springs open a gap, push it back and press again to latch
   RegionCount         region count: in which named region each of a set of small bodies (beans, pills) lies
@@ -667,6 +668,7 @@ class AirPump(Behavior):
                   lock=In("joint_pos", "lock ring joint", required=False), t=In("time"))
     outputs = dict(stream=Out("visible", "water from the spout"), steam=Out("visible", "steam while hot water comes out"))
     params = dict(source=(None, "", "container the water is drawn from (its name in the liquid field; required)"),
+                  jet_radius=(0.0, "m", "spout inner radius for a visible water jet, zero disables it"),
                   dose_l=(0.07, "L", "water per full stroke (60 to 100 mL on a real 3 L pump thermos)"),
                   dead_frac=(0.1, "", "the first part of the stroke only compresses air"), min_l=(0.05, "L", "below this the dip tube does not reach the water"),
                   press_frac=(0.9, "", "stroke fraction counted as a full press"), release_frac=(0.1, "", "below this the button counts as released"),
@@ -694,8 +696,24 @@ class AirPump(Behavior):
         self.rest, self.end = travel(info["pump"], "auto", self.name)
         self.lid0 = travel(info["lid"], "auto", self.name)[0] if "lid" in info else None
         self.lock = travel(info["lock"], "auto", self.name) if "lock" in info else None
-        self.s.update(stroke_frac=0.0, press_count=0, dispensed_l=0.0, last_dose_l=0.0, caught_l=0.0, missed_l=0.0, flowing=False, into="", temp_c=0.0,
+        self.s.update(_jet=None, stroke_frac=0.0, press_count=0, dispensed_l=0.0, last_dose_l=0.0, caught_l=0.0, missed_l=0.0, flowing=False, into="", temp_c=0.0,
                       sealed=True, locked=self.lock is not None, dry_count=0, log=[], _peak=0.0, _stroke=0.0, _full=False, _busy=False, _into="")
+
+    def _publish_jet(self, jet):
+        # The renderer consumes the field's jets. Save the same instantaneous
+        # flow in the behaviour so restoring a mid-stroke snapshot redraws it.
+        jets = self.f["liquid"].__dict__.setdefault("jets", {})
+        self.s["_jet"] = jet
+        if jet is None:
+            jets.pop(self.name, None)
+        else:
+            jets[self.name] = jet
+
+    def restore_state(self, st):
+        self.s.clear()
+        self.s.update(copy.deepcopy(st))
+        if self.p["jet_radius"] > 0:
+            self._publish_jet(self.s.get("_jet"))
 
     def step(self, inp, dt):
         s, p, lq = self.s, self.p, self.f["liquid"]
@@ -741,6 +759,11 @@ class AirPump(Behavior):
             # stroke would otherwise count as a new press from 0 and give water again (one press gave 154 mL instead of 70 mL).
             s.update(_peak=f, _stroke=0.0, _full=False, _busy=False, _into="")
         s["flowing"] = lit > 0
+        if p["jet_radius"] > 0 and lit > 0:
+            self._publish_jet(dict(top=[float(x) for x in inp["outlet"][0]], into=s["into"],
+                                   rate_lps=lit / dt, radius=p["jet_radius"]))
+        elif s.get("_jet") is not None:
+            self._publish_jet(None)
         return dict(stream=lit > 0, steam=lit > 0 and s["temp_c"] > p["steam_c"])
 
 
@@ -751,7 +774,9 @@ class BedHandset(Behavior):
     every_s = 0.01
     contract = ("Each key of the handset needs its own button joint (each with a SpringReturnButton), key names written <axis>_up / "
                 "<axis>_down; each adjustable axis of the bed needs a joint and a position actuator holding it (<prefix>_<joint>_hold added by S.hold).")
-    inputs = dict(buttons=In("observable", "{'<axis>_up' or '<axis>_down': pressed of the button}", many=True), joints=In("joint_pos", "{axis: bed joint}", many=True))
+    inputs = dict(buttons=In("observable", "{'<axis>_up' or '<axis>_down': pressed of the button}", many=True),
+                  joints=In("joint_pos", "{axis: bed joint}", many=True),
+                  presets=In("observable", "flat and chair keys on the eight-key handset", many=True, required=False))
     outputs = dict(actuators=Out("actuator_target", "{axis: position actuator holding that joint}", many=True))
     params = dict(speeds=({"backrest": 0.05, "knee": 0.04, "height": 0.017}, "rad/s or m/s", "speed of each axis (backrest about 2.9°/s, knee about 2.3°/s, height 1.7 cm/s)"),
                   default_speed=(0.04, "rad/s or m/s", "used for axes not in speeds"), limits=({}, "rad or m", "{axis: [lower, upper]}, joint limits if not given"),
@@ -780,7 +805,24 @@ class BedHandset(Behavior):
         s["positions"] = pos = inp["joints"]
         s["powered"] = True
         out, moving = {}, ""
-        for k, v in inp["buttons"].items():
+        buttons = inp["buttons"]
+        held = [name for name, on in (inp.get("presets") or {}).items() if on]
+        if held:
+            # The chair glyph bends both sections at unchanged lift height.
+            # Use the room's semi-reclined back angle and half knee travel.
+            buttons = {}
+            if len(held) == 1 and not any(inp["buttons"].values()):
+                for ax in ("backrest", "knee"):
+                    if ax not in self.lim:
+                        continue
+                    lo, hi = self.lim[ax]
+                    chair = math.radians(45) if ax == "backrest" else (lo + hi) / 2
+                    goal = max(lo, min(hi, chair if held[0] == "chair" else 0.0))
+                    delta = goal - s["targets"][ax]
+                    speed = p["speeds"].get(ax, p["default_speed"])
+                    if abs(delta) > speed * dt / 2:
+                        buttons[ax + ("_up" if delta > 0 else "_down")] = True
+        for k, v in buttons.items():
             if not v:
                 continue
             ax, d = self.fn[k]
@@ -789,7 +831,7 @@ class BedHandset(Behavior):
             t = min(max(t, lo, pos[ax] - p["lead"]), hi, pos[ax] + p["lead"])
             if t != s["targets"][ax]:
                 s["targets"][ax] = out[ax] = t
-                moving = k
+                moving = held[0] if held else k
         if moving:
             s["travel_s"] += dt
         s["moving"] = moving
@@ -815,8 +857,7 @@ class BistableRocker(Behavior):
                                  "torque torque·over/(1+over) at the limit, but a light rocker sinks into the soft limit, so the default is 0"),
                   on_side=("hi", "", "which end counts as on: hi / lo"), hyst=(0.1, "", "hysteresis of the side change as a fraction of half the travel"),
                   initial=("auto", "", "initial state: auto (from the side the joint is on now) / on / off (the spring pulls the rocker to that side)"),
-                  snap_s=(0.03, "s", "about how long the snap takes; with the damping output bound, damping = torque·snap_s / full travel "
-                                     "(overdamped, no bounce at the end)"))
+                  snap_s=(0.03, "s", "nominal snap time. Bound damping starts at torque·snap_s / full travel and rises near the stops"))
     observables = dict(on=Obs("bool", "", "whether the switch is on the \"on\" side"), toggle_count=Obs("int", "times", "total number of side changes"),
                        last_toggle_time=Obs("float", "s", "simulation time of the latest side change, -1 if none"))
 
@@ -845,6 +886,11 @@ class BistableRocker(Behavior):
         self.s.update(on=self.hi == (p["on_side"] == "hi"), toggle_count=0, last_toggle_time=-1.0, _hi=self.hi, _armed=self.hi == (j["pos"] > self.mid))
         c = max(p["torque"] * p["snap_s"] / (2 * self.half), 2 * self.k * info["dt"])
         need_stable(f"behaviour {self.name} (BistableRocker)", j, self.k, info["dt"], c if "damping" in self._bind else None)
+        # Preserve snap resistance when the spring writer changes ends. Cushion the last
+        # quarter of travel on both sides. The five-times-critical floor also slows
+        # heavier rotating locks whose inertia would carry them through a soft stop.
+        self.base_damping = c
+        self.stop_damping = max(6 * c, 10 * math.sqrt(self.k * j["inertia"]))
         return dict(spring=self._spring(self.hi), damping=c, frictionloss=0.01 * p["torque"])
 
     def _spring(self, hi):
@@ -861,12 +907,19 @@ class BistableRocker(Behavior):
             new = True
         else:
             new = False
+        out = {}
         if new != hi:
             s["_hi"] = new
             s["on"] = new == (self.p["on_side"] == "hi")
             s["toggle_count"] += 1
             s["last_toggle_time"] = inp["t"]
-            return dict(spring=self._spring(new))
+            out["spring"] = self._spring(new)
+        if "damping" in self._bind:
+            # Write after the spring. Keep resistance constant at the very end so
+            # small resting displacements do not keep the mechanism awake.
+            compression = min(1.0, max(0.0, (abs(x) - 0.5) / 0.45))
+            out["damping"] = self.base_damping + (self.stop_damping - self.base_damping) * compression**2
+        return out or None
 
 
 @register
@@ -1005,6 +1058,18 @@ class CallSystem(Behavior):
         self.s.update(active=False, call_count=0, press_count=0, cancel_count=0, last_call_time=-1.0, waiting_s=0.0, last_source="", log=[], _prev={})
         return self._lights(False)
 
+    def reserve_test_line(self, sources, reset):
+        """Opt in only for isolated practice simulations, before the scene settles.
+
+        An ambiguous input is never resettable by a test operator. Track this
+        at the receiver, not just in a scorer that runs after the device step.
+        State is part of the device checkpoint, never an extra observation.
+        """
+        if len(set(sources)) != 2 or not reset or '_test_line' in self.s:
+            raise ValueError('Expected one reservation for two distinct test sources')
+        self.s['_test_line'] = dict(sources=list(sources), reset=reset, used=[], latest=None,
+                                    interrupted=bool(self.s['active'] or self.s['log']), blocked=0)
+
     def _lights(self, on):
         if "indicators" not in self._bind:
             return None
@@ -1026,7 +1091,14 @@ class CallSystem(Behavior):
     def step(self, inp, dt):
         s, t = self.s, inp["t"]
         out = None
+        test = s.get('_test_line')
         for src in self._edges(s["_prev"], "c", inp["call"]):
+            if test is not None:
+                if s['active'] or src not in test['sources'] or src in test['used']:
+                    test['interrupted'] = True
+                else:
+                    test['used'].append(src)
+                test['latest'] = t
             s["press_count"] += 1
             s["last_source"] = src
             if s["active"]:
@@ -1038,6 +1110,11 @@ class CallSystem(Behavior):
                 if self.p["sound_kind"]:
                     self.f["sound"].emit(src, self.p["sound_kind"], time=t, loudness_db=self.p["loudness_db"])
         for src in self._edges(s["_prev"], "x", inp.get("cancel", ())):
+            if test is not None and (test['interrupted'] or src != test['reset'] or not s['active']
+                                     or test['latest'] is None or t <= test['latest']):
+                test['interrupted'] = True
+                test['blocked'] += 1
+                continue
             if s["active"]:
                 s.update(active=False, cancel_count=s["cancel_count"] + 1, waiting_s=0.0)
                 s["log"].append([t, "cancel", src])
@@ -2249,6 +2326,8 @@ class OnOffAppliance(Behavior):
             out["spin"] = 0.0
         if "spin_force" in b:
             out["spin_force"] = 0.0
+        if "light" in b:
+            out["light"] = [0.0] + list(p["color"])
         return out
 
     def step(self, inp, dt):
@@ -2830,18 +2909,18 @@ class PinLatch(Behavior):
 
     def setup(self, info):
         p = self.p
-        self.q0 = info["slide"]["qpos0"]
+        # Step zero is the first hole. A room may reset qpos0 to an extended opening pose.
         self.pr = travel(info["pin"], "auto", self.name)
         if "collar" in info and "slide_friction" not in self._bind:
             raise BindingError(f"behaviour {self.name} (PinLatch): with collar bound, slide_friction (telescopic joint) must be bound too, otherwise tightening has no effect")
-        i = int(round((info["slide"]["pos"] - self.q0) / p["pitch"]))
+        i = int(round(info["slide"]["pos"] / p["pitch"]))
         self.s.update(height_idx=i, pin_engaged=True, pin_pressed=False, height_m=p["grip_height0"] + i * p["pitch"], collar_tight=False, upright=True,
                       tilt_deg=0.0, adjust_count=0, last_idx=i)
         return dict(slide_friction=p["friction_loose"]) if "collar" in info else None
 
     def step(self, inp, dt):
         s, p = self.s, self.p
-        x = inp["slide"] - self.q0
+        x = inp["slide"]
         pf = _frac(inp["pin"], self.pr[0], self.pr[1])
         i = int(round(x / p["pitch"]))
         on = 0 <= i < p["n_holes"] and abs(x - i * p["pitch"]) < p["tol"]
@@ -3726,8 +3805,7 @@ class StopDetent(Behavior):
             return dict(spring=(self.k, st[new]))
 
 
-@register
-class Television(_Receiver):
+class _ReceiverTV(_Receiver):
     """Television: remote signals within range change power, channel and volume. The channel number maps to a picture key, recorded in
     the visual timeline for the renderer to swap the texture."""
     fields = ("signal",)
@@ -3747,6 +3825,28 @@ class Television(_Receiver):
         self.s.update(on=bool(p["start_on"]), powered=False, channel=int(p["start_channel"]), image="off", volume=int(p["volume"]), muted=False,
                       command_count=0, last_command="", _dirty=True)
 
+    def _select(self, c, n):
+        s, p = self.s, self.p
+        if c == "power":
+            s["on"] = not s["on"]
+        elif not s["on"]:
+            return False
+        elif c == "ch_up":
+            s["channel"] = s["channel"] % n + 1
+        elif c == "ch_down":
+            s["channel"] = (s["channel"] - 2) % n + 1
+        elif c == "vol_up":
+            s["volume"] = min(s["volume"] + 1, p["max_volume"])
+        elif c == "vol_down":
+            s["volume"] = max(s["volume"] - 1, 0)
+        elif c == "mute":
+            s["muted"] = not s["muted"]
+        elif c.isdigit() and 1 <= int(c) <= n:
+            s["channel"] = int(c)
+        else:
+            return False
+        return True
+
     def step(self, inp, dt):
         s, p = self.s, self.p
         cmds = self._commands(inp)
@@ -3754,28 +3854,68 @@ class Television(_Receiver):
             return None
         n = len(p["channels"])
         for c in cmds:
-            if c == "power":
-                s["on"] = not s["on"]
-            elif not s["on"]:
-                continue
-            elif c == "ch_up":
-                s["channel"] = s["channel"] % n + 1
-            elif c == "ch_down":
-                s["channel"] = (s["channel"] - 2) % n + 1
-            elif c == "vol_up":
-                s["volume"] = min(s["volume"] + 1, p["max_volume"])
-            elif c == "vol_down":
-                s["volume"] = max(s["volume"] - 1, 0)
-            elif c == "mute":
-                s["muted"] = not s["muted"]
-            elif c.isdigit() and 1 <= int(c) <= n:
-                s["channel"] = int(c)
-            else:
-                continue
-            s.update(command_count=s["command_count"] + 1, last_command=c)
+            if self._select(c, n):
+                s.update(command_count=s["command_count"] + 1, last_command=c)
         s.update(powered=True, image=p["channels"][s["channel"] - 1] if s["on"] else "off", _dirty=False)
         return dict(screen=s["image"], led=[1.0, 1.0, 0.1, 0.1] if not s["on"] else 0.0,
                     osd=f"CH {s['channel']}  VOL {'MUTE' if s['muted'] else s['volume']}" if s["on"] else "")
+
+
+@register
+class Television(_ReceiverTV):
+    """A receiver with a channel guide for the installed programmes and one TV input."""
+
+    observables = dict(_ReceiverTV.observables, guide=Obs("str", "", "active list: channels, input, or empty"),
+                       cursor=Obs("int", "", "highlighted channel number"), notice=Obs("str", "", "last navigation notice"))
+
+    def setup(self, info):
+        super().setup(info)
+        self.s.update(guide="", cursor=self.s["channel"], notice="")
+
+    def _select(self, c, n):
+        s = self.s
+        s["notice"] = ""
+        if c == "power" or c in ("ch_up", "ch_down") or c.isdigit() and 1 <= int(c) <= n:
+            s["guide"] = ""
+            return super()._select(c, n)
+        if not s["on"]:
+            return False
+        if c.isdigit():
+            s.update(guide="", notice=f"CH {c} unavailable")
+        elif c in ("home", "menu", "input"):
+            view = "input" if c == "input" else "channels"
+            s.update(guide="" if c == "menu" and s["guide"] == view else view, cursor=s["channel"])
+        elif c in ("up", "down", "left", "right"):
+            if s["guide"] == "input":
+                s["notice"] = "Input: TV only"
+            else:
+                start = s["cursor"] if s["guide"] else s["channel"]
+                delta = 1 if c in ("right", "down") else -1
+                s.update(guide="channels", cursor=1 + (start - 1 + delta) % n)
+        elif c == "back":
+            s.update(guide="", cursor=s["channel"])
+        elif c == "ok":
+            if s["guide"] == "channels":
+                s["channel"] = s["cursor"]
+            s["guide"] = ""
+        else:
+            return super()._select(c, n)
+        return True
+
+    def step(self, inp, dt):
+        out = super().step(inp, dt)
+        s = self.s
+        if out and s["on"]:
+            if s["notice"]:
+                out["osd"] = s["notice"]
+            elif s["guide"] == "input":
+                out["osd"] = "Input: TV"
+            elif s["guide"] == "channels":
+                i = s["cursor"]
+                out["osd"] = f"> CH {i} / {len(self.p['channels'])}"
+            else:
+                s["cursor"] = s["channel"]
+        return out
 
 
 @register
@@ -3971,6 +4111,49 @@ class WheelBrake(Behavior):
             if "lever_spring" in self._bind:
                 out["lever_spring"] = self._spring(on)
             return out
+
+
+@register
+class PinLock(Behavior):
+    """A spring-loaded pin locks a hinge when aligned. Wheelchair anti-tip bars lock at either end, the folding reacher's
+    sleeve only when straight. Returning the pin between stops does not drag the hinge to an end. The model uses a narrow
+    joint limit for the lock because the chair pins miss the bars by 28 mm and the reacher excludes sleeve-to-shaft contact."""
+    every_s = 0.0
+    contract = "A hinge with limits (the locked part) and the slide of its push-button pin (0 = out, pressed toward the upper limit)."
+    inputs = dict(part=In("joint_pos", "hinge of the locked part"), pin=In("joint_pos", "slide of the push-button pin"))
+    outputs = dict(part_range=Out("joint_range", "limits of the locked part, bound to the same hinge"))
+    params = dict(release_frac=(0.5, "", "pin travel fraction past which the part is free"),
+                  lock_hi=(True, "", "also lock the hinge at the upper end"),
+                  engage_deg=(3.0, "°", "how near the end the hinge must be for the pin to engage"),
+                  play_deg=(0.5, "°", "play of the locked part at its end"))
+    observables = dict(locked=Obs("bool", "", "the pin holds the part"), at_hi=Obs("bool", "", "locked at the upper end (stowed)"))
+
+    def setup(self, info):
+        self.lo, self.hi = (float(x) for x in info["part"]["range"])
+        self.pin = travel(info["pin"], "lo", self.name)
+        self.play = math.radians(self.p["play_deg"])
+        self.engage = math.radians(self.p["engage_deg"])
+        self.s.update(locked=False, at_hi=False)
+        self._update(info["part"]["pos"], info["pin"]["pos"])
+        return dict(part_range=self._range())
+
+    def _update(self, part, pin):
+        if _frac(pin, *self.pin) >= self.p["release_frac"]:
+            self.s.update(locked=False, at_hi=False)
+        elif not self.s["locked"]:
+            hi = self.p["lock_hi"] and part > self.hi - self.engage
+            self.s.update(locked=bool(hi or part < self.lo + self.engage), at_hi=bool(hi))
+
+    def _range(self):
+        if not self.s["locked"]:
+            return (self.lo, self.hi)
+        return (self.hi - self.play, self.hi) if self.s["at_hi"] else (self.lo, self.lo + self.play)
+
+    def step(self, inp, dt):
+        locked = self.s["locked"]
+        self._update(inp["part"], inp["pin"])
+        if locked != self.s["locked"]:
+            return dict(part_range=self._range())
 
 
 @register
@@ -4491,12 +4674,47 @@ def bindings_window(model, P, name=None):
 
 
 # Binding table (P is the asset's prefix in the scene)
+# The wheelchair's push-to-lock brake is a real toggle: the lever drives a shoe arm through a cam onto a sprung pad that presses on
+# the tyre. Locked (lever at its 53 deg stop): the shoe arm angle (rad) and the pad compression (m) measured on a brake bench (the
+# 2-D design gives 19.24 deg and 12.5 mm less the contacts' give).
+WHEELCHAIR_BRAKE_LOCK = dict(shoearm=0.33325, shoe=0.01085)
+
+
+def put_wheelchair_brake(model, data, lever_joint, locked):
+    """Set one wheelchair brake locked or released the way a hand leaves it: the lever (`<P>_brake_<s>`) at its locked stop or at 0,
+    and with it the shoe arm and the pad of the same side at their locked values (WHEELCHAIR_BRAKE_LOCK) or at 0; velocities 0.
+    Writing only the lever does not lock: the shoe arm then starts on its open stop with the cam inside its face, the contact throws
+    it back to the far side, and the chair rolls freely (1.2 m under a 30 N pull for 2 s in the S01 room). Joint values are absolute
+    angles and lengths, so this works whatever the model's qpos0 is. Returns the lever's new value."""
+    P, s = lever_joint.rsplit("_brake_", 1)
+    j = model.joint(lever_joint)
+    lever = float(j.range[1]) if locked else 0.0
+    for name, v in ((lever_joint, lever), (f"{P}_shoearm_{s}", WHEELCHAIR_BRAKE_LOCK["shoearm"] if locked else 0.0),
+                    (f"{P}_shoe_{s}", WHEELCHAIR_BRAKE_LOCK["shoe"] if locked else 0.0)):
+        jj = model.joint(name)
+        data.qpos[jj.qposadr[0]] = v
+        data.qvel[jj.dofadr[0]] = 0.0
+    return lever
+
+
+def wheelchair_brake_levers(sim):
+    """{lever joint name: WheelchairState behaviour name} for every wheelchair bound in this world (its brake_l / brake_r inputs)."""
+    out = {}
+    for n, b in sim.behaviors.items():
+        if type(b).__name__ == "WheelchairState":
+            for k in ("brake_l", "brake_r"):
+                out[b._bind[k]] = n
+    return out
+
+
 def bindings_wheelchair(P="wheelchair", cushion="wheelchair_cushion", name="wheelchair", transfer_side="either"):
     b = {k: f"{P}_{k}" for k in ("brake_l", "brake_r", "arm_l", "arm_r", "hanger_l", "hanger_r", "plate_l", "plate_r", "antitip_l", "antitip_r", "fold", "wheel_l", "wheel_r")}
     b["frame"] = f"{P}_frame_r"
     if cushion:
         b["cushion"] = f"{cushion}_cushion"
-    return [dict(name=name, type="WheelchairState", bind=b, params=dict(transfer_side=transfer_side))]
+    return [dict(name=name, type="WheelchairState", bind=b, params=dict(transfer_side=transfer_side))] + [
+        dict(name=f"{name}_antitip_{s}_lock", type="PinLock", bind=dict(part=f"{P}_antitip_{s}", pin=f"{P}_latch_antitip_{s}",
+                                                                         part_range=f"{P}_antitip_{s}")) for s in "lr"]
 
 
 # Templates of bindings and constraints

@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: home-x02-10
+  title: Bring lounge tea things to the return cart
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-bb46deed-a2de-4c41-82f7-1bbb42fd1ab8
+  persona: P2
+  posture: x02
+  goal: Put both empty cups and the covered pot from the lounge tray on the top shelf of the kitchen cart beside
+    the tea tins. Once it's loaded, roll the cart about 30 cm toward the peninsula without losing anything.
+    Leave the empty wooden tray on the mat across from me.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-bb46deed-a2de-4c41-82f7-1bbb42fd1ab8
+  service: X02-10
+  scene_state: x02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-bb46deed-a2de-4c41-82f7-1bbb42fd1ab8
+  base_seed: 40210
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-bb46deed-a2de-4c41-82f7-1bbb42fd1ab8
+  stages:
+  - id: service
+    title: Once fully loaded the trolley rolls toward the island with cargo retained. The original tray rests
+      on the far mat.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Cargo control lost, resident or support disturbed, or a protected position or device changed.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s03/ct_tray_wood_body
+  - s03/teapot_lid
+  - s03/teapot_body
+  - s03/ct_cup_a_body
+  - s03/ct_cup_b_body

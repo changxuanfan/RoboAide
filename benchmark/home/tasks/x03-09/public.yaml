@@ -1,0 +1,4 @@
+instruction: "I've left the spare door key among the cutlery. Put it out of sight in the hall console drawer without using it. Put the clean fork and spoon in separate long slots in the kitchen drawer and close both drawers."
+opening: "A tagged spare lies in the kitchen sideboard drawer. The fork and spoon are on the island. The long hall console is near the entrance."
+tool_profile: standard
+observation: camera

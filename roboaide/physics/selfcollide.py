@@ -448,7 +448,13 @@ def contact_xml(asset, prefix, fixed=False, body_xml="", path=None):
     gp = _geom_params(body_xml) if body_xml else {}
     out = []
     have = set()
-    for a, b, _ in row["exclude_bodies"]:
+    for a, b, reason in row["exclude_bodies"]:
+        # A single-joint scan treats a rack sliding through a closed dishwasher
+        # door as an unavoidable jam. Here the door and both racks move. Keep
+        # their normal contact so one part can stop or push back the other.
+        if (asset.name == "dishwasher_integrated" and row["signature"] == "eb478219a549a398"
+                and reason == "part" and a == "door" and b in ("rack_up", "rack_low")):
+            continue
         out.append(f'<exclude body1="{P}{a}" body2="{P}{b}"/>')
         have.add(tuple(sorted((a, b))))
     for a, b in world_filter_excludes(meta, fixed):             # the parent filter a fixed root loses; explicit pairs below still act

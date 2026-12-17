@@ -27,11 +27,15 @@ RGBA = {"limewash_warm": (0.90, 0.87, 0.82), "paint_warm_white": (0.91, 0.89, 0.
 class Geo:
     def __init__(self, ox=0.0, oy=0.0, prefix="shell"):
         self.ox, self.oy, self.prefix = ox, oy, prefix
-        self.parts, self.mats, self.n = [], set(), 0
+        self.parts, self.mats, self._serial = [], set(), 0
+
+    @property
+    def n(self):
+        return len(self.parts)
 
     def _name(self, tag):
-        self.n += 1
-        return f"{self.prefix}_{tag}_{self.n}"
+        self._serial += 1
+        return f"{self.prefix}_{tag}_{self._serial}"
 
     def box(self, tag, lo, hi, finish=None, collide=True, material="painted_wall", visual=True):
         """An axis-aligned box in the home frame (shifted to the output frame). collide: an invisible exact collision box;
@@ -176,7 +180,24 @@ def sill(G, run, h, fin="stone_sill"):
 def threshold(G, run, h, fin="bronze_brushed", flush=False):
     """Threshold strip across a floor-level opening through the wall's thickness: 1 mm proud without a fixture; flush (top at the
     floor) under a kit fixture, whose own sill or floor guide sits on it."""
-    G.box("threshold", *_rect(run, h.a, h.b, run.n0, run.n1, -0.006, 0.0 if flush else 0.001), finish=fin, material="stainless")
+    lo, hi = _rect(run, h.a, h.b, run.n0, run.n1, -0.006, 0.0 if flush else 0.001)
+    holes = []
+    if flush and h.id == "balcony_slider":
+        # Match the foot bolt receiver in door_glass_balcony. The 9 mm bolt centres 60 mm from the west end
+        # and 63 mm out from the inner face, and travels 13.5 mm below the top of the threshold.
+        x, y = lo[0] + 0.060, lo[1] + 0.063
+        holes.append(((x - 0.007, y - 0.007), (x + 0.007, y + 0.007)))
+    strips = rect_minus((lo[:2], hi[:2]), holes)
+    # Keep the original threshold name on its main strip. Name the small socket pieces independently
+    # so that making this opening leaves all the other floor and ceiling names alone.
+    strips.sort(key=lambda r: r[1][0] - r[0][0], reverse=True)
+    a, b = strips[0]
+    G.box("threshold", (*a, lo[2]), (*b, hi[2]), finish=fin, material="stainless")
+    if len(strips) > 1:
+        socket = Geo(G.ox, G.oy, prefix=f"{G.prefix}_threshold")
+        for a, b in strips[1:]:
+            socket.box(h.id, (*a, lo[2]), (*b, hi[2]), finish=fin, material="stainless")
+        G.parts.extend(socket.parts)
 
 
 def skirting_piece(G, sk, fin):

@@ -8,12 +8,14 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from xml.etree import ElementTree
 
 import mujoco
 import numpy as np
 
 from benchmark.common import wheel_rolling
 from benchmark.s01 import room
+from benchmark.shared import pump
 from roboaide.physics import selfcollide, table_rules
 from roboaide.resident.person import Resident
 
@@ -188,8 +190,34 @@ class Scene(room.Scene):
             return
         start = len(self.world)
         super().add(row)
+        if row.get("object") == "door_bath_hinged_af2":
+            fragment, pair = _cam_follower(self.world[start:], row["name"])
+            self.world = self.world[:start] + fragment
+            self.contact += pair
+        if row.get("object") == "pump_bottle_counter":
+            fragment, stop = pump.install(self.world[start:], row["name"])
+            self.world = self.world[:start] + fragment
+            self.contact += stop
         if row.get("object") == "wheelchair_pad_offset":
             _wheelchair_contacts(self, row, start)
+
+
+def _cam_follower(fragment, key):
+    """Bridge the missing tail of the bolt inside the hinged door's lock case.
+
+    The published lever has a 3 mm cam pin 24 mm above its pivot. The bolt's
+    collision hull ends at the nose, beyond the pin's arc. Supply only the
+    follower face and only its contact with the pin. At rest it has 0.45 mm
+    clearance. The return spring and the roller at the jamb remain physical.
+    """
+    root = ElementTree.fromstring(f"<root>{fragment}</root>")
+    latch = root.find(f".//body[@name='{key}_latch']")
+    ElementTree.SubElement(latch, "geom", name=f"{key}_follower", type="box", group="3",
+                           pos=".50555 -.02 1.022", size=".003 .005 .008",
+                           mass="0", contype="0", conaffinity="0", rgba="0 0 0 0")
+    pair = (f'<pair geom1="{key}_lever_c20" geom2="{key}_follower" condim="1" '
+            'solref=".002 1" solimp=".95 .99 .00025 .5 2"/>')
+    return "".join(ElementTree.tostring(c, encoding="unicode") for c in root), pair
 
 
 def _wheelchair_contacts(scene, row, start):
@@ -254,7 +282,7 @@ SOFTFIX_PENDING = ("bath_towel", "clean_clothes")     # prepare-shower provision
 
 
 ATTACHED = {}            # body -> {"joint": its free joint's name, "start": [x y z qw qx qy qz]}: the bodies attach_static fixed in the last
-                         # build, with the free pose the table gives them (settle.py stores their settled pose under that joint so a
+                         # build, with the free pose the table gives them (the settled record stores their pose under that joint so a
                          # build without the attachments, e.g. the home build, starts them where the room shows them)
 
 
@@ -315,7 +343,7 @@ def build(lighting_time="day", omit=(), lights=None):
         if omit and _omitted(row, omit):
             continue
         scene.add(row)
-    # the legacy slider's soft-close actuator; the A-final2 hinged door (door_bath_hinged_af2) has none (light interior door, no closer)
+    # the legacy slider's soft-close actuator; the hinged door (door_bath_hinged_af2) has none (light interior door, no closer)
     if scene.used["bath_door"].meta.get("actuator"):
         scene.actuator += scene.used["bath_door"].meta["actuator"].replace("{P}", "bath_door_")
     # the folding reacher's magnet (adhesion actuator, driven by its Reacher behaviour; 0 N until it touches iron)
@@ -490,7 +518,7 @@ def joint_slices(model):
             yield joint.name, slice(start, end)
 
 
-# wheelchair v2: entries of a record settled with the older chair that the settle tool does
+# The current wheelchair: entries of a record settled with the older chair that the settle tool does
 # not resume: the brake, its new shoe arm and roller, the pad (now its spring compression), the chair's internals and the cushion
 # (set_wheelchair locks the brakes at WC_LOCK in qpos0; the cushion stays at its layout pose, centred on the seat rails)
 CHAIR_STALE = ("wheelchair_brake_", "wheelchair_shoe_", "wheelchair_shoearm_", "wheelchair_roller_", "wheelchair_fold",
@@ -501,7 +529,7 @@ def apply_settled(model, data, opening="wheelchair", check_layout=True, skip=())
     """Apply the settled opening to every joint whose start value matches the table. Returns the joints that were not applied
     (missing from the record, or a start value that no longer matches): a non-empty list means the room must be settled again.
     check_layout=False is for the settle tool only (it resumes from the previous record after a change to the table); skip: joint name
-    prefixes the settle tool does not resume (wheelchair v2: the chair's stale entries, CHAIR_STALE)."""
+    prefixes the settle tool does not resume (the older chair's entries, CHAIR_STALE)."""
     if not SETTLED.exists():
         return None
     record = json.loads(SETTLED.read_text(encoding="utf-8"))

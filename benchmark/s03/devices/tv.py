@@ -11,7 +11,7 @@ Observables (besides Television's): menu_open, menu_item, subtitles, key_presses
 from roboaide.behaviors.core import In, Obs, register
 from roboaide.behaviors.devices import Television
 
-SUBS, VOL, CLOSE = "Subtitles", "Volume", "Close"       # the menu items (the OSD is a text output, not drawn)
+SUBS, VOL, CLOSE = "Subtitles", "Volume", "Close"       # the menu items (the OSD is rendered on a separate strip)
 ON, OFF = ": on", ": off"
 MENU = (SUBS, VOL, CLOSE)
 
@@ -40,8 +40,18 @@ class S03Television(Television):
                 self.s["_key0"] += 1
                 self.s["key_presses"] += 1
                 cmds.append("power")
-        self._menu_cmds = [c for c in cmds if c in ("menu", "up", "down", "ok", "back")]
-        return [c for c in cmds if c not in ("menu", "up", "down", "ok", "back")]
+        # The settings and guide share arrows. Dispatch to the active overlay.
+        self._menu_cmds = []
+        other = []
+        for c in cmds:
+            if c == "menu" or (self.s["menu_open"] and c in ("up", "down", "ok", "back")):
+                self.s.update(guide="", notice="")
+                self._menu_cmds.append(c)
+            else:
+                if c in ("home", "input", "right", "left") or c.isdigit():
+                    self.s["menu_open"] = False
+                other.append(c)
+        return other
 
     def step(self, inp, dt):
         out = super().step(inp, dt)
@@ -52,7 +62,7 @@ class S03Television(Television):
                 s["menu_open"] = False
                 mc = ["_redraw"]
         for c in mc:
-            if c == "menu":
+            if c == "menu" and s["on"]:
                 s["menu_open"] = not s["menu_open"]
             elif not s["menu_open"]:
                 continue
@@ -76,6 +86,6 @@ class S03Television(Television):
         if s["on"] and s["menu_open"]:
             out["osd"] = "  ".join(("> " if i == s["_cur"] else "") + f"{m}{ON if m == SUBS and s['subtitles'] else OFF if m == SUBS else ''}"
                                    f"{(': ' + str(s['volume'])) if m == VOL else ''}" for i, m in enumerate(MENU))
-        elif s["on"]:
+        elif s["on"] and not s["guide"] and not s["notice"]:
             out["osd"] = f"CH {s['channel']}  VOL {'MUTE' if s['muted'] else s['volume']}" + ("  " + SUBS if s["subtitles"] else "")
         return out

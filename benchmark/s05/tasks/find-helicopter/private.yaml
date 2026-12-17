@@ -1,0 +1,68 @@
+meta:
+  schema_version: 1
+  id: s05-find-helicopter
+  title: Find the child's helicopter and leave the drawers shut
+  scene: s05
+  class: general
+  split: dev
+  role_tag: chore
+  requires:
+  - floor
+  scene_options:
+    robot: g1
+    time: day
+    helicopter_search: true
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-84c9096b-1519-459d-836d-f2af54e7ab91
+  persona: child
+  posture: standing
+  goal: Find my toy helicopter with the rotor on top in one of the two under-bed drawers. Stand it on the foot quilt, release it, and leave both drawers shut. Put
+    the loaded basket back if you move it.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-84c9096b-1519-459d-836d-f2af54e7ab91
+  scene_state: standing
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-84c9096b-1519-459d-836d-f2af54e7ab91
+  base_seed: 7527
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-84c9096b-1519-459d-836d-f2af54e7ab91
+  task_objects:
+  - p3_helicopter
+  - p3_diecast
+  - p3_stopwatch
+  - toy_basket
+  - rug_xylophone_r3
+  stages:
+  - id: play
+    title: Leave the helicopter ready on the quilt with the low storage safe
+    instruction:
+      source: upfront
+    success:
+      all:
+      - &id001
+        obs:
+          key: '@s05.helicopter_delivered'
+          value: true
+      - &id002
+        obs:
+          key: '@s05.helicopter_restored'
+          value: true
+      - not: &id003
+          obs:
+            key: '@s05.helicopter_hazard'
+            value: true
+    milestones:
+    - id: delivered
+      desc: The released helicopter stands on the quilt at the foot of the bed.
+      when: *id001
+    - id: recovered
+      desc: The toy is ready and both drawers and the loaded basket are back in place.
+      when:
+        all:
+        - *id001
+        - *id002
+  fail_rules:
+  - id: PLAY_AREA
+    desc: A drawer strike, child hazard, wrong pickup or displaced instrument occurred during retrieval.
+    when: *id003

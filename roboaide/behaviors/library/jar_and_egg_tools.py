@@ -8,7 +8,7 @@
     BrewValve     two-level liquid behind a valve: water flows from the upper to the lower container while the valve is lifted;
                   steeping time and strength are tracked
 
-Ported from an earlier implementation (not in this repository), logic unchanged; strength labels are English tokens.
+Ported from an earlier implementation, logic unchanged; strength labels are English tokens.
 Uses ThreadedCap, SealedCap and LiquidContainer from roboaide.behaviors.devices.
 """
 import math
@@ -404,7 +404,7 @@ class BrewValve(Behavior):
 
 
 # ---------------------------------------------------------------- binding helpers (defaults: the published object names)
-# Spec numbers of the original object builder (a development tool, not in this repository), copied here.
+# Spec numbers the objects were built with, copied here.
 JARS = dict(  # published jar name: (its free stand-in cap, turns to free, thread pitch m, opening torque N m, running torque N m, body radius m)
     sesame_oil_bottle=("bottle_cap_sesame_oil", 1.5, 0.003, 0.55, 0.04, 0.025),
     hawthorn_jam_jar=("jar_cap_hawthorn_jam", 0.30, 0.005, 1.10, 0.06, 0.033),

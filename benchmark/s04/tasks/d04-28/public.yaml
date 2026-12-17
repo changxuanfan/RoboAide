@@ -1,0 +1,7 @@
+instruction: I'd like the scale checked without weighing me. Put the tissues on the dry vanity, set the empty scale
+  to zero, then use the laundry basket with its towel to check that the pointer moves and returns to zero. Leave
+  the basket beside the mat.
+opening: A packet is pressing on the platform. The adjustment wheel is on the edge and a rolled towel is already
+  in the basket.
+tool_profile: standard
+observation: camera

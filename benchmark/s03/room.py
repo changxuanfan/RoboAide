@@ -275,6 +275,8 @@ def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
     if "bal_washer" in S.used and LAUNDRY_S03:                 # rigid laundry: inactive welds drum <-> item, switched by LaundryLoad
         S.equality += laundry_and_plants.washer_equality("bal_washer", LAUNDRY_S03, names=laundry_and_plants.NAMES_S03)
     S.soft_attached = attach_soft(S)
+    from benchmark.shared.scissors import add_grips
+    S.world = add_grips(S.world)
     # hung laundry: a hanger's hook hull is the convex hull of the hook, so it contains the drying pole it hangs on (14.6 mm overlap
     # with the pole cylinders); the Hanging behaviour's weld holds it, so the hook and the carrier do not collide (the wet garment does)
     if '<body name="crank_rack_carrier"' in S.world:
@@ -312,12 +314,9 @@ def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
 
 
 def screen_images():
-    """Screen key -> picture of the intercom (assets/prints/intercom/index.json, written with the screen pictures)."""
-    p = os.path.join(paths.ASSETS, "prints", "intercom", "index.json")
-    if not os.path.exists(p):
-        return {}
-    with open(p, encoding="utf-8") as f:
-        return {k: os.path.join(paths.ASSETS, v) for k, v in json.load(f)["images"].items()}
+    """Only idle weather screens and locally generated audio call states."""
+    from roboaide.render.device_screens import intercom_status_images
+    return intercom_status_images()
 
 
 def _cameras():

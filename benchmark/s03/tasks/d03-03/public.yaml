@@ -1,0 +1,5 @@
+instruction: I'd like to check the intercom without letting anyone in. Set the inside bolt first, try the status
+  screen and talk channel, then put it back on standby.
+opening: Nobody is expected. The indoor unit beside the front door shows its idle display.
+tool_profile: standard
+observation: camera

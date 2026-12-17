@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-17
+  title: "Separate the two batches of clean bowls"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "rby1a"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-95e45ebd-aa6c-45b1-9475-d48c661a1687
+  persona: P2
+  posture: old_person_table
+  goal: "I need the two batches of clean bowls kept apart. Put the two blue bowls from the dishwasher between the board and the drying rack. Put the wet brush and sponge to the far right of the sink. Move the two bowls from beside the drying rack onto the left drainboard. Don't let the wet tools touch any of these four bowls. Push in the upper rack and shut the dishwasher without switching it on."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-95e45ebd-aa6c-45b1-9475-d48c661a1687
+  service: D02-17
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-95e45ebd-aa6c-45b1-9475-d48c661a1687
+  base_seed: 40217
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-95e45ebd-aa6c-45b1-9475-d48c661a1687
+  stages:
+  - id: service
+    title: "Original upper pair supported on prep counter; former drying pair on left drainboard and both tools on far right; upper rack home, door shut, power off."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Starting the dishwasher, breaking dishes or passing either rack through the solid door.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

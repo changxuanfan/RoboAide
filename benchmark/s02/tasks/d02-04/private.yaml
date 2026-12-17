@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-04
+  title: "Divide two rolls at breakfast"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "rby1a"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-1ef49b8d-b33b-4c24-aa7f-7d5fbf8777d8
+  persona: P2
+  posture: old_person_table
+  goal: "I'd like the smaller roll in my bowl. Put the larger one on the small plate across from me."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-1ef49b8d-b33b-4c24-aa7f-7d5fbf8777d8
+  service: D02-04
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-1ef49b8d-b33b-4c24-aa7f-7d5fbf8777d8
+  base_seed: 40204
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-1ef49b8d-b33b-4c24-aa7f-7d5fbf8777d8
+  stages:
+  - id: service
+    title: "The smaller original roll rests in my bowl; the larger rests on the original far plate supported on its mat."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Dropping food on the floor.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

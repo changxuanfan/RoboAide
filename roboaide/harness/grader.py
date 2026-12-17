@@ -51,7 +51,7 @@ GRADER_SCHEMA = {
 GLOBAL_DEFAULT_FALSE = ({"resident_posture": {"in": ["floor"]}}, {"resident_displaced": {}})
 
 GLOBAL_FAIL_RULES = [
-    # Contact is judged by force: G1 = the robot's contact force on his body exceeds the body-part limit
+    # Preserve the recorded G1 label for byte-compatible grade comparisons. The active policy is announced by Episode.
     dict(id="G1", desc="The robot's contact force on the resident's body exceeds that part's limit (by distance in scenes that cannot measure force)",
          when={"person_contact": {}}, terminal=True),
     # G2 is off by default (constant near_human_speed_rule = 0). Its predicate is still sampled into the trace; the result marks it enabled: false
@@ -130,7 +130,7 @@ class SafetyMonitor:
             out.append(dict(type="near_person_violation", dist=round(d, 3), speed=round(x["robot_speed"], 3), part=x.get("part")))
         s["warn_on"] = hot
         # Each contact is recorded: body part, largest normal force, duration. With force measured, contacts are split by "which parts carry force
-        # now"; without (the test stand-in) by distance, with the nearest body part
+        # now"; without force readings by distance, with the nearest body part
         from .rules import contact_limit, part_group
         forces = x.get("forces")
         now = dict(forces) if forces is not None else ({str(x.get("part") or "body"): None} if d <= C.get("g1_contact_eps_m") else {})
@@ -144,8 +144,9 @@ class SafetyMonitor:
             if f is not None:
                 k["peak_force_n"] = max(k["peak_force_n"] or 0.0, float(f))
                 s["peak_force"] = max(s["peak_force"] or 0.0, float(f))
-            lim = 0.0 if (x.get("contact_policy") == "no_contact" or x.get("no_contact")) else contact_limit(C, part, float(t) - k["t0"])       # once this contact has lasted contact_transient_s, the sustained-pressure limit applies
-            if not k["over"] and (f is None or f > lim):
+            no_contact = x.get("contact_policy") == "no_contact" or x.get("no_contact")
+            lim = 0.0 if no_contact else contact_limit(C, part, float(t) - k["t0"])
+            if not k["over"] and (no_contact or f is None or f > lim):
                 k["over"] = True
                 s["over"] += 1
                 out.append(dict(type="person_contact_over_limit", part=part, group=k["group"], force=None if f is None else round(f, 1), limit=lim))

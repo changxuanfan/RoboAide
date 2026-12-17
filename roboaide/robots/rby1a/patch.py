@@ -412,7 +412,7 @@ GAINS = {}
 
 
 # Pairs that never come within 2 mm anywhere in the joint limits, excluded so they cost no narrow-phase work. Evidence: self-collision
-# sweep (selfsweep.py: random poses with every joint uniform in its range, a grid over the joints between the two
+# sweep (random poses with every joint uniform in its range, a grid over the joints between the two
 # bodies, local search from the closest poses), minimum distance between the pair's collision geoms:
 #   link_head_2 - link_torso_5 48.5 mm, link_torso_2 - link_torso_5 19.6 mm, link_torso_3 - link_torso_5 38.7 mm
 #   (selfsweep rby1a --n 20000 --margin 2 on the refitted geometry; n = 6000 before the refit gave 48.5 / 19.5 / 38.7).
@@ -451,7 +451,7 @@ REPORT = {}
 # ---------------------------------------------------------------- collision pieces fitted to the look
 # The gripper fingers (except the pads), gripper housings, wrist links arm_4 / arm_5 and the base shell collide with pieces fitted to
 # their visual meshes (hulls/: convex OBJ pieces in the body frame, plus exact primitives listed in the fit manifest (collision.npz meta), which also holds
-# the fit numbers and verdicts; built by rby1a_fit.py): the single hull of each mesh stood out of the look by
+# the fit numbers and verdicts): the single hull of each mesh stood out of the look by
 # 6 mm (fingers) to 146 mm (base: the hull spanned the rear tower and the deck in front of it). The fingers' pieces are inscribed
 # (0.5 mm inside the look); the pads (mesh EE_FINGER_0) keep their own hull: hands.py finds them by that name. Pieces are named
 # <body>_cNN (hulls first, then primitives). Few pieces on purpose: every colliding geom costs collision time each step
@@ -459,7 +459,7 @@ REPORT = {}
 # The open shells torso_5 and base (their insides open to the outside through grilles, the underside and the caster bays, all
 # wider than 10 mm, so design openings: nothing collides inside them) are wall pieces (rby1a_fit.octree_fit, ~500 pieces each);
 # fit standard first, speed is a later pass. Links standing out 5-8 mm are recorded exceptions (the fit manifest, specs collision_shapes).
-# Speed pass (a development tool, not in this repository): neighbouring pieces merged while every judge gate holds (the base:
+# Speed pass: neighbouring pieces merged while every judge gate holds (the base:
 # wall slabs through its shell walls, then merged); links within 5 mm stay within 5 mm on the official and the dense judge, recorded
 # exceptions within 0.2 mm of their deterministic dense judge numbers (fixed seeds, >= 100k samples per
 # face class) and within 8 mm on the official judge. Numbers per stem in the fit manifest "speed".
@@ -473,7 +473,6 @@ def manifest():
     from roboaide.robots import meshpack
     m = meshpack.meta(PACK) if os.path.exists(PACK) else None
     return None if m is None else json.loads(json.dumps(m))
-USE_HULLS = True        # False: the vendor meshes' hulls (rby1a_fit.py fits against that model; the look is the same)
 
 
 PRIM_TYPES = dict(box=mujoco.mjtGeom.mjGEOM_BOX, cylinder=mujoco.mjtGeom.mjGEOM_CYLINDER, capsule=mujoco.mjtGeom.mjGEOM_CAPSULE,
@@ -484,7 +483,7 @@ def _hulls(spec):
     """Replaces the colliding mesh hulls of the bodies in the fit manifest (collision.npz meta) by the fitted pieces (same contact material and condim as
     the geoms they replace; no mass: the bodies keep their own inertial). Returns {body: [hulls removed, pieces added]}."""
     from roboaide.robots import meshpack
-    man = manifest() if USE_HULLS else None
+    man = manifest()
     if not man:
         return {}
     out = {}

@@ -26,7 +26,7 @@ import tempfile
 import threading
 import time
 
-from . import RENDER_WORK_DIR
+from . import DEFAULT_RENDER_CACHE, RENDER_WORK_DIR
 from .export import Exporter
 
 BPY_PYTHON = sys.executable          # the render process runs on this interpreter, which has Blender's module (pip install -e ".[render]")
@@ -34,9 +34,18 @@ WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_worke
 _TIME = re.compile(r"Time:(\d+):(\d+\.\d+)")
 
 
+def _screen_images(state):
+    """Resolve recorded device image keys without changing literal text or the caller's state."""
+    from .device_screens import resolve_screen
+    return {k: resolve_screen(v) if k.startswith("image:") and isinstance(v, str) else v for k, v in state.items()}
+
+
 def _daylight(look):
     from roboaide.render.presets import daylight
-    return daylight(look)
+    look = daylight(look or {})
+    if look.get("state0"):
+        look = dict(look, state0=_screen_images(look["state0"]))
+    return look
 
 
 class BlenderRenderer:
@@ -65,7 +74,10 @@ class BlenderRenderer:
             look = dict(look, free_bodies=sorted(moving))
         except Exception:
             pass
-        self.exp.write_static(self.dir, look)
+        # Workers and their shard builders need the same library directory until this client exits.
+        machine = dict(look.get("machine") or {})
+        machine["cache_dir"] = machine.get("cache_dir") or str(DEFAULT_RENDER_CACHE)
+        self.exp.write_static(self.dir, dict(look, machine=machine))
         self.verbose = verbose
         self.settings = dict(settings or {})
         self.n = 0
@@ -249,7 +261,7 @@ class BlenderRenderer:
             req["camera"] = dict(self._cam(data, camera), **(camera_extra or {}))
             req["out"] = os.path.abspath(out)
         if state is not None:
-            req["state"] = state
+            req["state"] = _screen_images(state)
         t = time.time()
         def finished():
             if os.path.exists(frame):

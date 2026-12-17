@@ -1,0 +1,4 @@
+instruction: I'm going to clean the microwave. Open it wide for wiping, close the oven below it and shut both glass doors over the sideboard. Don't start either appliance.
+opening: Both appliances are cold. The microwave is above the oven; the glass doors are over the sideboard.
+tool_profile: standard
+observation: camera

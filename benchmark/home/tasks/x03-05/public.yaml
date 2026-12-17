@@ -1,0 +1,4 @@
+instruction: "I need the island for food prep. Stand the sesame and oats in the glass cupboard over the sideboard and shut both doors. Put the brush and soap dish by the sink with the sponge in the dish. Keep food off the sink and cleaning things out of the food cupboard."
+opening: "The sesame is on the lounge coffee table and the oats on the kitchen sideboard. The brush, sponge and empty soap dish occupy the island."
+tool_profile: standard
+observation: camera

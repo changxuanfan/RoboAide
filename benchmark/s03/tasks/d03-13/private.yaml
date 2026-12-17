@@ -1,0 +1,51 @@
+meta:
+  schema_version: 1
+  id: s03-d03-13
+  title: Clear and test the laundry tap
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0f13477a-c7c7-4828-93c3-062cf2e01907
+  persona: P4
+  posture: empty
+  goal: Could you clear my balcony basin and test the tap? Put the sponge and spray bottle on the washer, keep
+    the bottle upright and leave the mesh bag there. Run the water for at least a second with the basin clear,
+    then stop it.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0f13477a-c7c7-4828-93c3-062cf2e01907
+  service: D03-13
+  scene_state: empty
+  setup:
+    settle_s: 0.65
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0f13477a-c7c7-4828-93c3-062cf2e01907
+  base_seed: 40313
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-0f13477a-c7c7-4828-93c3-062cf2e01907
+  stages:
+  - id: service
+    title: Both loose items rest clear of the basin on the machine with the bottle upright, the bag is retained,
+      water actually ran for a continuous second and the flow is off.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Turning water on while either item is still in the basin or dropping the bag.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

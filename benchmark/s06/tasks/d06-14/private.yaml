@@ -1,0 +1,58 @@
+meta:
+  schema_version: 1
+  id: s06-d06-14
+  title: Settle the occupied cot and park the empty glider
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    setup: nursery_standing
+    nursery_service: D06-14
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cef36588-20ba-4eea-a547-039e3a21faa4
+  persona: mother
+  posture: nursery_standing
+  goal: I want to sit where I can see the cot. Lock the empty glider first, then brighten the moon lamp and turn
+    off the floor lamp. Keep a clear path to the seat.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-cef36588-20ba-4eea-a547-039e3a21faa4
+  service: D06-14
+  scene_state: nursery_standing
+  setup:
+    outcomes:
+    - chair
+    - moon
+    - floor
+    hold: 0.5
+    clear_chair: true
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cef36588-20ba-4eea-a547-039e3a21faa4
+  base_seed: 40614
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-cef36588-20ba-4eea-a547-039e3a21faa4
+  stages:
+  - id: service
+    title: Glider locked and still before light exchange; moon reaches bright before floor lamp goes off and never
+      goes dark; seat, approach and seated sightline to cot clear.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Do not sit me down or move the cot to clear the view.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

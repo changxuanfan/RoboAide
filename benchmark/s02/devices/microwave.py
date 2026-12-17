@@ -17,7 +17,8 @@ class MicrowaveOven(Behavior):
                   stop=In("observable", "stop button `pressed`"), dial=In("joint_pos", "timer dial joint"),
                   cavity=In("frame_pose", "centre of the cavity"), items=In("body_pose", "bodies that can be put inside", required=False, many=True),
                   t=In("time"))
-    outputs = dict(lamp=Out("visible", "cavity lamp (on while running or with the door open)", required=False),
+    outputs = dict(lamp=Out("emission", "cavity lamp (on while running or with the door open)", required=False),
+                   display=Out("text", "timer, paused time or fault", required=False),
                    turntable=Out("joint_force", "turntable drive torque while running", required=False))
     params = dict(power_w=(800.0, "W", "microwave power into food"), dial_s_per_rad=(345.0, "s/rad", "timer dial: 149 deg = 15 min"),
                   half=([0.17, 0.15, 0.11], "m", "half size of the cavity (x, y, z in the cavity frame)"),
@@ -34,6 +35,12 @@ class MicrowaveOven(Behavior):
     def setup(self, info):
         lo = info["dial"]["range"][0]
         self._lo = lo
+        # HOME prefixes item body names, leaving dictionary keys untouched.
+        capacity = self.p["heat_cap"]
+        for item in self._bind.get("items", ()):
+            local = item.rsplit("/", 1)[-1]
+            if local in capacity and item != local:
+                capacity.setdefault(item, capacity.pop(local))
         self.s.update(mode="off", seconds_remaining=0.0, set_s=0.0, running=False, metal_inside=False, metal_fault=False, inside=[],
                       temps_c={k: 20.0 for k in self.p["heat_cap"]}, energy_j=0.0, _start=False, _stop=False)
 
@@ -58,9 +65,13 @@ class MicrowaveOven(Behavior):
             dial_s = 0.0
         start, stop = bool(inp["start"]), bool(inp["stop"])
         door_open = bool(inp["door_open"])
+        if not door_open and s["mode"] in ("open_interlock", "metal_fault") and not s["metal_fault"]:
+            # A rejected start must not erase the paused countdown or restart it.
+            s["mode"] = "paused" if s["seconds_remaining"] > 0 else "off"
         if s["mode"] in ("off", "set", "done") and not s["running"]:
             s["set_s"] = dial_s
-            s["mode"] = "set" if dial_s > 0 and s["mode"] != "done" else s["mode"]
+            if s["mode"] != "done":
+                s["mode"] = "set" if dial_s > 0 else "off"
         if start and not s["_start"]:                                   # press edge
             if door_open:
                 s["mode"] = "open_interlock"
@@ -90,4 +101,8 @@ class MicrowaveOven(Behavior):
                 s["seconds_remaining"] -= dt
                 if s["seconds_remaining"] <= 0:
                     s["mode"], s["running"], s["seconds_remaining"] = "done", False, 0.0
-        return dict(lamp=s["running"] or door_open, turntable=p["turntable_torque"] if s["running"] else 0.0)
+        sec = int(np.ceil(s["seconds_remaining"] if s["seconds_remaining"] > 0 else s["set_s"]))
+        text = {"done": "END", "metal_fault": "ERR", "open_interlock": "OPEN", "off": "00:00"}.get(
+            s["mode"], f"{sec // 60:02d}:{sec % 60:02d}")
+        return dict(lamp=float(s["running"] or door_open), display=text,
+                    turntable=p["turntable_torque"] if s["running"] else 0.0)

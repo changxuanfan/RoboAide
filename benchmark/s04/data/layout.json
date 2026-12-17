@@ -3032,11 +3032,11 @@
 "object": "basket_2",
 "name": "f_floor_10",
 "xy": [
-2.18,
-2.23
+2.3433,
+2.0379
 ],
 "z": 0.0,
-"yaw": 15,
+"yaw": 52.4,
 "fixed": false,
 "zone": "fill"
 },
@@ -3044,11 +3044,11 @@
 "object": "towel_face_roll",
 "name": "f_floor_10_1",
 "xy": [
-2.1634,
-2.2296
+2.3304,
+2.0275
 ],
 "z": 0.0295,
-"yaw": 15.0,
+"yaw": 52.4,
 "fixed": false,
 "zone": "fill"
 },
@@ -3267,7 +3267,7 @@
 "object": "paper_towel_dispenser",
 "name": "paper_towel_box",
 "xy": [
-0.3,
+0.35,
 0.2
 ],
 "z": 1.08,
@@ -3626,7 +3626,7 @@
 }
 ],
 "zone": "lighting",
-"note": "A-final2: the backlit halo round the rounded mirror (mirror_cabinet_round_af2), washing the marble"
+"note": "the backlit halo round the rounded mirror (mirror_cabinet_round_af2), washing the marble"
 },
 {
 "light": "bath_mirror_under",
@@ -3658,7 +3658,7 @@
 },
 "targets": [],
 "zone": "lighting",
-"note": "A-final2: hidden strip under the recessed cabinet's flange (basin task light)"
+"note": "hidden strip under the recessed cabinet's flange (basin task light)"
 },
 {
 "light": "bath_sconce_w",
@@ -3981,7 +3981,7 @@
 },
 "targets": [],
 "zone": "lighting",
-"note": "A-final2 (r3): 2700 K LED strip at the head of the recessed shower niche (W wall y 1.55..1.95, z 0.95..1.30); rides on the shower downlight's trim (dl_shower at (0.60, 2.25, 2.40)): world (-0.05, 1.75, 1.288)"
+"note": "2700 K LED strip at the head of the recessed shower niche (W wall y 1.55..1.95, z 0.95..1.30); rides on the shower downlight's trim (dl_shower at (0.60, 2.25, 2.40)): world (-0.05, 1.75, 1.288)"
 },
 {
 "light": "wc_unit_led_open",
@@ -4019,7 +4019,7 @@
 }
 ],
 "zone": "lighting",
-"note": "A-final2: LED strip lighting the WC unit's open shelf"
+"note": "LED strip lighting the WC unit's open shelf"
 },
 {
 "light": "wc_unit_led_under",
@@ -4057,7 +4057,7 @@
 }
 ],
 "zone": "lighting",
-"note": "A-final2: LED strip under the WC unit (night route over the WC)"
+"note": "LED strip under the WC unit (night route over the WC)"
 },
 {
 "camera": "review_entry",
@@ -4138,7 +4138,7 @@
 "fovy": 58,
 "shift_y": -0.06,
 "purpose": "review",
-"note": "A-final2: moved off the door-wall tier shelf (it filled the frame at x 3.38)"
+"note": "moved off the door-wall tier shelf (it filled the frame at x 3.38)"
 },
 {
 "camera": "review_wc",
@@ -4254,7 +4254,7 @@
 "fovy": 58,
 "shift_y": -0.04,
 "purpose": "storage",
-"note": "A-final2: the SW corner cabinet (facing east) with both doors open, its contents in view"
+"note": "the SW corner cabinet (facing east) with both doors open, its contents in view"
 },
 {
 "camera": "closeup_basin",

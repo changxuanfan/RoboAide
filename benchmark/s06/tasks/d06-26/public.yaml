@@ -1,0 +1,5 @@
+instruction: I want to sit and fold laundry. Lock the empty glider first, then set the full basket beside it without
+  blocking the seat.
+opening: I am standing near the aisle. The pillow is already clear and the basket contains a stack of clean clothes.
+tool_profile: standard
+observation: camera

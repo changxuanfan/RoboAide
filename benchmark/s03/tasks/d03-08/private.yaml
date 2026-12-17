@@ -1,0 +1,52 @@
+meta:
+  schema_version: 1
+  id: s03-d03-08
+  title: Display a portrait for the seated viewer
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c870d70a-0a0b-42d4-824f-801c8d033435
+  persona: P4
+  posture: empty
+  goal: I'd like to see the wide family photo from the sofa and pick up the magnifier with my right hand. Move
+    the dishes at my end to the far end. Leave any already there alone. Face the photo toward me and leave the
+    handle easy to reach beside it. Shut the cabinet and keep the reading lamp and pendant as they are.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c870d70a-0a0b-42d4-824f-801c8d033435
+  service: D03-08
+  scene_state: empty
+  setup:
+    settle_s: 1.0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c870d70a-0a0b-42d4-824f-801c8d033435
+  base_seed: 40308
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-c870d70a-0a0b-42d4-824f-801c8d033435
+  stages:
+  - id: service
+    title: Dishes at the far end of the coffee table, photograph facing the sofa and handle accessible together
+      on the right side table; close the panel and retain both lights.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Dropping either item, disturbing the protected dish, moving either table or its protected contents,
+      or changing a protected light.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

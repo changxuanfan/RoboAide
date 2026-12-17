@@ -3,11 +3,15 @@
 #   title     the room as a person would describe it
 #   adapter   the module that builds the scene and lists its names (build(), NAMES)
 #   tasks     the folder of the scene's tasks, relative to this file
+#   calibration  explicit development selections only, keyed by task folder with study ID
 s01:
   name: care_room
   title: Care room (a single room in a care home)
   adapter: benchmark.s01.adapter
   tasks: s01/tasks
+  calibration:
+    knee-support: D01-02
+    quiet-recline: D01-04
 s02:
   name: kitchen_dining
   title: Kitchen and dining room
@@ -18,6 +22,8 @@ s03:
   title: Living room, foyer, balcony and entry porch
   adapter: benchmark.s03.adapter
   tasks: s03/tasks
+  calibration:
+    file-parcel-notice: D03-20
 s04:
   name: care_bathroom
   title: Accessible bathroom
@@ -28,8 +34,19 @@ s05:
   title: Child's room
   adapter: benchmark.s05.adapter
   tasks: s05/tasks
+  calibration:
+    find-helicopter: D05-16
 s06:
   name: nursery
   title: Nursery
   adapter: benchmark.s06.adapter
   tasks: s06/tasks
+  calibration:
+    pass-the-pacifier: D06-22
+home:
+  name: home
+  title: Whole apartment
+  adapter: benchmark.home.adapter
+  tasks: home/tasks
+  calibration:
+    clear-trolley-and-park: X03-01

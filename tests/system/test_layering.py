@@ -19,7 +19,6 @@ Known exceptions are listed in ALLOWED with the reason; the list should only shr
 import ast
 import os
 import re
-import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -73,22 +72,38 @@ def rule(path):
     return None
 
 
+def source_files():
+    """Check the actual Python sources, including an unpacked archive without Git metadata."""
+    def fail(error):
+        raise error
+
+    files = []
+    for top in ("roboaide", "benchmark", "tests"):
+        start = len(files)
+        for folder, dirs, names in os.walk(os.path.join(ROOT, top), onerror=fail):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            for name in names:
+                if name.endswith(".py"):
+                    files.append(os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/"))
+        if len(files) == start:
+            raise RuntimeError(f"No Python sources found under {top}/")
+    return sorted(files)
+
+
 def main():
-    files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "roboaide", "benchmark", "tests"], capture_output=True, text=True, cwd=ROOT).stdout.split()
+    files = source_files()
     bad = []
-    for f in sorted(files):
-        if not f.endswith(".py") or not os.path.exists(os.path.join(ROOT, f)):
-            continue
+    for f in files:
         ok = rule(f)
         for line, mod in imports(f):
             if not ok(mod) and not any(f == af and (mod == am or mod.startswith(am + ".")) for af, am in ALLOWED):
                 bad.append(f"{f}:{line}: imports {mod}")
     for b in bad:
         print("FAIL  " + b)
-    print(("FAIL" if bad else "PASS") + f"  layering: {len(files)} files, {len(bad)} imports break the rule, {len(ALLOWED)} listed exceptions")
+    print(("FAIL" if bad else "PASS") + f"  layering: {len(files)} Python files, {len(bad)} imports break the rule, {len(ALLOWED)} listed exceptions")
     env_bad, names = [], set()
-    for f in sorted(files):
-        if f.endswith(".py") and f.startswith(("roboaide/", "benchmark/")) and os.path.exists(os.path.join(ROOT, f)):
+    for f in files:
+        if f.startswith(("roboaide/", "benchmark/")):
             for k, line in enumerate(open(os.path.join(ROOT, f), encoding="utf-8").read().splitlines(), 1):
                 for name in ENV_NAME.findall(line):
                     names.add(name)

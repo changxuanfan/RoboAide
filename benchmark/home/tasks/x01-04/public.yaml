@@ -1,0 +1,4 @@
+instruction: "I'll shower seated later. Put the wrapped soap from my bedroom stand drawer on the dry bathroom counter beside the rinse dish. Shut the drawer. Turn on the main light and fan, release the basin stopper and lower the shower holder. Don't run water or move the dish or toothpaste."
+opening: "The packet is inside the shallow drawer by my bedroom door. The rinse dish and toothpaste share the basin counter."
+tool_profile: standard
+observation: camera

@@ -14,19 +14,34 @@ import math
 from roboaide.behaviors.core import Behavior, In, Obs, register
 
 
+def binding(model, data):
+    """Calibrate the horizontal pole once from its forwarded pose, even when bound partway down.
+
+    The balcony floor is z=0 in both S03 and the whole house. A slide increment lowers
+    both rails by the same distance. Use current joint readings, not post-step xposes,
+    for subsequent updates: the latter can be one physics step behind.
+    """
+    carrier = "crank_rack_carrier"
+    pole = model.geom("crank_rack_carrier_prim0").id
+    top = float(data.geom_xpos[pole, 2] + model.geom_size[pole, 0])
+    raised = top + float(data.joint(carrier).qpos[0])
+    return dict(name="crank_rack", type="CrankRack", bind=dict(carrier=carrier, crank="crank_rack_winch_crank"),
+                params=dict(pole_top_raised_m=raised))
+
+
 @register
 class CrankRack(Behavior):
     contract = "The rack's carrier slide (0 = raised) and the winch's crank hinge (0 = raised), coupled in the scene."
     inputs = dict(carrier=In("joint_pos", "carrier slide (m, + = lowering)"), crank=In("joint_pos", "crank hinge (rad, + = lowering)"))
     outputs = dict()
-    params = dict(pole_top_raised_m=(2.6025, "m", "pole-top height above the floor at the raised stop"), stroke_m=(1.15, "m", "full travel"),
+    params = dict(pole_top_raised_m=(2.5995, "m", "pole-top height above the floor at the raised stop"), stroke_m=(1.15, "m", "full travel"),
                   tol_m=(0.01, "m", "this close to an end counts as at it"), reach_lo_m=(0.6, "m", ""), reach_hi_m=(1.7, "m", ""))
     observables = dict(travel_m=Obs("float", "m", "carrier travel down from the raised stop"), height_m=Obs("float", "m", "pole-top height above the floor"),
                        raised=Obs("bool", "", "at the raised stop"), lowered=Obs("bool", "", "at the lowered stop"),
                        turns=Obs("float", "turns", "crank turns from raised"), within_reach=Obs("bool", "", "pole tops in the hanging band"))
 
     def setup(self, info):
-        self.s.update(travel_m=0.0, height_m=self.p["pole_top_raised_m"], raised=True, lowered=False, turns=0.0, within_reach=False)
+        self.step({k: info[k]["pos"] for k in ("carrier", "crank")}, 0.0)
 
     def step(self, inp, dt):
         p, x = self.p, float(inp["carrier"])

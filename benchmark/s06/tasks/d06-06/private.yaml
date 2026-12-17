@@ -1,0 +1,59 @@
+meta:
+  schema_version: 1
+  id: s06-d06-06
+  title: Clear the reading corner before lights down
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    setup: nursery_glider
+    nursery_service: D06-06
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7da48ac7-7282-429f-9688-624cd0e7005e
+  persona: mother
+  posture: nursery_glider
+  goal: Please fit the lid on my tea and then turn the handle toward me. Leave the cup on the side table.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-7da48ac7-7282-429f-9688-624cd0e7005e
+  service: D06-06
+  scene_state: nursery_glider
+  setup:
+    outcomes: []
+    hold: 0.5
+    land:
+      side_table_cup_lid: side_table_cup_cup
+    place:
+      side_table_cup_lid:
+      - 3.221
+      - 0.1
+      - 0.5194
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-7da48ac7-7282-429f-9688-624cd0e7005e
+  base_seed: 40606
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-7da48ac7-7282-429f-9688-624cd0e7005e
+  stages:
+  - id: service
+    title: Lid seated before handle rotation; upright cup remains safely supported, handle accessible, no handoff.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject an offset lid, a handle against the wall or moving the cup to the edge.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -101,23 +101,6 @@ def read_json(path):
         return json.load(f)
 
 
-def read_jsonl(path):
-    """Reads jsonl; a truncated last line (a killed process) is dropped."""
-    out = []
-    if not os.path.exists(path):
-        return out
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                out.append(json.loads(line))
-            except json.JSONDecodeError:
-                break
-    return out
-
-
 # ====================================================================================================
 # The texts given to the model: every text the benchmark gives to a model is a section of benchmark/public.md.
 #

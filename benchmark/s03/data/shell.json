@@ -318,16 +318,8 @@
    "wall": "east_foyer",
    "at": 1.65,
    "z": 1.5,
-   "kind": "video intercom monitor",
-   "note": "screen shows the porch camera; unlock and talk buttons"
-  },
-  {
-   "id": "door_bell_button",
-   "object": "bell_push_camera",
-   "wall": "east_foyer_outer",
-   "at": 1.6,
-   "z": 1.35,
-   "kind": "bell push with camera"
+   "kind": "audio intercom",
+   "note": "weather and call status display; unlock and talk buttons"
   },
   {
    "id": "night_lights",

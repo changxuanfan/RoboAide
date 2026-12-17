@@ -1,0 +1,51 @@
+meta:
+  schema_version: 1
+  id: s03-d03-16
+  title: Clear the balcony seats after repotting
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d52bc6c6-8d7c-45ab-ba98-f60418809461
+  persona: P4
+  posture: empty
+  goal: I'd like to use both balcony stools for tea. Put the seed jar and capped plant food upright on the upper
+    garden shelf. Put both sponges and the watering head below. Leave the bottle sealed and the things already
+    on the shelf in place.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-d52bc6c6-8d7c-45ab-ba98-f60418809461
+  service: D03-16
+  scene_state: empty
+  setup:
+    settle_s: 0.78
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-d52bc6c6-8d7c-45ab-ba98-f60418809461
+  base_seed: 40316
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-d52bc6c6-8d7c-45ab-ba98-f60418809461
+  stages:
+  - id: service
+    title: Both stools clear. Seed jar and sealed plant food upright on upper board, both sponges and watering
+      head on lower board. Existing garden shelf contents remain in place.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Displacing an original shelf occupant, moving a stool or dropping a requested object.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

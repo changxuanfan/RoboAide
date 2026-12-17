@@ -3,7 +3,7 @@ display.
 
 The doors and drawers are real joints; their magnetic gaskets are shared Latch behaviours (magnet_torque), which hold them shut once
 they are pushed home. This behaviour reads the joints: a compartment is sealed only when its door (or drawer) is within seal_deg /
-seal_m of shut. Any compartment unsealed for longer than alarm_s sounds the alarm (beeps, the display flashes) until everything is
+seal_m of shut. Any compartment unsealed for longer than alarm_s raises the alarm (DOOR on the display) until everything is
 sealed again. Temperatures follow a first-order model: warming toward the room while unsealed, pulled back to the set point while
 sealed.
 """
@@ -14,11 +14,12 @@ from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 
 @register
 class FridgeFreezer(Behavior):
+    fields = ("sound",)
     contract = ("Door joints are hinges whose closed position is the limit nearest qpos0; drawer joints are slides closed at the limit "
                 "nearest qpos0. The first `fridge_doors` bound doors belong to the fridge cabinet, every drawer to the freezer.")
     inputs = dict(doors=In("joint_pos", "fridge door hinges", many=True), drawers=In("joint_pos", "freezer drawer slides", many=True), t=In("time"))
     outputs = dict(light=Out("emission", "interior light (on while a fridge door is open)", required=False),
-                   alarm_led=Out("emission", "alarm indicator on the display", required=False))
+                   display=Out("text", "temperature pair or door alarm", required=False))
     params = dict(seal_deg=(1.5, "°", "a door further open than this is not sealed"), seal_m=(0.004, "m", "a drawer further out than this is not sealed"),
                   alarm_s=(60.0, "s", "unsealed this long sounds the alarm"), room_c=(22.0, "°C", "room temperature"),
                   fridge_set_c=(4.0, "°C", "fridge set point"), freezer_set_c=(-18.0, "°C", "freezer set point"),
@@ -30,7 +31,7 @@ class FridgeFreezer(Behavior):
                        unsealed_s=Obs("float", "s", "time since something became unsealed"), alarm=Obs("bool", "", "door-ajar alarm sounding"),
                        alarm_count=Obs("int", "times", "alarms sounded"), fridge_c=Obs("float", "°C", "fridge cabinet temperature"),
                        freezer_c=Obs("float", "°C", "freezer temperature"), light=Obs("bool", "", "interior light on"),
-                       display=Obs("str", "", "display text: fridge / freezer set points, or the alarm"))
+                       display=Obs("str", "", "display text: fridge / freezer temperatures, or the alarm"))
 
     def setup(self, info):
         def closed_of(j):
@@ -59,10 +60,11 @@ class FridgeFreezer(Behavior):
         alarm = s["unsealed_s"] >= p["alarm_s"]
         if alarm and not s["alarm"]:
             s["alarm_count"] += 1
+            self.f["sound"].emit(self.name, "door_alarm", time=inp["t"])
         fc, zc = s["fridge_c"], s["freezer_c"]
         fc += (dt / p["warm_tau_s"]) * (p["room_c"] - fc) if not f_ok else (dt / p["cool_tau_s"]) * (p["fridge_set_c"] - fc)
         zc += (dt / p["warm_tau_s"]) * (p["room_c"] - zc) if not z_ok else (dt / p["cool_tau_s"]) * (p["freezer_set_c"] - zc)
         light = any(a > p["seal_deg"] for a in dg)
         s.update(doors_open_deg=dg, drawers_out_m=dm, sealed=sealed, fridge_sealed=f_ok, freezer_sealed=z_ok, ajar=ajar, alarm=alarm,
                  fridge_c=fc, freezer_c=zc, light=light, display=self._text(fc, zc, alarm))
-        return dict(light=[1.0, 0.97, 0.92, 1.0] if light else 0.0, alarm_led=[1.0, 0.2, 0.1, 1.0] if alarm else 0.0)
+        return dict(light=[1.0, 0.97, 0.92, 1.0] if light else 0.0, display=s["display"])

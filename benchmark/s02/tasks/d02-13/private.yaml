@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-13
+  title: "Set breakfast on the parked cart"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "tiago_dual"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-19fea232-68b6-4632-ae69-1a4476b1550c
+  persona: P2
+  posture: old_person_table
+  goal: "I'll use the cart for breakfast later. Move the two tea tins and the tea packet from the top shelf to the counter between the board and drying rack. Keep the tall tin covered. Put the roll in the rice bowl and set it with the spoon on the top shelf. Leave the lower shelves loaded and the cart here."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-19fea232-68b6-4632-ae69-1a4476b1550c
+  service: D02-13
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-19fea232-68b6-4632-ae69-1a4476b1550c
+  base_seed: 40213
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-19fea232-68b6-4632-ae69-1a4476b1550c
+  stages:
+  - id: service
+    title: "Both tins and packet from the top deck stand on the prep counter; tall lid seated; rice bowl bearing the roll and loose spoon beside it on the top deck; cart remains parked."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Loss of food or loose lid.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

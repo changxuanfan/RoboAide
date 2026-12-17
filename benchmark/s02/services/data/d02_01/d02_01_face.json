@@ -1,0 +1,41 @@
+{
+  "attribution": "The RoboAide Authors",
+  "bytes": 412585,
+  "changes": "D02-01 adaptation: coated instrument lens, one physical pointer blade, real printed dial divisions and unit, two zero witnesses, and physical cursor under the existing dial rotation. No change to contact geometry or mass. A 1.3 mm LCD laminate bonded to the housing lens displays the live net reading in grams. Original mechanical carrier, pointer, pan and contact shapes unchanged. Font referenced at runtime only. Private packaging: two image paths made relative to the installed file, then recompressed.",
+  "generator_sha256": "8e66023eb440021b6d6937b873b6f174ca92b4a24591c31d13a4bbb9befd1188",
+  "licence": "CC-BY-4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+  "parent_credit_sha256": "3cb11ff5536651eafade94e72666fec7eb71081e557021eaf7d4eed00c357c0e",
+  "parent_look_sha256": "7253d92ae1745648fd8db9c50564fe684f8895975158c547cc1bf3f4b7f649bd",
+  "path": "benchmark/s02/services/data/d02_01/d02_01_face.blend",
+  "path_recipe_sha256": "4ee6e74468ccdeb0b252553cc826ee6b719b78141a7e47fa74e905ea27073d0e",
+  "runtime_font": {
+    "attribution": "DSEG by Keshikan",
+    "bytes": 23040,
+    "licence": "OFL-1.1",
+    "path": "library/fonts/dseg/DSEG7Classic-Bold.ttf",
+    "sha256": "d16181c4eeae29e695ca547ee9be437d01d4909ac1f8f349f04176dc6858873b"
+  },
+  "sha256": "ba9e55291076ce580a07e5c44e04fdbbeab40d9f150226656308e1b616a19a5f",
+  "source": "https://huggingface.co/datasets/fanchangxuan/roboaide-assets",
+  "source_file": "objects/kitchen_scale_dial/look.blend",
+  "source_pack": "RoboAide assets 0.3.1",
+  "source_sha256": "2a5b16f51239e4c2752a48a3b8f61394fa36c6d7796fabaa7753acaefe7a02a8",
+  "texture_dependencies": {
+    "library/tex/21330cb10ae0a5c2_174x52_optD.png": {
+      "attribution": "The RoboAide Authors (resized look texture)",
+      "bytes": 6866,
+      "licence": "CC-BY-4.0",
+      "sha256": "ef81fed698ed4992267ca6dd8bf6cba26d84b5aa816c0288430d36300608f9a7"
+    },
+    "library/tex/d3b4f32566804ab3_303x155_optC.jpg": {
+      "attribution": "The RoboAide Authors (resized look texture)",
+      "bytes": 10958,
+      "licence": "CC-BY-4.0",
+      "sha256": "2671f7ca5abd3aa5f5e40aa849592f160337ba4e2f95e8f075bca892990a6571"
+    }
+  },
+  "v4_generator_sha256": "80102c073cfeb857c99d3ce809c023eee24f803de06f655127450af0b6d6e033",
+  "v4_sha256": "00284a13c886a7ac9fac4b6d94349df941e56cbf2b60d10bfb36a7a2034aa862",
+  "variant": "V4-LCD"
+}

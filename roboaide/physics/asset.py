@@ -99,10 +99,33 @@ def _swap_in(tmp, out, infos):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# These two packed interior doors use the same lock body as door_room. Their
+# spindle and latch have complete joint and mass properties but no internal cam
+# surfaces. Match the exact fitting revisions so a new pack can supply its own.
+_INTERIOR_FITTINGS = {"door_interior_left": "aa8a53330cbe6d92", "door_interior_right": "686434a25912e396"}
+
+
+def _interior_contacts(name, meta):
+    from roboaide.physics import collision_pack, selfcollide
+
+    if selfcollide.signature(meta) != _INTERIOR_FITTINGS[name]:
+        return {}
+    pieces, _ = collision_pack.read(os.path.join(folder("door_room"), "collision.npz"))
+    vertices = {os.path.splitext(p.name)[0]: p.verts for p in pieces}
+    fittings = {}
+    for body, key in (("lever", "lever_c6"), ("latch", "latch_c1")):
+        xyz = vertices[key].copy()
+        if name == "door_interior_right":
+            xyz[:, 0] *= -1
+        fittings[body] = (key, " ".join(map(str, xyz.ravel())))
+    return fittings
+
+
 class Asset:
     def __init__(self, name):
         self.name, self.dir = name, folder(name)
         self.meta = description(name)
+        self._fittings = _interior_contacts(name, self.meta) if name in _INTERIOR_FITTINGS else {}
         blend = os.path.join(self.dir, "look.blend")
         self.blend = blend if os.path.isfile(blend) else None
 
@@ -116,6 +139,8 @@ class Asset:
         pieces = collision_folder(self.name)
         parts = [f'<mesh name="{self.name}_{c}" file="{os.path.join(pieces, c + ".obj")}" maxhullvert="{self.MAXHULLVERT}"/>'
                  for b in self.meta["bodies"].values() for c in b["collision"]]
+        for key, vertices in self._fittings.values():
+            parts.append(f'<mesh name="{self.name}_{key}" vertex="{vertices}"/>')
         for name, body in self.meta["bodies"].items():
             shell = body.get("collision_shell")
             if not shell:
@@ -283,6 +308,9 @@ class Asset:
             dens = f'density="{b["density"] * ms:.2f}" rgba="0.9 0.3 0.3 0.5"'
             for c in b["collision"]:
                 s += f'<geom name="{P}{c}" type="mesh" mesh="{self.name}_{c}" group="3" {dens}{fix(materials.geom_attr(gm[c], condim, b.get("wheel"), light=light, roll=roll_b)) if c in gm else attr}/>'
+            if k in self._fittings:
+                key, _ = self._fittings[k]
+                s += f'<geom name="{P}{key}" type="mesh" mesh="{self.name}_{key}" group="3" density="0" {attr}/>'
             if shell := b.get("collision_shell"):
                 s += "".join(f'<geom name="{P}{k}_shell{i}" type="mesh" mesh="{self.name}_{k}_shell{i}" group="3" {dens}{attr}/>'
                              for i in range(len(shell["triangles"])))

@@ -1,0 +1,18 @@
+{
+  "surface:bedside_radio_scale": [{"body":"bedside_radio_radio","center":[0.06,-0.0337,0.097],"right":[1,0,0],"up":[0,0,1],"size":[0.08,0.036],"color":[0.89,0.85,0.76]}],
+  "surface:bedside_radio_pointer": [{"body":"bedside_radio_pointer","center":[0.028,-0.0342,0.097],"right":[1,0,0],"up":[0,0,1],"size":[0.0008,0.035],"color":[0.8,0.1,0.1]}],
+  "emission:bedside_radio_led_tune": [{"body":"bedside_radio_radio","center":[0.094,-0.03425,0.069],"radius":0.0015,"color":[1,0.08,0.02]}],
+  "text:ac_display": [{"body":"ac_body","center":[0.20785,0.3,0.105],"right":[0,1,0],"up":[0,0,1],"size":[0.062,0.0196]}],
+  "emission:ac_led": [{"body":"ac_body","center":[0.20785,0.258,0.105],"radius":0.0011}],
+  "text:ac_remote_lcd": [{"body":"ac_remote_remote","center":[0,0.043,0.01735],"right":[1,0,0],"up":[0,1,0],"size":[0.027,0.016],"fg":[0.06,0.07,0.06],"bg":[0.62,0.66,0.6]}],
+  "image:bedside_thermo_screen": [{"body":"bedside_thermo_gun","center":[0,0.027655,0.126905],"right":[-1,0,0],"up":[0,-0.535,0.845],"size":[0.03,0.02594]}],
+  "emission:bed_wall_lamp_bulb": [{"body":"bed_wall_lamp_arm","center":[0.33,0,-0.09],"radius":0.022,"color":[1,0.63,0.25]}],
+  "emission:desk_lamp_bulb": [{"body":"desk_lamp_head","center":[0.27,0,0.294],"radius":0.021,"color":[1,0.72,0.4]}],
+  "emission:night_light_glow": [{"body":"night_light_plate","center":[0.0062,0,-0.012],"right":[0,1,0],"up":[0,0,1],"size":[0.0596,0.0216],"color":[1,0.5,0.12]}],
+  "emission:aquarium_light": [{"body":"aquarium_lid","center":[0,0,0.364],"size":[0.57,0.04],"right":[1,0,0],"up":[0,-1,0],"color":[0.42,0.58,1]}],
+  "emission:star_projector_led": [{"body":"star_projector_base","center":[0,0,0.074],"radius":0.0045,"color":[1,0.5,0.12]}],
+  "emission:ceiling_main": [{"body":"ceiling_lamp_lamp","center":[0,0,-0.098],"size":[0.28,0.28],"right":[1,0,0],"up":[0,-1,0],"color":[1,0.72,0.4]}],
+  "emission:ceiling_w": [{"body":"downlight_w_trim","center":[0,0,0.0448],"size":[0.03,0.03],"right":[1,0,0],"up":[0,-1,0],"color":[1,1,1]}],
+  "emission:ceiling_e": [{"body":"downlight_e_trim","center":[0,0,0.0448],"size":[0.03,0.03],"right":[1,0,0],"up":[0,-1,0],"color":[1,1,1]}],
+  "emission:lamp_bedside_bulb": [{"body":"lamp_bedside_base_01_obj_00","center":[0.0046,0,0.27],"radius":0.025,"color":[1,0.63,0.25]}]
+}

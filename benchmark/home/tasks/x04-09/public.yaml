@@ -1,0 +1,8 @@
+instruction: I want to keep the flat newspaper under my hat on the bath stool. Lay it at the foot of my bed
+  and put the hat back on the wooden stool beside the hand exerciser. Leave the desk copy alone. Move the sealed
+  tissues to the low shelf before dropping the paper ball into the bin nearest the door. Close the lid.
+opening: The paper ball is near the bathroom threshold. The bin has two compartments. The newspaper under the
+  hat is flat and dry.
+tool_profile: standard
+observation: camera
+scene_brief: The bath stool is where I left the paper, not where I want it kept. The desk copy stays put.

@@ -1,0 +1,53 @@
+meta:
+  schema_version: 1
+  id: s03-d03-26
+  title: Make a writing place by my chair
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    resident: old_person/wc_coffee_rx@wc_coffee_east
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0a7721a6-0476-43fa-b5ea-9b5f85b05e28
+  persona: P4
+  posture: empty
+  goal: I want to write. Take the eraser from my hand and swap it for the capped pen in the TV drawer. Don't
+    disturb the cards. Shut the drawer, move my book and remote to the far end and lay my notebook flat with
+    the pen beside it at my end.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0a7721a6-0476-43fa-b5ea-9b5f85b05e28
+  service: D03-26
+  scene_state: empty
+  setup:
+    settle_s: 1.75
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0a7721a6-0476-43fa-b5ea-9b5f85b05e28
+  base_seed: 40326
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-0a7721a6-0476-43fa-b5ea-9b5f85b05e28
+  stages:
+  - id: service
+    title: Eraser in closed drawer, pen beside flat notebook at the chair end, remote and stable book at the
+      far end.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving the cards, actuating a remote key or losing the palm load before takeover.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - rug_eraser

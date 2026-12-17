@@ -25,7 +25,6 @@ a new fit would be stored as a new entry only if a posture failed them (none doe
     apply_old_person_opening(h, key, anchor=None, frame=None)   put him (and his wheelchair's joints) into a published opening in a room
     old_person_body(model, data, h)                     his Body (roboaide.resident.body.Body, posture from the record) + receiving arm
 """
-import hashlib
 import json
 import os
 
@@ -50,7 +49,6 @@ DINING = dict(top=0.76, board=0.04, apron=0.027, apron_in=0.05, w=1.60, d=0.90, 
 # a 50 mm counter and a 60 mm front rail (knee clearance 0.73 m)
 VANITY = dict(top=0.84, board=0.05, apron=0.06, apron_in=0.05, w=1.20, d=0.58, leg=0.05)
 TABLES = {"dining": DINING, "vanity": VANITY}
-TABLE_CLEAR_M = 0.015                   # the armrests' front ends stop this far from the table edge
 # The S03 coffee table (coffee_table_walnut: 1.10 x 0.55 m, top 0.385 m) and sofa (sofa_three_seat: 2.04 x 0.92 m, seat cushion top
 # 0.43 m, 0.585 m deep, 0.126 m thick, arm tops 0.60 m, back about 0.83 m high); the sofa's tilt and arm width are estimated.
 COFFEE = dict(top=0.385, w=1.10, d=0.55, board=0.03, gap=0.10)
@@ -113,8 +111,8 @@ def make_old_person(prefix="p_", outfit=None):
     """The S01 resident exactly as S01 builds him (benchmark/s01/room.make_resident: RESIDENT_SHAPE, published contact shapes),
     in cloth shoes (out of bed), plus the hand sites."""
     from . import contact_body
-    from .body_model import RESIDENT_MALE_CLOTH_SHOES, RESIDENT_SHAPE, Human
-    h = Human(prefix, **RESIDENT_SHAPE, outfit=outfit or RESIDENT_MALE_CLOTH_SHOES)
+    from .body_model import RESIDENT_MALE_CLOTH_SHOES, RESIDENT_SHAPE, RESIDENT_SHAPE_TARGETS, Human
+    h = Human(prefix, **RESIDENT_SHAPE, shape_targets=RESIDENT_SHAPE_TARGETS, outfit=outfit or RESIDENT_MALE_CLOTH_SHOES)
     contact_body.install(h)                 # published shapes, read only (UnpublishedBody if the environment builds another mesh)
     handover.install_sites(h)
     h.role = "old_person"
@@ -225,22 +223,6 @@ def geom_points(m, d, g, n=240):
         lo, hi = _aabb(m, d, g)
         return np.array([lo, hi])
     return P @ Rg.T + c
-
-
-def table_edge_for(m, d, h, clear=TABLE_CLEAR_M, tab=None):
-    """Where the dining table's edge goes in front of the posed wheelchair and person: the front-most point (smallest y) of everything
-    that cannot pass under the top (wheelchair shapes and his collision blocks reaching above the knee clearance) less `clear`."""
-    from . import contact_body
-    tab = tab or DINING
-    under = tab["top"] - tab["board"] - tab["apron"] - 0.005
-    ys = []
-    # his blocks count whatever their collision bits (in the first pass his Body is not built yet and they are all off)
-    for g in _wc_geoms(m) + sorted(contact_body.geoms_of(m, h.prefix)):
-        P = geom_points(m, d, g)
-        P = P[(P[:, 2] > under) & (P[:, 2] < tab["top"] + 0.30)]
-        if len(P):
-            ys.append(P[:, 1].min())
-    return float(min(ys) - clear)
 
 
 def _face(h, yaw_deg=0.0):
@@ -367,13 +349,6 @@ def old_person_body(model, data, h, record_forces=True):
     if getattr(h, "_head_hold", False):
         b.extra_hold += ["neck01", "head"]
     return b
-
-
-def _all_geoms_but(m, prefix):
-    from . import contact_body
-    mine = set(contact_body.geoms_of(m, prefix))
-    return [g for g in range(m.ngeom) if g not in mine and (m.geom_contype[g] or m.geom_conaffinity[g])
-            and m.body(int(m.geom_bodyid[g])).name[:len(prefix)] != prefix]
 
 
 def _support_joints(m):
@@ -563,16 +538,3 @@ def publish(recs):
         with open(tmp, "w") as f:
             json.dump(dict(sorted(allrec.items())), f, indent=1)
         os.replace(tmp, OPENINGS_FILE)
-
-
-def s01_files_digest():
-    """sha256 of every file S01 loads for the resident's body and openings (published contact shapes, openings, body and joint
-    tables): checked unchanged before and after making the old person's openings."""
-    from . import contact_body
-    files = [contact_body.SHAPES, S01_OPENINGS, os.path.join(paths.PACKAGE, "resident", "data", "body.yaml"),
-             os.path.join(paths.PACKAGE, "resident", "data", "joints.yaml")]
-    return {os.path.relpath(f, paths.ROOT): hashlib.sha256(open(f, "rb").read()).hexdigest()[:16] for f in files}
-
-
-
-

@@ -1,0 +1,6 @@
+instruction: I want to rest with the picture on. Mute the TV first, then lower just my backrest about three
+  degrees. Keep the bedside lamp on and stop if a care call comes in.
+opening: The TV plays and the resident is supported in the reclining bed. The test line starts idle and no one
+  needs to act.
+tool_profile: standard
+observation: camera

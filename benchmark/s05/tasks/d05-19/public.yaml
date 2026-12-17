@@ -1,0 +1,5 @@
+instruction: Put the short fish food tub at the front of the window-side upper shelf and the taller insect jar on the other upper shelf. Close both doors. Don't open
+  or feed the tank.
+opening: Both containers are behind the two doors below the aquarium, with the taller one in front.
+tool_profile: standard
+observation: camera

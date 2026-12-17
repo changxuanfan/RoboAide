@@ -443,26 +443,27 @@ class SpillGrid:
             out[k[near]] = self.mu[jj[near], ii[near]]
         return out
 
-    def apply_wet_friction(self, model, data):
+    def apply_wet_friction(self, model, data, others=()):
         """Contact hook body (roboaide.physics.wet): mu = min(mu_pair, mu_wet) for contacts touching a wettable floor geom inside the film.
         Writes both sliding coefficients (friction[0:2]; torsion and rolling unchanged). Returns the number of contacts changed."""
         if not self.wet or data.ncon == 0:
             return 0
         con = data.contact
         g = con.geom
-        wet = self.gmask[np.maximum(g, 0)] & (g >= 0)              # a flex side has geom -1, never a floor geom
-        sel = np.flatnonzero(wet[:, 0] | wet[:, 1])
-        if not len(sel):
-            return 0
-        mu = self.mu_wet_at(con.pos[sel])
+        # Include a grid only where its own wettable geom mask and film both apply. A dry cell
+        # (NaN) in one room must not erase another room's cap. Never multiply friction reductions.
+        valid = g >= 0
+        ids = np.maximum(g, 0)
+        cap = np.full(len(g), np.nan)
+        for grid in (self, *others):
+            wet = grid.gmask[ids] & valid
+            sel = np.flatnonzero(wet[:, 0] | wet[:, 1])
+            if len(sel):
+                cap[sel] = np.fmin(cap[sel], grid.mu_wet_at(con.pos[sel]))
         f = con.friction
-        cur = f[sel, 0]
-        w = np.isfinite(mu) & (mu < cur)
-        if not w.any():
-            return 0
-        idx = sel[w]
-        f[idx, 0] = mu[w]
-        f[idx, 1] = np.minimum(f[idx, 1], mu[w])
+        idx = np.flatnonzero(np.isfinite(cap) & ((cap < f[:, 0]) | (cap < f[:, 1])))
+        if len(idx):
+            f[idx, :2] = np.minimum(f[idx, :2], cap[idx, None])
         return int(len(idx))
 
     def components(self):
@@ -493,6 +494,7 @@ class SpillGrid:
             self.h[mask] *= (1.0 - f)
             self.ab[mask] *= (1.0 - f)
         self.added -= tot * f * 1e-3
+        self._refresh()  # A wipe can precede both a contact and the next scheduled field update.
         if f < 1.0:
             self.asleep = False if (self.h[mask] > self.hs[mask] + 2e-5).any() else self.asleep
         return tot * f

@@ -1,0 +1,52 @@
+meta:
+  schema_version: 1
+  id: s01-d01-25
+  title: Clear the paper scrap from my path
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    lite: false
+    robot_pose: room_center
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-925104f1-f710-44c6-a151-844c1afd9351
+  persona: P1
+  posture: armchair
+  goal: I've finished with the crumpled scrap by the desk. Put just that one in the open wastebasket. Leave
+    my newspaper where it is.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-925104f1-f710-44c6-a151-844c1afd9351
+  service: D01-25
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-925104f1-f710-44c6-a151-844c1afd9351
+  base_seed: 40125
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-925104f1-f710-44c6-a151-844c1afd9351
+  stages:
+  - id: service
+    title: Scrap resting within the upright basket and saved newspaper preserved.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving the saved newspaper or tipping the bin.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - paper_ball0

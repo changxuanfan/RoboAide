@@ -1,0 +1,6 @@
+instruction: I'd like to speak to my first saved contact. Use the speakerphone beside me and leave the line open
+  for me when they answer. Keep the handset in its cradle.
+opening: The simulated large-key phone is idle and the handset is in its cradle. The resident remains on the
+  sofa.
+tool_profile: standard
+observation: camera

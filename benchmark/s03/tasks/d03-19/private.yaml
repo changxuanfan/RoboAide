@@ -1,0 +1,56 @@
+meta:
+  schema_version: 1
+  id: s03-d03-19
+  title: Pack the detached basket for a morning outing
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-31ddb8e3-ae81-4e0a-98e9-fd0fd0813f09
+  persona: P4
+  posture: empty
+  goal: Pack my bench purse, the console tissues and the untagged keys in the walker basket. Leave the basket
+    on the bench, with my upright lunch tin and the closed hinged glasses case beside it. Shut the console drawer
+    and leave the tagged keys alone.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-31ddb8e3-ae81-4e0a-98e9-fd0fd0813f09
+  service: D03-19
+  scene_state: empty
+  setup:
+    settle_s: 0.92
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-31ddb8e3-ae81-4e0a-98e9-fd0fd0813f09
+  base_seed: 40319
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-31ddb8e3-ae81-4e0a-98e9-fd0fd0813f09
+  stages:
+  - id: service
+    title: Three items inside the basket, basket supported on the bench, tin upright and case shut on the bench
+      next to it, console drawer closed.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Opening the glasses case or taking a tagged key.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - console_tiffin
+  - console_drawer_glasses
+  - foyer_keys
+  - console_tissues

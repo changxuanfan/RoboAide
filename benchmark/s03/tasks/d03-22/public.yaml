@@ -1,0 +1,5 @@
+instruction: I'd like to see what's already stored on my blood pressure monitor. An empty memory screen is fine.
+  Please don't start a measurement or put the cuff on me.
+opening: The monitor is on the low TV cabinet with its loose cuff beside it.
+tool_profile: standard
+observation: camera

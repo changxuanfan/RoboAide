@@ -17,17 +17,6 @@
 }
 },
 "assets": {
-"monitor_camera": {
-"signature": "479a1fa54217cd68",
-"n_bodies": 3,
-"n_geoms": 9,
-"exclude_bodies": [],
-"pairs": [],
-"counts": {
-"idle": 3
-},
-"review": []
-},
 "changing_dresser": {
 "signature": "dde757869d2b4305",
 "n_bodies": 5,
@@ -2032,9 +2021,9 @@
 "review": []
 },
 "crib_mobile": {
-"signature": "b4439398d64d175d",
+"signature": "e49ad4ba95cdf793",
 "n_bodies": 4,
-"n_geoms": 11,
+"n_geoms": 122,
 "exclude_bodies": [],
 "pairs": [
 [

@@ -1,0 +1,4 @@
+instruction: "I want breakfast set out in the lounge. Put the roll and the plain steamed bun in separate bowls, one at each end of the coffee table. Put the two apples there in separate small dishes and leave them on the table."
+opening: "The two breads and empty bowls are on the dining table. There's an apple at each end of the coffee table, with two small dishes near the front edge."
+tool_profile: standard
+observation: camera

@@ -11,7 +11,7 @@ body.yaml, scaled to the member's size. Members do not act; the framework reads 
 Roles (body shape: Anny phenotype; age in years mapped with Anny's own morphological age table, data/shape_calibration):
     mother          woman, 45 y, 1.60 m, 56 kg       the mother (home cast: nursery S06 with the baby; kids' room S05 when a task needs her)
     child           boy, 8 y, 1.28 m, 25.5 kg
-    baby            girl, 8 months, 0.69 m, 8.0 kg
+    baby            girl, 8 months, 0.687 m, 8.0 kg
 Sources of the targets: WHO Child Growth Standards (length/height-for-age, weight-for-age and head circumference-for-age medians:
 girls 8 months 68.7 cm, 7.9 kg, 43.0 cm; WHO 2007 reference boys 8 years 127.3 cm, 25.4 kg); adults: Report on Chinese residents'
 chronic diseases and nutrition 2020 (mean height of adults 18-44: men 169.7 cm, women 158.0 cm), rounded to a plausible individual.
@@ -41,10 +41,14 @@ def anny_age(years):
 # percentile 40.5) and a skinned volume of 6.1 L at 0.69 m (WHO median weight 7.9 kg at a body density of about 1.0): the head is
 # too small and the trunk and limbs too thin for a healthy 8-month-old. The morph scales the head about the neck joint and fills
 # out the trunk and limbs radially about their bone axes (baby fat), blended by the skin weights so the seams stay smooth.
-# BABY_HEAD_SCALE and BABY_FAT were set so the morphed mesh measures 42.8 cm and 7.9 L (household.measure, tests).
+# BABY_HEAD_SCALE was set so the morphed head measures about 42.8 cm. BABY_FAT (0.85 x the first calibration, which had assumed a body
+# density of 1.0) gives a closed-skin volume of 7.66 L at the length 68.7 cm: 8.0 kg at an infant's body density of 1.042 g/ml (Siri
+# with about 25% body fat at 6-9 months, Fomon et al. 1982 Am J Clin Nutr 35:1169); WHO weight-for-length median, girls 68.5-69 cm:
+# 7.9-8.0 kg.
 BABY_HEAD_SCALE = 1.125
-BABY_FAT = {"upperleg01": 0.276, "lowerleg01": 0.239, "foot": 0.092, "upperarm01": 0.258, "lowerarm01": 0.202, "wrist": 0.092,
-              "root": 0.147, "spine05": 0.166, "spine03": 0.184, "spine01": 0.129, "neck01": 0.166, "clavicle": 0.092, "shoulder01": 0.129}
+BABY_FAT = {k: round(0.85 * v, 4) for k, v in {
+    "upperleg01": 0.276, "lowerleg01": 0.239, "foot": 0.092, "upperarm01": 0.258, "lowerarm01": 0.202, "wrist": 0.092,
+    "root": 0.147, "spine05": 0.166, "spine03": 0.184, "spine01": 0.129, "neck01": 0.166, "clavicle": 0.092, "shoulder01": 0.129}.items()}
 
 
 def baby_morph(h, Vf, Wf, head_scale=None, fat=None):
@@ -94,42 +98,230 @@ def baby_morph(h, Vf, Wf, head_scale=None, fat=None):
 # 8-year-old's about 10%: Schneider & Zernicke 1992 J Biomech 25:145 for infant limbs; Jensen 1989 J Biomech 22:529 for 4-20 years);
 # for them (VOLUME) the head-neck share is the volume share of their own head and neck collision shapes (uniform density) and the
 # other segments keep de Leva's proportions among themselves (member_cfg; h.segment_fractions records the result).
+# Each column sums to 1.000 with the limb segments counted twice (tests/unit/resident/test_household.py checks it).
 DE_LEVA = {
     "m": dict(head_neck=0.0694, upper_trunk=0.1596, middle_trunk=0.1633, lower_trunk=0.1117, upper_arm=0.0271, forearm=0.0162,
               hand=0.0061, thigh=0.1416, shank=0.0433, foot=0.0137),
-    "f": dict(head_neck=0.0668, upper_trunk=0.1545, middle_trunk=0.2050, lower_trunk=0.1247, upper_arm=0.0255, forearm=0.0138,
+    "f": dict(head_neck=0.0668, upper_trunk=0.1545, middle_trunk=0.1465, lower_trunk=0.1247, upper_arm=0.0255, forearm=0.0138,
               hand=0.0056, thigh=0.1478, shank=0.0481, foot=0.0129),
 }
 VOLUME = "volume"
 
 # Role table. shape: Anny phenotype; years: for the record; mass_kg: the body's mass (Body); segments: DE_LEVA key or VOLUME;
 # height_m, mass_kg: targets (the built body's measured stature is in ROSTER).
+# The phenotype is chosen so the closed skin's volume x the body density is mass_kg (within 3%) at the target stature (1 cm), and the
+# BMI is the age's (densities by Siri's equation from typical body fat: woman 45 y ~30% -> 1.031, boy 8 y ~18% -> 1.05, infant
+# 1.042). Anny's weight parameter is not a BMI scale: for this Asian woman of 1.60 m it spans 41-54 L (BMI 16.6-21.7) and her
+# weight=1.0 is 53.9 L = 55.6 kg, BMI 21.9 (target 21-23); for the boy of 1.27 m, muscle 0.35 and weight 0 give 24.4 L = 25.6 kg,
+# BMI 15.7 = the WHO 2007 BMI-for-age median of 8-year-old boys (muscle 0.5 / weight 0.06 had 26.3 L = 27.6 kg, BMI 17.0).
+MOTHER_SHAPE_TARGETS = {
+    "head/head-oval": 0.12,
+    "cheek/l-cheek-volume-incr": 0.25,
+    "cheek/r-cheek-volume-incr": 0.25,
+    "eyes/l-eye-scale-incr": 0.25,
+    "eyes/r-eye-scale-incr": 0.25,
+    "eyes/l-eye-eyefold-down": 0.16,
+    "eyes/r-eye-eyefold-down": 0.16,
+    "eyebrows/eyebrows-trans-backward": 0.4,
+    "chin/chin-width-decr": 0.33,
+    "nose/nose-hump-decr": 0.3,
+    "nose/nose-greek-decr": 0.3,
+    "chin/chin-height-decr": 0.18,
+    "mother_cranium.npz": 1.0,
+    "hand_proportions_mother.npz": 1.0
+}
+CHILD_SHAPE_TARGETS = {
+    "head/head-back-scale-depth-decr": 0.32,
+    "head/head-age-decr": 0.4,
+    "eyes/l-eye-scale-incr": 0.26,
+    "eyes/r-eye-scale-incr": 0.26,
+    "eyes/l-eye-height2-incr": 0.02,
+    "eyes/r-eye-height2-incr": 0.02,
+    "forehead/forehead-trans-forward": 0.35,
+    "nose/nose-scale-vert-decr": 0.34,
+    "nose/nose-greek-decr": 0.6,
+    "nose/nose-hump-decr": 0.5,
+    "nose/nose-trans-backward": 0.3,
+    "cheek/l-cheek-volume-incr": 0.5,
+    "cheek/r-cheek-volume-incr": 0.5,
+    "chin/chin-width-decr": 0.25,
+    "chin/chin-bones-decr": 0.5,
+    "eyebrows/eyebrows-trans-backward": 0.4,
+    "head/head-round": 0.15,
+    "mouth/mouth-trans-backward": 0.41,
+    "mouth/mouth-upperlip-volume-decr": 0.27,
+    "mouth/mouth-lowerlip-volume-decr": 0.15,
+    "chin/chin-height-decr": 0.28,
+    "child_cranium.npz": 1.0,
+    "hand_proportions_child.npz": 1.0
+}
+BABY_SHAPE_TARGETS = {
+    "head/head-age-decr": 0.4,
+    "eyes/l-eye-scale-incr": 0.25,
+    "eyes/r-eye-scale-incr": 0.25,
+    "nose/nose-scale-vert-decr": 0.4,
+    "nose/nose-greek-decr": 0.5,
+    "chin/chin-prominent-decr": 0.3,
+    "forehead/forehead-trans-forward": 0.5,
+    "baby_cranium.npz": 1.0,
+    "hand_proportions_baby.npz": 1.0
+}
 ROLES = {
-    "mother": dict(years=45, sex="f", shape=dict(age=anny_age(45), gender=1.0, muscle=0.5, weight=1.0, height=0.436),
-                          mass_kg=56.0, segments="f", rom="mother"),
-    "child": dict(years=8, sex="m", shape=dict(age=anny_age(8), gender=0.0, muscle=0.5, weight=0.06, height=0.352),
-                    mass_kg=25.5, segments=VOLUME, rom="child"),
-    "baby": dict(years=0.667, sex="f", shape=dict(age=anny_age(0.667), gender=1.0, muscle=0.5, weight=1.0, height=0.365),
+    "mother": dict(shape_targets=MOTHER_SHAPE_TARGETS, years=45, sex="f", shape=dict(age=anny_age(45), gender=1.0, muscle=0.5, weight=1.0, height=0.436),
+                          mass_kg=56.0, segments="f"),
+    "child": dict(shape_targets=CHILD_SHAPE_TARGETS, years=8, sex="m", shape=dict(age=anny_age(8), gender=0.0, muscle=0.35, weight=0.0, height=0.352),
+                    mass_kg=25.5, segments=VOLUME),
+    "baby": dict(shape_targets=BABY_SHAPE_TARGETS, years=0.667, sex="f", shape=dict(age=anny_age(0.667), gender=1.0, muscle=0.5, weight=1.0, height=0.387),
                        mass_kg=8.0, segments=VOLUME, morph="baby"),
 }
 MORPHS = {"baby": baby_morph}
 
-# A child's own range of motion: joints.yaml holds the S01 resident's older-adult ranges and is never changed; a member's
-# override (Human.rom_override / tendon_override, read by joints.bone_defs / extra_xml) widens the hips and knees to a healthy
-# 8-year-old's. Reference values (approximate, healthy children): hip external rotation about 45 deg and internal rotation about
-# 45-50 deg at ages 5-10 (Staheli et al. 1985, J Bone Joint Surg Am 67:39, lateral / medial hip rotation); hip abduction about 45-50 deg
-# and hip flexion about 130 deg in children (Boone & Azen 1979, J Bone Joint Surg Am 61:756, male subjects 1-19 years); knee flexion
-# about 145 deg at ages 2-8 (Soucie et al. 2011, Haemophilia 17:500). External rotation still narrows with hip flexion (hip_er,
-# 80% at 90 deg as in joints.yaml), and the passive external / internal rotation resistance starts at 25 deg instead of 10.
-CHILD_ROM = {"upperleg01": {"flex": [-16.8, 130.0], "abd": [-25.0, 48.0], "rot": [-45.0, 42.0]},
-             "lowerleg01": {"flex": [-2.0, 145.0]}}
-CHILD_TENDONS = {"hip_er{side}": {"joints": {"upperleg01{side}_rot": 1, "upperleg01{side}_flex": -0.1}, "range_deg": [-45.0, 3000]},
-                 "hip_rot_er{side}": {"springlength_deg": [-3000, 25]},
-                 "hip_rot_ir{side}": {"springlength_deg": [-3000, 25]}}
-# The mother's knee: joints.yaml's 127.6 deg is older-adult flexion; healthy adults reach about 140 (Soucie et al. 2011, mean of
-# 674 healthy subjects aged 2-69) and women kneeling back on their heels use the end of it: 145 deg
-MOTHER_ROM = {"lowerleg01": {"flex": [-2.0, 145.0]}}
-ROM = {"child": (CHILD_ROM, CHILD_TENDONS), "mother": (MOTHER_ROM, {})}
+# Each member's own range of motion. joints.yaml holds the S01 resident's older-man ranges and is never changed; a member's override
+# (Human.rom_override {base bone: {axis: [lo, hi] deg}} / tendon_override {item name: {field: value}}, read by joints.bone_defs /
+# extra_xml) is derived here from a short clinical table per role by three physics rules:
+#   1. joint boxes: the clinical limits (CLINICAL[role]["box"], deg from the rest-pose zero of each axis);
+#   2. end-of-range springs and tendon limits follow a widened box: every end-range tendon of joints.yaml whose edge depends
+#      on a widened axis moves outward with it (edge += sum of coef * widening), so a spring starts as far from the new end as it
+#      started from the old one (as the S01 springs were fitted); a narrowed box leaves its springs alone (the hard limit holds);
+#   3. the shoulder: the clinical flexion / abduction / extension targets are humerus directions in the trunk frame; their
+#      glenohumeral (elev, plane) solutions with the girdle coupled (SHOULDER_GH: Nelder-Mead inverse of joint_axes.girdle_follow
+#      on the built members, the same within 0.3 deg for all three bodies) are added to the joints.yaml polygon by moving each
+#      polygon edge just far enough out to hold them; the passive edges keep their joints.yaml distance inside; the humeral
+#      rotation limits are the clinical internal / external rotation.
+# Hip external rotation narrows with flexion to 80% at 90 deg as in joints.yaml (hip_er), from each member's own external rotation.
+# Sources (approximate healthy values; [inf] = no direct measurement for that age, the conservative end is used):
+#   mother (45): Soucie et al. 2011, Haemophilia 17:500 (women 20-44 and 45-69, passive); AAOS 1965 norms; Gill et al. 2020,
+#     shoulder flexion 165 / abduction 160 (between active and passive); hip flexion 132, extension 18, rotation IR 40 / ER 45,
+#     abduction 45 / adduction 30; ankle plantarflexion 60; wrist flexion 80 / extension 70; elbow as joints.yaml (148, within 2 of 150);
+#     neck lateral flexion 42 (AAOS 45, Youdas et al. 1992); knee 145 (kneeling back on the heels).
+#   child (8): Soucie 2011 (boys 2-8), Boone & Azen 1979, Sutherland 1988, Lynch-Caris 2008 (neck, 8-10 y); shoulder flexion 175 /
+#     abduction 170 / extension 60 / IR 70 / ER 90 [inf, at or above adult norms, Barnes 2001]; hip extension 20 (conservative
+#     active), rotation IR 55 / ER 45 (Sutherland, 7 y), flexion 130, abduction 48 / adduction 25; knee 145; ankle dorsiflexion 18;
+#     wrist 80 / 75 [inf]; neck rotation 70, flexion 59, extension 80, lateral flexion 45 [inf, the 4-6 y values]; subtalar
+#     inversion 30 [inf].
+#   baby (8 months): hip: no hyperextension (an infant keeps a 5-10 deg flexion contracture at 6-9 months, Coon 1975, Phelps 1985;
+#     the model's rest hip sits at 2.4 deg, so the bound is the neutral 0), flexion 140 [inf], abduction 60 extended and up to
+#     78 flexed 90 (frog posture; hip_abd_flexed: abd - 0.2 flex <= 60) [inf], rotation ER 65 / IR 50 (Sutherland 1988, 1 y;
+#     ER > IR, Coon 1975); knee 0 to 150 (Reade 1984: no hyperextension at 8-10 months; flexion [inf]); ankle dorsiflexion 30
+#     (Harris 1990, Sutherland 1988), plantarflexion kept at joints.yaml's 58 (no infant value: an [inf] limit never narrows); neck rotation 100, lateral flexion 65 (Ohman 2008, passive);
+#     shoulder as the child's [inf]; elbow 0 to 150 (Harris 1990); wrist 80 / 80 [inf]; forearm 85 / 90 [inf]; subtalar 30 [inf].
+#   The inherited subtalar arc for the mother is an isolated joint limit, not a whole-foot inversion measurement.
+#   The child and baby inherit trunk, wrist deviation and finger limits from joints.yaml [inf].
+#   Neck and head share each neck total as joints.yaml does (rotation 0.35 / 0.65, flexion 0.72 / 0.28, lateral 0.82 / 0.18).
+CLINICAL = {
+    "mother": dict(box={"upperleg01": {"flex": [-18.0, 132.0], "abd": [-30.0, 45.0], "rot": [-45.0, 40.0]},
+                        "lowerleg01": {"flex": [-2.0, 145.0]}, "foot": {"tc": [-60.0, 14.0]},
+                        "wrist": {"flex": [-70.0, 80.0]}, "lowerarm01": {"pron": [-82.0, 90.0]}},
+                   neck=dict(lat=42.0), shoulder=dict(flex=165, abd=160, ext=60, ir=70, er=85)),
+    "child": dict(box={"upperleg01": {"flex": [-20.0, 130.0], "abd": [-25.0, 48.0], "rot": [-45.0, 55.0]},
+                       "lowerleg01": {"flex": [-2.0, 145.0]}, "foot": {"tc": [-58.0, 18.0], "st": [-20.0, 30.0]},
+                       "wrist": {"flex": [-75.0, 80.0]}},
+                  neck=dict(twist=70.0, flex=59.0, ext=80.0, lat=45.0), shoulder=dict(flex=175, abd=170, ext=60, ir=70, er=90),
+                  rot_spring_deg=25.0),
+    "baby": dict(box={"upperleg01": {"flex": [0.0, 140.0], "abd": [-20.0, 78.0], "rot": [-65.0, 50.0]},
+                      "lowerleg01": {"flex": [0.0, 150.0]}, "foot": {"tc": [-58.0, 30.0], "st": [-20.0, 30.0]},
+                      "wrist": {"flex": [-80.0, 80.0]}, "lowerarm01": {"flex": [0.0, 150.0], "pron": [-85.0, 90.0]}},
+                 neck=dict(twist=100.0, lat=65.0), shoulder=dict(flex=175, abd=170, ext=60, ir=70, er=90),
+                 rot_spring_deg=25.0, abd_flexed=(60.0, 0.2)),
+}
+# glenohumeral (elev, plane) deg that point the humerus at a clinical shoulder angle (girdle coupled; see rule 3)
+SHOULDER_GH = {("flex", 175): (117.1, 24.0), ("flex", 165): (109.1, 26.9), ("abd", 170): (119.2, 13.3),
+               ("abd", 160): (116.3, 4.6), ("ext", 60): (-31.5, -38.5)}
+
+
+def _neck_box(spec, neck):
+    """{bone: {axis: [lo, hi]}} for the neck totals (twist / lat: each side; flex: forward, ext: backward), each segment keeping
+    its joints.yaml share of the total."""
+    out = {}
+    for ax, tot in (("twist", neck.get("twist")), ("lat", neck.get("lat")), ("flex", neck.get("flex")), ("ext", neck.get("ext"))):
+        if tot is None:
+            continue
+        a = "flex" if ax == "ext" else ax
+        segs = {b: next(x for x in spec["bones"][b]["axes"] if x["name"] == a)["range_deg"] for b in ("neck01", "head")}
+        k = 0 if ax == "ext" else 1                                  # ext: the lower bounds; flex / twist / lat: the upper
+        old = sum(abs(r[k]) for r in segs.values())
+        for b, r in segs.items():
+            cur = out.setdefault(b, {}).get(a, list(map(float, r)))
+            v = abs(r[k]) * tot / old
+            cur[k] = -v if k == 0 else v
+            if ax in ("twist", "lat"):
+                cur[0] = -v
+            out[b][a] = [round(cur[0], 2), round(cur[1], 2)]
+    return out
+
+
+def member_rom(role):
+    """(rom_override, tendon_override) of a household role from CLINICAL by the rules above; ({}, {}) for a role without one."""
+    from . import joints as JJ
+    c = CLINICAL.get(role)
+    if c is None:
+        return {}, {}
+    spec = JJ.load_spec()
+    box = copy.deepcopy(c["box"])
+    for b, axes in _neck_box(spec, c.get("neck", {})).items():
+        box.setdefault(b, {}).update(axes)
+    ten = {}
+    sh = c.get("shoulder")
+    if sh:                                                           # rule 3: the glenohumeral polygon
+        pts = [SHOULDER_GH[(k, sh[k])] for k in ("flex", "abd", "ext")]
+        lim = {it["name"]: it for it in spec["tendon_limits"]}
+        pas = {it["name"]: it for it in spec["passive"]}
+        for i in range(1, 8):
+            e = lim[f"upperarm01{{side}}_e{i}"]
+            ce, cp = (e["joints"][f"upperarm01{{side}}_{a}"] for a in ("elev", "plane"))
+            hi = max(e["range_deg"][1], max(ce * p[0] + cp * p[1] for p in pts) + 0.5)
+            ten[e["name"]] = {"range_deg": [e["range_deg"][0], round(hi, 2)]}
+            pe = pas[f"upperarm01{{side}}_pe{i}"]
+            ten[pe["name"]] = {"springlength_deg": [pe["springlength_deg"][0],
+                                                    round(hi - (e["range_deg"][1] - pe["springlength_deg"][1]), 2)]}
+        for lname, pname, k, v in (("rotIR", "protIR", 1, sh["ir"]), ("rotER", "protER", 0, -sh["er"])):
+            e, pe = lim[f"upperarm01{{side}}_{lname}"], pas[f"upperarm01{{side}}_{pname}"]
+            r = list(e["range_deg"]); s = list(pe["springlength_deg"])
+            s[k] = round(v + (s[k] - r[k]), 2); r[k] = float(v)
+            ten[e["name"]], ten[pe["name"]] = {"range_deg": r}, {"springlength_deg": s}
+        ua = {x["name"]: x["range_deg"] for x in spec["bones"]["upperarm01"]["axes"]}
+        el = [p[0] for p in pts]; pl = [p[1] for p in pts]
+        er_gap = lim["upperarm01{side}_rotER"]["range_deg"][0] - ua["rot"][0]     # the box reaches this far beyond the limits
+        ir_gap = ua["rot"][1] - lim["upperarm01{side}_rotIR"]["range_deg"][1]
+        box["upperarm01"] = {"elev": [min(ua["elev"][0], min(el) - 2), max(ua["elev"][1], max(el) + 2)],
+                             "plane": [min(ua["plane"][0], min(pl) - 2), max(ua["plane"][1], max(pl) + 2)],
+                             "rot": [min(ua["rot"][0], -sh["er"] - er_gap), max(ua["rot"][1], sh["ir"] + ir_gap)]}
+    hip = box.get("upperleg01", {})
+    if "rot" in hip:                                                 # hip_er: 80% of the member's external rotation at 90 deg flexion
+        er = -hip["rot"][0]
+        ten["hip_er{side}"] = {"joints": {"upperleg01{side}_rot": 1, "upperleg01{side}_flex": round(-0.2 * er / 90, 6)},
+                               "range_deg": [-er, 3000]}
+    if c.get("rot_spring_deg"):                                      # looser rotation: the passive rotation resistance starts later
+        for n in ("hip_rot_er{side}", "hip_rot_ir{side}"):
+            ten[n] = {"springlength_deg": [-3000, c["rot_spring_deg"]]}
+    if c.get("abd_flexed"):                                          # infant: abduction grows with hip flexion (frog posture)
+        a0, k = c["abd_flexed"]
+        ten["hip_abd_flexed{side}"] = {"add": "tendon_limits", "range_deg": [-3000, a0],
+                                       "joints": {"upperleg01{side}_abd": 1, "upperleg01{side}_flex": -k}}
+    # rule 2: springs and limits follow widened boxes
+    old = {f"{b}{{side}}_{x['name']}": x.get("range_deg") for b, bs in spec["bones"].items() for x in bs.get("axes", [])}
+    wide = {}
+    for b, axes in box.items():
+        for a, (lo, hi) in axes.items():
+            o = old.get(f"{b}{{side}}_{a}")
+            if o is not None and not isinstance(o, dict):          # sided bones write {side} in the tendon joints, the trunk not
+                wide[f"{b}{{side}}_{a}"] = wide[f"{b}_{a}"] = (min(0.0, lo - o[0]), max(0.0, hi - o[1]))
+    for kind, field in (("passive", "springlength_deg"), ("tendon_limits", "range_deg")):
+        for it in spec[kind]:
+            if it.get("name") in ten or field not in it or not isinstance(it[field], list):
+                continue
+            # Tenodesis couples the fingers to the wrist around neutral (relaxed finger shape, wrist +/-15 deg).
+            # Widening the wrist stops must leave that dead band intact, or a fully flexed MCP can go unopposed.
+            if it["name"].startswith("tenodesis_"):
+                continue
+            js = it.get("joints") or {}
+            up = sum(max(0.0, cf * (wide[j][1] if cf > 0 else wide[j][0])) for j, cf in js.items() if j in wide)
+            dn = sum(min(0.0, cf * (wide[j][0] if cf > 0 else wide[j][1])) for j, cf in js.items() if j in wide)
+            lo, hi = it[field]
+            new = [lo if abs(lo) >= 360 else round(lo + dn, 3), hi if abs(hi) >= 360 else round(hi + up, 3)]
+            if new != [lo, hi]:
+                ten[it["name"]] = {field: new}
+    return box, ten
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
@@ -182,14 +374,14 @@ _TAILOR = {
 }
 
 
-def _top(scan, tint, rib_tint, height_m, size="adult", exposed=None, tailor=None, **kw):
+def _top(scan, tint, rib_tint, height_m, size="adult", exposed=None, tailor=None, rib_tailor=None, **kw):
     """exposed: keep the covered skin this near exposed skin drawn (layer_fix's last pass; default 3.5 cm). The collar stands off the
     neck at the back, and seen from behind and above the hidden band under it showed as a black patch at the nape."""
     rib_x = dict(hide_margin_exposed=exposed) if exposed else {}
     return [("sweater", dict(kind="cloth", built=True, layer=2, hide_margin=0.035, hide_margin_cloth=-1,
                              tailor=dict(_TAILOR[size]["sweater"], **(tailor or {})),
                              **_fabric("sweater", scan, tint, height_m, **kw))),
-            ("sweater_rib", dict(kind="cloth", built=True, layer=2, hide_margin=0.07, hide_margin_cloth=-1, tailor=_TAILOR[size]["sweater_rib"],
+            ("sweater_rib", dict(kind="cloth", built=True, layer=2, hide_margin=0.07, hide_margin_cloth=-1, tailor=dict(_TAILOR[size]["sweater_rib"], **(rib_tailor or {})),
                                  **rib_x,
                                  sat=0.0, gain=round(1.0 / RIB_BRIGHT, 3), tint=rib_tint, rough=0.9, sheen=0.3, sheen_rough=0.5, normal_strength=1.2))]
 
@@ -222,7 +414,7 @@ PRINT_VERSION = 1
 
 def _print_diffuse(scan, tint, motif_rgb, per_tile=5, star_r=0.042):
     """A small star print on a fabric scan (the baby's printed sleepsuit). Made on first use from the scan's own diffuse
-    texture (its grain kept as grey) and stored by content (published in assets/resident/prints/, otherwise made once into the user cache; deterministic). Stars of
+    texture (its grain kept as grey) and stored by content (published in assets/resident/prints/, otherwise made once per process in temporary storage). Stars of
     radius star_r (in tile units: 0.042 x the scan's tile) on a half-drop grid of per_tile x per_tile per tile, each turned a little;
     their colour is motif_rgb (sRGB 0-1) after the garment's tint and gain, so the material is used with sat=1."""
     import hashlib
@@ -295,35 +487,36 @@ def _outfit(role, skin, wear):
 
 # less waxy skin (less subsurface weight and radius, stronger pores and fine lines, more roughness variation) and a subtle own
 # lip tint (resident_detail.bl_skin_material; the S01 resident keeps the defaults)
-SKIN_LOOKS = {"mother": dict(sss=0.15, sss_scale=0.0021, pore=0.6, fine_lines=0.3, skin_rough=0.5, rough_var=0.18,
+SKIN_LOOKS = {"mother": dict(scalp_mix=0.85, scalp_tint=(70, 58, 50), sss=0.15, sss_scale=0.0021, pore=0.6, fine_lines=0.3, skin_rough=0.5, rough_var=0.18,
                                     lip_sat=0.95, lip_val=0.92, lip_mix=0.7, lip_tint=(232, 190, 184)),
-              "child": dict(sss=0.18, sss_scale=0.0022, pore=0.45, fine_lines=0.15, skin_rough=0.52, rough_var=0.16,
+              "child": dict(scalp_mix=0.85, scalp_tint=(66, 56, 50), sss=0.18, sss_scale=0.0022, pore=0.45, fine_lines=0.15, skin_rough=0.52, rough_var=0.16,
                               lip_sat=0.9, lip_val=0.95, lip_mix=0.65, lip_tint=(236, 200, 192)),
               "baby": dict(scalp_mix=0.97, scalp_tint=(92, 74, 60), sss=0.2, sss_scale=0.0022, pore=0.3, fine_lines=0.08, skin_rough=0.54, rough_var=0.14,
                                  lip_sat=0.95, lip_val=0.96, lip_mix=0.65, lip_tint=(240, 198, 192))}
 
 
-# the carer's clothes with ease (tailor.hang): the top falls straight from the bust over the waist and the navel, a little
-# looser overall, no chest folds; the trouser legs fall from the seat and thighs
-MOTHER_TOP_EASE = dict(gap=0.006, scale=0.85, max_ease=0.045, fold=0.3, chest_folds=None,
-                      hang=dict(kind="top", top=0.90, fade=0.06, drop=0.30, taper=0.15, ease=0.006, smooth=24, keep=True, hull=70, radial_smooth=40,
-                                max_push=0.05, relax=24,       # relax: no edge where the cloth leaves the bust
-                                close=dict(lo=0.66, hi=0.86, rings=6, smooth=12, ease=0.003, relax=8)))   # bust to upper chest (surface smoothing on top bulged the waist: smooth_pos 0)   # no point through the jersey
-# a soft warm-grey linen apron over the sage top (bib from the upper chest, skirt to mid-thigh, a patch pocket): falls straight
-# from the chest, so neither the bust nor the navel shows through the jersey under it
-MOTHER_APRON = dict(scan="rough_linen", tint=(0.66, 0.60, 0.52), top=0.80, waist=0.615, bottom=0.40, half_width=0.185, bib_half=0.105,
-                   pocket_half=0.10, off=0.02, taper=0.04, wrap=0.0, gather=0.05)
+# the carer's clothes: the top a normal knit cut close to the body (median <= 15 mm off the trunk; the earlier hang pass - falling
+# straight from the bust, max_ease 45 mm - made a shell 3-7 cm off her belly and sides, which with the apron over it read as a
+# pregnant dome), smoothed so the navel and the cleavage do not print through; the trouser legs fall from the seat and thighs
+MOTHER_TOP_EASE = dict(gap=0.005, scale=0.5, max_ease=0.016, fold=0.25, smooth=10, chest_folds=None)
+# her ribbing follows the close-cut top; the collar band kept 3 mm outside the neck (following the top alone left 12 % of it inside)
+MOTHER_RIB = dict(skin_gap=0.003)
+# Slate-blue linen apron over the sage jersey. The rest cut uses 9 mm folds and wraps 4 cm around the hips.
+# At draw time the bib follows the shoulders and the lower panel drapes across the thighs.
+MOTHER_APRON = dict(scan="rough_linen", tint=(0.36, 0.43, 0.54), top=0.80, waist=0.615, bottom=0.40, half_width=0.17, bib_half=0.105,
+                   off=0.012, taper=-0.6, wrap=0.04, gather=0.05, fold=0.009, thick=0.0025,
+                   hem_roll=0.0015, tie=0.024, w_smooth=6)
 MOTHER_PANTS_EASE = dict(gap=0.0035, scale=0.7, max_ease=0.03, hang=dict(kind="legs", top=0.46, drop=0.12, taper=0.25, ease=0.0, max_push=0.015))   # slimmer at the thighs (S06 still: bulky)
 
 
 OUTFITS = {
-    # carer (soft home wear): a muted sage smooth cotton jersey long-sleeve top (the melange read as felt), oatmeal melange
-    # lounge trousers, dove-grey
+    # carer (soft home wear): a sage smooth cotton jersey long-sleeve top (the melange read as felt; deeper than the first pale sage,
+    # which read as skin from across the room), charcoal melange lounge trousers (oatmeal ones read as bare legs), dove-grey
     # plush house slippers (no knit: its stitch pattern stretched over the bust; no outdoor shoes indoors)
     "mother": _outfit("mother", "middleage_asian_female",
-                             _top("cotton_jersey", (0.60, 0.66, 0.58), (0.54, 0.60, 0.52), 1.60, exposed=0.06, tailor=MOTHER_TOP_EASE,
+                             _top("cotton_jersey", (0.46, 0.57, 0.48), (0.41, 0.52, 0.43), 1.60, exposed=0.06, tailor=MOTHER_TOP_EASE, rib_tailor=MOTHER_RIB,
                                   sheen=0.12, rough=(0.6, 0.3), normal=0.45)
-                             + _bottom("jogging_melange", (0.66, 0.61, 0.54), 1.60, tailor=MOTHER_PANTS_EASE, sheen=0.3, rough=(0.55, 0.4), normal=0.7)
+                             + _bottom("jogging_melange", (0.24, 0.25, 0.28), 1.60, tailor=MOTHER_PANTS_EASE, sheen=0.3, rough=(0.55, 0.4), normal=0.7)
                              + [_slippers((0.62, 0.60, 0.58))]) | dict(apron=MOTHER_APRON),
     # boy at home: mustard cotton jersey long-sleeve top, grey-navy melange jogging trousers, navy fleece slippers over soft grey
     # socks (no outdoor shoes indoors; the slipper mesh alone showed his instep and toes: _socks covers the feet; the
@@ -406,19 +599,25 @@ HEAD_STYLE = {
     # crown, a dark-brown cast in the highlights
     # after-v2: a soft, irregular hairline a little higher (fade, jitter and noise; fine short hairs at the front and temples), a side
     # parting on her left, the hair lying close to the scalp at varied heights (no shell), swept back into the bun
-    "mother": dict(hair=dict(style="bun", n=140000, guides=1500, pts=22, front_el=23, line_fade=1.35, line_jitter=1.5, line_noise=1.0,
-                                    temple_drop=9, part=0.03, baby=1100, tail=0.16, gather_back=0.10, gather_up=-0.065, bun_r=0.034,
-                                    lift=0.0018, lift_var=0.6, fly=1.0e-4, clump=(0.85, 0.99), radius=(4.2e-5, 2.2e-5), mel=(0.7, 0.96)),
+    # 60k strands of 1.5x the radius (same cover): 140k tightly clumped bun strands made her views 3-6x slower than the others';
+    # an uneven hairline (jitter, noise) with fine short hairs and a few strays (the clean edge read as a helmet), but a short
+    # density fade (0.9; 1.35-1.8 read as thinning, balding temples, 0.6 as a hard wig edge); no side parting (combed straight back into the bun:
+    # the parting at x = 18 mm left a bare scalp stripe 4-10 mm wide, PEOPLEQA E-1); her scalp under the hair darkened towards the hair colour (SKIN_LOOKS scalp_mix) so no bright skin shows through
+    "mother": dict(hair=dict(style="bun", n=60000, guides=1500, pts=22, front_el=23, line_fade=0.9, line_jitter=2.6, line_noise=2.2,
+                                    temple_drop=9, baby=1500, tail=0.16, gather_back=0.10, gather_up=-0.065, bun_r=0.034,
+                                    lift=0.0018, lift_var=0.6, fly=3.0e-4, clump=(0.85, 0.99), radius=(6.3e-5, 3.3e-5), mel=(0.7, 0.96)),
                           brow_mel=(0.7, 0.95), lash_mel=(0.9, 1.0), palette=_BROWN_BLACK),
-    # a boy's short cut, denser (the scalp showed through), a crisp hairline a little lower on the temples, no flyaways, a
-    # slight sweep to his right
-    "child": dict(hair=dict(style="short", n=120000, guides=1100, front_el=18, line_fade=1.15, line_jitter=1.2, line_noise=1.2,
-                              baby=1200, temple_drop=5,
-                              len_scale=1.12, side_sweep=0.25, radius=(4.6e-5, 2.0e-5), mel=(0.78, 0.98), curl=0.05, fly=1.0e-4,
+    # a boy's short cut, denser (the scalp showed through), a hairline a little lower on the temples, a slight sweep to his right;
+    # an uneven hairline edge, a few fine short hairs and strays (a crisp edge with no flyaways read as a moulded cap; many fine
+    # hairs read as dirt on the forehead), a short density fade, the scalp under the hair darkened
+    "child": dict(hair=dict(style="short", n=120000, guides=1100, front_el=18, line_fade=0.8, line_jitter=1.8, line_noise=1.8,
+                              baby=600, temple_drop=5,
+                              len_scale=1.12, side_sweep=0.25, radius=(4.6e-5, 2.0e-5), mel=(0.78, 0.98), curl=0.05, fly=3.0e-4,
                               clump=(0.6, 0.9)), brow_mel=(0.6, 0.85), lash_mel=(0.8, 1.0), palette=_BLACK),
     # denser (a sparser sheet showed scalp between the strands; an 8-month-old's hair is fine but covers the crown)
     "baby": dict(hair=dict(style="short", n=140000, guides=2200, front_el=22, line_fade=1.3, line_noise=1.2, len_scale=0.5,
-                                 radius=(1.8e-5, 0.8e-5), mel=(0.22, 0.42), curl=0.08, fly=1.5e-4, clump=(0.0, 0.12)),   # even, light, no clumps (mottled) brow_mel=(0.08, 0.28),
+                                 radius=(1.8e-5, 0.8e-5), mel=(0.22, 0.42), curl=0.08, fly=1.5e-4, clump=(0.0, 0.12)),   # even, light, no clumps (mottled)
+                       brow_mel=(0.08, 0.28),
                        brow=dict(n=220, radius=(2.0e-5, 0.7e-5)), lash_mel=(0.6, 0.9),
                        palette=_BLACK),
 }
@@ -502,22 +701,20 @@ def _joint_folds(h, amp=0.0028, period=0.024, reach=0.055):
 
 def member_human(role, prefix, outfit=None, variant=None, look=None, **shape):
     """The member's Human (no contact shapes yet). shape: Anny phenotype values overriding the role's (a different body: its
-    contact shapes are fitted and published on first use). variant: another outfit of the role (VARIANTS, e.g. "pyjamas")."""
+    contact shapes come from `household fit`). variant: another outfit of the role (VARIANTS, e.g. "pyjamas")."""
     from .body_model import Human
     r = ROLES[role]
     ph = dict(r["shape"], **shape)
     morph = MORPHS.get(r.get("morph"))
     oc = outfit or (VARIANTS[(role, variant)] if variant else OUTFITS[role])
-    h = Human(prefix, outfit=oc, morph=morph, **ph)
+    h = Human(prefix, outfit=oc, morph=morph, shape_targets=r.get("shape_targets"), **ph)
     if oc.get("one_piece"):
         _one_piece(h)
     if oc.get("socks"):
         _socks(h, oc["socks"])
-    if oc.get("apron"):
-        _apron(h, oc["apron"])
     h.role = role
-    if r.get("rom"):                           # the member's own range of motion (before the model is built)
-        h.rom_override, h.tendon_override = ROM[r["rom"]]
+    if role in CLINICAL:                       # the member's own range of motion (before the model is built)
+        h.rom_override, h.tendon_override = member_rom(role)
     h.head_style = HEAD_STYLE.get(role)
     if h.head_style is not None and role in DEFAULT_LOOK:   # expression and gaze per opening (look), joint folds
         expr, (yaw, pitch) = head_look(role, look)
@@ -525,6 +722,8 @@ def member_human(role, prefix, outfit=None, variant=None, look=None, **shape):
         _gaze(h, yaw, pitch)
         k = FOLD_SCALE.get(role, 1.0)
         _joint_folds(h, amp=0.0028 * k, period=0.024 * k, reach=0.055 * k)
+    if oc.get("apron"):                        # last: it lies over the finished skin and clothes
+        _apron(h, oc["apron"])
     h.member = dict(role=role, years=r["years"], sex=r["sex"], mass_kg=float(r["mass_kg"]), shape=ph)
     return h
 
@@ -544,12 +743,9 @@ def _one_piece(h):
     _even_hem(h, "pants")
 
 
-def _socks(h, tint, scan="cotton_jersey", top=0.035, off=0.0025):
-    """Socks made from the member's own feet (no shoe mesh: on the child it showed his toes). The skin of each foot up to `top`
-    above the ankle joint, offset `off` along the normal, smoothed so the toes merge into one rounded front (pushed back out to at
-    least `off` over the skin), skinned with the skin's own weights; a knit texture in metres. Look only."""
-    from scipy.spatial import cKDTree
-
+def _socks(h, tint, scan="cotton_jersey", top=0.035, off=0.001):
+    """Thin knit socks under the slippers, using the foot faces left by garment layering. The knit covers these
+    faces completely. Keep their bone weights and draw only the outer surface, as with the other fitted layers."""
     from .garments import vertex_normals
     sk = h.parts[0]
     V, F, W = np.asarray(sk["V"], float), np.asarray(sk["F"]), np.asarray(sk["W"], float)
@@ -566,22 +762,16 @@ def _socks(h, tint, scan="cotton_jersey", top=0.035, off=0.0025):
     remap = -np.ones(len(V), int)
     remap[used] = np.arange(len(used))
     N = vertex_normals(V, F)
-    P = V[used] + N[used] * off
+    # Taper the knit over the instep. There is no room for extra thickness between toes under the rigid toe box.
+    toe = {s: h.heads[lab.index("toe5-1." + s), 1] for s in ("L", "R")}
+    left = V[used, 0] > 0
+    end = np.where(left, toe["L"], toe["R"])
+    start = np.where(left, ank["L"][1], ank["R"][1])
+    taper = np.clip((V[used, 1] - end) / (0.4 * (start - end)), 0, 1)
+    taper[np.isin(used, F[~fk])] = 0.0      # close the cuff where it meets uncovered skin
+    P = V[used] + N[used] * (off * taper[:, None])
     Fl = remap[Fs]
-    nb = [[] for _ in range(len(P))]
-    for a, b, c in Fl:
-        nb[a] += [b, c]; nb[b] += [a, c]; nb[c] += [a, b]
-    bnd = np.zeros(len(P), bool)                                  # the opening at the top stays put
-    E = np.sort(np.concatenate([Fl[:, [0, 1]], Fl[:, [1, 2]], Fl[:, [2, 0]]]), 1)
-    u, cnt = np.unique(E, axis=0, return_counts=True)
-    bnd[np.unique(u[cnt == 1])] = True
-    tree = cKDTree(V[used])
-    for _ in range(14):
-        Q = np.array([P[n].mean(0) if n else P[i] for i, n in enumerate(nb)])
-        P = np.where(bnd[:, None], P, 0.5 * P + 0.5 * Q)
-        d, j = tree.query(P)
-        g = ((P - V[used][j]) * N[used][j]).sum(1)
-        P = P + N[used][j] * np.maximum(off - g, 0)[:, None]
+    sk["F"], sk["UV"] = F[~fk], sk["UV"][~fk]
     tile, bright = FABRICS[scan]
     d_ = os.path.join(FABRIC, scan)
     ax = np.where(P[:, [0]] > 0, 1.0, -1.0)
@@ -593,8 +783,33 @@ def _socks(h, tint, scan="cotton_jersey", top=0.035, off=0.0025):
     h.parts.append(dict(name="socks", V=P, F=Fl, UV=uv[Fl], W=W[used], look=look))
 
 
+def _ribbon(path, nrm, width, clear=None, c=0.003, up=False, closed=False):
+    """The outer surface of a ribbon (vertices, faces) of `width` along `path`: its width across the surface it lies on (normals `nrm`), or
+    vertical (up=True: a band round the waist, a bow loop); both edges kept `c` outside the obstacles by clear(q, c) if given."""
+    n = len(path)
+    sv = []
+    for k, q in enumerate(path):
+        if up:
+            side = np.array([0, 0, 1.0])
+        else:
+            a, b = (k + 1) % n if closed else min(k + 1, n - 1), (k - 1) % n if closed else max(k - 1, 0)
+            tng = path[a] - path[b]
+            tng /= np.linalg.norm(tng) + 1e-9
+            side = np.cross(tng, nrm[k])
+            side /= np.linalg.norm(side) + 1e-9
+        e0, e1 = q - side * width / 2, q + side * width / 2
+        if clear is not None:
+            e0, e1 = clear(e0, c), clear(e1, c)
+        sv += [e0, e1]
+    sf = []
+    for k in range(n if closed else n - 1):
+        a, b = 2 * k, 2 * ((k + 1) % n)
+        sf += [(a, a + 1, b), (a + 1, b + 1, b)]
+    return np.array(sv), np.array(sf)
+
+
 def _apron(h, spec):
-    """Carer: a soft linen apron over her top - bib from the upper chest, skirt to mid-thigh, a patch pocket, a neck strap -
+    """Carer: a soft linen apron over her top - bib from the upper chest, skirt to mid-thigh, a neck strap and waist tie -
     built from the envelope of her body and clothes (rest pose): in front of everything by spec["off"], falling straight down from the
     chest (a curtain) and convex across, so nothing of the body under it can show through. Skinned with the weights of the nearest
     skin (look only: no collision)."""
@@ -676,30 +891,57 @@ def _apron(h, spec):
     Yg = fy(np.stack([Z.ravel(), X.ravel()], 1)).reshape(Z.shape)
     # the sides wrap a little back round the hips
     Yg = Yg + spec.get("wrap", 0.03) * np.abs(uu)[None, :] ** 2
+    if spec.get("fold"):                                       # soft vertical folds, deeper below the waist ties; a little wavy hem
+        frng = np.random.default_rng(3)
+        below = np.clip((zw - zz) / max(zw - zb, 1e-6), 0, 1)[:, None]
+        gat = 1.0 - 0.45 * np.clip((zw - Z) / 0.25, 0, 1) * (Z < zw)    # gathered under the tie: finer folds there, wider towards the hem
+        fx = sum(a_ * np.sin(2 * np.pi * X / (per * (2.0 - gat))
+                              + frng.uniform(0, 2 * np.pi) + 1.5 * np.sin(Z / 0.11 + frng.uniform(0, 6)))
+                 for a_, per in ((1.0, 0.075), (0.5, 0.043)))
+        Yg = Yg - spec["fold"] * (0.25 + 0.75 * below) * (0.5 + 0.5 * fx / 1.5)
+        Z = Z + 0.004 * np.sin(2 * np.pi * X / 0.075 + 1.0) * np.clip(1 - (zz[:, None] - zb) / 0.04, 0, 1)
     verts = np.stack([X, Yg, Z], -1).reshape(-1, 3)
     faces = []
     for j in range(nv - 1):
         for i in range(nu - 1):
             a, b_, c, d = j * nu + i, j * nu + i + 1, (j + 1) * nu + i, (j + 1) * nu + i + 1
-            faces += [(a, c, b_), (b_, c, d)]
+            faces += [(a, b_, c), (b_, d, c)]                  # wound to face forward (out of the body): MuJoCo culls back faces
     F = np.array(faces)
+    if spec.get("thick"):                                      # real cloth: a back face behind the front one, joined round all edges
+        from .garments import vertex_normals as _vn  # (the edge and the hem read with a little thickness)
+        Nf = _vn(verts, F)
+        tk = spec["thick"] + spec.get("hem_roll", 0.0) * (np.repeat(zz[:, None], nu, 1).ravel() < zb + 0.015)
+        nV = len(verts)
+        verts = np.concatenate([verts, verts - Nf * tk[:, None]])
+        ring = ([i for i in range(nu)] + [j * nu + nu - 1 for j in range(1, nv)] + [(nv - 1) * nu + i for i in range(nu - 2, -1, -1)]
+                + [j * nu for j in range(nv - 2, 0, -1)])
+        rim = []
+        for a, b_ in zip(ring, ring[1:] + ring[:1]):
+            rim += [(b_, a, b_ + nV), (a, a + nV, b_ + nV)]
+        F = np.concatenate([F, F[:, ::-1] + nV, np.array(rim)])
     parts = [("apron", verts, F)]
-    # patch pocket on the skirt
-    pz0, pz1, px = zb + 0.42 * (zw - zb), zb + 0.72 * (zw - zb), spec["pocket_half"]
-    m = (verts[:, 2] >= pz0) & (verts[:, 2] <= pz1) & (np.abs(verts[:, 0]) <= px)
-    if m.any():
-        pu, pv = np.linspace(-px, px, 12), np.linspace(pz0, pz1, 8)
-        PX, PZ = np.meshgrid(pu, pv)
-        PY = fy(np.stack([PZ.ravel(), PX.ravel()], 1)).reshape(PX.shape) + spec.get("wrap", 0.03) * (np.abs(PX) / halfw.max()) ** 2 - 0.003
-        pv_ = np.stack([PX, PY, PZ], -1).reshape(-1, 3)
-        pf = []
-        for j in range(7):
-            for i in range(11):
-                a, b_, c, d = j * 12 + i, j * 12 + i + 1, (j + 1) * 12 + i, (j + 1) * 12 + i + 1
-                pf += [(a, c, b_), (b_, c, d)]
-        parts.append(("apron_pocket", pv_, np.array(pf)))
-    # neck strap: from the bib's top corners round the back of the neck, 5 mm off the skin
-    tree = cKDTree(Vs)
+    # neck strap: from the bib's top corners round the back of the neck, outside the skin and the collar (6 mm off them, along the
+    # surface normal of the nearest skin / top / collar vertex: the nearest-vertex distance alone left it inside the neck)
+    from .garments import vertex_normals
+    ob_v, ob_n = [], []
+    for p_ in h.parts:
+        if p_["name"] in ("skin", "sweater", "sweater_rib", "pants") and p_.get("F") is not None:
+            V_, F_ = np.asarray(p_["V"], float), np.asarray(p_["F"])
+            used_ = np.unique(F_)
+            ob_v.append(V_[used_])
+            ob_n.append(vertex_normals(V_, F_)[used_])
+    ob_v, ob_n = np.concatenate(ob_v), np.concatenate(ob_n)
+    ob_tree = cKDTree(ob_v)
+
+    def clear(q, c):                                           # q moved out along the normals until c in front of all of them
+        for _ in range(8):
+            _, js = ob_tree.query(q, k=6)
+            h_ = ((q - ob_v[js]) * ob_n[js]).sum(1)
+            k_ = int(np.argmin(h_))
+            if h_[k_] >= c:
+                break
+            q = q + ob_n[js[k_]] * (c - h_[k_])
+        return q
     neck = Vs[(np.abs(Vs[:, 2] - (zt + 0.10)) < 0.015) & ~arm_s]
     if len(neck):
         cn = neck.mean(0)
@@ -709,30 +951,72 @@ def _apron(h, spec):
             sx = np.cos(ang)
             q = np.array([sx * spec["bib_half"] * (1 - 0.45 * np.sin(ang)), cn[1] + (-1 + 2 * np.sin(ang) ** 0.5) * 0.02 - 0.02 * (1 - np.sin(ang)),
                           zt + (zt + 0.10 - zt) * np.sin(ang) ** 0.6])
-            d_, j_ = tree.query(q)
-            nrm = q - Vs[j_]
-            nrm /= np.linalg.norm(nrm) + 1e-9
-            if d_ < 0.006:
-                q = Vs[j_] + nrm * 0.006
-            path.append(q)
+            path.append(clear(q, 0.004))
         path = np.array(path)
-        sv, sf = [], []
-        for k, q in enumerate(path):
-            tng = path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]
-            tng /= np.linalg.norm(tng) + 1e-9
-            side = np.cross(tng, q - cn)
-            side /= np.linalg.norm(side) + 1e-9
-            sv += [q - side * 0.011, q + side * 0.011]
-            if k:
-                a = 2 * (k - 1)
-                sf += [(a, a + 2, a + 1), (a + 1, a + 2, a + 3)]
-        parts.append(("apron_strap", np.array(sv), np.array(sf)))
+        _, jn = ob_tree.query(path)
+        parts.append(("apron_strap", *_ribbon(path, ob_n[jn], 0.022, clear, 0.003)))
+    # waist tie: from the apron's sides at the waist round the back (outside the top and the trousers), tied in a bow at the back
+    if spec.get("tie"):
+        zwi = int(np.argmin(np.abs(zz - zw)))
+        band = ob_v[np.abs(ob_v[:, 2] - zw) < 0.012]
+        c2 = band[:, :2].mean(0)
+        ends = [verts[zwi * nu], verts[zwi * nu + nu - 1]]               # left and right edge of the apron at the tie line
+        a0, a1 = (np.arctan2(e[1] - c2[1], e[0] - c2[0]) for e in ends)
+        ang_b = np.arctan2(band[:, 1] - c2[1], band[:, 0] - c2[0])
+        rb = np.linalg.norm(band[:, :2] - c2, axis=1)
+        a1 = a1 if a1 < a0 else a1 - 2 * np.pi                             # the long way round, through the back (+y)
+        if np.sin((a0 + a1) / 2) < 0:
+            a1 += 2 * np.pi
+        tie = []
+        for ang in np.linspace(a0, a1, 48):
+            dif = np.abs((ang_b - ang + np.pi) % (2 * np.pi) - np.pi) < np.radians(6)
+            r_ = rb[dif].max() if dif.any() else rb.max()
+            tie.append(clear(np.array([c2[0] + (r_ + 0.004) * np.cos(ang), c2[1] + (r_ + 0.004) * np.sin(ang), zw]), 0.004))
+        tie = np.array(tie)
+        parts.append(("apron_tie", *_ribbon(tie, None, spec["tie"], clear, 0.003, up=True)))
+        k_ = int(np.argmax(tie[:, 1]))                                    # the bow at the middle of the back
+        K, o = tie[k_], np.r_[tie[k_, :2] - c2, 0.0]
+        o /= np.linalg.norm(o)
+        e = np.cross([0, 0, 1.0], o)
+        bow = []
+        for sg in (1.0, -1.0):                                            # two loops lying out from the back
+            t_ = np.linspace(0, 2 * np.pi, 25)[:-1]
+            loop = (K[None] + sg * e[None] * (0.034 * (1 - np.cos(t_)))[:, None] + o[None] * (0.009 * np.sin(t_) + 0.008)[:, None]
+                    + np.array([0, 0, 1.0])[None] * (0.008 * (1 - np.cos(t_)))[:, None])
+            bow.append(_ribbon(loop, None, 0.9 * spec["tie"], None, 0.0, up=True, closed=True))
+            u_ = np.linspace(0, 1, 14)                                    # and two tails hanging over the trousers
+            tail = (K[None] + sg * e[None] * (0.006 + 0.028 * u_)[:, None] + o[None] * (0.006 + 0.004 * np.sin(np.pi * u_))[:, None]
+                    - np.array([0, 0, 1.0])[None] * ((0.21 if sg > 0 else 0.18) * u_)[:, None])
+            tail = np.array([clear(q, 0.004) for q in tail])
+            bow.append(_ribbon(tail, np.repeat(o[None], len(tail), 0), 0.9 * spec["tie"], clear, 0.003))
+        t_ = np.linspace(0, 2 * np.pi, 17)[:-1]                           # the knot
+        knot = K[None] + e[None] * (0.011 * np.cos(t_))[:, None] + o[None] * (0.008 + 0.006 * np.sin(t_))[:, None]
+        bow.append(_ribbon(knot, None, 1.1 * spec["tie"], None, 0.0, up=True, closed=True))
+        bv, bf, off_ = [], [], 0
+        for v_, f_ in bow:
+            bv.append(v_)
+            bf.append(f_ + off_)
+            off_ += len(v_)
+        parts.append(("apron_bow", np.concatenate(bv), np.concatenate(bf)))
     tile, bright = FABRICS[spec["scan"]]
     d_ = os.path.join(FABRIC, spec["scan"])
+    from .garment_surface import _body_triangles, _Surface
+    from .garments import _neighbours
+    Fb = _body_triangles()
+    support = _Surface(np.round(Vs, 9), Fb[~arm_s[Fb].any(1)], compiled=False)
     for name, V_, F_ in parts:
-        dd, jj = tree.query(V_, k=8)
-        w = 1.0 / np.maximum(dd, 1e-4)
-        Wn = (Ws[jj] * w[:, :, None]).sum(1) / w.sum(1, keepdims=True)
+        # Transfer weights from the closest skin triangle, excluding arms. Smooth across the cloth to
+        # avoid seams where the closest point switches between the belly and the thigh.
+        # The centreline is often exactly between thighs. Resolve the support at nanometre
+        # precision and average ties so tensor reduction noise cannot switch a vertex to the other leg.
+        tri, bc, _, sq = support.candidates(np.round(V_, 9))
+        i, j = np.nonzero(sq <= (np.sqrt(sq.min(1))[:, None] + 1e-9) ** 2)
+        Wn = np.zeros((len(V_), Ws.shape[1]))
+        np.add.at(Wn, i, (Ws[tri[i, j]] * bc[i, j, :, None]).sum(1))
+        Wn /= np.bincount(i)[:, None]
+        neighbourhood = _neighbours(F_, len(V_))
+        for _ in range(spec.get("w_smooth", 0)):
+            Wn = 0.5 * (Wn + neighbourhood @ Wn)
         Wn[:, armc] = 0.0
         keep = np.zeros(Wn.shape[1], bool)
         keep[list(h.kept)] = True
@@ -742,10 +1026,22 @@ def _apron(h, spec):
         Wn[empty, lab.index("spine03")] = 1.0
         Wn /= np.maximum(Wn.sum(1, keepdims=True), 1e-9)
         uv = np.stack([V_[:, 0], V_[:, 2]], 1) / tile
-        tint = spec["tint"] if name != "apron_pocket" else tuple(np.asarray(spec["tint"]) * 0.94)
+        if name != "apron":
+            # Joined sides instead of coincident flipped faces, whose normals cancel in smooth shading.
+            size = len(V_)
+            norm = vertex_normals(V_, F_)
+            V_ = np.concatenate([V_ + 0.0006 * norm, V_ - 0.0006 * norm])
+            edges = np.concatenate([F_[:, [0, 1]], F_[:, [1, 2]], F_[:, [2, 0]]])
+            _, first, counts = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
+            a, b = edges[first[counts == 1]].T
+            F_ = np.vstack([F_, F_[:, ::-1] + size, np.c_[b, a, b + size], np.c_[a, a + size, b + size]])
+            Wn = np.tile(Wn, (2, 1))
+            u = np.arange(size) // 2 * 0.012
+            uv = np.tile(np.c_[u, np.arange(size) % 2 * 0.022] / tile, (2, 1))
+        tint = spec["tint"]
         look = dict(kind="cloth", diffuse=os.path.join(d_, "diff.jpg"), normal=os.path.join(d_, "nor.jpg"),
                     rough_map=os.path.join(d_, "rough.jpg"), uv_scale=1.0, sat=0.0, gain=round(1.0 / bright, 3), tint=tuple(tint),
-                    rough_gain=(0.7, 0.25), sheen=0.25, sheen_rough=0.5, normal_strength=0.5)
+                    rough_gain=(0.7, 0.25), sheen=0.35, sheen_rough=0.45, normal_strength=0.9)
         h.parts.append(dict(name=name, V=V_, F=F_, UV=uv[F_], W=Wn, look=look))
 
 
@@ -794,55 +1090,99 @@ def _even_hem(h, name, band=0.03, depth=0.05, bins=24):
     part["V"] = V
 
 
-SELF_VERSION = 4      # version of the member self-collision table (self_contact_table); 2: one block of each overlapping pair dropped, by class priority
+SELF_VERSION = 5      # version of the member self-collision table (self_contact_table); 2: one block of each overlapping pair dropped, by class
+#                       priority; 5: the block is cut face by face until it clears (dropped only when it cannot be cut clear)
 
 
-def make_member(role, prefix, outfit=None, variant=None, look=None, opening=None, **shape):
+def make_member(role, prefix, outfit=None, variant=None, look=None, opening=None, *, fit=False, **shape):
     """A household member ready for the model builder: Human with its contact shapes installed (fitted shapes from
-    roboaide/resident/data/contact_shapes_bodies.json (row <quantized hash>); a body without published shapes is fitted with the S01 method and
-    published there). Pass it with the other humans to roboaide.physics.model.build, then member_stepper / member_body."""
+    roboaide/resident/data/contact_shapes_bodies.json (row <quantized hash>); a body without published shapes raises UnpublishedBody:
+    `python -m roboaide.resident.household fit <role>` fits it with the S01 method and publishes the row). Pass it with the other humans to roboaide.physics.model.build, then member_stepper / member_body."""
     from . import contact_body
     if not prefix or prefix == "p_":
         raise ValueError("a member needs its own prefix (p_ is the room's main resident)")
     if look is None and opening:                 # the look of the opening (expression and gaze)
         look = opening_look(role, opening)
     h = member_human(role, prefix, outfit=outfit, variant=variant, look=look, **shape)
-    h.allow_contact_fit = True                 # a new body: the engine may fit it (never the S01 resident's published file)
+    h.allow_contact_fit = fit                 # fit only when explicitly requested for this body
     h._rest_finger_k = MEMBER_FINGER_K         # a new opening settles with the resting-hand finger tone (a record replaces it with its own)
     tab = contact_body._stored(h, "self_contact", SELF_VERSION)
-    contact_body.PREFIX_CONTACT[prefix] = member_contact_cfg(tab["drop"] if tab else ())
+    if tab is None and not fit:
+        tab = _legacy_self_table(h)
+    contact_body.PREFIX_CONTACT[prefix] = member_contact_cfg(tab)
     contact_body.install(h)
     if tab is None:
+        contact_body._may_fit(h, "self_contact")          # a body without a published table: only `household fit` makes one
         tab = self_contact_table(h)
         contact_body._store(h, "self_contact", tab)
-        contact_body.PREFIX_CONTACT[prefix] = member_contact_cfg(tab["drop"])
+        contact_body.PREFIX_CONTACT[prefix] = member_contact_cfg(tab)     # proxies are written when the model is built
     h.self_contact = tab
     from . import handover
     handover.install_sites(h)                  # hand sites palm / grasp / receive on the hand bodies (no mass, no contact)
     return h
 
 
-def member_contact_cfg(drop):
-    """The member's "contact" table: body.yaml's contact parameters (solref, solimp), no internal blocks or exclusions of
-    the S01 fit, and the member's own self-collision drops (blocks overlapping a class they would meet already in the rest pose or
-    the seated pose: they take no part in self-collision, as the S01 table drops such blocks)."""
+SELF_LEGACY = 4             # published tables of this version (a drop list only) are used until the body is refitted (`household fit`)
+
+
+def _legacy_self_table(h):
+    """A published self-collision table of version SELF_LEGACY as a current one: every block on its drop list dropped, no cuts."""
+    from . import contact_body
+    old = contact_body._stored(h, "self_contact", SELF_LEGACY)
+    if old is None:
+        return None
+    return dict(old, proxy={k: "drop" for k in old.get("drop", ())}, exclude={})
+
+
+def member_contact_cfg(tab):
+    """The member's "contact" table: body.yaml's contact parameters (solref, solimp), no internal blocks of the S01 fit, and the
+    member's own self-collision table (self_contact_table; None: none): proxies {block: cut list | "drop"} (blocks overlapping a class
+    they would meet in the rest pose or the seated pose, cut until they clear it) and exclusions {block: [classes it does not meet]}."""
     from .body import config
     c = copy.deepcopy(config().get("contact") or {})
-    c["internal"], c["exclude"] = [], {}
-    c["proxy"] = {k: "drop" for k in drop}
+    c["internal"] = []
+    c["exclude"] = {k: list(v) for k, v in ((tab or {}).get("exclude") or {}).items()}
+    c["proxy"] = {k: (v if isinstance(v, str) else [float(x) for x in v]) for k, v in ((tab or {}).get("proxy") or {}).items()}
     return c
 
 
+SELF_CUT_MARGIN = 0.002     # a cut block clears the block it overlapped by this much (m), in both poses (the S01 table's 2 mm)
+SELF_OVERLAP = 0.0005       # an overlap deeper than this (m) is resolved
+SELF_CUT_ROUNDS = 400       # at most this many single-face cuts per body
+SELF_CUT_KEEP = 0.5         # a cut leaving less than this share of a semi-axis (radius) prefers not meeting that class (a variant bit)
+
+
+def _self_candidates(pairs, body_id, capsule, state):
+    """Screen distances using centres and extents from the same pose.
+
+    A rest sphere can expand into a full-sized seated surface and vice versa. All cuts stay in the
+    original oriented box. A capsule can only shorten and shrink.
+    """
+    i = np.asarray([a for a, _, _ in pairs], dtype=int)
+    j = np.asarray([b for _, b, _ in pairs], dtype=int)
+    centres = state["xpos"][body_id] + np.einsum("gij,gj->gi", state["xmat"][body_id], state["pos"])
+    size = state["size"]
+    radius = np.where(capsule, size[:, 0] + size[:, 1], np.linalg.norm(size, axis=1))
+    close = np.linalg.norm(centres[i] - centres[j], axis=1) <= radius[i] + radius[j] + SELF_CUT_MARGIN
+    return [pairs[k] for k in np.flatnonzero(close)]
+
+
 def self_contact_table(h):
-    """Blocks of this body that already overlap a block of a class they would collide with (contact_body self-collision rules) in
-    the rest pose or in the seated fitting pose (contact_body.SIT_FIT_POSES[0], seated set blended in): {"version", "drop": [names],
-    "worst_mm": {name: deepest overlap}}. Measured on the collision shapes with mj_geomDistance in a model holding only this body."""
+    """Self-collision proxies of this body: blocks that already overlap a block of a class they would collide with (contact_body
+    self-collision rules) in the rest pose or in the seated fitting pose (contact_body.SIT_FIT_POSES[0], seated set blended in).
+    For each overlapping pair one block (the lower class in KEEP; on the hand layer of a two-layer class always the hand side) is cut
+    face by face (the face whose cut clears the pair best, as contact_body.cut_prim / proxies) until the pair is SELF_CUT_MARGIN apart in
+    both poses. Deep cuts may instead exclude a specific contact class, or drop just the proxy when no variant bit is free.
+    The table records proxy cuts, exclusions, dropped proxy names and each initial maximum overlap in mm. Measured on the
+    collision shapes with mj_geomDistance in a model holding only this body."""
+    from scipy.spatial.transform import Rotation as _R
+
     from roboaide.physics.model import build
 
     from . import contact_body
     from .body import Body
     prev = contact_body.PREFIX_CONTACT.get(h.prefix)
-    contact_body.PREFIX_CONTACT[h.prefix] = member_contact_cfg(())
+    contact_body.PREFIX_CONTACT[h.prefix] = member_contact_cfg(None)
     keep = dict(_bodies())
     try:
         model, data = build(dict(assets="", world=""), [h])
@@ -853,39 +1193,144 @@ def self_contact_table(h):
         tag = h.prefix + "col_"
         names = {g: mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g)[len(tag):] for g in gs}
         cls = {g: contact_body.self3_class(bone) for g, bone in gs.items()}
-        worst, pairs = {}, []
+        cap = model.geom_type == mujoco.mjtGeom.mjGEOM_CAPSULE
         # the seated fitting pose for the trunk and legs only (its arm angles put an adult's hands on the thighs; on other bodies the
-        # hands would sink into thighs and belly and be dropped for the wrong reason)
+        # hands would sink into thighs and belly and be cut for the wrong reason)
         sit = {k: v for k, v in contact_body.SIT_FIT_POSES[0][1].items() if not k.startswith(("upperarm", "lowerarm", "wrist"))}
-        poses = [("rest", {}), ("sit", sit)]
-        for _, pose in poses:
+        states = []
+        for pose in ({}, sit):
             h.reset_pose()
             if pose:
                 h.set_pose(pose)
             b.update_shape(force=True)
             mujoco.mj_forward(model, data)
-            ft = np.zeros(6)
-            G = sorted(gs)
-            for i, a in enumerate(G):
-                for c in G[i + 1:]:
-                    if cls[a] is None or cls[c] is None or not contact_body.self3_partner(cls[a], cls[c]):
-                        continue
-                    if model.body_parentid[model.geom_bodyid[a]] == model.geom_bodyid[c] or model.body_parentid[model.geom_bodyid[c]] == model.geom_bodyid[a] \
-                            or model.geom_bodyid[a] == model.geom_bodyid[c]:
-                        continue
-                    dd = mujoco.mj_geomDistance(model, data, a, c, 0.01, ft)
-                    if dd < -0.0005:
-                        pairs.append((names[a], names[c], dd))
+            states.append(dict(pos=model.geom_pos.copy(), quat=model.geom_quat.copy(), size=model.geom_size.copy(),
+                               xpos=data.xpos.copy(), xmat=data.xmat.copy().reshape(-1, 3, 3)))
         h.reset_pose()
-        # resolve every overlapping pair by dropping one block: the one whose class is lower in KEEP (trunk and head are kept, then
-        # legs, upper arms, hands, fingers); between the two legs the right one; between fingers of one hand the thumb or the outer
-        # finger. Two-layer classes (head, upper arm, leg) keep their original layer against hands and fingers.
-        for a_, c_, dd in sorted(pairs, key=lambda x: x[2]):
-            if a_ in worst or c_ in worst:
-                continue
-            ka, kc = _keep_rank(a_), _keep_rank(c_)
-            victim = a_ if (ka, a_.endswith(".R"), a_) > (kc, c_.endswith(".R"), c_) else c_
-            worst[victim] = dd
+        G = sorted(gs)
+        pairs = []
+        for i, a in enumerate(G):
+            for c in G[i + 1:]:
+                layer = contact_body.self3_layer(cls[a], cls[c])
+                ba, bc = model.geom_bodyid[a], model.geom_bodyid[c]
+                if layer is None or ba == bc or model.body_parentid[ba] == bc or model.body_parentid[bc] == ba:
+                    continue
+                pairs.append((a, c, layer))
+        two = {g: (cls[g] or "").split(".")[0] in contact_body.TWO_LAYER for g in G}
+        cut, drop, worst = {}, set(), {}
+        ft = np.zeros(6)
+
+        def uses_proxy(g, layer):
+            return not (layer == "orig" and two[g])           # on the hand layer the two-layer side meets with its original block
+
+        def place(g, st, proxy):
+            pos, size = st["pos"][g], st["size"][g]
+            if proxy and g in cut:
+                p2, s2 = contact_body.cut_geom(pos, st["quat"][g], size, cap[g], cut[g])
+                pos, size = p2[0], s2[0]
+            model.geom_pos[g], model.geom_size[g] = pos, size
+            model.geom_rbound[g] = size[0] + size[1] if cap[g] else size.max()
+            bd = model.geom_bodyid[g]
+            data.geom_xpos[g] = st["xpos"][bd] + st["xmat"][bd] @ pos
+            data.geom_xmat[g] = (st["xmat"][bd] @ _R.from_quat(st["quat"][g], scalar_first=True).as_matrix()).ravel()
+
+        def dist(a, c, layer, st):
+            place(a, st, uses_proxy(a, layer))
+            place(c, st, uses_proxy(c, layer))
+            return mujoco.mj_geomDistance(model, data, a, c, 0.05, ft)
+
+        excl = {}                                            # block -> base classes it does not meet (contact "exclude", a variant bit)
+
+        def live(a, c, layer):
+            if any(g in drop and uses_proxy(g, layer) for g in (a, c)):
+                return False
+            return layer == "orig" or not (cls[c] in excl.get(a, ()) or cls[a] in excl.get(c, ()))
+
+        def mirror(k):
+            return k[:-1] + {"L": "R", "R": "L"}[k[-1]] if k[-2:] in (".L", ".R") else k
+
+        def combos():
+            """The (class key, excluded classes) variants in use, each counted with its mirror image (the two sides stay alike)."""
+            out = set()
+            for g, e in excl.items():
+                k = contact_body.self3_keys(cls[g])[1]
+                out |= {(k, frozenset(e)), (mirror(k), frozenset(mirror(x) for x in e))}
+            return out
+
+        for st in states:
+            st["pairs"] = _self_candidates(pairs, model.geom_bodyid, cap, st)
+            st["distances"] = {}
+
+        need = {}                                            # pair -> victim (fixed when the pair is first found overlapping)
+        at_rest = set()                                      # pairs that overlap in the rest pose
+        for _ in range(SELF_CUT_ROUNDS):
+            worst_pair = None
+            for st in states:
+                for a, c, layer in st["pairs"]:
+                    if not live(a, c, layer):
+                        continue
+                    key = (a, c, layer)
+                    # Only one face of one block changes per round. Reuse a
+                    # distance while both blocks retain the same cuts.
+                    pair = (key, tuple(cut.get(a, ())), tuple(cut.get(c, ())))
+                    if pair not in st["distances"]:
+                        st["distances"][pair] = dist(a, c, layer, st)
+                    dd = st["distances"][pair]
+                    if key not in need:
+                        if dd >= -SELF_OVERLAP:
+                            continue
+                        if st is states[0]:
+                            at_rest.add(key)
+                        if layer == "orig":
+                            v = c if two[a] else a
+                        else:
+                            ka, kc = _keep_rank(names[a]), _keep_rank(names[c])
+                            v = a if (ka, names[a].endswith(".R"), names[a]) > (kc, names[c].endswith(".R"), names[c]) else c
+                        need[key] = v
+                        worst[names[v]] = min(worst.get(names[v], 0.0), dd)
+                    if dd < SELF_CUT_MARGIN and (worst_pair is None or dd < worst_pair[0]):
+                        worst_pair = (dd, key, st)
+            if worst_pair is None:
+                break
+            dd, (a, c, layer), st = worst_pair
+            v = need[(a, c, layer)]
+            step = SELF_CUT_MARGIN - dd + 1e-4
+            base_cut = cut.get(v, np.zeros(6))
+            best = None
+            for f in range(3 if cap[v] else 6):
+                trial = base_cut.copy()
+                trial[f] += step
+                cut[v] = trial
+                d2 = dist(a, c, layer, st)
+                if best is None or d2 > best[0]:
+                    best = (d2, trial)
+            cut[v] = best[1]
+            _, s2 = contact_body.cut_geom(st["pos"][v], st["quat"][v], st["size"][v], cap[v], cut[v])
+            n_ax = 1 if cap[v] else 3
+            # a cut that takes away more than half of a semi-axis (radius) leaves a stick: rather not meet that class, when possible,
+            # if the two only overlap in the seated pose (flexion contacts next to a joint, which the joint limits hold: the thighs
+            # against the belly). Blocks that overlap standing (the upper arm against the side of the chest) keep a cut proxy.
+            deep = (s2[0][:n_ax] < SELF_CUT_KEEP * st["size"][v][:n_ax]).any() and (a, c, layer) not in at_rest
+            if best[0] < dd + 2e-4 or deep or (s2[0][:n_ax] <= contact_body.PROXY_MIN + 1e-9).any():
+                # cut down to nothing, or no face clears it: the block stops meeting the other block's class (as the S01 table's
+                # exclusions: a variant bit, two in all), or, with no variant bit left, takes no part in proxy-layer self-collision
+                cut[v] = base_cut
+                other = c if v == a else a
+                excl.setdefault(v, set()).add(cls[other])
+                if layer == "orig" or len(combos()) > len(contact_body.SELF3_VARIANT_BITS):
+                    excl[v].discard(cls[other])
+                    if not excl[v]:
+                        excl.pop(v)
+                    if deep and best[0] >= dd + 2e-4 and not (s2[0][:n_ax] <= contact_body.PROXY_MIN + 1e-9).any():
+                        cut[v] = best[1]                     # no variant bit: the deep cut it is
+                        continue
+                    drop.add(v)
+                    cut.pop(v, None)
+                    excl.pop(v, None)
+                elif not base_cut.any():
+                    cut.pop(v, None)
+        else:
+            raise RuntimeError(f"self_contact_table: overlaps left after {SELF_CUT_ROUNDS} cuts")
     finally:
         _bodies().clear()
         _bodies().update(keep)
@@ -893,7 +1338,12 @@ def self_contact_table(h):
             contact_body.PREFIX_CONTACT.pop(h.prefix, None)
         else:
             contact_body.PREFIX_CONTACT[h.prefix] = prev
-    return dict(version=SELF_VERSION, drop=sorted(worst), worst_mm={k: round(v * 1000, 1) for k, v in sorted(worst.items())})
+    # Five decimal places can turn a resolved 2 mm gap back into an overlap with the clearance margin.
+    proxy = {names[g]: [round(float(x), 8) for x in (cut[g][:3] if cap[g] else cut[g])] for g in cut}
+    proxy.update({names[g]: "drop" for g in drop})
+    exclude = {names[g]: sorted(e) for g, e in sorted(excl.items(), key=lambda kv: names[kv[0]])}
+    return dict(version=SELF_VERSION, proxy=dict(sorted(proxy.items())), exclude=exclude, drop=sorted(names[g] for g in drop),
+                worst_mm={k: round(v * 1000, 1) for k, v in sorted(worst.items())})
 
 
 KEEP = ("chest", "pelvis", "head", "leg", "uarm", "hand", "f5", "f4", "f3", "f2", "f1")
@@ -949,6 +1399,14 @@ def posture_tone(h, posture):
     if posture == "m_kneel":
         k = {"lowerleg01": 0.85 * m * G * 0.33 * H / 2, "upperleg01": 0.62 * m * G * 0.20 * H / 2}
         return {b: max(STAND_TONE_MARGIN * v / ts, float(sit.get(b, 0))) for b, v in k.items()}
+    legs = getattr(h, "_hold_legs", None)
+    if posture == "m_lie" and legs and legs is not True and "upperleg01" in legs:
+        # a supine infant holding its legs up and flexed (household_poses.INFANT_LEGS): the hip and knee STAND_TONE_MARGIN x the
+        # gravitational torque of the leg held out horizontally (de Leva 1996 segment masses and centres: thigh 0.1416 of the mass
+        # at 0.105 x stature from the hip, shank 0.0433 at 0.353, foot 0.0137 at 0.52; below the knee 0.0433 at 0.108, 0.0137 at 0.27)
+        k = {"upperleg01": m * G * (0.1416 * 0.105 + 0.0433 * 0.353 + 0.0137 * 0.52) * H,
+             "lowerleg01": m * G * (0.0433 * 0.108 + 0.0137 * 0.27) * H}
+        return {b: STAND_TONE_MARGIN * v / ts for b, v in k.items()}
     return {}
 
 
@@ -1024,7 +1482,7 @@ def member_body(model, data, h, posture, slot=0, record_forces=True):
     from . import contact_body
     from .body import Body
     if h.prefix not in contact_body.PREFIX_CONTACT:
-        contact_body.PREFIX_CONTACT[h.prefix] = member_contact_cfg((getattr(h, "self_contact", None) or {}).get("drop", ()))
+        contact_body.PREFIX_CONTACT[h.prefix] = member_contact_cfg(getattr(h, "self_contact", None))
     if not hasattr(h, "model") or h.model is not model:
         h.bind(model, data)
     cfg = member_cfg(model, h, posture)
@@ -1078,8 +1536,9 @@ def member_body(model, data, h, posture, slot=0, record_forces=True):
             b.hinges = new
             mujoco.mj_forward(model, data)
             b._damping()
-    if getattr(h, "_hold_legs", False):        # crossed legs keep their posed knee and ankle zeros (floor_cross_sofa: a shin slid out)
-        b.extra_hold = list(getattr(b, "extra_hold", [])) + ["lowerleg01", "foot"]
+    legs = getattr(h, "_hold_legs", None)       # crossed legs keep their posed knee and ankle zeros (floor_cross_sofa: a shin slid
+    if legs:                                    # out); a supine infant its hips too (household_poses.INFANT_LEGS)
+        b.extra_hold = list(getattr(b, "extra_hold", [])) + (["lowerleg01", "foot"] if legs is True else list(legs))
     # every collision block follows its own geom_pos / geom_quat (the seated blend moves them at run time); the compiler's "same frame
     # as the body" shortcut on some of them made a rebuilt opening place those blocks differently from the scene it was settled in
     if hasattr(model, "geom_sameframe"):
@@ -1139,6 +1598,12 @@ class MemberPort:
     def after_physics(self):
         self.R.after_physics()
 
+    def capture_state(self):
+        return dict(self.R.body._w)
+
+    def restore_state(self, state):
+        self.R.body.update_shape(force=True, saved=state)
+
     def state(self):
         return dict(self.R.state(), role=self.role)
 
@@ -1160,7 +1625,7 @@ def refit_feet(role, more=4, verbose=True):
     """Improve the published foot blocks of a member (the adult man's feet fitted to 10.8 mm p98, over the 10 mm limit of
     contact_body.LIMIT_M): start from the published foot.L blocks, add up to `more` ellipsoids on the largest uncovered patch (the
     S01 fit's own extra step, contact_body.fit) while the foot's p98 is above 0.8 x the limit, optimise again with the neighbours'
-    skin (its second pass), mirror to foot.R and publish the rest set with the new feet. The blocks of every other bone, the
+    skin (its second pass), mirror to foot.R and store the trial rest set in the user cache. The blocks of every other bone, the
     seated set, the palm pads and the self-collision table are unchanged (the new blocks are appended after the old indices).
     The member's openings must be made again afterwards (its feet changed)."""
     from . import contact_body
@@ -1216,8 +1681,8 @@ def refit_feet(role, more=4, verbose=True):
     contact_body._store(h, "rest", dict(version=contact_body.VERSION, bones=out))
     if verbose:
         print("foot.L p98 (mm) by round:", log, "blocks", len(prims), flush=True)
-    h2 = make_member(role, "m_")
-    rep, _ = contact_body.measure(h2)
+    # The published row still wins on every normal build. Measure the trial blocks directly.
+    rep, _ = contact_body.measure(h, bones=out)
     return {g: {k: (round(v * 1000, 1) if isinstance(v, float) and not k.endswith("frac_over") else v) for k, v in r.items()} for g, r in rep.items()}
 
 
@@ -1237,7 +1702,8 @@ def _main(argv=None):
         return
     for role in a.roles or list(ROLES):
         t0 = time.time()
-        h = make_member(role, "m_")
+        h = make_member(role, "m_", fit=True)
+        print("  published row:", contact_body.publish_row(h), flush=True)
         rep, _ = contact_body.measure(h)
         print(role, contact_body._skin_qhash(h), f"{time.time() - t0:.0f} s", json.dumps({g: {k: round(v * 1000, 1) if isinstance(v, float) and k != "inside_frac_over" and k != "outside_frac_over" else v
                                                                                                   for k, v in r.items()} for g, r in rep.items()}), flush=True)

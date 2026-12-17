@@ -436,7 +436,7 @@
    "pos": [
     0.00071,
     -0.00033,
-    0.014234
+    0.014274
    ],
    "quat": [
     0.9998593,
@@ -449,17 +449,17 @@
    "instance": "basket_onesie_a",
    "object": "onesie_folded",
    "body": "basket_onesie_a_body",
-   "support": "basket_swaddle_body",
+   "support": "basket_hooded_towel_body",
    "pos": [
-    -0.001682,
-    0.002397,
-    0.025858
+    0.000685,
+    0.008839,
+    0.052001
    ],
    "quat": [
-    0.9993908,
-    -3.86e-05,
-    -1.6e-05,
-    -0.0348993
+    0.9997316,
+    0.0110403,
+    0.0112844,
+    -0.016958
    ]
   },
   {
@@ -483,17 +483,17 @@
    "instance": "basket_hooded_towel",
    "object": "hooded_towel_folded",
    "body": "basket_hooded_towel_body",
-   "support": "basket_cardigan_body",
+   "support": "basket_swaddle_body",
    "pos": [
-    -0.000269,
-    -0.001849,
-    0.036846
+    -0.001573,
+    -0.007622,
+    0.029658
    ],
    "quat": [
-    0.9996678,
-    -7.8e-05,
-    -5.98e-05,
-    0.0257729
+    0.9997138,
+    -0.0114662,
+    -0.0109076,
+    -0.017942
    ]
   },
   {

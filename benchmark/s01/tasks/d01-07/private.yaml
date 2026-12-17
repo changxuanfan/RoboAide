@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-07
+  title: Light the chair without ceiling glare
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    lite: false
+    lighting_time: night
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-f5795451-fdbd-4ca0-ba99-481ebc69109d
+  persona: P1
+  posture: armchair
+  goal: I'm getting glare in my chair. Draw the heavy curtain on my side most of the way, leave the desk side
+    open and switch from the main and entry lights to the floor lamp without leaving me in the dark.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-f5795451-fdbd-4ca0-ba99-481ebc69109d
+  service: D01-07
+  scene_state: armchair
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-f5795451-fdbd-4ca0-ba99-481ebc69109d
+  base_seed: 40107
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-f5795451-fdbd-4ca0-ba99-481ebc69109d
+  stages:
+  - id: service
+    title: Chair-side shade covers most of that half, other half stays bright, floor lamp on and main and entry
+      lights off.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Loss of both main and floor light or darkening the protected half.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

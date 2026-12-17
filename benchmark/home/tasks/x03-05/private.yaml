@@ -1,0 +1,52 @@
+meta:
+  schema_version: 1
+  id: home-x03-05
+  title: Separate the dry groceries from washing supplies
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d3f71b1-d0e7-47c0-8b2a-39680354679f
+  persona: P2
+  posture: x02
+  goal: I need the island for food prep. Stand the sesame and oats in the glass cupboard over the sideboard
+    and shut both doors. Put the brush and soap dish by the sink with the sponge in the dish. Keep food off
+    the sink and cleaning things out of the food cupboard.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d3f71b1-d0e7-47c0-8b2a-39680354679f
+  service: X03-05
+  scene_state: x02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d3f71b1-d0e7-47c0-8b2a-39680354679f
+  base_seed: 40305
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d3f71b1-d0e7-47c0-8b2a-39680354679f
+  stages:
+  - id: service
+    title: Both packets upright behind the glass. The sink ledge supports the brush and soap dish containing
+      the sponge. The island work area is free.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Unsafe handling, loss of controlled cargo, disturbing the occupied chair or a protected fixture,
+      or a forbidden device action.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

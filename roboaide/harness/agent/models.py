@@ -203,9 +203,29 @@ def make_model(spec, transport=None, audit=None):
 def _cameras_text(c):
     if not c or not (c.get("fixed") or c.get("robot")):
         return prompt("agent/cameras_none")
-    L = [prompt("agent/camera_fixed", name=x["name"], desc=x.get("desc", ""), pos=x["pos"], look_at=x["look_at"], fovy=x["fovy"]) for x in c.get("fixed", ())]
-    L += [prompt("agent/camera_body", name=x["name"], mount=x["mount"]) for x in c.get("robot", ())]
-    return "\n".join(L + [prompt("agent/cameras_footer", width=c["image_size"][0], height=c["image_size"][1], max_per_call=c["max_per_call"])])
+    lines = []
+    for camera in c.get("fixed", ()):
+        lines.append(
+            prompt(
+                "agent/camera_fixed",
+                name=camera["name"],
+                desc=camera.get("desc", ""),
+                pos=camera["pos"],
+                look_at=camera["look_at"],
+                fovy=camera["fovy"],
+            )
+        )
+    for camera in c.get("robot", ()):
+        lines.append(prompt("agent/camera_body", name=camera["name"], mount=camera["mount"]))
+    lines.append(
+        prompt(
+            "agent/cameras_footer",
+            width=c["image_size"][0],
+            height=c["image_size"][1],
+            max_per_call=c["max_per_call"],
+        )
+    )
+    return "\n".join(lines)
 
 
 def load_images(result, root="."):

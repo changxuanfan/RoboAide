@@ -1,0 +1,58 @@
+meta:
+  schema_version: 1
+  id: s06-d06-10
+  title: Lay out a dry change beside the clean laundry
+  scene: s06
+  split: dev
+  scene_options:
+    robot: rby1a
+    setup: nursery_glider
+    nursery_service: D06-10
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
+  persona: mother
+  posture: nursery_glider
+  goal: Put one diaper and the cream jar side by side on the empty changing pad. Leave the wipes packet open on
+    the cart.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
+  service: D06-10
+  scene_state: nursery_glider
+  setup:
+    outcomes:
+    - packet
+    hold: 0.5
+    land:
+      cart_diaper_2_body: changing_dresser_pad_
+      cart_cream_jar_body: changing_dresser_pad_
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
+  base_seed: 40610
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
+  stages:
+  - id: service
+    title: Top diaper and upright jar separately borne by pad, centers over 8 cm apart without overlap; lower two
+      stay within 4 cm; flap at least 1.50 rad.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject lifting the stack, placing cream on the diaper or taking the wipes away.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

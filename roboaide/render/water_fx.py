@@ -182,6 +182,10 @@ def spray(top, z_end, rate_lps, face_r=0.05, nozzles=36, spread_deg=6.0, line_r=
 
 def jet_geometry(shape):
     """Everything drawn for one jet shape: (verts, faces, material index per face: 0 water, 1 foam) in world coordinates."""
+    if shape.get('pattern') == 'churn':
+        v, f = splash(shape['top'], shape['radius'] * .052, 1.3, rings=3)
+        foam = set(splash.foam_faces)
+        return v, f, [int(i in foam) for i in range(len(f))]
     top, z, q = shape["top"], float(shape["z"]), float(shape["rate_lps"])
     phase = (top[0] * 131.0 + top[1] * 71.0 + q * 913.0) % (2 * math.pi)
     pattern = shape.get("pattern", "laminar")

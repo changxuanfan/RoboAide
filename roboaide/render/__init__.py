@@ -1,4 +1,4 @@
-"""Rendering backends and their repository-local cache location."""
+"""Rendering backends and their process-local scratch space."""
 
 from pathlib import Path
 

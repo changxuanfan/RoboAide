@@ -1,0 +1,7 @@
+instruction: "I'd like a closer look at the bread. If the loaded trolley blocks the kitchen entrance, roll it back beside the dining table first. Otherwise leave it alone. Release both brakes before moving me, support my feet and park me fully inside facing the bread. Set both brakes and let go."
+opening: "I am seated in my wheelchair near the open kitchen passage. A loaded trolley is nearby. The bread is visible ahead."
+scene_brief: The living room leads into the kitchen through an open sliding doorway. The resident is already in his wheelchair.
+tool_profile: standard
+house_rules:
+  - Move the loaded trolley and occupied chair gently, without bumping the resident or the furniture.
+  - Leave the bread, loose floor cushion and walking cane in place.

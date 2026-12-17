@@ -27,6 +27,7 @@
    ],
    "yaw": 90.0,
    "z": 0.9,
+   "raw": true,
    "fixed": true,
    "zone": "architecture"
   },
@@ -886,7 +887,7 @@
    "object": "curtains_blackout_2",
    "name": "curtain_e",
    "xy": [
-    4.24,
+    4.30,
     1.74
    ],
    "yaw": -90.0,
@@ -1269,6 +1270,17 @@
   {
    "object": "water_dispenser_tabletop",
    "name": "dispenser",
+   "glow": {
+    "{n}_lock_led": [
+     {
+      "body": "{n}_lock",
+      "object": "lock_knob",
+      "look_only": true,
+      "color": [1.0, 0.85, 0.6],
+      "emit": 0.04
+     }
+    ]
+   },
    "on": {
     "host": "dispenser_stand",
     "at": [
@@ -1885,25 +1897,6 @@
      }
     }
    ]
-  },
-  {
-   "object": "monitor_camera",
-   "name": "monitor_camera",
-   "xy": [
-    0.055,
-    1.225
-   ],
-   "yaw": 0.0,
-   "z": 1.66,
-   "fixed": false,
-   "zone": "sleep",
-   "q": {
-    "pan": 55.0,
-    "tilt": 38.0
-   },
-   "hang": {
-    "break_force": 40.0
-   }
   },
   {
    "object": "plush_hippo",
@@ -4247,6 +4240,25 @@
   {
    "object": "tote_bag_2",
    "name": "peg_tote",
+   "bind": [
+    {
+     "name": "{n}_zip",
+     "type": "Zipper",
+     "bind": {
+      "slider": "{n}_zip_slide",
+      "lips": [
+       "{n}_lip_f_zip",
+       "{n}_lip_b_zip"
+      ]
+     },
+     "params": {
+      "closed": "lo",
+      "play": 0.008727,
+      "closed_tol": 0.003,
+      "unlock": 0.0
+     }
+    }
+   ],
    "on": {
     "host": "peg_rail",
     "at": [
@@ -5100,6 +5112,20 @@
   {
    "object": "teacup_white_2",
    "name": "side_table_cup",
+   "bind": [
+    {
+     "name": "{n}_lid",
+     "type": "SeatedLid",
+     "bind": {
+      "lid": "{n}_seat",
+      "seat": "{n}_lid_seat"
+     },
+     "params": {
+      "tol": 0.006,
+      "tol_deg": 12.0
+     }
+    }
+   ],
    "on": {
     "host": "side_table",
     "at": [
@@ -5174,6 +5200,22 @@
    },
    "fixed": false,
    "zone": "sleep",
+   "glow": {
+    "{n}_led": [
+     {
+      "body": "{n}_power",
+      "object": "power_cap",
+      "mask": {
+       "axis": "z",
+       "min": 0.0305,
+       "max": 0.0325,
+       "soft": 0.0002
+      },
+      "emit": 0.2,
+      "look_only": true
+     }
+    ]
+   },
    "bind": [
     {
      "name": "{n}_power",
@@ -5191,10 +5233,12 @@
      "type": "OnOffAppliance",
      "bind": {
       "button": "{n}_power.press_count",
-      "at": "{n}_body"
+      "at": "{n}_body",
+      "light": "{n}_led"
      },
      "params": {
       "watts": 2.0,
+      "color": [0.16, 0.78, 0.58],
       "sound_on": "",
       "sound_off": "",
       "sound_running": "white_noise",
@@ -8016,7 +8060,7 @@
     3.63
    ],
    "yaw": -90.0,
-   "z": 2.15,
+   "z": 2.17,
    "fixed": true,
    "zone": "walls",
    "raw": true,

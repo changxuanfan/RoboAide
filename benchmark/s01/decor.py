@@ -6,7 +6,7 @@
     stops at the openings and behind furniture that stands against the wall at its height (RAIL_GAPS);
   - a linen pinboard (kit linen_natural; the preview's drawn cards are replaced by the real notices) on the north wall between the
     mirror and the door: x -0.64..-0.14, z 1.00..1.55, 12 mm, 15 mm oak frame. The four notices (daily schedule, bed card, fall
-    notice, clipboard) are pinned on it (layout from a development tool, not in this repository);
+    notice, clipboard) are pinned on it (their layout is fixed in the code below);
   - a framed bird-and-flower painting where the scroll used to hang on the south wall: x 1.55..1.95, z 1.13..1.71, 22 mm walnut frame.
 The thin layers (wallcovering, wainscot) are look only. The rail, the trims, the pinboard and the frames are look and collision
 (group 3 boxes of the same size): things can rest against them as against the real ones.

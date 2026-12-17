@@ -1,10 +1,10 @@
 [project]
 name = "roboaide"
-version = "0.3.0"
+version = "0.3.1"
 description = "A benchmark for language models that drive a robot to help a person who needs assistance"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "NOTICE", "LICENSES/*.txt"]
 authors = [{name = "Changxuan Fan"}]
 keywords = ["benchmark", "robotics", "language models", "assistive robotics", "MuJoCo"]
 requires-python = "==3.13.*"          # Blender's module (bpy 5.3.1) is published for Python 3.13 only

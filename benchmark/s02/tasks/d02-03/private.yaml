@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-03
+  title: "Deliver soaking water to the prep area"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "g1"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-8ecf7286-caef-4059-9c2a-916369289fdb
+  persona: P2
+  posture: old_person_table
+  goal: "I'd like to soak rice later. Use the sink tap to put 260 to 340 mL of water in the inner pot. Leave it between the board and drying rack, turn the tap off and shut the two doors below the sink."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-8ecf7286-caef-4059-9c2a-916369289fdb
+  service: D02-03
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-8ecf7286-caef-4059-9c2a-916369289fdb
+  base_seed: 40203
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-8ecf7286-caef-4059-9c2a-916369289fdb
+  stages:
+  - id: service
+    title: "Only tap water to the specified retained range, upright pot between board and rack, zero flow, both catches and original spill/pinch vetoes."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Spilling outside the sink.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -1,0 +1,55 @@
+meta:
+  schema_version: 1
+  id: home-x02-03
+  title: Compare two breakfast references at the table
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-b3a780dc-b255-4bb2-96f7-4d4c83c0cd63
+  persona: P2
+  posture: x02
+  goal: My breakfast notes are in the taller, thinner book on the coffee table. Bring just that one to the
+    mat across from me. Stand the oats and honey from the glass cabinet on the table in front of me and close
+    both cabinet doors.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-b3a780dc-b255-4bb2-96f7-4d4c83c0cd63
+  service: X02-03
+  scene_state: x02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-b3a780dc-b255-4bb2-96f7-4d4c83c0cd63
+  base_seed: 40203
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-b3a780dc-b255-4bb2-96f7-4d4c83c0cd63
+  stages:
+  - id: service
+    title: Only the taller thin book is on the far mat. The shorter book stays on the lounge table. Both breakfast
+      containers stand nearby with glass doors closed.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Cargo control lost, resident or support disturbed, or a protected position or device changed.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s03/reading_book_body
+  - s02/honey_jar_honey_glass
+  - s02/pack_oats_pack

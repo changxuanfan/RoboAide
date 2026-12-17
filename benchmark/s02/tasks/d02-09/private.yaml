@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-09
+  title: "Prepare a cold lemon and honey station"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "rby1a"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-9a7acd3e-2210-446f-8ff2-ccbc8a0f60a9
+  persona: P2
+  posture: old_person_table
+  goal: "I'll top up the electric kettle myself. Open its lid without pouring out or heating the water. Put the lemon on the small plate from the table and set it between the board and drying rack with the honey, one cup and a spoon."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-9a7acd3e-2210-446f-8ff2-ccbc8a0f60a9
+  service: D02-09
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-9a7acd3e-2210-446f-8ff2-ccbc8a0f60a9
+  base_seed: 40209
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-9a7acd3e-2210-446f-8ff2-ccbc8a0f60a9
+  stages:
+  - id: service
+    title: "Electric kettle seated with a clear 25 mm fill strip and original water retained; lemon on the dining plate beside the upright honey, one white cup and the loose spoon on the prep counter."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Heating or losing the water.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -1,0 +1,4 @@
+instruction: Please weigh just the lemon in this steel bowl. If the empty bowl already reads zero, leave the adjustment alone. Otherwise zero it with the bowl on the scale. Leave the dial facing the aisle so I can see the pointer from my seat.
+opening: The empty steel bowl sits on the scale. A lemon and a tangerine are nearby. I want to see the pointer from the dining table.
+tool_profile: standard
+observation: camera

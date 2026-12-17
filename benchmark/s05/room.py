@@ -50,7 +50,7 @@ W, D = GEO["size"]          # 3.9 (x, west to east) x 3.6 (y, south to north)
 H = GEO["height"]           # 2.6
 
 # Zones of the room (local frame, metres; boxes on the floor plan). They drive the registry regions, the census report by zone,
-# the review cameras and the active sets of the openings. Design targets from the zone plan; layout.py may refine them.
+# the review cameras and the active sets of the openings. Design targets from the zone plan.
 ZONES = {
     "study": dict(lo=(0.00, 0.15), hi=(1.30, 1.50), desc="desk with shelf and pegboard on the west wall, chair, lamp, globe"),
     "craft": dict(lo=(0.00, 1.50), hi=(0.95, 2.30), desc="craft cabinet with the latched drawer, art line above, drying rack"),
@@ -78,6 +78,7 @@ class Scene:
         self.bindings, self.frames = [], {}
         self._seen = set()
         self.posture = "absent"
+        self.qinit = {}  # opening joint values, hinges in degrees and slides in metres
 
     def put(self, a, xy=(0, 0), yaw=0.0, z=0.0, fixed=True, mass=None, prefix=None, raw=False, pose=None, collide=True, scale=None):
         if scale not in (None, 1, 1.0):
@@ -227,7 +228,7 @@ def standin_shell(S):
     S.info["standin_shell"] = dict(asset=None, fixed=True, architecture=True)
 
 
-def device(S, fn, name, xy, yaw=0.0, z=0.0, **kw):
+def device(S, fn, name, xy, yaw=0.0, z=0.0, q=None, **kw):
     """A finished device with its mechanism (benchmark/s05/devices/mechanisms.py): the published asset placed under the instance name, plus
     what the description cannot carry (spring-column mattress, behaviour bindings, named frames)."""
     from benchmark.s05.devices import mechanisms
@@ -244,8 +245,9 @@ def device(S, fn, name, xy, yaw=0.0, z=0.0, **kw):
     S.actuator += getattr(p, "actuator", "") or ""
     S.bindings += p.bindings
     S.frames.update(p.frames)
-    S.looks.extend(mechanisms.LOOKS[name])
+    S.looks.extend(p.info["looks"] if "looks" in p.info else mechanisms.LOOKS[name])
     S.used[name] = a
+    S.qinit.update({f"{name}_{joint}": value for joint, value in (q or {}).items()})
     S.info[name] = dict(asset=a.name, fixed=p.info.get("fixed", True), z=float(z), xy=[float(xy[0]), float(xy[1])], device=fn)
 
 
@@ -322,11 +324,18 @@ LAMP_TARGETS = {
     "downlight_e": {"ceiling_e": [dict(light="ceiling_e"), _dl_lens("ceiling_e", "downlight_e_trim")]},
     # local lamps: their shades glow at most presets.SHADE_GLOW_MAX; without an emit the renderer uses the
     # material's own strength (the bedside lamp: 3.4 % of its shade >= 240 at the metered night exposure, 13 % on review_entry)
-    "desk_lamp": {"desk_lamp_bulb": [dict(body="desk_lamp_head", object="bulb", emit=_SHADE),
+    "desk_lamp": {"desk_lamp_bulb": [dict(light="desk_lamp"), dict(body="desk_lamp_head", object="bulb", emit=_SHADE),
                                      dict(body="desk_lamp_head", object="shade_reflector", emit=_SHADE)]},
-    "bed_wall_lamp": {"bed_wall_lamp_bulb": [dict(body="bed_wall_lamp_arm", object="bulb", emit=_SHADE),
+    "bed_wall_lamp": {"bed_wall_lamp_bulb": [dict(light="bed_wall_light"), dict(body="bed_wall_lamp_arm", object="bulb", emit=_SHADE),
                                              dict(body="bed_wall_lamp_arm", object="shade", emit=_SHADE)]},
-    "lamp_bedside": {"lamp_bedside_glow": [dict(body="lamp_bedside_base_01_obj_00", material="m_opaque__plastic__emissive_white_a01*",
+    # Switch the area light together with the lid strip and its moving pilot lens.
+    "aquarium": {"aquarium_light": [dict(light="aquarium_light"),
+                                    dict(body="aquarium_lid", object="led_bar", emit=_SHADE, look_only=True),
+                                    dict(body="aquarium_light_button", object="light_button_sun_lens",
+                                         color=(1., .52, .12), emit=_SHADE, look_only=True)]},
+    "star_projector": {"star_projector_led": [dict(light="star_projector"), dict(body="star_projector_base", object="led")]},
+    "night_light": {"night_light_glow": [dict(light="night_light_glow"), dict(body="night_light_plate", object="lens", emit=_SHADE)]},
+    "lamp_bedside": {"lamp_bedside_bulb": [dict(light="lamp_bedside_bulb"), dict(body="lamp_bedside_base_01_obj_00", material="m_opaque__plastic__emissive_white_a01*",
                                                 emit=_SHADE)]},
 }
 
@@ -395,7 +404,7 @@ def build(posture="absent", time="day", adult=False):
     look["thin_glass"] = True                   # thin-glass shading for windows, tank and glass props
     S.bindings = tune_bindings(S.bindings)    # functional tuning: actuation forces, read-only holds, the radio
     return dict(assets=S.mesh, world=S.world, look=look, contact=S.contact, equality=S.equality, actuator=S.actuator,
-                used=S.used, info=S.info, cameras=S.cameras, bindings=S.bindings, frames=S.frames, scene=S, shell=shell_meta,
+                used=S.used, info=S.info, cameras=S.cameras, bindings=S.bindings, frames=S.frames, scene=S, qinit=S.qinit, shell=shell_meta,
                 shell_look=shell_look)
 
 
@@ -431,5 +440,12 @@ def tune_bindings(rows):
         elif t == "S05BoltLatch":
             rows.append(dict(name=f"{n}_bolt_hold", type="JointFriction", bind=dict(frictionloss=[b["bind"]["bolt"]]), params=dict(value=3.0)))
     if {"radio_volume", "radio_band", "radio_tuning"} <= names and "radio" not in names:
-        rows.append(dict(name="radio", type="S05Radio", bind=dict(volume="radio_volume.index", band="radio_band.label", station="radio_tuning.label")))
+        rows.append(dict(name="radio", type="S05Radio", bind=dict(volume="radio_volume.index", band="radio_band.label", station="radio_tuning.label",
+                                                           indicator="bedside_radio_led_tune")))
+    if "radio_tuning" in names and "radio_dial" not in names:
+        # The radio asset declares a one-way linkage between these two limited joints.
+        rows.append(dict(name="radio_dial", type="CoupledJoints",
+                         bind=dict(leader="bedside_radio_tuning", follower="bedside_radio_pointer",
+                                   follower_spring="bedside_radio_pointer"),
+                         params=dict(deadband_frac=0., stiffness=80.)))
     return rows

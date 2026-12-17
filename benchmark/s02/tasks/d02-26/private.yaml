@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-26
+  title: "Make the running sink safe"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "g1"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-effc12e1-9a55-445c-bb00-4e2c6ea0b3d9
+  persona: P2
+  posture: old_person_table
+  goal: "I've left the water running. Stop it first, then put the sponge on the left drainboard, move the brush to the far right and close the cupboard underneath."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-effc12e1-9a55-445c-bb00-4e2c6ea0b3d9
+  service: D02-26
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-effc12e1-9a55-445c-bb00-4e2c6ea0b3d9
+  base_seed: 40226
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-effc12e1-9a55-445c-bb00-4e2c6ea0b3d9
+  stages:
+  - id: service
+    title: "Flow ceases before either tool or open door moves appreciably; sponge and brush rest at opposite ends; both cupboard latches engage."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Damage to sink equipment.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

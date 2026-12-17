@@ -18,9 +18,8 @@ __pycache__/
 /.idea/
 .DS_Store
 
-# What is fetched or made on each machine: robot models, the asset pack, the build tools (kept in their own repository), outputs, run records, the model tools.
+# What is fetched or made on each machine: robot models, the asset pack, a local tools folder, outputs, run records, the model tools.
 /third_party
-/workshop
 /assets
 /out
 /runs

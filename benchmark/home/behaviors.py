@@ -15,6 +15,7 @@ canopy panels switched off are written here), so the built state is what an adap
 result (H["worlds"]): an adapter steps them (World.step after each physics step) instead of rebuilding them."""
 import contextlib
 import re
+from copy import deepcopy
 
 import mujoco
 import numpy as np
@@ -226,7 +227,15 @@ def prefix_rows(rows, frames, fields, names, prefix):
             port = (getattr(cls, "outputs", {}) or {}).get(role) if cls else None
             out[role] = vis(v) if port is not None and port.kind in OUT_VIS else f(v)
         return out
-    rows = [dict(r, name=prefix + r["name"], bind=bind(r), params=f(r.get("params", {}))) for r in rows]
+    # Local protocol tokens are values, even when a behaviour happens to share
+    # their spelling. In particular, receiver defaults and key-map labels are
+    # unprefixed, and the sound source (not its event kind) carries the room.
+    labels = {"channel", "channels", "kind", "right", "sound_on", "sound_off", "sound_running", "sound_kind", "cancel_sound_kind"}
+
+    def params(row):
+        return {k: v if k in labels else f(v) for k, v in row.get("params", {}).items()}
+
+    rows = [dict(r, name=prefix + r["name"], bind=bind(r), params=params(r)) for r in rows]
     frames = {prefix + k: f(v) for k, v in (frames or {}).items()}
     return rows, frames, f(fields or {})
 
@@ -268,6 +277,14 @@ def _make_s05(m, d, loc, ctx):
     if hasattr(room, "wiring_bindings"):
         seen = "".join(f'name="{m.joint(i).name}"' for i in range(m.njnt) if not m.joint(i).name.startswith(HIDDEN))
         B += room.wiring_bindings((ctx.get("wiring") or {}).get("s05"), seen)
+    # The room applies its calibration after adding wiring. Adopt the small rocker
+    # forces, radio listener and dial without retuning unrelated keys, bolts or detents.
+    tuned = room.tune_bindings(deepcopy(B))
+    fixes = {row["name"]: row for row in tuned if row["name"] in room.ROCKER_TORQUE}
+    original = {row["name"] for row in B}
+    B = [fixes.get(row["name"], row) for row in B]
+    additions = {("S05Radio", "radio"), ("CoupledJoints", "radio_dial")}
+    B.extend(row for row in tuned if (row["type"], row["name"]) in additions and row["name"] not in original)
     return B, dict(loc.get("frames", {})), {}
 
 
@@ -275,8 +292,8 @@ def _make_s06(m, d, loc, ctx):
     import types
 
     from benchmark.s06 import bindings
-    # bindings.make reads the light rows from the room's Scene (scene.light_rows): by day the look has no downlight sources, so without
-    # them the rockers bind but their Lamps are never made
+    # bindings.make finds S06's lights in the look's light list or in the room's Scene (scene.light_rows); the home's look does not list
+    # them under these names, so the rows are passed here, or the rockers would bind but their Lamps would never be made
     B, FR = bindings.make(m, d, dict(loc, scene=types.SimpleNamespace(light_rows=dict.fromkeys(loc.get("light_rows") or []))))
     start = {"night": "20:00", "evening": "18:30"}.get(ctx.get("time", "day"), "10:00")
     return B, FR, {"clock": {"start": start}, "liquid": {}, "light": {}, "heat": {}}
@@ -463,8 +480,24 @@ def _attach(model, data, locs, ctx, rooms, batch):
     from roboaide.behaviors import devices
     worlds, meta = {}, {}
     mujoco.mj_forward(model, data)
-    call_rows = devices.bindings_call_system(model)
-    call_joints = {j for _, js in call_rows for j in js}
+    # The bedroom phone owns its calibrated spring. Give the shared call system
+    # a read-only sensor on the same key, as for the two bathroom pull cords.
+    sos = "keypad_phone_key_sos"
+    phone = "s01" in rooms and mujoco.mj_name2id(model, O.mjOBJ_JOINT, sos) >= 0
+    call_rows = devices.bindings_call_system(
+        model, indicators=("head_unit_call_led", "corridor_door_light") if "s01" in rooms else (),
+        cords=("s04/cord_wc", "s04/cord_shower"),
+        extra_calls={"phone_sos": f"{sos}.pressed"} if phone else None)
+    if ctx.get('practice') is not None:
+        # Replace, never parallel, the ordinary receiver in explicitly isolated scenes only.
+        from .practice import bind
+        bind(call_rows, ctx['practice'])
+    if phone:
+        call_rows.insert(0, (dict(name=sos, type="SpringReturnButton", bind=dict(joint=sos)), []))
+    bath_switch = None
+    # The two local cord signals remain readable in bathroom controllers.
+    # They have no physical outputs. Their global readers are also read-only.
+    call_joints = {j for _, js in call_rows for j in js if j not in ("s04/cord_wc_pull", "s04/cord_shower_pull")}
     shared_bound = {}                                                        # shell fixture joint -> the room that binds it
     for r in rooms:
         info = meta.setdefault(r, dict(rows=0, dropped=[], skipped=[]))
@@ -484,6 +517,18 @@ def _attach(model, data, locs, ctx, rooms, batch):
         except Exception as e:
             info["error"] = f"{type(e).__name__}: {str(e)[:400]}"
             continue
+        # The bath and bedroom plates switch the same circuit. Bind both rockers
+        # beside the bathroom lamps so Lamp sees both sides of the XOR, with only
+        # one writer for each spring. The bedroom plate has no other consumers.
+        if r == "s01" and "s04" in rooms and "s04" in locs:
+            bath_switch = next((row for row in B if row["name"] == "switch_bath"), None)
+            if bath_switch:
+                B.remove(bath_switch)
+        if r == "s04" and bath_switch:
+            B.insert(0, bath_switch)
+            for row in B:
+                if row["type"] == "Lamp" and "s04/bath_main_switch.on" in row["bind"].get("switch", ()):
+                    row["bind"]["switch"].append("switch_bath.on")
         keep = []
         door_pfx = _bath_door_prefix()
         for row in B:                                                        # the home-wide call system replaces the per-room ones
@@ -491,6 +536,12 @@ def _attach(model, data, locs, ctx, rooms, batch):
                 # S01's slider rows (door_bath Latch, door_bath_lock) when S04's own door is the bath door (rooms.bath_door_owner):
                 # S04's bindings run it under s04/ (door_bath, door_bath_lock on bath_door_privacy)
                 info["skipped"].append(f"{row.get('name')} ({row.get('type')}): the bath door is S04's in home mode ({door_pfx}*)")
+                continue
+            # The foyer window shares its shell joints. Its room-local mesh names
+            # coincide with the handle joints. Leave these detents to the generic
+            # shell window pass below, preserving the public win_* identifiers.
+            if r == "s03" and row.get("type") == "StopDetent" and row["name"].startswith("s03/win_s03_foyer_"):
+                info["skipped"].append(f"{row['name']} (StopDetent): shell window control")
                 continue
             mine = {t for t in _strings(row.get("bind")) if t.startswith("shell_")}
             taken = sorted(t for t in mine if t in shared_bound and shared_bound[t] != r)
@@ -675,9 +726,3 @@ def step(worlds):
             w._flush_inertial()
         if w._wake:
             w._do_wake()
-
-
-def stepped_counts(worlds):
-    """{world: (behaviours, dormant now, always stepped)} for reports."""
-    return {n: (len(_gates(w)), sum(1 for t, st in _gates(w) if st["dormant"]), sum(1 for t, _ in _gates(w) if t is None))
-            for n, w in worlds.items()}

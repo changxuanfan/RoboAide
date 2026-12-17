@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-12
+  title: "Pair fruit and biscuits for two"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "rby1a"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b7ecac-b36a-45ae-92c9-55a2abc6772c
+  persona: P2
+  posture: old_person_table
+  goal: "I'd like two different snack plates. As I face them, put the apple and cracker on the left and the tangerine and mooncake on the right."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b7ecac-b36a-45ae-92c9-55a2abc6772c
+  service: D02-12
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b7ecac-b36a-45ae-92c9-55a2abc6772c
+  base_seed: 40212
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-73b7ecac-b36a-45ae-92c9-55a2abc6772c
+  stages:
+  - id: service
+    title: "Each named pair loads its own original plate; both plates remain on the mat in the requested left-right order."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Crushing food or dropping it to the floor.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

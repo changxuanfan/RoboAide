@@ -1,0 +1,7 @@
+instruction: I'm worried about losing my right hearing aid. Please return the right one from the rolling table
+  to its empty well in the bedside case. Leave the lid open for me to check, and leave the drawers and glasses
+  case alone.
+opening: I'm reclining. The left aid is in its well, the right aid lies on the rolling table and a different
+  case is nearby.
+tool_profile: standard
+observation: camera

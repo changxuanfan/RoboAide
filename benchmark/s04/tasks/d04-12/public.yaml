@@ -1,0 +1,7 @@
+instruction: I need my two cases. You may open the mirror cabinet. Move the loose lotion and tissues to the low
+  entrance shelf, put my hand cream away in the cabinet and bring the soft hearing case and long glasses case out
+  together on the dry ledge. Close the cabinet. Don't open any case or touch my medicines.
+opening: The two requested cases are side by side on the middle shelf. A second hearing case sits below them near
+  the medicines.
+tool_profile: standard
+observation: camera

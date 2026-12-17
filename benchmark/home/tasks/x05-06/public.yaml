@@ -1,0 +1,4 @@
+instruction: "I want to watch the fish. Light the tank first, then switch off my ceiling light and only the lounge downlights nearest my door. Don't feed the fish or open the tank."
+opening: "The tank lamp is off. The bedroom ceiling and near lounge group are lit. The lounge has paired switches."
+tool_profile: standard
+observation: camera

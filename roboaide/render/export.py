@@ -7,6 +7,7 @@ import numpy as np
 import trimesh
 
 from roboaide import paths
+from roboaide.render import support_surfaces
 
 G = mujoco.mjtGeom
 
@@ -60,6 +61,7 @@ class Exporter:
         names = {model.geom(g).name for g in self.geoms}
         self.geoms = [g for g in self.geoms if not ((model.geom(g).name or '').endswith('__off') and model.geom(g).name[:-5] in names)]
         self.asset_bodies = []
+        self.support_qadr = []
         self.stretch, self.use_stretch = [], True        # multi-state fabrics are scaled along their track between two shapes (off with look["state_stretch"]=False)
         self.scn = mujoco.MjvScene(model, maxgeom=10)
         self.opt = mujoco.MjvOption()
@@ -103,6 +105,9 @@ class Exporter:
         self.use_stretch = bool(look.get("state_stretch", True))
         look["assets"], self.state_qadr, look["targets"] = self._asset_meta(look.get("assets", []), look.get("targets"))
         self.asset_bodies = [m.body(a["body"]).id for a in look.get("assets", [])]
+        surfaces, self.support_qadr = support_surfaces.collect(m, look["assets"])
+        if surfaces:
+            look["support_surfaces"] = surfaces
         self.asset_names = [a["body"] for a in look.get("assets", [])]
         self.hidden = tuple(look.get("hidden", ()))          # external models starting with these prefixes are not rendered; may change at any time
         os.makedirs(out_dir, exist_ok=True)
@@ -187,7 +192,10 @@ class Exporter:
 
     def write_frame(self, data, path):
         m = self.model
-        mujoco.mjv_updateScene(m, data, self.opt, None, self.cam, mujoco.mjtCatBit.mjCAT_ALL, self.scn)
+        from roboaide.resident.posed_garments import update_skin_scene
+        # Geometry poses come directly from MjData. Only the skin buffers are needed here.
+        mujoco.mjv_updateScene(m, data, self.opt, None, self.cam, 0, self.scn)
+        update_skin_scene(m, data, self.scn)
         bpos, bmat = data.xpos[self.asset_bodies].copy(), data.xmat[self.asset_bodies].copy()
         if self.use_stretch:
             for i, qa, values, c, ax, L0 in self.stretch:
@@ -200,7 +208,8 @@ class Exporter:
                 bmat[i] = (R @ S).ravel()
         vis = m.geom_rgba[self.geoms, 3] > 0
         bhide = np.array([n.startswith(tuple(self.hidden)) if self.hidden else False for n in self.asset_names], bool)
-        np.savez(path, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
+        extra = dict(support_q=data.qpos[self.support_qadr]) if self.support_qadr else {}
+        np.savez(path, **extra, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
                  vis=vis,
                  bpos=bpos, bmat=bmat,
                  bhide=bhide,

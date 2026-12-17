@@ -1,0 +1,6 @@
+instruction: I'm about to wash. Check that the water stays at the bronze line for five seconds with the tap off,
+  then drain the basin. Unlock the counter pump for me without dispensing soap.
+opening: The low line is inside the bowl. Use the twist-lock pump at the left end of the counter, not the other
+  soap bottle.
+tool_profile: standard
+observation: camera

@@ -1,11 +1,11 @@
 {
- "note": "settled free-body poses of the default opening (written by the room's settle tool); the adapter applies them to every opening before people and carried things are placed",
+ "note": "settled free-body poses of the default opening (written by the room's settle tool); the adapter applies them to every opening before people and carried things are placed; retained poses only, original settle timing before removal of the wall unit",
  "meta": {
   "seconds": 8.0,
   "converged": true,
   "wall_s": 229.5,
-  "free_joints": 253,
-  "tree_joints": 275,
+  "free_joints": 252,
+  "tree_joints": 273,
   "unnamed_tree_joints": [],
   "moved_over_10mm": 29,
   "top_movers": [
@@ -422,15 +422,6 @@
    1.9e-05,
    8.9e-05,
    -0.0
-  ],
-  "monitor_camera_bracket_free": [
-   0.001,
-   1.225,
-   1.699998,
-   1.0,
-   -1.4e-05,
-   0.000136,
-   2e-06
   ],
   "plush_hippo_body_free": [
    0.519969,
@@ -2931,12 +2922,6 @@
   "night_light_button": [
    -7.4e-06
   ],
-  "monitor_camera_pan": [
-   0.9599308
-  ],
-  "monitor_camera_tilt": [
-   0.664652
-  ],
   "wipes_spare_a_flap": [
    -8.77e-05
   ],
@@ -3188,522 +3173,7443 @@
   ]
  },
  "people": {
-  "sink": {
-   "crib": -0.01256
-  },
   "columns": {
-   "crib_catch_head": -0.008519,
-   "crib_catch_foot": -0.008519,
-   "crib_mattress_j0_0": -0.000228,
-   "crib_mattress_j0_1": -0.0002549,
-   "crib_mattress_j0_2": -0.0002932,
-   "crib_mattress_j0_3": -0.0003103,
-   "crib_mattress_j0_4": -0.0002813,
-   "crib_mattress_j0_5": -0.000241,
-   "crib_mattress_j0_6": -0.0002147,
-   "crib_mattress_j1_0": -0.0003151,
-   "crib_mattress_j1_1": -0.000371,
-   "crib_mattress_j1_2": -0.0004609,
-   "crib_mattress_j1_3": -0.0005115,
-   "crib_mattress_j1_4": -0.0004334,
-   "crib_mattress_j1_5": -0.0003474,
-   "crib_mattress_j1_6": -0.0002957,
-   "crib_mattress_j2_0": -0.0005038,
-   "crib_mattress_j2_1": -0.0006385,
-   "crib_mattress_j2_2": -0.0008984,
-   "crib_mattress_j2_3": -0.001097,
-   "crib_mattress_j2_4": -0.0008102,
-   "crib_mattress_j2_5": -0.0005933,
-   "crib_mattress_j2_6": -0.0004728,
-   "crib_mattress_j3_0": -0.0008098,
-   "crib_mattress_j3_1": -0.0011,
-   "crib_mattress_j3_2": -0.001563,
-   "crib_mattress_j3_3": -0.001864,
-   "crib_mattress_j3_4": -0.0015221,
-   "crib_mattress_j3_5": -0.0010395,
-   "crib_mattress_j3_6": -0.0007658,
-   "crib_mattress_j4_0": -0.0012305,
-   "crib_mattress_j4_1": -0.0019386,
-   "crib_mattress_j4_2": -0.0031711,
-   "crib_mattress_j4_3": -0.0040268,
-   "crib_mattress_j4_4": -0.0031359,
-   "crib_mattress_j4_5": -0.0017963,
-   "crib_mattress_j4_6": -0.0011681,
-   "crib_mattress_j5_0": -0.0015584,
-   "crib_mattress_j5_1": -0.0027761,
-   "crib_mattress_j5_2": -0.0067418,
-   "crib_mattress_j5_3": -0.0099496,
-   "crib_mattress_j5_4": -0.0067661,
-   "crib_mattress_j5_5": -0.0027401,
-   "crib_mattress_j5_6": -0.0015261,
-   "crib_mattress_j6_0": -0.0014477,
-   "crib_mattress_j6_1": -0.0022535,
-   "crib_mattress_j6_2": -0.0040062,
-   "crib_mattress_j6_3": -0.0055224,
-   "crib_mattress_j6_4": -0.0040088,
-   "crib_mattress_j6_5": -0.0022418,
-   "crib_mattress_j6_6": -0.0014333,
-   "crib_mattress_j7_0": -0.0012551,
-   "crib_mattress_j7_1": -0.0019109,
-   "crib_mattress_j7_2": -0.0035099,
-   "crib_mattress_j7_3": -0.0068865,
-   "crib_mattress_j7_4": -0.0035092,
-   "crib_mattress_j7_5": -0.001906,
-   "crib_mattress_j7_6": -0.0012486,
-   "crib_mattress_j8_0": -0.0010342,
-   "crib_mattress_j8_1": -0.0015804,
-   "crib_mattress_j8_2": -0.0029912,
-   "crib_mattress_j8_3": -0.0066959,
-   "crib_mattress_j8_4": -0.00299,
-   "crib_mattress_j8_5": -0.0015773,
-   "crib_mattress_j8_6": -0.0010307,
-   "crib_mattress_j9_0": -0.0007842,
-   "crib_mattress_j9_1": -0.0011757,
-   "crib_mattress_j9_2": -0.0016742,
-   "crib_mattress_j9_3": -0.0024736,
-   "crib_mattress_j9_4": -0.0016728,
-   "crib_mattress_j9_5": -0.0011713,
-   "crib_mattress_j9_6": -0.0007815,
-   "crib_mattress_j10_0": -0.0005349,
-   "crib_mattress_j10_1": -0.0006841,
-   "crib_mattress_j10_2": -0.0008933,
-   "crib_mattress_j10_3": -0.0010884,
-   "crib_mattress_j10_4": -0.0008925,
-   "crib_mattress_j10_5": -0.0006824,
-   "crib_mattress_j10_6": -0.0005334,
-   "crib_mattress_j11_0": -0.0004038,
-   "crib_mattress_j11_1": -0.0004746,
-   "crib_mattress_j11_2": -0.0005732,
-   "crib_mattress_j11_3": -0.0006384,
-   "crib_mattress_j11_4": -0.0005728,
-   "crib_mattress_j11_5": -0.0004737,
-   "crib_mattress_j11_6": -0.0004028,
-   "crib_pin_head": 4.55e-05,
-   "crib_pin_foot": 4.55e-05,
-   "glider_glide": 2e-07,
-   "glider_cushion_j0_0": -0.0070419,
-   "glider_cushion_j0_1": -0.0100691,
-   "glider_cushion_j0_2": -0.0148045,
-   "glider_cushion_j0_3": -0.0167278,
-   "glider_cushion_j0_4": -0.0134875,
-   "glider_cushion_j1_0": -0.0075357,
-   "glider_cushion_j1_1": -0.011908,
-   "glider_cushion_j1_2": -0.0250189,
-   "glider_cushion_j1_3": -0.0302553,
-   "glider_cushion_j1_4": -0.016991,
-   "glider_cushion_j2_0": -0.0074251,
-   "glider_cushion_j2_1": -0.0109621,
-   "glider_cushion_j2_2": -0.0181765,
-   "glider_cushion_j2_3": -0.0210111,
-   "glider_cushion_j2_4": -0.0157257,
-   "glider_cushion_j3_0": -0.0074901,
-   "glider_cushion_j3_1": -0.0118199,
-   "glider_cushion_j3_2": -0.0248021,
-   "glider_cushion_j3_3": -0.0303924,
-   "glider_cushion_j3_4": -0.0170378,
-   "glider_cushion_j4_0": -0.0069702,
-   "glider_cushion_j4_1": -0.0099355,
-   "glider_cushion_j4_2": -0.01471,
-   "glider_cushion_j4_3": -0.0167476,
-   "glider_cushion_j4_4": -0.0135141
+   "crib_mattress_j0_0": -0.0002538620523650707,
+   "crib_mattress_j0_1": -0.00027927874626262195,
+   "crib_mattress_j0_2": -0.0003120291842621736,
+   "crib_mattress_j0_3": -0.0003175956455712164,
+   "crib_mattress_j0_4": -0.00027834072599559016,
+   "crib_mattress_j0_5": -0.0002287874129299679,
+   "crib_mattress_j0_6": -0.00019769812069267876,
+   "crib_mattress_j1_0": -0.0003553759146489319,
+   "crib_mattress_j1_1": -0.0004115838574884581,
+   "crib_mattress_j1_2": -0.0004952271725422044,
+   "crib_mattress_j1_3": -0.0005212142539379032,
+   "crib_mattress_j1_4": -0.0004278089554771501,
+   "crib_mattress_j1_5": -0.00032471666413900704,
+   "crib_mattress_j1_6": -0.0002654575136972489,
+   "crib_mattress_j2_0": -0.000578369134229089,
+   "crib_mattress_j2_1": -0.0007222447634863022,
+   "crib_mattress_j2_2": -0.0009836940619760385,
+   "crib_mattress_j2_3": -0.0011048313931304008,
+   "crib_mattress_j2_4": -0.0008008678408004269,
+   "crib_mattress_j2_5": -0.0005391704881510795,
+   "crib_mattress_j2_6": -0.0004066860097902383,
+   "crib_mattress_j3_0": -0.0009466702232756682,
+   "crib_mattress_j3_1": -0.0012764530478625855,
+   "crib_mattress_j3_2": -0.0018301236289662926,
+   "crib_mattress_j3_3": -0.001946987781065285,
+   "crib_mattress_j3_4": -0.001532092901756257,
+   "crib_mattress_j3_5": -0.0008939956518240077,
+   "crib_mattress_j3_6": -0.0006187722642944707,
+   "crib_mattress_j4_0": -0.0014585218513355814,
+   "crib_mattress_j4_1": -0.0022449977423947124,
+   "crib_mattress_j4_2": -0.0036936588601449547,
+   "crib_mattress_j4_3": -0.004108287501009722,
+   "crib_mattress_j4_4": -0.0024342748891893417,
+   "crib_mattress_j4_5": -0.0013329430750456724,
+   "crib_mattress_j4_6": -0.0008650201084517746,
+   "crib_mattress_j5_0": -0.0019131558215304835,
+   "crib_mattress_j5_1": -0.003427187944765273,
+   "crib_mattress_j5_2": -0.008438049181400554,
+   "crib_mattress_j5_3": -0.010412364694309196,
+   "crib_mattress_j5_4": -0.003980909040964382,
+   "crib_mattress_j5_5": -0.00180495075037617,
+   "crib_mattress_j5_6": -0.0010758534699749432,
+   "crib_mattress_j6_0": -0.0018103320467140482,
+   "crib_mattress_j6_1": -0.0028261366784394027,
+   "crib_mattress_j6_2": -0.004929164118662106,
+   "crib_mattress_j6_3": -0.005717839001149929,
+   "crib_mattress_j6_4": -0.003262493191451373,
+   "crib_mattress_j6_5": -0.0017325695771572087,
+   "crib_mattress_j6_6": -0.0010955143830089155,
+   "crib_mattress_j7_0": -0.0015968663197851844,
+   "crib_mattress_j7_1": -0.002550925764528323,
+   "crib_mattress_j7_2": -0.005199204780180447,
+   "crib_mattress_j7_3": -0.007126243709362416,
+   "crib_mattress_j7_4": -0.0032498961758972503,
+   "crib_mattress_j7_5": -0.0016336018113848043,
+   "crib_mattress_j7_6": -0.0010258754164801805,
+   "crib_mattress_j8_0": -0.0012277713157492949,
+   "crib_mattress_j8_1": -0.0018569534238169418,
+   "crib_mattress_j8_2": -0.0034118632575491762,
+   "crib_mattress_j8_3": -0.005445393583990173,
+   "crib_mattress_j8_4": -0.0026021889421674986,
+   "crib_mattress_j8_5": -0.0013428643141336013,
+   "crib_mattress_j8_6": -0.0008614460581628907,
+   "crib_mattress_j9_0": -0.0008433774705162345,
+   "crib_mattress_j9_1": -0.0011657263454984102,
+   "crib_mattress_j9_2": -0.0018506804992199184,
+   "crib_mattress_j9_3": -0.0022200812188491624,
+   "crib_mattress_j9_4": -0.0016716919314566973,
+   "crib_mattress_j9_5": -0.0009456504011815298,
+   "crib_mattress_j9_6": -0.0006463200495359626,
+   "crib_mattress_j10_0": -0.0005583218331431443,
+   "crib_mattress_j10_1": -0.0006947548554374012,
+   "crib_mattress_j10_2": -0.000920687451251111,
+   "crib_mattress_j10_3": -0.0010225956542978176,
+   "crib_mattress_j10_4": -0.0008505456700542616,
+   "crib_mattress_j10_5": -0.0005945489323185482,
+   "crib_mattress_j10_6": -0.00045502263791546293,
+   "crib_mattress_j11_0": -0.0004159930033443646,
+   "crib_mattress_j11_1": -0.0004816598718749047,
+   "crib_mattress_j11_2": -0.0005750607711289503,
+   "crib_mattress_j11_3": -0.000610364301092087,
+   "crib_mattress_j11_4": -0.0005386175390321836,
+   "crib_mattress_j11_5": -0.000424250480532004,
+   "crib_mattress_j11_6": -0.0003517094857565921
   },
   "poses": {
    "glider": {
-    "glider_base_free": [
-     3.4000006,
-     0.7600005,
-     -0.0060024,
-     0.7071083,
-     -3e-07,
-     3e-07,
-     -0.7071053
-    ],
-    "glider_glide": [
-     2e-07
-    ],
     "glider_cushion_j0_0": [
-     -0.0070419
+     -0.010814696
     ],
     "glider_cushion_j0_1": [
-     -0.0100691
+     -0.013944285
     ],
     "glider_cushion_j0_2": [
-     -0.0148045
+     -0.015055404
     ],
     "glider_cushion_j0_3": [
-     -0.0167278
+     -0.00995104
     ],
     "glider_cushion_j0_4": [
-     -0.0134875
+     -0.007131053
     ],
     "glider_cushion_j1_0": [
-     -0.0075357
+     -0.013092455
     ],
     "glider_cushion_j1_1": [
-     -0.011908
+     -0.022934894
     ],
     "glider_cushion_j1_2": [
-     -0.0250189
+     -0.027600433
     ],
     "glider_cushion_j1_3": [
-     -0.0302553
+     -0.012642182
     ],
     "glider_cushion_j1_4": [
-     -0.016991
+     -0.007876591
     ],
     "glider_cushion_j2_0": [
-     -0.0074251
+     -0.012074002
     ],
     "glider_cushion_j2_1": [
-     -0.0109621
+     -0.016501549
     ],
     "glider_cushion_j2_2": [
-     -0.0181765
+     -0.018440783
     ],
     "glider_cushion_j2_3": [
-     -0.0210111
+     -0.011461754
     ],
     "glider_cushion_j2_4": [
-     -0.0157257
+     -0.007794832
     ],
     "glider_cushion_j3_0": [
-     -0.0074901
+     -0.012665001
     ],
     "glider_cushion_j3_1": [
-     -0.0118199
+     -0.020807293
     ],
     "glider_cushion_j3_2": [
-     -0.0248021
+     -0.027419787
     ],
     "glider_cushion_j3_3": [
-     -0.0303924
+     -0.012700096
     ],
     "glider_cushion_j3_4": [
-     -0.0170378
+     -0.007943567
     ],
     "glider_cushion_j4_0": [
-     -0.0069702
+     -0.01144621
     ],
     "glider_cushion_j4_1": [
-     -0.0099355
+     -0.015950525
     ],
     "glider_cushion_j4_2": [
-     -0.01471
+     -0.016130979
     ],
     "glider_cushion_j4_3": [
-     -0.0167476
+     -0.010325323
     ],
     "glider_cushion_j4_4": [
-     -0.0135141
-    ],
-    "glider_lock": [
-     -4.3e-06
+     -0.007307556
     ],
     "ma_root": [
-     3.5583272,
-     0.7601919,
-     0.5037375,
-     0.7068486,
-     -0.053162,
-     0.0534196,
-     -0.7033386
+     3.475939167,
+     0.759372975,
+     0.508973134,
+     0.705368733,
+     -0.021964011,
+     0.020648678,
+     -0.708199241
     ],
     "ma_upperleg01.L_flex": [
-     1.5562578
+     1.44983741
     ],
     "ma_upperleg01.L_abd": [
-     0.1256745
+     0.086492964
     ],
     "ma_upperleg01.L_rot": [
-     0.0103693
+     0.012737331
     ],
     "ma_lowerleg01.L_flex": [
-     1.4932135
+     1.567629946
     ],
     "ma_lowerleg01.L_rot": [
-     -0.4286441
+     0.185244349
     ],
     "ma_foot.L_tc": [
-     -0.9755293
+     0.047496789
     ],
     "ma_foot.L_st": [
-     0.0109159
+     -0.129352788
     ],
     "ma_upperleg01.R_flex": [
-     1.5540835
+     1.453149571
     ],
     "ma_upperleg01.R_abd": [
-     0.1243053
+     0.061900447
     ],
     "ma_upperleg01.R_rot": [
-     0.0093488
+     -0.01029776
     ],
     "ma_lowerleg01.R_flex": [
-     1.4909917
+     1.550410382
     ],
     "ma_lowerleg01.R_rot": [
-     -0.3934713
+     0.249491936
     ],
     "ma_foot.R_tc": [
-     -0.9688999
+     0.009931771
     ],
     "ma_foot.R_st": [
-     -0.0165126
+     -0.175364989
     ],
     "ma_spine05_flex": [
-     -0.0480476
+     -0.048000909
     ],
     "ma_spine05_lat": [
-     -0.0002043
+     -0.000226625
     ],
     "ma_spine05_twist": [
-     -0.000135
+     -0.000162455
     ],
     "ma_spine03_flex": [
-     0.0289807
+     0.060138375
     ],
     "ma_spine03_lat": [
-     0.0003153
+     0.003641314
     ],
     "ma_spine03_twist": [
-     -0.0003493
+     -0.000903155
     ],
     "ma_spine01_flex": [
-     0.0711873
+     0.045728375
     ],
     "ma_spine01_lat": [
-     0.0007084
+     0.00665795
     ],
     "ma_spine01_twist": [
-     -0.0002244
+     0.000793615
     ],
     "ma_clavicle.L_prot": [
-     -0.0152293
+     -0.058055308
     ],
     "ma_clavicle.L_elev": [
-     -0.0126345
+     0.00658022
     ],
     "ma_shoulder01.L_ir": [
-     -0.000696
+     0.044366235
     ],
     "ma_shoulder01.L_ur": [
-     0.0135202
+     0.110238043
     ],
     "ma_shoulder01.L_tilt": [
-     0.0154264
+     0.067712488
     ],
     "ma_upperarm01.L_elev": [
-     0.0535898
+     0.299127222
     ],
     "ma_upperarm01.L_plane": [
-     -0.0529951
+     -0.068912022
     ],
     "ma_upperarm01.L_rot": [
-     -0.1377843
+     0.673836487
     ],
     "ma_lowerarm01.L_flex": [
-     0.5382166
+     1.535515616
     ],
     "ma_lowerarm01.L_pron": [
-     -0.116619
+     -1.213049482
     ],
     "ma_wrist.L_flex": [
-     -0.0058386
+     0.096787105
     ],
     "ma_wrist.L_dev": [
-     -0.13734
+     0.360510531
     ],
     "ma_finger1-1.L_abd": [
-     0.0207675
+     -0.131985391
     ],
     "ma_finger1-1.L_flex": [
-     0.1384613
+     0.21610904
     ],
     "ma_finger1-2.L_flex": [
-     0.4200849
+     0.262013616
     ],
     "ma_finger1-3.L_flex": [
-     0.2781743
+     0.174448806
     ],
     "ma_finger2-1.L_flex": [
-     0.3896962
+     0.527160112
     ],
     "ma_finger2-1.L_abd": [
-     -0.3148859
+     0.034208756
     ],
     "ma_finger2-2.L_flex": [
-     0.321215
+     0.524017828
     ],
     "ma_finger2-3.L_flex": [
-     0.1171214
+     0.174591616
     ],
     "ma_finger3-1.L_flex": [
-     0.6256
+     0.614604074
     ],
     "ma_finger3-1.L_abd": [
-     0.2044636
+     0.016712108
     ],
     "ma_finger3-2.L_flex": [
-     0.4699886
+     0.593564124
     ],
     "ma_finger3-3.L_flex": [
-     0.1884249
+     0.209369496
     ],
     "ma_metacarpal3.L_flex": [
-     0.0116271
+     0.12393646
     ],
     "ma_finger4-1.L_flex": [
-     0.6129224
+     0.700084676
     ],
     "ma_finger4-1.L_abd": [
-     0.3006
+     -0.035272784
     ],
     "ma_finger4-2.L_flex": [
-     0.5964156
+     0.662911047
     ],
     "ma_finger4-3.L_flex": [
-     0.2016051
+     0.261666045
     ],
     "ma_metacarpal4.L_flex": [
-     -0.0463309
+     0.151646125
     ],
     "ma_finger5-1.L_flex": [
-     0.9576149
+     0.785702614
     ],
     "ma_finger5-1.L_abd": [
-     0.2237192
+     -0.034895888
     ],
     "ma_finger5-2.L_flex": [
-     0.826736
+     0.732693164
     ],
     "ma_finger5-3.L_flex": [
-     0.3337505
+     0.348941238
     ],
     "ma_clavicle.R_prot": [
-     -0.0150342
+     -0.057729574
     ],
     "ma_clavicle.R_elev": [
-     -0.0129083
+     0.005620306
     ],
     "ma_shoulder01.R_ir": [
-     -0.0029079
+     0.044244021
     ],
     "ma_shoulder01.R_ur": [
-     0.0108262
+     0.108606454
     ],
     "ma_shoulder01.R_tilt": [
-     0.0137092
+     0.067810154
     ],
     "ma_upperarm01.R_elev": [
-     0.0482448
+     0.296634538
     ],
     "ma_upperarm01.R_plane": [
-     -0.0580063
+     -0.068065724
     ],
     "ma_upperarm01.R_rot": [
-     -0.1325939
+     0.673616996
     ],
     "ma_lowerarm01.R_flex": [
-     0.5370534
+     1.535162932
     ],
     "ma_lowerarm01.R_pron": [
-     -0.1013907
+     -1.21212573
     ],
     "ma_wrist.R_flex": [
-     -0.0255252
+     0.09687011
     ],
     "ma_wrist.R_dev": [
-     -0.1576019
+     0.360396254
     ],
     "ma_finger1-1.R_abd": [
-     0.0285414
+     -0.13214671
     ],
     "ma_finger1-1.R_flex": [
-     0.1428953
+     0.215930377
     ],
     "ma_finger1-2.R_flex": [
-     0.4258056
+     0.261974223
     ],
     "ma_finger1-3.R_flex": [
-     0.2837361
+     0.174433672
     ],
     "ma_finger2-1.R_flex": [
-     0.3918972
+     0.527109141
     ],
     "ma_finger2-1.R_abd": [
-     -0.2990756
+     0.034256041
     ],
     "ma_finger2-2.R_flex": [
-     0.3267443
+     0.523978344
     ],
     "ma_finger2-3.R_flex": [
-     0.1153971
+     0.174584333
     ],
     "ma_finger3-1.R_flex": [
-     0.6269839
+     0.614548479
     ],
     "ma_finger3-1.R_abd": [
-     0.2046232
+     0.01678648
     ],
     "ma_finger3-2.R_flex": [
-     0.4762102
+     0.593544236
     ],
     "ma_finger3-3.R_flex": [
-     0.1812875
+     0.209368958
     ],
     "ma_metacarpal3.R_flex": [
-     0.0025665
+     0.123766143
     ],
     "ma_finger4-1.R_flex": [
-     0.591266
+     0.700018088
     ],
     "ma_finger4-1.R_abd": [
-     0.3055317
+     -0.03521054
     ],
     "ma_finger4-2.R_flex": [
-     0.6358791
+     0.662890888
     ],
     "ma_finger4-3.R_flex": [
-     0.2268763
+     0.261671001
     ],
     "ma_metacarpal4.R_flex": [
-     -0.0554789
+     0.151684489
     ],
     "ma_finger5-1.R_flex": [
-     0.9609217
+     0.785702007
     ],
     "ma_finger5-1.R_abd": [
-     0.2156052
+     -0.034869968
     ],
     "ma_finger5-2.R_flex": [
-     0.8353275
+     0.73268883
     ],
     "ma_finger5-3.R_flex": [
-     0.3366763
+     0.348939527
     ],
     "ma_neck01_flex": [
-     0.2274736
+     0.239524562
     ],
     "ma_neck01_lat": [
-     0.0003097
+     0.002259633
     ],
     "ma_neck01_twist": [
-     2.41e-05
+     0.000128371
     ],
     "ma_head_flex": [
-     0.0099071
+     0.012868225
     ],
     "ma_head_lat": [
-     5.08e-05
+     0.000327114
     ],
     "ma_head_twist": [
-     9.2e-06
+     -1.7553e-05
+    ]
+   },
+   "crib": {
+    "mb_root": [
+     0.477581801,
+     1.849555377,
+     0.414203223,
+     0.794799185,
+     -0.605303088,
+     -0.032575645,
+     -0.029004404
+    ],
+    "mb_upperleg01.L_flex": [
+     0.886324121
+    ],
+    "mb_upperleg01.L_abd": [
+     1.03513523
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.574185848
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.261049447
+    ],
+    "mb_lowerleg01.L_rot": [
+     0.000180571
+    ],
+    "mb_foot.L_tc": [
+     -0.387902314
+    ],
+    "mb_foot.L_st": [
+     -0.091736928
+    ],
+    "mb_upperleg01.R_flex": [
+     0.894606263
+    ],
+    "mb_upperleg01.R_abd": [
+     1.046222057
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.582788356
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.253106296
+    ],
+    "mb_lowerleg01.R_rot": [
+     -0.00882315
+    ],
+    "mb_foot.R_tc": [
+     -0.361391556
+    ],
+    "mb_foot.R_st": [
+     -0.088840985
+    ],
+    "mb_spine05_flex": [
+     -0.084649045
+    ],
+    "mb_spine05_lat": [
+     -0.000295347
+    ],
+    "mb_spine05_twist": [
+     0.001843546
+    ],
+    "mb_spine03_flex": [
+     -0.138552782
+    ],
+    "mb_spine03_lat": [
+     -0.000763946
+    ],
+    "mb_spine03_twist": [
+     0.001186847
+    ],
+    "mb_spine01_flex": [
+     -0.072908064
+    ],
+    "mb_spine01_lat": [
+     -0.000762413
+    ],
+    "mb_spine01_twist": [
+     0.009334896
+    ],
+    "mb_clavicle.L_prot": [
+     -0.303725234
+    ],
+    "mb_clavicle.L_elev": [
+     0.104366004
+    ],
+    "mb_shoulder01.L_ir": [
+     0.237590252
+    ],
+    "mb_shoulder01.L_ur": [
+     0.622324382
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.361282511
+    ],
+    "mb_upperarm01.L_elev": [
+     1.580081459
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.24868019
+    ],
+    "mb_upperarm01.L_rot": [
+     -0.369778033
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.72627353
+    ],
+    "mb_lowerarm01.L_pron": [
+     -0.087427944
+    ],
+    "mb_wrist.L_flex": [
+     0.249580542
+    ],
+    "mb_wrist.L_dev": [
+     -0.103248948
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.204776225
+    ],
+    "mb_finger1-1.L_flex": [
+     0.165727246
+    ],
+    "mb_finger1-2.L_flex": [
+     0.25967284
+    ],
+    "mb_finger1-3.L_flex": [
+     0.174532335
+    ],
+    "mb_finger2-1.L_flex": [
+     0.588620228
+    ],
+    "mb_finger2-1.L_abd": [
+     0.039411897
+    ],
+    "mb_finger2-2.L_flex": [
+     0.462828013
+    ],
+    "mb_finger2-3.L_flex": [
+     0.173075584
+    ],
+    "mb_finger3-1.L_flex": [
+     0.584951004
+    ],
+    "mb_finger3-1.L_abd": [
+     0.058251595
+    ],
+    "mb_finger3-2.L_flex": [
+     0.54826166
+    ],
+    "mb_finger3-3.L_flex": [
+     0.208689273
+    ],
+    "mb_metacarpal3.L_flex": [
+     -0.029211704
+    ],
+    "mb_finger4-1.L_flex": [
+     0.669839431
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.081295645
+    ],
+    "mb_finger4-2.L_flex": [
+     0.621525936
+    ],
+    "mb_finger4-3.L_flex": [
+     0.261613013
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.021581989
+    ],
+    "mb_finger5-1.L_flex": [
+     0.768904631
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.062567632
+    ],
+    "mb_finger5-2.L_flex": [
+     0.661817247
+    ],
+    "mb_finger5-3.L_flex": [
+     0.350166048
+    ],
+    "mb_clavicle.R_prot": [
+     -0.297130586
+    ],
+    "mb_clavicle.R_elev": [
+     0.10120541
+    ],
+    "mb_shoulder01.R_ir": [
+     0.226207485
+    ],
+    "mb_shoulder01.R_ur": [
+     0.603261555
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.350119187
+    ],
+    "mb_upperarm01.R_elev": [
+     1.534617161
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.268522349
+    ],
+    "mb_upperarm01.R_rot": [
+     -0.292612511
+    ],
+    "mb_lowerarm01.R_flex": [
+     1.751233925
+    ],
+    "mb_lowerarm01.R_pron": [
+     -0.036287643
+    ],
+    "mb_wrist.R_flex": [
+     0.174721503
+    ],
+    "mb_wrist.R_dev": [
+     -0.113609417
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.204980256
+    ],
+    "mb_finger1-1.R_flex": [
+     0.164187086
+    ],
+    "mb_finger1-2.R_flex": [
+     0.259335151
+    ],
+    "mb_finger1-3.R_flex": [
+     0.174569702
+    ],
+    "mb_finger2-1.R_flex": [
+     0.582123698
+    ],
+    "mb_finger2-1.R_abd": [
+     0.038396518
+    ],
+    "mb_finger2-2.R_flex": [
+     0.478524183
+    ],
+    "mb_finger2-3.R_flex": [
+     0.173638417
+    ],
+    "mb_finger3-1.R_flex": [
+     0.572590762
+    ],
+    "mb_finger3-1.R_abd": [
+     0.062111823
+    ],
+    "mb_finger3-2.R_flex": [
+     0.54909386
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20887291
+    ],
+    "mb_metacarpal3.R_flex": [
+     -0.0315282
+    ],
+    "mb_finger4-1.R_flex": [
+     0.670718529
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08156739
+    ],
+    "mb_finger4-2.R_flex": [
+     0.622251025
+    ],
+    "mb_finger4-3.R_flex": [
+     0.261788055
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.020252854
+    ],
+    "mb_finger5-1.R_flex": [
+     0.769748194
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.063163976
+    ],
+    "mb_finger5-2.R_flex": [
+     0.662522025
+    ],
+    "mb_finger5-3.R_flex": [
+     0.350277338
+    ],
+    "mb_neck01_flex": [
+     0.247495337
+    ],
+    "mb_neck01_lat": [
+     -0.009916666
+    ],
+    "mb_neck01_twist": [
+     0.001464596
+    ],
+    "mb_head_flex": [
+     0.022209285
+    ],
+    "mb_head_lat": [
+     -0.002543796
+    ],
+    "mb_head_twist": [
+     0.002561816
+    ]
+   },
+   "glider_rx": {
+    "glider_cushion_j0_0": [
+     -0.010716319
+    ],
+    "glider_cushion_j0_1": [
+     -0.013861126
+    ],
+    "glider_cushion_j0_2": [
+     -0.015098657
+    ],
+    "glider_cushion_j0_3": [
+     -0.009910616
+    ],
+    "glider_cushion_j0_4": [
+     -0.007078077
+    ],
+    "glider_cushion_j1_0": [
+     -0.01292967
+    ],
+    "glider_cushion_j1_1": [
+     -0.022698963
+    ],
+    "glider_cushion_j1_2": [
+     -0.027342478
+    ],
+    "glider_cushion_j1_3": [
+     -0.012510422
+    ],
+    "glider_cushion_j1_4": [
+     -0.007784575
+    ],
+    "glider_cushion_j2_0": [
+     -0.011838562
+    ],
+    "glider_cushion_j2_1": [
+     -0.016188769
+    ],
+    "glider_cushion_j2_2": [
+     -0.018111923
+    ],
+    "glider_cushion_j2_3": [
+     -0.011259228
+    ],
+    "glider_cushion_j2_4": [
+     -0.007657512
+    ],
+    "glider_cushion_j3_0": [
+     -0.012316528
+    ],
+    "glider_cushion_j3_1": [
+     -0.02020001
+    ],
+    "glider_cushion_j3_2": [
+     -0.02671318
+    ],
+    "glider_cushion_j3_3": [
+     -0.012386667
+    ],
+    "glider_cushion_j3_4": [
+     -0.00775749
+    ],
+    "glider_cushion_j4_0": [
+     -0.011069275
+    ],
+    "glider_cushion_j4_1": [
+     -0.015356662
+    ],
+    "glider_cushion_j4_2": [
+     -0.015541656
+    ],
+    "glider_cushion_j4_3": [
+     -0.010010102
+    ],
+    "glider_cushion_j4_4": [
+     -0.007107037
+    ],
+    "ma_root": [
+     3.475676294,
+     0.759299066,
+     0.509933408,
+     0.704985912,
+     -0.020764221,
+     0.017666095,
+     -0.708697129
+    ],
+    "ma_upperleg01.L_flex": [
+     1.45346196
+    ],
+    "ma_upperleg01.L_abd": [
+     0.085515186
+    ],
+    "ma_upperleg01.L_rot": [
+     0.012462194
+    ],
+    "ma_lowerleg01.L_flex": [
+     1.564294207
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.178346499
+    ],
+    "ma_foot.L_tc": [
+     0.047605577
+    ],
+    "ma_foot.L_st": [
+     -0.125582579
+    ],
+    "ma_upperleg01.R_flex": [
+     1.458373668
+    ],
+    "ma_upperleg01.R_abd": [
+     0.061441328
+    ],
+    "ma_upperleg01.R_rot": [
+     -0.010288583
+    ],
+    "ma_lowerleg01.R_flex": [
+     1.551214954
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.251698545
+    ],
+    "ma_foot.R_tc": [
+     0.008952618
+    ],
+    "ma_foot.R_st": [
+     -0.184060623
+    ],
+    "ma_spine05_flex": [
+     -0.045510602
+    ],
+    "ma_spine05_lat": [
+     -0.000562359
+    ],
+    "ma_spine05_twist": [
+     -0.000196273
+    ],
+    "ma_spine03_flex": [
+     0.065286529
+    ],
+    "ma_spine03_lat": [
+     0.002019972
+    ],
+    "ma_spine03_twist": [
+     -0.000954284
+    ],
+    "ma_spine01_flex": [
+     0.048519906
+    ],
+    "ma_spine01_lat": [
+     0.005428931
+    ],
+    "ma_spine01_twist": [
+     0.000670304
+    ],
+    "ma_clavicle.L_prot": [
+     -0.057809116
+    ],
+    "ma_clavicle.L_elev": [
+     0.006400465
+    ],
+    "ma_shoulder01.L_ir": [
+     0.04478038
+    ],
+    "ma_shoulder01.L_ur": [
+     0.111001127
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.067927246
+    ],
+    "ma_upperarm01.L_elev": [
+     0.300315328
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.068961083
+    ],
+    "ma_upperarm01.L_rot": [
+     0.674187315
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.535522011
+    ],
+    "ma_lowerarm01.L_pron": [
+     -1.213055177
+    ],
+    "ma_wrist.L_flex": [
+     0.096701261
+    ],
+    "ma_wrist.L_dev": [
+     0.360476576
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.132118599
+    ],
+    "ma_finger1-1.L_flex": [
+     0.216048036
+    ],
+    "ma_finger1-2.L_flex": [
+     0.262017742
+    ],
+    "ma_finger1-3.L_flex": [
+     0.17444665
+    ],
+    "ma_finger2-1.L_flex": [
+     0.527073057
+    ],
+    "ma_finger2-1.L_abd": [
+     0.034204664
+    ],
+    "ma_finger2-2.L_flex": [
+     0.523981622
+    ],
+    "ma_finger2-3.L_flex": [
+     0.17458158
+    ],
+    "ma_finger3-1.L_flex": [
+     0.614503615
+    ],
+    "ma_finger3-1.L_abd": [
+     0.01674226
+    ],
+    "ma_finger3-2.L_flex": [
+     0.593525109
+    ],
+    "ma_finger3-3.L_flex": [
+     0.209363607
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.123855986
+    ],
+    "ma_finger4-1.L_flex": [
+     0.699997308
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.035247588
+    ],
+    "ma_finger4-2.L_flex": [
+     0.66287748
+    ],
+    "ma_finger4-3.L_flex": [
+     0.261661304
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.151608213
+    ],
+    "ma_finger5-1.L_flex": [
+     0.785671958
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.0348751
+    ],
+    "ma_finger5-2.L_flex": [
+     0.732683342
+    ],
+    "ma_finger5-3.L_flex": [
+     0.348939803
+    ],
+    "ma_clavicle.R_prot": [
+     -0.068289916
+    ],
+    "ma_clavicle.R_elev": [
+     0.020381529
+    ],
+    "ma_shoulder01.R_ir": [
+     0.141513862
+    ],
+    "ma_shoulder01.R_ur": [
+     0.205598225
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.126001655
+    ],
+    "ma_upperarm01.R_elev": [
+     0.514006301
+    ],
+    "ma_upperarm01.R_plane": [
+     0.268205644
+    ],
+    "ma_upperarm01.R_rot": [
+     -0.420574965
+    ],
+    "ma_lowerarm01.R_flex": [
+     0.110052007
+    ],
+    "ma_lowerarm01.R_pron": [
+     1.344872337
+    ],
+    "ma_wrist.R_flex": [
+     0.572088682
+    ],
+    "ma_wrist.R_dev": [
+     -0.049784122
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.187456554
+    ],
+    "ma_finger1-1.R_flex": [
+     -0.271013449
+    ],
+    "ma_finger1-2.R_flex": [
+     0.138840914
+    ],
+    "ma_finger1-3.R_flex": [
+     0.139542411
+    ],
+    "ma_finger2-1.R_flex": [
+     0.346469757
+    ],
+    "ma_finger2-1.R_abd": [
+     0.034264525
+    ],
+    "ma_finger2-2.R_flex": [
+     0.323547044
+    ],
+    "ma_finger2-3.R_flex": [
+     0.174383987
+    ],
+    "ma_finger3-1.R_flex": [
+     0.371709515
+    ],
+    "ma_finger3-1.R_abd": [
+     0.016890587
+    ],
+    "ma_finger3-2.R_flex": [
+     0.34313562
+    ],
+    "ma_finger3-3.R_flex": [
+     0.174342182
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.101267108
+    ],
+    "ma_finger4-1.R_flex": [
+     0.378944064
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.035472269
+    ],
+    "ma_finger4-2.R_flex": [
+     0.347676528
+    ],
+    "ma_finger4-3.R_flex": [
+     0.174376029
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.143896154
+    ],
+    "ma_finger5-1.R_flex": [
+     0.382028273
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.035103338
+    ],
+    "ma_finger5-2.R_flex": [
+     0.348567748
+    ],
+    "ma_finger5-3.R_flex": [
+     0.17447155
+    ],
+    "ma_neck01_flex": [
+     0.241624652
+    ],
+    "ma_neck01_lat": [
+     0.001248424
+    ],
+    "ma_neck01_twist": [
+     1.1359e-05
+    ],
+    "ma_head_flex": [
+     0.013306556
+    ],
+    "ma_head_lat": [
+     0.000216262
+    ],
+    "ma_head_twist": [
+     -0.000111289
+    ]
+   },
+   "changing": {
+    "mb_root": [
+     1.90640348,
+     3.36149994,
+     0.88960084,
+     0.52960338,
+     -0.44619118,
+     0.49341458,
+     -0.52628486
+    ],
+    "mb_upperleg01.L_flex": [
+     0.91845088
+    ],
+    "mb_upperleg01.L_abd": [
+     0.99772315
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.58258278
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.29651887
+    ],
+    "mb_lowerleg01.L_rot": [
+     0.01286293
+    ],
+    "mb_foot.L_tc": [
+     -0.21009193
+    ],
+    "mb_foot.L_st": [
+     0.21364194
+    ],
+    "mb_upperleg01.R_flex": [
+     0.92817832
+    ],
+    "mb_upperleg01.R_abd": [
+     0.97307937
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.58865612
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.31102753
+    ],
+    "mb_lowerleg01.R_rot": [
+     -0.01083872
+    ],
+    "mb_foot.R_tc": [
+     -0.34749449
+    ],
+    "mb_foot.R_st": [
+     -0.09273844
+    ],
+    "mb_spine05_flex": [
+     -0.01301469
+    ],
+    "mb_spine05_lat": [
+     -0.00424257
+    ],
+    "mb_spine05_twist": [
+     -0.00510344
+    ],
+    "mb_spine03_flex": [
+     -0.0027749
+    ],
+    "mb_spine03_lat": [
+     -0.00499416
+    ],
+    "mb_spine03_twist": [
+     -0.00470483
+    ],
+    "mb_spine01_flex": [
+     0.00525616
+    ],
+    "mb_spine01_lat": [
+     -0.00132176
+    ],
+    "mb_spine01_twist": [
+     -0.00375132
+    ],
+    "mb_clavicle.L_prot": [
+     -0.10343591
+    ],
+    "mb_clavicle.L_elev": [
+     0.03637217
+    ],
+    "mb_shoulder01.L_ir": [
+     0.01725121
+    ],
+    "mb_shoulder01.L_ur": [
+     0.16005229
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.07805887
+    ],
+    "mb_upperarm01.L_elev": [
+     0.41892842
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.316709
+    ],
+    "mb_upperarm01.L_rot": [
+     0.37062685
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.84217085
+    ],
+    "mb_lowerarm01.L_pron": [
+     0.00015583
+    ],
+    "mb_wrist.L_flex": [
+     0.00291339
+    ],
+    "mb_wrist.L_dev": [
+     -0.00448527
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.13702343
+    ],
+    "mb_finger1-1.L_flex": [
+     0.2055124
+    ],
+    "mb_finger1-2.L_flex": [
+     0.25965923
+    ],
+    "mb_finger1-3.L_flex": [
+     0.17432957
+    ],
+    "mb_finger2-1.L_flex": [
+     0.52684648
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03705388
+    ],
+    "mb_finger2-2.L_flex": [
+     0.49021314
+    ],
+    "mb_finger2-3.L_flex": [
+     0.17477674
+    ],
+    "mb_finger3-1.L_flex": [
+     0.61606734
+    ],
+    "mb_finger3-1.L_abd": [
+     0.05422947
+    ],
+    "mb_finger3-2.L_flex": [
+     0.56049819
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20976016
+    ],
+    "mb_metacarpal3.L_flex": [
+     0.0379562
+    ],
+    "mb_finger4-1.L_flex": [
+     0.70186582
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.08631308
+    ],
+    "mb_finger4-2.L_flex": [
+     0.63004207
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26207209
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.07286791
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78882446
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.07019594
+    ],
+    "mb_finger5-2.L_flex": [
+     0.66465657
+    ],
+    "mb_finger5-3.L_flex": [
+     0.34918195
+    ],
+    "mb_clavicle.R_prot": [
+     -0.10313147
+    ],
+    "mb_clavicle.R_elev": [
+     0.03641325
+    ],
+    "mb_shoulder01.R_ir": [
+     0.0178494
+    ],
+    "mb_shoulder01.R_ur": [
+     0.16031107
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.07849264
+    ],
+    "mb_upperarm01.R_elev": [
+     0.41929135
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.31373328
+    ],
+    "mb_upperarm01.R_rot": [
+     0.36897694
+    ],
+    "mb_lowerarm01.R_flex": [
+     1.84362795
+    ],
+    "mb_lowerarm01.R_pron": [
+     -7.285e-05
+    ],
+    "mb_wrist.R_flex": [
+     0.00374443
+    ],
+    "mb_wrist.R_dev": [
+     -0.0045706
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.13667082
+    ],
+    "mb_finger1-1.R_flex": [
+     0.20494677
+    ],
+    "mb_finger1-2.R_flex": [
+     0.25931572
+    ],
+    "mb_finger1-3.R_flex": [
+     0.1742756
+    ],
+    "mb_finger2-1.R_flex": [
+     0.52705712
+    ],
+    "mb_finger2-1.R_abd": [
+     0.03777867
+    ],
+    "mb_finger2-2.R_flex": [
+     0.49034176
+    ],
+    "mb_finger2-3.R_flex": [
+     0.17478998
+    ],
+    "mb_finger3-1.R_flex": [
+     0.61618188
+    ],
+    "mb_finger3-1.R_abd": [
+     0.05453856
+    ],
+    "mb_finger3-2.R_flex": [
+     0.5606933
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20977262
+    ],
+    "mb_metacarpal3.R_flex": [
+     0.03863492
+    ],
+    "mb_finger4-1.R_flex": [
+     0.70226928
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08603093
+    ],
+    "mb_finger4-2.R_flex": [
+     0.63017394
+    ],
+    "mb_finger4-3.R_flex": [
+     0.26208644
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.07352365
+    ],
+    "mb_finger5-1.R_flex": [
+     0.78925593
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.07004739
+    ],
+    "mb_finger5-2.R_flex": [
+     0.66479424
+    ],
+    "mb_finger5-3.R_flex": [
+     0.34917929
+    ],
+    "mb_neck01_flex": [
+     0.04431131
+    ],
+    "mb_neck01_lat": [
+     -0.00897307
+    ],
+    "mb_neck01_twist": [
+     0.01222309
+    ],
+    "mb_head_flex": [
+     -0.03584967
+    ],
+    "mb_head_lat": [
+     -0.00183335
+    ],
+    "mb_head_twist": [
+     0.02264825
+    ],
+    "changing_dresser_pad_j0_0": [
+     -0.00130389
+    ],
+    "changing_dresser_pad_j0_1": [
+     -0.0013763
+    ],
+    "changing_dresser_pad_j0_2": [
+     -0.00137508
+    ],
+    "changing_dresser_pad_j0_3": [
+     -0.00130065
+    ],
+    "changing_dresser_pad_j1_0": [
+     -0.00188343
+    ],
+    "changing_dresser_pad_j1_1": [
+     -0.00213806
+    ],
+    "changing_dresser_pad_j1_2": [
+     -0.00213585
+    ],
+    "changing_dresser_pad_j1_3": [
+     -0.00187653
+    ],
+    "changing_dresser_pad_j2_0": [
+     -0.00315006
+    ],
+    "changing_dresser_pad_j2_1": [
+     -0.0042257
+    ],
+    "changing_dresser_pad_j2_2": [
+     -0.00422164
+    ],
+    "changing_dresser_pad_j2_3": [
+     -0.00313137
+    ],
+    "changing_dresser_pad_j3_0": [
+     -0.00491607
+    ],
+    "changing_dresser_pad_j3_1": [
+     -0.00950591
+    ],
+    "changing_dresser_pad_j3_2": [
+     -0.00950446
+    ],
+    "changing_dresser_pad_j3_3": [
+     -0.00486161
+    ],
+    "changing_dresser_pad_j4_0": [
+     -0.00455028
+    ],
+    "changing_dresser_pad_j4_1": [
+     -0.0062654
+    ],
+    "changing_dresser_pad_j4_2": [
+     -0.00608431
+    ],
+    "changing_dresser_pad_j4_3": [
+     -0.00437981
+    ],
+    "changing_dresser_pad_j5_0": [
+     -0.0047445
+    ],
+    "changing_dresser_pad_j5_1": [
+     -0.00805382
+    ],
+    "changing_dresser_pad_j5_2": [
+     -0.0072297
+    ],
+    "changing_dresser_pad_j5_3": [
+     -0.00438343
+    ],
+    "changing_dresser_pad_j6_0": [
+     -0.00400165
+    ],
+    "changing_dresser_pad_j6_1": [
+     -0.00552643
+    ],
+    "changing_dresser_pad_j6_2": [
+     -0.00518946
+    ],
+    "changing_dresser_pad_j6_3": [
+     -0.00373251
+    ],
+    "changing_dresser_pad_j7_0": [
+     -0.00373484
+    ],
+    "changing_dresser_pad_j7_1": [
+     -0.00533545
+    ],
+    "changing_dresser_pad_j7_2": [
+     -0.0049947
+    ],
+    "changing_dresser_pad_j7_3": [
+     -0.00349088
+    ]
+   },
+   "changing_rx": {
+    "ma_root": [
+     1.94793819,
+     2.81847346,
+     0.87007753,
+     0.01287737,
+     0.001149,
+     0.06505835,
+     0.99779771
+    ],
+    "ma_upperleg01.L_flex": [
+     0.08013212
+    ],
+    "ma_upperleg01.L_abd": [
+     0.08292656
+    ],
+    "ma_upperleg01.L_rot": [
+     0.00626876
+    ],
+    "ma_lowerleg01.L_flex": [
+     -0.02007247
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.00100036
+    ],
+    "ma_foot.L_tc": [
+     0.00169881
+    ],
+    "ma_foot.L_st": [
+     -0.04755728
+    ],
+    "ma_upperleg01.R_flex": [
+     0.08124378
+    ],
+    "ma_upperleg01.R_abd": [
+     0.08636826
+    ],
+    "ma_upperleg01.R_rot": [
+     0.00527675
+    ],
+    "ma_lowerleg01.R_flex": [
+     -0.01881279
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.00124389
+    ],
+    "ma_foot.R_tc": [
+     0.00203666
+    ],
+    "ma_foot.R_st": [
+     -0.04715693
+    ],
+    "ma_spine05_flex": [
+     0.06392342
+    ],
+    "ma_spine05_lat": [
+     -0.00321259
+    ],
+    "ma_spine05_twist": [
+     0.0095413
+    ],
+    "ma_spine03_flex": [
+     0.1405417
+    ],
+    "ma_spine03_lat": [
+     0.00464867
+    ],
+    "ma_spine03_twist": [
+     0.00864257
+    ],
+    "ma_spine01_flex": [
+     -0.09955532
+    ],
+    "ma_spine01_lat": [
+     0.00597039
+    ],
+    "ma_spine01_twist": [
+     0.01286222
+    ],
+    "ma_clavicle.L_prot": [
+     -0.06997764
+    ],
+    "ma_clavicle.L_elev": [
+     0.01894371
+    ],
+    "ma_shoulder01.L_ir": [
+     0.14184604
+    ],
+    "ma_shoulder01.L_ur": [
+     0.21274174
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.12738115
+    ],
+    "ma_upperarm01.L_elev": [
+     0.54728681
+    ],
+    "ma_upperarm01.L_plane": [
+     0.24868633
+    ],
+    "ma_upperarm01.L_rot": [
+     0.90540158
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.24500492
+    ],
+    "ma_lowerarm01.L_pron": [
+     -0.21247267
+    ],
+    "ma_wrist.L_flex": [
+     -0.15547567
+    ],
+    "ma_wrist.L_dev": [
+     -0.12712695
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.06194619
+    ],
+    "ma_finger1-1.L_flex": [
+     0.32470401
+    ],
+    "ma_finger1-2.L_flex": [
+     0.28968355
+    ],
+    "ma_finger1-3.L_flex": [
+     0.17823185
+    ],
+    "ma_finger2-1.L_flex": [
+     0.15610578
+    ],
+    "ma_finger2-1.L_abd": [
+     0.01211544
+    ],
+    "ma_finger2-2.L_flex": [
+     0.17386342
+    ],
+    "ma_finger2-3.L_flex": [
+     0.10472299
+    ],
+    "ma_finger3-1.L_flex": [
+     0.18217075
+    ],
+    "ma_finger3-1.L_abd": [
+     3.058e-05
+    ],
+    "ma_finger3-2.L_flex": [
+     0.20000412
+    ],
+    "ma_finger3-3.L_flex": [
+     0.13089325
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.07864598
+    ],
+    "ma_finger4-1.L_flex": [
+     0.20832232
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.01209967
+    ],
+    "ma_finger4-2.L_flex": [
+     0.22616801
+    ],
+    "ma_finger4-3.L_flex": [
+     0.15706439
+    ],
+    "ma_metacarpal4.L_flex": [
+     -0.01944041
+    ],
+    "ma_finger5-1.L_flex": [
+     0.23464895
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.02442604
+    ],
+    "ma_finger5-2.L_flex": [
+     0.25242313
+    ],
+    "ma_finger5-3.L_flex": [
+     0.18318156
+    ],
+    "ma_clavicle.R_prot": [
+     -0.07578088
+    ],
+    "ma_clavicle.R_elev": [
+     0.0333187
+    ],
+    "ma_shoulder01.R_ir": [
+     0.10858388
+    ],
+    "ma_shoulder01.R_ur": [
+     0.20001779
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.11704029
+    ],
+    "ma_upperarm01.R_elev": [
+     0.48754499
+    ],
+    "ma_upperarm01.R_plane": [
+     0.12629929
+    ],
+    "ma_upperarm01.R_rot": [
+     -0.75210638
+    ],
+    "ma_lowerarm01.R_flex": [
+     1.02157712
+    ],
+    "ma_lowerarm01.R_pron": [
+     1.33830768
+    ],
+    "ma_wrist.R_flex": [
+     -0.02987717
+    ],
+    "ma_wrist.R_dev": [
+     0.0131927
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.24136095
+    ],
+    "ma_finger1-1.R_flex": [
+     -0.18890053
+    ],
+    "ma_finger1-2.R_flex": [
+     0.15769837
+    ],
+    "ma_finger1-3.R_flex": [
+     0.14296049
+    ],
+    "ma_finger2-1.R_flex": [
+     0.06265182
+    ],
+    "ma_finger2-1.R_abd": [
+     -0.00366063
+    ],
+    "ma_finger2-2.R_flex": [
+     0.15009504
+    ],
+    "ma_finger2-3.R_flex": [
+     0.13777123
+    ],
+    "ma_finger3-1.R_flex": [
+     0.15380989
+    ],
+    "ma_finger3-1.R_abd": [
+     -0.02542852
+    ],
+    "ma_finger3-2.R_flex": [
+     0.2033388
+    ],
+    "ma_finger3-3.R_flex": [
+     0.16264563
+    ],
+    "ma_metacarpal3.R_flex": [
+     -0.03242405
+    ],
+    "ma_finger4-1.R_flex": [
+     0.25044202
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.06200035
+    ],
+    "ma_finger4-2.R_flex": [
+     0.26239027
+    ],
+    "ma_finger4-3.R_flex": [
+     0.17300075
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.04022045
+    ],
+    "ma_finger5-1.R_flex": [
+     0.34749484
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.04730535
+    ],
+    "ma_finger5-2.R_flex": [
+     0.32836969
+    ],
+    "ma_finger5-3.R_flex": [
+     0.17367313
+    ],
+    "ma_neck01_flex": [
+     0.32788371
+    ],
+    "ma_neck01_lat": [
+     -0.01207423
+    ],
+    "ma_neck01_twist": [
+     0.00735453
+    ],
+    "ma_head_flex": [
+     0.00397296
+    ],
+    "ma_head_lat": [
+     -0.00051633
+    ],
+    "ma_head_twist": [
+     0.0017493
+    ],
+    "mb_root": [
+     1.97697,
+     3.37148019,
+     0.88929765,
+     0.54606323,
+     -0.43381422,
+     -0.49705264,
+     0.51629337
+    ],
+    "mb_upperleg01.L_flex": [
+     0.93462081
+    ],
+    "mb_upperleg01.L_abd": [
+     0.97733158
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.59360299
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.30179975
+    ],
+    "mb_lowerleg01.L_rot": [
+     -0.00997708
+    ],
+    "mb_foot.L_tc": [
+     -0.35901245
+    ],
+    "mb_foot.L_st": [
+     -0.09207729
+    ],
+    "mb_upperleg01.R_flex": [
+     0.90533002
+    ],
+    "mb_upperleg01.R_abd": [
+     1.01615355
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.5790144
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.29243867
+    ],
+    "mb_lowerleg01.R_rot": [
+     0.0121048
+    ],
+    "mb_foot.R_tc": [
+     -0.53316376
+    ],
+    "mb_foot.R_st": [
+     0.16220518
+    ],
+    "mb_spine05_flex": [
+     -0.02339695
+    ],
+    "mb_spine05_lat": [
+     0.01485064
+    ],
+    "mb_spine05_twist": [
+     0.02845385
+    ],
+    "mb_spine03_flex": [
+     -0.01734282
+    ],
+    "mb_spine03_lat": [
+     0.01350282
+    ],
+    "mb_spine03_twist": [
+     0.02949733
+    ],
+    "mb_spine01_flex": [
+     -0.00435886
+    ],
+    "mb_spine01_lat": [
+     0.02186291
+    ],
+    "mb_spine01_twist": [
+     0.03129882
+    ],
+    "mb_clavicle.L_prot": [
+     -0.10989328
+    ],
+    "mb_clavicle.L_elev": [
+     0.0255317
+    ],
+    "mb_shoulder01.L_ir": [
+     0.00519845
+    ],
+    "mb_shoulder01.L_ur": [
+     0.15091918
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.0857689
+    ],
+    "mb_upperarm01.L_elev": [
+     0.42434803
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.41568485
+    ],
+    "mb_upperarm01.L_rot": [
+     0.37974339
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.84066885
+    ],
+    "mb_lowerarm01.L_pron": [
+     -5.517e-05
+    ],
+    "mb_wrist.L_flex": [
+     0.00325589
+    ],
+    "mb_wrist.L_dev": [
+     -0.00384785
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.13658803
+    ],
+    "mb_finger1-1.L_flex": [
+     0.20593396
+    ],
+    "mb_finger1-2.L_flex": [
+     0.25977177
+    ],
+    "mb_finger1-3.L_flex": [
+     0.1743495
+    ],
+    "mb_finger2-1.L_flex": [
+     0.52707911
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03696334
+    ],
+    "mb_finger2-2.L_flex": [
+     0.4903223
+    ],
+    "mb_finger2-3.L_flex": [
+     0.1747961
+    ],
+    "mb_finger3-1.L_flex": [
+     0.61641449
+    ],
+    "mb_finger3-1.L_abd": [
+     0.05406994
+    ],
+    "mb_finger3-2.L_flex": [
+     0.56059268
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20976987
+    ],
+    "mb_metacarpal3.L_flex": [
+     0.03812641
+    ],
+    "mb_finger4-1.L_flex": [
+     0.7020666
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.08651538
+    ],
+    "mb_finger4-2.L_flex": [
+     0.6301245
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26208628
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.07299756
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78895954
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.07040108
+    ],
+    "mb_finger5-2.L_flex": [
+     0.66470188
+    ],
+    "mb_finger5-3.L_flex": [
+     0.34918055
+    ],
+    "mb_clavicle.R_prot": [
+     -0.11367352
+    ],
+    "mb_clavicle.R_elev": [
+     0.03642804
+    ],
+    "mb_shoulder01.R_ir": [
+     0.07161902
+    ],
+    "mb_shoulder01.R_ur": [
+     0.21753591
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.12656886
+    ],
+    "mb_upperarm01.R_elev": [
+     0.5606972
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.16711946
+    ],
+    "mb_upperarm01.R_rot": [
+     0.44399836
+    ],
+    "mb_lowerarm01.R_flex": [
+     2.39543632
+    ],
+    "mb_lowerarm01.R_pron": [
+     -0.01998867
+    ],
+    "mb_wrist.R_flex": [
+     0.03658934
+    ],
+    "mb_wrist.R_dev": [
+     -0.05222468
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.13837028
+    ],
+    "mb_finger1-1.R_flex": [
+     0.20247237
+    ],
+    "mb_finger1-2.R_flex": [
+     0.25834612
+    ],
+    "mb_finger1-3.R_flex": [
+     0.1740492
+    ],
+    "mb_finger2-1.R_flex": [
+     0.52626588
+    ],
+    "mb_finger2-1.R_abd": [
+     0.0388697
+    ],
+    "mb_finger2-2.R_flex": [
+     0.48983919
+    ],
+    "mb_finger2-3.R_flex": [
+     0.1746943
+    ],
+    "mb_finger3-1.R_flex": [
+     0.61560826
+    ],
+    "mb_finger3-1.R_abd": [
+     0.05623432
+    ],
+    "mb_finger3-2.R_flex": [
+     0.56030984
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20968473
+    ],
+    "mb_metacarpal3.R_flex": [
+     0.03883487
+    ],
+    "mb_finger4-1.R_flex": [
+     0.70177566
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08461394
+    ],
+    "mb_finger4-2.R_flex": [
+     0.62989888
+    ],
+    "mb_finger4-3.R_flex": [
+     0.2620243
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.07445498
+    ],
+    "mb_finger5-1.R_flex": [
+     0.78913107
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.06873923
+    ],
+    "mb_finger5-2.R_flex": [
+     0.66469102
+    ],
+    "mb_finger5-3.R_flex": [
+     0.34914627
+    ],
+    "mb_neck01_flex": [
+     0.07120796
+    ],
+    "mb_neck01_lat": [
+     0.04179968
+    ],
+    "mb_neck01_twist": [
+     -0.0056664
+    ],
+    "mb_head_flex": [
+     -0.03105059
+    ],
+    "mb_head_lat": [
+     0.01032414
+    ],
+    "mb_head_twist": [
+     -0.00997844
+    ],
+    "changing_dresser_pad_j0_0": [
+     -0.00319656
+    ],
+    "changing_dresser_pad_j0_1": [
+     -0.00428044
+    ],
+    "changing_dresser_pad_j0_2": [
+     -0.00619577
+    ],
+    "changing_dresser_pad_j0_3": [
+     -0.00419842
+    ],
+    "changing_dresser_pad_j1_0": [
+     -0.00371096
+    ],
+    "changing_dresser_pad_j1_1": [
+     -0.00500912
+    ],
+    "changing_dresser_pad_j1_2": [
+     -0.00619732
+    ],
+    "changing_dresser_pad_j1_3": [
+     -0.00430029
+    ],
+    "changing_dresser_pad_j2_0": [
+     -0.00478268
+    ],
+    "changing_dresser_pad_j2_1": [
+     -0.00835233
+    ],
+    "changing_dresser_pad_j2_2": [
+     -0.00729972
+    ],
+    "changing_dresser_pad_j2_3": [
+     -0.00465526
+    ],
+    "changing_dresser_pad_j3_0": [
+     -0.0046761
+    ],
+    "changing_dresser_pad_j3_1": [
+     -0.00654173
+    ],
+    "changing_dresser_pad_j3_2": [
+     -0.00667437
+    ],
+    "changing_dresser_pad_j3_3": [
+     -0.00469342
+    ],
+    "changing_dresser_pad_j4_0": [
+     -0.00504192
+    ],
+    "changing_dresser_pad_j4_1": [
+     -0.00973499
+    ],
+    "changing_dresser_pad_j4_2": [
+     -0.00988247
+    ],
+    "changing_dresser_pad_j4_3": [
+     -0.00509733
+    ],
+    "changing_dresser_pad_j5_0": [
+     -0.00323565
+    ],
+    "changing_dresser_pad_j5_1": [
+     -0.00434509
+    ],
+    "changing_dresser_pad_j5_2": [
+     -0.00437885
+    ],
+    "changing_dresser_pad_j5_3": [
+     -0.00326478
+    ],
+    "changing_dresser_pad_j6_0": [
+     -0.00193776
+    ],
+    "changing_dresser_pad_j6_1": [
+     -0.00220341
+    ],
+    "changing_dresser_pad_j6_2": [
+     -0.0022125
+    ],
+    "changing_dresser_pad_j6_3": [
+     -0.00195053
+    ],
+    "changing_dresser_pad_j7_0": [
+     -0.0013431
+    ],
+    "changing_dresser_pad_j7_1": [
+     -0.00141999
+    ],
+    "changing_dresser_pad_j7_2": [
+     -0.00142345
+    ],
+    "changing_dresser_pad_j7_3": [
+     -0.00134959
+    ]
+   },
+   "changing_hand": {
+    "ma_root": [
+     1.96413476,
+     2.81484451,
+     0.87001696,
+     0.00408696,
+     0.00027349,
+     0.06413224,
+     0.997933
+    ],
+    "ma_upperleg01.L_flex": [
+     0.07670319
+    ],
+    "ma_upperleg01.L_abd": [
+     0.08240817
+    ],
+    "ma_upperleg01.L_rot": [
+     0.01231545
+    ],
+    "ma_lowerleg01.L_flex": [
+     -0.01691798
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.00532652
+    ],
+    "ma_foot.L_tc": [
+     0.0089001
+    ],
+    "ma_foot.L_st": [
+     -0.04332573
+    ],
+    "ma_upperleg01.R_flex": [
+     0.07961502
+    ],
+    "ma_upperleg01.R_abd": [
+     0.08277119
+    ],
+    "ma_upperleg01.R_rot": [
+     0.00617297
+    ],
+    "ma_lowerleg01.R_flex": [
+     -0.01506529
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.00478206
+    ],
+    "ma_foot.R_tc": [
+     0.00636113
+    ],
+    "ma_foot.R_st": [
+     -0.04564808
+    ],
+    "ma_spine05_flex": [
+     0.06291556
+    ],
+    "ma_spine05_lat": [
+     -0.0036156
+    ],
+    "ma_spine05_twist": [
+     0.00533329
+    ],
+    "ma_spine03_flex": [
+     0.13750517
+    ],
+    "ma_spine03_lat": [
+     0.00142894
+    ],
+    "ma_spine03_twist": [
+     0.00427689
+    ],
+    "ma_spine01_flex": [
+     -0.10039938
+    ],
+    "ma_spine01_lat": [
+     -0.01882319
+    ],
+    "ma_spine01_twist": [
+     -0.0053656
+    ],
+    "ma_clavicle.L_prot": [
+     -0.07110692
+    ],
+    "ma_clavicle.L_elev": [
+     0.01723978
+    ],
+    "ma_shoulder01.L_ir": [
+     0.13447174
+    ],
+    "ma_shoulder01.L_ur": [
+     0.20741974
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.12550549
+    ],
+    "ma_upperarm01.L_elev": [
+     0.53845458
+    ],
+    "ma_upperarm01.L_plane": [
+     0.2116928
+    ],
+    "ma_upperarm01.L_rot": [
+     0.89436157
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.28033294
+    ],
+    "ma_lowerarm01.L_pron": [
+     -0.18449476
+    ],
+    "ma_wrist.L_flex": [
+     -0.15342797
+    ],
+    "ma_wrist.L_dev": [
+     -0.12767641
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.06227135
+    ],
+    "ma_finger1-1.L_flex": [
+     0.32487831
+    ],
+    "ma_finger1-2.L_flex": [
+     0.28983136
+    ],
+    "ma_finger1-3.L_flex": [
+     0.17823548
+    ],
+    "ma_finger2-1.L_flex": [
+     0.15629072
+    ],
+    "ma_finger2-1.L_abd": [
+     0.01212877
+    ],
+    "ma_finger2-2.L_flex": [
+     0.17397811
+    ],
+    "ma_finger2-3.L_flex": [
+     0.10472057
+    ],
+    "ma_finger3-1.L_flex": [
+     0.18237051
+    ],
+    "ma_finger3-1.L_abd": [
+     0.00010788
+    ],
+    "ma_finger3-2.L_flex": [
+     0.20011958
+    ],
+    "ma_finger3-3.L_flex": [
+     0.13089074
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.07737224
+    ],
+    "ma_finger4-1.L_flex": [
+     0.20850865
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.01203482
+    ],
+    "ma_finger4-2.L_flex": [
+     0.22628406
+    ],
+    "ma_finger4-3.L_flex": [
+     0.15706274
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.0082652
+    ],
+    "ma_finger5-1.L_flex": [
+     0.23482765
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.02437913
+    ],
+    "ma_finger5-2.L_flex": [
+     0.25253781
+    ],
+    "ma_finger5-3.L_flex": [
+     0.18319361
+    ],
+    "ma_clavicle.R_prot": [
+     -0.05096067
+    ],
+    "ma_clavicle.R_elev": [
+     -0.01509359
+    ],
+    "ma_shoulder01.R_ir": [
+     0.01665522
+    ],
+    "ma_shoulder01.R_ur": [
+     0.07359811
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.07087092
+    ],
+    "ma_upperarm01.R_elev": [
+     0.23437965
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.18641961
+    ],
+    "ma_upperarm01.R_rot": [
+     0.96333459
+    ],
+    "ma_lowerarm01.R_flex": [
+     0.22153466
+    ],
+    "ma_lowerarm01.R_pron": [
+     -0.15505815
+    ],
+    "ma_wrist.R_flex": [
+     0.17877409
+    ],
+    "ma_wrist.R_dev": [
+     0.06439648
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.1195836
+    ],
+    "ma_finger1-1.R_flex": [
+     0.24855131
+    ],
+    "ma_finger1-2.R_flex": [
+     0.27354118
+    ],
+    "ma_finger1-3.R_flex": [
+     0.17587129
+    ],
+    "ma_finger2-1.R_flex": [
+     0.50762407
+    ],
+    "ma_finger2-1.R_abd": [
+     -0.00268767
+    ],
+    "ma_finger2-2.R_flex": [
+     0.50944964
+    ],
+    "ma_finger2-3.R_flex": [
+     0.17219917
+    ],
+    "ma_finger3-1.R_flex": [
+     0.57787607
+    ],
+    "ma_finger3-1.R_abd": [
+     0.02043412
+    ],
+    "ma_finger3-2.R_flex": [
+     0.57668843
+    ],
+    "ma_finger3-3.R_flex": [
+     0.20665276
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.03731496
+    ],
+    "ma_finger4-1.R_flex": [
+     0.66729703
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.03109314
+    ],
+    "ma_finger4-2.R_flex": [
+     0.64736289
+    ],
+    "ma_finger4-3.R_flex": [
+     0.2592436
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.06419369
+    ],
+    "ma_finger5-1.R_flex": [
+     0.77212399
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.02771142
+    ],
+    "ma_finger5-2.R_flex": [
+     0.72710439
+    ],
+    "ma_finger5-3.R_flex": [
+     0.34791384
+    ],
+    "ma_neck01_flex": [
+     0.33463194
+    ],
+    "ma_neck01_lat": [
+     -0.05498137
+    ],
+    "ma_neck01_twist": [
+     0.00088967
+    ],
+    "ma_head_flex": [
+     0.00496616
+    ],
+    "ma_head_lat": [
+     -0.00327555
+    ],
+    "ma_head_twist": [
+     -0.00077483
+    ],
+    "mb_root": [
+     1.98355144,
+     3.36196077,
+     0.88929762,
+     0.53772417,
+     -0.4510968,
+     -0.48600794,
+     0.5207309
+    ],
+    "mb_upperleg01.L_flex": [
+     0.92985962
+    ],
+    "mb_upperleg01.L_abd": [
+     0.9831619
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.59193121
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.31168444
+    ],
+    "mb_lowerleg01.L_rot": [
+     -0.0136615
+    ],
+    "mb_foot.L_tc": [
+     -0.33781459
+    ],
+    "mb_foot.L_st": [
+     -0.09227274
+    ],
+    "mb_upperleg01.R_flex": [
+     0.92083866
+    ],
+    "mb_upperleg01.R_abd": [
+     0.98690419
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.58726146
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.30468647
+    ],
+    "mb_lowerleg01.R_rot": [
+     0.01006169
+    ],
+    "mb_foot.R_tc": [
+     -0.18182211
+    ],
+    "mb_foot.R_st": [
+     0.27241048
+    ],
+    "mb_spine05_flex": [
+     -0.01674916
+    ],
+    "mb_spine05_lat": [
+     0.01478109
+    ],
+    "mb_spine05_twist": [
+     0.02423048
+    ],
+    "mb_spine03_flex": [
+     -0.00801983
+    ],
+    "mb_spine03_lat": [
+     0.0123004
+    ],
+    "mb_spine03_twist": [
+     0.02100824
+    ],
+    "mb_spine01_flex": [
+     0.00080244
+    ],
+    "mb_spine01_lat": [
+     0.01806568
+    ],
+    "mb_spine01_twist": [
+     -0.00502744
+    ],
+    "mb_clavicle.L_prot": [
+     -0.10994038
+    ],
+    "mb_clavicle.L_elev": [
+     0.02550369
+    ],
+    "mb_shoulder01.L_ir": [
+     0.0051255
+    ],
+    "mb_shoulder01.L_ur": [
+     0.15089717
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.08577836
+    ],
+    "mb_upperarm01.L_elev": [
+     0.42439919
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.41624515
+    ],
+    "mb_upperarm01.L_rot": [
+     0.37990295
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.84054748
+    ],
+    "mb_lowerarm01.L_pron": [
+     -0.0001709
+    ],
+    "mb_wrist.L_flex": [
+     0.00340627
+    ],
+    "mb_wrist.L_dev": [
+     -0.00378393
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.13649624
+    ],
+    "mb_finger1-1.L_flex": [
+     0.20602812
+    ],
+    "mb_finger1-2.L_flex": [
+     0.25978779
+    ],
+    "mb_finger1-3.L_flex": [
+     0.17435101
+    ],
+    "mb_finger2-1.L_flex": [
+     0.52710955
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03694517
+    ],
+    "mb_finger2-2.L_flex": [
+     0.49033309
+    ],
+    "mb_finger2-3.L_flex": [
+     0.17479689
+    ],
+    "mb_finger3-1.L_flex": [
+     0.61644482
+    ],
+    "mb_finger3-1.L_abd": [
+     0.05403781
+    ],
+    "mb_finger3-2.L_flex": [
+     0.56059885
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20976944
+    ],
+    "mb_metacarpal3.L_flex": [
+     0.03820917
+    ],
+    "mb_finger4-1.L_flex": [
+     0.70209106
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.08653462
+    ],
+    "mb_finger4-2.L_flex": [
+     0.63012528
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26208498
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.07305577
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78896573
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.07041536
+    ],
+    "mb_finger5-2.L_flex": [
+     0.66469526
+    ],
+    "mb_finger5-3.L_flex": [
+     0.34917814
+    ],
+    "mb_clavicle.R_prot": [
+     -0.11223397
+    ],
+    "mb_clavicle.R_elev": [
+     0.03611743
+    ],
+    "mb_shoulder01.R_ir": [
+     0.07188718
+    ],
+    "mb_shoulder01.R_ur": [
+     0.21581053
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.12560336
+    ],
+    "mb_upperarm01.R_elev": [
+     0.55576138
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.16046448
+    ],
+    "mb_upperarm01.R_rot": [
+     0.45075476
+    ],
+    "mb_lowerarm01.R_flex": [
+     2.41846664
+    ],
+    "mb_lowerarm01.R_pron": [
+     0.01051528
+    ],
+    "mb_wrist.R_flex": [
+     0.04242293
+    ],
+    "mb_wrist.R_dev": [
+     -0.06676977
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.13829132
+    ],
+    "mb_finger1-1.R_flex": [
+     0.20258391
+    ],
+    "mb_finger1-2.R_flex": [
+     0.25834708
+    ],
+    "mb_finger1-3.R_flex": [
+     0.17403788
+    ],
+    "mb_finger2-1.R_flex": [
+     0.52625098
+    ],
+    "mb_finger2-1.R_abd": [
+     0.03886345
+    ],
+    "mb_finger2-2.R_flex": [
+     0.48980116
+    ],
+    "mb_finger2-3.R_flex": [
+     0.17468647
+    ],
+    "mb_finger3-1.R_flex": [
+     0.61559317
+    ],
+    "mb_finger3-1.R_abd": [
+     0.05625696
+    ],
+    "mb_finger3-2.R_flex": [
+     0.56026381
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20967321
+    ],
+    "mb_metacarpal3.R_flex": [
+     0.03902209
+    ],
+    "mb_finger4-1.R_flex": [
+     0.70173855
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08457667
+    ],
+    "mb_finger4-2.R_flex": [
+     0.62984775
+    ],
+    "mb_finger4-3.R_flex": [
+     0.26201174
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.07406278
+    ],
+    "mb_finger5-1.R_flex": [
+     0.78907928
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.06867977
+    ],
+    "mb_finger5-2.R_flex": [
+     0.66464204
+    ],
+    "mb_finger5-3.R_flex": [
+     0.34913796
+    ],
+    "mb_neck01_flex": [
+     0.05415559
+    ],
+    "mb_neck01_lat": [
+     0.03114697
+    ],
+    "mb_neck01_twist": [
+     0.00391651
+    ],
+    "mb_head_flex": [
+     -0.0366499
+    ],
+    "mb_head_lat": [
+     0.00815138
+    ],
+    "mb_head_twist": [
+     0.00791518
+    ],
+    "changing_dresser_pad_j0_0": [
+     -0.00352579
+    ],
+    "changing_dresser_pad_j0_1": [
+     -0.00496897
+    ],
+    "changing_dresser_pad_j0_2": [
+     -0.00580526
+    ],
+    "changing_dresser_pad_j0_3": [
+     -0.00398677
+    ],
+    "changing_dresser_pad_j1_0": [
+     -0.0038455
+    ],
+    "changing_dresser_pad_j1_1": [
+     -0.00514376
+    ],
+    "changing_dresser_pad_j1_2": [
+     -0.00600228
+    ],
+    "changing_dresser_pad_j1_3": [
+     -0.00416166
+    ],
+    "changing_dresser_pad_j2_0": [
+     -0.0047897
+    ],
+    "changing_dresser_pad_j2_1": [
+     -0.0082855
+    ],
+    "changing_dresser_pad_j2_2": [
+     -0.00734879
+    ],
+    "changing_dresser_pad_j2_3": [
+     -0.00457678
+    ],
+    "changing_dresser_pad_j3_0": [
+     -0.00463297
+    ],
+    "changing_dresser_pad_j3_1": [
+     -0.00640995
+    ],
+    "changing_dresser_pad_j3_2": [
+     -0.00622009
+    ],
+    "changing_dresser_pad_j3_3": [
+     -0.00450828
+    ],
+    "changing_dresser_pad_j4_0": [
+     -0.00501575
+    ],
+    "changing_dresser_pad_j4_1": [
+     -0.0097062
+    ],
+    "changing_dresser_pad_j4_2": [
+     -0.00972339
+    ],
+    "changing_dresser_pad_j4_3": [
+     -0.0049821
+    ],
+    "changing_dresser_pad_j5_0": [
+     -0.00321597
+    ],
+    "changing_dresser_pad_j5_1": [
+     -0.00431655
+    ],
+    "changing_dresser_pad_j5_2": [
+     -0.00431771
+    ],
+    "changing_dresser_pad_j5_3": [
+     -0.00320567
+    ],
+    "changing_dresser_pad_j6_0": [
+     -0.0019236
+    ],
+    "changing_dresser_pad_j6_1": [
+     -0.00218459
+    ],
+    "changing_dresser_pad_j6_2": [
+     -0.00218407
+    ],
+    "changing_dresser_pad_j6_3": [
+     -0.00192004
+    ],
+    "changing_dresser_pad_j7_0": [
+     -0.00133202
+    ],
+    "changing_dresser_pad_j7_1": [
+     -0.00140646
+    ],
+    "changing_dresser_pad_j7_2": [
+     -0.00140598
+    ],
+    "changing_dresser_pad_j7_3": [
+     -0.00133041
+    ]
+   },
+   "mat": {
+    "mb_root": [
+     1.58131907,
+     1.07966806,
+     0.02431535,
+     0.54699444,
+     -0.44816803,
+     0.4287768,
+     -0.56222145
+    ],
+    "mb_upperleg01.L_flex": [
+     0.88730563
+    ],
+    "mb_upperleg01.L_abd": [
+     1.04802299
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.5741227
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.25712867
+    ],
+    "mb_lowerleg01.L_rot": [
+     0.00145269
+    ],
+    "mb_foot.L_tc": [
+     -0.35621464
+    ],
+    "mb_foot.L_st": [
+     -0.09226281
+    ],
+    "mb_upperleg01.R_flex": [
+     0.88359882
+    ],
+    "mb_upperleg01.R_abd": [
+     1.06413543
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.57328272
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.24696335
+    ],
+    "mb_lowerleg01.R_rot": [
+     0.00294318
+    ],
+    "mb_foot.R_tc": [
+     -0.32571445
+    ],
+    "mb_foot.R_st": [
+     -0.09266225
+    ],
+    "mb_spine05_flex": [
+     -0.07645018
+    ],
+    "mb_spine05_lat": [
+     -0.00029014
+    ],
+    "mb_spine05_twist": [
+     0.00141447
+    ],
+    "mb_spine03_flex": [
+     -0.11653859
+    ],
+    "mb_spine03_lat": [
+     -0.00050919
+    ],
+    "mb_spine03_twist": [
+     -0.00036396
+    ],
+    "mb_spine01_flex": [
+     -0.05738278
+    ],
+    "mb_spine01_lat": [
+     -0.00024566
+    ],
+    "mb_spine01_twist": [
+     -0.00047268
+    ],
+    "mb_clavicle.L_prot": [
+     -0.26985465
+    ],
+    "mb_clavicle.L_elev": [
+     0.0862715
+    ],
+    "mb_shoulder01.L_ir": [
+     0.16762471
+    ],
+    "mb_shoulder01.L_ur": [
+     0.51358996
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.29777683
+    ],
+    "mb_upperarm01.L_elev": [
+     1.32319886
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.39248412
+    ],
+    "mb_upperarm01.L_rot": [
+     -0.64390513
+    ],
+    "mb_lowerarm01.L_flex": [
+     2.00427621
+    ],
+    "mb_lowerarm01.L_pron": [
+     0.02240803
+    ],
+    "mb_wrist.L_flex": [
+     0.17359549
+    ],
+    "mb_wrist.L_dev": [
+     -0.05421415
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.20364919
+    ],
+    "mb_finger1-1.L_flex": [
+     0.16210608
+    ],
+    "mb_finger1-2.L_flex": [
+     0.25748782
+    ],
+    "mb_finger1-3.L_flex": [
+     0.17415915
+    ],
+    "mb_finger2-1.L_flex": [
+     0.60755186
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03076067
+    ],
+    "mb_finger2-2.L_flex": [
+     0.47875813
+    ],
+    "mb_finger2-3.L_flex": [
+     0.17352725
+    ],
+    "mb_finger3-1.L_flex": [
+     0.62202016
+    ],
+    "mb_finger3-1.L_abd": [
+     0.0521281
+    ],
+    "mb_finger3-2.L_flex": [
+     0.54951545
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20883521
+    ],
+    "mb_metacarpal3.L_flex": [
+     -0.02521182
+    ],
+    "mb_finger4-1.L_flex": [
+     0.67308618
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.07929512
+    ],
+    "mb_finger4-2.L_flex": [
+     0.6227707
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26171307
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.0253187
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78196877
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.06142913
+    ],
+    "mb_finger5-2.L_flex": [
+     0.6706004
+    ],
+    "mb_finger5-3.L_flex": [
+     0.35021357
+    ],
+    "mb_clavicle.R_prot": [
+     -0.26800069
+    ],
+    "mb_clavicle.R_elev": [
+     0.08530177
+    ],
+    "mb_shoulder01.R_ir": [
+     0.16394024
+    ],
+    "mb_shoulder01.R_ur": [
+     0.50780182
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.2942929
+    ],
+    "mb_upperarm01.R_elev": [
+     1.30937732
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.398711
+    ],
+    "mb_upperarm01.R_rot": [
+     -0.58706335
+    ],
+    "mb_lowerarm01.R_flex": [
+     1.98728288
+    ],
+    "mb_lowerarm01.R_pron": [
+     0.03966668
+    ],
+    "mb_wrist.R_flex": [
+     0.14086119
+    ],
+    "mb_wrist.R_dev": [
+     -0.03964194
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.20412026
+    ],
+    "mb_finger1-1.R_flex": [
+     0.1595443
+    ],
+    "mb_finger1-2.R_flex": [
+     0.25668257
+    ],
+    "mb_finger1-3.R_flex": [
+     0.1741231
+    ],
+    "mb_finger2-1.R_flex": [
+     0.59296167
+    ],
+    "mb_finger2-1.R_abd": [
+     0.02552915
+    ],
+    "mb_finger2-2.R_flex": [
+     0.47981979
+    ],
+    "mb_finger2-3.R_flex": [
+     0.17359725
+    ],
+    "mb_finger3-1.R_flex": [
+     0.57694938
+    ],
+    "mb_finger3-1.R_abd": [
+     0.06532909
+    ],
+    "mb_finger3-2.R_flex": [
+     0.55092286
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20895045
+    ],
+    "mb_metacarpal3.R_flex": [
+     -0.02730971
+    ],
+    "mb_finger4-1.R_flex": [
+     0.67431509
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.07917009
+    ],
+    "mb_finger4-2.R_flex": [
+     0.62398391
+    ],
+    "mb_finger4-3.R_flex": [
+     0.26185422
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.02438201
+    ],
+    "mb_finger5-1.R_flex": [
+     0.7902516
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.06179629
+    ],
+    "mb_finger5-2.R_flex": [
+     0.6767462
+    ],
+    "mb_finger5-3.R_flex": [
+     0.35031865
+    ],
+    "mb_neck01_flex": [
+     0.22549114
+    ],
+    "mb_neck01_lat": [
+     0.00107099
+    ],
+    "mb_neck01_twist": [
+     0.00172843
+    ],
+    "mb_head_flex": [
+     0.00404674
+    ],
+    "mb_head_lat": [
+     -0.0004283
+    ],
+    "mb_head_twist": [
+     0.00286194
+    ],
+    "play_mat_pad_j0_0": [
+     -0.00032049
+    ],
+    "play_mat_pad_j0_1": [
+     -0.00050999
+    ],
+    "play_mat_pad_j0_2": [
+     -0.00105774
+    ],
+    "play_mat_pad_j0_3": [
+     -0.00073758
+    ],
+    "play_mat_pad_j0_4": [
+     -0.00079726
+    ],
+    "play_mat_pad_j0_5": [
+     -0.0011789
+    ],
+    "play_mat_pad_j0_6": [
+     -0.00060847
+    ],
+    "play_mat_pad_j0_7": [
+     -0.0004033
+    ],
+    "play_mat_pad_j1_0": [
+     -0.00029124
+    ],
+    "play_mat_pad_j1_1": [
+     -0.00040675
+    ],
+    "play_mat_pad_j1_2": [
+     -0.00062889
+    ],
+    "play_mat_pad_j1_3": [
+     -0.00072654
+    ],
+    "play_mat_pad_j1_4": [
+     -0.00087394
+    ],
+    "play_mat_pad_j1_5": [
+     -0.00081363
+    ],
+    "play_mat_pad_j1_6": [
+     -0.00054744
+    ],
+    "play_mat_pad_j1_7": [
+     -0.00039979
+    ],
+    "play_mat_pad_j2_0": [
+     -0.00029206
+    ],
+    "play_mat_pad_j2_1": [
+     -0.00040027
+    ],
+    "play_mat_pad_j2_2": [
+     -0.00063897
+    ],
+    "play_mat_pad_j2_3": [
+     -0.00102902
+    ],
+    "play_mat_pad_j2_4": [
+     -0.00159529
+    ],
+    "play_mat_pad_j2_5": [
+     -0.00106104
+    ],
+    "play_mat_pad_j2_6": [
+     -0.00064159
+    ],
+    "play_mat_pad_j2_7": [
+     -0.00044851
+    ],
+    "play_mat_pad_j3_0": [
+     -0.0003307
+    ],
+    "play_mat_pad_j3_1": [
+     -0.00046342
+    ],
+    "play_mat_pad_j3_2": [
+     -0.00081718
+    ],
+    "play_mat_pad_j3_3": [
+     -0.00166978
+    ],
+    "play_mat_pad_j3_4": [
+     -0.0039784
+    ],
+    "play_mat_pad_j3_5": [
+     -0.00168053
+    ],
+    "play_mat_pad_j3_6": [
+     -0.00083018
+    ],
+    "play_mat_pad_j3_7": [
+     -0.0005284
+    ],
+    "play_mat_pad_j4_0": [
+     -0.00040193
+    ],
+    "play_mat_pad_j4_1": [
+     -0.00053723
+    ],
+    "play_mat_pad_j4_2": [
+     -0.00090512
+    ],
+    "play_mat_pad_j4_3": [
+     -0.00168939
+    ],
+    "play_mat_pad_j4_4": [
+     -0.00338317
+    ],
+    "play_mat_pad_j4_5": [
+     -0.00169276
+    ],
+    "play_mat_pad_j4_6": [
+     -0.00088525
+    ],
+    "play_mat_pad_j4_7": [
+     -0.00057072
+    ],
+    "play_mat_pad_j5_0": [
+     -0.0005388
+    ],
+    "play_mat_pad_j5_1": [
+     -0.00064702
+    ],
+    "play_mat_pad_j5_2": [
+     -0.00102923
+    ],
+    "play_mat_pad_j5_3": [
+     -0.00164417
+    ],
+    "play_mat_pad_j5_4": [
+     -0.00315066
+    ],
+    "play_mat_pad_j5_5": [
+     -0.00166845
+    ],
+    "play_mat_pad_j5_6": [
+     -0.00088994
+    ],
+    "play_mat_pad_j5_7": [
+     -0.00058382
+    ],
+    "play_mat_pad_j6_0": [
+     -0.00083685
+    ],
+    "play_mat_pad_j6_1": [
+     -0.00080632
+    ],
+    "play_mat_pad_j6_2": [
+     -0.0012019
+    ],
+    "play_mat_pad_j6_3": [
+     -0.00152948
+    ],
+    "play_mat_pad_j6_4": [
+     -0.00239012
+    ],
+    "play_mat_pad_j6_5": [
+     -0.00154133
+    ],
+    "play_mat_pad_j6_6": [
+     -0.00086717
+    ],
+    "play_mat_pad_j6_7": [
+     -0.00058269
+    ],
+    "play_mat_pad_j7_0": [
+     -0.00071181
+    ],
+    "play_mat_pad_j7_1": [
+     -0.00094264
+    ],
+    "play_mat_pad_j7_2": [
+     -0.00153182
+    ],
+    "play_mat_pad_j7_3": [
+     -0.00131183
+    ],
+    "play_mat_pad_j7_4": [
+     -0.00153011
+    ],
+    "play_mat_pad_j7_5": [
+     -0.00165341
+    ],
+    "play_mat_pad_j7_6": [
+     -0.00088829
+    ],
+    "play_mat_pad_j7_7": [
+     -0.0005884
+    ]
+   },
+   "mat_sitting": {
+    "mb_root": [
+     1.59761781,
+     1.00066677,
+     0.03604882,
+     -0.01040876,
+     0.0006841,
+     -0.33270742,
+     0.94297241
+    ],
+    "mb_upperleg01.L_flex": [
+     1.2175815
+    ],
+    "mb_upperleg01.L_abd": [
+     0.17907883
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.17484878
+    ],
+    "mb_lowerleg01.L_flex": [
+     0.83269706
+    ],
+    "mb_lowerleg01.L_rot": [
+     0.02989143
+    ],
+    "mb_foot.L_tc": [
+     -0.63899082
+    ],
+    "mb_foot.L_st": [
+     -0.0742193
+    ],
+    "mb_upperleg01.R_flex": [
+     1.20811349
+    ],
+    "mb_upperleg01.R_abd": [
+     0.18679461
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.16865849
+    ],
+    "mb_lowerleg01.R_flex": [
+     0.8260534
+    ],
+    "mb_lowerleg01.R_rot": [
+     0.29915387
+    ],
+    "mb_foot.R_tc": [
+     -0.72979574
+    ],
+    "mb_foot.R_st": [
+     -0.08806013
+    ],
+    "mb_spine05_flex": [
+     0.06400802
+    ],
+    "mb_spine05_lat": [
+     -0.00020356
+    ],
+    "mb_spine05_twist": [
+     0.00010046
+    ],
+    "mb_spine03_flex": [
+     0.09291329
+    ],
+    "mb_spine03_lat": [
+     -0.00031578
+    ],
+    "mb_spine03_twist": [
+     0.00015538
+    ],
+    "mb_spine01_flex": [
+     0.0594912
+    ],
+    "mb_spine01_lat": [
+     -0.00079371
+    ],
+    "mb_spine01_twist": [
+     -0.00052799
+    ],
+    "mb_clavicle.L_prot": [
+     -0.11055074
+    ],
+    "mb_clavicle.L_elev": [
+     0.04568954
+    ],
+    "mb_shoulder01.L_ir": [
+     0.07547828
+    ],
+    "mb_shoulder01.L_ur": [
+     0.22494157
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.11617212
+    ],
+    "mb_upperarm01.L_elev": [
+     0.55992661
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.10641694
+    ],
+    "mb_upperarm01.L_rot": [
+     0.57664023
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.63839176
+    ],
+    "mb_lowerarm01.L_pron": [
+     -1.08816973
+    ],
+    "mb_wrist.L_flex": [
+     0.01045767
+    ],
+    "mb_wrist.L_dev": [
+     -0.00591743
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.13516859
+    ],
+    "mb_finger1-1.L_flex": [
+     0.2073465
+    ],
+    "mb_finger1-2.L_flex": [
+     0.25958046
+    ],
+    "mb_finger1-3.L_flex": [
+     0.1741787
+    ],
+    "mb_finger2-1.L_flex": [
+     0.52672254
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03709067
+    ],
+    "mb_finger2-2.L_flex": [
+     0.48991646
+    ],
+    "mb_finger2-3.L_flex": [
+     0.17467304
+    ],
+    "mb_finger3-1.L_flex": [
+     0.61592325
+    ],
+    "mb_finger3-1.L_abd": [
+     0.05439693
+    ],
+    "mb_finger3-2.L_flex": [
+     0.56009911
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20960764
+    ],
+    "mb_metacarpal3.L_flex": [
+     0.04151242
+    ],
+    "mb_finger4-1.L_flex": [
+     0.70184964
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.0857115
+    ],
+    "mb_finger4-2.L_flex": [
+     0.62950944
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26191456
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.07559912
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78859382
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.06927097
+    ],
+    "mb_finger5-2.L_flex": [
+     0.66409112
+    ],
+    "mb_finger5-3.L_flex": [
+     0.34903786
+    ],
+    "mb_clavicle.R_prot": [
+     -0.1106404
+    ],
+    "mb_clavicle.R_elev": [
+     0.04529065
+    ],
+    "mb_shoulder01.R_ir": [
+     0.07420446
+    ],
+    "mb_shoulder01.R_ur": [
+     0.22392854
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.11536789
+    ],
+    "mb_upperarm01.R_elev": [
+     0.55802451
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.11195038
+    ],
+    "mb_upperarm01.R_rot": [
+     0.57791626
+    ],
+    "mb_lowerarm01.R_flex": [
+     1.63835173
+    ],
+    "mb_lowerarm01.R_pron": [
+     -1.08750874
+    ],
+    "mb_wrist.R_flex": [
+     0.00972896
+    ],
+    "mb_wrist.R_dev": [
+     -0.00535715
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.13505996
+    ],
+    "mb_finger1-1.R_flex": [
+     0.20715989
+    ],
+    "mb_finger1-2.R_flex": [
+     0.25941318
+    ],
+    "mb_finger1-3.R_flex": [
+     0.17414852
+    ],
+    "mb_finger2-1.R_flex": [
+     0.52739051
+    ],
+    "mb_finger2-1.R_abd": [
+     0.03759194
+    ],
+    "mb_finger2-2.R_flex": [
+     0.49001446
+    ],
+    "mb_finger2-3.R_flex": [
+     0.17467903
+    ],
+    "mb_finger3-1.R_flex": [
+     0.61626275
+    ],
+    "mb_finger3-1.R_abd": [
+     0.05459202
+    ],
+    "mb_finger3-2.R_flex": [
+     0.56013387
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20961286
+    ],
+    "mb_metacarpal3.R_flex": [
+     0.04166214
+    ],
+    "mb_finger4-1.R_flex": [
+     0.70206172
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08558646
+    ],
+    "mb_finger4-2.R_flex": [
+     0.62958093
+    ],
+    "mb_finger4-3.R_flex": [
+     0.26191902
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.07573267
+    ],
+    "mb_finger5-1.R_flex": [
+     0.78870041
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.0692198
+    ],
+    "mb_finger5-2.R_flex": [
+     0.66411004
+    ],
+    "mb_finger5-3.R_flex": [
+     0.34903391
+    ],
+    "mb_neck01_flex": [
+     -0.35054824
+    ],
+    "mb_neck01_lat": [
+     0.00337171
+    ],
+    "mb_neck01_twist": [
+     0.00049114
+    ],
+    "mb_head_flex": [
+     -0.06498611
+    ],
+    "mb_head_lat": [
+     0.00069874
+    ],
+    "mb_head_twist": [
+     0.00088491
+    ],
+    "play_mat_pad_j0_0": [
+     -0.00057562
+    ],
+    "play_mat_pad_j0_1": [
+     -0.00081985
+    ],
+    "play_mat_pad_j0_2": [
+     -0.00145916
+    ],
+    "play_mat_pad_j0_3": [
+     -0.00109631
+    ],
+    "play_mat_pad_j0_4": [
+     -0.00101894
+    ],
+    "play_mat_pad_j0_5": [
+     -0.00128012
+    ],
+    "play_mat_pad_j0_6": [
+     -0.0006927
+    ],
+    "play_mat_pad_j0_7": [
+     -0.00047283
+    ],
+    "play_mat_pad_j1_0": [
+     -0.00061921
+    ],
+    "play_mat_pad_j1_1": [
+     -0.0008347
+    ],
+    "play_mat_pad_j1_2": [
+     -0.0012178
+    ],
+    "play_mat_pad_j1_3": [
+     -0.00135898
+    ],
+    "play_mat_pad_j1_4": [
+     -0.00118987
+    ],
+    "play_mat_pad_j1_5": [
+     -0.00100722
+    ],
+    "play_mat_pad_j1_6": [
+     -0.0006715
+    ],
+    "play_mat_pad_j1_7": [
+     -0.00048939
+    ],
+    "play_mat_pad_j2_0": [
+     -0.00075689
+    ],
+    "play_mat_pad_j2_1": [
+     -0.00109931
+    ],
+    "play_mat_pad_j2_2": [
+     -0.00182728
+    ],
+    "play_mat_pad_j2_3": [
+     -0.00261145
+    ],
+    "play_mat_pad_j2_4": [
+     -0.00196927
+    ],
+    "play_mat_pad_j2_5": [
+     -0.00139099
+    ],
+    "play_mat_pad_j2_6": [
+     -0.00083244
+    ],
+    "play_mat_pad_j2_7": [
+     -0.00056851
+    ],
+    "play_mat_pad_j3_0": [
+     -0.00093061
+    ],
+    "play_mat_pad_j3_1": [
+     -0.00152801
+    ],
+    "play_mat_pad_j3_2": [
+     -0.00329419
+    ],
+    "play_mat_pad_j3_3": [
+     -0.00396759
+    ],
+    "play_mat_pad_j3_4": [
+     -0.00366938
+    ],
+    "play_mat_pad_j3_5": [
+     -0.00245055
+    ],
+    "play_mat_pad_j3_6": [
+     -0.00111496
+    ],
+    "play_mat_pad_j3_7": [
+     -0.00066796
+    ],
+    "play_mat_pad_j4_0": [
+     -0.00097224
+    ],
+    "play_mat_pad_j4_1": [
+     -0.00155194
+    ],
+    "play_mat_pad_j4_2": [
+     -0.00328503
+    ],
+    "play_mat_pad_j4_3": [
+     -0.00326411
+    ],
+    "play_mat_pad_j4_4": [
+     -0.00279897
+    ],
+    "play_mat_pad_j4_5": [
+     -0.00222423
+    ],
+    "play_mat_pad_j4_6": [
+     -0.00106637
+    ],
+    "play_mat_pad_j4_7": [
+     -0.00065438
+    ],
+    "play_mat_pad_j5_0": [
+     -0.00092029
+    ],
+    "play_mat_pad_j5_1": [
+     -0.00119845
+    ],
+    "play_mat_pad_j5_2": [
+     -0.00187548
+    ],
+    "play_mat_pad_j5_3": [
+     -0.0025465
+    ],
+    "play_mat_pad_j5_4": [
+     -0.00173876
+    ],
+    "play_mat_pad_j5_5": [
+     -0.00133328
+    ],
+    "play_mat_pad_j5_6": [
+     -0.00080508
+    ],
+    "play_mat_pad_j5_7": [
+     -0.000556
+    ],
+    "play_mat_pad_j6_0": [
+     -0.00105033
+    ],
+    "play_mat_pad_j6_1": [
+     -0.0010453
+    ],
+    "play_mat_pad_j6_2": [
+     -0.00140968
+    ],
+    "play_mat_pad_j6_3": [
+     -0.00138421
+    ],
+    "play_mat_pad_j6_4": [
+     -0.00114565
+    ],
+    "play_mat_pad_j6_5": [
+     -0.00099836
+    ],
+    "play_mat_pad_j6_6": [
+     -0.00066718
+    ],
+    "play_mat_pad_j6_7": [
+     -0.0004865
+    ],
+    "play_mat_pad_j7_0": [
+     -0.00083829
+    ],
+    "play_mat_pad_j7_1": [
+     -0.00104541
+    ],
+    "play_mat_pad_j7_2": [
+     -0.00152665
+    ],
+    "play_mat_pad_j7_3": [
+     -0.00112713
+    ],
+    "play_mat_pad_j7_4": [
+     -0.00103409
+    ],
+    "play_mat_pad_j7_5": [
+     -0.00134652
+    ],
+    "play_mat_pad_j7_6": [
+     -0.00071236
+    ],
+    "play_mat_pad_j7_7": [
+     -0.00047956
+    ],
+    "u_pillow_body_free": [
+     1.59893975,
+     1.02384418,
+     0.0292656,
+     8.869e-05,
+     -3.7e-05,
+     -0.0099458,
+     0.99995053
+    ]
+   },
+   "kneel_mat": {
+    "ma_root": [
+     1.152983582,
+     1.882755481,
+     0.419564817,
+     0.985138291,
+     0.17175976,
+     -0.000810834,
+     -0.000689654
+    ],
+    "ma_upperleg01.L_flex": [
+     0.699411193
+    ],
+    "ma_upperleg01.L_abd": [
+     0.161743774
+    ],
+    "ma_upperleg01.L_rot": [
+     -0.036021796
+    ],
+    "ma_lowerleg01.L_flex": [
+     2.189663197
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.014176903
+    ],
+    "ma_foot.L_tc": [
+     -0.278616863
+    ],
+    "ma_foot.L_st": [
+     -0.199759341
+    ],
+    "ma_upperleg01.R_flex": [
+     0.70111022
+    ],
+    "ma_upperleg01.R_abd": [
+     0.161276641
+    ],
+    "ma_upperleg01.R_rot": [
+     -0.036420676
+    ],
+    "ma_lowerleg01.R_flex": [
+     2.190120814
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.014103645
+    ],
+    "ma_foot.R_tc": [
+     -0.28499915
+    ],
+    "ma_foot.R_st": [
+     -0.204069915
+    ],
+    "ma_spine05_flex": [
+     0.073515194
+    ],
+    "ma_spine05_lat": [
+     -1.2261e-05
+    ],
+    "ma_spine05_twist": [
+     -2.741e-05
+    ],
+    "ma_spine03_flex": [
+     0.134602751
+    ],
+    "ma_spine03_lat": [
+     -0.000131172
+    ],
+    "ma_spine03_twist": [
+     -4.5634e-05
+    ],
+    "ma_spine01_flex": [
+     0.107264125
+    ],
+    "ma_spine01_lat": [
+     0.001054953
+    ],
+    "ma_spine01_twist": [
+     -0.000942654
+    ],
+    "ma_clavicle.L_prot": [
+     -0.091009517
+    ],
+    "ma_clavicle.L_elev": [
+     0.02046372
+    ],
+    "ma_shoulder01.L_ir": [
+     0.15543582
+    ],
+    "ma_shoulder01.L_ur": [
+     0.25597673
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.1696534
+    ],
+    "ma_upperarm01.L_elev": [
+     0.678257351
+    ],
+    "ma_upperarm01.L_plane": [
+     0.094551242
+    ],
+    "ma_upperarm01.L_rot": [
+     0.532445684
+    ],
+    "ma_lowerarm01.L_flex": [
+     0.582989099
+    ],
+    "ma_lowerarm01.L_pron": [
+     0.022799855
+    ],
+    "ma_wrist.L_flex": [
+     -0.004177514
+    ],
+    "ma_wrist.L_dev": [
+     -0.100933574
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.136062564
+    ],
+    "ma_finger1-1.L_flex": [
+     0.220711754
+    ],
+    "ma_finger1-2.L_flex": [
+     0.265522566
+    ],
+    "ma_finger1-3.L_flex": [
+     0.174925232
+    ],
+    "ma_finger2-1.L_flex": [
+     0.523515497
+    ],
+    "ma_finger2-1.L_abd": [
+     0.030217372
+    ],
+    "ma_finger2-2.L_flex": [
+     0.523030882
+    ],
+    "ma_finger2-3.L_flex": [
+     0.174424577
+    ],
+    "ma_finger3-1.L_flex": [
+     0.609227318
+    ],
+    "ma_finger3-1.L_abd": [
+     0.012988819
+    ],
+    "ma_finger3-2.L_flex": [
+     0.592128267
+    ],
+    "ma_finger3-3.L_flex": [
+     0.209209921
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.086023534
+    ],
+    "ma_finger4-1.L_flex": [
+     0.693946227
+    ],
+    "ma_finger4-1.L_abd": [
+     0.040799029
+    ],
+    "ma_finger4-2.L_flex": [
+     0.676109898
+    ],
+    "ma_finger4-3.L_flex": [
+     0.275636425
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.149376447
+    ],
+    "ma_finger5-1.L_flex": [
+     0.822930981
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.015023273
+    ],
+    "ma_finger5-2.L_flex": [
+     0.769459054
+    ],
+    "ma_finger5-3.L_flex": [
+     0.369914688
+    ],
+    "ma_clavicle.R_prot": [
+     -0.088986392
+    ],
+    "ma_clavicle.R_elev": [
+     0.018714909
+    ],
+    "ma_shoulder01.R_ir": [
+     0.154431367
+    ],
+    "ma_shoulder01.R_ur": [
+     0.251581178
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.168989067
+    ],
+    "ma_upperarm01.R_elev": [
+     0.66954641
+    ],
+    "ma_upperarm01.R_plane": [
+     0.090504007
+    ],
+    "ma_upperarm01.R_rot": [
+     0.472011084
+    ],
+    "ma_lowerarm01.R_flex": [
+     0.561827353
+    ],
+    "ma_lowerarm01.R_pron": [
+     0.004460602
+    ],
+    "ma_wrist.R_flex": [
+     0.002674846
+    ],
+    "ma_wrist.R_dev": [
+     -0.077842706
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.136400026
+    ],
+    "ma_finger1-1.R_flex": [
+     0.220313909
+    ],
+    "ma_finger1-2.R_flex": [
+     0.265424663
+    ],
+    "ma_finger1-3.R_flex": [
+     0.174917164
+    ],
+    "ma_finger2-1.R_flex": [
+     0.523321783
+    ],
+    "ma_finger2-1.R_abd": [
+     0.030104994
+    ],
+    "ma_finger2-2.R_flex": [
+     0.522920153
+    ],
+    "ma_finger2-3.R_flex": [
+     0.174403317
+    ],
+    "ma_finger3-1.R_flex": [
+     0.608980317
+    ],
+    "ma_finger3-1.R_abd": [
+     0.01301143
+    ],
+    "ma_finger3-2.R_flex": [
+     0.592009005
+    ],
+    "ma_finger3-3.R_flex": [
+     0.209190413
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.085820209
+    ],
+    "ma_finger4-1.R_flex": [
+     0.713706572
+    ],
+    "ma_finger4-1.R_abd": [
+     0.035374731
+    ],
+    "ma_finger4-2.R_flex": [
+     0.696073776
+    ],
+    "ma_finger4-3.R_flex": [
+     0.284904383
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.148145903
+    ],
+    "ma_finger5-1.R_flex": [
+     0.7838874
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.035627442
+    ],
+    "ma_finger5-2.R_flex": [
+     0.73228144
+    ],
+    "ma_finger5-3.R_flex": [
+     0.34891036
+    ],
+    "ma_neck01_flex": [
+     0.046162338
+    ],
+    "ma_neck01_lat": [
+     0.000747698
+    ],
+    "ma_neck01_twist": [
+     -0.000271012
+    ],
+    "ma_head_flex": [
+     0.019522978
+    ],
+    "ma_head_lat": [
+     0.000142173
+    ],
+    "ma_head_twist": [
+     -0.000556656
+    ]
+   },
+   "stand": {
+    "ma_root": [
+     2.304264225,
+     2.048817675,
+     0.861574066,
+     0.707109703,
+     -0.006509792,
+     0.006379856,
+     -0.70704511
+    ],
+    "ma_upperleg01.L_flex": [
+     -0.045946561
+    ],
+    "ma_upperleg01.L_abd": [
+     0.029246508
+    ],
+    "ma_upperleg01.L_rot": [
+     0.000427566
+    ],
+    "ma_lowerleg01.L_flex": [
+     0.015997595
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.0002257
+    ],
+    "ma_foot.L_tc": [
+     -0.011226367
+    ],
+    "ma_foot.L_st": [
+     -0.131448453
+    ],
+    "ma_upperleg01.R_flex": [
+     -0.046054677
+    ],
+    "ma_upperleg01.R_abd": [
+     0.031336694
+    ],
+    "ma_upperleg01.R_rot": [
+     0.000286815
+    ],
+    "ma_lowerleg01.R_flex": [
+     0.015969567
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.000117058
+    ],
+    "ma_foot.R_tc": [
+     -0.01118781
+    ],
+    "ma_foot.R_st": [
+     -0.131543959
+    ],
+    "ma_spine05_flex": [
+     8.2125e-05
+    ],
+    "ma_spine05_lat": [
+     -9.1101e-05
+    ],
+    "ma_spine05_twist": [
+     5.504e-06
+    ],
+    "ma_spine03_flex": [
+     0.000408552
+    ],
+    "ma_spine03_lat": [
+     0.000284245
+    ],
+    "ma_spine03_twist": [
+     1.9545e-05
+    ],
+    "ma_spine01_flex": [
+     8.279e-06
+    ],
+    "ma_spine01_lat": [
+     0.003096938
+    ],
+    "ma_spine01_twist": [
+     0.000581845
+    ],
+    "ma_clavicle.L_prot": [
+     -0.090773349
+    ],
+    "ma_clavicle.L_elev": [
+     -0.000477986
+    ],
+    "ma_shoulder01.L_ir": [
+     0.008163125
+    ],
+    "ma_shoulder01.L_ur": [
+     0.118746081
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.081399734
+    ],
+    "ma_upperarm01.L_elev": [
+     0.351939622
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.3348417
+    ],
+    "ma_upperarm01.L_rot": [
+     0.545585069
+    ],
+    "ma_lowerarm01.L_flex": [
+     0.435243507
+    ],
+    "ma_lowerarm01.L_pron": [
+     -0.004497846
+    ],
+    "ma_wrist.L_flex": [
+     0.023896629
+    ],
+    "ma_wrist.L_dev": [
+     -0.082391504
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.119040307
+    ],
+    "ma_finger1-1.L_flex": [
+     0.284792289
+    ],
+    "ma_finger1-2.L_flex": [
+     0.285741294
+    ],
+    "ma_finger1-3.L_flex": [
+     0.176453549
+    ],
+    "ma_finger2-1.L_flex": [
+     0.52009018
+    ],
+    "ma_finger2-1.L_abd": [
+     0.003473143
+    ],
+    "ma_finger2-2.L_flex": [
+     0.516783167
+    ],
+    "ma_finger2-3.L_flex": [
+     0.173322642
+    ],
+    "ma_finger3-1.L_flex": [
+     0.596544534
+    ],
+    "ma_finger3-1.L_abd": [
+     -0.009252305
+    ],
+    "ma_finger3-2.L_flex": [
+     0.581678456
+    ],
+    "ma_finger3-3.L_flex": [
+     0.207325266
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.06574027
+    ],
+    "ma_finger4-1.L_flex": [
+     0.681962202
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.0551865
+    ],
+    "ma_finger4-2.L_flex": [
+     0.650979976
+    ],
+    "ma_finger4-3.L_flex": [
+     0.259552608
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.072635648
+    ],
+    "ma_finger5-1.L_flex": [
+     0.774459825
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.037913629
+    ],
+    "ma_finger5-2.L_flex": [
+     0.726870888
+    ],
+    "ma_finger5-3.L_flex": [
+     0.347730987
+    ],
+    "ma_clavicle.R_prot": [
+     -0.090525868
+    ],
+    "ma_clavicle.R_elev": [
+     0.000378432
+    ],
+    "ma_shoulder01.R_ir": [
+     0.007161953
+    ],
+    "ma_shoulder01.R_ur": [
+     0.11506069
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.082125572
+    ],
+    "ma_upperarm01.R_elev": [
+     0.345972972
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.33176459
+    ],
+    "ma_upperarm01.R_rot": [
+     0.54430004
+    ],
+    "ma_lowerarm01.R_flex": [
+     0.435270897
+    ],
+    "ma_lowerarm01.R_pron": [
+     -0.004403518
+    ],
+    "ma_wrist.R_flex": [
+     0.02388839
+    ],
+    "ma_wrist.R_dev": [
+     -0.082394121
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.119021092
+    ],
+    "ma_finger1-1.R_flex": [
+     0.285250937
+    ],
+    "ma_finger1-2.R_flex": [
+     0.285579716
+    ],
+    "ma_finger1-3.R_flex": [
+     0.176559942
+    ],
+    "ma_finger2-1.R_flex": [
+     0.51990054
+    ],
+    "ma_finger2-1.R_abd": [
+     0.002897546
+    ],
+    "ma_finger2-2.R_flex": [
+     0.516588464
+    ],
+    "ma_finger2-3.R_flex": [
+     0.173279838
+    ],
+    "ma_finger3-1.R_flex": [
+     0.596480331
+    ],
+    "ma_finger3-1.R_abd": [
+     -0.009110388
+    ],
+    "ma_finger3-2.R_flex": [
+     0.58169619
+    ],
+    "ma_finger3-3.R_flex": [
+     0.207254364
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.065191885
+    ],
+    "ma_finger4-1.R_flex": [
+     0.682246044
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.054801709
+    ],
+    "ma_finger4-2.R_flex": [
+     0.651239809
+    ],
+    "ma_finger4-3.R_flex": [
+     0.259645294
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.072861786
+    ],
+    "ma_finger5-1.R_flex": [
+     0.77441327
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.037950803
+    ],
+    "ma_finger5-2.R_flex": [
+     0.726873926
+    ],
+    "ma_finger5-3.R_flex": [
+     0.347731998
+    ],
+    "ma_neck01_flex": [
+     -0.140454092
+    ],
+    "ma_neck01_lat": [
+     0.00218759
+    ],
+    "ma_neck01_twist": [
+     0.000182041
+    ],
+    "ma_head_flex": [
+     -0.000352726
+    ],
+    "ma_head_lat": [
+     0.000401262
+    ],
+    "ma_head_twist": [
+     0.00024322
+    ]
+   },
+   "stand_rx": {
+    "ma_root": [
+     2.308831607,
+     2.048738925,
+     0.861251076,
+     0.707109736,
+     -0.00865258,
+     0.008506033,
+     -0.706999718
+    ],
+    "ma_upperleg01.L_flex": [
+     -0.046789181
+    ],
+    "ma_upperleg01.L_abd": [
+     0.029138829
+    ],
+    "ma_upperleg01.L_rot": [
+     0.000261897
+    ],
+    "ma_lowerleg01.L_flex": [
+     0.015287193
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.000167721
+    ],
+    "ma_foot.L_tc": [
+     -0.017394558
+    ],
+    "ma_foot.L_st": [
+     -0.132164936
+    ],
+    "ma_upperleg01.R_flex": [
+     -0.046912519
+    ],
+    "ma_upperleg01.R_abd": [
+     0.031487182
+    ],
+    "ma_upperleg01.R_rot": [
+     0.00010349
+    ],
+    "ma_lowerleg01.R_flex": [
+     0.01528681
+    ],
+    "ma_lowerleg01.R_rot": [
+     6.522e-05
+    ],
+    "ma_foot.R_tc": [
+     -0.017315421
+    ],
+    "ma_foot.R_st": [
+     -0.132262208
+    ],
+    "ma_spine05_flex": [
+     -0.000717214
+    ],
+    "ma_spine05_lat": [
+     -5.6436e-05
+    ],
+    "ma_spine05_twist": [
+     -6.084e-06
+    ],
+    "ma_spine03_flex": [
+     -0.00120326
+    ],
+    "ma_spine03_lat": [
+     0.00160053
+    ],
+    "ma_spine03_twist": [
+     -8.24e-07
+    ],
+    "ma_spine01_flex": [
+     0.004101849
+    ],
+    "ma_spine01_lat": [
+     -0.005200138
+    ],
+    "ma_spine01_twist": [
+     0.026563895
+    ],
+    "ma_clavicle.L_prot": [
+     -0.065949118
+    ],
+    "ma_clavicle.L_elev": [
+     -0.027951241
+    ],
+    "ma_shoulder01.L_ir": [
+     0.00605217
+    ],
+    "ma_shoulder01.L_ur": [
+     0.083647835
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.068672246
+    ],
+    "ma_upperarm01.L_elev": [
+     0.267219173
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.277468384
+    ],
+    "ma_upperarm01.L_rot": [
+     1.00244311
+    ],
+    "ma_lowerarm01.L_flex": [
+     0.30986687
+    ],
+    "ma_lowerarm01.L_pron": [
+     -0.088361315
+    ],
+    "ma_wrist.L_flex": [
+     0.181718279
+    ],
+    "ma_wrist.L_dev": [
+     0.0845846
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.147776014
+    ],
+    "ma_finger1-1.L_flex": [
+     0.248327382
+    ],
+    "ma_finger1-2.L_flex": [
+     0.277015408
+    ],
+    "ma_finger1-3.L_flex": [
+     0.174972971
+    ],
+    "ma_finger2-1.L_flex": [
+     0.507458841
+    ],
+    "ma_finger2-1.L_abd": [
+     0.014610002
+    ],
+    "ma_finger2-2.L_flex": [
+     0.511647099
+    ],
+    "ma_finger2-3.L_flex": [
+     0.172670335
+    ],
+    "ma_finger3-1.L_flex": [
+     0.585885083
+    ],
+    "ma_finger3-1.L_abd": [
+     0.007236391
+    ],
+    "ma_finger3-2.L_flex": [
+     0.578375578
+    ],
+    "ma_finger3-3.L_flex": [
+     0.206899891
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.052776284
+    ],
+    "ma_finger4-1.L_flex": [
+     0.672963478
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.041800852
+    ],
+    "ma_finger4-2.L_flex": [
+     0.648183048
+    ],
+    "ma_finger4-3.L_flex": [
+     0.259201876
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.068657536
+    ],
+    "ma_finger5-1.L_flex": [
+     0.772806303
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.032037225
+    ],
+    "ma_finger5-2.L_flex": [
+     0.726682572
+    ],
+    "ma_finger5-3.L_flex": [
+     0.347759577
+    ],
+    "ma_clavicle.R_prot": [
+     -0.034736299
+    ],
+    "ma_clavicle.R_elev": [
+     0.000766146
+    ],
+    "ma_shoulder01.R_ir": [
+     0.061201959
+    ],
+    "ma_shoulder01.R_ur": [
+     0.095629721
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.051955066
+    ],
+    "ma_upperarm01.R_elev": [
+     0.45413673
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.004351932
+    ],
+    "ma_upperarm01.R_rot": [
+     -0.155957367
+    ],
+    "ma_lowerarm01.R_flex": [
+     1.158967734
+    ],
+    "ma_lowerarm01.R_pron": [
+     1.250074519
+    ],
+    "ma_wrist.R_flex": [
+     0.211247053
+    ],
+    "ma_wrist.R_dev": [
+     0.00146181
+    ],
+    "ma_finger1-1.R_abd": [
+     9.3301e-05
+    ],
+    "ma_finger1-1.R_flex": [
+     0.101773949
+    ],
+    "ma_finger1-2.R_flex": [
+     0.145816656
+    ],
+    "ma_finger1-3.R_flex": [
+     0.141898137
+    ],
+    "ma_finger2-1.R_flex": [
+     0.36458337
+    ],
+    "ma_finger2-1.R_abd": [
+     0.022412267
+    ],
+    "ma_finger2-2.R_flex": [
+     0.347315771
+    ],
+    "ma_finger2-3.R_flex": [
+     0.174817823
+    ],
+    "ma_finger3-1.R_flex": [
+     0.354442248
+    ],
+    "ma_finger3-1.R_abd": [
+     -0.004332026
+    ],
+    "ma_finger3-2.R_flex": [
+     0.344215929
+    ],
+    "ma_finger3-3.R_flex": [
+     0.174373347
+    ],
+    "ma_metacarpal3.R_flex": [
+     -0.026207029
+    ],
+    "ma_finger4-1.R_flex": [
+     0.358542606
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.054204719
+    ],
+    "ma_finger4-2.R_flex": [
+     0.343644124
+    ],
+    "ma_finger4-3.R_flex": [
+     0.174182654
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.060122908
+    ],
+    "ma_finger5-1.R_flex": [
+     0.379422418
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.044937393
+    ],
+    "ma_finger5-2.R_flex": [
+     0.351178983
+    ],
+    "ma_finger5-3.R_flex": [
+     0.174425183
+    ],
+    "ma_neck01_flex": [
+     -0.141752356
+    ],
+    "ma_neck01_lat": [
+     0.003839509
+    ],
+    "ma_neck01_twist": [
+     0.000365114
+    ],
+    "ma_head_flex": [
+     -0.000618348
+    ],
+    "ma_head_lat": [
+     0.000584498
+    ],
+    "ma_head_twist": [
+     0.000384822
+    ]
+   },
+   "stand@door": {
+    "ma_root": [
+     0.751161328,
+     2.954263425,
+     0.861574203,
+     0.999958465,
+     -0.009113661,
+     -8.9581e-05,
+     4.4143e-05
+    ],
+    "ma_upperleg01.L_flex": [
+     -0.045946553
+    ],
+    "ma_upperleg01.L_abd": [
+     0.029275204
+    ],
+    "ma_upperleg01.L_rot": [
+     0.000427746
+    ],
+    "ma_lowerleg01.L_flex": [
+     0.015997939
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.00022548
+    ],
+    "ma_foot.L_tc": [
+     -0.011226345
+    ],
+    "ma_foot.L_st": [
+     -0.131454173
+    ],
+    "ma_upperleg01.R_flex": [
+     -0.046054241
+    ],
+    "ma_upperleg01.R_abd": [
+     0.031307889
+    ],
+    "ma_upperleg01.R_rot": [
+     0.000287824
+    ],
+    "ma_lowerleg01.R_flex": [
+     0.01596858
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.000118036
+    ],
+    "ma_foot.R_tc": [
+     -0.011187074
+    ],
+    "ma_foot.R_st": [
+     -0.131540344
+    ],
+    "ma_spine05_flex": [
+     8.2254e-05
+    ],
+    "ma_spine05_lat": [
+     -9.0963e-05
+    ],
+    "ma_spine05_twist": [
+     5.51e-06
+    ],
+    "ma_spine03_flex": [
+     0.000408748
+    ],
+    "ma_spine03_lat": [
+     0.000284668
+    ],
+    "ma_spine03_twist": [
+     1.9572e-05
+    ],
+    "ma_spine01_flex": [
+     8.33e-06
+    ],
+    "ma_spine01_lat": [
+     0.003097008
+    ],
+    "ma_spine01_twist": [
+     0.000581882
+    ],
+    "ma_clavicle.L_prot": [
+     -0.090773339
+    ],
+    "ma_clavicle.L_elev": [
+     -0.000477863
+    ],
+    "ma_shoulder01.L_ir": [
+     0.008163111
+    ],
+    "ma_shoulder01.L_ur": [
+     0.118746053
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.081399775
+    ],
+    "ma_upperarm01.L_elev": [
+     0.351939567
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.334841614
+    ],
+    "ma_upperarm01.L_rot": [
+     0.54558498
+    ],
+    "ma_lowerarm01.L_flex": [
+     0.435243475
+    ],
+    "ma_lowerarm01.L_pron": [
+     -0.004497831
+    ],
+    "ma_wrist.L_flex": [
+     0.023896551
+    ],
+    "ma_wrist.L_dev": [
+     -0.082391494
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.119040355
+    ],
+    "ma_finger1-1.L_flex": [
+     0.284792272
+    ],
+    "ma_finger1-2.L_flex": [
+     0.285741302
+    ],
+    "ma_finger1-3.L_flex": [
+     0.17645355
+    ],
+    "ma_finger2-1.L_flex": [
+     0.520090149
+    ],
+    "ma_finger2-1.L_abd": [
+     0.003473135
+    ],
+    "ma_finger2-2.L_flex": [
+     0.516783157
+    ],
+    "ma_finger2-3.L_flex": [
+     0.173322641
+    ],
+    "ma_finger3-1.L_flex": [
+     0.596544497
+    ],
+    "ma_finger3-1.L_abd": [
+     -0.009252307
+    ],
+    "ma_finger3-2.L_flex": [
+     0.581678447
+    ],
+    "ma_finger3-3.L_flex": [
+     0.207325265
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.06574021
+    ],
+    "ma_finger4-1.L_flex": [
+     0.681962174
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.055186501
+    ],
+    "ma_finger4-2.L_flex": [
+     0.650979969
+    ],
+    "ma_finger4-3.L_flex": [
+     0.259552607
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.072635625
+    ],
+    "ma_finger5-1.L_flex": [
+     0.774459815
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.037913628
+    ],
+    "ma_finger5-2.L_flex": [
+     0.726870887
+    ],
+    "ma_finger5-3.L_flex": [
+     0.347730987
+    ],
+    "ma_clavicle.R_prot": [
+     -0.090525804
+    ],
+    "ma_clavicle.R_elev": [
+     0.000378345
+    ],
+    "ma_shoulder01.R_ir": [
+     0.007162006
+    ],
+    "ma_shoulder01.R_ur": [
+     0.115060607
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.082125657
+    ],
+    "ma_upperarm01.R_elev": [
+     0.345972857
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.331764414
+    ],
+    "ma_upperarm01.R_rot": [
+     0.544300057
+    ],
+    "ma_lowerarm01.R_flex": [
+     0.435271008
+    ],
+    "ma_lowerarm01.R_pron": [
+     -0.004403513
+    ],
+    "ma_wrist.R_flex": [
+     0.023888453
+    ],
+    "ma_wrist.R_dev": [
+     -0.082394166
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.119021076
+    ],
+    "ma_finger1-1.R_flex": [
+     0.285250916
+    ],
+    "ma_finger1-2.R_flex": [
+     0.285579699
+    ],
+    "ma_finger1-3.R_flex": [
+     0.176559939
+    ],
+    "ma_finger2-1.R_flex": [
+     0.519900557
+    ],
+    "ma_finger2-1.R_abd": [
+     0.002897564
+    ],
+    "ma_finger2-2.R_flex": [
+     0.516588467
+    ],
+    "ma_finger2-3.R_flex": [
+     0.173279838
+    ],
+    "ma_finger3-1.R_flex": [
+     0.596480355
+    ],
+    "ma_finger3-1.R_abd": [
+     -0.009110369
+    ],
+    "ma_finger3-2.R_flex": [
+     0.581696194
+    ],
+    "ma_finger3-3.R_flex": [
+     0.207254364
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.065191933
+    ],
+    "ma_finger4-1.R_flex": [
+     0.682246061
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.054801693
+    ],
+    "ma_finger4-2.R_flex": [
+     0.651239812
+    ],
+    "ma_finger4-3.R_flex": [
+     0.259645294
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.072861805
+    ],
+    "ma_finger5-1.R_flex": [
+     0.774413277
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.037950798
+    ],
+    "ma_finger5-2.R_flex": [
+     0.726873927
+    ],
+    "ma_finger5-3.R_flex": [
+     0.347731998
+    ],
+    "ma_neck01_flex": [
+     -0.140453818
+    ],
+    "ma_neck01_lat": [
+     0.002188518
+    ],
+    "ma_neck01_twist": [
+     0.000182141
+    ],
+    "ma_head_flex": [
+     -0.00035267
+    ],
+    "ma_head_lat": [
+     0.000401363
+    ],
+    "ma_head_twist": [
+     0.000243292
+    ]
+   },
+   "kneel_crib": {
+    "ma_root": [
+     1.33999556,
+     1.848854307,
+     0.424311807,
+     0.698687112,
+     0.095178583,
+     -0.122449232,
+     -0.698415021
+    ],
+    "ma_upperleg01.L_flex": [
+     0.549142361
+    ],
+    "ma_upperleg01.L_abd": [
+     0.147894514
+    ],
+    "ma_upperleg01.L_rot": [
+     0.037500697
+    ],
+    "ma_lowerleg01.L_flex": [
+     2.074459857
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.392089459
+    ],
+    "ma_foot.L_tc": [
+     -0.276428294
+    ],
+    "ma_foot.L_st": [
+     -0.186551926
+    ],
+    "ma_upperleg01.R_flex": [
+     0.554674595
+    ],
+    "ma_upperleg01.R_abd": [
+     0.171344583
+    ],
+    "ma_upperleg01.R_rot": [
+     0.044088399
+    ],
+    "ma_lowerleg01.R_flex": [
+     2.074042287
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.340853179
+    ],
+    "ma_foot.R_tc": [
+     -0.289700888
+    ],
+    "ma_foot.R_st": [
+     -0.189046064
+    ],
+    "ma_spine05_flex": [
+     -0.025851284
+    ],
+    "ma_spine05_lat": [
+     0.000307338
+    ],
+    "ma_spine05_twist": [
+     0.000743964
+    ],
+    "ma_spine03_flex": [
+     0.039197115
+    ],
+    "ma_spine03_lat": [
+     0.00125106
+    ],
+    "ma_spine03_twist": [
+     0.000973574
+    ],
+    "ma_spine01_flex": [
+     -0.002450456
+    ],
+    "ma_spine01_lat": [
+     0.001913487
+    ],
+    "ma_spine01_twist": [
+     0.002444188
+    ],
+    "ma_clavicle.L_prot": [
+     -0.179194703
+    ],
+    "ma_clavicle.L_elev": [
+     0.104028664
+    ],
+    "ma_shoulder01.L_ir": [
+     0.005115307
+    ],
+    "ma_shoulder01.L_ur": [
+     0.294011381
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.124434132
+    ],
+    "ma_upperarm01.L_elev": [
+     0.940219407
+    ],
+    "ma_upperarm01.L_plane": [
+     0.159732833
+    ],
+    "ma_upperarm01.L_rot": [
+     -0.019409869
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.646411408
+    ],
+    "ma_lowerarm01.L_pron": [
+     0.514415533
+    ],
+    "ma_wrist.L_flex": [
+     0.528766082
+    ],
+    "ma_wrist.L_dev": [
+     0.046085453
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.120484943
+    ],
+    "ma_finger1-1.L_flex": [
+     0.245959185
+    ],
+    "ma_finger1-2.L_flex": [
+     0.278514613
+    ],
+    "ma_finger1-3.L_flex": [
+     0.178981435
+    ],
+    "ma_finger2-1.L_flex": [
+     0.4678219
+    ],
+    "ma_finger2-1.L_abd": [
+     0.026002169
+    ],
+    "ma_finger2-2.L_flex": [
+     0.475126179
+    ],
+    "ma_finger2-3.L_flex": [
+     0.175838473
+    ],
+    "ma_finger3-1.L_flex": [
+     0.556786059
+    ],
+    "ma_finger3-1.L_abd": [
+     0.003378871
+    ],
+    "ma_finger3-2.L_flex": [
+     0.545530559
+    ],
+    "ma_finger3-3.L_flex": [
+     0.209877565
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.138559697
+    ],
+    "ma_finger4-1.L_flex": [
+     0.643599737
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.046070272
+    ],
+    "ma_finger4-2.L_flex": [
+     0.61645532
+    ],
+    "ma_finger4-3.L_flex": [
+     0.262059408
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.134141977
+    ],
+    "ma_finger5-1.L_flex": [
+     0.725706427
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.03991007
+    ],
+    "ma_finger5-2.L_flex": [
+     0.686642202
+    ],
+    "ma_finger5-3.L_flex": [
+     0.348950208
+    ],
+    "ma_clavicle.R_prot": [
+     -0.135219287
+    ],
+    "ma_clavicle.R_elev": [
+     0.106214335
+    ],
+    "ma_shoulder01.R_ir": [
+     0.03879168
+    ],
+    "ma_shoulder01.R_ur": [
+     0.307068531
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.082276871
+    ],
+    "ma_upperarm01.R_elev": [
+     1.000470321
+    ],
+    "ma_upperarm01.R_plane": [
+     0.184861018
+    ],
+    "ma_upperarm01.R_rot": [
+     -0.049998567
+    ],
+    "ma_lowerarm01.R_flex": [
+     1.779729597
+    ],
+    "ma_lowerarm01.R_pron": [
+     0.492139147
+    ],
+    "ma_wrist.R_flex": [
+     0.433121776
+    ],
+    "ma_wrist.R_dev": [
+     0.217109242
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.104945859
+    ],
+    "ma_finger1-1.R_flex": [
+     0.247244686
+    ],
+    "ma_finger1-2.R_flex": [
+     0.268673021
+    ],
+    "ma_finger1-3.R_flex": [
+     0.175619522
+    ],
+    "ma_finger2-1.R_flex": [
+     0.492443584
+    ],
+    "ma_finger2-1.R_abd": [
+     0.025554088
+    ],
+    "ma_finger2-2.R_flex": [
+     0.493261145
+    ],
+    "ma_finger2-3.R_flex": [
+     0.175759098
+    ],
+    "ma_finger3-1.R_flex": [
+     0.581059465
+    ],
+    "ma_finger3-1.R_abd": [
+     0.003347659
+    ],
+    "ma_finger3-2.R_flex": [
+     0.563630456
+    ],
+    "ma_finger3-3.R_flex": [
+     0.209831008
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.139194811
+    ],
+    "ma_finger4-1.R_flex": [
+     0.667665624
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.045957181
+    ],
+    "ma_finger4-2.R_flex": [
+     0.634473719
+    ],
+    "ma_finger4-3.R_flex": [
+     0.261973732
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.127919221
+    ],
+    "ma_finger5-1.R_flex": [
+     0.750070099
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.039823528
+    ],
+    "ma_finger5-2.R_flex": [
+     0.704845845
+    ],
+    "ma_finger5-3.R_flex": [
+     0.348911426
+    ],
+    "ma_neck01_flex": [
+     0.045957127
+    ],
+    "ma_neck01_lat": [
+     -0.001608979
+    ],
+    "ma_neck01_twist": [
+     0.000155486
+    ],
+    "ma_head_flex": [
+     0.019485274
+    ],
+    "ma_head_lat": [
+     -0.000286171
+    ],
+    "ma_head_twist": [
+     0.000393501
+    ]
+   },
+   "standing_basket": {
+    "ma_root": [
+     2.244194,
+     2.094839,
+     0.866565,
+     0.70647816,
+     0.02844973,
+     -0.02845963,
+     -0.70658989
+    ],
+    "ma_upperleg01.L_flex": [
+     0.06538982
+    ],
+    "ma_upperleg01.L_abd": [
+     0.08676649
+    ],
+    "ma_upperleg01.L_rot": [
+     0.00350798
+    ],
+    "ma_lowerleg01.L_flex": [
+     0.0060244
+    ],
+    "ma_lowerleg01.L_rot": [
+     -5.334e-05
+    ],
+    "ma_foot.L_tc": [
+     -0.00469508
+    ],
+    "ma_foot.L_st": [
+     -0.04115471
+    ],
+    "ma_upperleg01.R_flex": [
+     0.06497569
+    ],
+    "ma_upperleg01.R_abd": [
+     0.08683604
+    ],
+    "ma_upperleg01.R_rot": [
+     0.00366386
+    ],
+    "ma_lowerleg01.R_flex": [
+     0.00596526
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.00019551
+    ],
+    "ma_foot.R_tc": [
+     -0.00429816
+    ],
+    "ma_foot.R_st": [
+     -0.04113408
+    ],
+    "ma_spine05_flex": [
+     0.00054524
+    ],
+    "ma_spine05_lat": [
+     -2.498e-05
+    ],
+    "ma_spine05_twist": [
+     1.77e-06
+    ],
+    "ma_spine03_flex": [
+     0.00213561
+    ],
+    "ma_spine03_lat": [
+     -5.869e-05
+    ],
+    "ma_spine03_twist": [
+     5.8e-07
+    ],
+    "ma_spine01_flex": [
+     0.01541955
+    ],
+    "ma_spine01_lat": [
+     -0.00019214
+    ],
+    "ma_spine01_twist": [
+     2.543e-05
+    ],
+    "ma_clavicle.L_prot": [
+     0.00944239
+    ],
+    "ma_clavicle.L_elev": [
+     -0.02616966
+    ],
+    "ma_shoulder01.L_ir": [
+     0.00683094
+    ],
+    "ma_shoulder01.L_ur": [
+     0.24271356
+    ],
+    "ma_shoulder01.L_tilt": [
+     -0.01038447
+    ],
+    "ma_upperarm01.L_elev": [
+     0.2370049
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.21047009
+    ],
+    "ma_upperarm01.L_rot": [
+     0.46941787
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.22277091
+    ],
+    "ma_lowerarm01.L_pron": [
+     1.33426774
+    ],
+    "ma_wrist.L_flex": [
+     0.28071909
+    ],
+    "ma_wrist.L_dev": [
+     0.41776331
+    ],
+    "ma_finger1-1.L_abd": [
+     0.08387557
+    ],
+    "ma_finger1-1.L_flex": [
+     0.21329826
+    ],
+    "ma_finger1-2.L_flex": [
+     0.21240978
+    ],
+    "ma_finger1-3.L_flex": [
+     0.14009682
+    ],
+    "ma_finger2-1.L_flex": [
+     0.3898894
+    ],
+    "ma_finger2-1.L_abd": [
+     0.03191884
+    ],
+    "ma_finger2-2.L_flex": [
+     0.34777801
+    ],
+    "ma_finger2-3.L_flex": [
+     0.17439962
+    ],
+    "ma_finger3-1.L_flex": [
+     0.23701471
+    ],
+    "ma_finger3-1.L_abd": [
+     -0.00812223
+    ],
+    "ma_finger3-2.L_flex": [
+     0.33800486
+    ],
+    "ma_finger3-3.L_flex": [
+     0.17424338
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.01546272
+    ],
+    "ma_finger4-1.L_flex": [
+     0.29501746
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.03738756
+    ],
+    "ma_finger4-2.L_flex": [
+     0.34743839
+    ],
+    "ma_finger4-3.L_flex": [
+     0.17431086
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.06204258
+    ],
+    "ma_finger5-1.L_flex": [
+     0.42201435
+    ],
+    "ma_finger5-1.L_abd": [
+     -0.03561441
+    ],
+    "ma_finger5-2.L_flex": [
+     0.34842816
+    ],
+    "ma_finger5-3.L_flex": [
+     0.17442481
+    ],
+    "ma_clavicle.R_prot": [
+     0.00950039
+    ],
+    "ma_clavicle.R_elev": [
+     -0.02663372
+    ],
+    "ma_shoulder01.R_ir": [
+     0.00686126
+    ],
+    "ma_shoulder01.R_ur": [
+     0.24234517
+    ],
+    "ma_shoulder01.R_tilt": [
+     -0.01004653
+    ],
+    "ma_upperarm01.R_elev": [
+     0.2366121
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.21001672
+    ],
+    "ma_upperarm01.R_rot": [
+     0.46930314
+    ],
+    "ma_lowerarm01.R_flex": [
+     1.22264752
+    ],
+    "ma_lowerarm01.R_pron": [
+     1.33386088
+    ],
+    "ma_wrist.R_flex": [
+     0.28059264
+    ],
+    "ma_wrist.R_dev": [
+     0.41686762
+    ],
+    "ma_finger1-1.R_abd": [
+     0.0838787
+    ],
+    "ma_finger1-1.R_flex": [
+     0.21338205
+    ],
+    "ma_finger1-2.R_flex": [
+     0.21248787
+    ],
+    "ma_finger1-3.R_flex": [
+     0.14013748
+    ],
+    "ma_finger2-1.R_flex": [
+     0.3898053
+    ],
+    "ma_finger2-1.R_abd": [
+     0.03186002
+    ],
+    "ma_finger2-2.R_flex": [
+     0.34774958
+    ],
+    "ma_finger2-3.R_flex": [
+     0.1744
+    ],
+    "ma_finger3-1.R_flex": [
+     0.2363099
+    ],
+    "ma_finger3-1.R_abd": [
+     -0.00854913
+    ],
+    "ma_finger3-2.R_flex": [
+     0.33775379
+    ],
+    "ma_finger3-3.R_flex": [
+     0.17426018
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.01547717
+    ],
+    "ma_finger4-1.R_flex": [
+     0.29502878
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.03738278
+    ],
+    "ma_finger4-2.R_flex": [
+     0.34745708
+    ],
+    "ma_finger4-3.R_flex": [
+     0.17431634
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.06208095
+    ],
+    "ma_finger5-1.R_flex": [
+     0.42203216
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.035608
+    ],
+    "ma_finger5-2.R_flex": [
+     0.34843834
+    ],
+    "ma_finger5-3.R_flex": [
+     0.17442821
+    ],
+    "ma_neck01_flex": [
+     0.25458945
+    ],
+    "ma_neck01_lat": [
+     -8.598e-05
+    ],
+    "ma_neck01_twist": [
+     -0.00011736
+    ],
+    "ma_head_flex": [
+     0.02331136
+    ],
+    "ma_head_lat": [
+     -7.503e-05
+    ],
+    "ma_head_twist": [
+     -0.00010633
+    ]
+   },
+   "lap": {
+    "ma_root": [
+     3.47468591,
+     0.75934699,
+     0.50755411,
+     0.70428355,
+     -0.02138057,
+     0.02106198,
+     -0.7092841
+    ],
+    "ma_upperleg01.L_flex": [
+     1.44973789
+    ],
+    "ma_upperleg01.L_abd": [
+     0.09534323
+    ],
+    "ma_upperleg01.L_rot": [
+     0.00715852
+    ],
+    "ma_lowerleg01.L_flex": [
+     1.60470471
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.21908383
+    ],
+    "ma_foot.L_tc": [
+     0.03555596
+    ],
+    "ma_foot.L_st": [
+     -0.16704053
+    ],
+    "ma_upperleg01.R_flex": [
+     1.45218277
+    ],
+    "ma_upperleg01.R_abd": [
+     0.077757
+    ],
+    "ma_upperleg01.R_rot": [
+     -0.01320342
+    ],
+    "ma_lowerleg01.R_flex": [
+     1.60048183
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.25486622
+    ],
+    "ma_foot.R_tc": [
+     0.02201388
+    ],
+    "ma_foot.R_st": [
+     -0.18906051
+    ],
+    "ma_spine05_flex": [
+     -0.03230787
+    ],
+    "ma_spine05_lat": [
+     0.00036339
+    ],
+    "ma_spine05_twist": [
+     -0.00032019
+    ],
+    "ma_spine03_flex": [
+     0.03125993
+    ],
+    "ma_spine03_lat": [
+     0.00513411
+    ],
+    "ma_spine03_twist": [
+     -0.00089004
+    ],
+    "ma_spine01_flex": [
+     0.03716929
+    ],
+    "ma_spine01_lat": [
+     0.00954368
+    ],
+    "ma_spine01_twist": [
+     -0.00011978
+    ],
+    "ma_clavicle.L_prot": [
+     -0.06076267
+    ],
+    "ma_clavicle.L_elev": [
+     0.019692
+    ],
+    "ma_shoulder01.L_ir": [
+     0.037562
+    ],
+    "ma_shoulder01.L_ur": [
+     0.11544413
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.05889321
+    ],
+    "ma_upperarm01.L_elev": [
+     0.30425572
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.09246792
+    ],
+    "ma_upperarm01.L_rot": [
+     0.85183503
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.64977315
+    ],
+    "ma_lowerarm01.L_pron": [
+     0.88051875
+    ],
+    "ma_wrist.L_flex": [
+     -0.39309149
+    ],
+    "ma_wrist.L_dev": [
+     -0.01073483
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.13431423
+    ],
+    "ma_finger1-1.L_flex": [
+     0.22290532
+    ],
+    "ma_finger1-2.L_flex": [
+     0.26595776
+    ],
+    "ma_finger1-3.L_flex": [
+     0.17505019
+    ],
+    "ma_finger2-1.L_flex": [
+     0.64034184
+    ],
+    "ma_finger2-1.L_abd": [
+     0.00684239
+    ],
+    "ma_finger2-2.L_flex": [
+     0.6020895
+    ],
+    "ma_finger2-3.L_flex": [
+     0.19046399
+    ],
+    "ma_finger3-1.L_flex": [
+     0.682206
+    ],
+    "ma_finger3-1.L_abd": [
+     0.05278945
+    ],
+    "ma_finger3-2.L_flex": [
+     0.65485119
+    ],
+    "ma_finger3-3.L_flex": [
+     0.21780523
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.03410874
+    ],
+    "ma_finger4-1.L_flex": [
+     0.78957514
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.05220551
+    ],
+    "ma_finger4-2.L_flex": [
+     0.739246
+    ],
+    "ma_finger4-3.L_flex": [
+     0.2744836
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.10789984
+    ],
+    "ma_finger5-1.L_flex": [
+     1.04007258
+    ],
+    "ma_finger5-1.L_abd": [
+     0.10286483
+    ],
+    "ma_finger5-2.L_flex": [
+     0.86523355
+    ],
+    "ma_finger5-3.L_flex": [
+     0.37187411
+    ],
+    "ma_clavicle.R_prot": [
+     -0.05294979
+    ],
+    "ma_clavicle.R_elev": [
+     0.01656346
+    ],
+    "ma_shoulder01.R_ir": [
+     0.03297567
+    ],
+    "ma_shoulder01.R_ur": [
+     0.0956169
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.05236518
+    ],
+    "ma_upperarm01.R_elev": [
+     0.24514019
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.0886027
+    ],
+    "ma_upperarm01.R_rot": [
+     0.77874307
+    ],
+    "ma_lowerarm01.R_flex": [
+     1.62141398
+    ],
+    "ma_lowerarm01.R_pron": [
+     0.94759511
+    ],
+    "ma_wrist.R_flex": [
+     -0.29623694
+    ],
+    "ma_wrist.R_dev": [
+     -0.02824093
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.13460173
+    ],
+    "ma_finger1-1.R_flex": [
+     0.22220975
+    ],
+    "ma_finger1-2.R_flex": [
+     0.26579517
+    ],
+    "ma_finger1-3.R_flex": [
+     0.17505912
+    ],
+    "ma_finger2-1.R_flex": [
+     0.63511436
+    ],
+    "ma_finger2-1.R_abd": [
+     0.00712706
+    ],
+    "ma_finger2-2.R_flex": [
+     0.59876501
+    ],
+    "ma_finger2-3.R_flex": [
+     0.18991994
+    ],
+    "ma_finger3-1.R_flex": [
+     0.66019892
+    ],
+    "ma_finger3-1.R_abd": [
+     0.05305485
+    ],
+    "ma_finger3-2.R_flex": [
+     0.64034507
+    ],
+    "ma_finger3-3.R_flex": [
+     0.21553858
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.0333955
+    ],
+    "ma_finger4-1.R_flex": [
+     0.77192042
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.05200322
+    ],
+    "ma_finger4-2.R_flex": [
+     0.72760373
+    ],
+    "ma_finger4-3.R_flex": [
+     0.27266785
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.09070398
+    ],
+    "ma_finger5-1.R_flex": [
+     1.0400377
+    ],
+    "ma_finger5-1.R_abd": [
+     0.10297493
+    ],
+    "ma_finger5-2.R_flex": [
+     0.86524351
+    ],
+    "ma_finger5-3.R_flex": [
+     0.37187956
+    ],
+    "ma_neck01_flex": [
+     0.23671272
+    ],
+    "ma_neck01_lat": [
+     0.00336724
+    ],
+    "ma_neck01_twist": [
+     0.00025767
+    ],
+    "ma_head_flex": [
+     0.01228209
+    ],
+    "ma_head_lat": [
+     0.00044854
+    ],
+    "ma_head_twist": [
+     8.755e-05
+    ],
+    "glider_cushion_j0_0": [
+     -0.0115557
+    ],
+    "glider_cushion_j0_1": [
+     -0.01489786
+    ],
+    "glider_cushion_j0_2": [
+     -0.01628978
+    ],
+    "glider_cushion_j0_3": [
+     -0.01063313
+    ],
+    "glider_cushion_j0_4": [
+     -0.00758914
+    ],
+    "glider_cushion_j1_0": [
+     -0.01399139
+    ],
+    "glider_cushion_j1_1": [
+     -0.02429704
+    ],
+    "glider_cushion_j1_2": [
+     -0.02892006
+    ],
+    "glider_cushion_j1_3": [
+     -0.01333703
+    ],
+    "glider_cushion_j1_4": [
+     -0.00833971
+    ],
+    "glider_cushion_j2_0": [
+     -0.01311711
+    ],
+    "glider_cushion_j2_1": [
+     -0.01760427
+    ],
+    "glider_cushion_j2_2": [
+     -0.01946835
+    ],
+    "glider_cushion_j2_3": [
+     -0.01212373
+    ],
+    "glider_cushion_j2_4": [
+     -0.00826282
+    ],
+    "glider_cushion_j3_0": [
+     -0.01431425
+    ],
+    "glider_cushion_j3_1": [
+     -0.02233669
+    ],
+    "glider_cushion_j3_2": [
+     -0.02895953
+    ],
+    "glider_cushion_j3_3": [
+     -0.01348858
+    ],
+    "glider_cushion_j3_4": [
+     -0.00845644
+    ],
+    "glider_cushion_j4_0": [
+     -0.01283502
+    ],
+    "glider_cushion_j4_1": [
+     -0.01777331
+    ],
+    "glider_cushion_j4_2": [
+     -0.01772151
+    ],
+    "glider_cushion_j4_3": [
+     -0.01115892
+    ],
+    "glider_cushion_j4_4": [
+     -0.00784615
+    ],
+    "mb_root": [
+     3.21438498,
+     0.7561015,
+     0.58596594,
+     0.67943008,
+     -0.14212306,
+     0.12499369,
+     -0.70890929
+    ],
+    "mb_upperleg01.L_flex": [
+     1.29718759
+    ],
+    "mb_upperleg01.L_abd": [
+     0.21643763
+    ],
+    "mb_upperleg01.L_rot": [
+     -0.19526434
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.16810091
+    ],
+    "mb_lowerleg01.L_rot": [
+     0.0390475
+    ],
+    "mb_foot.L_tc": [
+     -0.44577306
+    ],
+    "mb_foot.L_st": [
+     -0.07937676
+    ],
+    "mb_upperleg01.R_flex": [
+     1.35500882
+    ],
+    "mb_upperleg01.R_abd": [
+     0.26653261
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.15539043
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.23737294
+    ],
+    "mb_lowerleg01.R_rot": [
+     0.01375098
+    ],
+    "mb_foot.R_tc": [
+     -0.42190444
+    ],
+    "mb_foot.R_st": [
+     -0.08765643
+    ],
+    "mb_spine05_flex": [
+     0.12618747
+    ],
+    "mb_spine05_lat": [
+     0.01479496
+    ],
+    "mb_spine05_twist": [
+     0.01032981
+    ],
+    "mb_spine03_flex": [
+     0.0629372
+    ],
+    "mb_spine03_lat": [
+     0.0266384
+    ],
+    "mb_spine03_twist": [
+     -0.00019624
+    ],
+    "mb_spine01_flex": [
+     0.10124044
+    ],
+    "mb_spine01_lat": [
+     -0.00465995
+    ],
+    "mb_spine01_twist": [
+     -0.00130848
+    ],
+    "mb_clavicle.L_prot": [
+     -0.20851433
+    ],
+    "mb_clavicle.L_elev": [
+     0.070645
+    ],
+    "mb_shoulder01.L_ir": [
+     0.16969995
+    ],
+    "mb_shoulder01.L_ur": [
+     0.43190908
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.25227331
+    ],
+    "mb_upperarm01.L_elev": [
+     1.09988449
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.15477235
+    ],
+    "mb_upperarm01.L_rot": [
+     0.45338944
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.80869356
+    ],
+    "mb_lowerarm01.L_pron": [
+     -0.02511333
+    ],
+    "mb_wrist.L_flex": [
+     0.04947803
+    ],
+    "mb_wrist.L_dev": [
+     0.02712425
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.13342434
+    ],
+    "mb_finger1-1.L_flex": [
+     0.21488546
+    ],
+    "mb_finger1-2.L_flex": [
+     0.26265464
+    ],
+    "mb_finger1-3.L_flex": [
+     0.17465848
+    ],
+    "mb_finger2-1.L_flex": [
+     0.52625415
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03384562
+    ],
+    "mb_finger2-2.L_flex": [
+     0.48979962
+    ],
+    "mb_finger2-3.L_flex": [
+     0.17466543
+    ],
+    "mb_finger3-1.L_flex": [
+     0.61384223
+    ],
+    "mb_finger3-1.L_abd": [
+     0.05033488
+    ],
+    "mb_finger3-2.L_flex": [
+     0.55942481
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20952466
+    ],
+    "mb_metacarpal3.L_flex": [
+     0.03980783
+    ],
+    "mb_finger4-1.L_flex": [
+     0.70041651
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.08876972
+    ],
+    "mb_finger4-2.L_flex": [
+     0.62885689
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26181534
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.07320835
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78639266
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.07131423
+    ],
+    "mb_finger5-2.L_flex": [
+     0.66319008
+    ],
+    "mb_finger5-3.L_flex": [
+     0.34897493
+    ],
+    "mb_clavicle.R_prot": [
+     -0.20838988
+    ],
+    "mb_clavicle.R_elev": [
+     0.0702325
+    ],
+    "mb_shoulder01.R_ir": [
+     0.16781035
+    ],
+    "mb_shoulder01.R_ur": [
+     0.42992345
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.25121586
+    ],
+    "mb_upperarm01.R_elev": [
+     1.09596115
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.16194032
+    ],
+    "mb_upperarm01.R_rot": [
+     0.43355003
+    ],
+    "mb_lowerarm01.R_flex": [
+     1.80163906
+    ],
+    "mb_lowerarm01.R_pron": [
+     -0.02390954
+    ],
+    "mb_wrist.R_flex": [
+     0.04697472
+    ],
+    "mb_wrist.R_dev": [
+     0.02668432
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.13266289
+    ],
+    "mb_finger1-1.R_flex": [
+     0.21540261
+    ],
+    "mb_finger1-2.R_flex": [
+     0.26277087
+    ],
+    "mb_finger1-3.R_flex": [
+     0.1746881
+    ],
+    "mb_finger2-1.R_flex": [
+     0.52709345
+    ],
+    "mb_finger2-1.R_abd": [
+     0.03370356
+    ],
+    "mb_finger2-2.R_flex": [
+     0.49000227
+    ],
+    "mb_finger2-3.R_flex": [
+     0.1746871
+    ],
+    "mb_finger3-1.R_flex": [
+     0.61463749
+    ],
+    "mb_finger3-1.R_abd": [
+     0.04995405
+    ],
+    "mb_finger3-2.R_flex": [
+     0.55959291
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20953679
+    ],
+    "mb_metacarpal3.R_flex": [
+     0.04034432
+    ],
+    "mb_finger4-1.R_flex": [
+     0.70075199
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08898939
+    ],
+    "mb_finger4-2.R_flex": [
+     0.62897034
+    ],
+    "mb_finger4-3.R_flex": [
+     0.26183092
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.07359001
+    ],
+    "mb_finger5-1.R_flex": [
+     0.78667715
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.07153987
+    ],
+    "mb_finger5-2.R_flex": [
+     0.6632777
+    ],
+    "mb_finger5-3.R_flex": [
+     0.34897152
+    ],
+    "mb_neck01_flex": [
+     -0.02330415
+    ],
+    "mb_neck01_lat": [
+     -0.00456951
+    ],
+    "mb_neck01_twist": [
+     -0.0007262
+    ],
+    "mb_head_flex": [
+     0.03013412
+    ],
+    "mb_head_lat": [
+     -0.00089476
+    ],
+    "mb_head_twist": [
+     -0.0012932
+    ]
+   },
+   "glider_shoulder_rx": {
+    "ma_root": [
+     3.47621321,
+     0.75917298,
+     0.51242986,
+     0.7056239,
+     -0.00879593,
+     0.01226588,
+     -0.70842578
+    ],
+    "ma_upperleg01.L_flex": [
+     1.47526076
+    ],
+    "ma_upperleg01.L_abd": [
+     0.08028859
+    ],
+    "ma_upperleg01.L_rot": [
+     0.01201688
+    ],
+    "ma_lowerleg01.L_flex": [
+     1.59811983
+    ],
+    "ma_lowerleg01.L_rot": [
+     0.21242512
+    ],
+    "ma_foot.L_tc": [
+     0.03355655
+    ],
+    "ma_foot.L_st": [
+     -0.16802233
+    ],
+    "ma_upperleg01.R_flex": [
+     1.47346632
+    ],
+    "ma_upperleg01.R_abd": [
+     0.05563309
+    ],
+    "ma_upperleg01.R_rot": [
+     -0.01883275
+    ],
+    "ma_lowerleg01.R_flex": [
+     1.5892902
+    ],
+    "ma_lowerleg01.R_rot": [
+     0.27257794
+    ],
+    "ma_foot.R_tc": [
+     0.01026215
+    ],
+    "ma_foot.R_st": [
+     -0.20778274
+    ],
+    "ma_spine05_flex": [
+     0.07105315
+    ],
+    "ma_spine05_lat": [
+     0.00067433
+    ],
+    "ma_spine05_twist": [
+     -0.00021628
+    ],
+    "ma_spine03_flex": [
+     0.08191049
+    ],
+    "ma_spine03_lat": [
+     0.00797068
+    ],
+    "ma_spine03_twist": [
+     -0.00102553
+    ],
+    "ma_spine01_flex": [
+     0.05395951
+    ],
+    "ma_spine01_lat": [
+     0.01076768
+    ],
+    "ma_spine01_twist": [
+     -0.00015598
+    ],
+    "ma_clavicle.L_prot": [
+     -0.13116671
+    ],
+    "ma_clavicle.L_elev": [
+     0.04225494
+    ],
+    "ma_shoulder01.L_ir": [
+     0.07346759
+    ],
+    "ma_shoulder01.L_ur": [
+     0.24151689
+    ],
+    "ma_shoulder01.L_tilt": [
+     0.13779021
+    ],
+    "ma_upperarm01.L_elev": [
+     0.68391523
+    ],
+    "ma_upperarm01.L_plane": [
+     -0.3207789
+    ],
+    "ma_upperarm01.L_rot": [
+     1.38258403
+    ],
+    "ma_lowerarm01.L_flex": [
+     1.51899635
+    ],
+    "ma_lowerarm01.L_pron": [
+     1.40311083
+    ],
+    "ma_wrist.L_flex": [
+     -0.24953608
+    ],
+    "ma_wrist.L_dev": [
+     0.25761198
+    ],
+    "ma_finger1-1.L_abd": [
+     -0.14148749
+    ],
+    "ma_finger1-1.L_flex": [
+     0.20787541
+    ],
+    "ma_finger1-2.L_flex": [
+     0.26161468
+    ],
+    "ma_finger1-3.L_flex": [
+     0.17450571
+    ],
+    "ma_finger2-1.L_flex": [
+     0.5253333
+    ],
+    "ma_finger2-1.L_abd": [
+     0.03501907
+    ],
+    "ma_finger2-2.L_flex": [
+     0.52512469
+    ],
+    "ma_finger2-3.L_flex": [
+     0.17474739
+    ],
+    "ma_finger3-1.L_flex": [
+     0.61470929
+    ],
+    "ma_finger3-1.L_abd": [
+     0.0178021
+    ],
+    "ma_finger3-2.L_flex": [
+     0.59683412
+    ],
+    "ma_finger3-3.L_flex": [
+     0.20939281
+    ],
+    "ma_metacarpal3.L_flex": [
+     0.03339953
+    ],
+    "ma_finger4-1.L_flex": [
+     0.70386681
+    ],
+    "ma_finger4-1.L_abd": [
+     -0.0345545
+    ],
+    "ma_finger4-2.L_flex": [
+     0.66788975
+    ],
+    "ma_finger4-3.L_flex": [
+     0.2617918
+    ],
+    "ma_metacarpal4.L_flex": [
+     0.02195275
+    ],
+    "ma_finger5-1.L_flex": [
+     0.76653503
+    ],
+    "ma_finger5-1.L_abd": [
+     0.1959964
+    ],
+    "ma_finger5-2.L_flex": [
+     0.68335332
+    ],
+    "ma_finger5-3.L_flex": [
+     0.31897945
+    ],
+    "ma_clavicle.R_prot": [
+     -0.05581525
+    ],
+    "ma_clavicle.R_elev": [
+     0.00581597
+    ],
+    "ma_shoulder01.R_ir": [
+     0.04674597
+    ],
+    "ma_shoulder01.R_ur": [
+     0.11106656
+    ],
+    "ma_shoulder01.R_tilt": [
+     0.07123115
+    ],
+    "ma_upperarm01.R_elev": [
+     0.30036708
+    ],
+    "ma_upperarm01.R_plane": [
+     -0.0632472
+    ],
+    "ma_upperarm01.R_rot": [
+     0.67274578
+    ],
+    "ma_lowerarm01.R_flex": [
+     1.5347688
+    ],
+    "ma_lowerarm01.R_pron": [
+     -1.21278903
+    ],
+    "ma_wrist.R_flex": [
+     0.09581977
+    ],
+    "ma_wrist.R_dev": [
+     0.36073382
+    ],
+    "ma_finger1-1.R_abd": [
+     -0.13337496
+    ],
+    "ma_finger1-1.R_flex": [
+     0.21594766
+    ],
+    "ma_finger1-2.R_flex": [
+     0.26228497
+    ],
+    "ma_finger1-3.R_flex": [
+     0.17445286
+    ],
+    "ma_finger2-1.R_flex": [
+     0.52621358
+    ],
+    "ma_finger2-1.R_abd": [
+     0.03389045
+    ],
+    "ma_finger2-2.R_flex": [
+     0.52363277
+    ],
+    "ma_finger2-3.R_flex": [
+     0.17448976
+    ],
+    "ma_finger3-1.R_flex": [
+     0.61341899
+    ],
+    "ma_finger3-1.R_abd": [
+     0.01670562
+    ],
+    "ma_finger3-2.R_flex": [
+     0.59312757
+    ],
+    "ma_finger3-3.R_flex": [
+     0.2093087
+    ],
+    "ma_metacarpal3.R_flex": [
+     0.12274033
+    ],
+    "ma_finger4-1.R_flex": [
+     0.6990748
+    ],
+    "ma_finger4-1.R_abd": [
+     -0.0352605
+    ],
+    "ma_finger4-2.R_flex": [
+     0.66254675
+    ],
+    "ma_finger4-3.R_flex": [
+     0.26162518
+    ],
+    "ma_metacarpal4.R_flex": [
+     0.15118001
+    ],
+    "ma_finger5-1.R_flex": [
+     0.78532669
+    ],
+    "ma_finger5-1.R_abd": [
+     -0.03476766
+    ],
+    "ma_finger5-2.R_flex": [
+     0.73257253
+    ],
+    "ma_finger5-3.R_flex": [
+     0.34892315
+    ],
+    "ma_neck01_flex": [
+     0.26091185
+    ],
+    "ma_neck01_lat": [
+     0.00496224
+    ],
+    "ma_neck01_twist": [
+     0.00037512
+    ],
+    "ma_head_flex": [
+     0.01735141
+    ],
+    "ma_head_lat": [
+     0.00061639
+    ],
+    "ma_head_twist": [
+     9.652e-05
+    ],
+    "glider_cushion_j0_0": [
+     -0.01021626
+    ],
+    "glider_cushion_j0_1": [
+     -0.01307047
+    ],
+    "glider_cushion_j0_2": [
+     -0.01380857
+    ],
+    "glider_cushion_j0_3": [
+     -0.00928398
+    ],
+    "glider_cushion_j0_4": [
+     -0.00671487
+    ],
+    "glider_cushion_j1_0": [
+     -0.0124702
+    ],
+    "glider_cushion_j1_1": [
+     -0.02172183
+    ],
+    "glider_cushion_j1_2": [
+     -0.02597555
+    ],
+    "glider_cushion_j1_3": [
+     -0.01197049
+    ],
+    "glider_cushion_j1_4": [
+     -0.00750321
+    ],
+    "glider_cushion_j2_0": [
+     -0.0117076
+    ],
+    "glider_cushion_j2_1": [
+     -0.01596681
+    ],
+    "glider_cushion_j2_2": [
+     -0.0177961
+    ],
+    "glider_cushion_j2_3": [
+     -0.01110448
+    ],
+    "glider_cushion_j2_4": [
+     -0.00757587
+    ],
+    "glider_cushion_j3_0": [
+     -0.01253961
+    ],
+    "glider_cushion_j3_1": [
+     -0.0206251
+    ],
+    "glider_cushion_j3_2": [
+     -0.02703562
+    ],
+    "glider_cushion_j3_3": [
+     -0.01262773
+    ],
+    "glider_cushion_j3_4": [
+     -0.00790785
+    ],
+    "glider_cushion_j4_0": [
+     -0.01113906
+    ],
+    "glider_cushion_j4_1": [
+     -0.01530803
+    ],
+    "glider_cushion_j4_2": [
+     -0.0176173
+    ],
+    "glider_cushion_j4_3": [
+     -0.01077683
+    ],
+    "glider_cushion_j4_4": [
+     -0.00747387
+    ],
+    "mb_root": [
+     3.17213369,
+     0.56359571,
+     0.64537957,
+     0.41481338,
+     -0.22197606,
+     0.015061,
+     0.8822866
+    ],
+    "mb_upperleg01.L_flex": [
+     1.71756449
+    ],
+    "mb_upperleg01.L_abd": [
+     1.02783392
+    ],
+    "mb_upperleg01.L_rot": [
+     0.45146085
+    ],
+    "mb_lowerleg01.L_flex": [
+     1.60359025
+    ],
+    "mb_lowerleg01.L_rot": [
+     0.04581601
+    ],
+    "mb_foot.L_tc": [
+     -0.2372237
+    ],
+    "mb_foot.L_st": [
+     -0.09097411
+    ],
+    "mb_upperleg01.R_flex": [
+     1.46357617
+    ],
+    "mb_upperleg01.R_abd": [
+     0.66000666
+    ],
+    "mb_upperleg01.R_rot": [
+     -0.1224168
+    ],
+    "mb_lowerleg01.R_flex": [
+     1.43436294
+    ],
+    "mb_lowerleg01.R_rot": [
+     0.08822394
+    ],
+    "mb_foot.R_tc": [
+     -0.11868767
+    ],
+    "mb_foot.R_st": [
+     0.13165638
+    ],
+    "mb_spine05_flex": [
+     -0.0112537
+    ],
+    "mb_spine05_lat": [
+     -0.00034221
+    ],
+    "mb_spine05_twist": [
+     -0.00077801
+    ],
+    "mb_spine03_flex": [
+     -0.03037373
+    ],
+    "mb_spine03_lat": [
+     0.02033832
+    ],
+    "mb_spine03_twist": [
+     0.00045604
+    ],
+    "mb_spine01_flex": [
+     0.01003399
+    ],
+    "mb_spine01_lat": [
+     0.02085698
+    ],
+    "mb_spine01_twist": [
+     0.0032405
+    ],
+    "mb_clavicle.L_prot": [
+     -0.18529766
+    ],
+    "mb_clavicle.L_elev": [
+     0.05542979
+    ],
+    "mb_shoulder01.L_ir": [
+     0.10641153
+    ],
+    "mb_shoulder01.L_ur": [
+     0.34372743
+    ],
+    "mb_shoulder01.L_tilt": [
+     0.20144694
+    ],
+    "mb_upperarm01.L_elev": [
+     0.89460011
+    ],
+    "mb_upperarm01.L_plane": [
+     -0.30893985
+    ],
+    "mb_upperarm01.L_rot": [
+     -0.80184708
+    ],
+    "mb_lowerarm01.L_flex": [
+     1.49243209
+    ],
+    "mb_lowerarm01.L_pron": [
+     -0.00276801
+    ],
+    "mb_wrist.L_flex": [
+     0.01352117
+    ],
+    "mb_wrist.L_dev": [
+     -0.0029395
+    ],
+    "mb_finger1-1.L_abd": [
+     -0.13912531
+    ],
+    "mb_finger1-1.L_flex": [
+     0.21243436
+    ],
+    "mb_finger1-2.L_flex": [
+     0.26310977
+    ],
+    "mb_finger1-3.L_flex": [
+     0.17475342
+    ],
+    "mb_finger2-1.L_flex": [
+     0.5232574
+    ],
+    "mb_finger2-1.L_abd": [
+     0.03362124
+    ],
+    "mb_finger2-2.L_flex": [
+     0.48854683
+    ],
+    "mb_finger2-3.L_flex": [
+     0.17450662
+    ],
+    "mb_finger3-1.L_flex": [
+     0.60974847
+    ],
+    "mb_finger3-1.L_abd": [
+     0.05068697
+    ],
+    "mb_finger3-2.L_flex": [
+     0.55816041
+    ],
+    "mb_finger3-3.L_flex": [
+     0.20939471
+    ],
+    "mb_metacarpal3.L_flex": [
+     0.03404314
+    ],
+    "mb_finger4-1.L_flex": [
+     0.69739049
+    ],
+    "mb_finger4-1.L_abd": [
+     -0.08848218
+    ],
+    "mb_finger4-2.L_flex": [
+     0.62799396
+    ],
+    "mb_finger4-3.L_flex": [
+     0.26175163
+    ],
+    "mb_metacarpal4.L_flex": [
+     0.06875937
+    ],
+    "mb_finger5-1.L_flex": [
+     0.78440676
+    ],
+    "mb_finger5-1.L_abd": [
+     -0.07050377
+    ],
+    "mb_finger5-2.L_flex": [
+     0.6628122
+    ],
+    "mb_finger5-3.L_flex": [
+     0.34903877
+    ],
+    "mb_clavicle.R_prot": [
+     -0.29216867
+    ],
+    "mb_clavicle.R_elev": [
+     0.10641979
+    ],
+    "mb_shoulder01.R_ir": [
+     0.27814553
+    ],
+    "mb_shoulder01.R_ur": [
+     0.64289066
+    ],
+    "mb_shoulder01.R_tilt": [
+     0.37522853
+    ],
+    "mb_upperarm01.R_elev": [
+     1.61437063
+    ],
+    "mb_upperarm01.R_plane": [
+     -0.05391268
+    ],
+    "mb_upperarm01.R_rot": [
+     -0.75121638
+    ],
+    "mb_lowerarm01.R_flex": [
+     1.72403676
+    ],
+    "mb_lowerarm01.R_pron": [
+     0.00761679
+    ],
+    "mb_wrist.R_flex": [
+     0.02322576
+    ],
+    "mb_wrist.R_dev": [
+     -0.07075313
+    ],
+    "mb_finger1-1.R_abd": [
+     -0.1459797
+    ],
+    "mb_finger1-1.R_flex": [
+     0.2053981
+    ],
+    "mb_finger1-2.R_flex": [
+     0.26077122
+    ],
+    "mb_finger1-3.R_flex": [
+     0.17410895
+    ],
+    "mb_finger2-1.R_flex": [
+     0.51950205
+    ],
+    "mb_finger2-1.R_abd": [
+     0.03610961
+    ],
+    "mb_finger2-2.R_flex": [
+     0.48641971
+    ],
+    "mb_finger2-3.R_flex": [
+     0.17413619
+    ],
+    "mb_finger3-1.R_flex": [
+     0.60640211
+    ],
+    "mb_finger3-1.R_abd": [
+     0.05566628
+    ],
+    "mb_finger3-2.R_flex": [
+     0.5563161
+    ],
+    "mb_finger3-3.R_flex": [
+     0.20906527
+    ],
+    "mb_metacarpal3.R_flex": [
+     0.03317638
+    ],
+    "mb_finger4-1.R_flex": [
+     0.69433995
+    ],
+    "mb_finger4-1.R_abd": [
+     -0.08437273
+    ],
+    "mb_finger4-2.R_flex": [
+     0.62648548
+    ],
+    "mb_finger4-3.R_flex": [
+     0.26148477
+    ],
+    "mb_metacarpal4.R_flex": [
+     0.06856922
+    ],
+    "mb_finger5-1.R_flex": [
+     0.78287611
+    ],
+    "mb_finger5-1.R_abd": [
+     -0.06623721
+    ],
+    "mb_finger5-2.R_flex": [
+     0.66208186
+    ],
+    "mb_finger5-3.R_flex": [
+     0.34895341
+    ],
+    "mb_neck01_flex": [
+     0.01919075
+    ],
+    "mb_neck01_lat": [
+     0.07114477
+    ],
+    "mb_neck01_twist": [
+     0.00255371
+    ],
+    "mb_head_flex": [
+     -0.11790182
+    ],
+    "mb_head_lat": [
+     0.01708249
+    ],
+    "mb_head_twist": [
+     0.00465057
     ]
    }
   },
   "opening": "default (carer glider, infant crib)",
   "seconds": 12.0,
-  "note": "carer: whole settled joint state (poses), not a vertical sink"
+  "note": "Native nursery loads, named by opening. Replay only for the listed people, postures and support frames.",
+  "bindings": {
+   "glider": [
+    [
+     "mother",
+     "glider",
+     "glider"
+    ]
+   ],
+   "crib": [
+    [
+     "baby",
+     "crib",
+     "crib"
+    ]
+   ],
+   "glider_rx": [
+    [
+     "mother",
+     "glider_rx",
+     "glider"
+    ]
+   ],
+   "changing": [
+    [
+     "baby",
+     "changing",
+     "changing"
+    ]
+   ],
+   "changing_rx": [
+    [
+     "mother",
+     "changing_rx",
+     "changing_hand"
+    ],
+    [
+     "baby",
+     "changing_rx",
+     "changing_hand"
+    ]
+   ],
+   "changing_hand": [
+    [
+     "mother",
+     "changing_hand",
+     "changing_hand"
+    ],
+    [
+     "baby",
+     "changing_hand",
+     "changing_hand"
+    ]
+   ],
+   "mat": [
+    [
+     "baby",
+     "mat",
+     "mat"
+    ]
+   ],
+   "mat_sitting": [
+    [
+     "baby",
+     "mat_sitting",
+     "mat_sit_baby"
+    ]
+   ],
+   "kneel_mat": [
+    [
+     "mother",
+     "kneel_mat",
+     "kneel_mat"
+    ]
+   ],
+   "stand": [
+    [
+     "mother",
+     "stand",
+     "stand"
+    ]
+   ],
+   "stand_rx": [
+    [
+     "mother",
+     "stand_rx",
+     "stand"
+    ]
+   ],
+   "stand@door": [
+    [
+     "mother",
+     "stand",
+     "door"
+    ]
+   ],
+   "kneel_crib": [
+    [
+     "mother",
+     "kneel_crib",
+     "kneel_crib"
+    ]
+   ],
+   "standing_basket": [
+    [
+     "mother",
+     "standing_basket",
+     "basket"
+    ]
+   ],
+   "lap": [
+    [
+     "mother",
+     "lap",
+     "glider"
+    ],
+    [
+     "baby",
+     "lap",
+     "glider"
+    ]
+   ],
+   "glider_shoulder_rx": [
+    [
+     "mother",
+     "glider_shoulder_rx",
+     "glider"
+    ],
+    [
+     "baby",
+     "glider_shoulder_rx",
+     "glider"
+    ]
+   ]
+  },
+  "spring_deg": {
+   "baby/crib": {
+    "wrist.R": {
+     "flex": 6.8206,
+     "dev": -7.1968
+    }
+   },
+   "mother/kneel_crib": {
+    "upperleg01.L": {
+     "flex": 24.00920489,
+     "abd": 6.14883193,
+     "rot": 2.06393488
+    },
+    "lowerleg01.L": {
+     "flex": 120.97343128,
+     "rot": 22.44702807
+    },
+    "foot.L": {
+     "tc": 13.14056331,
+     "st": -19.14056331
+    },
+    "upperleg01.R": {
+     "flex": 24.25820924,
+     "abd": 7.74237005,
+     "rot": 2.3317341
+    },
+    "lowerleg01.R": {
+     "flex": 120.85566038,
+     "rot": 19.51886758
+    },
+    "foot.R": {
+     "tc": 13.14056331,
+     "st": -19.14056331
+    },
+    "spine05": {
+     "flex": -3.37912365,
+     "lat": 0.06917866,
+     "twist": 0.04018996
+    },
+    "spine03": {
+     "flex": -1.51639131,
+     "lat": 0.23411763,
+     "twist": 0.05364184
+    },
+    "spine01": {
+     "flex": -1.48960821,
+     "lat": 0.21976428,
+     "twist": 0.08408423
+    },
+    "clavicle.L": {
+     "prot": -13.03890542,
+     "elev": 10.9625084
+    },
+    "shoulder01.L": {
+     "ir": -9.66338355,
+     "ur": 11.7994016,
+     "tilt": 2.04402855
+    },
+    "upperarm01.L": {
+     "elev": 59.96226354,
+     "plane": 11.33504863,
+     "rot": -1.27232886
+    },
+    "lowerarm01.L": {
+     "flex": 94.91351634,
+     "pron": 30.30159941
+    },
+    "wrist.L": {
+     "flex": 31.96455922,
+     "dev": 2.6533298
+    },
+    "clavicle.R": {
+     "prot": -6.80599673,
+     "elev": 10.97859899
+    },
+    "shoulder01.R": {
+     "ir": -6.99805826,
+     "ur": 11.76487154,
+     "tilt": -3.19481696
+    },
+    "upperarm01.R": {
+     "elev": 65.14894779,
+     "plane": 12.21770492,
+     "rot": -3.14120852
+    },
+    "lowerarm01.R": {
+     "flex": 102.25046978,
+     "pron": 28.67169844
+    },
+    "wrist.R": {
+     "flex": 25.68810202,
+     "dev": 12.53429161
+    },
+    "neck01": {
+     "flex": -2.0630459,
+     "lat": 0.21172562,
+     "twist": 0.0478848
+    },
+    "head": {
+     "flex": 0.21321297,
+     "lat": 0.01468746,
+     "twist": 0.05456194
+    }
+   },
+   "mother/lap": {
+    "spine05": {
+     "flex": -2.167276,
+     "lat": 0.003845,
+     "twist": -0.027567
+    },
+    "spine03": {
+     "flex": 0.461026,
+     "lat": 0.201419,
+     "twist": -0.071339
+    },
+    "spine01": {
+     "flex": 1.628495,
+     "lat": 0.366879,
+     "twist": -0.01462
+    },
+    "upperarm01.L": {
+     "elev": 15.850693,
+     "plane": -3.622399,
+     "rot": 50.129295
+    },
+    "lowerarm01.L": {
+     "flex": 98.278039,
+     "pron": 52.805619
+    },
+    "wrist.L": {
+     "flex": -19.736391,
+     "dev": 0.933142
+    },
+    "upperarm01.R": {
+     "elev": 12.663905,
+     "plane": -3.869338,
+     "rot": 45.997528
+    },
+    "lowerarm01.R": {
+     "flex": 96.503639,
+     "pron": 56.180941
+    },
+    "wrist.R": {
+     "flex": -14.02745,
+     "dev": 0.33764
+    }
+   },
+   "mother/glider_shoulder_rx": {
+    "spine05": {
+     "flex": 2.95938,
+     "lat": -0.007151,
+     "twist": -0.0094
+    },
+    "spine03": {
+     "flex": 2.067247,
+     "lat": 0.1816,
+     "twist": -0.0528
+    },
+    "spine01": {
+     "flex": 2.040673,
+     "lat": 0.3483,
+     "twist": 0.0393
+    },
+    "upperarm01.L": {
+     "elev": 40.429181,
+     "plane": -18.417984,
+     "rot": 80.280296
+    },
+    "lowerarm01.L": {
+     "flex": 89.970089,
+     "pron": 77.555488
+    },
+    "wrist.L": {
+     "flex": -11.313758,
+     "dev": 14.201847
+    },
+    "finger5-1.L": {
+     "flex": 42.969438,
+     "abd": 11.248827
+    },
+    "finger5-2.L": {
+     "flex": 38.385301
+    },
+    "finger5-3.L": {
+     "flex": 18.280947
+    }
+   },
+   "baby/glider_shoulder_rx": {
+    "upperarm01.R": {
+     "elev": 94.295054,
+     "plane": 0.189074,
+     "rot": -40.676349
+    },
+    "lowerarm01.R": {
+     "flex": 85.5261,
+     "pron": -0.536433
+    }
+   }
+  }
  },
  "physics_rules": "all"
 }

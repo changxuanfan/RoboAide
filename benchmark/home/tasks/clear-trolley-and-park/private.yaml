@@ -1,0 +1,114 @@
+meta:
+  schema_version: 1
+  id: home-clear-trolley-and-park
+  title: A closer view from the wheelchair
+  scene: home
+  split: dev
+  class: care
+  role_tag: obstacle
+  scene_options:
+    robot: tiago_dual
+    robot_pose: west_aisle
+  requires:
+  - two_arms
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-5a0dc1c9-996e-43e7-96cf-f2c382e45bb2
+  persona: P2
+  posture: wheelchair
+  goal: I'd like a closer look at the bread. If the loaded trolley blocks the kitchen entrance, roll it back
+    beside the dining table first. Otherwise leave it alone. Release both brakes before moving me, support
+    my feet and park me fully inside facing the bread. Set both brakes and let go.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5a0dc1c9-996e-43e7-96cf-f2c382e45bb2
+  scene_state: wheelchair
+  setup:
+    trolley_opening: blocked
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-5a0dc1c9-996e-43e7-96cf-f2c382e45bb2
+  base_seed: 3277
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-5a0dc1c9-996e-43e7-96cf-f2c382e45bb2
+  task_objects:
+  - wheelchair
+  - wheelchair_cushion
+  - s02/trolley
+  - s02/bread_roll
+  constants:
+    parked_s:
+      value: 1.0
+      unit: s
+      why: Require an unassisted parked interval after releasing the equipment
+  stages:
+  - id: kitchen
+    title: Move the occupied chair through a clear opening and secure it at a closer viewing position
+    instruction:
+      source: upfront
+    success:
+      all:
+      - &id003
+        obs:
+          key: '@home.unlocked'
+          value: true
+      - &id004
+        obs:
+          key: '@home.crossed'
+          value: true
+      - &id006
+        holds_for:
+          seconds: const:parked_s
+          cond: &id001
+            all:
+            - &id002
+              obs:
+                key: '@home.trolley_parked'
+                value: true
+            - &id005
+              obs:
+                key: '@home.closer_view'
+                value: true
+            - obs:
+                key: '@home.secured'
+                value: true
+            - resident_posture:
+                in:
+                - wheelchair
+      - *id001
+      - obs:
+          key: '@home.held'
+          value: true
+    milestones:
+    - id: ready
+      desc: Both brakes were released with the loaded trolley safely in its bay
+      when:
+        all:
+        - *id002
+        - *id003
+    - id: across
+      desc: The occupied wheelchair crossed through the open passage
+      when: *id004
+    - id: viewing
+      desc: The whole chair is inside with a closer unobstructed worktop view
+      when: *id005
+    - id: parked
+      desc: Both brakes held after release at the viewing position
+      when: *id006
+  fail_rules:
+  - id: passenger
+    desc: Rider support, stable handling or space around the passenger was compromised
+    when:
+      obs:
+        key: '@home.unsafe'
+        value: true
+  - id: trolley
+    desc: Lost rolling support, disturbed the loaded trolley or displaced its contents
+    when:
+      obs:
+        key: '@home.load_lost'
+        value: true
+  - id: sequence
+    desc: Released the chair without a clear passage or travelled with the brakes engaged
+    when:
+      obs:
+        key: '@home.order_broken'
+        value: true

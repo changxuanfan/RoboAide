@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s06-d06-09
+  title: Set a quiet nap scene with a brighter path
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    setup: nursery_glider
+    nursery_service: D06-09
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-37190f44-3483-44cb-912f-f56912fcac14
+  persona: mother
+  posture: nursery_glider
+  goal: It's nap time. Start white noise, brighten the moon lamp fully, turn off the floor lamp and close both south
+    curtains. Never let the moon go dark or move the east curtains.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-37190f44-3483-44cb-912f-f56912fcac14
+  service: D06-09
+  scene_state: nursery_glider
+  setup:
+    outcomes:
+    - white
+    - floor
+    - moon
+    - shade
+    hold: 0.5
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-37190f44-3483-44cb-912f-f56912fcac14
+  base_seed: 40609
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-37190f44-3483-44cb-912f-f56912fcac14
+  stages:
+  - id: service
+    title: White noise playing, moon at full brightness, floor lamp off, south panels shut.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Momentary moon blackout or eastern panel movement fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

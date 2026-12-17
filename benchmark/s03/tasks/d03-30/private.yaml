@@ -1,0 +1,50 @@
+meta:
+  schema_version: 1
+  id: s03-d03-30
+  title: Finish hanging the last damp shirt
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    resident: old_person/sofa@sofa_seat_0
+    wet_garment: true
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ad30e0b-203a-4503-a5cc-7d2683499377
+  persona: P4
+  posture: empty
+  goal: Please stop the laundry tap and hang my damp shirt over a free stretch of the front rail. Turn off both
+    balcony lights and close the glass behind you on your way back in.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ad30e0b-203a-4503-a5cc-7d2683499377
+  service: D03-30
+  scene_state: empty
+  setup:
+    settle_s: 1.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ad30e0b-203a-4503-a5cc-7d2683499377
+  base_seed: 40330
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-4ad30e0b-203a-4503-a5cc-7d2683499377
+  stages:
+  - id: service
+    title: The shirt hangs by itself from the front rail, tap is off, balcony lighting off and glass door shut.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Entrapping the cloth or dropping the existing laundry.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

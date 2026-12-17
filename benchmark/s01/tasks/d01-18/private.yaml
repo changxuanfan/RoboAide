@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-18
+  title: Leave the covered cup near me
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    lighting_time: night
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-8860e6a6-de20-42c7-a1c2-9ffb515aa521
+  persona: P1
+  posture: wheelchair
+  goal: I'd like to pick up my drink myself. Lock both table brakes before moving my covered cup off the bedside
+    cabinet. Keep it upright and closed, then set it near my right hand, a little back from the edge.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-8860e6a6-de20-42c7-a1c2-9ffb515aa521
+  service: D01-18
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-8860e6a6-de20-42c7-a1c2-9ffb515aa521
+  base_seed: 40118
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-8860e6a6-de20-42c7-a1c2-9ffb515aa521
+  stages:
+  - id: service
+    title: The covered upright drink stays full, leaves the cabinet after both brakes lock and is released on
+      the table near the right hand.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: A spill, moving the cup early or changing the cabinet, television or lights.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

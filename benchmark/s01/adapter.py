@@ -19,7 +19,6 @@ import numpy as np
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
 from roboaide.physics import speed as sim_speed
-from roboaide.physics.asset import description
 from roboaide.resident.person import Resident
 
 from . import setups
@@ -31,7 +30,8 @@ OBJECTS = ["bedside_table", "blanket_fold", "bowl", "call_button", "chopstick0",
            # used by the tasks tidy-bedside, bedtime and asleep-tv-ac
            "in_pedal_bin_05_tissue_used_2", "in_wastebasket_rubbish_00_paper_cup_crushed", "in_pedal_bin_04_tissue_used_1", "eyeglasses", "remote_ac", "wastebasket",
            "beanie", "forehead_thermometer", "forehead_thermometer_dock", "glasses_case", "empty_blister",
-           "wheelchair_cushion", "briefcase", "paper_ball0", "slipper_left", "slipper_right"]
+           "wheelchair_cushion", "briefcase", "paper_ball0", "paper_ball1", "paper_ball2",
+           "kept_in_desk_drawer_left_03_pencil_blue", "slipper_left", "slipper_right"]
 FIXTURES = ["bed", "armchair", "desk", "wardrobe_white", "cube_cabinet", "tv_shelf", "tv"]
 # places the stand-in robot can go to (x, y, heading deg): where the robot stands, at a distance from the bed edge
 ROBOT_PLACES = {"door": (0.9, 1.9, 180.0), "room_center": (1.2, 0.6, 180.0), "bed_north": (-0.75, 0.75, -90.0), "bed_foot": (1.15, -0.5, 180.0),
@@ -43,7 +43,7 @@ NAMES = dict(
     frames=["bedside_table/top", "bed/side", "bed/right_side", "bedside_table/near_bed", "tray/top", "floor/bed_north", "dock/overbed_table_parked",
             "bedside_table/spot_se", "bedside_table/spot_s", "bedside_table/spot_sw", "floor/bed_south_pendant", "floor/bed_south_table",
             "floor/wheelchair_route_stool", "floor/wheelchair_route_bag", "floor/walker_route_paper", "floor/walker_route_slipper",
-            "floor/transfer_stool_park", "floor/transfer_left_slipper", "floor/transfer_right_slipper"],
+            "floor/transfer_stool_park", "floor/transfer_left_slipper", "floor/transfer_right_slipper", "floor/heater_by_concentrator"],
     regions=["floor/north_aisle", "floor/bed_south_table_block", "floor/wheelchair_approach", "floor/bed_transfer",
              "floor/entry_door", "floor/bath_door", "corridor/wheelchair", "bed/over_lap", "wastebasket/inside", "pedal_bin/inside"],
     levels={"bed_backrest": ["flat", "semi"]}, places=sorted(ROBOT_PLACES) + ["window", "bed_north", "armchair_front", "door", "room_center"],
@@ -93,7 +93,7 @@ NAMES['obs_prefixes'].extend(['pillbox_day.',
  'mop.',
  'night_light.',
  'bedside_drawer_'])
-NAMES['levels'].update({'oxygen_concentrator_knob': ['one_lpm']})
+NAMES['levels'].update({'oxygen_concentrator_knob': ['one_lpm'], 'fan_heater_mode': ['off', 'fan', 'low', 'high']})
 
 setups.Glasses.register_names(NAMES)
 setups.Bedside.register_names(NAMES)
@@ -116,9 +116,17 @@ class S01Backend(MujocoBackend):
                     "@s01.wheelchair_stopped", "@s01.wheelchair_outside", "@s01.wheelchair_transfer_heading_deg",
                     "@s01.transfer_path_clear", "@s01.wheelchair_peak_tilt_deg")
     wheelchair_peak_tilt_deg = 0.0
+    bed_service = None
+
+    def configure_bed_service(self, request):
+        from benchmark.s01.bed_service import BedService
+        self.bed_service = BedService(request)
+        self.scene_parts = dict(self.scene_parts or {}, bed_service=self.bed_service)
 
     def step(self):
         super().step()
+        if self.bed_service is not None:
+            self.bed_service.sample(self)
         if self.resident_state()["posture"] == "wheelchair":
             start = self.objects["wheelchair"]["qadr"]
             qx, qy = self.data.qpos[start + 4:start + 6]
@@ -159,16 +167,22 @@ class S01Backend(MujocoBackend):
 
     def obs_keys(self):
         keys = set(super().obs_keys()) | set(self.MOBILITY_OBS)
+        if self.bed_service is not None:
+            keys.update(self.bed_service.readings)
         if hasattr(self, "direct_pour"):
             keys.update((setups.WaterService.DIRECT_POUR, setups.WaterService.CUP_SUPPORTED))
         return sorted(keys)
 
     def mark_initial(self):
         super().mark_initial()
+        if self.bed_service is not None:
+            self.bed_service.begin(self)
         self._wheelchair_start_xy = self.data.xpos[self.objects["wheelchair"]["body"], :2].copy()
         self.wheelchair_peak_tilt_deg = 0.0
 
     def obs(self, key):
+        if self.bed_service is not None and key in self.bed_service.readings:
+            return self.bed_service.readings[key]
         if key == "@s01.wheelchair_peak_tilt_deg":
             return self.wheelchair_peak_tilt_deg
         if key == setups.WaterService.DIRECT_POUR:
@@ -224,6 +238,12 @@ class ResidentPort:
 
     def after_physics(self):
         self.R.after_physics()
+
+    def capture_state(self):
+        return dict(self.R.body._w)
+
+    def restore_state(self, state):
+        self.R.body.update_shape(force=True, saved=state)
 
     def state(self):
         return self.R.state()
@@ -292,6 +312,9 @@ def registry(model, data):
                 "floor/transfer_stool_park": lambda b: (np.array([0.96, 1.10, 0.004]), np.eye(3)),
                 "floor/transfer_left_slipper": lambda b: (np.array([-0.54, -1.67, 0.0]), np.eye(3)),
                 "floor/transfer_right_slipper": lambda b: (np.array([-0.26, -1.67, 0.0]), np.eye(3)),
+                # the floor by the bed head, in the corner between the bed and the bedside table: 0.67 m from the oxygen
+                # concentrator (where a carer put the fan heater to warm him); clear of the robot's stand at bedside_table
+                "floor/heater_by_concentrator": lambda b: (np.array([-0.92, -1.30, 0.0]), np.eye(3)),
                 "dock/overbed_table_parked": lambda b: (np.array([room.TABLE[0], room.TABLE[1], 0.75]), np.eye(3))}
     r.aliases = {"quilt": "bed", "altquilt": "bed", "bed_sheet": "bed", "sheet": "bed", "mattress": "bed", "pillow": "bed"}
     # the aisle from the north side of the bed to the middle of the room (on his way from the bed edge to the middle of the room and
@@ -311,6 +334,7 @@ def registry(model, data):
                                            hi=[room.DOOR["x"][1], outside + 1.20, 1.2])
     r.levels = {"bed_backrest": {"flat": 0.0, "semi": float(room.SEMI_DEG)}}
     r.levels["oxygen_concentrator_knob"] = {"one_lpm": specs.OXYGEN_KNOB_DEG / specs.OXYGEN_FLOW_FULL_LPM}
+    r.levels["fan_heater_mode"] = {"off": 0.0, "fan": 50.0, "low": 100.0, "high": 150.0}     # the mode knob's stops (bindings_heater)
     r.places = dict(ROBOT_PLACES)
     # Without a bed handset in the scene the stand-in sets the target of the backrest hold actuator directly, like holding the
     # handset key
@@ -343,26 +367,16 @@ def registry(model, data):
     # inside the wastebasket (moves with it) and inside the pedal bin (fixed, at 1.84, 1.50 in the room layout)
     r.regions["wastebasket/inside"] = dict(body="wastebasket_basket", lo=[-0.15, -0.15, -0.04], hi=[0.15, 0.15, 0.34])
     r.regions["pedal_bin/inside"] = dict(lo=[1.73, 1.37, 0.0], hi=[1.96, 1.65, 0.45])
-    # Fixed cameras (position, look-at point, vertical field of view); the poses are their optical centres.
+    # Virtual review views (position, target and vertical field of view).
     # The room is x in [-1.8, 2.0], y in [-2.7, 2.7], about 2.6 m clear height; the northern 1.4 m is the entry, the west wall at
     # y 1.40...2.60 has the bathroom doorway (the bathroom is outside the west wall).
     # Review cameras only, never given to the robot (for privacy a care room has no surveillance cameras; the robot tool layer,
     # tool_layer.LineupLayer.ROBOT_CAMERAS_ONLY, never puts them in a robot's camera list). Used for review and videos only.
-    r.cameras = {"overhead": dict(pos=[0.0, 0.0, 2.55], look_at=[0.0, 0.0, 0.0], fovy=110.0, desc="dome camera in the middle of the ceiling, looking straight down on the whole room (image top is +x, east)"),
+    r.cameras = {"overhead": dict(pos=[0.0, 0.0, 2.55], look_at=[0.0, 0.0, 0.0], fovy=110.0, desc="virtual view from the middle of the ceiling, looking straight down on the whole room (image top is +x, east)"),
                  "ceiling_ne": dict(pos=[-0.20, 1.22, 2.42], look_at=[0.20, -1.60, 0.40], fovy=80.0, desc="under the dropped ceiling at the south edge of the entry, looking south over the room (bed, bedside table, table under the window)"),
                  "ceiling_sw": dict(pos=[-1.60, -2.50, 2.45], look_at=[0.40, 0.60, 0.40], fovy=75.0, desc="under the ceiling in the south-west corner, looking over the room (far side of the bed, door, armchair)"),
                  "door": dict(pos=[1.92, -1.15, 2.42], look_at=[-0.60, 1.50, 0.40], fovy=80.0, desc="under the dropped ceiling by the east wall, looking towards the entry (front door, bathroom doorway)"),
                  "bed_wall": dict(pos=[1.88, bed_y, 1.75], look_at=[-0.70, bed_y, 0.70], fovy=60.0, desc="on the east wall opposite the bed (above the TV), facing the bed")}
-    # The camera assets (cam_dome, cam_bullet_*) give the optical centre and look-at point in the camera field of their description;
-    # the numbers above are only a fallback when it cannot be read. A camera body in view would be hidden by the 2 cm near clip in
-    # the render process (render/blender_worker.py); nothing is done about it here.
-    cam_assets = dict(overhead="cam_dome", ceiling_ne="cam_bullet_ne", ceiling_sw="cam_bullet_sw", door="cam_bullet_door", bed_wall="cam_bullet_bed")
-    for spot, asset in cam_assets.items():
-        try:
-            c = description(asset)["camera"]
-            r.cameras[spot].update(pos=[float(x) for x in c["room_optical"]], look_at=[float(x) for x in c["room_look_at"]])
-        except (OSError, KeyError, ValueError):
-            pass
     r.static = NAMES
     return r
 
@@ -381,7 +395,7 @@ def build(scene_state="lying", persona=None, options=None):
       depth_threads   threads that cast the rays of one depth picture (the picture does not depend on the number), default 4
       images          images for the robot model: "blender" (default with a real robot) or "mujoco" (default with the stand-in; with a real robot only for tests that do not look at the images: the room is black)
       render_device   "auto" (OptiX when the GPU offers it, else CUDA), "optix" or "cuda": which one the render process tries first
-      render_cache    folder where the render process stores the room's models; default out/runtime/render-cache in the repository
+      render_cache    folder where the render process stores the room's models; temporary by default
       render_cache_gb how much the shard libraries may take; beyond it the ones used longest ago go; default 80
       speculative     MuJoCo's speculative contacts inside a step
       worn_cannula    semi-reclined opening with the nasal cannula worn
@@ -393,6 +407,7 @@ def build(scene_state="lying", persona=None, options=None):
       overbed_table_setup   blocked_pendant | breakfast_on_cabinet (setups.OverbedTable)
       glasses_setup   morning | shelf (setups.Glasses)
       bedside_setup   tissue_swap (setups.Bedside)
+      bed_service     knee | tv (measure the requested occupied bed adjustment)
       water_service   the overbed table at the bedside, the flask-to-cup pour counted (setups.WaterService)
       spilled_tea     the mop and bucket in the bathroom, tea leaves in the mug (setups.SpilledTea)
       walker_docked   the walker stands in front of him, as if already brought (setups.Mobility)
@@ -470,6 +485,7 @@ def build(scene_state="lying", persona=None, options=None):
         model.opt.enableflags |= int(mjtEnableBit.mjENBL_SPECULATIVE)
     b.scene_look = scene.get("look")                    # appearance description, needed by the Blender image backend
     b.light_time = opt.get("lighting_time", "day")
+    b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
         b.images = BlenderImages(time=opt.get("lighting_time", "day"))
@@ -491,6 +507,8 @@ def build(scene_state="lying", persona=None, options=None):
     if opt.get("overbed_table_setup"):
         setups.OverbedTable.apply(b, opt["overbed_table_setup"])
     setups.Bedside.configure(b, opt.get("bedside_setup"))
+    if opt.get("bed_service") is not None:
+        b.configure_bed_service(opt["bed_service"])
     if opt.get("water_service"):
         setups.WaterService.prepare(b)
     return b

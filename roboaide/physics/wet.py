@@ -10,8 +10,8 @@ mu 0.7 floor: slide 0.0736 m dry (theory v^2 / (2 mu g) 0.0728), 0.1281 m at mu_
 writing friction[0] alone is not enough (the second tangent keeps 0.7: 0.0724 / 0.1016 m).
 Pyramidal cones would need the rows rebuilt; the hook does nothing unless the model uses the elliptic cone (world.PHYSICS does).
 
-Cost: one dict lookup per step while no floor is wet (the hook returns before touching data.contact); while wet, a vectorised pass
-over the contacts. Rooms that never spill never register it.
+Each MjData may have several room-local grids. Empty and dry registrations do not inspect contacts.
+Neither a grid nor its MjData is kept alive here.
 Switch: WET_FRICTION (module) and the liquid field's wet_friction parameter."""
 import weakref
 
@@ -19,39 +19,44 @@ import mujoco
 
 WET_FRICTION = True
 STATS = dict(steps=0, written=0)
-_ENTRIES = {}               # id(data) -> (weakref(data), weakref(provider)); provider: apply_wet_friction(model, data) and .wet
+_ENTRIES = weakref.WeakKeyDictionary()  # MjData -> WeakSet of independent room grids
 _REGISTERED = [False]
 _ELLIPTIC = int(mujoco.mjtCone.mjCONE_ELLIPTIC)
 
 
 def hook(model, data):
-    if not _ENTRIES:
+    if not _ENTRIES or not WET_FRICTION or model.opt.cone != _ELLIPTIC:
         return 0
-    e = _ENTRIES.get(id(data))
-    if e is None:
+    providers = _ENTRIES.get(data)
+    if not providers:
         return 0
-    if e[0]() is not data:
-        _ENTRIES.pop(id(data), None)
+    grids = [p for p in providers if p.wet]
+    if not grids:
         return 0
-    p = e[1]()
-    if p is None or not p.wet or not WET_FRICTION or model.opt.cone != _ELLIPTIC:
-        return 0
-    n = p.apply_wet_friction(model, data)
+    # Apply overlapping films once per contact, independent of registration or restore order.
+    if len(grids) == 1:
+        n = grids[0].apply_wet_friction(model, data)
+    else:
+        n = grids[0].apply_wet_friction(model, data, grids[1:])
     STATS["steps"] += 1
     STATS["written"] += n
     return n
 
 
 def attach(data, provider):
-    """Route the wet friction of this MjData to provider (a liquid_grid.SpillGrid). Registers the hook on first use (last in order)."""
-    for k in [k for k, v in _ENTRIES.items() if v[0]() is None or v[1]() is None]:
-        del _ENTRIES[k]
-    _ENTRIES[id(data)] = (weakref.ref(data), weakref.ref(provider))
+    """Register one SpillGrid, idempotently. Room and patch names are not unique across worlds."""
+    _ENTRIES.setdefault(data, weakref.WeakSet()).add(provider)
     if not _REGISTERED[0]:
         from roboaide.physics import step
         step.register_contact_hook(hook)
         _REGISTERED[0] = True
 
 
-def detach(data):
-    _ENTRIES.pop(id(data), None)
+def detach(data, provider=None):
+    """Forget just this grid, or all grids when disposing of the entire data instance."""
+    grids = _ENTRIES.get(data)
+    if grids is not None:
+        if provider is not None:
+            grids.discard(provider)
+        if provider is None or not grids:
+            del _ENTRIES[data]

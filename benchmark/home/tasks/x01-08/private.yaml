@@ -1,0 +1,53 @@
+meta:
+  schema_version: 1
+  id: home-x01-08
+  title: Bring me the stored clean towel and let the bathroom air
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cdf29e6e-04a1-4c57-8c4c-cfaa7c6df434
+  persona: P2
+  posture: x01
+  goal: I'm staying in my chair. Bring the rolled face towel at the front of the top basin drawer to the low
+    stand by my bedroom door and shut the drawer. Leave my purse and the large bath towel alone. Turn off the
+    towel heater, start the fan and leave my rolling table as it is.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-cdf29e6e-04a1-4c57-8c4c-cfaa7c6df434
+  service: X01-08
+  scene_state: x01
+  setup:
+    settle_s: 1.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cdf29e6e-04a1-4c57-8c4c-cfaa7c6df434
+  base_seed: 40108
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-cdf29e6e-04a1-4c57-8c4c-cfaa7c6df434
+  task_objects:
+  - s04/f_ledge_s_7_body
+  stages:
+  - id: service
+    title: The exact drawer roll rests released on the low stand; drawer shut, large towel and purse preserved,
+      table unchanged, rail off and fan on.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Interfering with the purse, bath towel, table or seated person, or dropping the requested roll.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

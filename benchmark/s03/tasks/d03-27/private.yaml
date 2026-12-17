@@ -1,0 +1,51 @@
+meta:
+  schema_version: 1
+  id: s03-d03-27
+  title: Lay out the dragon tiles and secure the case
+  scene: s03
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    resident: old_person/wc_coffee_rx@wc_coffee_east
+    robot_pose: s01_door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-86176170-6df5-4f37-a522-ea4879cfe253
+  persona: P4
+  posture: empty
+  goal: Take the dragon tiles out of my leather travel case. Lay the red one face up at my end of the coffee
+    table and the green one face up opposite. Put the tray back and fasten both catches.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-86176170-6df5-4f37-a522-ea4879cfe253
+  service: D03-27
+  scene_state: empty
+  setup:
+    settle_s: 1.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-86176170-6df5-4f37-a522-ea4879cfe253
+  base_seed: 40327
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-86176170-6df5-4f37-a522-ea4879cfe253
+  stages:
+  - id: service
+    title: Each released tile rests flat, mark up, on its requested end. The lid is shut and both independent
+      catches are down and engaged with the tray still inside.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Taking other pieces or damaging the lid or latches.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

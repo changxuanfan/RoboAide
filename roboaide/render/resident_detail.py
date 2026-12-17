@@ -25,12 +25,13 @@ import numpy as np
 
 VERSION = "ap2-1"
 
-# expression (Anny's facial actions, ARKit names, CC0 MakeHuman Face Units; 0–1): near neutral and kindly, mouth corners slightly
-# raised, the downturn removed
-EXPRESSION = dict(mouthSmileLeft=0.22, mouthSmileRight=0.22, mouthFrownLeft=-0.15, mouthFrownRight=-0.15)
+# expression (Anny's facial actions, ARKit names, CC0 MakeHuman Face Units; 0–1): neutral. The earlier slight smile (smile 0.22,
+# frown -0.15) pushed the elder's upper lip out and lifted one corner more than the other at the face close-up (a crooked,
+# puckered mouth); the smile target alone does it, the neutral face is level and symmetric
+EXPRESSION = {}
 
-HAIR = dict(n=32000, guides=450, pts=9, radius=(5.0e-5, 2.0e-5),   # strands, guide strands, points per strand, root and tip radius (m)
-            grey_frac=0.32, dark_frac=0.15,                    # fractions of grey and dark hair (the rest is white)
+HAIR = dict(n=39000, guides=550, pts=9, radius=(5.0e-5, 2.0e-5),   # strands, guide strands, points per strand, root and tip radius (m)
+            grey_frac=0.45, dark_frac=0.20,                    # fractions of grey and dark hair (the rest is white)
             clump=(0.55, 0.9), front_el=35)                    # how far tips gather towards their guide; elevation of the front hairline (degrees)
 BROW = dict(n=650, pts=6, radius=(4.5e-5, 1.5e-5))
 # skin tones in the room (hue / saturation / value in the skin material, applied to the texture; the texture's cheek albedo is
@@ -55,6 +56,18 @@ def _load_target(name, nv):
         for line in f:
             s = line.split()
             if len(s) == 4 and not s[0].startswith("#"):
+                D[int(s[0])] = [float(x) for x in s[1:]]
+    return 0.1 * np.stack([D[:, 0], -D[:, 2], D[:, 1]], 1)
+
+
+def _load_modelling_target(name, nv):
+    """One of Anny's MakeHuman modelling targets (mpfb2, gzip text, decimetres, Y up) -> project coordinates (metres, Z up)."""
+    import gzip
+    D = np.zeros((nv, 3))
+    with gzip.open(os.path.join(_anny_dir(), "data/mpfb2/targets", name + ".target.gz"), "rt") as f:
+        for line in f:
+            s = line.split()
+            if len(s) == 4 and not s[0].startswith("#") and int(s[0]) < nv:
                 D[int(s[0])] = [float(x) for x in s[1:]]
     return 0.1 * np.stack([D[:, 0], -D[:, 2], D[:, 1]], 1)
 
@@ -183,7 +196,8 @@ def _hair(V, F, N, Wh, lm, rng, P=HAIR):
     off = (roots - gr[pick])[:, None, :]
     lr = np.clip(Lr / gL[pick] * rng.uniform(0.8, 1.15, len(roots)), 0.5, 1.3)[:, None, None]
     clump = rng.uniform(P["clump"][0], P["clump"][1], len(roots))[:, None, None]
-    pts = roots[:, None, :] + (G[pick] - gr[pick][:, None, :]) * lr + off * (1 - clump * s ** 1.3)
+    # Start at the guide. The offset already includes the full distance to the strand root.
+    pts = gr[pick][:, None, :] + (G[pick] - gr[pick][:, None, :]) * lr + off * (1 - clump * s ** 1.3)
     pts += rng.normal(0, 4e-4, pts.shape) * s                      # stray and flyaway hairs
     # keep everything above the scalp: points too low are pushed out
     flat = pts.reshape(-1, 3)
@@ -205,7 +219,7 @@ def _hair(V, F, N, Wh, lm, rng, P=HAIR):
 # the member's own lengths, hairline, density and colour; long styles drape: each guide strand advances along a combing direction
 # plus gravity and is pushed out of the head, neck and shoulders (never pulled in), so hair lies over the skull and falls onto the
 # shoulders; a ponytail combs every guide to a gathering point at the back of the head and hangs from there.
-def _hair_member(V, F, N, Wh, lm, rng, S):
+def _hair_member(V, F, N, Wh, lm, rng, S, vertex_ids=None):
     P = dict(HAIR, **{k: v for k, v in S.items() if k in HAIR})
     c = lm["skull"]
     d = V - c
@@ -217,11 +231,16 @@ def _hair_member(V, F, N, Wh, lm, rng, S):
     elmin = [fe, fe + 2, fe + 6, fe + 8, fe + 4, 26, 8, -6, 20, 22, 4, -26, -38]
     td = float(S.get("temple_drop", 0.0))                       # a lower hairline at the temples and above the ears (women, children)
     elmin = [e - td * w for e, w in zip(elmin, [0, 0, 0.3, 0.7, 1.0, 1.0, 0.6, 0.2, 0, 0, 0, 0, 0])]
+    ear_drop = float(S.get("ear_drop", 0.0))
+    elmin[8] -= ear_drop
+    elmin[9] -= ear_drop
     jitter = 1.5 * np.sin(np.radians(az) * 9 + 1.3) + 1.0 * np.sin(np.radians(az) * 17 + 0.4) + 1.0 * np.sin(np.radians(az) * 31 + el * 0.2)
     jitter = jitter * float(S.get("line_jitter", 1.0))
     e0 = np.interp(A, knots, elmin) + jitter
     if S.get("line_noise"):                  # an irregular hairline (small-scale noise, its own generator)
-        nz = np.random.default_rng(11).normal(0, 1, len(V))
+        # Clothing can hide distant vertices. Keep each hairline sample tied to the original skin index.
+        ids = np.arange(len(V)) if vertex_ids is None else vertex_ids
+        nz = np.random.default_rng(11).normal(0, 1, int(ids.max()) + 1)[ids]
         e0 = e0 + float(S["line_noise"]) * nz
     fade = np.interp(A, [0, 40, 70, 180], [10, 8, 5, 7]) * float(S.get("line_fade", 1.0))    # < 1: a fuller, crisper hairline
     dens = _smoothstep(el - e0, 0, fade) * (Wh > 0.6)
@@ -229,7 +248,7 @@ def _hair_member(V, F, N, Wh, lm, rng, S):
         px = float(S["part"])
         onp = (d[:, 1] < 0.02) & (el > 25)
         dens = np.where(onp, dens * _smoothstep(np.abs(V[:, 0] - px), 0.0003, 0.0016), dens)
-    ear = (A > 62) & (A < 125) & (el < 24) & (np.abs(V[:, 0]) > lm["ear_x"])
+    ear = (A > 62) & (A < 125) & (el < 24 - ear_drop) & (np.abs(V[:, 0]) > lm["ear_x"])
     dens[ear] = 0
     style = S.get("style", "short")
     L = np.interp(el, [-40, -25, -5, 15, 35, 55, 90], [0.005, 0.007, 0.010, 0.016, 0.028, 0.052, 0.056])
@@ -270,7 +289,8 @@ def _hair_member(V, F, N, Wh, lm, rng, S):
         lr = rng.uniform(0.94, 1.03, len(roots))[:, None, None]
     cl = S.get("clump", P["clump"])
     clump = rng.uniform(cl[0], cl[1], len(roots))[:, None, None]
-    pts = roots[:, None, :] + (G[pick] - gr[pick][:, None, :]) * lr + off * (1 - clump * s_ ** 1.3)
+    # Start at the guide. The offset already includes the full distance to the strand root.
+    pts = gr[pick][:, None, :] + (G[pick] - gr[pick][:, None, :]) * lr + off * (1 - clump * s_ ** 1.3)
     pts += rng.normal(0, float(S.get("fly", 4e-4)), pts.shape) * s_
     flat = pts.reshape(-1, 3)
     q, nn = body.project(flat)
@@ -299,7 +319,8 @@ def _hair_member(V, F, N, Wh, lm, rng, S):
             bp = br[:, None, :] + (up[:, None, :] + bend) * (bl[:, None, None] * t)
             flat = bp.reshape(-1, 3)
             q, nn = body.project(flat)
-            flat = q + nn * 0.0003
+            # Preserve tangential travel. A scalp sample can be farther away than one short growth step.
+            flat += nn * (0.0003 - ((flat - q) * nn).sum(1, keepdims=True))
             bp = flat.reshape(bp.shape)
             bp[:, 0] = br + bn * 2e-4
             pts = np.concatenate([pts, bp])
@@ -450,14 +471,17 @@ def _brows(card, V, F, N, lm, rng, P=BROW):
     return dict(pts=pts, root=q, rn=rn, mel=mel, rad=P["radius"])
 
 
-def _lashes(card, V, F, N, rng, P=LASH, shift=None):
+def _lashes(card, V, F, lid, rng, P=LASH, shift=None):
     """Eyelashes: the card vertices nearest the skin are the lash roots (the lid margin), the farthest the tips; points are
     scattered on the root line and grow towards the tips with a slight curl.
+    V anchors the card before the blink. Attach the strands to the actual drawn surface lid, including expressions.
     shift: displacement of each card vertex with the lid when the eyes close (when given, this is the closed-eye set: roots come
     down with the lid, upper lashes point forward and down with the tips curling slightly up)."""
     from scipy.spatial import cKDTree
-    Vc, Fc = card
-    dist = cKDTree(V if shift is None else V).query(Vc)[0]
+
+    from roboaide.resident.garments import closest_on_mesh
+    Vc, _ = card
+    dist = cKDTree(V).query(Vc)[0]
     if shift is not None:
         Vc = Vc + shift
     out = []
@@ -483,6 +507,9 @@ def _lashes(card, V, F, N, rng, P=LASH, shift=None):
             dirs = Vc[tip_i][tt] - roots
             Lc = np.linalg.norm(dirs, axis=1)
             dirs /= Lc[:, None]
+            # Anchor to the lid. Taper the correction to zero at the tip to preserve the silhouette.
+            face, bary = closest_on_mesh(roots, lid, F, k=32)
+            anchored = (lid[F[face]] * bary[:, :, None]).sum(1)
             frac = s / cum[-1]
             L = (0.0065 if upper else 0.003) * (0.6 + 0.4 * np.sin(np.pi * frac)) * rng.uniform(0.8, 1.1, n)
             if shift is not None and upper:                         # closed, the lashes lie on the lid and the upper lid hides part of them; a little longer keeps them as visible as when open
@@ -495,37 +522,43 @@ def _lashes(card, V, F, N, rng, P=LASH, shift=None):
             pts = np.zeros((n, P["pts"], 3))
             for k in range(P["pts"]):
                 f = k / (P["pts"] - 1)
-                pts[:, k] = roots + dirs * (L * f)[:, None] + curl * (L * 0.45 * f * f)[:, None] + rng.normal(0, 1.5e-4, (n, 3)) * f
-            out.append(dict(pts=pts, root=roots, rn=np.tile(np.array([0, -1.0, 0]), (n, 1)),
+                origin = anchored + f * (roots - anchored)
+                pts[:, k] = origin + dirs * (L * f)[:, None] + curl * (L * 0.45 * f * f)[:, None] + rng.normal(0, 1.5e-4, (n, 3)) * f
+            out.append(dict(pts=pts, root=anchored, rn=np.tile(np.array([0, -1.0, 0]), (n, 1)),
                             mel=rng.uniform(0.5, 0.85, n) if shift is None else rng.uniform(0.8, 0.95, n)))
     return dict(pts=np.concatenate([o["pts"] for o in out]), root=np.concatenate([o["root"] for o in out]),
                 rn=np.concatenate([o["rn"] for o in out]), mel=np.concatenate([o["mel"] for o in out]), rad=P["radius"])
 
 
-def _lenses(Vg, eyeL, eyeR, nbin=72):
-    """Spectacle lenses: the glasses model has only the frame. For each eye, find the nearest frame vertex in every direction from
-    the eye centre in the plane of the frame front (the inner rim), pull it in by 0.6 mm to form the lens outline, and make a thin
-    sheet bulging slightly forward (a fan of triangles). Returns (V, F)."""
+def _lenses(Vg, Fg, eyeL, eyeR, nbin=72):
+    """Seat a thin, slightly convex lens on the inner edge of each spectacle rim."""
+    edges = np.concatenate([Fg[:, [0, 1]], Fg[:, [1, 2]], Fg[:, [2, 0]]])
+    edges = Vg[edges]
+    theta = np.arange(nbin) * (2 * np.pi / nbin)
+    dirs = np.stack([np.cos(theta), np.sin(theta)], 1)
     Vs, Fs = [], []
     for ec in (eyeR, eyeL):
-        m = (np.abs(Vg[:, 0] - ec[0]) < 0.035) & (Vg[:, 1] < ec[1] - 0.004) & (np.abs(Vg[:, 2] - ec[2]) < 0.03)
-        P = Vg[m]
-        y0 = np.percentile(P[:, 1], 50)
-        rel = P[:, [0, 2]] - ec[[0, 2]]
-        ang = np.arctan2(rel[:, 1], rel[:, 0])
-        r = np.linalg.norm(rel, axis=1)
-        bins = np.linspace(-np.pi, np.pi, nbin + 1)
-        rad = np.full(nbin, np.nan)
-        for k in range(nbin):
-            sel = (ang >= bins[k]) & (ang < bins[k + 1]) & (r > 0.006)
-            if sel.any():
-                rad[k] = np.percentile(r[sel], 3)
-        ok = ~np.isnan(rad)
-        cen = 0.5 * (bins[:-1] + bins[1:])
-        rad = np.interp(cen, cen[ok], rad[ok], period=2 * np.pi)
-        rad = np.convolve(np.r_[rad[-2:], rad, rad[:2]], np.ones(5) / 5, "valid") - 0.0006
-        base = len(Vs) and sum(len(v) for v in Vs)
-        ring = np.stack([ec[0] + rad * np.cos(cen), np.full(nbin, y0), ec[2] + rad * np.sin(cen)], 1)
+        # Project the front edges into each radial direction from the eye. Sampling
+        # only vertices misses long edges and leaves the lens suspended inside the rim.
+        front = edges[(edges[:, :, 1] < ec[1] - 0.004).all(1)]
+        frame = Vg[(np.abs(Vg[:, 0] - ec[0]) < 0.03) & (Vg[:, 1] < ec[1] - 0.004)]
+        if not len(front) or len(frame) < 3:
+            return None
+        rel = front[:, :, [0, 2]] - ec[[0, 2]]
+        across = rel @ np.stack([-dirs[:, 1], dirs[:, 0]])
+        a, b = across[:, 0], across[:, 1]
+        t = np.divide(a, a - b, out=np.full_like(a, -1), where=np.abs(a - b) > 1e-10)
+        d = rel @ dirs.T
+        radius = d[:, 0] * (1 - t) + d[:, 1] * t
+        radius[(t < 0) | (t > 1) | (radius < 0.004)] = np.inf
+        rad = radius.min(0)
+        if not np.isfinite(rad).all():
+            return None
+        # Follow the frame's pitch. Seat the polygon edges as well as the corners by allowing 1 mm for the rim.
+        slope, y0 = np.polyfit(frame[:, 2] - ec[2], frame[:, 1], 1)
+        x, z = (dirs * (rad + 0.001)[:, None]).T
+        ring = np.stack([ec[0] + x, y0 + slope * z, ec[2] + z], 1)
+        base = sum(map(len, Vs))
         ctr = np.array([ec[0], y0 - 0.0015, ec[2]])              # the middle bulges 1.5 mm forward
         mid = 0.5 * (ring + ctr) + np.array([0, -0.0006, 0])
         V = np.concatenate([[ctr], mid, ring])
@@ -569,11 +602,9 @@ def _eye_texture(src, out):
     # both eyes: find the pupils
     dark = lum < 0.08
     dark[int(H * 0.8):, int(W * 0.8):] = False
-    centers = []
     for half in (xx > yy, xx <= yy):                          # the two eyes are at the top right and bottom left of the texture
         m = dark & half
-        centers.append((xx[m].mean(), yy[m].mean(), np.sqrt(m.sum() / np.pi)))
-    for cx, cy, rp in centers:
+        cx, cy, rp = xx[m].mean(), yy[m].mean(), np.sqrt(m.sum() / np.pi)
         r = np.hypot(xx - cx, yy - cy)
         th = np.arctan2(yy - cy, xx - cx)
         # iris radius of the original: the reddish region
@@ -588,9 +619,11 @@ def _eye_texture(src, out):
             dth = np.angle(np.exp(1j * (th - phi - wob * 0.25)))
             w = rng.uniform(0.002, 0.005)
             vein = np.maximum(vein, np.exp(-(dth / w) ** 2) * _smoothstep(rs, 1.35, 2.6) * rng.uniform(0.2, 0.55))
+        # Keep each eye's sclera treatment on its own UV island. Otherwise the second pass darkens the first iris.
+        vein *= half
         img = img * (1 - 0.35 * vein[..., None]) + np.array([0.70, 0.18, 0.15]) * (0.35 * vein[..., None])
-        img *= (1 - 0.22 * _smoothstep(rs, 1.6, 3.2))[..., None]   # a little darker and yellower towards the corners
-        img[..., 2] *= 1 - 0.10 * _smoothstep(rs, 1.4, 3.0)
+        img *= (1 - 0.22 * half * _smoothstep(rs, 1.6, 3.2))[..., None]   # a little darker and yellower towards the corners
+        img[..., 2] *= 1 - 0.10 * half * _smoothstep(rs, 1.4, 3.0)
         # iris
         m = rs < 1.08
         fib = np.zeros((H, W))
@@ -598,11 +631,13 @@ def _eye_texture(src, out):
             ph = rng.uniform(0, 2 * np.pi, 8)
             fib += w * (0.5 + 0.5 * np.sin(th * f + ph[0] + 2.0 * np.sin(rs * 9 + ph[1])))
         crypt = fbm(28, 3, int(cx))
-        base = np.array([0.23, 0.125, 0.055])                    # dark brown: radial fibres and the pupil boundary remain visible
+        # brown, lighter than before (0.23 / 0.125 / 0.055 read as a black hole at robot-view distance): the iris stays distinct from
+        # the black pupil and the dark limbus
+        base = np.array([0.36, 0.21, 0.10])
         col = base[None, None, :] * (0.55 + 0.75 * fib[..., None]) * (0.75 + 0.5 * crypt[..., None])
         coll = np.exp(-((rs - 0.42) / 0.06) ** 2)                # collarette (a slightly brighter ring around the pupil)
         col = col + np.array([0.10, 0.06, 0.025]) * coll[..., None]
-        col *= (1 - 0.55 * _smoothstep(rs, 0.82, 1.0))[..., None]    # dark limbus at the outer edge
+        col *= (1 - 0.45 * _smoothstep(rs, 0.82, 1.0))[..., None]    # dark limbus at the outer edge
         arcus = np.exp(-((rs - 1.0) / 0.022) ** 2) * (0.5 + 0.5 * np.abs(np.sin(th)))   # arcus senilis: a very narrow greyish-white ring at the limbus, stronger top and bottom
         col = col * (1 - 0.35 * arcus[..., None]) + np.array([0.55, 0.54, 0.52]) * (0.35 * arcus[..., None])
         pr = 0.27                                                # pupil: small (the original's dark area merges with the iris and cannot be copied)
@@ -803,7 +838,8 @@ def head_fx(h, cache_dir):
     expr = dict(style["expression"]) if style and style.get("expression") is not None else dict(EXPRESSION)   # members: per opening
     key = hashlib.sha256(VERSION.encode())
     key.update(open(__file__, "rb").read())                     # a change to the generating code invalidates the cache
-    key.update(json.dumps([expr, HAIR, BROW, LASH, BLINK], sort_keys=True).encode())
+    face = dict((style or {}).get("face") or {})   # additional drawn targets only. The resident's lips follow his rest mesh.
+    key.update(json.dumps([expr, HAIR, BROW, LASH, BLINK, face], sort_keys=True).encode())
     if style:
         key.update(json.dumps(style, sort_keys=True, default=str).encode())
     # glasses are in the fingerprint too: without glasses (asleep) the cache with lenses must not be used
@@ -852,12 +888,24 @@ def head_fx(h, cache_dir):
     for k, v in expr.items():
         if v:
             delta += v * _load_target(k, nv)
+    if any(face.values()):                                     # faded to 0 within 1.6-2.5 cm of the eyeballs and above the brows,
+        fd = np.zeros((nv, 3))                                 # so lids, eyes and hair roots stay where they are
+        for k, v in face.items():
+            if v:
+                fd += v * _load_modelling_target(k, nv)
+        Ve_ = parts["eyes"]["V"][np.unique(parts["eyes"]["F"])]
+        eL, eR = Ve_[Ve_[:, 0] > 0].mean(0), Ve_[Ve_[:, 0] < 0].mean(0)
+        de = np.minimum(np.linalg.norm(sk["V"] - eL, axis=1), np.linalg.norm(sk["V"] - eR, axis=1))
+        top = sk["V"][:, 2] - 0.5 * (eL[2] + eR[2])
+        delta += fd * (_smoothstep(de, 0.016, 0.025) * (1 - _smoothstep(top, 0.0, 0.02)))[:, None]
     dU = delta[used]
     # closed eyes (used while asleep): a separate displacement, scaled at render time by the eyes state (0 open – 1 closed)
     bdelta = np.zeros((nv, 3))
-    for k, v in BLINK.items():
-        if v:
-            bdelta += v * _load_target(k, nv)
+    asleep = min(expr.get("eyeBlinkLeft", 0), expr.get("eyeBlinkRight", 0)) >= 0.5
+    if not asleep:                              # the opening expression itself can already have closed the lids
+        for k, v in BLINK.items():
+            if v:
+                bdelta += v * _load_target(k, nv)
     dB = bdelta[used]
     moved = (np.linalg.norm(dU, axis=1) > 1e-6) | (np.linalg.norm(dB, axis=1) > 1e-6)
     blinked = np.nonzero(np.linalg.norm(dB, axis=1) > 1e-6)[0]
@@ -877,17 +925,23 @@ def head_fx(h, cache_dir):
     ear_x = np.percentile(np.abs(hv[zb, 0]), 80) - 0.004
     lm = dict(skull=skull, ear_x=ear_x, nose=nose, eyeL=eyeL, eyeR=eyeR)
     # ---- strands ----
-    groups = {"hair": _hair(V, Fu, N, Wh, lm, rng) if not style else _hair_member(V, Fu, N, Wh, lm, rng, style["hair"])}
+    groups = {"hair": _hair(V, Fu, N, Wh, lm, rng) if not style else _hair_member(V, Fu, N, Wh, lm, rng, style["hair"], used)}
     if "eyebrow001" in parts:
         p = parts["eyebrow001"]
         groups["brow"] = _brows((p["V"], p["F"]), V, Fu, N, lm, rng, P=dict(BROW, **((style or {}).get("brow") or {})))   # members: own count and fineness
     if "eyelashes01" in parts:
         p = parts["eyelashes01"]
-        groups["lash"] = _lashes((p["V"], p["F"]), V, Fu, N, rng)
         from scipy.spatial import cKDTree as _T
-        shift = dB[_T(V).query(p["V"])[1]]                     # card vertices move with the nearest skin vertex
-        groups["lashc"] = _lashes((p["V"], p["F"]), V, Fu, N, np.random.default_rng(5), shift=shift,
-                                  P=dict(LASH, upper=85, radius=(5.5e-5, 1.8e-5)))   # the closed-eye set: a few more, a little thicker
+        card = p["V"], p["F"]
+        # A sleeping infant has closed eyes in the opening expression itself. The resident can also blink at render time.
+        shift = dU[_T(V0).query(p["V"])[1]] if asleep else None
+        groups["lash"] = _lashes(card, V0 if asleep else V, Fu, V, rng, shift=shift)
+        if asleep:
+            groups["lashc"] = groups["lash"]
+        else:
+            shift = dB[_T(V).query(p["V"])[1]]
+            groups["lashc"] = _lashes(card, V, Fu, V + dB, np.random.default_rng(5), shift=shift,
+                                      P=dict(LASH, upper=85, radius=(5.5e-5, 1.8e-5)))   # a few more, thicker on the closed lids
     if style:
         for g, rng_mel in (("brow", style.get("brow_mel")), ("lash", style.get("lash_mel")), ("lashc", style.get("lash_mel"))):
             if rng_mel and g in groups:
@@ -954,7 +1008,7 @@ def head_fx(h, cache_dir):
     lens = None
     gl = [n for n in parts if "glasses" in n]
     if gl:
-        lens = _lenses(parts[gl[0]]["V"][np.unique(parts[gl[0]]["F"])], eyeL, eyeR)
+        lens = _lenses(parts[gl[0]]["V"], parts[gl[0]]["F"], eyeL, eyeR)
     scalp = groups["hair"]["dens"] if "hair" in groups else np.zeros(len(V))     # scalp where hair grows: the texture colour is reddish, moved towards a light scalp colour
     masks = np.stack([pore, np.clip(red, 0, 1), lip, soft, wet, nail, luna, scalp], 1).astype(np.float32)
     # texture coordinate density (UV units per metre, median over the face), which sets the scale of the procedural pores
@@ -1005,6 +1059,15 @@ def head_fx(h, cache_dir):
         _soften_skin_texture(look["diffuse"], skin_png, V, Fu, UVf, soft)
     _eye_texture(eyes["look"]["diffuse"], eye_png)
     return res
+
+
+def set_eye_state(heads, skins, name, value):
+    """Apply a visual eye command to its named skin. A legacy unnamed command requires a single head."""
+    for i, head in heads.items():
+        if (name and skins[i]["name"] == name) or (not name and len(heads) == 1):
+            head.set_eyes(float(value))
+            return True
+    return False
 
 
 def with_eyes(backend, state=None):
@@ -1099,9 +1162,34 @@ class BlenderHeadFx:
         cv.update_tag() if hasattr(cv, "update_tag") else None
 
 
+def _locks(roots, cell=0.006, seed=5):
+    """A value 0-1 per strand, shared by strands whose roots are near each other: random seed points about `cell` apart, each with
+    its own value (a lock), plus a smooth wave so the locks shade into each other. Numpy only (runs in Blender)."""
+    rng = np.random.default_rng(seed)
+    lo, hi_ = roots.min(0), roots.max(0)
+    ns = int(np.clip(np.prod(np.maximum(hi_ - lo, cell)) / cell ** 3, 50, 4000))
+    seeds = lo + rng.random((ns, 3)) * (hi_ - lo)
+    val = rng.random(ns)
+    out = np.empty(len(roots))
+    for i in range(0, len(roots), 8192):
+        d = ((roots[i:i + 8192, None, :] - seeds[None]) ** 2).sum(-1)
+        out[i:i + 8192] = val[d.argmin(1)]
+    w = np.zeros(len(roots))
+    for _ in range(6):
+        k_ = rng.normal(size=3)
+        k_ *= 2 * np.pi / (np.linalg.norm(k_) * rng.uniform(0.01, 0.03))
+        w += np.sin(roots @ k_ + rng.uniform(0, 2 * np.pi))
+    return np.clip(0.7 * out + 0.3 * (0.5 + w / 6), 0, 1)
+
+
+# strand colour variation per group: (spread of the per-strand random brightness factor, root-to-tip lightening)
+HAIR_VARY = {"hair": (0.3, 0.4), "brow": (0.35, 0.1), "lash": (0.2, 0.0), "lashc": (0.2, 0.0)}
+HAIR_LOCK = 0.6            # brightness spread between locks (x 0.4 - 1.6): what survives the denoiser at robot-view distance
+
+
 def _hair_material(name, group, palette=None):
-    """Strand material: Principled BSDF, with each strand's colour from the point attribute melanin through a colour ramp (0 white
-    -> 0.3 dark grey -> 0.75 nearly black)."""
+    """Strand material: each strand's colour from the point attribute melanin through a colour ramp (0 white -> 0.3 dark grey -> 0.75
+    nearly black, or the member's palette), varied per strand, per lock and from root to tip; Principled BSDF."""
     import bpy
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -1109,8 +1197,6 @@ def _hair_material(name, group, palette=None):
     for n in list(nt.nodes):
         if n.type != "OUTPUT_MATERIAL":
             nt.nodes.remove(n)
-    hb = nt.nodes.new("ShaderNodeBsdfHairPrincipled")
-    hb.parametrization = "COLOR"
     at = nt.nodes.new("ShaderNodeAttribute")
     at.attribute_type = "GEOMETRY"
     at.attribute_name = "melanin"
@@ -1129,15 +1215,29 @@ def _hair_material(name, group, palette=None):
         for el_, row in zip(cr.elements, pal):
             el_.position, el_.color = row[0], (row[1], row[2], row[3], 1)
     nt.links.new(at.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], hb.inputs["Color"])
+    # strand-to-strand and root-to-tip variation (Hair Info: Random per strand, Intercept 0 root - 1 tip): at 6 samples the
+    # denoiser smooths a uniform strand colour into a shell; varied strand albedo survives it (the albedo pass guides the denoiser)
+    # and reads as hair
+    hi = nt.nodes.new("ShaderNodeHairInfo")
+    var = _math(nt, "MULTIPLY_ADD", hi.outputs["Random"], HAIR_VARY[group][0], c=1.0 - 0.5 * HAIR_VARY[group][0])
+    tip = _math(nt, "MULTIPLY_ADD", hi.outputs["Intercept"], HAIR_VARY[group][1], c=1.0)
+    fac = _math(nt, "MULTIPLY", var, tip)
+    if group == "hair":                                         # locks (bl_build): brightness shared by neighbouring strands
+        amp = HAIR_LOCK if palette is not None else 0.5 * HAIR_LOCK          # the resident's grizzled hair: half (its grey mix already varies)
+        lock = _math(nt, "MULTIPLY_ADD", _attr(nt, "lock"), 2 * amp, c=1.0 - amp)
+        fac = _math(nt, "MULTIPLY", fac, lock)
+    col = _mix(nt, 1.0, ramp.outputs["Color"], _comb(nt, fac), "MULTIPLY")
     # plain Principled: with Cycles' Principled Hair (Chiang) the dark strands among thin dense hair are washed out by multiple
-    # scattering and highlights, so grizzled hair turns white as a whole and dark eyebrows go pale; with Principled each strand's
-    # shade is kept
-    nt.nodes.remove(hb)
+    # scattering and highlights, so grizzled hair turns white as a whole and dark eyebrows go pale; the members' dark hair turned
+    # brown and see-through (the scalp glowed through it); with Principled each strand's shade is kept
     hb = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    nt.links.new(ramp.outputs["Color"], hb.inputs["Base Color"])
-    hb.inputs["Roughness"].default_value = 0.38 if group == "hair" else 0.45
-    hb.inputs["Specular IOR Level"].default_value = 0.45 if group == "hair" else 0.3
+    nt.links.new(col, hb.inputs["Base Color"])
+    rough = 0.46 if group == "hair" else 0.45                   # hair 0.38 gave one broad sheen over a dark crown (a glossy cap)
+    if group == "hair":                                         # some locks a little glossier than others
+        nt.links.new(_math(nt, "MULTIPLY_ADD", _attr(nt, "lock"), -0.3, c=rough + 0.15), hb.inputs["Roughness"])
+    else:
+        hb.inputs["Roughness"].default_value = rough
+    hb.inputs["Specular IOR Level"].default_value = 0.55 if group == "hair" else 0.3
     out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
     nt.links.new(hb.outputs[0], out.inputs["Surface"])
     return mat
@@ -1165,6 +1265,9 @@ def bl_build(ob, L, skin_index, coll):
         cv.position_data.foreach_set("vector", P.ravel())
         r = cv.attributes.get("radius") or cv.attributes.new("radius", "FLOAT", "POINT")
         r.data.foreach_set("value", z[f"{g}_rad"])
+        if g == "hair":                                             # locks: neighbouring strands share a brightness (streaks along the hair)
+            lk = cv.attributes.new("lock", "FLOAT", "POINT")
+            lk.data.foreach_set("value", np.repeat(_locks(P.reshape(n, k, 3)[:, 0]), k).astype(np.float32))
         m = cv.attributes.new("melanin", "FLOAT", "POINT")           # per-strand colour (on the points: Cycles does not read curve-domain attributes reliably)
         m.data.foreach_set("value", np.repeat(z[f"{g}_mel"], k).astype(np.float32))
         cv.materials.append(_hair_material(f"{ob.name}_{g}_mat", g, z["palette"] if "palette" in z else None))
@@ -1259,11 +1362,11 @@ def _attr(nt, name):
     return a.outputs["Fac"]
 
 
-def _math(nt, op, a, b=None, clamp=False):
+def _math(nt, op, a, b=None, clamp=False, c=None):
     m = nt.nodes.new("ShaderNodeMath")
     m.operation = op
     m.use_clamp = clamp
-    for k, v in enumerate((a, b)):
+    for k, v in enumerate((a, b, c)):
         if v is None:
             continue
         if isinstance(v, (int, float)):
@@ -1286,6 +1389,14 @@ def _mix(nt, fac, a, b, blend="MIX"):
     return m.outputs["Result"]
 
 
+def _comb(nt, v):
+    """A grey colour from a value socket."""
+    c = nt.nodes.new("ShaderNodeCombineColor")
+    for k in ("Red", "Green", "Blue"):
+        nt.links.new(v, c.inputs[k])
+    return c.outputs["Color"]
+
+
 def _lin(c):
     """sRGB (0–255) -> linear, with alpha."""
     c = [x / 255.0 for x in c[:3]]
@@ -1303,6 +1414,7 @@ def bl_skin_material(mat, L):
     pore, red, lip, soft, wet, nail, luna, scalp = (_attr(nt, "skin_" + n) for n in ("pore", "red", "lip", "soft", "wet", "nail", "luna", "scalp"))
     # ---- colour ----
     base_links = [l for l in nt.links if l.to_socket == b.inputs["Base Color"]]
+    mm = None
     if base_links:
         col = base_links[0].from_socket
         # the texture's own skin tone is saturated and dark (cheek albedo about sRGB 167/98/70, R/G 1.7): under the room's modest
@@ -1368,7 +1480,7 @@ def bl_skin_material(mat, L):
     nt.links.new(uv.outputs["UV"], vor.inputs["Vector"])
     pr = _math(nt, "POWER", vor.outputs["Distance"], 0.5)
     b2 = nt.nodes.new("ShaderNodeBump")
-    b2.inputs["Distance"].default_value = 0.0003
+    b2.inputs["Distance"].default_value = 0.0004          # 0.0003 left close-ups smooth and plastic after the denoiser
     nt.links.new(pr, b2.inputs["Height"])
     nt.links.new(_math(nt, "MULTIPLY", pore, L.get("pore", 0.4)), b2.inputs["Strength"])
     if nrm is not None:
@@ -1392,7 +1504,7 @@ def bl_skin_material(mat, L):
     r = _math(nt, "SUBTRACT", r, _math(nt, "MULTIPLY", wet, 0.38))
     r = _math(nt, "SUBTRACT", r, _math(nt, "MULTIPLY", nail, 0.28), clamp=True)
     nt.links.new(r, b.inputs["Roughness"])
-    b.inputs["Specular IOR Level"].default_value = 0.36
+    b.inputs["Specular IOR Level"].default_value = 0.3
     nt.links.new(_math(nt, "ADD", _math(nt, "MULTIPLY", nail, 0.7), _math(nt, "MULTIPLY", wet, 0.6)), b.inputs["Coat Weight"])
     b.inputs["Coat Roughness"].default_value = 0.12
     # ---- subsurface scattering: like skin (red light travels far), not like wax (moderate weight, small radius) ----
@@ -1402,7 +1514,12 @@ def bl_skin_material(mat, L):
         pass
     b.inputs["Subsurface Weight"].default_value = L.get("sss", 0.22)
     b.inputs["Subsurface Radius"].default_value = (1.0, 0.40, 0.22)
-    b.inputs["Subsurface Scale"].default_value = L.get("sss_scale", 0.0025)
+    # scattering distance varying +-20 % with the low-frequency mottling (thinner and thicker skin; one uniform radius reads as wax)
+    sss = L.get("sss_scale", 0.0025)
+    if mm is not None:                                            # mm: the mottling map range above
+        nt.links.new(_math(nt, "MULTIPLY_ADD", mm.outputs["Result"], 0.4 * sss, c=0.8 * sss), b.inputs["Subsurface Scale"])
+    else:
+        b.inputs["Subsurface Scale"].default_value = sss
 
 
 def bl_eye_material(mat, L):
@@ -1424,7 +1541,7 @@ def bl_eye_material(mat, L):
         ao.inputs["Distance"].default_value = 0.006
         ao.only_local = True
         f = nt.nodes.new("ShaderNodeMapRange")
-        f.inputs["To Min"].default_value = 0.55
+        f.inputs["To Min"].default_value = 0.75                   # 0.55 greyed the whole visible sclera in a narrow opening
         nt.links.new(ao.outputs["AO"], f.inputs["Value"])
         col = _mix(nt, 1.0, base_links[0].from_socket, f.outputs["Result"], "MULTIPLY")
         col = _mix(nt, corn, col, (1.0, 1.0, 1.0, 1.0))
@@ -1437,6 +1554,9 @@ def bl_eye_material(mat, L):
     b.inputs["IOR"].default_value = 1.376
     b.inputs["Roughness"].default_value = 0.18
     nt.links.new(_math(nt, "SUBTRACT", 0.18, _math(nt, "MULTIPLY", corn, 0.18)), b.inputs["Roughness"])
-    b.inputs["Coat Weight"].default_value = 1.0
-    b.inputs["Coat Roughness"].default_value = 0.03
+    # Keep the reflection mostly in the corneal coat. A second broad window highlight from the iris obscures
+    # the pupil at room-camera resolution, particularly when only one eye faces the window.
+    b.inputs["Specular IOR Level"].default_value = 0.05
+    b.inputs["Coat Weight"].default_value = 0.68
+    b.inputs["Coat Roughness"].default_value = 0.07
     b.inputs["Coat IOR"].default_value = 1.376

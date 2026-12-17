@@ -65,23 +65,13 @@ def _read(path):
         return json.load(f)
 
 
-def _bodies():
-    """The published rows, each completed by the parts this machine fitted for itself."""
-    rows = _read(BODIES)
-    for key, rec in _read(DERIVED).items():
-        rows[key] = dict(rows.get(key, {}), **rec)
-    return rows
-
-
 def body_record(key):
-    """The stored row of a further body (its quantized hash) or of the tight set ("s01_tight"), or None."""
-    return _bodies().get(key)
+    """The published row of a household member (its quantized hash) or of the tight set ("s01_tight"), or None."""
+    return _read(BODIES).get(key)
 
 
-# Tighter primitives for the S01 resident (his look stays, his collision may be optimised): per bone and
-# index of the final rest set, the primitive in the bone frame (written by the quality tools' resident fit). Applied by
-# install() to the S01 body only (the published file's body), never to bones of the sitting set (they blend with fit_sit). The published
-# contact_shapes.json is unchanged. None: the published shapes as they are.
+# The resident's pressure pads replace his symmetric baseline pads when enabled. The older indexed trims
+# apply only to unblended bones. Both forms of override are keyed to the fitted anatomy.
 TIGHT_SET = "s01_tight"
 
 
@@ -93,6 +83,8 @@ def _tight_overrides(human):
         return {}
     try:
         if _files(human)[0] != SHAPES:                     # another body (a household member): not his shapes
+            return {}
+        if rec.get("body_qhash") != _skin_qhash(human):   # an older elder fit can refer to different blocks by index
             return {}
     except Exception:
         return {}
@@ -109,7 +101,7 @@ class UnpublishedBody(RuntimeError):
 # power of two because bone heads sit on round decimal values: with a decimal step (1e-5) some of them fall exactly half way
 # between two grid points, and noise flips their rounding. The published S01 file keeps its exact hash from the machine it was
 # fitted on; this table gives its quantized hash, the same for anny caches built with 8 and with 24 threads.
-PUBLISHED_QHASH = {"52248143546247d1": "88986ce606acf80c"}
+PUBLISHED_QHASH = {"b6387f40930a51e6": "4fc75b6c621875a7"}
 Q_STEP_M = 2.0 ** -17
 
 
@@ -147,7 +139,15 @@ def _stored(human, part, version):
     else:
         rec = body_record(where[1]) or {}
     got = rec.get(part)
-    return got if got and got.get("version") == version else None
+    if got and got.get("version") == version:
+        return got
+    # Fitting a new body is the only operation that may read unpublished parts. A stale local fit, even one keyed to the
+    # right body and method, must never replace the shapes used to settle a published opening.
+    if where != SHAPES and getattr(human, "allow_contact_fit", False):
+        got = _read(DERIVED).get(where[1], {}).get(part)
+        if got and got.get("version") == version:
+            return got
+    return None
 
 
 def _may_fit(human, part):
@@ -183,8 +183,30 @@ def _store(human, part, value):
         os.replace(tmp, DERIVED)
 
 
-# bump when the fitting method changes; old caches are invalidated. 6: the geoms of midline bones are symmetric about the sagittal plane
-VERSION = 6
+def publish_row(human):
+    """Publish the member's contact parts as loaded by the fit, keeping published parts of the requested version.
+    Returns the row key. Used by `python -m roboaide.resident.household fit`."""
+    _, where = _files(human)
+    if where is None:
+        raise RuntimeError("the S01 resident's shapes are published in contact_shapes.json, not as a row")
+    key = where[1]
+    rows = _read(BODIES)
+    rec = rows.setdefault(key, dict(body_qhash=key, body_hash=_skin_hash(human), prefix=human.prefix))
+    for part, version in (("rest", VERSION), ("seated", SIT_VERSION), ("palm_pads", PALM_VERSION),
+                          ("self_contact", human.self_contact["version"])):
+        fitted = _stored(human, part, version)
+        if fitted is None:
+            raise RuntimeError(f"no fitted {part} for row {key} to publish")
+        rec[part] = fitted
+    tmp = BODIES + f".{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(dict(sorted(rows.items())), f)
+    os.replace(tmp, BODIES)
+    return key
+
+
+# Bump when the fitting method changes. Version 7 bounds the shape by its own segment and includes fitted bearing pads.
+VERSION = 7
 
 # Primitives per bone. c = capsule, e = ellipsoid. Bones not listed (clavicle, shoulder) get no geoms: the skin they dominate is
 # only a few vertices, covered by the trunk and the upper arm.
@@ -416,6 +438,7 @@ class _SkinTree:
         cen = V[F].mean(1)
         fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
         fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+        self.V, self.F = V, F
         self.P = np.vstack([V if vmask is None else V[vmask], cen])
         self.N = np.vstack([N if vmask is None else N[vmask], fn])
         self.tree = cKDTree(self.P)
@@ -425,6 +448,32 @@ class _SkinTree:
         d, i = self.tree.query(Q)
         s = np.einsum("ij,ij->i", Q - self.P[i], self.N[i])
         return np.where(s > 0, d, 0.0)
+
+    def winding(self, Q, chunk=64):
+        """Generalised winding number of the skin triangles about each point of Q (about 1 inside the body, 0 outside; robust to the
+        small openings of the mesh): the sum of the triangles' signed solid angles / 4 pi (Van Oosterom & Strackee 1983)."""
+        A, B, C = (self.V[self.F[:, k]] for k in range(3))
+        out = np.empty(len(Q))
+        for s in range(0, len(Q), chunk):
+            q = Q[s:s + chunk, None, :]
+            a, b, c = A[None] - q, B[None] - q, C[None] - q
+            la, lb, lc = (np.linalg.norm(x, axis=2) for x in (a, b, c))
+            num = np.einsum("pfi,pfi->pf", a, np.cross(b, c))
+            den = la * lb * lc + np.einsum("pfi,pfi->pf", a, b) * lc + np.einsum("pfi,pfi->pf", b, c) * la \
+                + np.einsum("pfi,pfi->pf", c, a) * lb
+            out[s:s + chunk] = 2.0 * np.arctan2(num, den).sum(1) / (4 * np.pi)
+        return out
+
+    def outside_checked(self, Q, depth=0.003):
+        """outside(), with every point judged more than `depth` outside checked by its winding number: the nearest surface point's
+        normal misjudges points deep in the body whose nearest skin is a facing surface across a fold (the inner upper arm seen
+        from inside the infant's chest read as 49 mm outside); those count as inside."""
+        o = self.outside(Q)
+        k = np.nonzero(o > depth)[0]
+        if len(k):
+            w = self.winding(Q[k])
+            o[k[np.abs(w) > 0.5]] = 0.0
+        return o
 
 
 # ---------------------------------------------------------------- fitting
@@ -442,7 +491,7 @@ def _surface_probe(p):
     return p["c"] + (_U * p["size"]) @ Rm.T
 
 
-def _optimize(prims, kinds, Vfit, tree, fixed, rounds=3, weight_out=3.0, extra=(), max_nfev=None, max_aspect=None):
+def _optimize(prims, kinds, Vfit, tree, fixed, rounds=3, weight_out=3.0, extra=(), max_nfev=None, max_aspect=None, support=None):
     """Optimize several primitives together: the distance from Vfit to the union of "these + the fixed neighbours" as small as
     possible (large deviations weighted up round by round), with no surface sticking out of the skin.
     extra: other poses [(this bone's skin vertices taken back to rest coordinates, that pose's skin tree, (R, p, head))], which
@@ -488,11 +537,15 @@ def _optimize(prims, kinds, Vfit, tree, fixed, rounds=3, weight_out=3.0, extra=(
                 res.append(tree.outside(Q) * weight_out)
         return np.concatenate(res)
 
+    # Restrict centres and both capsule endpoints to the skin belonging to this segment. The second pass and the sitting
+    # fit include neighbouring skin in Vfit, but those neighbours can be far away when the joint bends.
+    own = Vfit if support is None else support
+    low, high = own.min(0) - MIN_RADIUS, own.max(0) + MIN_RADIUS
+    max_radius = min(0.30, np.linalg.norm(high - low) / 2)
     lb, ub = [], []
-    for k in kinds:                                    # radii and semi-axes limited to 3 mm - 30 cm (log); position and rotation free
-        n_pos = 6
-        lb += [-np.inf] * n_pos + [np.log(0.003)] * (1 if k == "c" else 3)
-        ub += [np.inf] * n_pos + [np.log(0.30)] * (1 if k == "c" else 3)
+    for k in kinds:
+        lb.extend([*low, *low, np.log(0.003)] if k == "c" else [*low, *([-np.inf] * 3), *([np.log(0.003)] * 3)])
+        ub.extend([*high, *high, np.log(max_radius)] if k == "c" else [*high, *([np.inf] * 3), *([np.log(max_radius)] * 3)])
     lb, ub = np.array(lb), np.array(ub)
     x = np.clip(x, lb + 1e-9, ub - 1e-9)
     for _ in range(rounds):
@@ -751,7 +804,7 @@ def fit(human, cache=True, verbose=False, refit=False):
         box = used[((V[used] >= lo) & (V[used] <= hi)).all(1)]
         fixed = [p for n, (_, ps) in bones.items() if n != name for p in ps if _near(p, lo - 0.04, hi + 0.04)]
         extra = _extra_poses(human, poses, name, sel) if MULTI_POSE and re.search(MULTI_POSE, name) else ()
-        prims2, sd2 = _optimize(prims, kinds, V[box], tree, fixed, rounds=2, extra=extra)
+        prims2, sd2 = _optimize(prims, kinds, V[box], tree, fixed, rounds=2, extra=extra, support=Vb)
         bones[name] = (kinds, prims2)
         if mirror(name):
             bones[mirror(name)] = (list(kinds), [_mirror(p) for p in prims2])
@@ -810,7 +863,7 @@ def _near(p, lo, hi):
 PALM_PADS = True
 # 4: wrist not trimmed; 3: palm pad moved to the distal palm, the original blocks trimmed to 1.2 mm under the skin; 2: the parts of the
 # original palm blocks sticking out trimmed (_palm_trim)
-PALM_VERSION = 4
+PALM_VERSION = 5
 PAD_GAP = 0.0005                 # top surface this much below the skin (m); required 0-1 mm
 PAD_THICK = (0.004, 0.014)       # the flat semi-axis (m); lower bound = MIN_RADIUS (_tolist raises anything smaller to 4 mm)
 PAD_SPAN = (0.006, 0.025)        # the two semi-axes within the palm plane (m)
@@ -1038,7 +1091,7 @@ def palm_trim(human):
 
 
 def grip_geoms(model, prefix):
-    """{geom id: 'pad' | 'tip'}: palm pads and fingertips (the finger*-3 capsules). Palm pads are recognised by the role in the set of
+    """{geom id: 'pad' | 'tip'}: palm and sole pads, and fingertips (finger*-3). Pads are recognised by the role in the set of
     primitives recorded by install."""
     import re
 
@@ -1057,7 +1110,7 @@ def grip_geoms(model, prefix):
 
 
 def grip_contact(model, prefix):
-    """Switch palm pad and fingertip contacts to condim 4 (adds torsional friction). Call after dynamic.Body has set the contact
+    """Switch palm pad, sole pad and fingertip contacts to condim 4 (adds torsional friction). Call after dynamic.Body has set the contact
     parameters (_contact_params sets every resident geom to condim 3).
     When two MuJoCo geoms touch, condim is the larger of the two (at equal priority) and friction the element-wise maximum. Returns
     the number changed."""
@@ -1109,7 +1162,8 @@ def foot_sole(human, bones):
     ids = [human.idx(n) for n in human.labels if re.search(r"^(foot|toe\d-\d)\.L$", n)]
     fv = V[used[np.isin(dom[used], ids)]]
     outer = fv
-    if _wears_shoes(human):
+    shod = _wears_shoes(human)
+    if shod:
         sh = [p for p in human.parts if "shoe" in str(p.get("name", ""))]
         Vs = np.concatenate([p["V"][np.unique(p["F"])] for p in sh])
         outer = Vs[Vs[:, 0] > 0]                                    # the left shoe
@@ -1122,6 +1176,10 @@ def foot_sole(human, bones):
     head = np.asarray(human.heads[human.idx("foot.L")], float)
     pads = []
     for name, (u, v, ax, ay) in FOOT_PADS.items():
+        # Scale the barefoot footprint down for a small heel. Keep the measured support height.
+        if not shod:
+            ax = min(ax, 0.40 * x_half)
+            ay = min(ay, 0.075 * (y_heel - y_toe))
         cx = x_mid - toward_mid * u * x_half                       # u < 0 medial
         cy = y_toe + v * (y_heel - y_toe)
         band = outer[(np.abs(outer[:, 1] - cy) <= ay) & (outer[:, 2] < float(outer[:, 2].min()) + 0.03)]
@@ -1242,6 +1300,26 @@ def _register_contact_hook():
 CONTACT_HOOK = "friction_reference"
 
 
+def _split_overrides(over):
+    """A nonempty tight bearing map replaces all baseline pads. Indexed edits are separate, even on the same bone."""
+    edits = {bone: {k: v for k, v in rows.items() if k != "bearing"} for bone, rows in over.items()}
+    return {b: rows for b, rows in edits.items() if rows}, {b: rows["bearing"] for b, rows in over.items() if "bearing" in rows}
+
+
+def _add_bearing(rest, seated, pads):
+    """Append the calibrated pads after all indexed edits. A blending bone needs matching shapes at both endpoints."""
+    rest, seated = dict(rest), dict(seated)
+    for bone, rows in pads.items():
+        if bone not in rest or any(("seated" in row) != (bone in seated) for row in rows):
+            raise ValueError(f"bearing pads do not match the fitted bone {bone}")
+        rest[bone] = rest[bone] + [row["rest"] for row in rows]
+        if bone in seated:
+            if any(row["rest"]["type"] != row["seated"]["type"] for row in rows):
+                raise ValueError(f"bearing pads on {bone} cannot change type during a blend")
+            seated[bone] = seated[bone] + [row["seated"] for row in rows]
+    return rest, seated
+
+
 def install(human, bones=None):
     """Make human.body_xml() add the fitted collision geoms to every bone body. Call before building the model. The 17 original
     capsules (cap_*) stay and still do not collide; the posing tools (rest_on, min_distance etc.) keep using them. Returns the
@@ -1284,16 +1362,20 @@ def install(human, bones=None):
             human._contact_body_sit = dict(human._contact_body_sit)
             human._contact_body_sit["root"] = list(human._contact_body_sit["root"]) + sit_pad
         human._contact_body = bones
+    except UnpublishedBody:
+        raise
     except Exception as e:
         # if the sitting set cannot be computed only the rest set is used (no blending in Body)
         human._contact_body_sit = {}
         print(f"[contact_body] sitting collision geoms could not be computed: {e}")
     over = _tight_overrides(human) if fitted else {}
+    pads = {}
     if over:
         import re as _re
         sit = _re.compile(SIT_BONES)
         bones = {b: list(ps) for b, ps in human._contact_body.items()}
-        for b, rows in over.items():
+        edits, pads = _split_overrides(over)
+        for b, rows in edits.items():
             if b not in bones or sit.match(b):
                 continue
             if "replace" in rows:                          # the bone's primitives replaced as a whole (the head refit as K ellipsoids)
@@ -1308,6 +1390,20 @@ def install(human, bones=None):
                     bones[b][k] = dict(bones[b][k], **{kk: vv for kk, vv in prim.items()})
         human._contact_body = bones
         human._contact_body_tight = TIGHT_SET
+    if fitted:
+        if not pads:
+            row = _stored(human, "rest", VERSION) or {}
+            pads = row.get("bearing", {})
+            # The dorsal toe box carries load with the ankle pointed. A barefoot variant has no shoe shell.
+            if row.get("shoe_tips") and _wears_shoes(human):
+                pads = dict(pads)
+                for bone, tips in row["shoe_tips"].items():
+                    pads[bone] = pads.get(bone, []) + tips
+        # The raised tread follows the shoe outline. Bare feet have no outsole there.
+        if over and not _wears_shoes(human):
+            pads = {bone: [pad for pad in rows if not pad["rest"].get("tread")] for bone, rows in pads.items()}
+        if pads:
+            human._contact_body, human._contact_body_sit = _add_bearing(human._contact_body, human._contact_body_sit, pads)
     _INSTALLED[human.prefix] = (human._contact_body, human._contact_body_sit)
     _register_contact_hook()
     original = human.body_xml
@@ -1498,7 +1594,7 @@ def _world_prims(human, model, data, bones):
 
 def measure(human, model=None, data=None, bones=None, samples=300):
     """Deviation between collision geoms and skin. With model/data given it is measured in the current pose, otherwise in the rest
-    pose. Returns {group: dict(inside_p98, inside_max, outside_p98, outside_max, n)} in metres, and the per-bone details."""
+    pose. Returns {group: dict(inside_p95, inside_p98, inside_max, outside_p95, outside_p98, outside_max, n)} in metres, and the per-bone details."""
     bones = bones if bones is not None else getattr(human, "_contact_body", None) or fit(human)
     skin = skin_surface(human)
     if model is not None:
@@ -1554,6 +1650,11 @@ def measure(human, model=None, data=None, bones=None, samples=300):
     groups = {}
     per_bone = {}
     import zlib
+    # A sample can only lie in another primitive if their bounding spheres touch.
+    # Use the primitives in the measured pose, including the current blend and any bearing pads.
+    bounds = [compiled(p) for _, p in prims]
+    centres = np.asarray([b[0] for b in bounds])
+    radii = np.asarray([b[3] for b in bounds])
     surf = []
     seen = {}
     for k, (bone, q) in enumerate(prims):
@@ -1565,9 +1666,10 @@ def measure(human, model=None, data=None, bones=None, samples=300):
         # each block takes its own random seed from (bone, index within the bone): with one stream shared by a list, one more block in
         # front (even a hidden small sphere) changes the sample points of every block after it, and the "outside" p98 jumps +-4 mm
         S = prim_surface(q, samples, np.random.default_rng(zlib.crc32(f"{bone}:{j}".encode())))
-        others = [prim_sd(S, o) for j, (_, o) in enumerate(prims) if j != k]
+        near = np.flatnonzero(np.linalg.norm(centres - centres[k], axis=1) <= radii + radii[k] + 1e-9)
+        others = [prim_sd(S, prims[j][1]) for j in near if j != k]
         keep = np.min(others, axis=0) > 0 if others else np.ones(len(S), bool)   # only points on the outer surface of the union
-        surf.append((bone, tree.outside(S[keep])))
+        surf.append((bone, tree.outside_checked(S[keep])))
     for i in human.kept:
         bone = human.labels[i]
         g = group_of(bone)
@@ -1575,18 +1677,19 @@ def measure(human, model=None, data=None, bones=None, samples=300):
         if not m.any():
             continue
         groups.setdefault(g, dict(inside=[], outside=[]))["inside"].append(sd[m])
-        per_bone[bone] = dict(n=int(m.sum()), inside_p98=float(np.percentile(np.abs(sd[m]), 98)), inside_max=float(np.abs(sd[m]).max()))
+        per_bone[bone] = dict(n=int(m.sum()), inside_p95=float(np.percentile(np.abs(sd[m]), 95)), inside_p98=float(np.percentile(np.abs(sd[m]), 98)),
+                              inside_max=float(np.abs(sd[m]).max()))
     for bone, o in surf:
         groups.setdefault(group_of(bone), dict(inside=[], outside=[]))["outside"].append(o)
         if bone in per_bone and len(o):
-            per_bone[bone].update(outside_p98=float(np.percentile(o, 98)), outside_max=float(o.max()))
+            per_bone[bone].update(outside_p95=float(np.percentile(o, 95)), outside_p98=float(np.percentile(o, 98)), outside_max=float(o.max()))
     out = {}
     for g, v in groups.items():
         a = np.abs(np.concatenate(v["inside"])) if v["inside"] else np.zeros(1)
         o = np.concatenate(v["outside"]) if v["outside"] else np.zeros(1)
-        out[g] = dict(n=int(len(a)), inside_p98=float(np.percentile(a, 98)), inside_max=float(a.max()),
+        out[g] = dict(n=int(len(a)), inside_p95=float(np.percentile(a, 95)), inside_p98=float(np.percentile(a, 98)), inside_max=float(a.max()),
                       inside_frac_over=float((a > LIMIT_M[g]).mean()),
-                      outside_p98=float(np.percentile(o, 98)), outside_max=float(o.max()), outside_frac_over=float((o > LIMIT_M[g]).mean()),
+                      outside_p95=float(np.percentile(o, 95)), outside_p98=float(np.percentile(o, 98)), outside_max=float(o.max()), outside_frac_over=float((o > LIMIT_M[g]).mean()),
                       limit=LIMIT_M[g])
     return out, per_bone
 
@@ -1600,8 +1703,8 @@ def measure(human, model=None, data=None, bones=None, samples=300):
 # switching impact.
 # lower legs blend by knee flexion, upper arm and forearm by the elbow, the rest by the hip
 SIT_BONES = r"^(root|spine05|spine03|upperleg01|lowerleg01|upperarm01|lowerarm01)"
-# 5: fitted to the actual bed-edge sitting posture, with spine03, a flexed-elbow set (upper arm, forearm), midline symmetry and seat pads
-SIT_VERSION = 5
+# 6: preserve the segment bounds when fitting the flexed joints and any additional seat pads.
+SIT_VERSION = 6
 # at most this many extra ellipsoids per bone in the sitting set (their counterparts in the rest set are 4 mm spheres hidden at the bone
 # centre, not changing the rest shape)
 SIT_EXTRA = 5
@@ -1721,7 +1824,7 @@ def fit_sit(human, rest=None, cache=True, refit=False, verbose=False):
             kinds = ["c" if q["type"] == "capsule" else "e" for q in prims]
             # the other sitting poses: this bone's own skin must fit there too and not stick out
             extra = _extra_poses(human, poses[1:], name, sel)
-            prims, sd = _optimize(prims, kinds, Vloc[box], tree, fixed, rounds=3 if rnd == 0 else 2, extra=extra, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT)
+            prims, sd = _optimize(prims, kinds, Vloc[box], tree, fixed, rounds=3 if rnd == 0 else 2, extra=extra, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT, support=Vloc[sel])
             own = np.isin(box, sel)
             limit = LIMIT_M[group_of(name)]
             kinds_before = list(kinds)
@@ -1743,17 +1846,17 @@ def fit_sit(human, rest=None, cache=True, refit=False, verbose=False):
                 if not SIT_EXTRA_SOLO:
                     prims.append(_patch_init(Vb[patch], (Ns @ T[name][0])[box][patch]))
                     kinds.append("e")
-                    prims, sd = _optimize(prims, kinds, Vloc[box], tree, fixed, rounds=3, extra=extra, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT)
+                    prims, sd = _optimize(prims, kinds, Vloc[box], tree, fixed, rounds=3, extra=extra, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT, support=Vloc[sel])
                     continue
                 # optimize the new block alone (the others fixed) and everything together once at the end: optimizing a dozen blocks
                 # together each time (finite-difference Jacobian over a hundred parameters) takes an hour per bone
                 new, _ = _optimize([_patch_init(Vb[patch], (Ns @ T[name][0])[box][patch])], ["e"], Vloc[box], tree,
-                                   fixed + [_as_np(q) for q in prims], rounds=2, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT)
+                                   fixed + [_as_np(q) for q in prims], rounds=2, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT, support=Vloc[sel])
                 prims.append(new[0])
                 kinds.append("e")
                 sd = np.minimum(sd, prim_sd(Vloc[box], new[0], exact=False))
             if SIT_EXTRA_SOLO and rnd == 0 and len(prims) > len(kinds_before):
-                prims, sd = _optimize(prims, kinds, Vloc[box], tree, fixed, rounds=2, extra=extra, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT)
+                prims, sd = _optimize(prims, kinds, Vloc[box], tree, fixed, rounds=2, extra=extra, max_nfev=SIT_MAX_NFEV, max_aspect=SIT_MAX_ASPECT, support=Vloc[sel])
             sit[name] = prims
             if name.endswith(".L"):
                 sit[name[:-2] + ".R"] = [_mirror(p) for p in prims]
@@ -1921,7 +2024,7 @@ def blend_weight(flex_deg, deg=None):
     return t * t * (3 - 2 * t)
 
 
-# lower leg (knee): below 35 deg flexion the rest set, above 50 deg the sitting set (wheelchair v2, unfolded: knee flexion 52 deg in the
+# lower leg (knee): below 35 deg flexion the rest set, above 50 deg the sitting set (the current wheelchair, unfolded: knee flexion 52 deg in the
 # wheelchair, with the swing-away footrests; the earlier 62 deg came from a half-folded chair; semi 15 deg and lying 9 deg stay out of
 # the transition)
 KNEE_BLEND_DEG = (35.0, 50.0)
@@ -2171,7 +2274,9 @@ def self3_keys(cls):
 
 def self3_layer(a, b):
     """Which layer two base classes (self3_class) collide on: "orig" (leg vs hand / finger: the original leg block against the
-    hand side's collision block), "proxy" (proxy-or-original blocks on both sides), or None (they do not collide)."""
+    hand side's collision block), "proxy" (proxy-or-original blocks on both sides), or None for no class-level contact.
+    Foot against pelvis and own thigh is selected separately on original foot blocks in apply_contact, before any proxy
+    drops. check_heel_pairs verifies the resulting masks and actual clearance in rest and seated poses."""
     if a is None or b is None:
         return None
     oa, pa = self3_keys(a)
@@ -2320,6 +2425,10 @@ def apply_contact(model, prefix="p_"):
         okey, pkey = self3_keys(cls)
         if okey is not None:                                 # two-layer classes: hand / finger contacts stay on the original block
             ct, ca = masks(okey, frozenset())
+            if bone.startswith("foot."):
+                # Only the foot accepts the pelvis and its own leg's original blocks. This lets a heel meet the
+                # buttocks or the back of the thigh. MuJoCo filters the same foot and its direct parent (shin).
+                ca |= (1 << SELF3_BITS[okey]) | (1 << SELF3_BITS["pelvis"])
             model.geom_contype[g] = int(model.geom_contype[g]) | ct
             model.geom_conaffinity[g] = int(model.geom_conaffinity[g]) | ca
         t = tab.get(name)
@@ -2357,6 +2466,30 @@ def apply_contact(model, prefix="p_"):
     return dict(n_geoms=len(gs), n_internal=n_int, n_proxy=len(P), n_drop=n_drop, n_self=n_self)
 
 
+def cut_geom(pos, quat, size, cap, cut):
+    """Geom-frame form of cut_prim for compiled geoms (arrays of n geoms: geom_pos, geom_quat, geom_size, capsule mask, cuts n x 6):
+    the cut geoms' (pos, size). Ellipsoids: each face moves inward along the geom's own axes, at most to the centre; capsules (local z
+    is the axis, -z the a end): the radius and both ends shrink."""
+    from scipy.spatial.transform import Rotation as _R
+    pos, size, cut = np.atleast_2d(pos), np.atleast_2d(size), np.atleast_2d(cut)
+    cap = np.atleast_1d(cap)
+    Rm = _R.from_quat(np.atleast_2d(quat), scalar_first=True).as_matrix()
+    new_pos = pos.copy()
+    new_size = size.copy()
+    e = ~cap
+    if e.any():
+        rn, rp = np.minimum(cut[e][:, 0::2], size[e]), np.minimum(cut[e][:, 1::2], size[e])
+        new_size[e] = np.maximum(size[e] - (rn + rp) / 2, PROXY_MIN)
+        new_pos[e] = pos[e] + np.einsum("nij,nj->ni", Rm[e], (rn - rp) / 2)
+    if cap.any():
+        half = size[cap][:, 1]
+        rn, rp = np.minimum(cut[cap][:, 1], half), np.minimum(cut[cap][:, 2], half)
+        new_size[cap, 0] = np.maximum(size[cap][:, 0] - cut[cap][:, 0], PROXY_MIN)
+        new_size[cap, 1] = np.maximum(half - (rn + rp) / 2, 1e-5)
+        new_pos[cap] = pos[cap] + Rm[cap][:, :, 2] * ((rn - rp) / 2)[:, None]
+    return new_pos, new_size
+
+
 def sync_proxies(model):
     """Proxies follow their originals (after the sitting blend changes the originals' geom_pos / quat / size): pose and size
     recomputed with the same cuts. Does nothing without proxies. Called after dynamic.Body.update_shape."""
@@ -2367,7 +2500,6 @@ def sync_proxies(model):
 def _sync_proxies(model, st):
     if st["model"] is not model or not len(st["dst"]):
         return
-    from scipy.spatial.transform import Rotation as _R
     P, S, cap, cut = st["dst"], st["src"], st["cap"], st["cut"]
     pos, quat, size = model.geom_pos[S], model.geom_quat[S], model.geom_size[S].copy()
     key = np.concatenate([pos.ravel(), quat.ravel(), size.ravel()])
@@ -2375,20 +2507,7 @@ def _sync_proxies(model, st):
     if last is not None and np.array_equal(last, key) and not (hasattr(model, "geom_sameframe") and model.geom_sameframe[P].any()):
         return                                               # sources unchanged since the last sync (update_shape runs every step)
     st["last"] = key
-    Rm = _R.from_quat(quat, scalar_first=True).as_matrix()
-    new_pos = pos.copy()
-    new_size = size.copy()
-    e = ~cap
-    if e.any():                                              # ellipsoids: each face moves inward
-        rn, rp = np.minimum(cut[e][:, 0::2], size[e]), np.minimum(cut[e][:, 1::2], size[e])
-        new_size[e] = np.maximum(size[e] - (rn + rp) / 2, PROXY_MIN)
-        new_pos[e] = pos[e] + np.einsum("nij,nj->ni", Rm[e], (rn - rp) / 2)
-    if cap.any():                                            # capsules: radius and both ends shrink (local z is the axis, -z the a end)
-        half = size[cap][:, 1]
-        rn, rp = np.minimum(cut[cap][:, 1], half), np.minimum(cut[cap][:, 2], half)
-        new_size[cap, 0] = np.maximum(size[cap][:, 0] - cut[cap][:, 0], PROXY_MIN)
-        new_size[cap, 1] = np.maximum(half - (rn + rp) / 2, 1e-5)
-        new_pos[cap] = pos[cap] + Rm[cap][:, :, 2] * ((rn - rp) / 2)[:, None]
+    new_pos, new_size = cut_geom(pos, quat, size, cap, cut)
     model.geom_pos[P] = new_pos
     model.geom_quat[P] = quat
     model.geom_size[P] = new_size

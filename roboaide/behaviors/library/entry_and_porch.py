@@ -19,7 +19,7 @@ What is real physics and what is computed here:
                    water held in the canopy, dripping (through the liquid field) and drying.
     StrapSnap      the strap's press stud: a spring pulling it home within snap_deg of closed.
 
-Ported from an earlier code base (not in this repository), logic unchanged; display texts and contact names are English
+Ported from an earlier implementation, logic unchanged; display texts and contact names are English
 (module table TEXT and the binding helpers' defaults).
 """
 import math

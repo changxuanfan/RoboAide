@@ -57,7 +57,7 @@ CLEAR = {"sofa_seat_0": ("pillow_sage", "sofa_laundry_sweater", "sofa_cushion_s0
 
 
 PEOPLE_JOINTS = ("p_", "m0_", "m1_", "wheelchair")   # the joints of a people snapshot (room_state '<opening>|<spec>'), unprefixed
-# wheelchair v2 (S01): the brake toggle is S01's parked state (set_wheelchair writes the
+# The current wheelchair (S01): the brake toggle is S01's parked state (set_wheelchair writes the
 # locked lever, shoe arm and shoe into model.qpos0) and is never taken from a published opening's support_qpos or a snapshot (a
 # coffee snapshot had the right lever released); the cam roller is free and never stored. The old chair's opening record's
 # internals and cushion are dropped too unless S03's own re-seated record (seated_record) is used; a snapshot's are kept.
@@ -65,12 +65,11 @@ WC_PARKED = tuple(f"wheelchair_{k}_{s}" for k in ("brake", "shoe", "shoearm", "r
 WC_INTERNALS = ("wheelchair_fold", "wheelchair_brace_", "wheelchair_sling_", "wheelchair_back_", "wheelchair_cushion")
 
 
-SEATED = "seated_openings.json"            # benchmark/s03/data: S03's own re-seated wheelchair records (wc_seat.py), keyed by spec
+SEATED = "seated_openings.json"            # benchmark/s03/data: S03's own re-seated wheelchair records, keyed by spec
 
 
 def seated_record(spec):
-    """S03's re-seated record of a wheelchair opening spec ("old_person/<opening>@<place>"; seated with the project's wc_seat tool, not
-    published): the published record's form (root_rel / support_qpos relative to the chair frame, joints_deg, spring_deg) seated on wheelchair v2 and
+    """S03's re-seated record of a wheelchair opening spec ("old_person/<opening>@<place>"; seated and settled in S03): the published record's form (root_rel / support_qpos relative to the chair frame, joints_deg, spring_deg) seated on the current wheelchair and
     settled with its supported parts re-zeroed in the room (S01's wc_opening method). None when there is none: the published record."""
     import json
     import os

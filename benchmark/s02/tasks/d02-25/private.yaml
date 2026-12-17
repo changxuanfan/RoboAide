@@ -1,0 +1,47 @@
+meta:
+  schema_version: 1
+  id: s02-d02-25
+  title: "Serve only the open-top dumpling"
+  scene: s02
+  split: dev
+  scene_options:
+    robot: "tiago_dual"
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-5bcb29d9-7daa-4a79-a48a-e1cefd426e06
+  persona: P2
+  posture: old_person_table
+  goal: "I only want the open-top dumpling. Take it from the bottom freezer drawer and put it in the empty rice bowl on the peninsula. Leave the wrapped rice dumpling in that drawer and shut the open freezer drawers."
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5bcb29d9-7daa-4a79-a48a-e1cefd426e06
+  service: D02-25
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-5bcb29d9-7daa-4a79-a48a-e1cefd426e06
+  base_seed: 40225
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-5bcb29d9-7daa-4a79-a48a-e1cefd426e06
+  stages:
+  - id: service
+    title: "Only the open-top snack travels from the bottom drawer to the original empty bowl on the peninsula; wrapped snack stays supported in that drawer; both drawers sealed."
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Crushing or dropping food.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

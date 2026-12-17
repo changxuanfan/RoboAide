@@ -181,6 +181,10 @@ class Contacts:
         # earlier step of the gap has no contacts in data.contact any more, so it is not recorded from them; _seed records it from a
         # forward pass with sleep off instead.
         gap = self._t is not None and t - self._t > 1.5 * m.opt.timestep
+        # A reader may publish the transition before World.step does. The last
+        # live rows can coexist with their new records for this entire time,
+        # not merely until the next call to update(). Still process state writes.
+        just = self._just if self._t == t else None
         held = self._cache if (self._t == t and self._just is None) else None
         self._t = t
         self._fp = self._live_fp()
@@ -198,8 +202,9 @@ class Contacts:
         slept = np.flatnonzero(prev & ~cur)
         if gap:
             slept = slept[:0]
-        self._just = slept if slept.size else None
+        self._just = just
         if slept.size:
+            self._just = slept if just is None else np.union1d(just, slept)
             self._record(slept, _live(m, d), d)
         done = np.flatnonzero(cur & prev & self._has)           # awake for a whole step: data.contact has them
         if done.size:

@@ -15,12 +15,14 @@ import math
 import mujoco
 
 from benchmark.common import asset_rows
+from benchmark.shared.keypad import feedback
+from benchmark.shared.table_radio import radio_bindings
 from roboaide.names import has
 
-from .devices import crank_rack, intercom, tv  # noqa: F401  (register the CrankRack, Intercom and S03Television behaviour types)
+from .devices import crank_rack, indicators, intercom, tv  # noqa: F401  (register the CrankRack, Intercom and S03Television behaviour types)
+from .devices.tea import tea_set
 
 INTERCOM = "shell_intercom"                 # instance names given by the shell (shell.json devices)
-BELL = "shell_door_bell_button"
 FRONT_DOOR = "shell_front_door"             # the kit-b entry door placed by the shell
 DOORS = {"shell_front_door": "door", "shell_door_s05": "door", "shell_door_s06": "door", "shell_door_s01": "door",
          "shell_balcony_slider": "door", "shell_kitchen_opening": "leaf0", "shell_win_s03_foyer": "sash0"}
@@ -33,18 +35,13 @@ def make(model, data, lights=None, wiring=None):
     """(behaviours, frames, fields) for roboaide.behaviors.World. lights: names of the room's light rows; wiring: the shell's switch map
     (shell meta["wiring"]: {switch id: [(instance, rocker joint or 'push', [light names])]})."""
     m = model
-    B, frames = [], {}
+    B, frames = tea_set(m)
     keys = [k for k in ("key_talk", "key_unlock", "key_monitor") if has(m, "joint", f"{INTERCOM}_{k}")]
     for k in keys:                           # the keys have their own return springs: the behaviour only reads them
         B.append(dict(name=f"intercom_{k}", type="SpringReturnButton", bind=dict(joint=f"{INTERCOM}_{k}"), params=dict(force=2.5)))
-    bell = has(m, "joint", f"{BELL}_bell_button")
-    if bell:
-        B.append(dict(name="bell_push", type="SpringReturnButton", bind=dict(joint=f"{BELL}_bell_button"), params=dict(force=3.0)))
     if len(keys) == 3:
         bind = dict(talk="intercom_key_talk.press_count", unlock="intercom_key_unlock.press_count", monitor="intercom_key_monitor.press_count",
                     screen=f"{INTERCOM}_intercom_screen", status_led=f"{INTERCOM}_intercom_status_led")
-        if bell:
-            bind.update(bell="bell_push.press_count", ring_led=f"{BELL}_bell_ring_led")
         if has(m, "joint", f"{FRONT_DOOR}_latch"):
             bind.update(latch=f"{FRONT_DOOR}_latch", latch_spring=f"{FRONT_DOOR}_latch")
         B.append(dict(name="intercom", type="Intercom", bind=bind, params=dict(release_to="hi")))      # kit-b door_entry: latch 0 = thrown (its spring), 15.5 mm = drawn in
@@ -59,7 +56,7 @@ def make(model, data, lights=None, wiring=None):
                       params=dict(stops=[0.0, math.pi / 2], labels=["open", "locked"], torque=0.15)))
     # ---- balcony crank rack (the mechanism is real; this reads travel, height and turns)
     if has(m, "joint", "crank_rack_carrier") and has(m, "joint", "crank_rack_winch_crank"):
-        B.append(dict(name="crank_rack", type="CrankRack", bind=dict(carrier="crank_rack_carrier", crank="crank_rack_winch_crank")))
+        B.append(crank_rack.binding(m, data))
     # ---- laundry on the crank rack (S01 garments): each hangs by a breakable weld to the rack carrier (layout `hang_<name>`); the hook
     #      frame sits on the carrier where the hanger's hook is, so the garment comes off when lifted and can be hung back (S01 pattern)
     for e in range(m.neq):
@@ -84,6 +81,13 @@ def make(model, data, lights=None, wiring=None):
     if has(m, "joint", "utility_basin_lever"):
         fr = _frame(m, "utility_basin", "basin_utility_tap", "outlet")
         if fr:
+            # The outlet projects 69 mm from the drain onto the bowl floor. Use a catchment inside
+            # both inner walls (155 mm to the nearer pair); a higher cup still intercepts the stream.
+            drain = _frame(m, "utility_basin", "basin_utility_tap", "drain")
+            if drain:
+                frames["utility_basin_drain"] = drain
+                B.append(dict(name="utility_drain", type="LiquidContainer", bind=dict(opening="utility_basin_drain"),
+                              params=dict(capacity_l=12.0, radius=0.15, height=0.175, drain=True)))
             frames["utility_tap_outlet"] = fr
             B.append(dict(name="utility_tap", type="Faucet", bind=dict(outlet="utility_tap_outlet", valve="utility_basin_lever"),
                           params=dict(max_rate_lps=0.12, temp_c=15.0)))
@@ -91,13 +95,13 @@ def make(model, data, lights=None, wiring=None):
     #      parked beside it (q = 0, the rest state; no catch: rollers + friction)
     if has(m, "joint", "insect_screen_slide"):
         B.append(dict(name="insect_screen", type="Latch", bind=dict(door="insect_screen_slide")))
-    # ---- the S01 fan heater placed in the living room (S01 asset reused unchanged; its own FanHeater + mode detent; always powered
+    # ---- the living room fan heater (room-specific filter tab, FanHeater and mode detent, always powered
     #      like every device). Frames of the asset under the instance prefix.
     FH = "living_fan_heater"
     if has(m, "joint", f"{FH}_mode"):
         from roboaide.behaviors import devices
         from roboaide.physics.asset import Asset
-        for k, fr in Asset("fan_heater").meta.get("frames", {}).items():
+        for k, fr in Asset("fan_heater_2").meta.get("frames", {}).items():
             if has(m, "body", f"{FH}_{fr['body']}"):
                 frames[f"{FH}_{k}"] = dict(body=f"{FH}_{fr['body']}", pos=fr["pos"], quat=fr.get("quat", [1, 0, 0, 0]))
         B.extend(devices.bindings_heater(P=FH, name="fan_heater"))
@@ -108,6 +112,8 @@ def make(model, data, lights=None, wiring=None):
             frames["tv_receiver"] = fr
             bind["receiver"] = "tv_receiver"
     rkeys = ["power", "mute", "vol_up", "vol_down", "ch_up", "ch_down", "menu", "up", "down", "ok", "back"]
+    extra = [str(i) for i in range(10)] + ["input", "home", "left", "right"]
+    rkeys += [k for k in extra if has(m, "joint", f"remote_tv_key_{k}")]
     if all(has(m, "joint", f"remote_tv_key_{k}") for k in rkeys):
         for k in rkeys:
             B.append(dict(name=f"remote_tv_{k}", type="SpringReturnButton", bind=dict(joint=f"remote_tv_key_{k}")))
@@ -194,6 +200,21 @@ def make(model, data, lights=None, wiring=None):
                 params["zones"] = LAMP_ZONES[ln]
             B.append(dict(name=ln, type="Lamp", bind=bind, params=params))
     # ---- electrical: window locks, call system, pocket radio
+    # The two switched outlets have integral local indicators. There is no
+    # connected load, and they do not switch nearby appliances.
+    outlets = ("shell_socket_ac", "shell_socket_balcony")
+    for outlet in outlets:
+        j = outlet + "_rocker0"
+        if has(m, "joint", j) and not any(row["name"] == j for row in B):
+            B.append(dict(name=j, type="BistableRocker", params=dict(initial="off", torque="band"),
+                          bind=dict(joint=j, spring=j, damping=j, frictionloss=j)))
+    for j in [row["name"] for row in B if row["type"] == "BistableRocker"]:
+        prefix = j.rsplit("_", 1)[0]
+        lens = prefix + "_live_led" if prefix in outlets else j + "_led"
+        B.append(dict(name=j + "_indicator", type="PlateIndicator", bind=dict(level=j + ".on", lens=lens)))
+    if "pendant_main" in dim_of and "pendant_main" in lights:
+        B.append(dict(name="dimmer_level_indicator", type="PlateIndicator",
+                      bind=dict(level="pendant_main.brightness", lens="shell_switch_panel_living_2_level_led")))
     from roboaide.behaviors.devices import bindings_call_system, bindings_window
     for b_, _j in bindings_window(m, "shell_win_s03_foyer", name="win_s03_foyer"):   # handles / bolts / restrictor detents + sash readers
         B.append(b_)
@@ -207,12 +228,15 @@ def make(model, data, lights=None, wiring=None):
                       bind=dict(button="bs_pocket_radio_power.press_count", volume="bs_pocket_radio_volume.angle_deg", at="bs_pocket_radio_body"),
                       params=dict(watts=3, sound_on="", sound_off="", sound_running="radio", sound_period_s=5, running_db=65,
                                   running_db_min=35, volume_max=270)))
+    if all(has(m, "joint", "mu_radio_" + part) for part in ("volume", "pointer", "tuning", "band")):
+        B.extend(radio_bindings("mu_radio"))
     # every placed object's own behaviours, from its object.json (zipped bags, the tower AC and its remote, the washer, the utility
     # cabinet), except the rows the room binds itself (benchmark.common.asset_rows). {AC} is the tower AC's prefix (the AC remote's
     # channel and its LCD source); without the tower the remote's rows are left out (nothing to drive)
     tower = any(m.body(i).name.startswith(AC + "_") for i in range(m.nbody))
     rows, fr, _ = asset_rows(m, B, subs={"{AC}": AC + "_"} if tower else None)
     B += rows
+    feedback(B, "mu_bay_old_phone")
     frames.update({k: v for k, v in fr.items() if k not in frames})
     # fields: the washer (and the fan heater, the tap) need liquid and heat
     fields = {"liquid": {}, "heat": {}} if has(m, "joint", "bal_washer_drum") else {}
@@ -223,7 +247,7 @@ def make(model, data, lights=None, wiring=None):
         if b.get("type") == "Latch" and b["name"].startswith("bal_utility_cabinet_door") and b.get("params", {}).get("magnet_torque", 0) < 1.8:
             b["params"]["magnet_torque"] = 1.8     # 0.4 N m held 1.0-1.7 N at the 297 mm handle
     holds = [(j, 0.1) for j in ("bs_pocket_radio_volume",) if has(m, "joint", j)]
-    holds += [(j, v) for j, v in (("mu_radio_volume", 0.08), ("mu_radio_tuning", 0.08)) if has(m, "joint", j)]     # no behaviour: hold only
+    holds += [(j, v) for j, v in (("mu_radio_volume", 0.08), ("mu_radio_tuning", 0.08)) if has(m, "joint", j)]
     have = {b["name"] for b in B}
     for j, v in holds:                          # an asset that holds its own joint (its object.json row) keeps that row
         if f"{j}_hold" not in have:

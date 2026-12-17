@@ -1,0 +1,4 @@
+instruction: I only want the open-top dumpling. Take it from the bottom freezer drawer and put it in the empty rice bowl on the peninsula. Leave the wrapped rice dumpling in that drawer and shut the open freezer drawers.
+opening: Both dumplings are together in the bottom drawer. Another drawer above it is open. The empty rice bowl is on the peninsula.
+tool_profile: standard
+observation: camera

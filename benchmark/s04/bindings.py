@@ -3,6 +3,8 @@
 Every device's state lives in the behaviour layer (roboaide.behaviors); this table says which joints, frames and lights each
 behaviour reads and writes. The shower's suction handle and seat are read by devices.shower.Shower in the backend.
 """
+import math
+
 import mujoco
 
 import roboaide.behaviors.library  # noqa: F401  (ToiletFlush, SoftClose, FloorDrain, SuctionCup, ...)
@@ -12,6 +14,7 @@ from roboaide.physics.asset import description
 
 from .devices import (
     column,  # noqa: F401  (registers S04ThermoShower)
+    hardware,  # noqa: F401  (door, paper dispenser and towel rail)
     wash,  # noqa: F401  (registers S04VanityBasin)
 )
 from .devices import soap as _soap  # noqa: F401  (registers S04HandSoap)
@@ -53,6 +56,20 @@ WALL_ROCKER_TORQUE = 0.060          # 2.5 N at the 24.1 mm press face (0.045 swi
 # bath_night 0.010: at 0.011 a 3 N press on the off face does not switch it back (6 N does);
 # 0.010 switches both faces at 3 N (0.009 also does) and keeps ~2.4 N on the on face
 SMALL_ROCKER_TORQUE = {"bath_night": 0.010, "bath_path": 0.014, "bath_magnifier": 0.025, "rail_heat": 0.040}
+
+
+def rocker_switch(name, joint, on, torque, on_side="hi"):
+    """Write damping after the spring even on the step that reverses the rocker."""
+    return [
+        dict(name=name, type="BistableRocker", bind=dict(joint=joint, spring=joint, frictionloss=joint),
+             params=dict(initial="on" if on else "off", torque=torque, on_side=on_side)),
+        dict(name=name + "_damper", type="S04RailDamper", bind=dict(joint=joint, damping=joint, on=name + ".on"),
+             params=dict(torque=torque, on_side=on_side)),
+    ]
+
+
+def rail_switch(name, joint, on):
+    return rocker_switch(name, joint, on, SMALL_ROCKER_TORQUE["rail_heat"], ROCKER_ON_SIDE["rail_heat"])
 
 
 def frames(model=None):
@@ -147,11 +164,10 @@ def functional(model):
                                  volume_max=270))]
     # extractor fan over the shower on its own rocker (hardwired: no socket, always powered)
     if has_j("fan_switch_rocker0") and has_j("bath_fan_blades"):
-        out += [dict(name="bath_fan_switch", type="BistableRocker", bind=dict(joint="fan_switch_rocker0", spring="fan_switch_rocker0",
-                     damping="fan_switch_rocker0", frictionloss="fan_switch_rocker0"), params=dict(initial="off", torque=WALL_ROCKER_TORQUE)),
-                dict(name="bath_fan", type="OnOffAppliance", bind=dict(switch=["bath_fan_switch.on"], spin_force="bath_fan_blades",
+        out.extend(rocker_switch("bath_fan_switch", "fan_switch_rocker0", False, WALL_ROCKER_TORQUE))
+        out.append(dict(name="bath_fan", type="OnOffAppliance", bind=dict(switch=["bath_fan_switch.on"], spin_force="bath_fan_blades",
                      spin_vel="bath_fan_blades", at="bath_fan_body"), params=dict(rpm=1500.0, watts=8.0, gain=0.005, torque_max=0.05,
-                     sound_on="", sound_off="", sound_running="fan", sound_period_s=5.0, running_db=40.0, running_db_min=40.0))]
+                     sound_on="", sound_off="", sound_running="fan", sound_period_s=5.0, running_db=40.0, running_db_min=40.0)))
     # the denture case on the vanity shelf: flip lid held by the release latch
     if has_j("wash_denture_case_lid"):
         out.append(dict(name="denture_case", type="CaseLid", bind=dict(lid="wash_denture_case_lid", catch="wash_denture_case_release")))
@@ -163,11 +179,17 @@ def functional(model):
     # dose-counter pump bottle on the vanity deck (library.care_aids): lock twist, pump, counter wheel
     P = first("pump_bottle_counter")
     if P and has_j(f"{P}_pump"):
-        out += care_aids.bindings_pump_bottle(P=P, name="pump_counter")
+        lock, pump = care_aids.bindings_pump_bottle(P=P, name="pump_counter")
+        twist = lock["bind"].pop("damping")
+        out.extend((lock, dict(name="pump_counter_lock_damper", type="S04RailDamper",
+                               bind=dict(joint=twist, damping=twist, on="pump_counter_lock.on"),
+                               params=dict(torque=lock["params"]["torque"], on_side=lock["params"]["on_side"])), pump))
     # wall paper towel dispenser (S01's): towels counted, refill with the cover open
     P = first("paper_towel_dispenser")
     if P and has_j(f"{P}_cover"):
-        out.append(dict(name="paper_towel", type="Inventory", bind=dict(access={"box": f"{P}_access"}), params=dict(compartments={"box": {"paper towel": 200}})))
+        out.append(dict(name="paper_towel", type="S04PaperTowel",
+                        bind=dict(access={"box": f"{P}_access"}, lids={"box": f"{P}_cover"}, sheet=f"{P}_sheet"),
+                        params=dict(compartments={"box": {"paper towel": 200}})))
     # two-compartment pedal sorting bin at the WC: soft-close on both lids
     P = first("sorting_bin_pedal")
     if P and has_j(f"{P}_lid_l"):
@@ -229,7 +251,12 @@ CATCHES = ([(f"linen_cabinet_door_{d}", 1.2, 0.02) for d in ("le", "lw", "ue", "
 def make(model, lighting_mode, preset=None):
     """The binding list for the room as built."""
     out = devices.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion")
-    out.append(dict(name="door_bath", type="Latch", bind=dict(door="bath_door_door")))
+    door = dict(name="door_bath", type="Latch", bind=dict(door="bath_door_door"))
+    if all(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name) >= 0
+           for name in ("bath_door_lever", "bath_door_latch")):
+        door["type"] = "S04BathroomDoor"
+        door["bind"].update(lever="bath_door_lever", bolt="bath_door_latch")
+    out.append(door)
     # library.bathroom_water on S04's own pieces: WC flush + soft-close seat and lid, shower floor drain,
     # pedal-bin soft-close lid
     if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "wc_flush_plate_btn_full") >= 0:
@@ -268,13 +295,9 @@ def make(model, lighting_mode, preset=None):
             out.append(dict(name=f"catch_{j}", type="Latch", bind=dict(door=j, door_spring=j),
                             params=dict(magnet_torque=torque, magnet_range=rng, closed="lo")))
     if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, NIGHT_ROCKER) >= 0:
-        out.extend((
-            dict(name="bath_night_switch", type="BistableRocker",
-                 bind=dict(joint=NIGHT_ROCKER, spring=NIGHT_ROCKER, damping=NIGHT_ROCKER, frictionloss=NIGHT_ROCKER),
-                 params=dict(initial="on" if lighting_mode == "night" else "off", torque=SMALL_ROCKER_TORQUE["bath_night"])),
-            dict(name="bath_night_light", type="Lamp", bind=dict(switch=["bath_night_switch.on"], light=NIGHT_GLOW),
-                 params=dict(zones={"bath": 0.5})),
-        ))
+        out.extend(rocker_switch("bath_night_switch", NIGHT_ROCKER, lighting_mode == "night", SMALL_ROCKER_TORQUE["bath_night"]))
+        out.append(dict(name="bath_night_light", type="Lamp", bind=dict(switch=["bath_night_switch.on"], light=NIGHT_GLOW),
+                        params=dict(zones={"bath": 0.5})))
     # wall switches by the slider (kit double rocker: main circuit, mirror lights) and the path light's rocker: each rocker starts on
     # the side its circuit's presets give for this lighting mode, so the picture and the behaviour state agree from step 0
     from . import room
@@ -284,9 +307,19 @@ def make(model, lighting_mode, preset=None):
             continue
         mine = [r for r in lights if r.get("switch") == circuit]
         on = any(room.light_on(r, lighting_mode, preset) > 0 for r in mine)        # the opening's preset (lights.json) or the time
-        out.append(dict(name=f"{circuit}_switch", type="BistableRocker", bind=dict(joint=joint, spring=joint, damping=joint, frictionloss=joint),
-                        params=dict(initial="on" if on else "off", torque=WALL_ROCKER_TORQUE if circuit not in LIGHT_ROCKERS else SMALL_ROCKER_TORQUE.get(circuit, 0.02),
-                                    on_side=ROCKER_ON_SIDE.get(circuit, "hi"))))
+        if circuit != "rail_heat":
+            torque = SMALL_ROCKER_TORQUE[circuit] if circuit in LIGHT_ROCKERS else WALL_ROCKER_TORQUE
+            out.extend(rocker_switch(f"{circuit}_switch", joint, on, torque, ROCKER_ON_SIDE.get(circuit, "hi")))
+        else:
+            out.extend(rail_switch("rail_heat_switch", joint, on))
+            meta = description("rail_towel_heated")
+            rail = meta["bodies"]["rail"]
+            # Estimate 500 J/(kg K) for stainless steel and 10 W/(m² K) for combined
+            # convection and radiation across the bare tubes. Sizes are radius and half-length in m.
+            area = sum(4 * math.pi * p["size"][0] * p["size"][1] for p in rail["prims"] if p["type"] == "cylinder")
+            out.append(dict(name="towel_rail", type="S04RailHeat", bind=dict(switch="rail_heat_switch.on"),
+                            params=dict(watts=meta["heating"]["watts"], capacity=rail["mass"] * 500.,
+                                        loss=area * 10., initial_on=on)))
         for r in mine:
             # illuminance added to the bath zone at full brightness: lumens x utilisation 0.5 / 10.5 m2
             out.append(dict(name=r["light"], type="Lamp", bind=dict(switch=[f"{circuit}_switch.on"], light=r["light"]),

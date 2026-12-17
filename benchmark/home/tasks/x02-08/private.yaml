@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: home-x02-08
+  title: Sort the tea tins before checking the labels
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-fb052234-f6d7-4a3e-a2f1-e4598fe15a00
+  persona: P2
+  posture: x02
+  goal: Please clear the tea tins from my dining table. Cover the two tall tins and stand them between the
+    kitchen board and drying rack. Stand the two shorter round tins on the lounge coffee table.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-fb052234-f6d7-4a3e-a2f1-e4598fe15a00
+  service: X02-08
+  scene_state: x02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-fb052234-f6d7-4a3e-a2f1-e4598fe15a00
+  base_seed: 40208
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-fb052234-f6d7-4a3e-a2f1-e4598fe15a00
+  stages:
+  - id: service
+    title: The four original dining tins are removed. Two tall tins stand covered at the prep counter and both
+      shorter tins stand on the lounge tabletop.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Cargo control lost, resident or support disturbed, or a protected position or device changed.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s02/tea_tin_round_tin
+  - s03/bs_tea_tin_round_tin
+  - s02/tea_tin_body_01_obj_00
+  - s03/bs_tea_tin_body_01_obj_00
+  - s02/tea_tin_lid_01_obj_00
+  - s03/bs_tea_tin_lid_01_obj_00

@@ -21,6 +21,8 @@ import json
 import os
 import sys
 
+import numpy as np
+
 from roboaide.physics import collision_pack
 
 _PACKS = {}          # npz path -> {absolute virtual path: bytes}
@@ -46,6 +48,22 @@ def load(npz_path):
 def meta(npz_path):
     load(npz_path)
     return _META[os.path.abspath(npz_path)]
+
+
+def fit_data(npz_path):
+    """The fit document stored with a robot's fitted pieces (the archive's meta), each {"$piece": name} in it replaced by that
+    piece's vertex list (metres, [[x, y, z], ...], the stored float64 values). Used for pieces MuJoCo gets as vertices (MjSpec
+    mesh uservert), not as OBJ files."""
+    pieces, doc = collision_pack.read(npz_path)
+    verts = {p.name: np.asarray(p.verts, np.float64).tolist() for p in pieces}
+
+    def fill(o):
+        if isinstance(o, dict):
+            return verts[o["$piece"]] if set(o) == {"$piece"} else {k: fill(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [fill(v) for v in o]
+        return o
+    return fill(doc)
 
 
 def listdir(pack, folder):
@@ -75,13 +93,91 @@ def add_mesh(spec, name, path, **attrs):
 
 
 def attach(parent, child, **kw):
-    """parent.attach(child, **kw) for a robot spec that holds pieces in memory: the pieces move to the parent's assets first.
-    (MuJoCo renames the files of a child that brings its own assets with the attach prefix, which would lose the vendor meshes
-    read from disk.)"""
+    """Attach a robot and carry its in-memory pieces alongside its disk meshes."""
+    if child.modelname == "tiago_dual":
+        if child.assets:
+            return _attach_packed_meshes(parent, child, **kw)
+        # Both vendor XMLs are disk-only STL. An empty dictionary with OBJ references is not a raw model.
+        if any(mesh.file.lower().endswith(".obj") for mesh in child.meshes):
+            raise ValueError("Missing TIAGo packed mesh dictionary")
+    if child.modelname == "rby1":
+        if child.assets:
+            return _attach_packed_meshes(parent, child, **kw)
+        # RB-Y1's raw XML also uses OBJ. Only patch._hulls adds the rby1a_ pieces.
+        if any(mesh.name.startswith("rby1a_") for mesh in child.meshes):
+            raise ValueError("Missing RB-Y1 packed mesh dictionary")
     moved = dict(child.assets)
     child.assets.clear()
     parent.assets.update(moved)
     out = parent.attach(child, **kw)
+    carry(parent)
+    return out
+
+
+def _attach_packed_meshes(parent, child, *, prefix="", suffix="", **kw):
+    """Attach packed OBJ pieces alongside the vendor's disk meshes, preserving the reusable child."""
+    from mujoco import mjtConflict, mjtIntegrator
+
+    tiago = child.modelname == "tiago_dual"
+    if child.textures or child.hfields or child.skins or child.flexes or child.plugins:
+        raise ValueError(f"{child.modelname} attachment requires a mesh-only asset set")
+    # MuJoCo also resolves virtual files by basename. A parent key can silently replace a disk mesh.
+    virtual = {os.path.basename(key).casefold() for key in parent.assets}
+    if not tiago:
+        packed = {os.path.basename(key).casefold() for key in child.assets}
+        for mesh in parent.meshes:
+            if mesh.file not in parent.assets and os.path.basename(mesh.file).casefold() in packed:
+                raise ValueError(f"Packed asset shadows parent disk mesh: {mesh.file}")
+        virtual.update(packed)
+    names = {mesh.name for mesh in parent.meshes}
+    paths = {}
+    for mesh in child.meshes:
+        name = prefix + mesh.name + suffix
+        if mesh.name and name in names:
+            raise ValueError(f"Duplicate attached mesh: {name}")
+        names.add(name)
+        path = mesh.file
+        if not path:
+            continue
+        if not tiago and mesh.name.startswith("rby1a_") != (path in child.assets):
+            raise ValueError(f"RB-Y1 packed mesh mismatch: {path}")
+        if path in child.assets:
+            resolved = path.lower().endswith(".obj") and child.assets[path]
+        else:
+            if os.path.basename(path).casefold() in virtual:
+                raise ValueError(f"Parent asset shadows disk mesh: {path}")
+            # An attached mesh retains its own compiler directory. Never resolve a relative path via cwd.
+            # RB-Y1 keeps meshdir="assets" relative to its original XML, not the scene XML.
+            disk = os.path.join("" if tiago else child.modelfiledir, mesh.compiler.meshdir, path)
+            resolved = path.lower().endswith(".stl" if tiago else ".obj") and os.path.isabs(disk) and os.path.isfile(disk)
+        if not mesh.name or not resolved:
+            raise ValueError(f"Unresolved {child.modelname} mesh: {path}")
+        paths[name] = path
+    if set(child.assets) - set(paths.values()):
+        raise ValueError(f"Unexpected {child.modelname} mesh dictionary: orphan keys")
+    assets = dict(parent.assets)
+    for path, data in child.assets.items():
+        if path in assets and assets[path] != data:
+            raise ValueError(f"Conflicting robot asset: {path}")
+        assets[path] = data
+
+    # Native attachment can rewrite the input spec. The scene owns the integrator, not this temporary copy.
+    part = child.copy()
+    if (tiago and parent.compiler.conflict == mjtConflict.mjCONFLICT_WARNING and
+            parent.option.integrator == mjtIntegrator.mjINT_DISCRETE and
+            part.option.integrator == mjtIntegrator.mjINT_IMPLICITFAST):
+        part.option.integrator = parent.option.integrator
+    out = parent.attach(part, prefix=prefix, suffix=suffix, **kw)
+    # Native attachment affixes filenames even for meshes that only exist at the original disk paths.
+    # Restore the file references and their dictionary keys together. MjSpec.assets assignment alone merges.
+    for name, path in paths.items():
+        mesh = parent.mesh(name)
+        if mesh is None:
+            raise ValueError(f"{child.modelname} attachment missing mesh: {name}")
+        mesh.file = path
+    for alias in set(parent.assets) - assets.keys():
+        del parent.assets[alias]
+    parent.assets.update(assets)
     carry(parent)
     return out
 

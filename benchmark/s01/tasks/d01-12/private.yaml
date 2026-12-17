@@ -1,0 +1,55 @@
+meta:
+  schema_version: 1
+  id: s01-d01-12
+  title: Balance daylight without changing the lamps
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    lite: false
+    lighting_time: day
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-08b89d55-8dcd-4487-b06a-1b74c4cf3932
+  persona: P1
+  posture: lying
+  goal: I want less window light without changing the lamps. Leave the heavy curtain half open by the desk and
+    a quarter open by the armchair. Leave the sheers alone.
+initial_state:
+  time_of_day: noon
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-08b89d55-8dcd-4487-b06a-1b74c4cf3932
+  service: D01-12
+  scene_state: lying
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-08b89d55-8dcd-4487-b06a-1b74c4cf3932
+  base_seed: 40112
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-08b89d55-8dcd-4487-b06a-1b74c4cf3932
+  stages:
+  - id: service
+    title: Each heavy curtain is set independently at the requested level.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Switching lights or moving a sheer curtain.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

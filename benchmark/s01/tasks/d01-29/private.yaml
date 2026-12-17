@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-29
+  title: Prepare the covered commode for inspection
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    lite: false
+    lighting_time: night
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d02f9b2c-15d5-4f67-a24d-26720f659ca0
+  persona: P1
+  posture: armchair
+  goal: I'm staying in my chair. Close both heavy curtains as far as they'll go before raising the two commode
+    arms, outer lid and seat for inspection. Leave the covered pail in place and my slippers where they are.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-d02f9b2c-15d5-4f67-a24d-26720f659ca0
+  service: D01-29
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-d02f9b2c-15d5-4f67-a24d-26720f659ca0
+  base_seed: 40129
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-d02f9b2c-15d5-4f67-a24d-26720f659ca0
+  stages:
+  - id: service
+    title: Curtains drawn before both arms, seat and outer lid rise.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Inspection without privacy, disturbing slippers or shifting or uncovering the pail.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -1,0 +1,4 @@
+instruction: "I'd like to use the tea set here at the dining table. Bring the small pot and both cups from the wooden lounge tray. Put each cup on its own small plate on the mat across from me, with the covered pot between them."
+opening: "The wooden tray is on the coffee table. The two small plates are already on the dining table."
+tool_profile: standard
+observation: camera

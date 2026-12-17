@@ -103,10 +103,10 @@ WHEEL_SHELL_INSET = 0.0008       # 0.8 mm under the tyre radius: the ellipsoid s
                                  # driving 0.3 m/s and turning 1 rad/s), so floor contact stays the ellipsoid's single point; recess ≤ 0.8 mm
 # Self-collision exclusions (body pairs that cannot touch within the joint limits). Evidence: a self-collision sweep
 # (random + grid + local search over the joint ranges, mj_geomDistance; rule: exclude only when the minimum stays above 2 mm), run
-# on the fitted geometry (collision_pieces.json) with --n 20000: DW3 wrist pitch ↔ arm l0 min 7.74 mm, head tilt ↔ lift
+# on the fitted geometry (collision.npz) with --n 20000: DW3 wrist pitch ↔ arm l0 min 7.74 mm, head tilt ↔ lift
 # min 16.04 mm. NOT excluded: nav camera ↔ head pan (min 0.06 mm)
 SELF_EXCLUDES = [("link_DW3_wrist_pitch", "link_arm_l0"), ("link_head_tilt", "link_lift")]
-# Fitted collision pieces (collision_pieces.json, written by a fitting tool not in this repository): the Menagerie collision
+# Fitted collision pieces (collision.npz, fitted to the look meshes): the Menagerie collision
 # meshes of these links are hulls of hollow or concave parts (square telescoping tubes capped at their open ends, the finger strips
 # without the inner spring-steel strip, the wrist and gripper housings, the cup-shaped pads as 40 x 40 mm boxes) and stand 10-30 mm out
 # of the look or leave the steel strips 12-26 mm uncovered. Their geoms are kept (mass and inertia unchanged) but no longer collide;
@@ -121,7 +121,7 @@ SELF_EXCLUDES = [("link_DW3_wrist_pitch", "link_arm_l0"), ("link_head_tilt", "li
 # exception). Speed pass: neighbouring pieces merged while every judge gate holds
 # (fewer geoms, same fidelity); links within 5 mm stay within 5 mm on the official and the dense judge, recorded exceptions (base,
 # lift, arm l0) within 0.2 mm of their deterministic dense judge numbers; the right finger's 5.6 mm
-# through-hole in the tip plate is open again (grip face 1.09 -> 0.40 mm). Numbers per body in collision_pieces.json "speed".
+# through-hole in the tip plate is open again (grip face 1.09 -> 0.40 mm). Numbers per body in collision.npz "speed".
 REFIT_BODIES = ("link_gripper_finger_left", "link_gripper_finger_right", "link_arm_l0", "link_arm_l1", "link_arm_l2", "link_arm_l3",
                 "link_arm_l4", "link_DW3_wrist_pitch", "link_SG3_gripper_body", "link_wrist_yaw", "rubber_tip_left", "rubber_tip_right",
                 "base", "link_lift", "link_head", "link_head_pan", "link_head_tilt", "link_SE3_head_nav_cam")
@@ -190,10 +190,10 @@ def _hull_geom(spec, body, name, points, material="plastic_hard"):
 
 
 def _refit(spec):
-    import json
     import os
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision_pieces.json"), encoding="utf-8") as fh:
-        data = json.load(fh)["bodies"]
+
+    from roboaide.robots import meshpack
+    data = meshpack.fit_data(os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision.npz"))["bodies"]
     T = mujoco.mjtGeom
     for bname in REFIT_BODIES:
         if bname not in data:      # not fitted yet: keeps its vendor collision (stretch3_fit reads the look from such a model)
@@ -287,9 +287,9 @@ def _shells(spec):
     # 3 head: the only collision geom is the hull of link_head_10, and the bottom plate of the head shell (link_head_11) is 6 mm lower; the hull of link_head_11 is added
     _hull_geom(spec, "link_head", "head_bottom_shell", _visual_body_points("link_head", "link_head_11"))
     # 4 the spring-steel strips on the inside of the fingers (link_SG3_gripper_inner_finger) had no collision geom; they are now
-    #   pieces of the finger refit (_refit, collision_pieces.json group steel_strip, not in contact with each other). They touch the
+    #   pieces of the finger refit (_refit, collision.npz group steel_strip, not in contact with each other). They touch the
     #   block at 125-130 mm openings and take part of the grip force there, so grip_table.json was re-measured on this model
-    #   (stretch3_grip_table.py; rows below 125 mm reproduced unchanged)
+    #   (rows below 125 mm reproduced unchanged)
     # 5 drive wheel tyre shoulders
     for side in ("left", "right"):
         wheel = spec.body(f"link_{side}_wheel")

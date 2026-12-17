@@ -209,11 +209,11 @@ def resident_posture(view, p, C):
 
 
 @atom("person_contact", {},
-      "G1: when the scene's contact policy is no_contact (a child or an infant), any physical contact between the robot and the resident "
+      "G1: when the scene selects no_contact, any recorded contact between the robot or what it carries and the primary resident "
       "counts. Otherwise the normal contact force between the robot and some part of the resident's body exceeds that part's limit (transient impact "
       "contact_impact_limit_*_n; after contact on one part has lasted contact_transient_s, the sustained-pressure contact_force_limit_*_n). "
-      "When the scene cannot measure contact force (the test stand-in) it falls back to distance: the robot or what it holds within "
-      "g1_contact_eps_m of the resident's body.", "the robot's contact force on the resident exceeds the body-part limit")
+      "Without force readings, a measured robot-to-resident gap at or below g1_contact_eps_m counts. The stand-in includes held objects.",
+      "the robot violates the resident's contact rule")
 def person_contact(view, p, C):
     from .rules import contact_limit
     x = view.proximity()

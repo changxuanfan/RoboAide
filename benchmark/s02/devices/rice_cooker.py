@@ -90,7 +90,7 @@ class RiceCooker(Behavior):
                         mix, attrs = lq.contents(p["pot"])
                         if mix.get("rice", 0.0) > 0:
                             lq.set_contents(p["pot"], {"cooked_rice": sum(mix.values())}, attrs)
-                        s.update(mode="keep_warm", cooked=True)
+                        s.update(mode="keep_warm", cooked=mix.get("rice", 0.0) > 0)
                         w = 0.0
         elif s["mode"] == "keep_warm":
             if not seated:
@@ -99,5 +99,5 @@ class RiceCooker(Behavior):
                 w = p["warm_w"] if T < p["warm_c"] else 0.0
         self._power(w)
         s["energy_j"] += w * dt
-        return dict(led_cook=[1.0, 0.35, 0.1, 1.0] if s["mode"] in ("heating", "simmer") else 0.0,
-                    led_warm=[1.0, 0.7, 0.2, 1.0] if s["mode"] == "keep_warm" else 0.0)
+        return dict(led_cook=[1.0, 1.0, 0.35, 0.1] if s["mode"] in ("heating", "simmer") else 0.0,
+                    led_warm=[1.0, 1.0, 0.7, 0.2] if s["mode"] == "keep_warm" else 0.0)

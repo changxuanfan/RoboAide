@@ -4,7 +4,7 @@ import json
 import os
 
 SHELL = os.path.join(os.path.dirname(__file__), "data", "shell.json")
-# shell.json switch controls -> the light rows they switch (layout.py)
+# shell.json switch controls -> the light rows they switch (data/layout.json)
 # downlight_4 / _5 on the same two-way circuit, and the round main light ceiling_main on it too (its light row names this circuit;
 # without a Lamp here the wall rockers would not switch it)
 CONTROLS = {"ceiling_dimmable": [f"downlight_{i}" for i in range(6)] + ["ceiling_main"]}

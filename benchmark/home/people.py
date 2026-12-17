@@ -20,9 +20,9 @@ A placement is "<room>/<opening>[@<place>]":
                                                towel_rail ...: S04's room_state.json (people.placement), S01's one chair, the edge-seat records)
   mother      s06/<S06 carer option>          (glider | kneeling_crib | standing | door | glider_rx | stand_rx | kneel_mat | ...:
                                                S06's adapter.people_for / FRAMES / settled people state)
-              s05/<household opening>@<place> (mother/<opening> at a S05 place, PLACES_S05)
+              s05/<standing opening>@<place> (stand or stand_rx, default floor_side)
   baby        s06/<S06 infant option>         (crib | play_mat | changing | mat_sitting; lap / arms / changing pair with the mother)
-  child       s05/<household opening>@<place> (child/<opening> at a S05 place, PLACES_S05)
+  child       s05/<standing opening>@<place> (stand, stand_rx, stand_hook_rx or stand_arms_back, default floor)
 
     from benchmark.home import build as HB
     H = HB.build(people="default")                 # or {"old_person": "s01/semi", "mother": "s05/stand@floor_side", ...}
@@ -65,6 +65,10 @@ def parse(spec):
     return room, op, (place or None)
 
 
+def _s05_place(who, place):
+    return place or ("floor" if who == "child" else "floor_side")
+
+
 def resolve(people):
     """{person: (room, opening, place)} from None / "default" / {person: placement or None}. Checks the cast rules."""
     if people is None:
@@ -72,6 +76,7 @@ def resolve(people):
     if people == "default":
         people = dict(DEFAULT)
     out = {}
+    occupied = set()
     for who, spec in people.items():
         if who not in CAST:
             raise ValueError(f"no cast member {who!r}; the cast: {', '.join(ORDER)}")
@@ -80,6 +85,20 @@ def resolve(people):
         room, op, place = parse(spec)
         if room not in CAST[who]["rooms"]:
             raise ValueError(f"{who} is not in {room} (cast rules: {who} only in {', '.join(CAST[who]['rooms'])})")
+        if room == "s05":
+            from roboaide.resident import household_poses
+
+            # A seat's root is relative to its support surface. A floor frame cannot supply that height or a grip.
+            slot = _s05_place(who, place)
+            if slot not in PLACES_S05:
+                raise ValueError(f"unknown S05 place {slot!r}, choose from {tuple(PLACES_S05)}")
+            if slot in occupied:
+                raise ValueError(f"S05 place {slot!r} is already occupied")
+            opening = household_poses.OPENINGS.get(op)
+            if (not opening or who not in opening["roles"] or opening["posture"] != "m_stand"
+                    or opening["support"] != "floor" or opening.get("grip") or opening.get("pair")):
+                raise ValueError(f"S05 place {slot!r} needs an unassisted standing opening for {who}, got {op!r}")
+            occupied.add(slot)
         out[who] = (room, op, place)
     return out
 
@@ -122,14 +141,31 @@ def room_openings(plan):
         out["s03"] = dict(drop=tuple(sorted(P3.cleared([s03_spec(plan)]))))
     if plan.get("old_person", (None,))[0] == "s04":
         out["s04"] = dict(opening=plan["old_person"][1])     # S04's settled record of that opening (fixtures, things moved)
+    # The nursery uses the infant and carer options to place the sitting pillow and clear the glider.
+    nursery = {who: op for who, (room, op, _) in plan.items() if room == "s06"}
+    if nursery:
+        out["s06"] = nursery
     return out
 
 
-def extra_equality(cast):
-    """The inactive pelvis welds S03's build adds for its people (household_poses.WELD); only for the old person in S03."""
+def extra_equality(cast, plan):
+    """S03's inactive pelvis welds and S06's breakable grips, made at the final opening pose."""
     from roboaide.resident import household_poses
-    return "".join(f'<weld name="{household_poses.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>'
-                   for who, h in cast if getattr(h, "role", None) == "old_person")
+
+    eq = "".join(f'<weld name="{household_poses.WELD}{h.prefix}" body1="world" body2="{h.prefix}root" active="false"/>'
+                 for who, h in cast if getattr(h, "role", None) == "old_person")
+    # A shared opening occurs twice in the cast but declares each grip only once.
+    for key in dict.fromkeys(key for _, key, _ in _s06_specs(plan)):
+        spec = household_poses.OPENINGS[key]
+        if not spec.get("grip"):
+            continue
+        from benchmark.s06 import adapter
+        grips = household_poses.grip_xml(spec["grip"], {role: CAST[role]["prefix"] for role in spec["roles"]})
+        for obj in spec.get("objects", ()):
+            body = adapter._root_body(adapter.CARRIED[obj])
+            grips = grips.replace(f'body2="{obj}_root"', f'body2="s06/{body}"')
+        eq += grips
+    return eq
 
 
 S01_CHAIR = ("wheelchair", "wheelchair_cushion")        # S01's layout rows of his one chair (when.state)
@@ -480,6 +516,22 @@ def park_brakes(model, data, meta=None, tol_deg=1.0, tol_mm=0.5):
     return out
 
 
+def _unload_chair_bag(data):
+    """When the wheelchair leaves S01, place the shopping bag and its contents on the floor in the vacated footprint.
+    Use the settled, loaded floor pose of S01's wheelchair opening, translating the whole group together in x and y."""
+    from benchmark.s01 import room
+
+    floor = room.settled("wheelchair")
+    bag = "shopping_bag_body_free"
+    xy = data.joint(bag).qpos[:2] - floor[bag][1][:2]
+    for name, (_, pose) in floor.items():
+        if name == bag or name.startswith("in_shopping_bag_"):
+            joint = data.joint(name)
+            joint.qpos[:] = pose
+            joint.qpos[:2] += xy
+            joint.qvel[:] = 0.0
+
+
 def place(model, data, plan, people, home, meta):
     """After the compile and the rooms' opening state: pose every person with their room's builder. Returns {person: info}."""
     import mujoco
@@ -495,6 +547,10 @@ def place(model, data, plan, people, home, meta):
         info["old_person"] = _place_s03(model, data, plan, hum["old_person"], home, meta)
     if "old_person" in info and info["old_person"].get("room") in PARKED_CHAIR_ROOMS:
         info["old_person"]["brakes"] = park_brakes(model, data, meta)
+        # A sofa opening in S03 leaves the chair in S01. The bag stays on its seat in that case.
+        if info["old_person"]["room"] != "s03" or info["old_person"].get("chair_bodies_moved"):
+            _unload_chair_bag(data)
+            mujoco.mj_forward(model, data)
     elif "old_person" in hum:
         from benchmark.s01 import room as s01room
         st = plan["old_person"][1]
@@ -509,7 +565,7 @@ def place(model, data, plan, people, home, meta):
     if specs:
         from benchmark.s06 import adapter
         ox, oy = home["rooms"]["s06"]["origin"]
-        ps = adapter.people_state(enabled=True)
+        ps = adapter.people_state(enabled=True, specs=specs)
         for jn, q in (ps.get("columns") or {}).items():
             j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"s06/{jn}")
             if j >= 0:
@@ -520,10 +576,12 @@ def place(model, data, plan, people, home, meta):
         for role, key, fk in specs:
             who = "mother" if role == adapter.MOTHER else "baby"
             (x, y, z), yaw = adapter._frame(fk, ps)
-            household_poses.apply_member_opening(hum[who], f"{role}/{key}", ((x + ox, y + oy, z), yaw))
-        for fk, joints in (ps.get("poses") or {}).items():       # the seated mother's whole settled state and the glider's
-            if not any(f == fk and role == adapter.MOTHER for role, _, f in specs):
-                continue
+            frame = ((x + ox, y + oy, z), yaw)
+            rec = adapter.apply_opening(hum[who], f"{role}/{key}", frame, ps)
+            # The room's clean laundry is attached to its basket and moves with its free root.
+            for obj, pose in (rec.get("objects") or {}).items():
+                adapter._place_carried(model, data, {}, "s06/" + adapter.CARRIED[obj], pose, frame)
+        for fk, joints in (ps.get("poses") or {}).items():
             for jn, q in joints.items():
                 name = jn if jn.startswith(tuple(CAST[w]["prefix"] for w in ORDER)) else f"s06/{jn}"
                 j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
@@ -541,6 +599,8 @@ def place(model, data, plan, people, home, meta):
             if fk == "glider":
                 from benchmark.s06.devices import glider
                 glider.set_state(model, data, "s06/glider", locked=True)
+        if any(household_poses.OPENINGS[key].get("grip") for _, key, _ in specs):
+            household_poses.apply_grip(model, data)
         for slot, (role, key, fk) in enumerate(specs):
             who = "mother" if role == adapter.MOTHER else "baby"
             slots[who] = ("s06", slot, None, role)
@@ -551,7 +611,7 @@ def place(model, data, plan, people, home, meta):
         ox, oy = home["rooms"]["s05"]["origin"]
         for slot, who in enumerate(in5):
             _, op, pl = plan[who]
-            pl = pl or ("floor" if who == "child" else "floor_side")
+            pl = _s05_place(who, pl)
             x, y, heading = PLACES_S05[pl]
             role = CAST[who]["role"]
             household_poses.apply_member_opening(hum[who], f"{role}/{op}", ((x + ox, y + oy, 0.0), heading + 90.0))

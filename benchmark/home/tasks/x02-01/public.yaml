@@ -1,0 +1,4 @@
+instruction: "Please swap the two apples on my dining table for the fruit in the lounge. Put one apple in each little dish on the coffee table. Bring back the persimmon and tangerine and put them on separate plates across from me."
+opening: "Both apples are on my table. Through the open doorway, two fruit dishes are near the edge of the coffee table."
+tool_profile: standard
+observation: camera

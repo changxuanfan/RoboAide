@@ -1,0 +1,52 @@
+meta:
+  schema_version: 1
+  id: s04-d04-08
+  title: Leave the front of the vanity ready after brushing
+  scene: s04
+  split: dev
+  scene_options:
+    robot: tiago_dual
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-a65c1153-d1f7-419e-a3ab-8048cb3b6f02
+  persona: P2
+  posture: wheelchair
+  goal: I've finished brushing. Turn off the tap and drain the basin. Stand my teal brush in the cup and the toothpaste
+    on its tray. Leave space at the front for my open denture case, without moving my amber brush or glasses.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-a65c1153-d1f7-419e-a3ab-8048cb3b6f02
+  service: D04-08
+  scene_state: wheelchair
+  setup:
+    settle_s: 1.5
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-a65c1153-d1f7-419e-a3ab-8048cb3b6f02
+  base_seed: 40408
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-a65c1153-d1f7-419e-a3ab-8048cb3b6f02
+  stages:
+  - id: service
+    title: Tap and flow off, stopper open and bowl empty; teal brush and tube upright on their respective supports;
+      front approach clear for a 142 by 136 mm open case.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject moving the amber brush or glasses and putting them back, removing the case to measure it, or flooding
+      the deck.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - wash_brush_teal

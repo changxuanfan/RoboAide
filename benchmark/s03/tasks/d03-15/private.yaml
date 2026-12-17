@@ -1,0 +1,50 @@
+meta:
+  schema_version: 1
+  id: s03-d03-15
+  title: Clear playthings and park my walker at the bench
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-ac27c97a-044f-4bce-a3bc-d7837e2f7b16
+  persona: P4
+  posture: empty
+  goal: I need my walker by the empty end of the entry bench. Put the two buses, both cars and the boat on that
+    end, then park the walker with its handles facing the bench. Lock both brakes and keep the basket on.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-ac27c97a-044f-4bce-a3bc-d7837e2f7b16
+  service: D03-15
+  scene_state: empty
+  setup:
+    settle_s: 0.91
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-ac27c97a-044f-4bce-a3bc-d7837e2f7b16
+  base_seed: 40315
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-ac27c97a-044f-4bce-a3bc-d7837e2f7b16
+  stages:
+  - id: service
+    title: All five toys rest separately on the bench clear of the floor. The walker stands close enough to the
+      free end to use, handles toward bench, both parking brakes on and basket retained.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Tipping the walker, detaching the basket or running a wheel over a toy.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

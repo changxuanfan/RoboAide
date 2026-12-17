@@ -1,0 +1,56 @@
+meta:
+  schema_version: 1
+  id: s01-d01-20
+  title: Clear the three scraps and set out tape and phone
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    overbed_table_setup: breakfast_on_cabinet
+    robot_pose: aisle_north
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-aa03a52a-b166-409c-bc78-39dd04306298
+  persona: P1
+  posture: armchair
+  goal: I'm keeping the newspaper. Bin the three crumpled scraps from my desk drawers and rolling table, close
+    both drawers, then put the tape where the table scrap was and my phone beside it, keypad up. Don't press
+    any keys.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-aa03a52a-b166-409c-bc78-39dd04306298
+  service: D01-20
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-aa03a52a-b166-409c-bc78-39dd04306298
+  base_seed: 40120
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-aa03a52a-b166-409c-bc78-39dd04306298
+  stages:
+  - id: service
+    title: Three scraps in the basket and both drawers shut before the kit arrives on the rolling table.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Key activity, shifting the saved paper, or placing the kit too early.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - paper_ball0
+  - paper_ball1
+  - paper_ball2

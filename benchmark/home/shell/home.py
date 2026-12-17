@@ -14,7 +14,7 @@ What it builds (home.json is the only source of geometry):
 - skirting (published kit runs where a room has them, otherwise 80 x 12 mm oak pieces), switches, sockets and wall devices per room
   (instances named "<room>/shell_<id>", the room's prefix in home mode);
 - the building: plinth, the façade in the kit's warm render, a white fascia at the slab and a stone coping (single storey: the
-  design rule allows no stand-in masses; `upper=True` keeps the earlier two storeys for comparison only), the balcony with its
+  design rule allows no stand-in masses), the balcony with its
   canopy and the covered porch;
 - near field (real 3D only): a round lawn of LAWN_R, stone paving, the porch path, rows of low shrubs (published
   Poly Haven plants, below every sill), no planted courtyard south-west of S01/S04, garden trees more than 2 m from every window;
@@ -33,8 +33,6 @@ from .look import environment, fragment
 
 WALL_TOP = 2.82            # top of every shell wall: the public ceiling (2.70) + its slab (0.12); the structural slab sits on it
 SLAB_TOP = 3.00            # structural slab 2.82..3.00 (the upper storey's floor)
-STOREY = 2.90              # floor-to-floor height of the building
-UPPER = 2                  # storeys above the apartment (garden-style compound: 3-storey blocks)
 FACADE = "render_stucco_warm"
 PUBLIC_WALL = "paint_warm_white"
 REVEAL = "paint_warm_white"
@@ -109,7 +107,7 @@ def panels_of(spec):
 
 
 # ------------------------------------------------------------------------------------------------------------------------------ build
-def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=False, ceilings=True, ground=None, plan_cut=None):
+def build_home(materials=None, hdri=None, specs=None, near_field=True, ceilings=True, ground=None, plan_cut=None):
     from . import load_shell
     global PLAN_CUT
     PLAN_CUT = plan_cut
@@ -215,9 +213,7 @@ def build_home(materials=None, hdri=None, specs=None, near_field=True, upper=Fal
     _balcony(G, home, soffit=ceilings)
     _porch_home(G, home, roof=ceilings)
     _plinth(G, foot, home)
-    if upper:
-        _upper_storeys(G, P, home, foot)
-    elif ceilings:                                     # the roof edge: a white fascia band on the slab's outer faces, a stone coping
+    if ceilings:                                     # the roof edge: a white fascia band on the slab's outer faces, a stone coping
         for lo, hi in foot:
             for side in SIDES:
                 _band(G, P, lo, hi, side, WALL_TOP, SLAB_TOP + 0.05, foot)
@@ -589,76 +585,6 @@ def _exterior_openings(P, home, all_runs):
                 seen.add(h.id)
                 out.append((r, h))
     return out
-
-
-def _upper_storeys(G, P, home, foot):
-    """Two storeys above: the footprint extruded with the façade finish, the ground floor's windows repeated (dark glass in a 0.1 m reveal,
-    a stone sill), a white storey band at every slab, the balcony repeated, a roof parapet with a dark cap."""
-    top = SLAB_TOP + UPPER * STOREY
-    for lo, hi in foot:
-        G.box("upper", (lo[0], lo[1], SLAB_TOP), (hi[0], hi[1], top - 0.0), finish=FACADE, collide=False)
-        G.box("parapet_roof", (lo[0], lo[1], top), (hi[0], hi[1], top + 0.6), finish=FACADE, collide=False)
-    # outline faces for windows and bands: the outer edges of the footprint
-    wins = []
-    for w in home["windows"]:
-        wins.append((w["wall"], w["at"], w["span"], w["sill_m"], w["head_m"]))
-    for o in home["openings"]:
-        if o["kind"].startswith("glass_slider") and any(home["rooms"].get(b, {}).get("exterior") for b in o["between"]):
-            wins.append((o["wall"], o["at"], o["span"], 0.0, 2.4))
-    for k in range(1, UPPER + 1):
-        dz = k * STOREY
-        for lo, hi in foot:                                      # storey band: 30 mm proud at the slab level, on the outer faces only
-            for side in SIDES:
-                _band(G, P, lo, hi, side, SLAB_TOP + dz - STOREY - 0.18 + 0.0, SLAB_TOP + dz - STOREY, foot)
-        for wall, at, span, sill, head in wins:
-            face = _outer_face(foot, wall, at, span)
-            if face is None:
-                continue
-            line, sgn = face
-            z0, z1 = sill + dz + (0.0 if sill > 0 else 0.0), head + dz
-            if sill == 0:
-                z0 = dz + 0.1                                   # a french window above: low sill, railing
-            if wall == "y":
-                G.box("upper_window", (span[0], line - sgn * 0.10, z0), (span[1], line + sgn * 0.001, z1), finish="upper_window", collide=False)
-                G.box("upper_sill", (span[0] - 0.03, line - sgn * 0.02, z0 - 0.04), (span[1] + 0.03, line + sgn * 0.04, z0), finish="stone_sill", collide=False)
-            else:
-                G.box("upper_window", (line - sgn * 0.10, span[0], z0), (line + sgn * 0.001, span[1], z1), finish="upper_window", collide=False)
-                G.box("upper_sill", (line - sgn * 0.02, span[0] - 0.03, z0 - 0.04), (line + sgn * 0.04, span[1] + 0.03, z0), finish="stone_sill", collide=False)
-    # balconies above (slab, parapet, railing) and the roof's cap
-    b = home["rooms"].get("balcony")
-    if b:
-        (x0, y0), (x1, y1) = b["interior"]
-        for k in range(1, UPPER + 1):
-            dz = k * STOREY
-            G.box("upper_balcony_parapet", (x0 - 0.12, y1, dz), (x1 + 0.12, y1 + 0.12, dz + 0.5), finish=FACADE, collide=False)
-            for xa, xb in ((x0 - 0.12, x0), (x1, x1 + 0.12)):
-                G.box("upper_balcony_parapet", (xa, y0, dz), (xb, y1, dz + 0.5), finish=FACADE, collide=False)
-            G.box("upper_balcony_rail", (x0 - 0.12, y1 + 0.03, dz + 1.07), (x1 + 0.12, y1 + 0.09, dz + 1.10), finish="black_satin", collide=False)
-            G.box("upper_balcony_glass", (x0 - 0.12, y1 + 0.055, dz + 0.5), (x1 + 0.12, y1 + 0.065, dz + 1.07), finish="black_satin", collide=False)
-            G.box("upper_balcony_slab", (x0 - 0.3, y0, dz + 2.75), (x1 + 0.3, y1 + 0.3, dz + 2.87), finish=FACADE, collide=False)
-    for lo, hi in foot:
-        G.box("roof_cap", (lo[0], lo[1], top + 0.6), (hi[0], hi[1], top + 0.64), finish="roof_cap", collide=False)
-
-
-def _outer_face(foot, wall, at, span):
-    """(line, outward sign) of the footprint's outer face nearest to an opening line `at` (wall 'y': a face of constant y)."""
-    best = None
-    for lo, hi in foot:
-        if wall == "y":
-            if hi[0] < span[0] + 0.05 or lo[0] > span[1] - 0.05:
-                continue
-            for line, sgn in ((lo[1], -1), (hi[1], +1)):
-                dd = abs(line - at)
-                if dd < 0.2 and not _covered(foot, ((span[0] + span[1]) / 2, line + sgn * 0.01)) and (best is None or dd < best[0]):
-                    best = (dd, line, sgn)
-        else:
-            if hi[1] < span[0] + 0.05 or lo[1] > span[1] - 0.05:
-                continue
-            for line, sgn in ((lo[0], -1), (hi[0], +1)):
-                dd = abs(line - at)
-                if dd < 0.2 and not _covered(foot, (line + sgn * 0.01, (span[0] + span[1]) / 2)) and (best is None or dd < best[0]):
-                    best = (dd, line, sgn)
-    return (best[1], best[2]) if best else None
 
 
 def _covered(foot, p):

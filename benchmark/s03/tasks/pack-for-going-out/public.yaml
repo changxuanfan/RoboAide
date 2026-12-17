@@ -1,7 +1,0 @@
-instruction: The old person is going out with his carer this afternoon and it is raining. Pack the open tote bag on the entry bench with his house keys, his glasses case and his pill organizer, and put the umbrella on the bench beside the bag.
-opening: You are the household's aide, standing in the foyer. The keys are on the shoe cabinet, the glasses case on the coffee-table shelf, the pill organizer on the old person's side table, the umbrella in the stand by the mirror.
-tool_profile: standard
-observation: camera
-house_rules:
-  - Put the small things into the bag; do not drop them.
-  - Leave the umbrella closed.

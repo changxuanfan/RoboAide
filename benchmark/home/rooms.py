@@ -382,6 +382,8 @@ def _s03_after_rows(m, S):
     if "bal_washer" in S.used and laundry:
         S.equality += laundry_and_plants.washer_equality("bal_washer", laundry, names=laundry_and_plants.NAMES_S03)
     S.soft_attached = m.attach_soft(S)
+    from benchmark.shared.scissors import add_grips
+    S.world = add_grips(S.world)
     if '<body name="crank_rack_carrier"' in S.world:
         for inst in sorted(S.used):
             if inst.startswith("laundry_") and f'<body name="{inst}_hanger"' in S.world:
@@ -445,7 +447,7 @@ def _s04(time="day", opening="wheelchair", lights=None):
     if home_shell_available():
         why = bath.stale(json.load(open(os.path.join(paths.object_dir(HOME_SHELL), "object.json"), encoding="utf-8")), box)
         if why:
-            gaps.append(why + " (rebuilt by a development tool, not in this repository)")
+            gaps.append(why + " (the room's home shell must be rebuilt)")
     for entry in S.looks:
         if entry["body"] == getattr(m, "CEILING_BASE", None):
             from roboaide.physics.asset import Asset
@@ -495,7 +497,7 @@ def _s05(time="day", posture="absent", adult=False, lights=None):
         look["targets"] = m.lamp_targets({r.get("name") for r in m.layout(posture=posture, time=time, adult=adult)})
     gaps = ["s05 child_room build() raises NotImplementedError once benchmark.home.shell is importable (its single-room mode must switch to "
             "shell.build('single:s05')); home mode builds it from its Scene/layout here"]
-    return dict(scene=_scene(S), look=look, qinit={}, gaps=gaps, skipped=skipped, cameras=S.cameras, lights=lights_check("s05", look, lights),
+    return dict(scene=_scene(S), look=look, qinit=dict(S.qinit), gaps=gaps, skipped=skipped, cameras=S.cameras, lights=lights_check("s05", look, lights),
                 bindings=list(S.bindings), frames=dict(S.frames))       # the adapter's World rows (benchmark/home/behaviors.py)
 
 
@@ -507,7 +509,7 @@ def _s06(time="day", **opening):
     common.COLUMNS = op.get("columns", "on") == "on"
     skipped = []
     rows = list(m.layout(**op))
-    if hasattr(S, "light_rows"):                         # room.build (r4): rows whose values follow a light ("if_lit": the lamp glows)
+    if hasattr(S, "light_rows"):                         # room.build: rows whose values follow a light ("if_lit": the lamp glows)
         S.light_rows = {r["light"]: r for r in rows if "light" in r}
     for row in rows:
         if row.get("step") in ENCLOSURE_STEPS:
@@ -519,7 +521,7 @@ def _s06(time="day", **opening):
         _add(S, row, skipped)
     S.world, S.attached = m.attach_static(S.world, enabled=op.get("softfix", "on") == "on")   # room.build: soft goods static on their supports
     look = dict(assets=S.looks, lights=_sky_free(S.lights), textures={k: v for k, v in S.textures.items() if not k.startswith("s06_shell")})
-    if getattr(S, "targets", None):                      # room.build (r4): the lamp shades' glow targets (emission:<light>_glow)
+    if getattr(S, "targets", None):                      # room.build: the lamp shades' glow targets (emission:<light>_glow)
         look["targets"] = dict(S.targets)
     st = {}
     sf = os.path.join(m.DATA, "room_state.json")

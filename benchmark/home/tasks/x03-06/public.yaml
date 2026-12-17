@@ -1,0 +1,4 @@
+instruction: "Please set the tuning and volume dials on the kitchen sideboard radio to match the current dial positions on the big lounge radio. Raise the kitchen aerial. Turn the lounge volume all the way down, but leave its tuning and the pocket radio alone."
+opening: "The large radio is on the lounge TV unit. The kitchen set is on the sideboard. Both have marked dials. The pocket set is separate."
+tool_profile: standard
+observation: camera

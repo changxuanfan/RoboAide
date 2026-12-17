@@ -1,0 +1,4 @@
+instruction: "I'm going to read in the lounge later. Return the two books on the dining mat to the coffee table and turn on the table lamp by the armchair. I'm done with the portable heater, so please switch it off."
+opening: "The two books are across from me. There's a table lamp by the armchair, and the lounge heater has a mode dial."
+tool_profile: standard
+observation: camera

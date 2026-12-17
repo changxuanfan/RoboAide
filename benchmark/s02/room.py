@@ -235,7 +235,7 @@ def _root(a):
 
 
 def _poses(a, name, row):
-    """Baked rest poses of a row's free roots (bake.py): "poses" {root body: pose} (every root, a screw cap's free twin too), or the
+    """Rest poses of a row's free roots, stored with the row after a settle: "poses" {root body: pose} (every root, a screw cap's free twin too), or the
     older single "pose" of the asset's root."""
     if row.get("poses"):
         return {f"{name}_{k}": p for k, p in row["poses"].items()}
@@ -416,15 +416,27 @@ def make_look(S, time="day", preset=None):
     if preset and preset != "all_on" and not (preset.startswith("one_on:") and preset[7:] in spec):
         raise ValueError(f"S02 lights preset must be all_on or one_on:<light of lights.json>, got {preset!r}")
     lights, targets, state0 = [], {}, {}
+    presets.kettle_pilot(targets, (a["body"] for a in S.looks), "kettle.led")
+    # Only the actual digit faces. The built-in column faces local +Y,
+    # so text generated along X needs reversing for a viewer at the front.
+    for key, body, face, width, flip in (
+            ("oven_display", "oven_housing", "display", 256, True),
+            ("microwave_display", "microwave_housing", "display", 320, True),
+            ("fridge_display", "fridge_housing", "display_face", 420, True),
+            ("rice_bin_counter", "rice_bin_body", "counter_digits", 224, False)):
+        if any(asset["body"] == body for asset in S.looks):
+            fg = [1.0, 0.50, 0.10, 1.0] if key.startswith(("oven", "microwave")) else [0.78, 0.92, 1.0, 1.0]
+            targets[key] = [dict(body=body, object=face, flip_u=flip, emit=1.0,
+                                 text=dict(size=[width, 96], fg=fg, bg=[0.01, 0.01, 0.01, 1.0]))]
     from benchmark.home.rooms import lamp_on
     for L in S.lights:
         on = lamp_on(L, time)                          # by day on; S02's default otherwise: a light without a preset is on
         if L["name"] in spec:
             on = 1.0 if preset == "all_on" or preset == "one_on:" + L["name"] else 0.0
-        if L.get("glow"):
-            targets[L["name"]] = ([dict(light=L["name"])] if on else []) + [dict(g) for g in (L.get("glows") or [L["glow"]])]
+        if L["name"] in spec or L.get("glow"):
+            targets[L["name"]] = [dict(light=L["name"])] + [dict(g) for g in (L.get("glows") or ([L["glow"]] if L.get("glow") else []))]
             state0[f"emission:{L['name']}"] = float(on)
-        if on:
+        if on or L["name"] in spec or L.get("glow"):
             lights.append(dict({k: v for k, v in L.items() if k not in ("presets", "switch", "glow", "glows")}, on=float(on)))
     for w in g["windows"]:
         a, b = w["span"]
@@ -445,7 +457,6 @@ def make_look(S, time="day", preset=None):
                 textures={f"s02_{part}": kit_textures(kid) for part, kid in SHELL_FINISH.items()})
     m = look["textures"]["s02_mural"]                 # compose the mural on its wall (tile origin MURAL["origin"], texture units)
     m["loc"] = (-MURAL["origin"][0] * m["scale"], 0.0, -MURAL["origin"][1] * m["scale"])
-    from roboaide.render import presets
     if time == "day":
         look["sun"] = dict(dir=(-0.33, 0.86, -0.43), strength=DAY["sun"], color=(1.0, 0.90, 0.76), angle=1.2)
         look["ae_limits"] = dict(presets.DAY["ae"])

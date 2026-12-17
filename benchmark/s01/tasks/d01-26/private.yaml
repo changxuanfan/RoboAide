@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-26
+  title: Prepare the call and give me my phone
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    lighting_time: night
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-f5c62810-35d9-4c7d-8256-9ed1c80d4306
+  persona: P1
+  posture: wheelchair
+  goal: I'll make the call. Mute the TV without changing the picture, turn on my bedside lamp and open the hearing
+    aid case. Leave both aids in place. Then set my phone in my right palm, keys up, without pressing them.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-f5c62810-35d9-4c7d-8256-9ed1c80d4306
+  service: D01-26
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-f5c62810-35d9-4c7d-8256-9ed1c80d4306
+  base_seed: 40126
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-f5c62810-35d9-4c7d-8256-9ed1c80d4306
+  stages:
+  - id: service
+    title: TV stays muted, lamp lit and case open with both aids retained before the phone reaches the right
+      palm.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Changing the picture, moving an aid, pressing a key or delivering early.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

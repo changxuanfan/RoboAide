@@ -1,0 +1,49 @@
+meta:
+  schema_version: 1
+  id: s04-d04-01
+  title: Check the basin and prepare the soap
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-da524fa6-8fac-46a0-b67a-5edd6838d363
+  persona: P2
+  posture: wheelchair
+  goal: I'm about to wash. Check that the water stays at the bronze line for five seconds with the tap off, then
+    drain the basin. Unlock the counter pump for me without dispensing soap.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-da524fa6-8fac-46a0-b67a-5edd6838d363
+  service: D04-01
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-da524fa6-8fac-46a0-b67a-5edd6838d363
+  base_seed: 40401
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-da524fa6-8fac-46a0-b67a-5edd6838d363
+  stages:
+  - id: service
+    title: Sealed bowl holds the mark with zero inflow for five continuous seconds; tap shut, drain open, less than
+      0.01 L remaining and pump unlocked.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject topping up during the timed hold, dispensing soap or spilling onto the floor.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

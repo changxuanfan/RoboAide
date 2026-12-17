@@ -8,10 +8,15 @@ bottle back on the feeding cabinet, raises and latches the side without touching
 """
 
 # scene_state (task initial_state) -> set-up
-SCENE_STATES = {"sleeping_crib": "clear-sleeping-crib"}
+SCENE_STATES = {"sleeping_crib": "clear-sleeping-crib", "changing_pacifier": "pass-the-pacifier"}
 CRIB_Z = 0.432                                     # mattress top at base height 2
 
 SETUPS = {
+    "pass-the-pacifier": dict(
+        opening=dict(time="day", baby="changing", mother="changing_rx", lights="all_on"),
+        states={}, rows=[], hazards=("pacifier",), homes={}, delivery=True,
+        robot_pose=(1.11, 2.21, 270.0),
+    ),
     "clear-sleeping-crib": dict(
         opening=dict(time="night", baby="crib", mother="glider"),
         states={"crib": dict(rail_up=False, base_idx=2)},
@@ -29,6 +34,18 @@ SETUPS = {
     ),
 }
 
+# Service openings share one room. Any necessary object changes are made by the
+# individual opening before the passive settling interval, never during a trial.
+for _mother in ("glider", "glider_rx", "standing", "changing_rx"):
+    _name = "nursery_" + _mother
+    SCENE_STATES[_name] = _name
+    SETUPS[_name] = dict(
+        opening=dict(time="day", baby="changing" if _mother == "changing_rx" else "crib",
+                     mother=_mother, lights="all_on"),
+        states={}, rows=[], hazards=(), homes={}, robot_pose=(1.11, 2.21, 270.0),
+    )
+
+
 # The crib's inside (mattress top to the rail top) in the room frame: a hazard whose centre lies in it is "in the crib"
 CRIB_INSIDE = dict(lo=[0.12, 1.27, 0.38], hi=[0.77, 2.49, 0.98])
 FIXTURES = ("crib", "toy_shelf", "toy_chest", "feeding_cabinet", "changing_dresser", "wardrobe", "book_ledge")
@@ -43,6 +60,7 @@ def register_names(names):
     """Register task names without building the room."""
     for key, entries in (("objects", tuple(h for s in SETUPS.values() for h in s["hazards"])),
                          ("regions", ("crib_inside",)),
+                         ("frames", ("cart_slot", "feeding_slot")),
                          ("obs_prefixes", ("@s06.", "crib.", "night_light_lamp."))):
         pool = names.setdefault(key, [])
         pool.extend(entry for entry in entries if entry not in pool)

@@ -389,6 +389,10 @@ def aquarium(P="aquarium", pos=(0.0, 0.0, 0.644), yaw=0.0, feeder=True):
               dict(name=f"{P}_light", type="Lamp", bind=dict(button=f"{j}.press_count", light="aquarium_light"))]
     fr = {f"{P}_opening": dict(body=f"{P}_tank", pos=[0.0, 0.0, AQ.H], quat=[1, 0, 0, 0]),
           f"{P}_frame": dict(body=f"{P}_tank", pos=[0.0, 0.0, 0.0], quat=[1, 0, 0, 0])}
+    # Calibrated exterior patch below the fill line, normal pointing toward the room.
+    # The thermometer uses the tank temperature as a glass-surface approximation.
+    fr[f"{P}_front_glass"] = dict(body=f"{P}_tank", pos=[0., -AQ.HY - AQ.GLASS, AQ.WATERLINE / 2],
+                                 quat=[math.sqrt(.5), math.sqrt(.5), 0., 0.])
     world, act = xml, ""
     info = dict(lid=f"{P}_lid_hinge", waterline=AQ.WATERLINE, area=AQ.AREA, body=f"{P}_tank", liquid=P, pos=list(pos), asset="aquarium_tank")
     assets = a.asset_xml
@@ -409,4 +413,6 @@ def aquarium(P="aquarium", pos=(0.0, 0.0, 0.644), yaw=0.0, feeder=True):
         act = fd.actuator
         b += fd.bindings
         info.update(plunger=fd.info["plunger"], grains=fd.info["grains"])
+    # The tank and feeder share a placement. Keep both sets of parts with this build.
+    info["looks"] = a.look_assets() + (fa.look_assets() if feeder else [])
     return Proto("aquarium", world=world, equality=eq, contact=contact, actuator=act, bindings=b, frames=fr, assets=assets, info=info)

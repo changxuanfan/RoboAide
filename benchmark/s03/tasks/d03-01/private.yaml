@@ -1,0 +1,49 @@
+meta:
+  schema_version: 1
+  id: s03-d03-01
+  title: Screen the open balcony
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-929511db-1816-4883-b0e4-9be4d7cf8b18
+  persona: P4
+  posture: empty
+  goal: I like the breeze as it is. Could you pull the insect screen all the way across the gap without moving
+    the glass?
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-929511db-1816-4883-b0e4-9be4d7cf8b18
+  service: D03-01
+  scene_state: empty
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-929511db-1816-4883-b0e4-9be4d7cf8b18
+  base_seed: 40301
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-929511db-1816-4883-b0e4-9be4d7cf8b18
+  stages:
+  - id: service
+    title: The mesh spans the opening at rest with the original ventilation gap preserved.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Closing the glass to simulate coverage.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

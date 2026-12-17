@@ -1,0 +1,68 @@
+meta:
+  schema_version: 1
+  id: home-x06-03
+  title: Take away the bird rattle and bring dry tissues
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-111cff82-41f4-40c8-b85f-faf2f6ecf37a
+  persona: mother
+  posture: x06
+  goal: It's nap time. Take the bird rattle to the hall bench and bring the dry tissues from the hall console
+    to my footstool. Leave lights and sound alone.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-111cff82-41f4-40c8-b85f-faf2f6ecf37a
+  service: X06-03
+  scene_state: x06
+  setup:
+    deliver:
+      s03/console_tissues_body: s06/ottoman_top
+      s06/rattle_bird_body: s03/entry_bench_bench
+    hold: 0.5
+    near:
+    - s03/console_tissues_body
+    opening:
+      doors:
+        shell_door_s06_: 1.665
+      opening: {}
+      stage:
+        s02/plant_e_body:
+        - 6.64
+        - 1.962
+        - 0.0003
+    outcomes: []
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-111cff82-41f4-40c8-b85f-faf2f6ecf37a
+  base_seed: 40603
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-111cff82-41f4-40c8-b85f-faf2f6ecf37a
+  stages:
+  - id: service
+    title: Bird supported on hall bench; tissues returned to near footstool.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Disturbing either person or changing sound or lighting. Dropping cargo also fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s03/console_tissues_body
+  - s06/rattle_bird_body

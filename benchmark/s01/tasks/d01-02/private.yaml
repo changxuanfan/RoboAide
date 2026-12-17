@@ -1,0 +1,50 @@
+meta:
+  schema_version: 1
+  id: s01-d01-02
+  title: Raise only the knee section
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    lite: false
+    robot_pose: room_center
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0dc1df7e-6a7f-460f-964c-b7718e9b3476
+  persona: P1
+  posture: lying
+  goal: My legs need a little lift. Please raise only the knee section about two degrees so both feet come up
+    about two centimeters. Let it settle.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0dc1df7e-6a7f-460f-964c-b7718e9b3476
+  service: D01-02
+  scene_state: lying
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0dc1df7e-6a7f-460f-964c-b7718e9b3476
+  base_seed: 40102
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-0dc1df7e-6a7f-460f-964c-b7718e9b3476
+  stages:
+  - id: service
+    title: The requested knee angle and bilateral foot and calf rise persist without changing the other bed
+      axes.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Changing bed height or backrest, or disturbing a care call.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -1,0 +1,55 @@
+meta:
+  schema_version: 1
+  id: s01-d01-03
+  title: Set my reading posture and bedside light
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    lite: false
+    lighting_time: night
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-33fa820a-0f8c-4143-8759-65db10522209
+  persona: P1
+  posture: lying
+  goal: I'd like to read lying down. Raise the back about three degrees and the knees about two, but don't lift
+    the whole bed. Switch me from the headboard light to the bedside lamp without a dark gap.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-33fa820a-0f8c-4143-8759-65db10522209
+  service: D01-03
+  scene_state: lying
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-33fa820a-0f8c-4143-8759-65db10522209
+  base_seed: 40103
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-33fa820a-0f8c-4143-8759-65db10522209
+  stages:
+  - id: service
+    title: Slightly raised head and legs with bedside light instead of head light and no interruption.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Darkening the reading area during the change or moving the whole bed.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

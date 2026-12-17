@@ -29,7 +29,7 @@ from typing import Protocol, runtime_checkable
 import mujoco
 import numpy as np
 
-from roboaide.physics import contacts, materials
+from roboaide.physics import contacts
 from roboaide.physics import speed as _speed
 
 from .agent.util import sha
@@ -118,6 +118,17 @@ class Registry:
                     docks=sorted(self.docks), place_frames=sorted(self.place_frames))
 
 
+def _root_index(model):
+    """Group body and collision geometry ids by kinematic root, preserving model order."""
+    bodies, geoms = {}, {}
+    for b, root in enumerate(model.body_rootid):
+        bodies.setdefault(int(root), []).append(b)
+    for g, b in enumerate(model.geom_bodyid):
+        if model.geom_contype[g] or model.geom_conaffinity[g]:
+            geoms.setdefault(int(model.body_rootid[b]), []).append(g)
+    return bodies, geoms
+
+
 class MujocoBackend:
     unstable = False
     sleep = False
@@ -142,6 +153,7 @@ class MujocoBackend:
         self.robot_bodies = {b for b in range(m.nbody) if m.body(b).name.startswith(robot_prefix)}
         names = sorted(object_names, key=len, reverse=True)
         self.objects = {}
+        root_bodies, root_geoms = _root_index(m)
         for j in range(m.njnt):
             b = int(m.jnt_bodyid[j])
             if m.jnt_type[j] != mujoco.mjtJoint.mjJNT_FREE or b in self.human or b in self.robot_bodies:
@@ -150,8 +162,8 @@ class MujocoBackend:
             name = next((k for k in names if bn == k or bn.startswith(k + "_")), bn)
             if name in self.objects:
                 name = bn
-            bodies = [x for x in range(m.nbody) if m.body_rootid[x] == b]
-            geoms = [int(g) for g in range(m.ngeom) if m.geom_bodyid[g] in bodies and (m.geom_contype[g] or m.geom_conaffinity[g])]
+            bodies = root_bodies[b]
+            geoms = root_geoms.get(b, [])
             if geoms:
                 self.objects[name] = dict(body=b, bodies=bodies, geoms=geoms, qadr=int(m.jnt_qposadr[j]), dadr=int(m.jnt_dofadr[j]), mass=float(m.body_subtreemass[b]))
         self._body_owner = {b: n for n, o in self.objects.items() for b in o["bodies"]}
@@ -304,12 +316,14 @@ class MujocoBackend:
         pen = getattr(self, "pen", None)
         if pen is not None:                                  # penetration monitor over the whole episode (only records and warns, does not change grading)
             pen.tick()
+        if self.service is not None:
+            self.service.sample(self)
 
     # reporting window of contact forces (s): proximity()["forces"] gives the maximum per body part over this long, so grading samples (10 Hz)
     # do not miss a short impact
     force_window = 0.1
 
-    def _scan_contacts(self):
+    def _scan_contacts(self, select=None):
         """Which of the resident's body parts the robot touches in this step, and how hard. Goes through the engine's contacts of this step
         (roboaide/physics/contacts.py: live and asleep alike) and keeps those with the resident's collision shape on one side and a robot geom on the other; mj_contactForce gives each
         contact's force in the contact frame, whose component 0 is the normal force; the normal forces of several contact points and several
@@ -322,13 +336,13 @@ class MujocoBackend:
             ok = g >= 0                                # a flex side has geom -1: it is neither a resident shape nor a robot geom
             gs = np.where(ok, g, 0)
             cap, rob = self._cap[gs] & ok, self._rob[gs] & ok
-            a, b = cap[:, 0], cap[:, 1]
-            hit = np.flatnonzero((a & rob[:, 1]) | (b & rob[:, 0]))
+            direct = (cap[:, 0] & rob[:, 1]) | (cap[:, 1] & rob[:, 0])
+            hit = np.flatnonzero(direct if select is None else select(T, cap, direct))
             if len(hit):
                 acc = {}
                 for i in hit:
                     f6 = T.force(i)
-                    part = self._cap_part[int(g[i, 0]) if a[i] else int(g[i, 1])]
+                    part = self._cap_part[int(g[i, 0]) if cap[i, 0] else int(g[i, 1])]
                     acc[part] = acc.get(part, 0.0) + abs(float(f6[0]))
                 hist.extend((t, p, v) for p, v in acc.items())
                 for p in acc:
@@ -411,6 +425,8 @@ class MujocoBackend:
 
     # ---------------- StateView ----------------
     def obs(self, key):
+        if self.service is not None and key.startswith("@service."):
+            return self.service.readings.get(key.removeprefix("@service."))
         if self._obs_k != self.sim.k:
             self._obs, self._obs_k = self.sim.observables(), self.sim.k
         return self._obs.get(key)
@@ -425,7 +441,10 @@ class MujocoBackend:
         return [dict(t=e["t"], source=e["source"], kind=e["kind"], loudness_db=e["loudness_db"]) for e in evs], snd.s["n"]
 
     def obs_keys(self):
-        return sorted(self.sim.observables())
+        keys = set(self.sim.observables())
+        if self.service is not None:
+            keys.update("@service." + k for k in self.service.readings)
+        return sorted(keys)
 
     def aabb(self, name):
         m, d = self.model, self.data
@@ -624,14 +643,19 @@ class MujocoBackend:
         m, d = self.model, self.data
         if init.get("time_of_day") is not None:               # time of day at the start: the shared clock runs from here; daylight and every clock read it
             self.set_time_of_day(C.resolve(init["time_of_day"]))
+        self._undo_look_switches()                             # the task decides its starting lights: undo lamps_follow_look first
         for n, st in init.get("switches", {}).items():          # which side each (rocker) switch is on at the start: the lights follow the switches
             self.set_switch(n, st)
         if self.light_time in ("day", "morning"):
             self.lamps_on_by_day(set(init.get("switches", {})))
+        from roboaide.behaviors import devices
+        levers = devices.wheelchair_brake_levers(self.sim)
         for j, lv in init.get("joints", {}).items():            # a named level: degrees for a hinge, metres for a slide
             q = self.reg.levels[j][lv]
             if int(m.jnt_type[m.joint(j).id]) == int(mujoco.mjtJoint.mjJNT_HINGE):
                 q = np.radians(q)
+            if j in levers:                                     # a wheelchair brake: the lever with its shoe arm and pad
+                q = devices.put_wheelchair_brake(m, d, j, q > 0.5 * float(m.joint(j).range[1]))
             d.qpos[m.joint(j).qposadr[0]] = q
             for dev in self.reg.devices.values():
                 if dev["joint"] == j:
@@ -655,16 +679,25 @@ class MujocoBackend:
         mujoco.mj_forward(m, d)
         if "worn_hat" in init:
             self.resident.wear_hat_now(init["worn_hat"])
+        setup = None
+        if "service" in init:
+            from . import service
+            self.service = None
+            setup = service.prepare(self, init, realized)
+            mujoco.mj_forward(m, d)
         if before_settle is not None:                           # e.g. start the image renderer: time of day, switches and placements are set
             before_settle(self)
         _speed.wake(m, d)                                       # the state was written: nothing may settle asleep where it was put
-        for _ in range(int(C.get("settle_s") / self.dt)):
+        settle = float(setup["settle_s"]) if setup and "settle_s" in setup else C.get("settle_s")
+        for _ in range(int(settle / self.dt)):
             self.step()
         for sp in init.get("spills", ()):                       # spilled after settling: the wet patch is centred on the region
             r = self.region(sp["region"])
             self.sim.fields["liquid"].spill([(r["lo"][0] + r["hi"][0]) / 2, (r["lo"][1] + r["hi"][1]) / 2, r["lo"][2] + 0.3],
                                             float(C.resolve(sp["liters"])), kind=sp.get("kind", "water"))
         self.mark_initial()
+        if setup is not None:
+            service.begin(self, init, setup)
         self.drain_events()
 
     TIMES_OF_DAY = {"morning": "07:12", "noon": "12:00", "afternoon": "15:00", "evening": "18:30", "night": "22:30", "late_night": "02:30"}
@@ -690,15 +723,44 @@ class MujocoBackend:
             raise KeyError(f"no rocker switch {name!r} (it must be the name of a BistableRocker behaviour in the behaviour layer, e.g. switch_door_0)")
         if state not in ("on", "off"):
             raise KeyError(f"the state of switch {name} can only be on / off, not {state!r}")
+        from roboaide.behaviors import switches
+        switches.put_rocker(self.model, self.data, b, state == "on")
+
+    _look_switches = ()         # the rockers lamps_follow_look turned: [(rocker, their state before: joint, spring and behaviour state)]
+
+    def lamps_follow_look(self):
+        """The rockers start on the side that lights each lamp as the scene's look starts it (by day every lamp; at night the room's
+        presets; lights=all_on every light), so the switch, the lamp and the picture agree in a scene built without a task. The adapters
+        call this once the look and the behaviours exist. A task's opening (apply_initial) first puts these rockers back and then sets
+        its own switches and the by-day rule, so a task's starting lights are the task's."""
+        from roboaide.behaviors import switches
+        sim = getattr(self, "sim", None)
+        if sim is None or not getattr(self, "scene_look", None):
+            return []
         m, d = self.model, self.data
-        j = m.joint(b._bind["joint"]).id
-        hi = (state == "on") == (b.p["on_side"] == "hi")
-        a = int(m.jnt_qposadr[j])
-        d.qpos[a] = m.jnt_range[j][1 if hi else 0]
-        d.qvel[int(m.jnt_dofadr[j])] = 0.0
-        materials.spring_writer(m, j)(b._spring(hi))        # damping follows the spring (materials.spring_damping)
-        b.s.update(on=state == "on", _hi=hi, _armed=True)
-        _speed.wake(m, d, [int(m.body_treeid[m.jnt_bodyid[j]])])
+        before = {}
+        for n, b in sim.behaviors.items():
+            if type(b).__name__ == "BistableRocker":
+                j = m.joint(b._bind["joint"]).id
+                a, v = int(m.jnt_qposadr[j]), int(m.jnt_dofadr[j])
+                before[n] = (j, a, v, float(d.qpos[a]), float(d.qvel[v]), float(m.jnt_stiffness[j]), float(m.qpos_spring[a]),
+                             float(m.dof_damping[v]), dict(b.s))
+        turned = switches.lamps_follow(sim, m, d, lambda L: switches.look_lamp_state(self.scene_look, L))
+        self._look_switches = [(r, before[r]) for r, _, _ in turned]
+        if turned:
+            mujoco.mj_forward(m, d)
+        return turned
+
+    def _undo_look_switches(self):
+        """Puts the rockers lamps_follow_look turned back exactly as they were (joint, spring, damping and behaviour state)."""
+        m, d = self.model, self.data
+        for r, (j, a, v, q, qv, k, ref, damp, st) in reversed(self._look_switches):
+            d.qpos[a], d.qvel[v] = q, qv
+            m.jnt_stiffness[j], m.qpos_spring[a], m.dof_damping[v] = k, ref, damp
+            b = self.sim.behaviors[r]
+            b.s.clear()
+            b.s.update(st)
+        self._look_switches = ()
 
     def lamps_on_by_day(self, declared=()):
         """By day every lamp starts on (the home keeps its lights on by day): each Lamp behaviour whose rocker switches the task does not
@@ -713,9 +775,10 @@ class MujocoBackend:
                 continue
             if "button" in b._bind and b.s.get("_lvl", 0) == 0:
                 b.s["_lvl"] = 1
-            rockers = [r for r in srcs if type(sim.behaviors.get(r)).__name__ == "BistableRocker"]   # not a door contact (a cabinet light)
-            if rockers and len(rockers) == len(srcs) and not sum(bool(sim.behaviors[r].s.get("on")) for r in rockers) % 2:
-                self.set_switch(rockers[0], "off" if sim.behaviors[rockers[0]].s.get("on") else "on")
+        from roboaide.behaviors import (
+            switches,  # rocker lamps (not a door contact, a cabinet light): the first rocker turned over
+        )
+        switches.lamps_follow(sim, self.model, self.data, lambda L: True, skip=set(declared))
 
     def jitter_candidates(self, exclude, max_mass):
         ex = tuple(exclude)
@@ -769,6 +832,7 @@ class MujocoBackend:
     # Scene helpers that keep state between steps and are not part of the behaviour layer, the resident or the robot (S01: the tracker
     # that lays the worn cannula's hose). A scene puts them here by name; their attributes are saved and restored with a checkpoint.
     scene_parts = None
+    service = None
 
     def _private(self, which):
         """The private state of the behaviour layer, the robot layer or the resident's body; None for the test stand-ins of robot and
@@ -811,9 +875,12 @@ class MujocoBackend:
         out = dict(sim=sim_state, resident=el, robot=self.robot.capture_state(), up=copy.deepcopy(self._up),
                     resident_private=self._private("resident"), robot_private=self._private("robot"), sim_private=self._private("sim"),
                     force=dict(hist=list(self._force_hist), since=dict(self._force_since)), physics=self._step_module().capture_state(self.data),
+                    speed_hist=list(self._speed_hist), last_speed=self.last_speed,
                     scene_parts={k: self._generic().save(o, ()) for k, o in (self.scene_parts or {}).items()},
                     aux=dict(calls_seen=self._calls_seen, sounds_seen=self._sounds_seen, attr_k=getattr(self, "_attr_k", 0)), sleep=None if sl is None else [int(x) for x in sl],
                     attrib=self.attrib.capture() if self.attrib is not None else None)
+        if self.service is not None:
+            out["service"] = copy.deepcopy(self.service.state)
         if self.members:                                    # only with household members: a room without them keeps its checkpoint as before
             out.update(members=[mb.capture_state() if hasattr(mb, "capture_state") else None for mb in self.members],
                        members_private=[self._member_private(k) for k in range(len(self.members))],
@@ -842,6 +909,9 @@ class MujocoBackend:
             if st.get(which + "_private") is not None:
                 generic.graft(getattr(self, which), st[which + "_private"])
         self._force_hist, self._force_since = list(st["force"]["hist"]), dict(st["force"]["since"])
+        # Keep the speed window across restores. Earlier checkpoints did not store it.
+        self._speed_hist = list(st.get("speed_hist", ()))
+        self.last_speed = st.get("last_speed", 0.0)
         for k, mb in enumerate(self.members):
             if (st.get("members") or [None] * len(self.members))[k] is not None:
                 mb.restore_state(st["members"][k])
@@ -855,6 +925,8 @@ class MujocoBackend:
         for k, blob in (st.get("scene_parts") or {}).items():
             generic.graft(self.scene_parts[k], blob)
         self._settle_derived()
+        if self.service is not None:
+            self.service.restore(copy.deepcopy(st["service"]))
 
     @staticmethod
     def _generic():

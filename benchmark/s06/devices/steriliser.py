@@ -1,7 +1,7 @@
-"""S06 electric steam steriliser, functional prototype (placeholder look).
+"""S06 electric steam steriliser.
 
 Base unit (radius 0.105 m) with a water reservoir on its heating plate, a removable rack with six pegs (bottles and parts stand
-mouth-down on the pegs), a hinged hood (`<p>_hood`, opens to its 95 deg stop and rests there; `StopDetent` holds it shut or open), and a start button on the
+mouth-down on the pegs), a hinged hood (`<p>_hood`, opens to its stop at OPEN_DEG and rests there; `StopDetent` holds it shut or open), and a start button on the
 front (`<p>_button`, `SpringReturnButton`). `S06SteriliserCycle` starts a cycle on a press only when the hood is shut, the reservoir
 holds at least `min_l` (always powered); otherwise it records why it refused. Running: the indicator is on for `cycle_s`
 (6 min, the design value of common electric steam sterilisers; tasks wait for it with the wait tool), then `done` until the hood is
@@ -18,11 +18,28 @@ ASSET = "steriliser"
 R_UNIT, BASE_H = 0.105, 0.090
 RES_R, RES_DEPTH = 0.080, 0.014
 HOOD_R, HOOD_H = 0.100, 0.245
+# The hood opens to 85 deg, not the asset's 95: in the room the drying rack stands behind the steriliser on the feeding cabinet,
+# and past about 88 deg the hood comes down onto it (1.7 mm into it at 90 deg, 16 mm at 95). At 85 deg it clears the rack by
+# 13 mm. Moving the rack does not help: it would have to go 0.14 m further back (where the spare bottles and the bottle warmer
+# stand) or 0.18 m sideways (off the cabinet top).
+OPEN_DEG = 85.0
 PEGS = [(0.045 * math.cos(a), 0.045 * math.sin(a)) for a in (math.radians(30 + 60 * k) for k in range(6))]
 
 
-parts = published_parts(ASSET, "steriliser", "final look, same joint names as the prototype below; root body <p>_unit, the rack its own free "
-                                             "root <p>_rack.")
+_published = published_parts(ASSET, "steriliser", "")
+
+
+def parts(p="steriliser", pos=(0, 0, 0), yaw=0.0, fixed=False):
+    """(world fragment, mesh assets, contact) of the published asset `steriliser`: final look, same joint names as the prototype
+    below; root body <p>_unit, the rack its own free root <p>_rack. The hood's range ends at OPEN_DEG (see above)."""
+    frag, assets, contact = _published(p, pos, yaw, fixed)
+    old = 'range="0.00000 95.00000"'
+    head = f'<joint name="{p}_hood" '
+    i = frag.index(head)
+    j = frag.index(">", i)
+    assert frag[i:j].count(old) == 1, frag[i:j]
+    frag = frag[:i] + frag[i:j].replace(old, f'range="0 {OPEN_DEG:g}"') + frag[j:]
+    return frag, assets, contact
 
 
 def xml(p="steriliser", pos=(0, 0, 0), yaw=0.0):
@@ -37,7 +54,7 @@ def xml(p="steriliser", pos=(0, 0, 0), yaw=0.0):
     hz = BASE_H + RES_DEPTH
     hood = (f'<body name="{p}_hood_body" pos="0 {R_UNIT} {hz}">'
             f'<inertial pos="0 {-R_UNIT} 0.13" mass="0.35" diaginertia="0.004 0.004 0.002"/>'
-            f'<joint name="{p}_hood" type="hinge" axis="-1 0 0" range="0 95" {LIMIT} damping="0.15" armature="0.001"/>'
+            f'<joint name="{p}_hood" type="hinge" axis="-1 0 0" range="0 {OPEN_DEG:g}" {LIMIT} damping="0.15" armature="0.001"/>'
             + ring(f"{p}_hood_wall", (0, -R_UNIT), HOOD_R, 0.004, 0.0, HOOD_H, n=16, rgba="0.92 0.94 0.95 1")
             + cyl(f"{p}_hood_top", (0, -R_UNIT, HOOD_H + 0.004), HOOD_R + 0.004, 0.004, "0.92 0.94 0.95 1")
             + box(f"{p}_hood_handle", (0, -2 * R_UNIT - 0.012, HOOD_H - 0.03), (0.025, 0.008, 0.012), WHITE) + "</body>")
@@ -54,7 +71,7 @@ def xml(p="steriliser", pos=(0, 0, 0), yaw=0.0):
 def bindings(p="steriliser", min_l=0.08, cycle_s=360.0):
     specs = [
         dict(name=f"{p}_hood_stay", type="StopDetent", bind=dict(joint=f"{p}_hood", spring=f"{p}_hood"),
-             params=dict(stops=[0.0, math.radians(95.0)], labels=["shut", "open"], torque=0.36)),
+             params=dict(stops=[0.0, math.radians(OPEN_DEG)], labels=["shut", "open"], torque=0.36)),
         dict(name=f"{p}_button", type="SpringReturnButton", bind=dict(joint=f"{p}_button", spring=f"{p}_button", damping=f"{p}_button"),
              params=dict(force=2.4)),
         dict(name=f"{p}_reservoir", type="LiquidContainer", bind=dict(opening=f"{p}_reservoir_mouth", closed=f"{p}.hood_shut"),
@@ -73,7 +90,7 @@ class S06SteriliserCycle(Behavior):
     contract = "Hood hinge (0 = shut), a press counter observable (SpringReturnButton.press_count), a water volume observable (LiquidContainer.volume_l)."
     inputs = dict(press=In("observable", "button press counter"), hood=In("joint_pos", "hood hinge"), water=In("observable", "reservoir volume (L)"),
                   t=In("time"))
-    outputs = dict(indicator=Out("emission", "front LED: off, steady green running, white done"))
+    outputs = dict(indicator=Out("emission", "front LED: off, amber on refusal, steady green running, white done"))
     params = dict(cycle_s=(360.0, "s", "cycle duration (design value)"), min_l=(0.08, "L", "least water to start"),
                   shut_deg=(2.0, "°", "hood within this of 0 counts as shut"))
     observables = dict(hood_shut=Obs("bool", "", "hood shut"), water_ok=Obs("bool", "", "reservoir holds at least min_l"),
@@ -83,7 +100,7 @@ class S06SteriliserCycle(Behavior):
 
     def setup(self, info):
         self.s.update(hood_shut=True, water_ok=False, running=False, done=False, started_count=0, refused="", elapsed_s=0.0, remaining_s=0.0,
-                      _press=0, _t0=0.0)
+                      _press=0, _t0=0.0, _amber_until=0.0, _lamp="idle")
         return dict(indicator=0.0)
 
     def step(self, inp, dt):
@@ -91,7 +108,6 @@ class S06SteriliserCycle(Behavior):
         shut = abs(math.degrees(inp["hood"])) <= p["shut_deg"]
         water_ok = inp["water"] >= p["min_l"]
         press = int(inp["press"])
-        was = (s["running"], s["done"])
         if press > s["_press"]:
             if s["running"]:
                 s["refused"] = "running"
@@ -101,6 +117,10 @@ class S06SteriliserCycle(Behavior):
                 s["refused"] = "no_water"
             else:
                 s.update(running=True, done=False, refused="", _t0=inp["t"], elapsed_s=0.0, started_count=s["started_count"] + 1)
+            if s["refused"] in ("hood_open", "no_water"):
+                s["_amber_until"] = inp["t"] + 2.0
+            elif not s["refused"]:
+                s["_amber_until"] = 0.0
         s["_press"] = press
         if s["running"]:
             if not shut:                                # opening the hood aborts the cycle
@@ -113,5 +133,10 @@ class S06SteriliserCycle(Behavior):
             s["done"] = False
         s["remaining_s"] = max(p["cycle_s"] - s["elapsed_s"], 0.0) if s["running"] else 0.0
         s.update(hood_shut=bool(shut), water_ok=bool(water_ok))
-        if (s["running"], s["done"]) != was:
-            return dict(indicator=[0.36, 0.94, 0.53, 1.0] if s["running"] else ([1.0, 1.0, 0.95, 0.6] if s["done"] else 0.0))
+        lamp = "running" if s["running"] else "done" if s["done"] else "amber" if inp["t"] < s["_amber_until"] else "idle"
+        if lamp != s["_lamp"]:
+            s["_lamp"] = lamp
+            # Both renderers expect brightness first, followed by linear RGB.
+            levels = {"running": [1.0, 0.12, 0.94, 0.35], "done": [0.6, 1.0, 1.0, 0.95],
+                      "amber": [0.95, 1.0, 0.35, 0.035], "idle": 0.0}
+            return dict(indicator=levels[lamp])

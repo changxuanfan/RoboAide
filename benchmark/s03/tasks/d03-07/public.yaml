@@ -1,0 +1,6 @@
+instruction: For my next load I'd like Quick 15 at 20 degrees and 1,000 rpm. Turn off the balcony tap and close
+  the two cupboard doors, drum door and detergent drawer. Leave the mesh bag on the washer and don't start it.
+opening: The open laundry corner has a running tap. The washer shows time only. Quick 15 starts cold at 800 rpm.
+  Temperature cycles cold, 20, 30, 40, 60, 90; spin cycles 0, 400, 600, 800, 1000, 1200.
+tool_profile: standard
+observation: camera

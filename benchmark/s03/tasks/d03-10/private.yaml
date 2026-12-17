@@ -1,0 +1,50 @@
+meta:
+  schema_version: 1
+  id: s03-d03-10
+  title: Sort shoes and make room to sit
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    resident: old_person/sofa@sofa_seat_0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-29e96aa0-deb5-47ee-b68d-e04130650ddd
+  persona: P4
+  posture: empty
+  goal: I'm getting ready to go out. Put my walking shoes in front of the bench and the flats in their place
+    on the shelf. Pair the slippers and loafers along the mirror wall so the middle stays clear.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-29e96aa0-deb5-47ee-b68d-e04130650ddd
+  service: D03-10
+  scene_state: empty
+  setup:
+    settle_s: 0.9
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-29e96aa0-deb5-47ee-b68d-e04130650ddd
+  base_seed: 40310
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-29e96aa0-deb5-47ee-b68d-e04130650ddd
+  stages:
+  - id: service
+    title: Walking shoes are paired on the floor at the bench, flats on the lower shelf, and the other two pairs
+      grouped separately along the mirror wall off the runner.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Stowing shoes on the seat or leaving them on the walking strip.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

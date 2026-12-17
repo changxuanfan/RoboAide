@@ -6,7 +6,7 @@ What is real physics and what is computed:
                pressed (contact). Computed: travel -> amount dispensed, falling into the container right below the outlet or spilt as a
                wet mark; each full press moves the counter wheel's spring set point one step (pawl and check); what is left in the bottle.
 
-Ported from an earlier implementation (not in this repository), logic unchanged; text in English.
+Ported from an earlier implementation, logic unchanged; text in English.
 """
 import math
 

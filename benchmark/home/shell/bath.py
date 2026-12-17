@@ -10,7 +10,7 @@ what S04's room shows, and nothing is copied into home code by hand:
   north and east MIN_LAYER;
 - S04's walls, furring and glass are clipped to the layer box; its floor and ceiling to the interior (S01's floor and ceiling own the
   doorway); S04's room-mode context geoms (shell_ctx_*) are not in the home at all;
-- room_shell_home (a development tool, not in this repository) has the same layer box cut out of the bath walls (look and collision) and
+- the bath's home shell (asset room_shell_home) has the same layer box cut out of the bath walls (look and collision) and
   carries none of the bath's own finish layers (tiles, floor, ceiling); it records the box it was cut for (object.json "home_cut"), and
   stale() says when S04's shell.json has moved on since.
 

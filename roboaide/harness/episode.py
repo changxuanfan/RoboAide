@@ -116,6 +116,7 @@ class Episode:
         self.rules_text = rules.robot_rules_text(
             self.C, lineup=bool(getattr(backend.robot, "CODE_NET", False)),
             no_contact=getattr(backend, "resident_contact_policy", None) == "no_contact",
+            force_contacts=getattr(backend, "force_contacts", True),
         )
         c = self.C.get
         self._dt_sample, self._dt_safety = 1.0 / c("sample_hz"), 1.0 / c("safety_hz")
@@ -318,6 +319,14 @@ class Episode:
         if counted and self.used() >= self.budget["time_s"]:
             self._end("budget_time")
             return dict(finished=True)
+        # Optional private listener. A previous response cannot authorize anything
+        # inside the same call. Cached replies never consume or deliver twice.
+        listen = getattr(b, "accept_previous_sounds", None)
+        if listen is not None and "previous_sounds" in s:
+            listen(*s.pop("previous_sounds"))
+            # A zero-step call can still advance the listener. Its checkpoint
+            # must never reuse a pre-receipt backend at the same physics step.
+            self._cp_backend = None
         if counted:
             s["calls"] += 1
         self.cur_call = s["calls"] if counted else s["calls"] + 1
@@ -396,12 +405,18 @@ class Episode:
                 self.event("harness", "robot_truth_leak", tool=tool, why=bad)
         resp = dict(result=to_plain(result) if result is not None else dict(finished=True), sim_time=round(self.sim_time(), 2),
                     budget=dict(left_s=round(max(self.budget["time_s"] - self.used(), 0.0), 1)))
+        heard = []
         if hasattr(b, "sound_events"):                          # sounds heard since the previous response (the sound field keeps keep_s seconds)
             heard, s["sound_seq"] = b.sound_events(s.get("sound_seq", 0))
             if heard:                                           # times on the episode's clock, as sim_time
                 resp["sound_events"] = [dict(e, t=round(e["t"] - s["t0"], 2)) for e in heard]
         if s["over"] is not None:
             resp = dict(result=dict(finished=True), finished=True)            # nothing more is revealed after the end
+        if listen is not None and counted and not resp.get("finished"):
+            # Keep the exact event times paired with the public, rounded entries.
+            # The listener and this envelope are restored in the same checkpoint.
+            s["previous_sounds"] = (self.cur_call, [e["t"] for e in heard], s["t0"],
+                                    copy.deepcopy(resp.get("sound_events", [])))
         self.event("robot", "tool_result", tool=tool, ok=bool((result or {}).get("ok", True)))
         # state hash at the moment this call finished: written to the log and compared on replay (a later checkpoint wakes sleeping
         # bodies, which changes the hash)
@@ -488,8 +503,9 @@ class Episode:
         """The episode ended for an outside reason: the agent crashed, timed out, stopped by itself, or the wall time ran out. Graded as usual."""
         if self.s["over"] is None:
             self.cur_call = self.s["calls"] + 1
+            self.last_hash = self.b.state_hash()
             self.log.call(dict(call=self.cur_call, counted=False, tool="<external>", args=dict(reason=reason, detail=detail), response=None, t0=round(self.b.t, 4),
-                               t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"], steps=self.s["steps"], over=reason, state_hash=self.b.state_hash()))
+                               t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"], steps=self.s["steps"], over=reason, state_hash=self.last_hash))
             self._end(reason)
 
     def _finalize(self):
@@ -566,18 +582,18 @@ class Episode:
         self.wall["start"] = time.time()
         self.log.mute, bad = mute, []
         for row in audit_rows:
+            self.last_hash = None
             if row["tool"] == "<external>":
                 self.external_end(row["over"], row["args"].get("detail", ""))
-                break
-            self.last_hash = None
-            self._handed = None                                  # the model's time cannot be reproduced: it is taken from the log
-            self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
-            self.robot_call(row["tool"], row["args"], key=row.get("key"))
-            if row.get("over") == "wall_cap" and self.s["over"] is None:
-                self._end(row["over"])
-            h = self.last_hash or self.b.state_hash()
-            if h != row["state_hash"]:
-                bad.append((row["call"], row["state_hash"], h))
+            else:
+                self._handed = None                              # the model's time cannot be reproduced: it is taken from the log
+                self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
+                self.robot_call(row["tool"], row["args"], key=row.get("key"))
+                if row.get("over") == "wall_cap" and self.s["over"] is None:
+                    self._end(row["over"])
+            # A skipped call has no replayed hash, even if the current state happens to match.
+            if self.last_hash is None or self.last_hash != row.get("state_hash"):
+                bad.append((row["call"], row.get("state_hash"), self.last_hash))
         self.log.mute = False
         self.hash_mismatch = bad
         return bad

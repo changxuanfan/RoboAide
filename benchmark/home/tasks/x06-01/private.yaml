@@ -1,0 +1,77 @@
+meta:
+  schema_version: 1
+  id: home-x06-01
+  title: Bring dry tissues and set out two changing supplies
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-45c25319-0ce5-40b1-8021-9ad4a45cd680
+  persona: mother
+  posture: x06_mother
+  goal: Bring dry tissues from the hall console to the footstool by my right hand. Put a diaper and cream jar
+    separately on the empty changing pad.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-45c25319-0ce5-40b1-8021-9ad4a45cd680
+  service: X06-01
+  scene_state: x06_mother
+  setup:
+    deliver:
+      s03/console_tissues_body: s06/ottoman_top
+      s06/cart_cream_jar_body: s06/changing_dresser_pad_c2_2
+      s06/cart_diaper_2_body: s06/changing_dresser_pad_c2_2
+    hold: 0.5
+    near:
+    - s03/console_tissues_body
+    opening:
+      doors:
+        shell_door_s06_: 1.665
+      opening: {}
+      stage:
+        s02/plant_e_body:
+        - 6.64
+        - 1.962
+        - 0.0003
+    outcomes: []
+    settle_s: 0.7
+    preserve:
+    - s06/cart_diaper_0_body
+    - s06/cart_diaper_1_body
+    upright:
+    - s06/cart_cream_jar_body
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-45c25319-0ce5-40b1-8021-9ad4a45cd680
+  base_seed: 40601
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-45c25319-0ce5-40b1-8021-9ad4a45cd680
+  stages:
+  - id: service
+    title: Tissues are at the occupied footstool; the top diaper and upright jar are separately supported by
+      the pad.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Disturbing the mother, moving her furniture or displacing either lower diaper. A dropped task item
+      also fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s03/console_tissues_body
+  - s06/cart_cream_jar_body
+  - s06/cart_diaper_2_body

@@ -297,7 +297,7 @@ SHELL_EXCLUDES = [("torso_link", "waist_yaw_link")] + [p for s in ("left", "righ
     (f"{s}_knee_link", f"{s}_ankle_roll_link"),          # ankle part of the foot shell and the shank hull
     ("torso_link", f"{s}_shoulder_roll_link"))]          # shoulder roll hull and torso (the original small cylinders also pressed into the torso 15 times in a full joint sweep)
 # Self-collision pairs that can never touch within the joint limits (two joints apart, so MuJoCo's parent-child filter does not drop
-# them): a self-collision sweep (a development tool, not in this repository: random poses, a per-pair grid over the joints between the two
+# them): a self-collision sweep (random poses, a per-pair grid over the joints between the two
 # links and local search) found these pairs at least 9.5-50 mm apart at
 # every reachable pose, so they are excluded to save the collision tests. Not excluded although close: base and torso_link (0.7 mm
 # at the waist extremes), which can meet; thumb_1 and wrist_yaw: see HAND_EXCLUDES.
@@ -325,8 +325,8 @@ SELF_EXCLUDES = [p for s in ("left", "right") for p in (
 # thumb_2 / wrist_yaw stays in contact.
 HAND_EXCLUDES = [(f"{s}_hand_thumb_1_link", f"{s}_wrist_yaw_link") for s in ("left", "right")]
 # Links whose Menagerie collision (one convex hull of the visual, or a box for thumb_1) sticks out of the visual by 10-90 mm or is
-# 24 mm inside it: replaced by a few pieces fitted to the visible meshes of the link, rows of collision.json by Menagerie body (body
-# frame of the Menagerie original). Limits (of the fitting tools, not in this repository): fingers biased inward, recess <= 2 mm and
+# 24 mm inside it: replaced by a few pieces fitted to the visible meshes of the link, rows of collision.npz by Menagerie body (body
+# frame of the Menagerie original). Limits of the fit: fingers biased inward, recess <= 2 mm and
 # protrusion <= 0.5 mm (shrunk and patched hulls); wrist, elbow, palm, pelvis and torso recess <= 2 mm, protrusion
 # <= 5 mm (primitives where they fit, else convex meshes MuJoCo keeps as they are, at most 64 vertices). Pelvis
 # and torso are hollow shells: judged with openings <= 10 mm capped (specs.yaml collision_capped_openings); the torso is covered by
@@ -342,16 +342,15 @@ REFIT = {**{f"{s}_{l}_link": f"{s}_{l}_link" for s in ("left", "right") for l in
     "pelvis": "base", "torso_link": "torso_link", "waist_yaw_link": "waist_yaw_link", "waist_roll_link": "waist_roll_link"}
 REFIT_DROP_PRIMS = {f"{s}_hand_thumb_1_link" for s in ("left", "right")}      # thumb_1's box (24 mm inside the visual) goes too
 REFIT_MAXHULLVERT = 64          # the pieces are already reduced to MuJoCo's hull of at most 64 vertices (colgeom.capped_cover)
-COLLISION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision.json")   # {Menagerie body: its fitted pieces}
+COLLISION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision.npz")    # {Menagerie body: its fitted pieces} (meshpack.fit_data)
 _FITS = {}
 
 
 def _fit(raw_body):
-    """The fitted pieces of one REFIT link (collision.json[raw_body]), or None; the file is read once per process."""
+    """The fitted pieces of one REFIT link (collision.npz[raw_body]), or None; the file is read once per process."""
     if not _FITS:
-        import json
-        with open(COLLISION) as fh:
-            _FITS.update(json.load(fh))
+        from roboaide.robots import meshpack
+        _FITS.update(meshpack.fit_data(COLLISION))
     return _FITS.get(raw_body)
 _RAW_MODEL = None
 
@@ -432,7 +431,7 @@ def _shells(spec):
 
 
 def _refit(spec):
-    """Replaces the collision of the REFIT links by the fitted pieces (collision.json[<Menagerie body>]: boxes, capsules, cylinders and
+    """Replaces the collision of the REFIT links by the fitted pieces (collision.npz[<Menagerie body>]: boxes, capsules, cylinders and
     convex meshes in the body frame of the Menagerie original). The mesh collision geoms of the link go, and its colliding
     primitives too where the file says drop_prims (thumb_1's box). Contact parameters: pads and the rest of the hand are set
     afterwards by hands.apply_pad_contact, the body shell by _body_contact. The first pelvis piece keeps the name pelvis_shell; the

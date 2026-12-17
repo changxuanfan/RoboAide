@@ -21,18 +21,18 @@ import mujoco
 import numpy as np
 
 from roboaide.names import UnknownName, resolve
-from roboaide.physics import speed
+from roboaide.physics import contacts, speed
+
+from . import fields as F
+from .contracts import BindingError, Obs
+
+# Preserve the public pickle path and share the module name with Port as before.
+BindingError.__module__ = Obs.__module__ = __name__
 
 
 def _targets(binding):
     """The names in a port's binding value: one name, or the values of a list or dict (a many-port)."""
     return list(binding.values()) if isinstance(binding, dict) else list(binding) if isinstance(binding, (list, tuple)) else [binding]
-from roboaide.physics import contacts
-
-# ====================================================================================================
-# Ports, public state quantities and the binding error: the most basic definitions (kept ahead of the fields import so that core and
-# fields do not import each other in a cycle).
-
 
 
 def _reach(m, d, j):
@@ -54,9 +54,6 @@ def _reach(m, d, j):
     gp = np.einsum("gij,gkj->gki", d.geom_xmat[sub].reshape(-1, 3, 3), loc) + (d.geom_xpos[sub] - p)[:, None]
     return float(np.linalg.norm(gp - (gp @ ax)[..., None] * ax, axis=-1).max())
 
-class BindingError(Exception):
-    """The binding table is wrong: a required joint/frame is missing, a name is not in the model, or two behaviours claim the same output."""
-
 
 class Port:
     __slots__ = ("kind", "doc", "required", "many")
@@ -66,17 +63,6 @@ class Port:
 
 
 In = Out = Port
-
-
-class Obs:
-    """A public state quantity: type, unit, one-line description. Graders read only these."""
-    __slots__ = ("type", "unit", "doc")
-
-    def __init__(self, type, unit, doc):
-        self.type, self.unit, self.doc = type, unit, doc
-
-
-from . import fields as F  # after the basic definitions above: fields imports them from this module
 
 # ---- Parked twins (the stand-in cap of a threaded cap, etc.): when the scene is set up (s01.apply_state -> s01_bindings.park_twins)
 # their collision and display are switched off and a large damping holds them in place, so they are neither knocked away nor drawn

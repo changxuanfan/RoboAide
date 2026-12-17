@@ -1,0 +1,52 @@
+meta:
+  schema_version: 1
+  id: s04-d04-14
+  title: Sort the waste and recover loose linen
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-6eea136c-ad12-4c16-b6d0-bb7cfd07b2a9
+  persona: P2
+  posture: wheelchair
+  goal: Please clear both bin lids for me. Put the sealed tissues on the dry ledge and the clean towel roll on the
+    low shelf. My used roll on the shower stool goes in the laundry basket. Put the empty jar in the bin nearer
+    the door and the worn sponge in the one nearer the basin. Close both lids.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-6eea136c-ad12-4c16-b6d0-bb7cfd07b2a9
+  service: D04-14
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6eea136c-ad12-4c16-b6d0-bb7cfd07b2a9
+  base_seed: 40414
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-6eea136c-ad12-4c16-b6d0-bb7cfd07b2a9
+  stages:
+  - id: service
+    title: Clean lid items reach separate dry supports before the bins are used; stool towel in laundry; jar supported
+      inside the door-side bucket and sponge inside the basin-side bucket; both lids closed.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject dropping a clean item into a bin even if retrieved, swapping the rolls or mixing the two discards.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - f_ledge_s_7

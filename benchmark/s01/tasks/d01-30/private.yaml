@@ -1,0 +1,60 @@
+meta:
+  schema_version: 1
+  id: s01-d01-30
+  title: Store the writing kit and leave a night light
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    overbed_table_setup: breakfast_on_cabinet
+    lighting_time: night
+    robot_pose: aisle_north
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d8ecec56-4abf-4b68-8728-a745722470ad
+  persona: P1
+  posture: armchair
+  goal: I'm done for today. Put the tape in the narrow desk drawer and the phone in the wide one, shut both,
+    and close the empty glasses case. Leave my glasses, newspaper and phone keys alone. Turn on the night light
+    before turning off the headboard light.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-d8ecec56-4abf-4b68-8728-a745722470ad
+  service: D01-30
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-d8ecec56-4abf-4b68-8728-a745722470ad
+  base_seed: 40130
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-d8ecec56-4abf-4b68-8728-a745722470ad
+  stages:
+  - id: service
+    title: Tape and phone in their own drawers, drawers and empty case closed; night marker lit before headboard
+      light goes out.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Key activity, displacing protected items, pinched cargo or a gap in light.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

@@ -91,16 +91,6 @@ def hull_files(name):
     return [os.path.join(HULLS, f) for f in meshpack.listdir(_pack(), HULLS) if f.startswith(name + "_c") and f.endswith(".obj")]
 
 
-def _read_obj(path):
-    v, f = [], []
-    for line in meshpack.read(path).decode().splitlines(True):
-        if line.startswith("v "):
-            v.append([float(x) for x in line.split()[1:4]])
-        elif line.startswith("f "):
-            f.append([int(x.split("/")[0]) - 1 for x in line.split()[1:4]])
-    return np.array(v), np.array(f, np.int32)
-
-
 SIDES = ("left", "right")
 # the order in the official mobile_base_controller.yaml is front left, rear left, front right, rear right (ordered front to back
 # here)
@@ -230,8 +220,8 @@ def _replace_hulls(spec, body, geom, mesh_name, compiled, gid):
 
 
 # Filled look: regions of the base and the wheel hubs that nothing can reach (wheel wells, the recess band, the
-# hubs' roller pockets) are closed by a fill mesh, a visual geom of the body (group 1, no collision) coloured as the link. Built by
-# a development tool (not in this repository): the closing of the look solid minus the wheels' swept volume + clearance, the lasers' line of
+# hubs' roller pockets) are closed by a fill mesh, a visual geom of the body (group 1, no collision) coloured as the link. Built as
+# the closing of the look solid minus the wheels' swept volume + clearance, the lasers' line of
 # sight, nothing below the base or inside the rollers' rim; surface inset 1.5 mm. body -> (fill mesh in fit/, material, collision
 # fitted to the fill). Both fills are seen, not fitted to (geom name *_fill_look; the fit judge reads the vendor look): the hub fill is
 # lobed around the 9 rollers like the side plates (26 mm notches), so 1-2 cylinders stand 24-27 mm out of it and a hull cover of it

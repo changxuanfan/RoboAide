@@ -108,13 +108,16 @@ def scene_spec(scene, humans=()):
     except ValueError as e:                        # keep the XML that did not parse: seen twice ("unknown error in attribute 'quat'") and not reproduced
         import os
         import re
-        import time
-        d = os.path.join(paths.CACHE, "failed_builds")
-        os.makedirs(d, exist_ok=True)
-        f = os.path.join(d, f"{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}.xml")
-        open(f, "w").write(xml)
+        import tempfile
+        d = os.path.join(paths.ROOT, "out", "failed_builds")
+        try:
+            os.makedirs(d, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=d, mode="w", encoding="utf-8", suffix=".xml", delete=False) as f:
+                f.write(xml)
+        except OSError as error:                  # a read-only checkout must still report the parse error
+            raise ValueError(f"{e}; could not save the XML: {error}") from e
         bad = re.findall(r'<[^<>]*(?:nan|inf)[^<>]*>', xml)[:3]
-        raise ValueError(f"{e}; the XML is kept at {f}" + (f"; elements with nan/inf: {bad}" if bad else "")) from e
+        raise ValueError(f"{e}; the XML is kept at {f.name}" + (f"; elements with nan/inf: {bad}" if bad else "")) from e
     from . import table_rules as table_rules
     if scene.get("physics_rules"):                 # a room's own rule switches (room_state.json "physics_rules"), on its own elements
         with table_rules.scoped(scene["physics_rules"]):
@@ -149,31 +152,39 @@ def compile_scene(spec):
     from roboaide.physics import materials
     model = spec.compile()
     materials.constraint_floor(model)
+    follower_limits(model)
     return model
 
 
-_FREE = {}
+FOLLOWER_MARGIN = 1e-3       # rad or m past the coupled value at the driver's end, so the follower's stop never fights the coupling
+FOLLOWER_TOL = 1e-4          # a coupled value this close to the stop is the stop itself (fitted couplings end on it to a few um)
 
 
-def limit_speed(model, data, vmax=0.1, wmax=2.0):
-    """Limit the speed of all free bodies to vmax (m/s) and wmax (rad/s). Only for the first second of settling: things placed a
-    few millimetres to centimetres into each other are thrown apart at once by hard contacts (ejection speed about penetration ÷
-    contact time constant; with a 5 ms time constant an 8 mm overlap gives 1.6 m/s), and a small box on the window sill is thrown
-    to the floor. With the limit the overlaps are pushed apart slowly over a few tenths of a second.
-    The equivalent of a "maximum separation velocity" in other engines. Not for real runs."""
+def follower_limits(model):
+    """Joint couplings (equality joint1 = poly(joint2)) whose follower's stop lies inside the travel the coupling gives it: the
+    follower's range is widened, in place, to the coupled value at the driver's ends plus FOLLOWER_MARGIN. Otherwise, at the
+    driver's far end, the follower's limit and the coupling act against each other (a kitchen scale's pointer 0.22 rad past its
+    stop, an umbrella's runner 6 mm past its end). Returns {follower joint name: (old range, new range)}."""
     import numpy as np
-    key = id(model)
-    if key not in _FREE:
-        _FREE[key] = np.array([model.jnt_dofadr[j] for j in range(model.njnt) if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE], int)
-    adr = _FREE[key]
-    if not len(adr):
-        return
-    v = data.qvel[adr[:, None] + np.arange(3)]
-    w = data.qvel[adr[:, None] + 3 + np.arange(3)]
-    sv = np.minimum(1.0, vmax / np.maximum(np.linalg.norm(v, axis=1), 1e-12))
-    sw = np.minimum(1.0, wmax / np.maximum(np.linalg.norm(w, axis=1), 1e-12))
-    data.qvel[adr[:, None] + np.arange(3)] = v * sv[:, None]
-    data.qvel[adr[:, None] + 3 + np.arange(3)] = w * sw[:, None]
+    m, out = model, {}
+    for e in range(m.neq):
+        if m.eq_type[e] != mujoco.mjtEq.mjEQ_JOINT or m.eq_obj2id[e] < 0:
+            continue
+        f, drv = int(m.eq_obj1id[e]), int(m.eq_obj2id[e])
+        if not (m.jnt_limited[f] and m.jnt_limited[drv]):
+            continue
+        p = m.eq_data[e, :5]
+        x0, y0 = m.qpos0[m.jnt_qposadr[drv]], m.qpos0[m.jnt_qposadr[f]]
+        ys = [y0 + sum(p[k] * (x - x0) ** k for k in range(5)) for x in np.linspace(*m.jnt_range[drv], 65)]
+        lo, hi = m.jnt_range[f]
+        new = (min(ys) - FOLLOWER_MARGIN if min(ys) < lo - FOLLOWER_TOL else lo, max(ys) + FOLLOWER_MARGIN if max(ys) > hi + FOLLOWER_TOL else hi)
+        if new != (lo, hi):
+            out[m.joint(f).name] = ((float(lo), float(hi)), (float(new[0]), float(new[1])))
+            m.jnt_range[f] = new
+    return out
+
+
+_FREE = {}
 
 
 def set_joint(model, data, name, value):

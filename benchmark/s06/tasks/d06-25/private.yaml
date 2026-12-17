@@ -1,0 +1,61 @@
+meta:
+  schema_version: 1
+  id: s06-d06-25
+  title: Clear a laundry path to the linen drawer
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    setup: nursery_glider
+    nursery_service: D06-25
+    robot_pose: door
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-ff8c1266-c525-4bc3-8803-464952c59f7e
+  persona: mother
+  posture: nursery_glider
+  goal: Clear both sides of the aisle first. Move the full laundry basket 30 to 46 centimeters toward the glider,
+    roll the stocked cart 35 to 50 centimeters left facing the dresser and shut the wardrobe. Then open only the
+    top feeding drawer halfway so I can reach the bib.
+initial_state:
+  time_of_day: '10:00'
+  canary: ROBOAIDE-PRIVATE-CANARY-ff8c1266-c525-4bc3-8803-464952c59f7e
+  service: D06-25
+  scene_state: nursery_glider
+  setup:
+    outcomes:
+    - cart
+    - wardrobe
+    - drawer
+    hold: 0.5
+    open_wardrobe: true
+    land:
+      clean_laundry_basket_body: world__cell0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-ff8c1266-c525-4bc3-8803-464952c59f7e
+  base_seed: 40625
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-ff8c1266-c525-4bc3-8803-464952c59f7e
+  stages:
+  - id: service
+    title: Both loaded moves in range without lost contents; wardrobe closed before top drawer reaches half travel;
+      path and bib access clear after opening.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Dropping cargo, opening the lower drawer or blocking the extended drawer fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

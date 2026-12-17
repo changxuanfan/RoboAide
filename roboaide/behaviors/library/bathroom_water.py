@@ -9,7 +9,7 @@ What is real physics and what is computed:
                  joint's own MuJoCo damping (real); the behaviour switches its value.
     (The sorting bin's pedal -> lever -> push rod -> lid is real bodies and contact; there is no push-rod behaviour.)
 
-Ported from an earlier implementation (not in this repository), logic unchanged; text in English. The binding helpers carry the
+Ported from an earlier implementation, logic unchanged; text in English. The binding helpers carry the
 spec numbers of the original object builder (P_SPEC).
 """
 import math

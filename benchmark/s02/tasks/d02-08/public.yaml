@@ -1,0 +1,4 @@
+instruction: I'll cook later. Put 260 to 340 mL of water in the inner pot, seat it in the cooker and latch the lid. Turn off the tap and leave the cooker off.
+opening: The empty pot is in the sink and the cooker is in the corner. The tap delivers 100 mL per second when fully open.
+tool_profile: standard
+observation: camera

@@ -1,8 +1,8 @@
 """Observation on the robot side: camera rendering. (run_code is in harness/run_code/.)
 
-Cameras come in two groups: fixed monitoring cameras registered by the scene (Registry.cameras: position, orientation, field of view, public to
-the robot) and cameras on the robot (the robot layer's optional cameras() -> {name: MuJoCo camera name}; only the link they are mounted on is
-public). The robot model names the ones it wants with the look tool; images are never pushed by themselves.
+Benchmark robots request images from their mounted cameras with the look tool. They do not receive fixed views.
+The generic interface also supports virtual viewpoints registered by a scene for other callers. These are not
+physical devices installed in the home. Images are never pushed automatically.
 Rendering happens in the sim server process; images are saved under images/ in the robot's workspace (so its run_code programs can read
 them too), and the RPC carries only relative paths, at most MAX_IMAGES_PER_CALL per call.
 Choosing cameras and registering saved images follow RoboTeam (MIT, github.com/changxuanfan/RoboTeam): runtime/world/service.py
@@ -24,21 +24,52 @@ class MujocoImages:
     """Image backend: MuJoCo offscreen rendering. Another backend implements the same render(backend, cam, size) -> JPEG bytes.
     A camera's lens shift (shift_x / shift_y) is not applied here (MuJoCo's free camera has none): the picture is the unshifted view."""
 
-    def __init__(self):
+    def __init__(self, *, proxy=False):
+        self.proxy = proxy
+        self._collision = None
         self.r = {}
+        self._devices = None
 
     def render(self, backend, cam, size):
+        m = backend.model
+        # The default near plane scales with the full world extent. In HOME this can
+        # clip an entire handheld appliance. Keep the change local to the RGB pass.
+        znear = m.vis.map.znear
+        try:
+            if m.stat.extent > 0:
+                m.vis.map.znear = min(znear, .02 / m.stat.extent)
+            return self._render(backend, cam, size)
+        finally:
+            m.vis.map.znear = znear
+
+    def _render(self, backend, cam, size):
         import mujoco
         import numpy as np
         from PIL import Image
         m, d = backend.model, backend.data
         w, h = size
+        if self._devices is None:
+            from roboaide.render.gl_devices import prepare
+            look = getattr(backend, "scene_look", None) or {}
+            self._devices = prepare(m, getattr(backend, "scene_id", None), {"images": look.get("images", {})})
         if size not in self.r:
             m.vis.global_.offwidth, m.vis.global_.offheight = max(m.vis.global_.offwidth, w), max(m.vis.global_.offheight, h)
-            self.r[size] = mujoco.Renderer(m, h, w)
+            # Do not truncate a whole-apartment view at the renderer's default capacity.
+            slots = m.ngeom + m.nskin + m.nsite + m.ntendon + len(self._devices.mounts)
+            self.r[size] = mujoco.Renderer(m, h, w, max_geom=max(10000, slots + 512))
         r = self.r[size]
+        from roboaide.resident.posed_garments import update_skin_scene
+        def update(camera):
+            if not self.proxy:
+                r.update_scene(d, camera=camera)
+                return
+            if self._collision is None:
+                from roboaide.render.gl_devices import CollisionProxy
+                self._collision = CollisionProxy(m)
+            self._collision.update(r, m, d, camera)
+
         if "mj_camera" in cam:
-            r.update_scene(d, camera=cam["mj_camera"])
+            update(cam["mj_camera"])
         else:
             c = mujoco.MjvCamera()
             pos, at = np.asarray(cam["pos"], float), np.asarray(cam["look_at"], float)
@@ -48,13 +79,23 @@ class MujocoImages:
             c.azimuth, c.elevation = float(np.degrees(np.arctan2(v[1], v[0]))) if abs(v[0]) + abs(v[1]) > 1e-6 else 90.0, float(np.degrees(np.arcsin(v[2] / max(c.distance, 1e-9))))
             old = m.vis.global_.fovy
             m.vis.global_.fovy = cam.get("fovy", 60.0)
-            r.update_scene(d, camera=c)
-            m.vis.global_.fovy = old
+            try:
+                update(c)
+            finally:
+                m.vis.global_.fovy = old
+        update_skin_scene(m, d, r.scene)
         draw = getattr(backend, "draw_camera_geometry", None)
         if draw is not None:
             draw(r.scene)
+        visual = getattr(getattr(backend, "sim", None), "visual_state", None)
+        if visual or self._devices.mounts:
+            visual = visual or {}
+            self._devices.add(r.scene, m, d, visual)
+        rgb = r.render()
+        if visual:
+            self._devices.draw(r, rgb, visual)
         buf = io.BytesIO()
-        Image.fromarray(r.render()).save(buf, "JPEG", quality=JPEG_QUALITY)
+        Image.fromarray(rgb).save(buf, "JPEG", quality=JPEG_QUALITY)
         return buf.getvalue()
 
 
@@ -137,7 +178,7 @@ class Cameras:
         return sorted(self.fixed) + sorted(self.robot)
 
     def public(self):
-        """The camera list for the robot: fixed cameras with pose and field of view, body cameras only with where they are mounted."""
+        """List mounted cameras and, for callers that allow them, virtual views with pose and field of view."""
         import math
         w, h = SIZES[self.observation]
 
@@ -190,5 +231,9 @@ class Cameras:
                 rec["bytes"] = len(data)
                 missing = self.images.unresolved() if hasattr(self.images, "unresolved") else []
                 ep.log.image(dict(rec, call=ep.cur_call, render_wall_s=self.wall[-1], backend=type(self.images).__name__, **({"unresolved": missing} if missing else {})))
+            # A task can record exposure from the camera pose. Replay skips pixels but visits the same pose.
+            record_view = getattr(ep.b, "record_view", None)
+            if record_view is not None:
+                record_view(self.fixed.get(n) or self.robot[n], size)
             out.append(rec)
         return out, None

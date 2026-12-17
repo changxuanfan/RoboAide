@@ -4,7 +4,7 @@
 """Worker process for programs the robot model writes: first locks itself into Landlock + seccomp, then runs the program. The trusted side
 (the sim server) starts one for every run_code call.
 
-    <system python> -I code_worker.py --workspace <episode>/workspace_robot --env <separate Python environment>      stdin: {"code": "..."}
+    <system python> -I worker.py --workspace <episode>/workspace_robot --env <separate Python environment>      stdin: {"code": "..."}
 
 Access table (Landlock, allowed by path; everything not listed is invisible):
     writable   the episode's robot workspace (including the images taken, images/)
@@ -76,7 +76,7 @@ def main():
             timeout = int(a[a.index('--timeout') + 1])
         a = a[:4]
     if len(a) != 4 or a[0] != '--workspace' or a[2] != '--env' or not sys.platform.startswith('linux'):
-        raise ValueError('usage: code_worker.py --workspace DIR --env DIR [--net PORT [--gpu] [--timeout S]]')
+        raise ValueError('usage: worker.py --workspace DIR --env DIR [--net PORT [--gpu] [--timeout S]]')
     workspace, env = os.path.realpath(a[1]), os.path.realpath(a[3])
     if net is not None:
         return main_net(workspace, env, net, gpu, timeout)

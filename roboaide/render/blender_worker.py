@@ -48,16 +48,11 @@ look = spec.get("look", {})
 SCENE_VERSION = "10"              # increment when the scene-building code changes; cached models become invalid
 GLB_VERSION = "9"                 # the same for the per-file glTF libraries (glb_cache_path)
 REPOSITORY = str(Path(__file__).resolve().parents[2])
-DEFAULT_RENDER_CACHE = Path(REPOSITORY) / "out" / "runtime" / "render-cache"
+DEFAULT_RENDER_CACHE = Path(scene_dir) / "render-cache"
+# MACHINE: the machine's settings for rendering, from the scene options (the batch file's machine section);
 MACHINE = look.get("machine", {})
-if MACHINE.get("allow_profiler"):                    # let a sampling profiler (py-spy) that is not our parent attach (Yama ptrace_scope 1)
-    try:
-        import ctypes
-        ctypes.CDLL(None).prctl(0x59616D61, ctypes.c_ulong(-1), 0, 0, 0)     # PR_SET_PTRACER, PR_SET_PTRACER_ANY
-    except Exception:
-        pass                   # the machine's settings for rendering, from the scene options (the batch file's machine section);
 CACHE_DIR = MACHINE.get("cache_dir") or str(DEFAULT_RENDER_CACHE)      # look["render"] is something else: the picture settings of the preset
-# The external models of a scene (S01: 858 of them) come from per-shard libraries in the cache folder (roboaide/render/shards.py),
+# The external models of a scene come from per-shard libraries in the cache folder (roboaide/render/shards.py),
 # built once and linked by every scene that uses them. What MuJoCo exports (the robot, plain geoms, the resident's skin) is built
 # anew every time, in about a second. Beyond cache_gb the libraries used longest ago are removed.
 CACHE_GB = float(MACHINE.get("cache_gb", 80))
@@ -66,7 +61,7 @@ ASSETS = look.get("assets", [])
 SHARD_JOB = json.load(open(sys.argv[3])) if len(sys.argv) > 3 and sys.argv[2] == "--shard" else None
 SHARD_STAT = {}
 # Threads (design rule: a job's threads <= the cores the job was given, always). machine.threads is this process's share of its
-# job's cores (the caller splits its cores, e.g. review.py thread_budget); a shard build process gets its share in its job ("threads",
+# job's cores (the caller splits its cores); a shard build process gets its share in its job ("threads",
 # shards.build). Without a cap every bpy process runs Blender's task scheduler (TBB: depsgraph evaluation, modifiers, mesh work,
 # Cycles' scene sync, CPU denoising / BVH) on one thread per CPU (e.g. 91 usable on a 96-core host): a cold build given 12 cores
 # peaked at 340 runnable threads (12 shard processes x up to 91). thread_limit.py does the capping.
@@ -758,7 +753,55 @@ def skin_material(name, L):
                 nt.links.new(rr, mr.inputs[0])
                 rr = mr.outputs[0]
             nt.links.new(rr, b.inputs["Roughness"])
+        if uvec is not None and col is not None:
+            _fabric_detail(nt, b, uvec, col)
     return mat
+
+
+FABRIC_DETAIL = dict(mottle=0.07, mottle_scale=4.0, wales=48.0, wale_strength=0.12)
+
+
+def _fabric_detail(nt, b, uvec, col):
+    """Fabric scans tiled at their real size (household members' clothes; texture coordinates in tiles of about 0.1-0.2 m): a soft
+    uneven tone (dye and wear, blobs of about a quarter tile: the scan alone reads as one flat colour from across the room) and fine
+    knit wales across the tile's u (about 3 mm apart), a relief on top of the scan's normal map that holds up in close-ups."""
+    F = FABRIC_DETAIL
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = F["mottle_scale"]
+    nz.inputs["Detail"].default_value = 3.0
+    nt.links.new(uvec, nz.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = 1.0 - F["mottle"], 1.0 + F["mottle"]
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+    cm = nt.nodes.new("ShaderNodeCombineColor")
+    for k in ("Red", "Green", "Blue"):
+        nt.links.new(mr.outputs["Result"], cm.inputs[k])
+    mx = nt.nodes.new("ShaderNodeMix")
+    mx.data_type, mx.blend_type = "RGBA", "MULTIPLY"
+    mx.inputs["Factor"].default_value = 1.0
+    nt.links.new(col, mx.inputs["A"])
+    nt.links.new(cm.outputs["Color"], mx.inputs["B"])
+    nt.links.new(mx.outputs["Result"], b.inputs["Base Color"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(uvec, sep.inputs["Vector"])
+    ph = nt.nodes.new("ShaderNodeMath")
+    ph.operation = "MULTIPLY"
+    ph.inputs[1].default_value = 2 * math.pi * F["wales"]
+    nt.links.new(sep.outputs["X"], ph.inputs[0])
+    sn = nt.nodes.new("ShaderNodeMath")
+    sn.operation = "SINE"
+    nt.links.new(ph.outputs[0], sn.inputs[0])
+    ab = nt.nodes.new("ShaderNodeMath")
+    ab.operation = "ABSOLUTE"
+    nt.links.new(sn.outputs[0], ab.inputs[0])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = F["wale_strength"]
+    bp.inputs["Distance"].default_value = 0.0005
+    nt.links.new(ab.outputs[0], bp.inputs["Height"])
+    old = [l_ for l_ in nt.links if l_.to_socket == b.inputs["Normal"]]
+    if old:
+        nt.links.new(old[0].from_socket, bp.inputs["Normal"])
+    nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
 
 
 def build_skins():
@@ -1016,6 +1059,7 @@ for ob in bpy.data.objects:
         holders[ob["holder_index"]] = ob
 skins = [(ob, s["nvert"]) for ob, s in zip(skins, spec["skins"])]
 import resident_detail  # the resident's head detail: per-frame head registration, expression, strand poses
+import support_surfaces
 import water_fx  # running water of taps and showers (water_fx.py)
 
 # a shard build process makes no skins (build_skins runs in the render process only): its skins list holds None
@@ -1037,6 +1081,11 @@ for a in look.get("assets", []):
     key = a.get("part", "")
     h_prefix.append(a["body"][:-len(key)] if key and a["body"].endswith(key) else a["body"] + "_")
 body_holder = {a["body"]: i for i, a in enumerate(look.get("assets", []))}
+if SHARD_JOB is None:
+    import care_faces
+    import tv_faces
+    tv_faces.prepare_tv(look, h_objs)
+    care_faces.prepare(look, holders, h_objs)
 obj_hidden0 = {}                               # parts the asset itself does not render (collision helpers), never shown
 for objs in h_objs:
     for o in objs:
@@ -1728,6 +1777,13 @@ if SHARD_JOB is not None:
     finish_shard()
     sys.exit(0)
 N_TWINS += link_shards()
+SUPPORTS = support_surfaces.bind(look.get("support_surfaces", []), holders, h_local, h_objs)
+# Deformers own private meshes. Keep them instanced like other moving data to preserve the resident BVH.
+if TWIN["coll"] is not None:
+    for _, panels in SUPPORTS:
+        for mesh, _, _ in panels:
+            _make_twin(mesh, TWIN["coll"])
+            TWIN["linked"].add(mesh)
 stage("link")
 
 
@@ -2551,6 +2607,18 @@ def _set_value(e, value):
     if "rest_pose" not in o:
         o["rest_pose"] = list(o.rotation_euler) + list(o.scale)
     rest = list(o["rest_pose"])
+    if mode == 'tank_depth':
+        # Aquarium water_volume: 24 mm gravel top, 254 mm nominal free
+        # surface with its authored small ripples. Keep the bottom fixed.
+        if 'rest_basis' not in o:
+            o['rest_basis'] = [list(r) for r in o.matrix_basis]
+        depth = float(value)
+        _set_visible(e, depth > .024)
+        scale = max(.0001, (depth - .024) / (.254 - .024))
+        o.matrix_basis = (Matrix([list(r) for r in o['rest_basis']])
+                          @ Matrix.Translation((0., 0., .024 * (1 - scale)))
+                          @ Matrix.Diagonal((1., 1., scale, 1.)))
+        return
     if mode.startswith("rot_"):
         ax = "xyz".index(mode[-1])
         ang = -math.radians(float(value) - float(e.get("rest", o.get("rest_deg", 0.0)))) * float(e.get("sign", o.get("sign", 1.0)))    # angles positive clockwise (clock face)
@@ -2692,10 +2760,59 @@ def set_hidden(ob, hide):
         ob.hide_render = hide
 
 
+# Minimum inside radius at each fill level, in mm above the field bottom.
+# Sampled horizontally around the liquid axis in the opaque tea set's look
+# meshes. These are surface dimensions, independent of the volume model.
+_TEA_PROFILES = {
+    ("ct_cup_a_body", "teacup_old_2"): (
+        (.16, .32, .48, .88, 1.36, 2.07, 3.43, 5.26, 7.02, 9.25, 15.15, 39.95, 55.98),
+        (19.9, 22.4, 24.1, 26.6, 28.4, 30., 32.1, 34.1, 35.4, 36.5, 38.1, 41.1, 44.1)),
+    ("ct_cup_b_body", "cup_tea_small"): (
+        (.13, .2, 1.13, 4.24, 9.67, 17.23, 26.17, 42.2, 47.1, 51.48),
+        (16.8, 17.2, 20.6, 27.1, 32.6, 36.8, 40.2, 45.7, 47.9, 50.4)),
+    ("teapot_body", "teapot_celadon"): (
+        (.1, .19, .39, .48, .58, .87, 1.45, 2.03, 3.09, 4.05, 5.4, 7.04, 9.07, 11.58, 14.48,
+         20.75, 27.12, 33.58, 40.34, 46.8, 52.69, 57.32, 64.17, 67.94, 74.5, 75.85, 77.2),
+        (24.8, 28.1, 32., 33.3, 34.3, 36.6, 39.4, 41.3, 43.9, 45.5, 47.3, 49.2, 51.1, 52.9, 54.7,
+         57.4, 59.1, 59.9, 59.8, 58.9, 57.2, 55.1, 50.9, 48.3, 42.3, 41.4, 41.0)),
+}
+# Only these mounts use the calibrated bottom and axis. Keep the room
+# prefix on the lookup key so HOME and standalone scenes agree.
+_liquid_profiles = {a["body"].removesuffix("_body"): profile for a in ASSETS
+                    if (profile := _TEA_PROFILES.get((a["body"].removeprefix("s03/"), a.get("object"))))}
+
+
+def _liquid_body(s):
+    c, a = np.asarray(s["center"], float), np.asarray(s["axis"], float)
+    level = float(s["height"])
+    # Only the mounted filter jug. Its volume-equivalent cylinders are wider
+    # than its rounded body, especially at the foot (inside radius 41.5 mm).
+    # Draw an inscribed core with the field's top level, not a second volume model.
+    name = s.get("name") or ""
+    if name.rsplit("/", 1)[-1] in ("fjug_res", "fjug_water"):
+        jug = name.rsplit("_", 1)[0] + "_jug"
+        if any(o.get("body") == jug and o.get("object") == "filter_jug" for o in ASSETS):
+            radius = .042 if name.endswith("_res") else .041
+            height = max(level - .0002, .0001)
+            return c + a * (.00015 + (height - level) / 2), a, min(radius, float(s["radius"])), height
+    profile = _liquid_profiles.get(s.get("name"))
+    if profile is None:
+        return c - a * .0005, a, float(s["radius"]) * .97, max(level - .0015, .0005)
+    # A full cylinder cuts through the rounded foot. Draw only the exposed
+    # face, following the field axis and top, with a minimum visible film.
+    # Allow for 0.1 mm pose rounding on both sides and for the pot's neck.
+    top = max(level * 1000., .4)
+    radius = min(np.interp([top - .2, top + .1], *profile)) - .35
+    return c + a * ((top - .05) * .001 - level / 2), a, radius * .001, .0001
+
+
 def _set_liquids(shapes):
     """Show the liquid shapes of this moment; objects are kept and reused, those not needed are hidden. A container whose asset has
     a water surface of its own (its level target is in the target table) is left to that."""
     shapes = [s for s in (shapes or ()) if not (s["shape"] == "body" and s.get("target") and targets.get(s["target"]))]
+    import vapour
+    vapour.sync([s for s in shapes if s["shape"] == "vapour"], coll)
+    shapes = [s for s in shapes if s["shape"] != "vapour"]
     jets = [s for s in shapes if s["shape"] == "jet"]
     shapes = [s for s in shapes if s["shape"] != "jet"]
     if jets or water_fx.ACTIVE:                        # running water (roboaide/render/water_fx.py); absent when no tap runs with fx on
@@ -2711,8 +2828,7 @@ def _set_liquids(shapes):
         if ob.data is not me:
             ob.data = me
         if s["shape"] == "body":
-            c, a, r, h = np.asarray(s["center"], float), np.asarray(s["axis"], float), float(s["radius"]) * 0.97, max(float(s["height"]) - 0.0015, 0.0005)
-            c = c - a * 0.0005                             # a hair inside the cavity: the liquid's faces never lie in the container's own
+            c, a, r, h = _liquid_body(s)
         elif s["shape"] == "patch":
             c, a, r, h = np.asarray(s["center"], float) + np.array([0, 0, 0.0006]), np.array([0.0, 0.0, 1.0]), float(s["radius"]), 0.0008
         else:
@@ -2749,10 +2865,9 @@ def apply_visual_state(state):
             changed += 1
             continue
         if kind == "eyes":                                # the resident's eyes (closed while asleep): 0 open, 1 closed (resident_detail.py)
-            for fx in HEAD_FX.values():
-                fx.set_eyes(float(value))
-            refresh_skins()
-            changed += 1
+            if resident_detail.set_eye_state(HEAD_FX, spec["skins"], name, value):
+                refresh_skins()
+                changed += 1
             continue
         ents = targets.get(name)
         seen = 0
@@ -2768,6 +2883,8 @@ def apply_visual_state(state):
             elif kind == "image":
                 _set_image(e, value)
             elif kind == "text":
+                if e.get("hide_when_empty"):
+                    _set_visible(e, bool(value))
                 _set_image(e, value, is_text=True)
             elif kind == "visible":
                 _set_visible(e, bool(value))
@@ -2802,8 +2919,6 @@ if TWIN["lazy"] and look.get("free_bodies"):
 build_registry()
 stage("registry")
 setup_devices()
-if look.get("state0"):
-    apply_visual_state(look["state0"])
 stage("devices")
 
 # ====================================================================== main loop
@@ -2825,6 +2940,10 @@ def refresh_skins():
         ob.data.vertices.foreach_set("co", seg)
         ob.data.update()
         off += 3 * nv
+
+
+if look.get("state0"):
+    apply_visual_state(look["state0"])
 
 
 def update_frame(fr):
@@ -2889,6 +3008,10 @@ def update_frame(fr):
                 off += 3 * nv
             n["skins"] = len(skins)
             last["skin"] = sk.copy()
+    if SUPPORTS and ("support_q" in fr or "support_q" in last):
+        q = fr["support_q"] if "support_q" in fr else np.zeros_like(last["support_q"])
+        support_surfaces.update(SUPPORTS, q, last.get("support_q"))
+        last["support_q"] = q.copy()
     if PLAN_CUT_PENDING[0]:                             # the plan cut works on posed geometry: before the first frame, geoms and
         z = float(PLAN_CUT_PENDING[0])                  # holders sit at the origin, so a ceiling would test as below the cut
         PLAN_CUT_PENDING[0] = None

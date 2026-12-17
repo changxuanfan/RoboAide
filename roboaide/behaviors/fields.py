@@ -15,7 +15,7 @@ are small, deterministic and free of random numbers.
 import copy
 import math
 
-from .core import BindingError, Obs
+from .contracts import BindingError, Obs
 
 
 class Field:
@@ -664,12 +664,14 @@ class LiquidField(Field):
         if self._g is not None:
             st["grid"] = self._g.state()
             st["grid_acc"] = self._gacc
+            st["grid_dirty"] = self._gdirty
         return st
 
     def restore_state(self, st):
         super().restore_state(st)
         gs, acc = self.s.pop("grid", None), self.s.pop("grid_acc", 0.0)
         self._grid_restore(gs, acc)
+        self._gdirty = self.s.pop("grid_dirty", False)
         for c in self.s["c"].values():         # snapshots saved before contents existed: everything counts as the kind of that time
             if "mix" not in c:
                 c["mix"] = {c.get("kind", "water"): c["V"]} if c["V"] > 0 else {}
@@ -989,9 +991,9 @@ class LiquidField(Field):
 
     def _grid_restore(self, gs, acc):
         from roboaide.physics import wet
+        if self._g is not None and self.world is not None:
+            wet.detach(self.world.data, self._g)
         if gs is None:
-            if self._g is not None and self.world is not None:
-                wet.detach(self.world.data)
             self._g, self._gacc = None, 0.0
             return
         from .liquid_grid import SpillGrid

@@ -194,8 +194,9 @@ class Codex:
             cfg.append(f"model_reasoning_effort={json.dumps(str(self.spec['effort']))}")
         if self.catalog:
             cfg.append(f"model_catalog_json={json.dumps(self.catalog)}")
-        cmd = [binary, "exec"] + (["resume", session_id] if resume else [])
-        cmd += ["--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", self.spec["model"], "-s", "read-only"]
+        # --sandbox belongs to exec, not the resume subcommand (Codex 0.178 rejects it after resume).
+        cmd = [binary, "exec", "-s", "read-only"] + (["resume", session_id] if resume else [])
+        cmd += ["--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", self.spec["model"]]
         if not resume:
             cmd += ["-C", cwd]
         for f in self.OFF:

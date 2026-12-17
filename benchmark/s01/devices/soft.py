@@ -14,8 +14,7 @@ quilt_excludes), tests/unit/resident/rig.py (the resident's small scene through 
 Data. soft.json has one entry per soft thing; its field `id` is the name the definition has
 in the model and in the shapes, and is what definitions() returns as `_file`. soft_shapes.npz holds the shapes the room reads: the
 unloaded lying-state shape of each furniture cushion, under "<thing>/<array>" ("mattress/verts_free"). The other pre-settled shapes
-(the flex tier, the semi-recline state, joint settles) belong to the offline settling tools, which are not part of this tree:
-SETTLED_DIR is None here and is set by those tools, which also write both kinds.
+(the flex tier, the semi-recline state, joint settles) belong to the offline settling tools, which are not part of this tree.
 
 The flex ("fine") tier, the offline pre-settling that produces the published shapes, the measurements, the soft contact hook and
 the command line live in those offline tools, which import this module; this module never imports them.
@@ -40,9 +39,6 @@ SOFT_FILE = os.path.join(DATA_DIR, "soft.json")              # every soft-thing 
 
 
 SHAPES_FILE = os.path.join(DATA_DIR, "soft_shapes.npz")      # the pre-settled shapes the room reads ("<thing>/<array>")
-
-
-SETTLED_DIR = None                  # offline tools: directory of the other pre-settled shapes (<state>/<instance>.npz)
 
 
 STANDING_BAG_M = 0.10                                                # a bag whose bounding box is taller than this counts as standing (kept rigid as a container)
@@ -291,7 +287,7 @@ def K(t):
 
 def published(state, t, group=None):
     """True when this item's pre-settled shape is one the room reads, i.e. lives in SHAPES_FILE: a furniture cushion settled
-    alone in the MOUNT_SHAPE_STATE state. Every other shape is a file of the offline tools (settled_file)."""
+    alone in the MOUNT_SHAPE_STATE state. Every other shape belongs to the offline tools and is not read here."""
     return state == MOUNT_SHAPE_STATE and not (group and len(group) > 1) and t["place"] == "mount"
 
 
@@ -305,30 +301,12 @@ def published_shape(thing):
     return out or None
 
 
-def settled_file(state, inst, group=None):
-    """Shape file of the offline tools (SETTLED_DIR must be set; the published shapes are in SHAPES_FILE, see published()).
-    group=None: settled with this item alone as a soft body among the original rigid bodies (settle);
-    group=[keys of several items]: these items soft at the same time, touching each other, settled jointly in order
-    (settle_group), stored under <state>/group_<key+...>/."""
-    if SETTLED_DIR is None:
-        raise RuntimeError("[s01_soft] SETTLED_DIR is not set: these shapes are provided by the offline settling tools")
-    if group and len(group) > 1:
-        return os.path.join(SETTLED_DIR, state, "group_" + "+".join(sorted(group)), f"{inst}.npz")
-    return os.path.join(SETTLED_DIR, state, f"{inst}.npz")
-
-
 def shape_arrays(state, t, group=None):
     """The stored arrays of this item's pre-settled shape ({name: array}), unchecked, or None when there is none: from
-    SHAPES_FILE for a published shape, otherwise from the offline tools' file (none at run time, where SETTLED_DIR is None)."""
+    SHAPES_FILE for a published shape (the other shapes belong to the offline tools)."""
     if published(state, t, group):
         return published_shape(thing_key(t["file"]))
-    if SETTLED_DIR is None:
-        return None
-    p = settled_file(state, K(t), group)
-    if not os.path.exists(p):
-        return None
-    z = np.load(p, allow_pickle=False)
-    return {k: z[k] for k in z.files}
+    return None
 
 
 def spec_hash(s):
@@ -528,30 +506,13 @@ def _insert_into_bodies(world, inserts):
 MOUNT_SHAPE_STATE = "lying"
 
 
-# Set only by the pre-settle commands (the items listed to settle / settle-group; all of them for settle-all / settle-tiers).
-# When a cushion definition changes, the settled files of the armchair seat and back cushions go out of date at once, and the
-# room cannot be built (mounted proxies need a valid settled file), so nothing could be settled. While pre-settling, out-of-date
-# files may serve as the room proxies of the other items (this is printed); the item being settled has no proxy of its own in its
-# small scene, and the supports in the small scene accept only valid files, so the result does not depend on out-of-date files.
-# When both changed, one command settles both (settle <state> instance1 instance2) from the bottom up: the first lacks one
-# out-of-date support around it, the second uses the freshly settled shape.
-PROXY_STALE_OK = ()                 # instance keys allowed ("*" = all); set only by the pre-settle commands
-
-
 def mount_proxy_file(state, t):
     """Which single-item settled file the mounted pieces of this furniture cushion use: the MOUNT_SHAPE_STATE (flat) one first,
-    otherwise this state's own. Returns (contents, state used) or (None, None). When the item is in PROXY_STALE_OK (set only by the
-    pre-settle commands, for the items being settled again), an old file that does not match is used too."""
+    otherwise this state's own. Returns (contents, state used) or (None, None)."""
     for st in (MOUNT_SHAPE_STATE, state):
         if st:
             z = _frame_from_file(st, t, None, quiet=True)
             if z is not None:
-                return z, st
-    if "*" in PROXY_STALE_OK or K(t) in PROXY_STALE_OK or t["instance"] in PROXY_STALE_OK:
-        for st in (MOUNT_SHAPE_STATE, state):
-            z = shape_arrays(st, t) if st else None
-            if z is not None:
-                print(f"[s01_soft] {K(t)}: settled file out of date; used as the room proxy while pre-settling (this item must be settled again)", file=sys.stderr)
                 return z, st
     return None, None
 
@@ -871,7 +832,7 @@ def after_put(S, a, prefix):
         # the cushion and would land on the seat sling, stopping the pelvis at 9 mm whatever the stiffness.
         chair = [f"wheelchair_{b}" for b in S.used["wheelchair"].meta["bodies"]] if "wheelchair" in S.used and not isinstance(S.used["wheelchair"], str) else []
         out = _add_columns(S, f"{inst}_spring", sp, [seg], [body] + chair)
-        # keep the non-slip base pad (prim0) and the underside runners (prims 2.., outboard of the seat rails; wheelchair v2):
+        # keep the non-slip base pad (prim0) and the underside runners (prims 2.., outboard of the seat rails; the current wheelchair):
         # only the foam box prim1 becomes columns
         _replace_geoms(S, body, r"_prim(?!1$)\d+$", "")
         S.world = _insert_into_bodies(S.world, out["inserts"])

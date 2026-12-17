@@ -111,7 +111,7 @@
   }
  },
  "presets": {
-  "all_on": "every light on (design rule: ALL lights on in every review render and the all_on task openings): every light of `lights` (the 4 ceiling downlights, the vanity ceiling slot, the mirror cabinet halo and underlight, both sconces, the linen niche, the magnifier ring) and `all_on_also`: the 2200 K night route (path light, vanity toe-kick, linen plinth), the night light and the WC niche glow. The time-of-day presets (no preset) are unchanged: the night set is off by day.",
+  "all_on": "every light on (design rule: ALL lights on in every review render and the all_on task openings): every light of `lights` (the 4 ceiling downlights, the vanity ceiling slot, the mirror cabinet halo and underlight, both sconces, the linen niche, the magnifier ring) and `all_on_also`: the 2200 K night route (path light, vanity toe-kick, linen plinth), the night light and the WC niche glow. The time-of-day presets (no preset) are unchanged: by day every light is on, the night set included; evening and night follow each row's presets.",
   "one_on": [
    [
     "bath_magnifier"
@@ -128,7 +128,7 @@
   "bath_wc_niche",
   "towel_rail_led"
  ],
- "note": "S04 has no window: every task opening is lit. one_on: the magnifier ring is the only light on its own rocker (the old person at the mirror); the WC niche accent, the towel-rail LED and the night light are glows, not lights of the spec. Openings name their preset in openings.json (lights: all_on | one_on:<light>); review renders keep the time-of-day presets. Day: the night route, the night light and the WC niche glow are off; the towel-rail LED is the rail's heating indicator (rail on by day, warm towels) and stays on by day.",
+ "note": "S04 has no window: every task opening is lit. one_on: the magnifier ring is the only light on its own rocker (the old person at the mirror); the WC niche accent, the towel-rail LED and the night light are glows, not lights of the spec. Openings name their preset in openings.json (lights: all_on | one_on:<light>); review renders keep the time-of-day presets. By day every light is on, the night route, the night light and the WC niche glow included; the towel-rail LED is the rail's heating indicator (rail on by day, warm towels).",
  "night_route": {
   "bath_path_glow": {
    "kind": "path",

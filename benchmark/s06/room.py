@@ -63,13 +63,13 @@ OPTIONS = dict(
 DEFAULT_OPENING = dict(time="day", baby="crib", mother="glider", lights="time", top_view="off", softfix="on", columns="on",
                        roomstate="settled", people_sink="on")
 # Task-opening lighting (spec data/lights.json): "time" = the time-of-day presets of the light rows
-# (by day the lamps are off; review renders), "all_on" = every light of the spec on, or the name of the one light that
+# (by day every lamp is on, benchmark.home.rooms.lamp_on), "all_on" = every light of the spec on, or the name of the one light that
 # is on alone. The moon night light is in the spec (every render has ALL lights on, night-route lights
 # included); its Lamp follows with "all_on" in its initial state.
 SPEC_LIGHTS = ("ceiling_main", "downlight_0", "downlight_1", "downlight_2", "downlight_3", "downlight_4", "downlight_5", "changing_sconce", "floor_lamp", "night_light")
 # Lamp fixtures whose shade glows when lit (without this the two shades stay dark under all_on). The light row's lamp
-# behaviour (layout.py: the sconce's rocker, the floor lamp's foot button) writes emission:<light>_glow; that target drives the light
-# object and the fixture's own shade and bulb at the kit's emit_max (kit_b/lights.py linen_shade) times the row's preset factor.
+# behaviour (data/layout.json: the sconce's rocker, the floor lamp's foot button) writes emission:<light>_glow; that target drives the light
+# object and the fixture's own shade and bulb at the kit's emit_max (the linen shade's) times the row's preset factor.
 # shade / bulb emission strength at full brightness follows the lamp's lumens (the glow rule): emit x lumens / lm_ref, at most
 # 1.0 (shade luminance <= ~700 cd/m2, below clip at the night review exposure). lm_ref is the lumens where the shade reaches the cap
 # (sconce 250 lm, floor lamp 400 lm: strength 1.0); the spec's sconce 60 lm and floor lamp 110 lm give 0.24 / 0.275 (brighter
@@ -112,6 +112,15 @@ class Scene:
             frag = a.body_xml(pos=(xy[0], xy[1], z), yaw=yaw, fixed=fixed, prefix=prefix, mass=mass, root_pose=rp)
         else:
             frag = a.placed(xy, yaw=yaw, z=z, fixed=fixed, mass=mass, prefix=prefix, root_pose=rp)
+        if a.name == "teacup_white_2":
+            from .devices import cup
+
+            frag = cup.split_wall(frag, prefix or a.name)
+        if a.name == "pump_bottle_counter":
+            from benchmark.shared import pump
+
+            frag, pair = pump.install(frag, prefix or a.name)
+            self.contact += pair
         self.world += frag
         if a.name not in self._seen:
             self.mesh += a.asset_xml
@@ -179,7 +188,7 @@ class Scene:
         self.cameras[name] = dict(pos=list(pos), target=list(target), fovy=fovy, purpose=purpose, shift_x=shift_x, shift_y=shift_y)
 
     def light(self, row):
-        """A lamp row: on in this opening's time of day at its preset factor (by day a home's lamps are off). Written
+        """A lamp row: on in this opening's time of day at its preset factor (by day every lamp is on). Written
         in the renderer's light format: power from the row's lumens and CCT as S01's lamps (presets.power_from_lumens, white balance
         4000 K), colour CCT_RGB."""
         from roboaide.render import presets
@@ -229,6 +238,24 @@ class Scene:
             L.update(size=float(row.get("size", (0.04,))[0]))
         self.lights.append(L)
 
+    def _projector_light(self, name):
+        """Use the asset's point source inside the moving perforated dome."""
+        from roboaide.render import presets
+
+        meta = self.used[name].meta
+        source, = meta["light_rows"]
+        target = meta["targets"][source["target"]]
+        key = f"{name}_{source['target']}"
+        base = f"{name}_{target['body']}"
+        k = source["kelvin"]
+        color = presets.CCT_RGB[k]
+        # The power button starts off even in an all-on room. Only the LED
+        # itself is exempt from shadowing the point source inside it.
+        self.lights.append(dict(name=name, parent=base, type="POINT", pos=source["pos"], radius=source["radius"],
+                                power=presets.power_from_lumens(source["lumens"], k), on=0., color=color,
+                                unblock=base, unblock_object=target["object"]))
+        self.targets[key] = [dict(light=name), dict(body=base, object=target["object"], color=color, look_only=True)]
+
     def light_factor(self, row):
         """The preset factor of a light row in this opening: 0 when off."""
         from benchmark.home.rooms import lamp_on
@@ -244,6 +271,8 @@ class Scene:
         if "object" in row:
             self.put(row["object"], tuple(row.get("xy", (0.0, 0.0))), row.get("yaw", 0.0), row.get("z", 0.0), row.get("fixed", True),
                      row.get("mass"), row.get("name"), row.get("raw", False), row.get("pose"), row.get("collide", True), row.get("zone"))
+            if row["object"] == "star_projector":
+                self._projector_light(row.get("name") or row["object"])
             for j, val in (row.get("q") or {}).items():          # opening values of the object's joints (hinges in degrees, slides in m)
                 if isinstance(val, dict) and "by_time" in val:     # {"by_time": {time: value}, "default": value} (the curtains by day)
                     val = val["by_time"].get(self.opening.get("time", "day"), val.get("default"))
@@ -552,6 +581,10 @@ def build(extra_rows=(), states=None, **opening):
         S.add(row)
     for name, st in (states or {}).items():
         S.devices[name]["state"] = dict(S.devices[name]["state"] or {}, **st)
+    spares = [key + "_body" for key, obj in S.used.items() if obj.name == "bottle_spare"]
+    for spec in S.bindings:
+        if spec["type"] == "S06BottleWarmer" and spares:
+            spec["bind"]["dry"] = spares
     S.world, S.attached = attach_static(S.world, enabled=op["softfix"] == "on")
     look = daylight(dict(lights=S.lights, ambient=0.0, assets=S.looks, exposure=0.8, textures=S.textures, targets=dict(S.targets)), op["time"])
     return dict(assets=S.mesh, world=S.world, look=look, contact=S.contact, equality=S.equality, actuator=S.actuator, qinit=S.qinit,

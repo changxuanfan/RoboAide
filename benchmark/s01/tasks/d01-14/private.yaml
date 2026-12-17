@@ -1,0 +1,57 @@
+meta:
+  schema_version: 1
+  id: s01-d01-14
+  title: Give me fresh air with the desk side shaded
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    lite: false
+    lighting_time: night
+    robot_pose: room_center
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-e6e14b24-29bc-4dbc-9082-931d75944496
+  persona: P1
+  posture: armchair
+  goal: I want a little air. Open the catch and leave the inner window about six centimeters open, never over
+    ten. Shade most of the desk side and leave the chair side half open. Don't move the screen, outer pane or
+    stop.
+initial_state:
+  time_of_day: evening
+  switches:
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  canary: ROBOAIDE-PRIVATE-CANARY-e6e14b24-29bc-4dbc-9082-931d75944496
+  service: D01-14
+  scene_state: armchair
+  setup: {}
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-e6e14b24-29bc-4dbc-9082-931d75944496
+  base_seed: 40114
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-e6e14b24-29bc-4dbc-9082-931d75944496
+  stages:
+  - id: service
+    title: The inner sash is open by about six centimetres with catch open and both specified shade levels.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Moving screen, limiter or outer sash, or exceeding ten centimetres.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true

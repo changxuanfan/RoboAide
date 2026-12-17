@@ -18,13 +18,9 @@ from .devices.towel import OBS_KEYS, FlexTowel
 FIXTURES = ("room_shell", "shower_seat", "shower_mount", "shower_column", "vanity")
 NAMES = dict(objects=["wheelchair", "shower_handle"], fixtures=list(FIXTURES),
              frames=[], regions=[], levels={}, places=[], postures=["floor", "wheelchair", "toilet", "shower_seat"],
-             scene_states=["wheelchair", "toilet", "shower_seat"], tool_profiles=["standard", ScriptedRobot.PROFILE],
+             scene_states=list(room.openings()), tool_profiles=["standard", ScriptedRobot.PROFILE],
              obs_prefixes=["wheelchair.", "@liquid.", "door_bath."])
 setups.register_names(NAMES)
-
-# The pilot's wet patch represents an open fixed shower falling onto tile.
-# This authored flow rate is only used if the robot opens the flow valve.
-SHOWER_FLOW_L_S = 0.08
 
 
 class S04BlenderImages(BlenderImages):
@@ -51,8 +47,6 @@ class S04Backend(MujocoBackend):
         self.shower = shower
         self.seated = setups.SeatedReach(self.resident_state(), self.frame(setups.SEATED_REFERENCE_FRAME))
         self.scene_parts = {"shower_history": setups.ShowerHistory()}
-        origin = next(r["origin"] for r in room.rows("step") if r["step"] == "shower")
-        self.water_landing = np.asarray(origin) + [0.65, 0, 0.15]
         self.provision_geoms = {geom: name for name in setups.PROVISIONS for geom in self.objects[name]["geoms"]}
         self.grasp_frames = {name: scene["used"][name].meta.get("frames", {}).get("grasp") for name in setups.PROVISIONS}
 
@@ -85,8 +79,7 @@ class S04Backend(MujocoBackend):
         if self.towel is not None:
             self.towel.step(self.dt, self._towel_actors())
         water_on = self.shower.observables()["@s04.water_on"]
-        if water_on:
-            self.sim.fields["liquid"].spill(self.water_landing, SHOWER_FLOW_L_S * self.dt)
+        # S04ThermoShower already routes every metered drop to a vessel or the floor.
         now = set()
         T = contacts.table(self.model, self.data)
         floor, prov = self._ground_masks()
@@ -252,9 +245,13 @@ def build(scene_state="wheelchair", persona=None, options=None):
     shower.world = sim                          # the grab bar's GrabBarState is read through the behaviour world
     backend.configure_shower(shower, scene)
     backend.towel = FlexTowel.bind(model, data)     # the cloth-task opening's flex towel (towel.py); None elsewhere
+    if backend.towel is not None:
+        # Keep the support sample, sample clock, drape dwell and hook impulse across checkpoints.
+        backend.scene_parts["flex_towel"] = backend.towel
     backend.depth_threads = int(opt["depth_threads"])
     backend.scene_look = scene["look"]
     backend.light_time = opt["lighting_time"]
+    backend.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     images = opt["images"] or ("mujoco" if standin else "blender")
     if images == "blender":
         from roboaide.render import presets

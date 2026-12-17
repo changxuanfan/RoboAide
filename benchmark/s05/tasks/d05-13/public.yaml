@@ -1,0 +1,5 @@
+instruction: Help me make a square. Leave blue in place. Put red one hole toward the window, green one toward the wall and yellow in the opposite corner. Don't touch
+  the white peg.
+opening: Blue is seated on the training board. White lies in the tray.
+tool_profile: standard
+observation: camera

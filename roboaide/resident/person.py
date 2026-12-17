@@ -295,19 +295,8 @@ HAT_RIM_BELOW_FOREHEAD_M = 0.004      # the rim sits this far below the forehead
 # the rim plane is tilted this far back from square to the head axis: the back of the brim rides up over the occiput (at 0 deg the
 # back of the skull pokes through the brim)
 HAT_TILT_DEG = 12.0
-HAT_MAX_OVERLAP_M = 0.001             # the knit shell is a slight interference fit on the head by design (what holds a real beanie is its elastic band); more than this and the hat is raised
+HAT_MAX_OVERLAP_M = 0.00035           # Limit the initial squeeze on the head while the knit shell settles under gravity.
 HAT_CLEAR_STEP_M = 0.001
-
-
-def _surface_points(m, d, g, n=24):
-    """World points on a geom's surface: mesh vertices; ellipsoid / sphere sampled; other primitives: bounding-box corners."""
-    t = int(m.geom_type[g])
-    if t in (mujoco.mjtGeom.mjGEOM_ELLIPSOID, mujoco.mjtGeom.mjGEOM_SPHERE):
-        s = m.geom_size[g] if t == mujoco.mjtGeom.mjGEOM_ELLIPSOID else np.repeat(m.geom_size[g][0], 3)
-        u, v = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, np.pi, n // 2))
-        P = np.stack([np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), np.cos(v)], -1).reshape(-1, 3) * s
-        return d.geom_xpos[g] + P @ d.geom_xmat[g].reshape(3, 3).T
-    return _geom_points(m, d, g)
 
 
 def _rot_to_z(nv):
@@ -357,8 +346,9 @@ def place_hat(res, obj, tilt_deg=HAT_TILT_DEG, below=HAT_RIM_BELOW_FOREHEAD_M, m
     ca, cb, cc = np.linalg.lstsq(A, rim[:, 2], rcond=None)[0]
     nv = np.array([-ca, -cb, 1.0]); nv /= np.linalg.norm(nv)
     rc = np.array([rim[:, 0].mean(), rim[:, 1].mean(), 0.0]); rc[2] = ca * rc[0] + cb * rc[1] + cc
-    # head axis (middle of its upper 6 cm) and forehead point, in the head frame
-    hp = np.vstack([_surface_points(m, d, g) for g in head_g]) if head_g else ph[None, :]
+    # Centre the rim on the upper 6 cm of the head blocks' bounds, in the head frame. This uses the same
+    # bounding planes as the original fitted opening. The clearance check below uses the actual contact surfaces.
+    hp = np.vstack([_geom_points(m, d, g) for g in head_g]) if head_g else ph[None, :]
     hl = (hp - ph) @ Rh
     top = hl[hl[:, 2] >= hl[:, 2].max() - 0.06]
     axis_xy = np.array([(top[:, 0].min() + top[:, 0].max()) / 2, (top[:, 1].min() + top[:, 1].max()) / 2])
@@ -389,31 +379,67 @@ def place_hat(res, obj, tilt_deg=HAT_TILT_DEG, below=HAT_RIM_BELOW_FOREHEAD_M, m
 HAT_ON_MAX_DROP_M = 0.03       # the hat still counts as on his head while its rim is no more than this below the forehead point (lower = pulled over the eyes)
 
 
+def _mesh_rim(m, d, geoms, ph, Rh, front, limit):
+    """Batch equal-length meshes with the same two transforms as _geom_points followed by the head transform.
+    None asks for the original per-geom calculation (including any decision close to a separating plane)."""
+    if not np.isfinite(limit) or not np.all(m.geom_type[geoms] == int(mujoco.mjtGeom.mjGEOM_MESH)):
+        return None
+    mesh = m.geom_dataid[geoms]
+    sizes = m.mesh_vertnum[mesh]
+    if sizes.sum() > 100_000:                       # bound temporary storage for unusually large shells
+        return None
+    seen = False
+    for n in np.unique(sizes):
+        select = sizes == n
+        ids = geoms[select]
+        starts = m.mesh_vertadr[mesh[select]]
+        points = m.mesh_vert[starts[:, None] + np.arange(n)]
+        rotations = d.geom_xmat[ids].reshape(-1, 3, 3)
+        world = d.geom_xpos[ids, None, :] + points @ rotations.swapaxes(1, 2)
+        local = (world - ph) @ Rh
+        y = local[..., 1] * front
+        z = local[..., 2][y > 0]
+        # The guard only selects the scalar path. It never relaxes either strict front or inclusive height comparison.
+        if not np.isfinite(local).all() or (np.abs(y) <= 1e-12).any() or (np.abs(z - limit) <= 1e-12).any():
+            return None
+        if z.size:
+            if z.min() < limit:
+                return False
+            seen = True
+    return seen
+
+
 def hat_on_head(res, obj):
     """The hat rests on his head: one of its collision shapes touches one of the head's, and its rim has not come down over his eyes
     (the lowest point of its front half - the forehead side of the head frame's origin - measured along the head's axis, no more than
     HAT_ON_MAX_DROP_M below the forehead point). Only the front counts: a beanie is worn tilted back, and its back rim sits 6 cm
     lower than the front on the nape, which is not over his eyes."""
     m, d = res.m, res.d
-    body = next((b for b in range(m.nbody) if m.body(b).name in (obj, obj + "_body")), None)
+    # Preserve the first body in model order when both spellings exist. No data, pose or geometry cache.
+    if obj and "\x00" not in obj:
+        ids = (mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, name) for name in (obj, obj + "_body"))
+        body = min((i for i in ids if i >= 0), default=None)
+    else:
+        body = next((b for b in range(m.nbody) if m.body(b).name in (obj, obj + "_body")), None)
     if body is None:
         return False
-    tree = {b for b in range(m.nbody) if m.body_rootid[b] == m.body_rootid[body]}
-    head_g = {g for g, bone in res.parts.items() if bone == "head"}
-    touching = False
-    T = contacts.table(m, d)                     # a hat asleep on the head still touches it
-    for i in range(T.n):
-        a, b = int(T.geom[i, 0]), int(T.geom[i, 1])
-        if T.dist[i] <= 0.001 and ((a in head_g and b >= 0 and int(m.geom_bodyid[b]) in tree) or (b in head_g and a >= 0 and int(m.geom_bodyid[a]) in tree)):
-            touching = True
-            break
-    if not touching:
+    # The extra false element handles -1 (a flex side). Contact includes margin and sleeping rows, both orders.
+    hat = np.zeros(m.ngeom + 1, bool)
+    hat[:-1] = m.body_rootid[m.geom_bodyid] == m.body_rootid[body]
+    skull = np.zeros_like(hat)
+    skull[[g for g, bone in res.parts.items() if bone == "head"]] = True
+    T = contacts.table(m, d)
+    a, b = T.geom.T
+    if not np.any((T.dist <= 0.001) & ((skull[a] & hat[b]) | (skull[b] & hat[a]))):
         return False
     head = m.body(res.prefix + "head").id
     Rh, ph = d.xmat[head].reshape(3, 3), d.xpos[head]
-    hat_g = [g for g in range(m.ngeom) if int(m.geom_bodyid[g]) in tree and (m.geom_contype[g] or m.geom_conaffinity[g])]
+    hat_g = np.flatnonzero(hat[:-1] & ((m.geom_contype != 0) | (m.geom_conaffinity != 0)))
     fh = np.asarray(res.h.forehead_local(), float)
     front = np.sign(fh[1]) or -1.0
+    result = _mesh_rim(m, d, hat_g, ph, Rh, front, fh[2] - HAT_ON_MAX_DROP_M)
+    if result is not None:
+        return result
     low = None
     for g in hat_g:
         p = (_geom_points(m, d, g) - ph) @ Rh

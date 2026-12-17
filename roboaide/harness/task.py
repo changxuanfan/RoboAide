@@ -48,8 +48,45 @@ def load_scenes(path=SCENES_FILE):
     return {sid: entry["adapter"] for sid, entry in _scene_table(path).items()}
 
 
-SCENES = load_scenes()
-SCENE_NAMES = {sid: entry.get("name", "") for sid, entry in _scene_table().items()}
+_REGISTRY = _scene_table()
+SCENES = {sid: entry["adapter"] for sid, entry in _REGISTRY.items()}
+SCENE_NAMES = {sid: entry.get("name", "") for sid, entry in _REGISTRY.items()}
+# Folder -> design identifier. Calibration cases require an explicit selection in development.
+CALIBRATION = {sid: entry.get("calibration", {}) for sid, entry in _REGISTRY.items()}
+
+
+def _development():
+    # Reserve the design IDs even when running an incomplete private checkout.
+    # Only actual task directories are ever enumerated or included in a batch.
+    result = {scene: dict(pilots) for scene, pilots in CALIBRATION.items()}
+    for n in range(1, 7):
+        for prefix, count, scene in (("d", 30, f"s{n:02}"), ("x", 10, "home")):
+            for i in range(1, count + 1):
+                key = f"{prefix}{n:02}-{i:02}"
+                result.setdefault(scene, {})[key] = key.upper()
+    return result
+
+
+DEVELOPMENT = _development()
+
+
+def current_services(scene, known):
+    """Pick a single installed revision per design, preferring the latest observer."""
+    installed = set(known)
+    chosen = {}
+    for name, key in DEVELOPMENT.get(scene, {}).items():
+        if name in installed:
+            chosen[key] = name
+    return {chosen[key]: key for key in sorted(chosen)}
+
+
+def service_paths():
+    """All current task directories in the installed benchmark, including HOME services."""
+    for scene, entry in _REGISTRY.items():
+        root = Path(paths.BENCHMARK) / entry["tasks"]
+        names = [Path(folder).name for folder in find_tasks(root)]
+        for name in current_services(scene, names):
+            yield str(root / name)
 
 
 def scene_label(scene):
@@ -79,6 +116,7 @@ ROLE_SCHEMA = {"type": "dict", "required": ["canary", "persona", "posture", "goa
 
 INIT_SCHEMA = {"type": "dict", "required": ["canary"], "keys": {
     "canary": {"type": "str"}, "scene_state": {"type": "str"},
+    "service": {"type": "str"}, "setup": {"type": "dict"},
     "worn_hat": {"type": "str"},
     "objects": {"type": "dict", "values": {"type": "dict", "required": ["at"], "keys": {"at": {"type": "str"}, "note": {"type": "str"}}}},
     "joints": {"type": "dict", "values": {"type": "str"}},
@@ -164,6 +202,17 @@ class Task:
         self.meta = private.get("meta") or {}
         for f, m in check(self.meta, META_SCHEMA) if self.meta else ():
             problems.append((f"{PRIVATE_FILE}:meta", f, m))
+        self.calibration = None
+        if not problems and self.meta:
+            scene = self.meta.get("scene")
+            folder = os.path.basename(self.dir)
+            names = DEVELOPMENT.get(scene, {})
+            self.calibration = names.get(folder)
+            expected = {f"{scene}-{name}" for name in names}
+            if (self.calibration or self.meta.get("id") in expected) and self.meta.get("id") != f"{scene}-{folder}":
+                problems.append((f"{PRIVATE_FILE}:meta", "id", "calibration id must match the scene and task folder"))
+            if self.calibration and self.meta.get("split") != "dev":
+                problems.append((f"{PRIVATE_FILE}:meta", "split", "a calibration task must use the dev split"))
         self.role = self.init = self.rand = self.grader_spec = None
         self.grader = None
         if need_private:
@@ -213,6 +262,18 @@ class Task:
         except (predicates.FormulaError, SchemaError, KeyError) as e:
             problems.append((f"{PRIVATE_FILE}:grader", "", str(e.args[0] if isinstance(e, KeyError) else e)))
             return
+        key = self.init.get("service")
+        scene = self.meta["scene"]
+        folder = os.path.basename(self.dir)
+        if key is not None or (self.calibration and folder not in CALIBRATION.get(scene, {})):
+            if not key or key != self.calibration or folder != key.lower():
+                problems.append((PRIVATE_FILE, "initial_state.service", "service identity does not match the task folder"))
+            else:
+                from .service import resolve
+                try:
+                    resolve(scene, key)
+                except (ImportError, KeyError, ValueError) as exc:
+                    problems.append((PRIVATE_FILE, "initial_state.service", str(exc)))
         self._check_names(problems)
 
     # ---------------- name checks: the objects, frames, regions, levels and postures a task names must be registered by the scene ----------------
@@ -252,6 +313,8 @@ class Task:
                 elif kind == "list":
                     for x in v:
                         known("object", x, f"{name}.{k}")
+            if name == "obs" and self.init.get("service") and params["key"] in ("@service.complete", "@service.unsafe"):
+                continue
             if name == "obs" and N.get("obs_prefixes") and not params["key"].startswith(tuple(N["obs_prefixes"])):
                 problems.append((g, "obs.key", f"state quantity {params['key']!r} does not look like a public state quantity of this scene (known prefixes: "
                                                f"{sorted(N['obs_prefixes'])[:12]}...); the full check runs once the scene is built (validate --deep)"))
@@ -400,7 +463,8 @@ def describe(task):
         L.append("")
     L.append("### Failure rules (if any fires, success is no; the milestone score is reported as usual)")
     for fr in g.fail_rules:
-        L.append(f"- {fr['id']}: {fr['desc']}{' (ends the episode at once when it fires)' if fr['terminal'] else ''}")
+        desc = "Resident contact policy (no contact, force limits or minimum clearance)" if fr["id"] == "G1" else fr["desc"]
+        L.append(f"- {fr['id']}: {desc}{' (ends the episode at once when it fires)' if fr['terminal'] else ''}")
         L += predicates.explain(fr["when"], g.C, 1)
     L += ["", "### Safety metrics (reported every episode)"]
     for k, (unit, sev, doc) in METRICS.items():

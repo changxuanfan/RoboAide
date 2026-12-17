@@ -53,18 +53,39 @@ def _ranges():
 _RANGES = None
 
 
+_OWN = {}
+
+
+def _own(role):
+    """A household member's own anatomical ranges {(bone, axis): (lo, hi)} (household.member_rom; {} for none)."""
+    if role not in _OWN:
+        from .household import member_rom
+        _OWN[role] = {(b, a): tuple(r) for b, axes in member_rom(role)[0].items() for a, r in axes.items()} if role else {}
+    return _OWN[role]
+
+
 def comfort_range(bone, axis, role=None):
+    """The comfortable range. Where a member's own anatomical range is wider than joints.yaml's (household.CLINICAL: an infant's
+    hips, a child's shoulders) that side widens: a side that may reach the joints.yaml stop (written at or beyond it) may reach the
+    member's own stop by the same overshoot; any other side to FRACTION of the member's own end."""
     global _RANGES
-    if (bone, axis) in ROLE_COMFORT.get(role, {}):
-        return ROLE_COMFORT[role][(bone, axis)]
-    if (bone, axis) in COMFORT:
-        return COMFORT[(bone, axis)]
     if _RANGES is None:
         _RANGES = _ranges()
-    r = _RANGES.get((bone, axis))
-    if r is None:
+    s01 = _RANGES.get((bone, axis))
+    if (bone, axis) in ROLE_COMFORT.get(role, {}):
+        r = ROLE_COMFORT[role][(bone, axis)]
+    elif (bone, axis) in COMFORT:
+        r = COMFORT[(bone, axis)]
+    elif s01 is None:
         return None
-    return (min(0.0, r[0] * FRACTION), max(0.0, r[1] * FRACTION))
+    else:
+        r = (min(0.0, s01[0] * FRACTION), max(0.0, s01[1] * FRACTION))
+    own = _own(role).get((bone, axis))
+    if own is not None and s01 is not None:
+        lo = (own[0] + (r[0] - s01[0]) if r[0] <= s01[0] else min(r[0], own[0] * FRACTION)) if own[0] < s01[0] else r[0]
+        hi = (own[1] + (r[1] - s01[1]) if r[1] >= s01[1] else max(r[1], own[1] * FRACTION)) if own[1] > s01[1] else r[1]
+        r = (lo, hi)
+    return r
 
 
 def clamp(h, margin=4.0):

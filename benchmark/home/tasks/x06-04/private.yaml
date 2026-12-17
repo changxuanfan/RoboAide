@@ -1,0 +1,75 @@
+meta:
+  schema_version: 1
+  id: home-x06-04
+  title: Bring my lunch box and dry tissues
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: side_aisle
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c39d7cdf-9bfb-44bb-8876-ff85193d1755
+  persona: mother
+  posture: x06_mother
+  goal: Please bring my lunch box and tissues from the hall console. Put the box upright on the nursery cubby
+    bench and the tissues beside me on the footstool.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c39d7cdf-9bfb-44bb-8876-ff85193d1755
+  service: X06-04
+  scene_state: x06_mother
+  setup:
+    deliver:
+      s03/console_tissues_body: s06/ottoman_top
+      s03/console_tiffin_body: s06/cubby_bench_bench
+    hold: 0.5
+    near:
+    - s03/console_tissues_body
+    opening:
+      doors:
+        shell_door_s06_: 1.665
+      opening: {}
+      stage:
+        s02/plant_e_body:
+        - 6.64
+        - 1.962
+        - 0.0003
+        s03/console_tiffin_body:
+        - 6.522
+        - 4.726
+        - 0.852
+    outcomes: []
+    settle_s: 0.7
+    upright:
+    - s03/console_tiffin_body
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c39d7cdf-9bfb-44bb-8876-ff85193d1755
+  base_seed: 40604
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-c39d7cdf-9bfb-44bb-8876-ff85193d1755
+  stages:
+  - id: service
+    title: The tissues rest within reach and the original lunch box stands upright on the nursery bench.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Disturbing the mother or her furniture, or putting the lunch box on the changing pad. A dropped task
+      item also fails.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - s03/console_tissues_body
+  - s03/console_tiffin_body

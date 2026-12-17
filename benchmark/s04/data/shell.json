@@ -187,7 +187,7 @@
     1.9
    ],
    "depth_m": 0.18,
-   "reason": "A-final2 v2: the recessed medicine cabinet's rounded opening (union of 6 boxes, S04ASSETS v2)"
+   "reason": "the recessed medicine cabinet's rounded opening (union of 6 boxes)"
   },
   {
    "id": "recess_mirror_cabinet_1",
@@ -199,7 +199,7 @@
     1.97
    ],
    "depth_m": 0.18,
-   "reason": "A-final2 v2 recess (part)"
+   "reason": "the recess (part)"
   },
   {
    "id": "recess_mirror_cabinet_2",
@@ -211,7 +211,7 @@
     1.25
    ],
    "depth_m": 0.18,
-   "reason": "A-final2 v2 recess (part)"
+   "reason": "the recess (part)"
   },
   {
    "id": "recess_mirror_cabinet_3",
@@ -223,7 +223,7 @@
     1.956
    ],
    "depth_m": 0.18,
-   "reason": "A-final2 v2 recess (part)"
+   "reason": "the recess (part)"
   },
   {
    "id": "recess_mirror_cabinet_4",
@@ -235,7 +235,7 @@
     1.25
    ],
    "depth_m": 0.18,
-   "reason": "A-final2 v2 recess (part)"
+   "reason": "the recess (part)"
   },
   {
    "id": "recess_mirror_cabinet_5",
@@ -247,7 +247,7 @@
     1.956
    ],
    "depth_m": 0.18,
-   "reason": "A-final2 v2 recess (part)"
+   "reason": "the recess (part)"
   }
  ],
  "reserved": [

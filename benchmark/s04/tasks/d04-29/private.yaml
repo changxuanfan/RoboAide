@@ -1,0 +1,53 @@
+meta:
+  schema_version: 1
+  id: s04-d04-29
+  title: Separate the rinsing and travel items
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c28c98e0-9b93-4db4-80f5-b5773d344325
+  persona: P2
+  posture: wheelchair
+  goal: I've finished rinsing. Return the empty draining basket to the bottom of my mirror cabinet beside the soak
+    box. Put my closed travel pouch from the top vanity drawer where the basket was and stand the ceramic cup beside
+    it. You may open those two compartments only. Close both and leave my dentures and soak box alone.
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c28c98e0-9b93-4db4-80f5-b5773d344325
+  service: D04-29
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c28c98e0-9b93-4db4-80f5-b5773d344325
+  base_seed: 40429
+  episodes: 1
+grader:
+  canary: ROBOAIDE-PRIVATE-CANARY-c28c98e0-9b93-4db4-80f5-b5773d344325
+  stages:
+  - id: service
+    title: Empty upright basket supported in the bottom space beside the box; closed pouch on the cleared footprint,
+      upright cup beside it and both catches latched.
+    instruction:
+      source: upfront
+    success:
+      all:
+      - obs:
+          key: '@service.complete'
+          value: true
+      - not:
+          obs:
+            key: '@service.unsafe'
+            value: true
+  fail_rules:
+  - id: SERVICE
+    desc: Reject displacing the dentures, opening the soak box, substituting another basket or dripping onto the
+      pouch.
+    when:
+      obs:
+        key: '@service.unsafe'
+        value: true
+  task_objects:
+  - f_v_deck_e2_0

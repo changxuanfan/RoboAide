@@ -32,12 +32,8 @@ Two interfaces:
    dict(pos, look_at, fovy, up=optional, shift_x/shift_y=optional lens shift) or dict(mj_camera=name). Without up, world z is used; looking straight down (line of sight
    parallel to z), world x.
 
-   Cameras do not see themselves: the scene contains the physical surveillance cameras, with the optical centre inside the housing.
-   The render process's 2 cm near clipping plane (cam_data.clip_start = 0.02 in blender_worker.py) cuts away the housing within
-   2 cm in front of the lens, so the distance from the optical centre to the front of the lens must be under 2 cm; do not make
-   this value smaller. A sturdier but slower alternative: add hide=["cam_door_*"] to the camera dict to hide those bodies while
-   rendering that view (each change of visibility rebuilds the top-level BVH, a few seconds more when the machine is busy); not
-   used by default.
+   A position and target specify a virtual viewpoint, not equipment installed in the home. Benchmark robots use
+   their mounted cameras. Keep the renderer's 2 cm near clipping plane in mind when placing a lens inside a housing.
 
 2. Image backend of the episode framework (the same call interface as observe.MujocoImages, a drop-in replacement):
 
@@ -48,8 +44,8 @@ Two interfaces:
    backend needs model and data; when it has sim (the behaviour layer's World), sim.visual_state is used automatically, so lights
    and screen texts follow the simulation.
 
-Render settings: presets.AGENT (= AGENT_P2: 854x480, 6 spp, OIDN HIGH/ACCURATE + guides, JPEG q85; its res is the
-default size), presets.AGENT_MID / AGENT_HIGH (960x540, 8 / 16 spp) and presets.AGENT_LOWRES (320x180, for comparison).
+Render settings: presets.AGENT (854x480, 6 spp, OIDN HIGH/ACCURATE + guides, JPEG q85; its res is the default size) and
+presets.AGENT_LOWRES (320x180, for comparison).
 """
 import io
 import math
@@ -183,7 +179,7 @@ class AgentView:
     # ---- auto exposure
     def _ae_params(self, ae, cam=None):
         """Auto-exposure parameters for one camera: the settings', then the lighting's limits (look ae_limits: the robot's own
-        cameras), then for a camera not carried by a robot (a fixed room camera or a review / home view) the review limits
+        cameras), then for a camera not carried by a robot (a virtual room or home viewpoint) the review limits
         presets.REVIEW_AE, then the camera's own ae_limits (a camera row's)."""
         ae = dict(dict(target=0.48, lo=0.34, hi=0.64, up=2.6, down=1.5), **(ae if isinstance(ae, dict) else {}))
         ae.update(self.ae_limits)
@@ -389,7 +385,8 @@ class BlenderImages:
             if self.av is not None:
                 self.av.close()
             look = self.look if self.look is not None else self.look_fn(backend)
-            self.av, self.model = AgentView(backend.model, look, self.settings, self.lowres_settings, wait=wait), backend.model
+            from .visual_channels import physical_look
+            self.av, self.model = AgentView(backend.model, physical_look(backend, look), self.settings, self.lowres_settings, wait=wait), backend.model
         return self.av
 
     def prewarm(self, backend, cams=None):
@@ -414,9 +411,12 @@ class BlenderImages:
         from roboaide.render.resident_detail import with_eyes
         state = dict(with_eyes(backend, getattr(sim, "visual_state", None)) or {})
         liquid = (getattr(sim, "fields", None) or {}).get("liquid")
-        if liquid is not None:
+        if hasattr(sim, "liquid_shapes"):
+            state["liquid:shapes"] = sim.liquid_shapes()
+        elif liquid is not None:
             state["liquid:shapes"] = liquid.shapes()
-        return state or None
+        from .visual_channels import physical_state
+        return physical_state(backend, state) or None
 
     def render(self, backend, cam, size):
         return self._view(backend).render_many(backend.data, [cam], size, state=self._state(backend))[0]
