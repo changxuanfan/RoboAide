@@ -32,8 +32,9 @@ def prepare(b, setup):
     r.place(b, GLASS, [4.922, 1.817, 0.619])
     r.place(b, DISH[0], [2.448, 1.524, 0.401])
     r.place(b, DISH[1], [3.188, 1.718, 0.401])
+    # Keep the tea set together on the entry bench, clear of the socks and purse.
     for k in ("ct_tray_wood_body", "teapot_body", "teapot_lid", "ct_cup_a_body", "ct_cup_b_body"):
-        b.data.joint(k + "_free").qpos[:3] += [4.655, 0.038, 0.055]
+        b.data.joint(k + "_free").qpos[:3] += [4.739, 0.038, 0.055]
     b.data.joint("shell_switch_panel_living_2_knob").qpos[0] = math.radians(120)
 
 
