@@ -52,4 +52,4 @@ For an edit intended to preserve results, compare the ordered contact pairs, pos
 
 Report simulated seconds divided by elapsed seconds for each boundary: application step, loop including monitoring, and complete calls including response handling. Report initialization separately. Say whether rendering, model inference and verification were timed. A physics-only rate is not a camera frame rate or an end-to-end agent result.
 
-[Plan a drop test](physics.md) · [Back to the workshop](../README.md)
+[Plan a drop test](physics.md) · [Schedule device updates](behavior-scheduling.md) · [Back to the workshop](../README.md)

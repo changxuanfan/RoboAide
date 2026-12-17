@@ -1,0 +1,62 @@
+"""Batch planning must not imply CPU reservations or change worker settings."""
+from copy import deepcopy
+from unittest import TestCase
+from unittest.mock import patch
+
+from roboaide import cores
+from roboaide.harness import batch, config
+
+
+def plan(n, *, scene="home", **machine):
+    settings = dict(config.MACHINE_DEFAULTS, **machine)
+    selection = dict(tasks=["one"], robots=["tiago_dual"], episodes=n, models=["pilot"])
+    return dict(scene=scene, select=selection, machine=settings)
+
+
+class CPUPlan(TestCase):
+    def test_defaults_and_override(self):
+        cfg = plan(30)
+        default = cores.choose(usable=90, environ={})
+        with patch.object(cores, "choose", return_value=default):
+            text = " ".join(batch.cpu_notes(cfg))
+            self.assertIn("budget: 32", text)
+            self.assertIn("not a process limit", text)
+            self.assertIn("Up to 1 concurrent", text)
+            self.assertIn("machine.threads=1): caller only (no pool)", text)
+            self.assertIn("4 thread(s) per depth image", text)
+            self.assertNotIn("Warning", text)
+        self.assertEqual(cores.choose(80, usable=90, environ={})[0], 80)
+        self.assertEqual(cores.choose(96, usable=90, environ={})[0], 90)
+
+    def test_nominal_physics_oversubscription(self):
+        cfg = plan(30, parallel=3, threads=4)
+        before = deepcopy(cfg)
+        text = " ".join(batch.cpu_notes(cfg, 8))
+        self.assertIn("Up to 3 concurrent", text)
+        self.assertIn("machine.threads=4): 4 helpers plus the caller", text)
+        self.assertIn("15 participants across all slots", text)
+        self.assertIn("2 thread(s) per depth image", text)
+        self.assertIn("Warning", text)
+        self.assertNotIn("only with physics sleep", text)
+        self.assertEqual(cfg, before)
+
+    def test_fewer_episodes_than_configured_slots(self):
+        text = " ".join(batch.cpu_notes(plan(1, scene="s04", parallel=8, threads=4), 8))
+        self.assertIn("Up to 1 concurrent", text)
+        self.assertIn("5 participants across all slots", text)
+        self.assertIn("1 thread(s) per depth image", text)
+        self.assertIn("only with physics sleep", text)
+        self.assertIn("Resumed episodes keep", text)
+        self.assertNotIn("Warning", text)
+
+    def test_caller_counts_when_helpers_alone_fit(self):
+        cfg = plan(2, parallel=2, threads=4)
+        self.assertIn("Warning", " ".join(batch.cpu_notes(cfg, 8)))
+        self.assertNotIn("Warning", " ".join(batch.cpu_notes(cfg, 10)))
+        self.assertNotIn("Warning", " ".join(batch.cpu_notes(plan(2, parallel=2), 2)))
+
+    def test_more_episodes_than_budget(self):
+        text = " ".join(batch.cpu_notes(plan(4, parallel=3), 2))
+        self.assertIn("Up to 3 concurrent", text)
+        self.assertIn("1 thread(s) per depth image", text)
+        self.assertIn("Warning", text)

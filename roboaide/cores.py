@@ -1,4 +1,4 @@
-"""How many CPU cores RoboAide uses when nothing says otherwise: a fixed ceiling with headroom, never every core it can see.
+"""CPU planning budget for batch hints and depth rays, not a limit on processes or MuJoCo threads.
 
     detected   usable_cores(): this process's CPU affinity, capped by the cgroup CPU quota (roboaide/render/thread_limit.py)
     default    min(DEFAULT_MAX, usable - headroom), headroom = max(2, 10 % of usable rounded up), at least 1
@@ -40,5 +40,5 @@ def cores(explicit=None, quiet=False):
     n, why = choose(explicit)
     if not quiet and why not in _TOLD:
         _TOLD.add(why)
-        print(f"roboaide: using {n} CPU core(s): {why}", file=sys.stderr)
+        print(f"roboaide: CPU planning budget: {n} core(s): {why}", file=sys.stderr)
     return n

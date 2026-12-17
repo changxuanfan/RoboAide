@@ -57,21 +57,32 @@ DEPTH_THREADS = 4           # threads one episode may use for the rays of a dept
 
 
 def depth_threads(cfg, cores=None):
-    """Threads an episode of this batch uses for a depth picture: the cores the batch may use (roboaide/cores.py: at most 32, with
-    headroom, of those this process may use) shared among the episodes that run side by side, at most DEPTH_THREADS. The picture does not depend on the number."""
+    """Requested depth workers per new episode. Divide by configured parallelism, not pending work."""
     cores = int(cores or cores_.cores(quiet=True))
     return max(1, min(DEPTH_THREADS, cores // max(1, int(cfg["machine"]["parallel"]))))
 
 
 def cpu_notes(cfg, cores=None):
-    """A line for the plan: what the episodes that run side by side take of the CPU. One episode uses one core while the world
-    runs and, while the world stands still, up to depth_threads for a depth picture or what the model's own code starts; the
-    render process works on the GPU. Nothing is refused."""
-    given = cores
-    cores = int(cores or cores_.cores(quiet=True))
-    k = min(int(cfg["machine"]["parallel"]), len(config.episodes(cfg)))
-    return [f"CPU: {cores} cores; {k} episode(s) at a time, each one core for the simulation and {depth_threads(cfg, cores)} thread(s) for a depth picture"
-            + ("" if given else f" (cores: {cores_.choose()[1]})") + (". MORE EPISODES THAN CORES: they will slow each other down" if k > cores else "")]
+    """Plan for new episodes, before the launcher skips sealed runs. Advisory only."""
+    budget, why = (int(cores), "") if cores else cores_.choose()
+    mach = cfg["machine"]
+    slots = min(int(mach["parallel"]), len(config.episodes(cfg)))
+    threads = int(mach["threads"])
+    helpers = threads if threads > 1 else 0
+    participants = slots * (1 + helpers)
+    pool = f"{helpers} helpers plus the caller when pooled" if helpers else "caller only (no pool)"
+    reason = f" ({why})" if why else ""
+    notes = [f"CPU planning budget: {budget} core(s){reason}; not a process limit.",
+             f"Up to {slots} concurrent episode(s). New episodes request up to {depth_threads(cfg, budget)} "
+             "thread(s) per depth image.",
+             f"MuJoCo per new episode (machine.threads={threads}): {pool}; "
+             f"up to {participants} participants across all slots.",
+             "Actual CPU use varies. Resumed episodes keep their recorded thread settings."]
+    if threads > 1 and cfg["scene"] != "home":
+        notes.append("Single-room scenes use the MuJoCo thread pool only with physics sleep enabled.")
+    if participants > budget:
+        notes.append("Warning: MuJoCo participants could exceed the planning budget. The launcher does not resize the pools.")
+    return notes
 
 
 def gpu_notes(cfg, table=None):

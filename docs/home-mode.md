@@ -6,6 +6,6 @@ Check room-local names against their home prefixes before comparing a contact or
 
 ## Timing a full home
 
-Pass `scene_options={"threads": 4}` to [run_inproc](../roboaide/harness/runner.py) to request four [MuJoCo threads](../roboaide/physics/speed.py) for one home. The default is one. This setting does not parallelize the entire harness.
+Pass `scene_options={"threads": 4}` to [run_inproc](../roboaide/harness/runner.py) to request four [MuJoCo helpers](../roboaide/physics/speed.py) for one home. The caller can also participate. The default (`threads: 1`) creates no pool. This setting does not parallelize the entire harness.
 
-In one CPU run of [X01-01](../benchmark/home/tasks/x01-01/public.yaml) at revision `627ddbc7f` (`episode=1`, the second opening), TIAGo Dual turned its head and waited with the resident present. With four threads, **1.84 simulated seconds took 41.92 seconds** in the harness loop. The final 0.60 seconds of waiting took 12.87 seconds (0.047× real time). These timings include control, safety checks and grading, but exclude setup. No images or model calls were requested. The robot did not deliver the drink.
+In one CPU run of [X01-01](../benchmark/home/tasks/x01-01/public.yaml) at revision `627ddbc7f` (`episode=1`, the second opening), TIAGo Dual turned its head and waited with the resident present. With `threads: 4`, **1.84 simulated seconds took 41.92 seconds** in the harness loop. The final 0.60 seconds of waiting took 12.87 seconds (0.047× real time). These timings include control, safety checks and grading, but exclude setup. No images or model calls were requested. The robot did not deliver the drink.

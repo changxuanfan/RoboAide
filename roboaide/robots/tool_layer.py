@@ -26,6 +26,7 @@ uses it when robot names one of these robots.
 import inspect
 import json
 import math
+from functools import lru_cache
 
 import mujoco
 import numpy as np
@@ -335,6 +336,21 @@ class WheelOdom:
         if t > self.t_prev:
             self.v = np.array([dx, dy, dth]) / (t - self.t_prev)
         self.t_prev = t
+
+
+@lru_cache(maxsize=8)
+def _pad_bits(ngeom, groups):
+    """Pure geometry membership. No model, episode data or contact rows in this cache."""
+    if len(groups) > 8:
+        return None
+    bits = np.zeros(ngeom + 1, dtype=np.uint8)  # the extra entry maps flex geom -1 to no pads
+    for k, pads in enumerate(groups):
+        for g in pads:
+            if type(g) is not int or not 0 <= g < ngeom:
+                return None
+            bits[g] |= 1 << k
+    bits.flags.writeable = False
+    return bits
 
 
 class LineupLayer:
@@ -1019,8 +1035,20 @@ class LineupLayer:
             return self._touch
         out = {s: {} for s in self._pads}
         pairs = contacts.table(self.m, self.d).geom       # a held object asleep in the gripper still touches the pads
-        for side, pads in self._pads.items():
-            matches = np.isin(pairs, list(pads))
+        marks = None
+        if pairs.size and self._pads and pairs.dtype.kind in "iu":
+            n = len(self.m.geom_bodyid)
+            # Keep the original membership path for nonstandard IDs; never wrap -2 onto a real pad.
+            if int(pairs.min()) >= -1 and int(pairs.max()) < n:
+                bits = _pad_bits(n, tuple(tuple(group) for group in self._pads.values()))
+                if bits is not None:
+                    marks = bits[pairs]
+                    rows = np.flatnonzero((marks[:, 0] | marks[:, 1]) != 0)
+                    pairs, marks = pairs[rows], marks[rows]
+        for k, (side, pads) in enumerate(self._pads.items()):
+            if not len(pairs):
+                break
+            matches = np.isin(pairs, list(pads)) if marks is None else (marks & (1 << k)) != 0
             # Keep the later geom when both belong to the same hand,
             # matching the original precedence of the second contact side.
             for i in np.flatnonzero(matches.any(axis=1)):

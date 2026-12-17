@@ -76,6 +76,16 @@ Expect **30 episodes**. `pilot` is the model key in names such as `d02-06__tiago
 - **Images and storage:** Install the [simulator inputs](#before-simulating-a-room), Blender dependencies and `zstandard` separately. `auto` targets an NVIDIA GPU (OptiX or CUDA); without one, set `render_device: cpu` under `machine`. [Quantization](depth-archive.md) only affects sealed depth frames. Omit `depth_archive` to keep exact sensor NPYs. Use a fresh batch name for a different plan.
 - **Before launch:** Replace `REPLACE_WITH_MODEL_ID` and authorize the CLI in its batch environment. Unlike the local check, batch `--dry-run` checks robot files and CLI login status. A live batch probes models before starting episodes and can incur charges.
 
+### Read the batch CPU plan
+
+`machine.parallel` and `machine.threads` both default to 1. They control different things:
+
+- `parallel` limits concurrent episodes, not rooms in one home. Each live episode can start its own simulator and model client. Sealed episodes are skipped. Increasing concurrency can raise renderer memory use and the rate of billable model calls.
+- `threads: 1` runs physics without a pool. For `threads: N` above one, the harness requests **N helpers in addition to the caller** for eligible MuJoCo 4.1 work. HOME applies the request directly; single-room scenes use the pool only with physics sleep enabled (normally on for the three robots). This does not parallelize the Python loop. Resumed episodes keep their recorded scene options.
+- `run BATCH.yaml --cores N` sets a planning budget for depth rays, not a CPU quota. By default the budget leaves headroom and tops out at 32. An explicit positive budget can exceed 32, up to the detected usable CPUs. It does not cap episode slots, MuJoCo, Blender or model tools.
+
+For example, with a budget of 8, `parallel: 3`, `threads: 4` and at least three new episodes, the plan warns that up to 15 threads could participate in physics work: three callers plus 12 helpers. That is not measured CPU use. Each depth image can use up to two workers: divide 8 by the configured 3, round down and clamp to 1–4. A smaller image or worker CPU budget can reduce that further.
+
 ## Choose a camera view
 
 **New online harness runs with G1, TIAGo Dual or RB-Y1 use Blender Cycles for RGB by default.** This covers `look` and images requested with an action. Install the [rendering dependencies](#cpu-cycles-for-development) before launching a model. If Cycles fails, the harness does not switch to MuJoCo. Scripted runs without RGB requests and [motion-only recordings](offline.md) do not start the renderer.

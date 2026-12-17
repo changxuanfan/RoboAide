@@ -399,7 +399,7 @@ def main(argv=None):
                    help="lineup default: Blender Cycles; mujoco and mujoco_proxy (S02/S06/HOME only) are development diagnostics")
     p.add_argument("--render-device", choices=["cpu"], help="explicit CPU Cycles and denoising; requires --images blender")
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
-    p.add_argument("--cores", type=int, help="with a batch file: CPU cores the batch may use (default min(32, usable - headroom); see roboaide/cores.py)")
+    p.add_argument("--cores", type=int, help="batch only: planning budget for depth rays (default up to 32); does not cap processes or MuJoCo threads")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)
     p = sub.add_parser("replay"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_replay)
     p = sub.add_parser("resume"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_resume)
