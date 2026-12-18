@@ -31,6 +31,12 @@ from .contracts import BindingError, Obs
 BindingError.__module__ = Obs.__module__ = __name__
 
 
+def geometry_key(a):
+    # MuJoCo reuses the same array views even across teleports and restores.
+    a = np.asarray(a)
+    return a.shape, a.dtype, a.strides, a.tobytes()
+
+
 def _targets(binding):
     """The names in a port's binding value: one name, or the values of a list or dict (a many-port)."""
     return list(binding.values()) if isinstance(binding, dict) else list(binding) if isinstance(binding, (list, tuple)) else [binding]
@@ -325,6 +331,7 @@ class World:
         self.model, self.data = model, data
         self.frames = dict(frames or {})
         self.k = 0
+        self._clock = lambda: data.time
         self._wake, self._wlast, self.wake_count = False, {}, 0      # sleep handling: see _waking
         self._qheld = {}                                              # behaviour name -> its joint_qpos outputs written last time: see _hold_ended
         self.dt = float(model.opt.timestep)
@@ -410,7 +417,7 @@ class World:
         demand = local.get("_read_if", {})
         for r, p in beh.inputs.items():
             if p.kind == "time":
-                readers.append((r, lambda d=self.data: d.time))
+                readers.append((r, self._clock))
                 continue
             if r not in bind:
                 continue
@@ -617,13 +624,18 @@ class World:
         pairs = (T.body.shape, T.body.dtype, T.body.tobytes())
         if pairs == previous:
             return rows
-        b0, b1 = T.body[:, 0], T.body[:, 1]
-        ok = (b0 >= 0) & (b1 >= 0)
-        b0, b1 = np.where(ok, b0, 0), np.where(ok, b1, 0)
-        sel = np.flatnonzero(ok & (U[b0] | U[b1]))
-        s0, s1 = b0[sel], b1[sel]
-        M = (PA[:, s0] & PB[:, s1]) | (PB[:, s0] & PA[:, s1])
-        rows = [sel[row] for row in M]
+        select = getattr(acceleration.current(), "port_rows", None)
+        if select is not None and T.body.dtype in (np.int32, np.int64):
+            hits = select(T.body, PA.view(np.uint8), PB.view(np.uint8), U.view(np.uint8))
+            rows = [np.asarray(hit, dtype=np.intp) for hit in hits]
+        else:
+            b0, b1 = T.body[:, 0], T.body[:, 1]
+            ok = (b0 >= 0) & (b1 >= 0)
+            b0, b1 = np.where(ok, b0, 0), np.where(ok, b1, 0)
+            sel = np.flatnonzero(ok & (U[b0] | U[b1]))
+            s0, s1 = b0[sel], b1[sel]
+            M = (PA[:, s0] & PB[:, s1]) | (PB[:, s0] & PA[:, s1])
+            rows = [sel[row] for row in M]
         _PORT_MASKS[self] = PA, PB, U, pairs, rows
         return rows
 
@@ -653,7 +665,13 @@ class World:
 
     def _writer(self, kind, t, who, role):
         w = self._writer0(kind, t, who, role)
-        return self._waking(kind, f"{kind}|{t}|{who}|{role}", w, self._trees_of(kind, t))
+        wid = f"{kind}|{t}|{who}|{role}"
+        write = self._waking(kind, wid, w, self._trees_of(kind, t))
+        if kind == "joint_damping" and hasattr(w, "_damping_slot"):
+            # Both must agree before omitting a write. A spring can reset live damping
+            # and a restore can change the previous value used to decide whether to wake.
+            write._damping_slot = (self._wlast, wid, *w._damping_slot)
+        return write
 
     def _trees_of(self, kind, t):
         """The kinematic trees a write of this kind to target t acts on (see _waking), or None when they cannot be told: the collision
@@ -717,6 +735,8 @@ class World:
 
                 def w(x):
                     arr[v] = o if x is None else x
+                if kind == "joint_damping":
+                    w._damping_slot = arr, int(v)
                 return w
             if kind == "joint_force":
                 def w(x):

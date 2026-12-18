@@ -4,8 +4,8 @@ from functools import partial
 from math import lcm
 from libc.math cimport signbit
 
-# A slot replaces only a stock joint scalar reader. Other readers, including
-# clocks, locks, handles and forces, run at their original point in the loop.
+# A joint slot replaces only a stock scalar reader. Custom clocks, locks,
+# handles and forces run at their original point in the loop.
 def _joint(read, qpos):
     if (type(read) is partial and not read.keywords and len(read.args) == 1
             and type(read.args[0]) is int and getattr(read.func, '__self__', None) is qpos
@@ -15,7 +15,8 @@ def _joint(read, qpos):
 
 
 cdef class Row:
-    cdef object beh, readers, writers, inp, trees, gate
+    cdef object beh, readers, writers, trees, gate, damping_writer, damping_slot
+    cdef dict inp
     cdef readonly int period, kind, joint
 
     def __init__(self, row, gate, qpos):
@@ -41,6 +42,9 @@ cdef class Row:
             self.joint = _joint(self.readers[0][1], qpos)
             if self.joint < 0:
                 self.kind = 0
+            elif self.kind == 3:
+                self.damping_writer = self.writers.get('damping')
+                self.damping_slot = getattr(self.damping_writer, '_damping_slot', None)
 
 
 cdef inline bint unchanged(double a, double b):
@@ -94,10 +98,11 @@ cdef inline bint idle(Row row, double q):
 
 cdef inline bint rocker_at_stop(Row row, double q, object gates, object cs):
     # On the compression plateau, an armed switch can only reassert its
-    # damping. Keep the writer: another controller may have changed it.
+    # damping. Check the live slot as well as the wake history before skipping.
     cdef object b = row.beh
     cdef dict s = b.s
-    cdef double x, base, stop
+    cdef double x, base, stop, value
+    cdef object writer, previous, wid, array, index, last
     if not s['_armed']:
         return False
     x = (q - <double>b.mid) / <double>b.half
@@ -111,10 +116,17 @@ cdef inline bint rocker_at_stop(Row row, double q, object gates, object cs):
     if 'damping' in b._bind:
         base = b.base_damping
         stop = b.stop_damping
+        value = base + (stop - base)
+        writer = row.writers['damping']
+        if row.damping_slot is not None and writer is row.damping_writer:
+            previous, wid, array, index = row.damping_slot
+            last = previous.get(wid)
+            if type(last) is float and unchanged(last, value) and unchanged(array.item(index), value):
+                return True
         cs._held = False
         if gates is not None:
             cs._scope = False
-        row.writers['damping'](base + (stop - base))
+        writer(value)
         cs._scope = True
     return True
 
@@ -122,14 +134,20 @@ cdef inline bint rocker_at_stop(Row row, double q, object gates, object cs):
 cdef class Plan:
     cdef list phases
     cdef int period
-    cdef object order, gates, qpos
+    cdef object order, gates, qpos, clock
 
     def __init__(self, w, gates):
+        cdef Row row
+        from roboaide.behaviors.devices import JointFriction
+        self.clock = getattr(w, '_clock', None)
         self.order, self.gates, self.qpos = w._order, gates, w.data.qpos
         if gates is None:
-            rows = [Row(row, (None, None), self.qpos) for row in w._order]
+            rows = [Row(entry, (None, None), self.qpos) for entry in w._order]
         else:
-            rows = [Row(row, gate, self.qpos) for row, gate in zip(w._order, gates, strict=True)]
+            rows = [Row(entry, gate, self.qpos) for entry, gate in zip(w._order, gates, strict=True)]
+        # JointFriction only writes at setup. Keep the binding for snapshots.
+        rows = [row for row in rows if not (type(row.beh) is JointFriction and
+                'step' not in vars(row.beh) and not row.readers)]
         cycle = lcm(*(row.period for row in rows))
         # Never expand an unbounded least common multiple.
         self.period = cycle if cycle <= 200 else 0
@@ -144,6 +162,9 @@ cdef class Plan:
         cdef long long k = w.k
         cdef double dt = w.dt, q
         cdef bint candidate, active
+        # World.step advances no simulation time. Only share the stock clock,
+        # and read custom clocks at their precise place in the device order.
+        cdef object now = self.clock() if self.clock is not None else None
         cdef object awake = w.data.tree_awake
         cdef const double[:] pos = w.data.qpos
         if w._order is not self.order or gates is not self.gates or w.data.qpos is not self.qpos:
@@ -169,7 +190,8 @@ cdef class Plan:
                 q = pos[row.joint]
                 if row.kind != 2:
                     row.inp['joint'] = q
-                    row.inp['t'] = row.readers[1][1]()
+                    read = row.readers[1][1]
+                    row.inp['t'] = now if read is self.clock else read()
                 else:
                     row.inp['door'] = q
                 if gates is not None or not row.beh._qtrees:
@@ -180,7 +202,7 @@ cdef class Plan:
                         continue
             else:
                 for role, read in row.readers:
-                    row.inp[role] = read()
+                    row.inp[role] = now if read is self.clock else read()
             out = row.beh.step(row.inp, dt * row.period)
             if out:
                 cs._held = False
@@ -234,3 +256,23 @@ def recorded_change(const double[::1] pos, const double[::1] ref, const unsigned
     for i in range(n):
         changed |= recorded[i] & (pos[i] != ref[i])
     return changed != 0
+
+
+ctypedef fused BodyId:
+    int
+    long
+
+
+def port_rows(const BodyId[:, :] body, const unsigned char[:, :] left,
+              const unsigned char[:, :] right, const unsigned char[:] used):
+    """Group contact rows by port, preserving table order and both orientations."""
+    cdef Py_ssize_t i, j, a, b
+    cdef list rows = [[] for j in range(left.shape[0])]
+    for i in range(body.shape[0]):
+        a, b = body[i, 0], body[i, 1]
+        if a < 0 or b < 0 or not (used[a] or used[b]):
+            continue
+        for j in range(left.shape[0]):
+            if (left[j, a] and right[j, b]) or (left[j, b] and right[j, a]):
+                rows[j].append(i)
+    return rows

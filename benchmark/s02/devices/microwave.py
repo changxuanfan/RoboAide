@@ -8,6 +8,8 @@ import numpy as np
 
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 
+from .spatial import contents
+
 
 @register
 class MicrowaveOven(Behavior):
@@ -45,15 +47,7 @@ class MicrowaveOven(Behavior):
                       temps_c={k: 20.0 for k in self.p["heat_cap"]}, energy_j=0.0, _start=False, _stop=False)
 
     def _inside(self, inp):
-        pos, R = inp["cavity"]
-        half = np.asarray(self.p["half"], float)
-        names = self._bind.get("items") or []
-        out = []
-        for n, pose in zip(names, inp.get("items") or []):
-            local = np.asarray(R).T @ (np.asarray(pose[0]) - np.asarray(pos))
-            if np.all(np.abs(local) <= half):
-                out.append(n)
-        return out
+        return contents(self, inp["cavity"], inp.get("items"))
 
     def step(self, inp, dt):
         s, p = self.s, self.p

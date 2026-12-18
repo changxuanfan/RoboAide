@@ -8,7 +8,9 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors.core import Behavior, In, Obs, Out, register
+from roboaide.behaviors.core import Behavior, In, Obs, Out, geometry_key, register
+
+from .spatial import contents
 
 AMBIENT_C = 22.0
 
@@ -52,14 +54,10 @@ class BuiltinOven(Behavior):
             T += (AMBIENT_C - T) * dt / (p["vent_tau_s"] if s["door_open"] else p["cool_tau_s"])
         s["cavity_c"] = T
         s["ready"] = bool(s["mode"] in ("fan", "conventional", "grill") and abs(T - s["set_c"]) <= 5.0)
-        pos, R = inp["cavity"]
-        half = np.asarray(p["half"], float)
-        inside = []
-        for n, pose in zip(self._bind.get("items") or [], inp.get("items") or []):
-            if np.all(np.abs(np.asarray(R).T @ (np.asarray(pose[0]) - np.asarray(pos))) <= half):
-                inside.append(n)
-                t0 = s["temps_c"].get(n, AMBIENT_C)
-                s["temps_c"][n] = t0 + (T - t0) * dt / p["food_tau_s"]
+        inside = contents(self, inp["cavity"], inp.get("items"))
+        for n in inside:
+            t0 = s["temps_c"].get(n, AMBIENT_C)
+            s["temps_c"][n] = t0 + (T - t0) * dt / p["food_tau_s"]
         s["inside"] = inside
         on = s["mode"] != "off"
         text = {"off": "", "lamp": "LAMP"}.get(s["mode"], f'{s["set_c"]:.0f} C')
@@ -86,10 +84,7 @@ class Dishwasher(Behavior):
 
     def step(self, inp, dt):
         s, p = self.s, self.p
-        pos, R = inp["tub"]
-        half = np.asarray(p["half"], float)
-        s["loaded"] = [n for n, pose in zip(self._bind.get("items") or [], inp.get("items") or [])
-                       if np.all(np.abs(np.asarray(R).T @ (np.asarray(pose[0]) - np.asarray(pos))) <= half)]
+        s["loaded"] = contents(self, inp["tub"], inp.get("items"))
         s["door_open"] = bool(inp["door"] > p["door_open_rad"])
         pw, st = bool(inp["power"]), bool(inp["start"])
         if pw and not s["_p"]:
@@ -146,13 +141,21 @@ class InductionHob(Behavior):
         else:
             return super().command(verb, inp, **kw)
 
-    def step(self, inp, dt):
-        s, p = self.s, self.p
+    def _detect(self, inp):
+        p = self.p
         names = self._bind.get("pans") or []
         poses = inp.get("pans") or []
+        zones = inp["zones"][:4]
+        key = (tuple(names), p["pan_offset_m"], tuple(map(geometry_key, self._bases)),
+               tuple((geometry_key(x), geometry_key(r)) for x, r in poses),
+               tuple((geometry_key(x), geometry_key(r)) for x, r in zones))
+        last = getattr(self, "_detection", None)
+        if last is not None and last[0] == key:
+            return last[1]
+        found = []
         bases = [(n, pos + rot[:, :2] @ xy, rot[:, 2])
                  for n, (pos, rot), xy in zip(names, poses, self._bases, strict=True)]
-        for k, (zp, zone_rot) in enumerate(inp["zones"][:4]):
+        for zp, zone_rot in zones:
             pan = ""
             for n, centre, up in bases:
                 d = zone_rot.T @ (centre - zp)
@@ -160,6 +163,13 @@ class InductionHob(Behavior):
                 if -0.01 <= d[2] <= 0.025 and math.hypot(d[0], d[1]) <= p["pan_offset_m"] and up @ zone_rot[:, 2] >= 0.98:
                     pan = n
                     break
+            found.append(pan)
+        self._detection = key, tuple(found)
+        return self._detection[1]
+
+    def step(self, inp, dt):
+        s, p = self.s, self.p
+        for k, pan in enumerate(self._detect(inp)):
             s["pan"][k] = pan
             lvl = s["levels"][k]
             ok = bool(lvl > 0 and pan and pan in p["magnetic"])

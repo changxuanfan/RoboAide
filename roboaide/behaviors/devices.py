@@ -71,6 +71,7 @@ from .core import (
     _lid,
     _local,
     _tilt,
+    geometry_key,
     need_stable,
     register,
     stable_gain,
@@ -3009,12 +3010,18 @@ class PressFitPlug(_Attach):
         """Read the seat and relative position without advancing timers or changing the weld."""
         s, p = self.s, self.p
         (pl, Rl), (ps, Rs) = inp["lid"], inp["seat"]
-        # stopper position in the seat frame (speed relative to the container, so carrying the flask does not matter)
-        r = np.asarray(Rs).T @ (np.asarray(pl) - np.asarray(ps))
-        if self.rel is not None:
-            r = r - self.rel
-        dist = float(np.linalg.norm(r))
-        ang = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(np.asarray(Rl)[:, 2], np.asarray(Rs)[:, 2]))))))
+        key = (geometry_key(pl), geometry_key(Rl), geometry_key(ps), geometry_key(Rs),
+               None if self.rel is None else geometry_key(self.rel))
+        last = getattr(self, "_seat_measurement", None)
+        if last is None or last[0] != key:
+            # stopper position in the seat frame (speed relative to the container, so carrying the flask does not matter)
+            r = np.asarray(Rs).T @ (np.asarray(pl) - np.asarray(ps))
+            if self.rel is not None:
+                r = r - self.rel
+            dist = float(np.linalg.norm(r))
+            ang = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(np.asarray(Rl)[:, 2], np.asarray(Rs)[:, 2]))))))
+            self._seat_measurement = last = key, r, dist, ang
+        _, r, dist, ang = last
         s["_lastrel"] = r.tolist()
         s["seated"] = dist < p["tol"] and ang < p["tol_deg"]
 
