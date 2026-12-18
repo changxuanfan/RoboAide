@@ -10,9 +10,9 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
 import sys
 import zipfile
+from pathlib import Path
 
 ARCHIVE = "502d6244716ee875e3be7753a5ee2dc1aec9d858be28f3274d2e15242c613d28"
 OBJECTS = {

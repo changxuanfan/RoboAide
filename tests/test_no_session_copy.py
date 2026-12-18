@@ -52,3 +52,17 @@ class SessionRetentionTest(unittest.TestCase):
                 self.assertEqual(tool.command.call_args.kwargs['resume'], resume)
                 note = next(n for n in records.records(tmp, 'note') if n['what'] == 'model_tool')
                 self.assertEqual((note['session'], note['usage']['input'], note['usage']['output']), ('synthetic', 5, 3))
+
+    def test_simulator_failure_keeps_an_interrupted_recording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / records.MANIFEST).write_text('{"scene":{"id":"s02"}}')
+            (root / runner.WORKSPACE).mkdir()
+            (root / runner.WORKSPACE / 'agent.json').write_text('{"kind":"scripted"}')
+            with (patch.object(runner, "boundary_probe", return_value={"passed": True}),
+                  patch.object(runner.jail, "spawn_agent", return_value=Mock()),
+                  patch.object(runner.subprocess, "Popen", return_value=Mock(returncode=1))):
+                result = runner.run(tmp)
+            self.assertEqual(result, {"state": "interrupted", "terminated": "sim_crash"})
+            self.assertFalse((root / records.RESULT).exists())
+            self.assertTrue((root / runner.WORKSPACE / 'agent.json').exists())

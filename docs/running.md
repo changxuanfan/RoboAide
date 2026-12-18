@@ -82,6 +82,10 @@ Expect **30 episodes**. `pilot` is the model key in names such as `d02-06__tiago
 
 For example, with a budget of 8, `parallel: 3`, `threads: 4` and at least three new episodes, the plan warns that up to 15 threads could participate in physics work: three callers plus 12 helpers. That is not measured CPU use. Each depth image can use up to two workers: divide 8 by the configured 3, round down and clamp to 1–4. A smaller image or worker CPU budget can reduce that further.
 
+## Repeated camera requests
+
+The renderer keeps up to eight JPEGs from the current scene, at most 4 MiB in total. Each lens, resolution and exposure has its own entry. A changed pose, material, light or display invalidates the cached scene. Grain and motion blur bypass reuse. This memory is private to one render process. Each successful request still gets its own file and timestamp.
+
 ## Choose a camera view
 
 **New online harness runs with G1, TIAGo Dual or RB-Y1 use Blender Cycles for RGB by default.** This covers `look` and images requested with an action. Install the [rendering dependencies](#cpu-cycles-for-development) before launching a model. If Cycles fails, the harness does not switch to MuJoCo. Scripted runs without RGB requests and [motion-only recordings](offline.md) do not start the renderer.

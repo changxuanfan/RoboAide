@@ -464,7 +464,7 @@ def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
 # ---------------------------------------------------------------- a run in separate processes
 def run(run_dir, resume=False, server_timeout=None):
     """Run a prepared episode, or go on with an interrupted one: probe the boundary, then the simulation process and the agent process.
-    Returns the recording receipt. When the simulation process died without finishing the episode: {"valid": False, "terminated": "sim_crash"},
+    Returns the recording receipt. When the simulation process died without finishing the episode: {"state": "interrupted", "terminated": "sim_crash"},
     and the folder is left as it is, ready for run(run_dir, resume=True)."""
     manifest = records.online_manifest(run_dir)
     verify_runtime(manifest)
@@ -484,7 +484,7 @@ def run(run_dir, resume=False, server_timeout=None):
     if not all(p["passed"] for p in probes):
         bad = [r["check"] for p in probes for r in p.get("results", ()) if not r["passed"]]
         records.fold_process_log(run_dir)
-        records.write_result(run_dir, dict(state="aborted", reason="boundary_probe_failed", recording=dict(valid=False, terminated="boundary_probe_failed"), failed=bad))
+        records.write_result(run_dir, dict(state="aborted", reason="boundary_probe_failed", failed=bad))
         raise RuntimeError(f"the boundary probe failed, the episode does not start: {bad}")
     socks, procs = {}, {}
     for r in roles:
@@ -513,9 +513,8 @@ def run(run_dir, resume=False, server_timeout=None):
     finished = os.path.exists(os.path.join(run_dir, records.RESULT))
     if not finished:
         records.append_note(run_dir, "crash", returncode=server.returncode)
-    if not finished:
         records.fold_process_log(run_dir)
-        return dict(valid=False, terminated="sim_crash", success=False)
+        return dict(state="interrupted", terminated="sim_crash")
     records.finish(run_dir)
     return records.outcome(records.read_result(run_dir))
 
@@ -570,7 +569,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     """Run a prepared episode whose robot agent is a model tool, to the end. The simulation process and the model tool are separate
     processes; either may die and is brought back (the simulation from its latest snapshot and log, the model tool by its own session
     resume), up to `max_resumes` times in total, waiting resume_wait_s[i] before the i-th. Returns the recording receipt, or
-    {"valid": False, "terminated": ...} when it was given up; then the folder is left ready for another call with resume=True."""
+    {"state": "interrupted", "terminated": ...} when it was given up; then the folder is left ready for another call with resume=True."""
     manifest = records.online_manifest(run_dir)
     verify_runtime(manifest)
     import threading
@@ -745,7 +744,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     if not os.path.exists(os.path.join(run_dir, records.RESULT)):
         records.append_note(run_dir, "gave_up", why=give_up or "sim_crash", resumes=resumes)
         records.fold_process_log(run_dir)
-        return dict(valid=False, terminated=give_up or "sim_crash", success=False, resumes=resumes)
+        return dict(state="interrupted", terminated=give_up or "sim_crash", resumes=resumes)
     records.append_note(run_dir, "model_tool", tool=tool.name, session=session, resumes=resumes, usage=usage)
     records.finish(run_dir)
     return records.outcome(records.read_result(run_dir))

@@ -18,3 +18,7 @@ For Unitree G1, an accepted starting stance does not establish that both feet be
 ## Contacts during a run
 
 The engine resolves contacts at its normal step. Physical switches and other devices can read the contact table, including retained contacts for sleeping bodies. The recorder keeps the resulting motion at 20 Hz. It does not archive a contact graph or forces for each step. A video can show an impact or displacement, but a brief contact between frames can be invisible. See [recordings](recordings.md) for numerical instability and interruption handling.
+
+## Wheelchair contact
+
+The rear rolling cylinders use a dedicated floor collision bit. The room and apartment builders also update the body masks after changing geometry masks. In S02 and S04 this can raise the wheel axes by about one millimetre relative to older openings where smaller rim pieces carried the load. D02-22 raises the initial loose garlic bulb by the same amount so it can settle in the resident’s open hand. Gravity and contact keep it there. Compare older trajectories with their matching scene setup.
