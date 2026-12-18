@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors.core import Behavior, In, Obs, Out, register
+from roboaide.behaviors.core import Behavior, In, Obs, Out, geometry_key, register
 
 
 @register
@@ -110,7 +110,16 @@ class S05SlotIndex(Behavior):
         p, s = self.p, self.s
         o, Rf = inp["frame"]
         plates = inp["plates"]
-        items = plates.items() if isinstance(plates, dict) else enumerate(plates)
+        items = tuple(plates.items() if isinstance(plates, dict) else enumerate(plates))
+        # Poses are mutable MuJoCo views. Include both rotations, the groove
+        # layout and per-plate offsets, including for same-tick adjustments.
+        key = (geometry_key(o), geometry_key(Rf), tuple(p["grooves"]), p["tol"], p["tilt_deg"], p["half_width"],
+               tuple((name, geometry_key(pos), geometry_key(R), p["under"].get(name, 0.)) for name, (pos, R) in items))
+        cached = getattr(self, "_slot_result", None)
+        if cached is not None and cached[0] == key:
+            s["slots"].update(cached[1])
+            s["heights"].update(cached[2])
+            return None
         for name, (pos, R) in items:
             rel = (np.asarray(pos) - np.asarray(o)) @ np.asarray(Rf)
             zu = float(rel[2]) + float(p["under"].get(name, 0.0))
@@ -123,6 +132,7 @@ class S05SlotIndex(Behavior):
                     k = j
             s["slots"][name] = k
             s["heights"][name] = round(zu, 4)
+        self._slot_result = (key, {n: s["slots"][n] for n, _ in items}, {n: s["heights"][n] for n, _ in items})
         return None
 
 

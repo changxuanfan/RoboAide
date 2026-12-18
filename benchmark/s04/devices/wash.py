@@ -60,6 +60,10 @@ class S04VanityBasin(Behavior):
                       water_temp_c=lq.temp(self.name), sealed=True, drain_lps=0.0, drained_l=0.0, supplied_l=0.0, caught="", pressure_n=0.0)
         return dict(load=0.0, level=0.0, water=False)
 
+    def _external_active(self):
+        """A pour or thermal change can affect a stationary basin. Also run once after it empties."""
+        return self.s["tap_open"] or self.s["volume_l"] > 0 or self.f["liquid"].volume(self.name) > 0
+
     def step(self, inp, dt):
         p, s, lq = self.p, self.s, self.f["liquid"]
         mouth, R = inp["mouth"]

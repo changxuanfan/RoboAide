@@ -671,6 +671,12 @@ class World:
             # Both must agree before omitting a write. A spring can reset live damping
             # and a restore can change the previous value used to decide whether to wake.
             write._damping_slot = (self._wlast, wid, *w._damping_slot)
+        # These stock outputs do not touch current positions, contact rows or
+        # constraint forces. Wake requests take effect after the ordered pass.
+        # Keep identity, so a wrapper or a replacement is always a barrier.
+        if (type(self) is World and (kind in OUT_VIS or kind in
+                ("joint_damping", "joint_frictionloss", "joint_force", "actuator_target"))):
+            write._contact_neutral = id(write)
         return write
 
     def _trees_of(self, kind, t):
@@ -750,6 +756,8 @@ class World:
                 def w(x):
                     d.qpos[a:a + n] = x
                     d.qvel[v:v + nv] = 0
+                if n == 7:
+                    w._free_slot = int(a), int(v)
                 return w
         if kind == "actuator_target":
             i = self._id("actuator", t, who)
@@ -1260,6 +1268,9 @@ class World:
             self._qheld[beh.name] = now
             gone = [t for r in was if r not in now for t in beh._qtrees[r]]
             if gone and speed.wake(self.model, self.data, gone):
+                # Ending a hold can run mj_forward without an output writer.
+                # A subsequent force reader must synchronize again.
+                contacts.Contacts.of(self.model, self.data)._held = False
                 self.wake_count += 1
 
     def advance(self, n=1):

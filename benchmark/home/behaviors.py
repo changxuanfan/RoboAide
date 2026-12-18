@@ -616,7 +616,9 @@ def _resolve_trees(w, beh):
     target that cannot be told). Visual outputs are look names, not bodies, and do not count."""
     from roboaide.behaviors.core import OUT_VIS
     m, J = w.model, mujoco.mjtObj
-    if any(p.kind in ("time", "observable") for p in beh.inputs.values()):
+    # Remote signals are outside the kinematic tree. A command can arrive
+    # between two timer deadlines even while the receiver is stationary.
+    if "signal" in getattr(beh, "fields", ()) or any(p.kind in ("time", "observable") for p in beh.inputs.values()):
         return None
     trees = set()
 
@@ -660,7 +662,8 @@ def _resolve_trees(w, beh):
 def _gates(w):
     g = getattr(w, "_home_gates", None)
     if g is None:
-        g = [(_resolve_trees(w, beh), dict(dormant=False)) for beh, *_ in w._order]
+        g = [(_resolve_trees(w, beh), dict(dormant=False, external=getattr(beh, "_external_active", None)))
+             for beh, *_ in w._order]
         w._home_gates = g
     return g
 
@@ -701,17 +704,22 @@ def step(worlds):
     import copy
 
     from roboaide import acceleration
+    from roboaide.behaviors.core import World
+    from roboaide.behaviors.fields import ClockField, SignalField
     from roboaide.physics.contacts import Contacts
 
+    # A stock clock or signal rotation cannot change the physics snapshot.
+    # Carry a successful check only between consecutive stock worlds on
+    # the very same model and data. No scope survives a call to step().
+    checked = None
     dispatch = acceleration.current()
     for w in worlds.values():
         w.k = k = w.k + 1
         dt, awake = w.dt, w.data.tree_awake
-        # As in World.step, readers and behavior steps do not write physics. Let the first
-        # force query synchronize normally and reuse that check only until a writer runs.
+        # Only the check is shared. Each force is still read at its scheduled point.
         cs = Contacts.of(w.model, w.data)
         previous = cs._scope
-        cs._scope, cs._held = True, False
+        cs._scope, cs._held = True, checked is cs and type(w) is World
         try:
             if dispatch is not None:
                 plan = getattr(w, "_dispatch_plan", None)
@@ -724,7 +732,7 @@ def step(worlds):
                         continue
                     cand = False
                     if trees is not None:
-                        if any(awake[t] for t in trees):
+                        if any(awake[t] for t in trees) or (st.get("external") and st["external"]()):
                             st["dormant"] = False
                         elif st["dormant"]:
                             continue
@@ -741,15 +749,21 @@ def step(worlds):
                         cs._scope = True
                     if cand and beh.s == before:
                         st["dormant"] = True
+            checked = cs if cs._held and type(w) is World and dispatch is not None else None
         finally:
             cs._scope, cs._held = previous, False
         if w._wake:
+            checked = None
             w._do_wake()
         t = w.data.time
         for f in w._fsteps:
             if k % f.every == 0:
+                if type(f) not in (ClockField, SignalField) or "step" in vars(f):
+                    checked = None
                 f.step(t, dt * f.every)
         if w._idirty and w.inertial_due():                 # core: deferred while every changed body sleeps
+            checked = None
             w._flush_inertial()
         if w._wake:
+            checked = None
             w._do_wake()

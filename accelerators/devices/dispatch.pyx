@@ -17,16 +17,38 @@ def _joint(read, qpos):
 cdef class Row:
     cdef object beh, readers, writers, trees, gate, damping_writer, damping_slot
     cdef dict inp
+    cdef int policy
+    cdef object previous, params, values, park, external
+    cdef Py_ssize_t pa, va
     cdef readonly int period, kind, joint
 
     def __init__(self, row, gate, qpos):
-        from roboaide.behaviors.devices import BistableRocker, Latch, SpringReturnButton, StopDetent
+        from roboaide.behaviors.devices import (AirConditioner, BistableRocker, CoupledJoints, Latch, PinLock,
+            PushLatch, SealedCap, SpringReturnButton, StopDetent, ThreadedCap, WheelBrake, Zipper)
+        from roboaide.behaviors.fields import SignalField
         self.beh, self.period, self.readers, self.writers, self.inp = row
         self.trees, self.gate = gate
+        self.external = self.gate.get("external") if self.gate is not None else None
         self.kind = 0
         self.joint = -1
         b = self.beh
-        if self.trees is not None or 'step' in vars(b):
+        if 'step' in vars(b):
+            return
+        if (type(b) is AirConditioner and type(b.f.get("signal")) is SignalField
+                and "_commands" not in vars(b) and "receive" not in vars(b.f["signal"])):
+            self.policy = 1
+        elif type(b) is ThreadedCap and self.trees is None:
+            self.park = self.writers.get("free_qpos")
+            slot = getattr(self.park, "_free_slot", None)
+            if type(slot) is tuple and len(slot) == 2:
+                self.pa, self.va = slot
+                self.policy = 2
+        elif (type(b) in (WheelBrake, Zipper, CoupledJoints, PinLock, PushLatch, SealedCap)
+              and self.trees is None and not b._qtrees):
+            # Scalar, deterministic devices without an integrator. For a
+            # SealedCap the clock is consumed only at a threshold crossing.
+            self.policy = 3
+        if self.trees is not None:
             return
         roles = tuple(r for r, read in self.readers)
         if roles == ('joint', 't'):
@@ -131,6 +153,48 @@ cdef inline bint rocker_at_stop(Row row, double q, object gates, object cs):
     return True
 
 
+cdef inline bint same_values(dict current, dict saved, bint skip_clock):
+    cdef object k, v, prev
+    if len(current) != len(saved):
+        return False
+    for k, v in current.items():
+        if skip_clock and k == 't':
+            continue
+        prev = saved.get(k)
+        if v is prev and v is not None:
+            continue
+        if type(v) is not float or type(prev) is not float or not unchanged(v, prev):
+            return False
+    return True
+
+
+cdef inline bint parked(Row row, object w, object cs, double[:] pos, double[:] vel):
+    # A parked twin is still held. Reassert its pose and zero its velocity
+    # even when another writer moved it earlier in the same tick.
+    cdef object b = row.beh
+    cdef dict s = b.s
+    cdef double a, turns, rise
+    cdef int k
+    if not s['engaged'] or w._qheld.get(b.name) != ('free_qpos',):
+        return False
+    if row.writers['free_qpos'] is not row.park or type(b.parked) is not list or len(b.parked) != 7:
+        return False
+    a = row.inp['turn']
+    if not abs(a) < <double>b.release:
+        return False
+    turns = abs(a) / 6.283185307179586
+    rise = <double>b.p['pitch'] * turns
+    if 'rise_spring' in b._bind and abs(rise - <double>s['_rise']) > 2e-5:
+        return False
+    s['turns'] = turns
+    cs._held = False
+    for k in range(7):
+        pos[row.pa+k] = b.parked[k]
+    for k in range(6):
+        vel[row.va+k] = 0.
+    return True
+
+
 cdef class Plan:
     cdef list phases
     cdef int period
@@ -166,7 +230,11 @@ cdef class Plan:
         # and read custom clocks at their precise place in the device order.
         cdef object now = self.clock() if self.clock is not None else None
         cdef object awake = w.data.tree_awake
-        cdef const double[:] pos = w.data.qpos
+        cdef double[:] pos = w.data.qpos
+        cdef double[:] vel = getattr(w.data, 'qvel', None)
+        cdef double acc
+        cdef object writer
+        cdef dict state
         if w._order is not self.order or gates is not self.gates or w.data.qpos is not self.qpos:
             raise RuntimeError("HOME bindings changed, rebuild the dispatch plan")
         for row in self.phases[k % self.period if self.period else 0]:
@@ -179,7 +247,7 @@ cdef class Plan:
                     if awake[tree]:
                         active = True
                         break
-                if active:
+                if active or (row.external is not None and row.external()):
                     row.gate['dormant'] = False
                 elif row.gate['dormant']:
                     continue
@@ -203,13 +271,36 @@ cdef class Plan:
             else:
                 for role, read in row.readers:
                     row.inp[role] = now if read is self.clock else read()
+            if row.policy == 1:
+                # With no delivered signals only the accumulator changes
+                # before the 50 ms deadline. Preserve its exact additions.
+                if not row.beh.f['signal'].s['prev']:
+                    state = row.beh.s
+                    acc = <double>state['_acc'] + dt * row.period
+                    if acc < 0.05:
+                        state['_acc'] = acc
+                        continue
+            elif row.policy == 2 and gates is None and vel is not None:
+                if parked(row, w, cs, pos, vel):
+                    continue
+            elif row.policy == 3:
+                state = row.beh.s
+                if (row.previous is not None and same_values(row.inp, row.values, True)
+                        and same_values(state, row.previous, False) and row.beh.p == row.params):
+                    continue
+                before = state.copy()
+                row.previous = None
             out = row.beh.step(row.inp, dt * row.period)
+            if row.policy == 3 and not out and same_values(row.beh.s, before, False):
+                row.previous, row.values, row.params = before, row.inp.copy(), row.beh.p.copy()
             if out:
-                cs._held = False
-                if gates is not None:
-                    cs._scope = False
                 for role, value in out.items():
-                    row.writers[role](value)
+                    writer = row.writers[role]
+                    if cs._held and getattr(writer, '_contact_neutral', None) != id(writer):
+                        cs._held = False
+                    if gates is not None:
+                        cs._scope = False
+                    writer(value)
                 cs._scope = True
             if gates is None and row.beh._qtrees:
                 w._hold_ended(row.beh, out or {})
@@ -276,3 +367,42 @@ def port_rows(const BodyId[:, :] body, const unsigned char[:, :] left,
             if (left[j, a] and right[j, b]) or (left[j, b] and right[j, a]):
                 rows[j].append(i)
     return rows
+
+
+def sleep_records_match(const int[:] awake, const unsigned char[:] prev, const unsigned char[:] has):
+    """No transition, no missing record, and no awakened record pending removal."""
+    cdef Py_ssize_t t
+    if awake.shape[0] != prev.shape[0] or awake.shape[0] != has.shape[0]:
+        return False
+    for t in range(awake.shape[0]):
+        if (awake[t] != 0) != prev[t] or prev[t] == has[t]:
+            return False
+    return True
+
+
+def same_contacts(table, live):
+    """Compare the live suffix in table order, including flex ids and solver addresses."""
+    cdef const long[:, :] geom=table.geom, flex=table.flex, vert=table.vert, elem=table.elem
+    cdef const int[:, :] g=live.geom, f=live.flex, v=live.vert, e=live.elem
+    cdef const long[:] efc=table.efc
+    cdef const int[:] adr=live.efc_address
+    cdef const double[:] dist=table.dist, d=live.dist
+    cdef const double[:, :] pos=table.pos, p=live.pos, frame=table.frame, r=live.frame
+    cdef Py_ssize_t i, j, k, offset=table._nrec
+    if d.shape[0] + offset != dist.shape[0]:
+        return False
+    for i in range(d.shape[0]):
+        j = offset + i
+        if d[i] != dist[j] or adr[i] != efc[j]:
+            return False
+        for k in range(2):
+            if (g[i,k] != geom[j,k] or f[i,k] != flex[j,k] or
+                    v[i,k] != vert[j,k] or e[i,k] != elem[j,k]):
+                return False
+        for k in range(3):
+            if p[i,k] != pos[j,k]:
+                return False
+        for k in range(9):
+            if r[i,k] != frame[j,k]:
+                return False
+    return True

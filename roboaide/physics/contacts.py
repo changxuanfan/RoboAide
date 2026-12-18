@@ -221,6 +221,15 @@ class Contacts:
         # not merely until the next call to update(). Still process state writes.
         just = self._just if self._t == t else None
         held = self._cache if (self._t == t and self._just is None) else None
+        # The resident may have just built the table for this same step. Reuse
+        # only after ruling out every sleep transition, pose edit and row change.
+        # Forces are still read live. A time match alone cannot detect a forward.
+        if held is not None and self._prev is not None and sleep_on(m):
+            match = getattr(acceleration.current(), "sleep_records_match", None)
+            if (match is not None and match(d.tree_awake, self._prev.view(np.uint8), self._has.view(np.uint8))
+                    and not self._moved() and self._same_table(held, self._prev)):
+                self._fp = self._live_fp()
+                return
         self._t = t
         self._fp = self._live_fp()
         self._cache = None
@@ -262,6 +271,9 @@ class Contacts:
         if not n:
             return True
         c = d.contact
+        compare = getattr(acceleration.current(), "same_contacts", None)
+        if compare is not None and T.geom.dtype == np.dtype("long") and c.geom.dtype == np.int32:
+            return compare(T, c)
         return (np.array_equal(T.geom[live], np.asarray(c.geom[:n]).reshape(n, 2)) and np.array_equal(T.dist[live], c.dist[:n])
                 and np.array_equal(T.pos[live], np.asarray(c.pos[:n]).reshape(n, 3))
                 and np.array_equal(T.frame[live], np.asarray(c.frame[:n]).reshape(n, 9))
