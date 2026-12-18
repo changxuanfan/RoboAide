@@ -407,6 +407,7 @@ class World:
         # Skipped inputs become None. Both step and later commands must leave them unused.
         local = vars(type(beh))
         frames, welds = local.get("_demand_frames", {}), local.get("_demand_welds", {})
+        demand = local.get("_read_if", {})
         for r, p in beh.inputs.items():
             if p.kind == "time":
                 readers.append((r, lambda d=self.data: d.time))
@@ -431,6 +432,12 @@ class World:
                     raise BindingError(f"{who}: {r} requires earlier input {source}")
                 _, read = readers[-1]
                 readers[-1] = (r, lambda read=read, needed=needed, src=source: read() if needed(inp[src]) else None)
+            if r in demand:
+                requires, needed = demand[r]
+                if not set(requires).issubset(role for role, _ in readers[:-1]):
+                    raise BindingError(f"{who}: {r} requires earlier inputs {requires}")
+                _, read = readers[-1]
+                readers[-1] = (r, lambda read=read, needed=needed: read() if needed(beh, inp) else None)
         for r, p in beh.outputs.items():
             if r not in bind:
                 if p.kind in OUT_VIS and not p.many:          # unbound visual output: behaviour.role is the key, still recorded in the timeline

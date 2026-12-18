@@ -19,7 +19,7 @@ cdef class Row:
     cdef readonly int period, kind, joint
 
     def __init__(self, row, gate, qpos):
-        from roboaide.behaviors.devices import SpringReturnButton, Latch
+        from roboaide.behaviors.devices import BistableRocker, Latch, SpringReturnButton, StopDetent
         self.beh, self.period, self.readers, self.writers, self.inp = row
         self.trees, self.gate = gate
         self.kind = 0
@@ -28,8 +28,13 @@ cdef class Row:
         if self.trees is not None or 'step' in vars(b):
             return
         roles = tuple(r for r, read in self.readers)
-        if type(b) is SpringReturnButton and roles == ('joint', 't'):
-            self.kind = 1
+        if roles == ('joint', 't'):
+            if type(b) is SpringReturnButton:
+                self.kind = 1
+            elif type(b) is BistableRocker:
+                self.kind = 3
+            elif type(b) is StopDetent:
+                self.kind = 4
         elif type(b) is Latch and roles == ('door',) and not b.bolt:
             self.kind = 2
         if self.kind:
@@ -49,6 +54,25 @@ cdef inline bint idle(Row row, double q):
     cdef dict s = b.s, p = b.p
     cdef double frac, x, rest, end
     cdef bint near
+    cdef int i
+    cdef double h, bound
+    cdef list stops
+    if row.kind == 4:
+        # If neither adjacent threshold is crossed, the index cannot change.
+        # A moving dial must still update its settled flag between stops.
+        i = s['index']
+        stops = b.stops
+        x = stops[i]
+        h = p['hyst']
+        if i + 1 < len(stops):
+            bound = stops[i + 1]
+            if q > (x + bound) / 2 + h * (bound - x):
+                return False
+        if i > 0:
+            bound = stops[i - 1]
+            if q < (x + bound) / 2 - h * (x - bound):
+                return False
+        return (abs(q - x) < <double>p['settle_tol'] * <double>b.gap) == s['settled']
     if row.kind == 1:
         if s['pressed']:
             return False  # dwell and release always execute
@@ -66,6 +90,33 @@ cdef inline bint idle(Row row, double q):
         if near != s['_mag'] or near != s['latched']:
             return False
     return (x > <double>p['open_tol']) == s['open'] and unchanged(x / abs(end - rest), s['open_frac'])
+
+
+cdef inline bint rocker_at_stop(Row row, double q, object gates, object cs):
+    # On the compression plateau, an armed switch can only reassert its
+    # damping. Keep the writer: another controller may have changed it.
+    cdef object b = row.beh
+    cdef dict s = b.s
+    cdef double x, base, stop
+    if not s['_armed']:
+        return False
+    x = (q - <double>b.mid) / <double>b.half
+    if not ((abs(x) - 0.5) / 0.45 >= 1.0):
+        return False
+    if s['_hi']:
+        if not (x >= -<double>b.p['hyst']):
+            return False
+    elif x > <double>b.p['hyst']:
+        return False
+    if 'damping' in b._bind:
+        base = b.base_damping
+        stop = b.stop_damping
+        cs._held = False
+        if gates is not None:
+            cs._scope = False
+        row.writers['damping'](base + (stop - base))
+        cs._scope = True
+    return True
 
 
 cdef class Plan:
@@ -86,7 +137,7 @@ cdef class Plan:
                        for i in range(self.period)] if self.period else [rows]
 
     def stats(self):
-        return [sum(r.kind == k for r in self.phases[0]) for k in range(3)]
+        return [sum(r.kind == k for r in self.phases[0]) for k in range(5)]
 
     def run(self, w, gates, cs):
         cdef Row row
@@ -116,13 +167,17 @@ cdef class Plan:
             before = deepcopy(row.beh.s) if candidate else None
             if row.kind:
                 q = pos[row.joint]
-                if row.kind == 1:
+                if row.kind != 2:
                     row.inp['joint'] = q
                     row.inp['t'] = row.readers[1][1]()
                 else:
                     row.inp['door'] = q
-                if idle(row, q) and (gates is not None or not row.beh._qtrees):
-                    continue
+                if gates is not None or not row.beh._qtrees:
+                    if row.kind == 3:
+                        if rocker_at_stop(row, q, gates, cs):
+                            continue
+                    elif idle(row, q):
+                        continue
             else:
                 for role, read in row.readers:
                     row.inp[role] = read()

@@ -449,6 +449,18 @@ class AimThermometer(Behavior):
                       fever=False, docked=False, aim_target="", aim_dist_mm=-1.0, aim_ok=False, readings=[],
                       _vals={k: float(v) for k, v in p["values"].items()}, _pulled=False, _done=-1.0, _off=-1.0, _light=[0.0, 0.0, 0.0, 0.0])
 
+    def _needs_cover(self, inp):
+        # A ray can affect _aim only when a target is in measuring range.
+        o, R = inp["probe"]
+        axis = R[:, 2]
+        for q, _ in inp["targets"].values():
+            along = float((q - o) @ axis)
+            if not (along <= 0 or along > self.p["dist_max"]):
+                return True
+        return False
+
+    _read_if = {"covers": (("probe", "targets"), _needs_cover)}
+
     # ---- geometry
     def _aim(self, inp):
         """Who the optical axis points at: returns (target name or '', distance along the axis, reason). An empty reason means a valid
@@ -1379,6 +1391,9 @@ class DetachableLid(_Attach):
                 "frames, the two body names can be bound directly (using the relative position at binding).")
     inputs = dict(force=In("constraint_force", "weld constraint"), lid=In("frame_pose", "frame lid on the lid (or the lid body)"),
                   seat=In("frame_pose", "frame seat on the container mouth (or the container body)"))
+    # While attached, release depends only on the weld force. Read fresh
+    # geometry when the next update starts detached, including after restore.
+    _read_if = dict.fromkeys(('lid', 'seat'), ((), lambda b, inp: not b.s["attached"]))
     params = dict(release_force=(4.0, "N", "detaches when the constraint force exceeds this (must exceed the lid's weight)"), tol=(0.008, "m", "position tolerance when put back"),
                   tol_deg=(15.0, "°", "tilt tolerance when put back"), rearm=(0.02, "m", "after detaching, it must be taken this far away before it can lock again"),
                   hold_s=(0.02, "s", "the threshold must be exceeded this long to detach"),
@@ -2063,6 +2078,9 @@ class Hanging(_Attach):
                 "the constraint's body1, and capture must be bound.")
     inputs = dict(force=In("constraint_force", "weld constraint"), loop=In("frame_pose", "frame loop on the item's hanging loop (or the item body)"),
                   hooks=In("frame_pose", "hook frames (one or more)", many=True))
+    # While attached, release depends only on the weld force. Read fresh
+    # geometry when the next update starts detached, including after restore.
+    _read_if = dict.fromkeys(('loop', 'hooks'), ((), lambda b, inp: not b.s["hanging"]))
     params = dict(lift_force=(0.5, "N", "comes off when the constraint pulls the item down harder than this (lifted)"),
                   break_force=(25.0, "N", "comes off when the total constraint force exceeds this (yanked off)"),
                   tol=(0.015, "m", "distance tolerance between loop and hook when hung back"),

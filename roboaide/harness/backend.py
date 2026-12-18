@@ -312,7 +312,15 @@ class MujocoBackend:
         if pen is not None:                                  # penetration monitor over the whole episode (only records and warns, does not change grading)
             pen.tick()
         if self.service is not None:
-            self.service.sample(self)
+            # A service observes the completed step. Share the contact check
+            # across its read-only queries, never across an action or a tick.
+            record = contacts.Contacts.of(self.model, self.data)
+            previous = record._scope
+            record._scope, record._held = True, False
+            try:
+                self.service.sample(self)
+            finally:
+                record._scope, record._held = previous, False
 
     # reporting window of contact forces (s): proximity()["forces"] gives the maximum per body part over this long, so grading samples (10 Hz)
     # do not miss a short impact

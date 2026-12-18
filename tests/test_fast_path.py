@@ -115,6 +115,74 @@ class IntervalTests(unittest.TestCase):
             ev.finish({'steps': 0})
 
 
+class DeviceDemandTests(unittest.TestCase):
+    def test_force_releases_before_detached_geometry_is_needed(self):
+        import mujoco
+
+        from roboaide.behaviors import World, devices  # noqa: F401
+
+        class Force(World):
+            def _eqforce(self, e):
+                return (60., 0., 0.)
+
+        for kind, state, frame, ports in [
+            ('Hanging', 'hanging', 'loop', dict(loop='lid', hooks=['seat'])),
+            ('DetachableLid', 'attached', 'lid', dict(lid='lid', seat='seat')),
+        ]:
+            with self.subTest(kind=kind):
+                m = mujoco.MjModel.from_xml_string('''<mujoco><option timestep=".001"/><worldbody>
+                    <body name="seat"><geom size=".1"/></body>
+                    <body name="lid"><freejoint/><geom size=".1"/></body>
+                    </worldbody><equality><weld name="hold" body1="seat" body2="lid"/></equality></mujoco>''')
+                d = mujoco.MjData(m)
+                mujoco.mj_forward(m, d)
+                w = Force(m, d, [dict(name='item', type=kind, every_s=.001, params=dict(hold_s=.002),
+                                      bind=dict(weld='hold', force='hold', **ports))])
+                b = w.behaviors['item']
+                w.step()
+                self.assertTrue(b.s[state])
+                self.assertIsNone(b._inp[frame])
+                snap = w.capture_state()
+                for _ in range(2):
+                    w.restore_state(snap)
+                    w.step()
+                    self.assertFalse(b.s[state])
+                    self.assertFalse(d.eq_active[0])
+                    d.qpos[0] = .4
+                    mujoco.mj_forward(m, d)
+                    w.step()
+                    self.assertEqual(b._inp[frame][0][0], .4)
+                    self.assertTrue(b.s['_away'])
+
+    def test_thermometer_checks_cover_at_range_boundary(self):
+        import mujoco
+
+        from roboaide.behaviors import World, devices  # noqa: F401
+
+        class Rays(World):
+            def _reader(self, kind, target, who):
+                if kind == 'mesh_ray_distance':
+                    return read, {}
+                return super()._reader(kind, target, who)
+
+        read = unittest.mock.Mock(return_value=.02)
+        m = mujoco.MjModel.from_xml_string('''<mujoco><option timestep=".001"/><worldbody>
+            <body name="probe"><joint name="trigger" type="slide" range="0 .01"/><geom size=".01"/></body>
+            <body name="target" quat="0 1 0 0"><freejoint/><geom size=".01"/></body></worldbody></mujoco>''')
+        d = mujoco.MjData(m)
+        mujoco.mj_forward(m, d)
+        w = Rays(m, d, [dict(name='t', type='AimThermometer', every_s=.001,
+                            bind=dict(trigger='trigger', probe='probe', targets={'a': 'target'}, covers={'a': ['target', 'target']}),
+                            params=dict(values={'a': 37.}, lcd_images=False))])
+        for z, ray, expected in [(1., .02, False), (.05, .02, False), (.05, -1., True), (.051, -1., False)]:
+            d.qpos[3] = z
+            mujoco.mj_forward(m, d)
+            read.return_value = ray
+            w.step()
+            self.assertEqual(w.behaviors['t'].s['aim_ok'], expected)
+        self.assertEqual(read.call_count, 2)
+
+
 class OutletTests(unittest.TestCase):
     def test_ordered_hits_and_serial_fallbacks(self):
         import mujoco
@@ -194,6 +262,38 @@ class DispatchTests(unittest.TestCase):
             plan.run(w, None, cs)
         self.assertEqual(events, [2., {'hold': 2.}, {}])
 
+    def test_rocker_and_dial_writes_across_thresholds(self):
+        from roboaide.behaviors.devices import BistableRocker, StopDetent
+
+        q = np.zeros(1)
+        switch = BistableRocker('rocker', {})
+        switch.mid, switch.half, switch.k = 0., 1., 2.
+        switch.base_damping, switch.stop_damping = .0123, .233
+        switch._bind = {'damping': 'd'}
+        switch.s.update(_hi=False, _armed=False, toggle_count=0)
+        dial = StopDetent('dial', {})
+        dial.stops, dial.gap, dial.k = [-1., 0., 1.], 1., 2.
+        dial.s.update(index=1, settled=True, change_count=0)
+        refs = deepcopy([switch, dial])
+        writes = []
+        readers = [('joint', partial(q.item, 0)), ('t', lambda: w.data.time)]
+        writers = {k: lambda v, k=k: writes.append((k, v)) for k in ('damping', 'spring')}
+        w = SimpleNamespace(data=SimpleNamespace(qpos=q, time=0., tree_awake=np.ones(1)), dt=.001,
+                            _order=[(b, 1, readers, writers, {}) for b in [switch, dial]])
+        gates = [(None, {})] * 2
+        plan = _accelerated.Plan(w, gates)
+        cs = SimpleNamespace(_scope=True, _held=False)
+        for w.k, x in enumerate([-1., -1., -.96, -.95, -.54, -.12, .10, .11, .54, .55, .96, 1., .9, -.1, -.11, -1.]):
+            q[0], w.data.time = x, w.k * .001
+            inp = {'joint': x, 't': w.data.time}
+            expected = [item for b in refs for item in (b.step(inp, .001) or {}).items()]
+            writes.clear()
+            plan.run(w, gates, cs)
+            self.assertEqual(writes, expected)
+            for ref, (b, *_, values) in zip(refs, w._order):
+                self.assertEqual(ref.s, b.s)
+                self.assertEqual(inp, values)
+
     def test_ordered_activity(self):
         from roboaide.behaviors.devices import Latch, SpringReturnButton
 
@@ -217,7 +317,7 @@ class DispatchTests(unittest.TestCase):
         candidate, writes = fixture()
         gates = [(None, {})] * 3
         plan = _accelerated.Plan(candidate, gates)
-        self.assertEqual(plan.stats(), [1, 1, 1])
+        self.assertEqual(plan.stats()[:3], [1, 1, 1])
         cs = SimpleNamespace(_scope=True, _held=False)
         for k in range(1, 1001):
             for w in (original, candidate):
