@@ -391,10 +391,16 @@ def _world(model, data, rows, frames, fields, dropped, max_drop=200):
 
 
 def prime(world):
-    """Every behaviour's step outputs once (as the first World.step writes them for behaviours due on it), without a physics step."""
+    """Initialize outputs without a physics step. The initial rocker alignment can repeat this pass."""
+    from roboaide.behaviors.devices import PressFitPlug
+
     for beh, every, readers, writers, inp in world._order:
         for r, f in readers:
             inp[r] = f()
+        if type(beh) is PressFitPlug:
+            # The liquid controller needs the current seal, not a fictitious interval of load or rest.
+            beh.refresh_seat(inp)
+            continue
         out = beh.step(inp, world.dt * every)
         for r, v in (out or {}).items():
             writers[r](v)

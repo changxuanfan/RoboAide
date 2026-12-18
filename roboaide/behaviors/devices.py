@@ -2977,7 +2977,8 @@ class PressFitPlug(_Attach):
         on = self._setup(info, "lid", [info["seat"]])
         self.s.update(attached=on, seated=on, detach_count=0, attach_count=0, _over=0.0, _grace=0.0, _still=0.0, _lastrel=None)
 
-    def step(self, inp, dt):
+    def refresh_seat(self, inp):
+        """Read the seat and relative position without advancing timers or changing the weld."""
         s, p = self.s, self.p
         (pl, Rl), (ps, Rs) = inp["lid"], inp["seat"]
         # stopper position in the seat frame (speed relative to the container, so carrying the flask does not matter)
@@ -2986,8 +2987,13 @@ class PressFitPlug(_Attach):
             r = r - self.rel
         dist = float(np.linalg.norm(r))
         ang = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(np.asarray(Rl)[:, 2], np.asarray(Rs)[:, 2]))))))
-        last, s["_lastrel"] = s["_lastrel"], r.tolist()
+        s["_lastrel"] = r.tolist()
         s["seated"] = dist < p["tol"] and ang < p["tol_deg"]
+
+    def step(self, inp, dt):
+        s, p = self.s, self.p
+        last = s["_lastrel"]
+        self.refresh_seat(inp)
         if s["attached"]:
             fx, fy, fz = inp["force"]
             if s["_grace"] > 0:
