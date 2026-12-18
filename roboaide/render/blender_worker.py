@@ -3488,7 +3488,7 @@ for line in sys.stdin:
         stat["phases"] = phase_summary()
         if unresolved:
             stat["unresolved"] = sorted(unresolved)
-        previous_image = repeat_view.remember(image_key, views[0]["out"], stat)
+        previous_image = repeat_view.remember(image_key, views[0]["out"], stat, prior_image)
         print("@@STAT", json.dumps(stat), flush=True)
         gpu_handoff.first_frame_done(MACHINE.get("first_frame_flag"))     # a scheduler may share the card from now on
         print("@@DONE", views[-1]["out"], flush=True)

@@ -49,3 +49,31 @@ class RepeatView(TestCase):
             self.assertIsNone(repeat_view.signature(self.row, dict(self.settings, **{key: value})))
         self.row['views'] *= 2
         self.assertIsNone(self.key())
+
+    def test_interleaved_eyes_use_their_own_pixels_and_expire_together(self):
+        out = self.root / 'camera.jpg'
+        old = None
+        keys = []
+        for i in range(3):
+            self.row['views'][0]['camera']['pos'][0] = i
+            keys.append(self.key())
+            out.write_bytes(bytes([i]))
+            old = repeat_view.remember(keys[-1], out, {}, old)
+        for i, key in enumerate(keys):
+            self.assertTrue(repeat_view.repeat(old, key, out))
+            self.assertEqual(out.read_bytes(), bytes([i]))
+        self.row['state']['visible:screen'] = False
+        old = repeat_view.remember(self.key(), out, {}, old)
+        for key in keys:
+            self.assertFalse(repeat_view.repeat(old, key, out))
+
+    def test_stills_share_one_bounded_budget(self):
+        out = self.root / 'camera.jpg'
+        first = self.key()
+        out.write_bytes(b'a' * (repeat_view._LIMIT // 2 + 1))
+        old = repeat_view.remember(first, out, {})
+        self.settings['exposure'] = -.5
+        current = self.key()
+        old = repeat_view.remember(current, out, {}, old)
+        self.assertFalse(repeat_view.repeat(old, first, out))
+        self.assertTrue(repeat_view.repeat(old, current, out))
