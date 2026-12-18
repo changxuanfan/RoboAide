@@ -10,6 +10,7 @@
     run <task dir> --script F.json  runs one episode with a scripted agent (multiprocess, isolated); --robot-model uses a real model;
                                     --robot changes the robot, --profile the tool profile, --images the image backend, --budget-s the
                                     budget (all written to the manifest)
+    review <dir or tar>             inspect production motion, contact and instability records without replay
     grade <dir or tar>              score a production run or batch offline, writing JSON lines to stdout
     replay <episode dir>            grade a production run or check an existing Debug grade
     resume <episode dir>            continues an interrupted episode
@@ -224,10 +225,10 @@ def cmd_grade(a):
             stack.enter_context(contextlib.redirect_stdout(sys.stderr))
             if a.fast_devices:
                 stack.enter_context(fast_devices())
-            for result in reports(a.run_dir):
+            for result in reports(a.run_dir, reuse=a.reuse, review_only=a.review_only):
                 print(json.dumps(result, ensure_ascii=False, allow_nan=False), file=output, flush=True)
     except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
-        print(f"Cannot grade recording: {exc}", file=sys.stderr)
+        print(f"Cannot read or grade recording: {exc}", file=sys.stderr)
         return 2
     return 0
 
@@ -452,7 +453,12 @@ def main(argv=None):
     p.add_argument("run_dir")
     p.add_argument("--fast-devices", action="store_true", help="use the original compiled device dispatch")
     p.add_argument("--output", help="new JSON Lines file, defaults to stdout")
-    p.set_defaults(fn=cmd_grade)
+    p.add_argument("--reuse", help="trusted prior grade JSONL, replay only recordings missing a matching verified result")
+    p.set_defaults(fn=cmd_grade, review_only=False)
+    p = sub.add_parser("review", help="report production facts without simulation or scoring")
+    p.add_argument("run_dir")
+    p.add_argument("--output", help="new JSON Lines file, defaults to stdout")
+    p.set_defaults(fn=cmd_grade, fast_devices=False, reuse=None, review_only=True)
     p = sub.add_parser("replay"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_replay)
     p = sub.add_parser("resume"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_resume)
     p = sub.add_parser("synthetic"); p.add_argument("paths", nargs="*"); p.set_defaults(fn=cmd_synthetic)

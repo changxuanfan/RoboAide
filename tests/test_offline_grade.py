@@ -132,6 +132,26 @@ class OfflineGradeTests(TestCase):
         self.assertEqual(runner.replay(folder)['grade']['success'], result['grade']['success'])
         self.assertFalse((folder / 'workspace').exists())
 
+    def test_review_skips_runtime_and_scene(self):
+        event = dict(person='resident', part='arm', first_step=10, last_step=14, peak_n=9., peak_step=11)
+        def run(client):
+            client.call('wait', {'seconds': .3})
+            client.ep.log.event(dict(src='physics', type='direct_contact', **event))
+            client.call('done', {})
+        _, _, folder = runner.run_inproc(offline._task_path('D02-06', 0), NS(run=run),
+                                        runs_root=self.root, run_id='sample', scene_options={'images': 'mujoco'})
+        arc = Path(records.seal(folder))
+        output = self.root / 'review.jsonl'
+        with patch.object(runner, 'verify_runtime', side_effect=AssertionError('runtime')), \
+                patch.object(runner, 'build_episode', side_effect=AssertionError('replay')):
+            self.assertEqual(cli.main(['review', str(arc), '--output', str(output)]), 0)
+        report = json.loads(output.read_text())
+        self.assertFalse(report['graded'])
+        self.assertNotIn('grade', report)
+        self.assertEqual(report['direct_contacts'], [event])
+        self.assertEqual(report['motion']['frames'], 7)
+        self.assertEqual(report['recorded_steps'], 300)
+
     def test_production_batch_cli(self):
         folder, _ = self.production()
         tar = Path(records.seal(folder))
@@ -144,9 +164,32 @@ class OfflineGradeTests(TestCase):
         report = json.loads(scores.read_text())
         self.assertEqual(report['sha256'], row['sha256'])
         self.assertTrue(report['grade']['success'])
+        with patch.object(production_grade, '_simulate', side_effect=AssertionError('replay')):
+            previous = self.root / 'next.jsonl'
+            self.assertEqual(cli.main(['grade', str(self.root), '--reuse', str(scores), '--output', str(previous)]), 0)
+            self.assertEqual(json.loads(previous.read_text()), dict(report, reused=True))
+            self.assertEqual(next(production_grade.reports(folder, reuse=previous))['grade'], report['grade'])
         index.write_text(json.dumps(dict(row, sha256='0' * 64)) + '\n')
         with self.assertRaisesRegex(records.RunModeError, 'Changed batch archive'):
             list(production_grade.reports(self.root))
+
+    def test_reuse_checks_score_receipt_and_recording(self):
+        folder, _ = self.production()
+        report = production_grade.grade(folder)
+        scores = self.root / 'scores.jsonl'
+        scores.write_text(json.dumps(dict(report, grade=dict(report['grade'], success=False))) + '\n')
+        with self.assertRaisesRegex(records.RunModeError, 'Invalid prior score'):
+            list(production_grade.reports(folder, reuse=scores))
+        scores.write_text(json.dumps(report) + '\n')
+        receipt = records.read_result(folder)
+        receipt['recording']['robot_truth_leaks'] = 1
+        (folder / records.RESULT).write_text(json.dumps(receipt))
+        revised = next(production_grade.reports(folder, reuse=scores))
+        self.assertFalse(revised['reused'] or revised['grade']['valid'])
+        with (folder / records.MOTION).open('ab') as stream:
+            stream.write(b'corrupt')
+        with self.assertRaisesRegex(records.RunModeError, 'Changed file'):
+            next(production_grade.reports(folder, reuse=scores))
 
     def test_instability_reset_reports_invalid_without_claiming_verified(self):
         original = _Room.step
@@ -192,8 +235,28 @@ class OfflineGradeTests(TestCase):
         self.assertFalse(report['grade']['success'])
         self.assertEqual((report['steps'], report['unused_steps']), (30, 270))
         self.assertTrue(report['full_capture_rechecked'])
-        self.assertEqual([(flag, b.tick) for flag, b in self.runs], [(True, 300), (False, 30), (True, 300)])
+        self.assertEqual([(flag, b.tick) for flag, b in self.runs], [(True, 300), (False, 300)])
         self.assertEqual(self.production(debug=True)[1]['terminated'], report['grade']['terminated'])
+
+    def test_terminal_replay_detects_tail_divergence(self):
+        self.fail_at = 30
+        folder, _ = self.production()
+        original = _Room.state_hash
+        with patch.object(_Room, 'state_hash', lambda b: 'different' if b.tick > 200 else original(b)):
+            with self.assertRaisesRegex(records.RunModeError, 'Physics mismatch at call 2'):
+                production_grade.grade(folder)
+
+    def test_terminal_at_opening_and_final_call(self):
+        folder, _ = self.production()
+        for self.fail_at in (0, 200, 300):
+            with self.subTest(tick=self.fail_at):
+                report = production_grade.grade(folder)
+                self.assertEqual(report['steps'], self.fail_at)
+                self.assertEqual(report['unused_steps'], 300 - self.fail_at)
+                self.assertTrue(report['verified'])
+                self.assertEqual(report['grade']['terminated'], 'fail_rule:G1')
+                self.assertEqual(report['grade']['efficiency']['robot_calls'], report['calls'])
+        self.assertEqual(len(self.runs), 4)
 
     def test_production_rejects_torn_and_diverging_trajectories(self):
         folder, _ = self.production(external=True)

@@ -166,6 +166,8 @@ class Episode:
         self.capture_only = capture_only  # restricted standalone v2 scripts
         self.deferred = deferred  # live Agent tools, workspace, recovery and visual timeline
         self.ungraded = capture_only or deferred
+        self.verify_tail = False
+        self.credit_end = None
         self.recording = None
         self._direct = None
         if deferred and hasattr(backend, "_cap_part"):
@@ -459,6 +461,18 @@ class Episode:
             self.event("harness", "fail_rule", rule=r["id"], terminal=r["terminal"])
             if r["terminal"] and s["over"] is None:
                 self._end("fail_rule:" + r["id"])
+
+        if self.verify_tail and (s["over"] or "").startswith("fail_rule:"):
+            # Workspace-free production replay only. Finish the original action (including
+            # robot busy/abort handling) and verify its real end hash. Freeze credit here.
+            if self.log.dir or not s["graded"] or self.credit_end is not None:
+                raise RuntimeError("Invalid terminal replay state")
+            self.credit_end = s["calls"], s["steps"]
+            self.grade = copy.deepcopy(self.grade)
+            self.penetration = copy.deepcopy(getattr(self, "penetration", None))
+            self.ungraded = self.deferred = self.b.capture_only = True
+            self._warm_hand = self.sim_time() < .01 and self.b.info.get("robot") == "g1"
+            s["over"] = None
 
     # ---------------- one call of the robot ----------------
     def _log_call(self, row):

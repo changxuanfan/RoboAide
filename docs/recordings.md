@@ -39,7 +39,18 @@ python -m roboaide.harness grade runs/episode.tar --output scores.jsonl
 
 The command writes one JSON object per recording to a new file or to stdout. For a batch it processes the archives listed in `index.jsonl`. Check the exit code before aggregation. A failure can leave partial output. The archive and index stay unchanged. A pending receipt has `recording.graded=false` in `result.json`. Its index row has `graded=false` and null score fields. Join the output by `run_id` and check `grade.valid`, `grade.success` and `grade.milestone_score`. The `verified` flag reports replay integrity.
 
-Capture still enforces runtime limits and stops for simulation instability. Task rules cannot stop the live Agent. Offline replay evaluates the action journal in physics, including contacts, safety, attribution and terminal rules. It skips model calls, Python execution and image generation. A terminal rule ends credit at the triggering step, even during an action. In that case a second pass checks the entire trajectory, including the uncredited `unused_steps`. Budget for replay separately from capture.
+Capture still enforces runtime limits and stops for simulation instability. Task rules cannot stop the live Agent. Offline replay evaluates the action journal in physics, including contacts, safety, attribution and terminal rules. It skips model calls, Python execution and image generation. A terminal rule ends credit at the triggering step, even during an action. The evaluator freezes the grade at that step and checks every remaining call boundary in the same pass. This verifies the uncredited `unused_steps` against the original action hashes. It does not independently reproduce a mid-action failure twice. Budget for replay separately from capture.
+
+To inspect recorded facts without building a scene, or to resume a scoring batch with trusted prior results, run:
+
+```bash
+python -m roboaide.harness review runs/episode.tar --output facts.jsonl
+python -m roboaide.harness grade runs/episode.tar --reuse scores.jsonl --output updated.jsonl
+```
+
+Both commands also accept an episode directory or batch. `review` checks the core file hashes and call clocks and reports Motion timing, direct contacts, efficiency and recorded instability. It produces no task or safety verdict. An empty contact list only means there are no such events in the log.
+
+Use `--reuse` only with your own trusted score output from this version. It validates the prior score checksum, recording receipt and file hashes, task and runtime. Checksums cannot authenticate a score. Matching rows have `reused=true` and retain the original replay timings. Missing rows run normal grading. Omit the option for independent verification. Keep scores outside the recording.
 
 The Python APIs return a recording receipt for production. Call `production_grade.grade(path)` for the score, or pass the completed episode object for an in-memory `run_inproc` recording.
 
