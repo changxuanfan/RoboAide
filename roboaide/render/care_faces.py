@@ -35,13 +35,15 @@ MOUNTS = {
 
 def bind(table, look, worlds):
     """Only deployed S01 output ports. Existing explicit targets always win."""
+    from roboaide.behaviors.devices import CallSystem, Display
+
     assets = {a['body']: (a.get('object'), a.get('part')) for a in look.get('assets', ())}
     for world in worlds:
         for device in getattr(world, 'behaviors', {}).values():
             ports = getattr(device, '_bind', {})
-            if type(device).__name__ == 'Display':
+            if isinstance(device, Display):
                 keys = (ports.get('screen'),)
-            elif type(device).__name__ == 'CallSystem':
+            elif isinstance(device, CallSystem):
                 keys = ports.get('indicators') or ()
             else:
                 continue
@@ -52,7 +54,7 @@ def bind(table, look, worlds):
                 if assets.get(body) != (obj, part):
                     continue
                 lcd = key.endswith('_lcd')
-                if lcd != (type(device).__name__ == 'Display'):
+                if lcd != (isinstance(device, Display)):
                     continue
                 if key == 'thermometer_lcd' and assets.get('thermometer_thermometer_glass_01_obj_00') != (
                         'thermometer', 'thermometer_glass_01_obj_00'):
