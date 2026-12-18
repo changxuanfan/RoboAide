@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock
 
-from roboaide.harness import records, runner
+from roboaide.harness import config, records, runner
 from roboaide.harness.episode import Episode
 from tests.test_record_episode import World, task
 
@@ -58,6 +58,29 @@ class MotionLogTests(TestCase):
         header, frames = records.read_motion(ep.log.dir)
         self.assertEqual(header['tier'], 'compact')
         self.assertEqual([round(t, 3) for t, _ in frames], [0., .1, .124])
+
+    def test_one_motion_format_across_modes_and_resume(self):
+        self.assertNotIn("motion", config.MACHINE_DEFAULTS)
+        for debug, capture in ((False, False), (True, False), (False, True)):
+            with self.subTest(debug=debug, capture=capture), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                if not capture:
+                    (root / records.MANIFEST).write_text(json.dumps(dict(scene=dict(id='s02'), debug=debug)))
+                ep = Episode(task(), World(), records.EpisodeRecords(folder), debug=debug, capture_only=capture)
+                try:
+                    for tick in range(1043):
+                        if tick == 455 and not capture:
+                            ep.log.close()
+                            ep.log = records.EpisodeRecords(folder)
+                            ep.log.resumed({})
+                        ep.b.t = tick / 1000
+                        ep.b.data.qpos[0] = ep.b.t
+                        ep._frame(force=tick in (0, 1042))
+                finally:
+                    ep.log.close()
+                header, frames = records.read_motion(folder)
+                self.assertEqual((header['fps'], header['dtype'], header['eps']), (10, '<f4', 1e-4))
+                self.assertEqual([round(t * 1000) for t, _ in frames], [*range(0, 1001, 100), 1042])
 
     def test_online_logs_still_include_visual_events_and_full_response(self):
         ep = self.episode(capture=False)

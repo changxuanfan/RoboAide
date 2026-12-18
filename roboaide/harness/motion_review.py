@@ -369,7 +369,7 @@ def review_recording(run_dir):
         info = folder.lstat()
         _require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o022,
                  'Expected a private local directory')
-        _require(not any(os.path.lexists(folder/n) for n in ('result.json', 'checkpoint.bin', 'checkpoint.prev.bin')),
+        _require(not any(os.path.lexists(folder/n) for n in ('result.json', 'resume.bin', 'resume.bin.tmp', 'checkpoint.bin', 'checkpoint.prev.bin')),
                  'Expected an ungraded recording')
         with _member(folder, 'recording.json') as f:
             receipt = _json(f.read(65536))

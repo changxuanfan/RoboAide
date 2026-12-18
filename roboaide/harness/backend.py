@@ -233,8 +233,7 @@ class MujocoBackend:
     def enable_sleep(self, tolerance=None, threads=0):
         """Turns on body sleeping (roboaide.physics.speed): step() then steps with sim_speed.step. threads > 0 gives this data a thread pool
         (results identical bit for bit to a single thread).
-        Sleeping and checkpoints / replay: the sleep state of the kinematic trees is not part of mj_getState, so capture() and restore() wake
-        every tree first, and state_hash() includes the sleep state."""
+        Sleep state is separate from mj_getState. Recovery includes tree counters and cached contacts."""
         from roboaide.physics import speed as sim_speed
         sim_speed.setup(self.model, self.data)
         self.model.opt.sleep_tolerance = sim_speed.SLEEP_TOL if tolerance is None else tolerance     # play's tolerance (speed.SLEEP_TOL)
@@ -244,21 +243,6 @@ class MujocoBackend:
 
     def _sleep_state(self):
         return np.array(self.data.tree_asleep).copy() if self.sleep else None
-
-    def _wake_all(self):
-        """Wakes every kinematic tree and aligns the "previous control" of the holding actuators sim_speed watches with the current ctrl.
-        Saving and restoring both go on from this all-awake state: the sleep state (data.tree_asleep: whether each tree sleeps and how many
-        steps until it does) is not part of mj_getState and stays as it was after mj_setState. Writing tree_asleep back is enough most of the
-        time, but it was measured not to match in some cases (a checkpoint 20 steps after building, a tree about to fall asleep one step off);
-        waking everything is identical bit for bit every time.
-        Cost: for a fraction of a second after a checkpoint everything is awake (about 1 s more wall time over 200 steps on the full S01),
-        which is why checkpoints are taken some simulated seconds apart and not after every call (Episode._checkpoint)."""
-        if not self.sleep:
-            return
-        self._sim_speed.wake_all(self.model, self.data)
-        w = self._sim_speed._WATCH.get(id(self.model))
-        if w is not None and len(w["act"]):
-            w["last"] = self.data.ctrl[w["act"]].copy()
 
     attrib = None               # the attribution ledger (attribution.Attribution); started at Episode.begin
 
@@ -340,16 +324,22 @@ class MujocoBackend:
         hist, t = self._force_hist, self.t
         if n:
             g = T.geom
-            ok = g >= 0                                # a flex side has geom -1: it is neither a resident shape nor a robot geom
-            gs = np.where(ok, g, 0)
-            cap, rob = self._cap[gs] & ok, self._rob[gs] & ok
-            direct = (cap[:, 0] & rob[:, 1]) | (cap[:, 1] & rob[:, 0])
-            hit = np.flatnonzero(direct if select is None else select(T, cap, direct))
-            if len(hit):
+            from roboaide import acceleration
+            native = acceleration.current()
+            if native is not None and select is None and g.dtype == np.dtype('long'):
+                rows = native.touch_rows(g, self._rob.view('u1'), self._cap.view('u1'))
+            else:
+                ok = g >= 0
+                gs = np.where(ok, g, 0)
+                cap, rob = self._cap[gs] & ok, self._rob[gs] & ok
+                direct = (cap[:, 0] & rob[:, 1]) | (cap[:, 1] & rob[:, 0])
+                hit = np.flatnonzero(direct if select is None else select(T, cap, direct))
+                rows = [(i, int(g[i, 0]) if cap[i, 0] else int(g[i, 1])) for i in hit]
+            if rows:
                 acc = {}
-                for i in hit:
+                for i, geom in rows:
                     f6 = T.force(i)
-                    part = self._cap_part[int(g[i, 0]) if cap[i, 0] else int(g[i, 1])]
+                    part = self._cap_part[geom]
                     acc[part] = acc.get(part, 0.0) + abs(float(f6[0]))
                 hist.extend((t, p, v) for p, v in acc.items())
                 for p in acc:
@@ -865,26 +855,43 @@ class MujocoBackend:
             base[key] = generic.baseline(mb, self.PRIVATE_OWN["resident"])
         return generic.save(mb, self.PRIVATE_OWN["resident"], base[key])
 
+    def prepare_recovery(self):
+        """Fingerprint large constant tables at the opening, before any agent actions."""
+        generic = self._generic()
+        self._private_base = {}
+        for name, own in self.PRIVATE_OWN.items():
+            obj = getattr(self, name)
+            if (type(obj).__module__ or "").startswith(own + ("benchmark.",)):
+                self._private_base[name] = generic.baseline(obj, own)
+        for k, member in enumerate(self.members):
+            self._private_base[f"member{k}"] = generic.baseline(member, self.PRIVATE_OWN["resident"])
+
+    def _feedback(self):
+        # After mj_step these observations still describe the force/position stage
+        # just before integration. A fresh mj_forward would feed the controller
+        # slightly different gravity compensation on its very next step.
+        d = self.data
+        fields = ("qfrc_bias", "qfrc_actuator", "qacc", "actuator_force", "sensordata",
+                  "site_xmat", "site_xpos", "cam_xmat", "cam_xpos")
+        feedback = {k: getattr(d, k).copy() for k in fields}
+        ids = sorted(self.robot_bodies)
+        return feedback, ids, {k: getattr(d, k)[ids] for k in ("xpos", "xmat", "xquat", "xipos")}
+
     def capture(self):
-        """The complete state: the engine and behaviour layer (sim), the resident, the robot, the contact-force history the grader's
-        "sustained force" rules read, attribution. With sleeping enabled every body is woken first and the episode itself goes on
-        from that all-awake state, so the checkpoint is a point of the episode's own trajectory (see _wake_all)."""
+        """Read state at a call boundary. Never forward, restore or wake the live scene."""
         el = self.resident.capture_state() if hasattr(self.resident, "capture_state") else None
-        # The behaviour layer applies its own checkpoint to itself. Restoring rewrites what it derives from its state (body masses from
-        # the amounts of liquid, the engine's mass-dependent constants, its caches); between two checkpoints those follow lazily, with
-        # write thresholds. Doing the same here makes the room that goes on identical to a room restored from this checkpoint.
         sim_state = self.sim.capture_state()
-        self.sim.restore_state(sim_state)
-        self._settle_derived()
-        self._obs_k = -1                                    # the cached observables were computed before that; a restored room has none either
         sl = self._sleep_state()
-        out = dict(sim=sim_state, resident=el, robot=self.robot.capture_state(), up=copy.deepcopy(self._up),
+        out = dict(sim=sim_state, feedback=self._feedback(), actuator_limits=self.model.actuator_forcerange.copy(), resident=el, robot=self.robot.capture_state(), up=copy.deepcopy(self._up),
                     resident_private=self._private("resident"), robot_private=self._private("robot"), sim_private=self._private("sim"),
                     force=dict(hist=list(self._force_hist), since=dict(self._force_since)), physics=self._step_module().capture_state(self.data),
                     speed_hist=list(self._speed_hist), last_speed=self.last_speed,
                     scene_parts={k: self._generic().save(o, ()) for k, o in (self.scene_parts or {}).items()},
-                    aux=dict(calls_seen=self._calls_seen, sounds_seen=self._sounds_seen, attr_k=getattr(self, "_attr_k", 0)), sleep=None if sl is None else [int(x) for x in sl],
+                    aux=dict(calls_seen=self._calls_seen, sounds_seen=self._sounds_seen, attr_k=getattr(self, "_attr_k", 0)), sleep=sl,
                     attrib=self.attrib.capture() if self.attrib is not None else None)
+        if sl is not None:
+            out["contacts"] = contacts.Contacts.of(self.model, self.data).capture_state()
+            out["prev_ctrl"] = copy.deepcopy(self._sim_speed._WATCH.get(id(self.model), {}).get("last"))
         if self.service is not None:
             out["service"] = copy.deepcopy(self.service.state)
         if self.members:                                    # only with household members: a room without them keeps its checkpoint as before
@@ -895,6 +902,7 @@ class MujocoBackend:
 
     def restore(self, st):
         from . import capture as generic
+        self.model.actuator_forcerange[:] = st["actuator_limits"]
         self.sim.restore_state(st["sim"])
         if st["resident"] is not None:
             self.resident.restore_state(st["resident"])
@@ -930,7 +938,16 @@ class MujocoBackend:
         self._step_module().restore_state(self.data, st["physics"])
         for k, blob in (st.get("scene_parts") or {}).items():
             generic.graft(self.scene_parts[k], blob)
-        self._settle_derived()
+        if st.get("sleep") is not None:
+            self._sim_speed.restore_sleep(self.model, self.data, st["sleep"], st["prev_ctrl"])
+            contacts.Contacts.of(self.model, self.data).restore_state(st["contacts"])
+        else:
+            mujoco.mj_forward(self.model, self.data)
+        fields, ids, poses = st["feedback"]
+        for key, value in fields.items():
+            getattr(self.data, key)[:] = value
+        for key, value in poses.items():
+            getattr(self.data, key)[ids] = value
         if self.service is not None:
             self.service.restore(copy.deepcopy(st["service"]))
 
@@ -944,19 +961,9 @@ class MujocoBackend:
         from roboaide.physics import step
         return step
 
-    def _settle_derived(self):
-        """Wake everything and recompute what the engine derives from the state (body poses, contacts, sensor values). Done at the
-        end of a capture and of a restore, so that the room that goes on and the room that is restored hold the same derived
-        values: after a step they lag the positions by one step, and code that reads them before the next step (a robot's
-        controller, the behaviours' inputs) would otherwise see different numbers in the two rooms."""
-        self._wake_all()
-        if not self.sleep:
-            mujoco.mj_forward(self.model, self.data)
-
     def state_hash(self):
         d = self.data
-        # with sleeping on, each tree's sleep state counts too (it is not in qpos / qvel), and so do the contacts recorded for the sleeping
-        # trees (roboaide/physics/contacts.py). capture() and restore() both start the records over (every tree awake, contacts live).
+        # Include the sleep counters and cached contacts that survive a restore.
         extra = (np.asarray(d.tree_asleep).tobytes() + contacts.Contacts.of(self.model, d).digest().encode()) if self.sleep else b""
         return sha(d.qpos.tobytes() + d.qvel.tobytes() + d.mocap_pos.tobytes() + np.float64(d.time).tobytes() + extra)[:16]
 

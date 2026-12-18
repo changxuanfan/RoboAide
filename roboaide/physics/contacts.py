@@ -176,6 +176,8 @@ class Contacts:
         self._prev = None                       # tree_awake after the last update
         self._t = None                          # data.time of the last update
         self._has = np.zeros(nt, bool)          # tree has a record
+        self._digest_ver = None
+        self._digest_prefix = None
         self._rows = None                       # recorded rows (dict of arrays) or None
         self._ver = getattr(self, "_ver", 0) + 1  # bumped whenever _rows changes (the table buffers below follow it)
         self._tbuf, self._tver = None, None     # table assembly buffer: recorded part copied once per record version
@@ -466,13 +468,32 @@ class Contacts:
             return self._eq[e]
         return live or (0.0, 0.0, 0.0)
 
+    def capture_state(self):
+        """Keep sleeping contacts and their forces, excluding derived table buffers."""
+        import copy
+        return {k: copy.deepcopy(getattr(self, k)) for k in
+                ("_prev", "_t", "_has", "_rows", "_eq", "_just", "_qref", "_qrec", "_pose")}
+
+    def restore_state(self, state):
+        self.reset()
+        for key, value in state.items():
+            setattr(self, key, value)
+        self._fp = self._live_fp()
+
     def digest(self):
         """A hash of the records (part of the simulation state when sleep is on)."""
         self._sync()
-        h = hashlib.sha256()
+        # The recorded columns are replaced together on sleep/wake. Cache only their
+        # invariant prefix, never a live measurement, a force buffer or the final digest.
+        if self._digest_ver != self._ver:
+            prefix = hashlib.sha256()
+            if self._rows is not None:
+                for k in _FIELDS[:-1]:
+                    prefix.update(np.ascontiguousarray(self._rows[k]))
+            self._digest_prefix, self._digest_ver = prefix, self._ver
+        h = self._digest_prefix.copy()
         if self._rows is not None:
-            for k in _FIELDS:
-                h.update(np.ascontiguousarray(self._rows[k]).tobytes())
+            h.update(np.ascontiguousarray(self._rows["force"]))
         for e in sorted(self._eq):
             h.update(np.asarray(self._eq[e] or (), float).tobytes())
         h.update(self._has.tobytes())

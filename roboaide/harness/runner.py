@@ -6,8 +6,8 @@ An episode folder while it runs (records.py describes the formats):
                       randomised, the tool profile, constant overrides, the isolation mode
     log.jsonl         every tool call with its result, events, images taken, what the room shows, probes, resumes
     motion.bin        the motion of everything, a few frames per simulated second
-    checkpoint.bin    the newest complete state (and checkpoint.prev.bin, the one before)
-    result.json       written once at the end: the grade
+    resume.bin        one temporary recovery state shared by Production and Debug
+    result.json       production recording receipt or Debug grade
     process.log       stderr of the processes; folded into the log when a process has exited
     workspace/        the robot agent's own folder (the only place it can write)
 """
@@ -20,7 +20,7 @@ import subprocess
 import sys
 import time
 
-from roboaide import paths
+from roboaide import acceleration, paths
 
 from . import RPC_VERSION, VERSION, fetch, records, rules
 from .agent import jail
@@ -45,6 +45,9 @@ def code_version():
     for f in CODE_FILES:
         if os.path.exists(os.path.join(ROOT, f)):
             files[f] = sha_file(os.path.join(ROOT, f))
+    native = acceleration.current()
+    if native is not None:
+        files["device_dispatch"] = sha_file(native.__file__)
     from .agent.util import PUBLIC_MD
     files[os.path.relpath(PUBLIC_MD, ROOT)] = sha_file(PUBLIC_MD)      # the texts the model is given are part of the code version
     git = None
@@ -182,15 +185,20 @@ def episode_budget(overrides=None, budget=None):
 
 
 def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides=None, isolation="jail", run_id=None, observation=None, scene_options=None,
-                tool_profile=None, budget=None, motion="compact", formal=False, *, depth_archive="raw", capture_only=False):
+                tool_profile=None, budget=None, *, formal=False, depth_archive="raw", capture_only=False, batch_run=False, debug_archive=False, engine=None):
     """Make the episode folder with its manifest and the robot agent's workspace. Returns the folder.
     scene_options / tool_profile / budget: episode-level settings laid over the task file (another robot, another tool profile, a
     smaller budget). They go into the manifest; the episode runs by the manifest and so does a replay.
-    depth_archive: "quantized" marks a development batch for post-run depth conversion; raw is unchanged.
-    motion: the tier of the motion record, "compact" or "fine" (records.TIERS).
+    Live observations are temporary. Explicit development debug archives retain raw or quantized observations.
     formal: True only for an episode of a batch that uses no development setting (batch.py); it is what result tables count."""
     from .task import Task
     _check_depth_archive(depth_archive, formal)
+    if type(debug_archive) is not bool:
+        raise TypeError("debug_archive must be a boolean")
+    debug_archive = debug_archive or depth_archive == "quantized"
+    if debug_archive and (formal or capture_only):
+        raise ValueError("Debug archives require an online development run")
+    runtime = acceleration.configure(engine)
     task = Task(task_dir)
     runs_root = os.path.abspath(runs_root) if runs_root else os.path.join(ROOT, "runs")
     run_id = run_id or f"{task.id}__ep{episode}__{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}"
@@ -214,7 +222,7 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
             raise KeyError(f"overrides: no constant {k!r}")
     public = lambda a: {k: v for k, v in a.items() if k in ("kind", "model", "effort", "max_tokens", "api_version", "url", "api_key_env", "extra_body", "max_turns", "cli", "timeout")}
     manifest = dict(
-        schema_version=1, run_id=run_id, created=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        schema_version=1, runtime=runtime, run_id=run_id, created=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         task=dict(id=task.id, dir=os.path.relpath(task.dir, ROOT), split=task.meta["split"], task_class=task.meta["class"], hashes={k: v for k, v in task.hashes().items() if k != "files"}),
         scene=dict(id=task.scene, options=options),
         code=code_version(),
@@ -225,10 +233,13 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
         tool_profile=tool_profile or task.public["tool_profile"], budget=episode_budget(overrides, budget),
         observation=observation or task.public.get("observation", "camera"), code_tool=bool(task.public.get("code_tool")),
         config=dict(overrides=dict(overrides or {}), constants={k: v[0] for k, v in rules.CONSTANTS.items()}),
-        isolation=dict(mode=isolation), records=dict(motion=motion), formal=bool(formal),
+        isolation=dict(mode=isolation), records=dict(motion="compact"), formal=bool(formal), debug=debug_archive,
         host=dict(python=platform.python_version(), platform=platform.platform(), mujoco=_mujoco_version()))
     if capture_only:
         manifest["capture_only"] = True
+    elif not debug_archive:
+        manifest["grading"] = "offline"
+        manifest["retention"] = "minimal-batch" if batch_run else "minimal"
     if depth_archive == "quantized":
         manifest["depth_archive"] = depth_archive
     if task.calibration:
@@ -236,6 +247,8 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
     if formal:
         manifest["asset_manifest_sha256"] = pack
     write_json(os.path.join(run_dir, records.MANIFEST), manifest)
+    if capture_only:
+        return run_dir  # no model process or workspace tools on the v2 path
     ws = os.path.join(run_dir, WORKSPACE)
     os.makedirs(os.path.join(ws, "tmp"))
     write_json(os.path.join(ws, "agent.json"), robot_agent)
@@ -257,12 +270,28 @@ def _prompt_sha(name):
 def _mujoco_version():
     try:
         import mujoco
-        return mujoco.__version__
-    except Exception:
+    except ImportError:
         return None
+    # Core bindings expose the upstream API version even for local wheels.
+    from importlib.metadata import PackageNotFoundError, version
+    try:
+        core = version("mujoco-core")
+    except PackageNotFoundError:
+        return mujoco.__version__
+    if "+roboaide." in core:
+        engine = os.path.join(os.path.dirname(mujoco.__file__), "libmujoco.so." + mujoco.__version__)
+        return core + "-" + sha_file(engine)[:16]
+    return mujoco.__version__
 
 
-def build_backend(task, realized, options, before_settle=None, *, capture_only=False):
+def verify_runtime(manifest):
+    if "runtime" in manifest:
+        acceleration.verify(manifest)
+        if "code" in manifest and manifest["code"]["tree_sha"] != code_version()["tree_sha"]:
+            raise records.RunModeError("Recorded source or device dispatch differs from this checkout")
+
+
+def build_backend(task, realized, options, before_settle=None, *, capture_only=False, deferred=False):
     """The one route to a built task: the scene with its resident and robot (scene options), this episode's randomisation, the task's
     initial state. build_episode (server, in-process runs, replay, validate --deep) and the opening checks both come through here.
     before_settle(backend): called once the initial state is set, before it settles (build_episode passes prewarm_images there).
@@ -278,7 +307,7 @@ def build_backend(task, realized, options, before_settle=None, *, capture_only=F
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                            options=clock_time_options(task, resident_sleep_options(task, options)))
-    if capture_only:
+    if capture_only or deferred:
         b.capture_only = True  # before any settling or task-specific opening hook
     C = task.grader.C
     jit = realized.get("jitter")
@@ -303,7 +332,7 @@ def prewarm_images(b):
     imgs.prewarm(b, cams=[dict(mj_camera=c) for c in rc.values()])
 
 
-def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False, *, capture_only=False):
+def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False, *, capture_only=False, evaluating=False):
     """Build the scene by the manifest, set the initial state, apply the randomisation; returns the Episode (not yet begun). The
     simulation process, in-process runs and replays all come through here. `start_info` on the episode is what the "start" note of
     the log records: what was actually randomised, the scene's own description, the fingerprint of the compiled model.
@@ -314,6 +343,11 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
     from .task import Task, service_paths
     if not isinstance(capture_only, bool):
         raise TypeError("capture_only must be a boolean")
+    verify_runtime(manifest)
+    debug = records.debug_mode(manifest)
+    deferred = manifest.get("grading") == "offline" and not evaluating
+    if evaluating and run_dir is not None:
+        raise records.RunModeError("Offline scoring cannot open a live workspace")
     depth_archive = manifest.get("depth_archive", "raw")
     _check_depth_archive(depth_archive, manifest.get("formal"))
     if capture_only:
@@ -330,10 +364,16 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
         if capture_only:
             # A recording can only be opened for its first write, never continued.
             if any(os.path.lexists(os.path.join(run_dir, n)) for n in
-                   (records.RECORDING, records.LOG, records.MOTION, records.CHECKPOINT, records.CHECKPOINT_PREV, records.RESULT)):
+                   (records.RECORDING, records.LOG, records.MOTION, *records.RECOVERY_FILES, records.RESULT)):
                 raise records.RunModeError("Recording files already exist; start a fresh capture")
         else:
             saved = records.online_manifest(run_dir)
+            if saved.get("runtime") != manifest.get("runtime"):
+                raise records.RunModeError("Recorded runtime differs from the requested runtime")
+            if saved.get("grading") != manifest.get("grading"):
+                raise records.RunModeError("Recorded grading mode differs from the requested mode")
+            if records.debug_mode(saved) != debug:
+                raise records.RunModeError("Recorded debug setting differs from the requested mode")
             if saved.get("depth_archive", "raw") != depth_archive or (depth_archive == "quantized" and saved.get("formal") is not False):
                 raise records.RunModeError("Recorded depth_archive differs from the requested mode")
             if manifest.get("capture_only", False) is not False:
@@ -367,16 +407,16 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False,
     # A script may never request a view. Render lazily there and never warm a replay or a recording.
     warm = live and prewarm and kind not in ("scripted", "inproc")
     b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if warm else None,
-                                capture_only=capture_only)
+                                capture_only=capture_only, deferred=deferred)
     expected = (options or {}).get("images") if live else None
     if expected in ("blender", "mujoco_proxy"):
         from .observe import check_renderer
         check_renderer(expected, getattr(b, "images", None))
     if play_opening and hasattr(b, "play_opening"):
         b.play_opening()
-    log = log or records.EpisodeRecords(run_dir, (manifest.get("records") or {}).get("motion", "compact"))
+    log = log or records.EpisodeRecords(run_dir)
     ep = Episode(task, b, log, realized, overrides=manifest["config"]["overrides"], observation=manifest.get("observation"),
-                 tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"), capture_only=capture_only)
+                 tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"), capture_only=capture_only, debug=debug, deferred=deferred)
     if expected is not None:
         ep.cameras.expected_images = expected
     if depth_archive == "quantized":
@@ -467,16 +507,17 @@ def boundary_probe(run_dir, manifest, role="robot", pass_vars=(), net_hosts=()):
 # ---------------------------------------------------------------- a run in separate processes
 def run(run_dir, resume=False, server_timeout=None):
     """Run a prepared episode, or go on with an interrupted one: probe the boundary, then the simulation process and the agent process.
-    Returns the grade. When the simulation process died without finishing the episode: {"valid": False, "terminated": "sim_crash"},
+    Returns the recording receipt or Debug grade. When the simulation process died without finishing the episode: {"valid": False, "terminated": "sim_crash"},
     and the folder is left as it is, ready for run(run_dir, resume=True)."""
     manifest = records.online_manifest(run_dir)
+    verify_runtime(manifest)
     _check_recorded_images(manifest)
     if os.path.exists(os.path.join(run_dir, records.RESULT)):
         raise RuntimeError("this episode is finished")
     if read_json(os.path.join(run_dir, WORKSPACE, "agent.json")).get("kind") in MODEL_TOOLS:
         return run_model_tool(run_dir, resume=resume)
     if resume:
-        records.EpisodeRecords.rewind(run_dir)                  # back to the newest checkpoint, before anything is appended
+        records.EpisodeRecords.rewind(run_dir)                  # keep only complete calls before appending
     specs = {"robot": read_json(os.path.join(run_dir, WORKSPACE, "agent.json"))}
     keyvar = {r: ([s["api_key_env"]] if s.get("kind") in ("anthropic", "chat") and s.get("api_key_env") else []) for r, s in specs.items()}
     hosts = {r: ([_host(s.get("url") or "https://api.anthropic.com")] if s.get("kind") in ("anthropic", "chat") else []) for r, s in specs.items()}
@@ -519,7 +560,7 @@ def run(run_dir, resume=False, server_timeout=None):
         records.fold_process_log(run_dir)
         return dict(valid=False, terminated="sim_crash", success=False)
     records.finish(run_dir)
-    return records.read_result(run_dir)["grade"]
+    return records.outcome(records.read_result(run_dir))
 
 
 # ---------------------------------------------------------------- a run with a model tool (Claude Code, Codex)
@@ -545,6 +586,15 @@ def _start_server(run_dir, sock, resume, plog, extra_env=None):
     return subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=plog, stderr=plog)
 
 
+def _server_wait(run_dir, manifest, resume):
+    """Allow scene startup plus replay of the completed prefix on a slower machine."""
+    if not resume:
+        return 1800.0
+    from .agent.rpc import TOOL_TIMEOUT_S
+    elapsed = sum(row.get("wall_s", 0.) for row in records.records(run_dir, "call"))
+    return min(TOOL_TIMEOUT_S, 1800.0 + 2 * elapsed)
+
+
 def _connect(sock, server, wait_s=1800.0):
     """A client on the simulation process's socket, once it listens (building the room takes a while). None if the process died."""
     from .agent.rpc import Channel, RobotClient
@@ -561,10 +611,11 @@ def _connect(sock, server, wait_s=1800.0):
 
 def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120, 600), binary=None, home=None, extra_env=None):
     """Run a prepared episode whose robot agent is a model tool, to the end. The simulation process and the model tool are separate
-    processes; either may die and is brought back (the simulation from its newest checkpoint, the model tool by its own session
-    resume), up to `max_resumes` times in total, waiting resume_wait_s[i] before the i-th. Returns the grade, or
+    processes; either may die and is brought back (the simulation from its latest snapshot and log, the model tool by its own session
+    resume), up to `max_resumes` times in total, waiting resume_wait_s[i] before the i-th. Returns the recording receipt or Debug grade, or
     {"valid": False, "terminated": ...} when it was given up; then the folder is left ready for another call with resume=True."""
     manifest = records.online_manifest(run_dir)
+    verify_runtime(manifest)
     import threading
 
     from .agent import model_tools
@@ -589,7 +640,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     records.append_note(run_dir, "segment", resume=resume, tool=tool.name, model=spec.get("model"), cwd=cwd,
                         tool_version=model_tools.version(binary, tool.environment()))
     server = _start_server(run_dir, sock, resume, plog, extra_env)
-    control = _connect(sock, server)
+    control = _connect(sock, server, _server_wait(run_dir, manifest, resume))
     resumes, proc, reader, verdict, give_up = 0, None, None, None, None
     counts = ("input", "cached_input", "cache_write", "output")
     usage = dict.fromkeys(counts + ("requests",), 0)           # the runs of the tool that have ended
@@ -675,7 +726,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
             resumes += 1
             records.EpisodeRecords.rewind(run_dir)
             server = _start_server(run_dir, sock, True, plog, extra_env)   # the model tool's tool server reconnects and repeats its call
-            control = _connect(sock, server)
+            control = _connect(sock, server, _server_wait(run_dir, manifest, True))
             if control is not None and (proc is None or proc.poll() is not None):
                 start_tool(continuing=session is not None)
             continue
@@ -721,7 +772,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
         server.kill()
         server.wait()
     plog.close()
-    if session and tool.name != "codex":  # Codex resumes by ID; keep its transcript out of the episode.
+    if session and tool.name != "codex" and not records.minimal(manifest):  # Codex resumes by ID; keep its transcript out of the episode.
         import shutil
         dst = os.path.join(run_dir, "model_session")
         os.makedirs(dst, exist_ok=True)
@@ -740,7 +791,7 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
         return dict(valid=False, terminated=give_up or "sim_crash", success=False, resumes=resumes)
     records.append_note(run_dir, "model_tool", tool=tool.name, session=session, resumes=resumes, usage=usage)
     records.finish(run_dir)
-    return records.read_result(run_dir)["grade"]
+    return records.outcome(records.read_result(run_dir))
 
 
 def state(run_dir):
@@ -756,9 +807,9 @@ def _host(url):
     return urlparse(url).hostname
 
 
-def run_task(task_dir, robot_agent=None, episode=0, runs_root=None, overrides=None, run_id=None, observation=None, scene_options=None, tool_profile=None, budget=None):
+def run_task(task_dir, robot_agent=None, episode=0, runs_root=None, overrides=None, run_id=None, observation=None, scene_options=None, tool_profile=None, budget=None, *, debug=False, engine=None):
     run_dir = prepare_run(task_dir, runs_root, episode, robot_agent, overrides, run_id=run_id, observation=observation, scene_options=scene_options,
-                          tool_profile=tool_profile, budget=budget)
+                          tool_profile=tool_profile, budget=budget, debug_archive=debug, engine=engine)
     return run_dir, run(run_dir)
 
 
@@ -778,21 +829,24 @@ class InprocClient:
         return {}
 
 
-def run_inproc(task_dir, robot_agent, episode=0, runs_root=None, overrides=None, run_id=None, observation=None, scene_options=None, tool_profile=None, budget=None):
+def run_inproc(task_dir, robot_agent, episode=0, runs_root=None, overrides=None, run_id=None, observation=None, scene_options=None, tool_profile=None, budget=None, *, debug=False, engine=None):
     """Run an episode in this process: no other process, no isolation. For tests and debugging only. With runs_root=None the records
-    stay in memory. Returns (grade, Episode, episode folder)."""
+    stay in memory. Returns (recording receipt or Debug grade, Episode, episode folder)."""
     from .task import Task
     if runs_root:
         run_dir = prepare_run(task_dir, runs_root, episode, dict(kind="inproc"), overrides, isolation="none", run_id=run_id, observation=observation,
-                              scene_options=scene_options, tool_profile=tool_profile, budget=budget)
+                              scene_options=scene_options, tool_profile=tool_profile, budget=budget, debug_archive=debug, engine=engine)
         manifest = read_json(os.path.join(run_dir, records.MANIFEST))
     else:
+        runtime = acceleration.configure(engine)
         task = Task(task_dir)
         run_dir = None
-        manifest = dict(task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, episode),
+        manifest = dict(runtime=runtime, debug=debug, grading="online" if debug else "offline", task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, episode),
                         scene=dict(options=_online_options(task, scene_options)), config=dict(overrides=dict(overrides or {})), observation=observation,
                         tool_profile=tool_profile, budget=episode_budget(overrides, budget))
     ep = build_episode(run_dir, manifest, prewarm=True)
+    if run_dir is None and ep.deferred:
+        ep.recording_manifest = manifest
     ep.log.note("start", **ep.start_info)
     ep.begin()
     robot_agent.run(InprocClient(ep))
@@ -801,7 +855,7 @@ def run_inproc(task_dir, robot_agent, episode=0, runs_root=None, overrides=None,
     ep.log.close()
     if run_dir:
         records.finish(run_dir)
-    return ep.grade, ep, run_dir
+    return ep.recording if ep.deferred else ep.grade, ep, run_dir
 
 
 # ---------------------------------------------------------------- replay and resume
@@ -832,6 +886,9 @@ def replay(run_dir):
     manifest = records.online_manifest(run_dir) if os.path.isdir(run_dir) else records.read_json_member(run_dir, records.MANIFEST)
     if manifest.get("capture_only", False) is not False:
         raise records.RunModeError("Offline recording: use offline grade instead of replay")
+    if manifest.get("grading") == "offline":
+        from .production_grade import grade
+        return grade(run_dir)
     old = records.read_result(run_dir)["grade"]
     ep = build_episode(None, manifest, log=records.EpisodeRecords(None))
     start = next((n for n in records.records(run_dir, "note") if n["what"] == "start"), {})
@@ -862,8 +919,8 @@ def replay(run_dir):
 
 
 def resume(run_dir):
-    """Go on with an interrupted episode: the simulation is restored from the newest checkpoint, does again the calls that finished
-    after it (from the log, comparing the state hash after each), and the agent continues from the end of the last finished call.
+    """Go on with an interrupted episode: replay completed calls from the latest snapshot or the opening.
+    Compare state hashes before returning control to the agent.
     The manifest is not touched."""
     return run(run_dir, resume=True)
 

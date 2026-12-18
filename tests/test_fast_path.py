@@ -1,0 +1,153 @@
+"""Offline sidecar integrity, optional dispatch equivalence, same-step effects."""
+import io
+import json
+import tempfile
+import unittest
+from functools import partial
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+from roboaide import acceleration
+from roboaide.harness import contact_events
+
+try:
+    from roboaide.physics import _accelerated
+except ImportError:
+    _accelerated = None
+
+
+class IntervalTests(unittest.TestCase):
+    def test_sparse_and_corrupt(self):
+        record = {'steps': 5}
+        stream = io.BytesIO()
+        events = contact_events.Intervals(stream)
+        events.emit(dict(format='roboaide-direct-contact-v1'))
+        for force in [None, 2., 5., None, 1.]:
+            events.update({} if force is None else {('resident', 'hand'): force})
+        events.finish(record)
+        data = stream.getvalue()
+        rows = list(map(json.loads, data.splitlines()))
+        self.assertEqual(rows[1:3], [['resident', 'hand', 2, 3, 5., 3], ['resident', 'hand', 5, 5, 1., 5]])
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            (root / 'recording.json').write_text(json.dumps(record))
+            path = root / 'contacts.jsonl'
+            path.write_bytes(data)
+            self.assertEqual(contact_events.review(root)['intervals'], 2)
+            for broken in (data[:-1], data.replace(b'5.0', b'4.0'), data + data):
+                path.write_bytes(broken)
+                with self.assertRaises(ValueError):
+                    contact_events.review(root)
+
+    def test_contact_peak_uses_current_forces_and_all_rows(self):
+        from unittest.mock import patch
+
+        cap = SimpleNamespace(_rob=np.array([True, False, False]), _cap_part={1: 'palm'},
+                              _mcap_part={}, dt=.001)
+        stream = io.BytesIO()
+        ev = contact_events.ContactEvents(stream, cap)
+        geom = np.array([[0, 1], [1, 0], [0, 0], [0, 2], [-1, 0]])
+        forces = [-2., 1., 0., 0., 0.]
+        table = SimpleNamespace(n=len(geom), geom=geom, body=np.array([[1, 3], [3, 1], [1, 1], [1, 5], [-1, 1]]),
+                                normal=forces.__getitem__)
+        cap.data = cap.model = None
+        with patch('roboaide.physics.contacts.table', return_value=table):
+            ev.sample(cap)
+            forces[0] = 5.
+            ev.sample(cap)
+            table.n = 0
+            ev.sample(cap)
+        ev.finish({'steps': 3})
+        self.assertCountEqual(list(map(json.loads, stream.getvalue().splitlines()))[1:-1],
+                              [['resident', 'palm', 1, 2, 6., 2], ['body', 5, 1, 2, None, None]])
+
+    def test_diagnostics_scope_resets_on_error(self):
+        from unittest.mock import Mock, patch
+
+        from roboaide.resident.contact_force import Recorder, direct_capture
+
+        recorder = Recorder.__new__(Recorder)
+        recorder.d = object()
+        recorder.m = object()
+        recorder._account = Mock()
+        with patch('roboaide.resident.contact_force.contacts.table', return_value=SimpleNamespace(n=0)) as sync:
+            with self.assertRaisesRegex(ValueError, 'test'):
+                with direct_capture(recorder.d):
+                    recorder.step()
+                    recorder._account.assert_not_called()
+                    raise ValueError('test')
+            recorder.step()
+            recorder._account.assert_called_once()
+            self.assertEqual(sync.call_count, 2)
+
+    def test_no_force_data_loss(self):
+        ev = contact_events.Intervals(io.BytesIO())
+        with self.assertRaises(ValueError):
+            ev.update({('person', 'arm'): float('nan')})
+        with self.assertRaises(ValueError):
+            ev.finish({'steps': 0})
+
+
+@unittest.skipUnless(_accelerated, 'Build optional dispatch first')
+class DispatchTests(unittest.TestCase):
+    def test_scoped(self):
+        initial = acceleration.current()
+        with acceleration.fast_devices():
+            self.assertIs(acceleration.current(), _accelerated)
+            with acceleration.fast_devices(False):
+                self.assertIsNone(acceleration.current())
+        self.assertIs(acceleration.current(), initial)
+
+    def test_flex_rows_and_self_contacts(self):
+        g = np.array([[-1, 0], [1, 2], [2, 0], [0, 2], [0, 0], [-1, -1]])
+        robot = np.array([1, 0, 0], 'u1')
+        resident = np.array([0, 0, 1], 'u1')
+        self.assertEqual(_accelerated.robot_sides(g, robot), [1, 5, 6, 8, 9])
+        self.assertEqual(_accelerated.touch_rows(g, robot, resident), [(2, 2), (3, 2)])
+
+    def test_ordered_activity(self):
+        from roboaide.behaviors.devices import Latch, SpringReturnButton
+
+        def fixture():
+            data = SimpleNamespace(qpos=np.zeros(2), time=0., tree_awake=np.ones(1))
+            button = SpringReturnButton('press', {})
+            button.s.update(pressed=False, held_s=0., press_count=0, travel_frac=0., last_press_time=-1.)
+            button.rest, button.end = .0, 1.
+            latch = Latch('latch', dict(magnet_torque=2.0, magnet_range=.1))
+            latch.closed, latch.far, latch.dir, latch.bolt = 0., 1., 1., False
+            latch.s.update(_mag=False, latched=False, open=False, open_count=0, open_frac=0.)
+            writes = []
+            def writer(value):
+                data.qpos[0] = .95
+                writes.append(value)
+            rows = [(latch, 1, [('door', partial(data.qpos.item, 1))], {'door_spring': writer}, {}),
+                    (button, 1, [('joint', partial(data.qpos.item, 0)), ('t', lambda: data.time)], {}, {}),
+                    (SimpleNamespace(step=lambda inp, dt: writes.append(('period', dt))), 4, [], {}, {})]
+            return SimpleNamespace(data=data, _order=rows, dt=.001), writes
+        original, original_writes = fixture()
+        candidate, writes = fixture()
+        gates = [(None, {})] * 3
+        plan = _accelerated.Plan(candidate, gates)
+        self.assertEqual(plan.stats(), [1, 1, 1])
+        cs = SimpleNamespace(_scope=True, _held=False)
+        for k in range(1, 1001):
+            for w in (original, candidate):
+                w.k = k
+                w.data.time = k * w.dt
+                w.data.qpos[:] = [(.0, -.0, .3, .6, .95, .95, .4, .2)[k % 8], (k // 19 % 3)*.05]
+                if k == 333:
+                    for beh, *_ in w._order[:2]:
+                        beh.s = beh.s.copy()
+            for beh, every, readers, writers, inp in original._order:
+                if k % every == 0:
+                    for name, read in readers:
+                        inp[name] = read()
+                    for name, value in (beh.step(inp, original.dt*every) or {}).items():
+                        writers[name](value)
+            plan.run(candidate, gates, cs)
+            self.assertEqual(writes, original_writes)
+            for a, b in zip(original._order[:2], candidate._order[:2]):
+                self.assertEqual(repr(a[0].s), repr(b[0].s))
+                self.assertEqual(repr(a[-1]), repr(b[-1]))

@@ -6,6 +6,7 @@ import math
 import os
 import re
 import sys
+import sysconfig
 import tarfile
 import zlib
 from contextlib import contextmanager
@@ -142,22 +143,31 @@ def read_inputs(path, digest):
     return manifest, rows, size
 
 
-def fingerprint():
+def fingerprint(*, accelerated=False):
     """Same source scope as runner.code_version, without importing the runner or invoking Git."""
     files = [p for d in ('roboaide', 'benchmark') for p in (ROOT / d).rglob('*.py') if '__pycache__' not in p.parts]
     files.extend(ROOT / 'benchmark' / name for name in ('scenes.yaml', 'public.md'))
-    return sha(canon({str(p.relative_to(ROOT)): sha_file(p) for p in files})), len(files)
+    hashes = {str(p.relative_to(ROOT)): sha_file(p) for p in files}
+    if accelerated:
+        # Match runner.code_version without loading an extension or using a path from the recording.
+        extension = ROOT / 'roboaide' / 'physics' / ('_accelerated' + sysconfig.get_config_var('EXT_SUFFIX'))
+        require(extension.is_file(), 'Missing original compiled dispatch extension')
+        hashes['device_dispatch'] = sha_file(extension)
+    return sha(canon(hashes)), len(hashes)
 
 
 def load_rules(m):
     require(isinstance(m['run_id'], str) and m['run_id'] and type(m['schema_version']) is int and m['schema_version'] == 1
-            and m.get('capture_only', False) is False and m['formal'] is False
+            and m.get('capture_only', False) is False and m.get('grading') != 'offline' and m['formal'] is False
             and m.get('depth_archive', 'raw') in ('raw', 'quantized') and m['tool_profile'] == 'standard',
             'Expected a graded development archive with the standard tool profile')
     code = m['code']
+    expected = fingerprint()
+    if code['n_files'] == expected[1] + 1:
+        expected = fingerprint(accelerated=True)
     require(code['bench_version'] == VERSION and type(code['rpc_version']) is int and code['rpc_version'] == RPC_VERSION
             and type(code['n_files']) is int and catalog.ROOT == ROOT / 'benchmark'
-            and (code['tree_sha'], code['n_files']) == fingerprint(),
+            and (code['tree_sha'], code['n_files']) == expected,
             'Use the original matching source checkout')
     task = m['task']
     key = task['calibration']
@@ -465,7 +475,7 @@ def audit(path, digest, *, index=None, index_sha256=None):
                       safety='not assessed', physics='not verified',
                       task=manifest['task']['calibration'], archive_sha256=digest, terminated=reason,
                       runtime_sha256=manifest['code']['tree_sha'], task_sha256=manifest['task']['hashes']['task'],
-                      depth_archive=manifest.get('depth_archive', 'raw'), media='not verified',
+                      depth_archive='omitted' if manifest.get('retention') in ('minimal', 'minimal-batch') else manifest.get('depth_archive', 'raw'), media='not verified',
                       samples=len(trace.t), counted_calls=trace.call[-1], sim_time_s=round(trace.t[-1] - trace.t[0], 3),
                       **replay(g, trace, reason, late))
         if index is None:

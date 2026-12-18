@@ -13,6 +13,51 @@ import sys
 import traceback
 
 
+def start_episode(ep, manifest, resume):
+    """Resume trusted local work. Discard a failed restore before replaying from the opening."""
+    from . import records
+    log = ep.log
+    cp = records.recovery_point(log.dir, manifest) if resume else None
+    tail = records.finished_tail(log.dir, cp) if cp else None
+    if cp is None or (cp["which"] == "opening" and not tail["rows"]):
+        log.note("start", pid=os.getpid(), **ep.start_info)
+        ep.begin()
+        return ep
+
+    def recover(current, point, rows):
+        log.mute = True
+        try:
+            current.begin()
+            if "state" in point:
+                current.restore(point["state"])
+                if current.last_hash != point["state_hash"]:
+                    raise records.RunModeError("Snapshot state differs at the saved call")
+            at = current.s["calls"]
+            bad = current.catch_up(rows)
+            if bad:
+                raise records.RunModeError(f"Recovery differs at call {bad[0][0]}. Kept the committed log for inspection.")
+            return at
+        finally:
+            log.mute = False
+
+    try:
+        at = recover(ep, cp, tail["rows"])
+    except Exception as exc:
+        if "state" not in cp:
+            raise
+        from .runner import build_episode
+        ep.cameras.close()
+        log.note("snapshot_rejected", error=type(exc).__name__)
+        cp = dict(which="opening", log_bytes=0, motion_bytes=0)
+        tail = records.finished_tail(log.dir, cp)
+        ep = build_episode(log.dir, manifest, log=log, prewarm=True)
+        at = recover(ep, cp, tail["rows"])
+    log.resumed(tail["visual"])
+    log.note("resume", checkpoint=cp["which"], checkpoint_calls=at, done_again=len(tail["rows"]), calls=ep.s["calls"],
+             sim_time=round(ep.sim_time(), 3), pid=os.getpid(), keep=True)
+    return ep
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
@@ -28,27 +73,9 @@ def main(argv=None):
         from .agent import rpc
         from .runner import build_episode
         robot = rpc.Channel.from_fd(a.robot_fd) if a.robot_fd is not None else None
-        cp = None
-        tail = None
-        if a.resume:                                            # the runner has already cut log and motion back to the last finished call
-            payload, which = records.read_checkpoint(run_dir)
-            cp = records.unpack_state(payload) if payload is not None else None
-            tail = records.finished_tail(run_dir, cp) if cp is not None else None
         ep = build_episode(run_dir, manifest, prewarm=True)
         log = ep.log
-        if cp is not None:
-            log.mute = True
-            ep.begin()                                          # sets up the monitors; what it records is thrown away
-            log.mute = False
-            ep.restore(cp["state"])
-            at = ep.s["calls"]
-            bad = ep.catch_up(tail["rows"])                     # the calls finished after the checkpoint: done again, not recorded again
-            log.resumed(tail["visual"])
-            log.note("resume", checkpoint=which, checkpoint_calls=at, done_again=len(tail["rows"]), calls=ep.s["calls"], sim_time=round(ep.sim_time(), 3), pid=os.getpid(),
-                     keep=True, **({"state_hash_mismatches": [dict(call=c, logged=x, now=y) for c, x, y in bad]} if bad else {}))
-        else:
-            log.note("start", pid=os.getpid(), **ep.start_info)
-            ep.begin()
+        ep = start_episode(ep, manifest, a.resume)
         log.commit()
         if robot is not None:
             serve(ep, robot, ep.C)

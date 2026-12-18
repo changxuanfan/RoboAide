@@ -323,16 +323,21 @@ class Attribution:
         g, bd = T.geom, T.body
         # Table uses -1 for an absent body or a flex geom. The extra last entries map both
         # sentinels without constructing clipped copies or dropping flex-side body evidence.
-        robot = np.flatnonzero(self._contact_robot[g])
+        from roboaide import acceleration
+        native = acceleration.current()
+        if native is not None and g.dtype == np.dtype('long'):
+            robot = np.asarray(native.robot_sides(g, self._contact_robot.view('u1')), dtype=np.intp)
+        else:
+            robot = np.flatnonzero(self._contact_robot[g])
         hits, chain = robot.size, s["hot"].any()
         if not (hits or chain):
             return
-        leaf = self._contact_leaf[bd]
         if hits:
-            opposite = leaf.ravel()[robot ^ 1]  # swap the sides of each two-column row
+            opposite = self._contact_leaf[bd.ravel()[robot ^ 1]]
             for x in np.unique(opposite[opposite >= 0]):
                 s["dirR"][self.group.get(int(x), [int(x)])] = True
         if chain:
+            leaf = self._contact_leaf[bd]
             a, b = leaf[:, 0], leaf[:, 1]
             # Both endpoints must be tracked. Negative indices cannot contribute to the result.
             mk = (a >= 0) & (b >= 0) & (a != b) & (s["hot"][a] | s["hot"][b])

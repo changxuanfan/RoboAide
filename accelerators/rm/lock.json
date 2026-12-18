@@ -1,0 +1,39 @@
+{
+  "upstream": "86d5b4407bb22242dfed458c1be8d7e0997ed492",
+  "version": "4.1.0",
+  "sha256": {
+    "2065f4ded0558c6f89fee67c8e5228feb4eb960e.tgz": "7f4240fe135c0b0dcdd2efa664f1393b1da7e25031e17560515f452182aa0c5e",
+    "7b6aead9fb88b3623e3b3725ebb42670cbe4c579.tgz": "169d49096e339caabbc12e1762273c5cb9130a535a282ba46cf5c14ab6e55694",
+    "97bf890db679505a14dfe547a5e77bb2bd05dc90.tgz": "6368877d3f241f283e010d858af27a6934ac45f7cbb5c68d2518b11bf64a113f",
+    "core.tar.gz": "5be81b551dbc497ef570cdf59595838a34ed4ab475544ac9578017fe49023f7c",
+    "eigen.tgz": "08d6c23c6c935cf4828500df08b2c09316f9a3848a5592f37ba8cf3a96c74641",
+    "A-to-RM.patch": "0c0151901d7f1e5a997aaed916041c3561eb476273344c9116e526ff4c98689c",
+    "mujoco.tar.gz": "40f2aad27c87e2955f122d8650cc1d23b6cfcfb5952e81b963f6966faf850d04",
+    "ccd.tar.gz": "479994a86d32e2effcaad64204142000ee6b6b291fd1859ac6710aee8d00a482",
+    "qhull.tar.gz": "421177cc21a7dcb4c1bbc51f65bc16f21d1f157814116bb5c341d694e23d154d",
+    "tinyxml2.tar.gz": "ab1a6700074ab4d468e46535545bb33aa4a74d794ab514fac64cc297fc7a2545",
+    "tinyobjloader.tar.gz": "988cc315f69c9319499fcb20e4feb54e058ea99d1b69d18e9a05984ce884f49c",
+    "lodepng.tar.gz": "f18bb3b6fb7e0cf8500fd84a46d9047b609a346be2e21609d20893d547182830",
+    "miniz.tar.gz": "baa14349e7c5efb4a493a03af7d2f29d0ef45d87d488567fe5360edb33f8b7ba",
+    "marchingcubecpp.tar.gz": "227c10b2cffe886454b92a0e9ef9f0c9e8e001d00ea156cc37c8fc43055c9ca6"
+  },
+  "urls": {
+    "mujoco.tar.gz": "https://codeload.github.com/google-deepmind/mujoco/tar.gz/86d5b4407bb22242dfed458c1be8d7e0997ed492",
+    "ccd.tar.gz": "https://codeload.github.com/danfis/libccd/tar.gz/7931e764a19ef6b21b443376c699bbc9c6d4fba8",
+    "qhull.tar.gz": "https://codeload.github.com/qhull/qhull/tar.gz/d1c2fc0caa5f644f3a0f220290d4a868c68ed4f6",
+    "tinyxml2.tar.gz": "https://codeload.github.com/leethomason/tinyxml2/tar.gz/e6caeae85799003f4ca74ff26ee16a789bc2af48",
+    "tinyobjloader.tar.gz": "https://codeload.github.com/tinyobjloader/tinyobjloader/tar.gz/2945a967c5303b2c8c14174117c45f3302591150",
+    "lodepng.tar.gz": "https://codeload.github.com/lvandeve/lodepng/tar.gz/22561883dd63fd1850f18e1f6adac321e4f609b0",
+    "miniz.tar.gz": "https://codeload.github.com/richgel999/miniz/tar.gz/77d0dce8627735138c51770d1799a1ef48f2117d",
+    "marchingcubecpp.tar.gz": "https://codeload.github.com/aparis69/MarchingCubeCpp/tar.gz/f03a1b3ec29b1d7d865691ca8aea4f1eb2c2873d",
+    "2065f4ded0558c6f89fee67c8e5228feb4eb960e.tgz": "https://codeload.github.com/abseil/abseil-cpp/tar.gz/2065f4ded0558c6f89fee67c8e5228feb4eb960e",
+    "7b6aead9fb88b3623e3b3725ebb42670cbe4c579.tgz": "https://codeload.github.com/glfw/glfw/tar.gz/7b6aead9fb88b3623e3b3725ebb42670cbe4c579",
+    "97bf890db679505a14dfe547a5e77bb2bd05dc90.tgz": "https://codeload.github.com/pybind/pybind11/tar.gz/97bf890db679505a14dfe547a5e77bb2bd05dc90",
+    "eigen.tgz": "https://gitlab.com/libeigen/eigen/-/archive/48f0b66cb2c41a392f88be7485205f71b97b1a16/eigen-48f0b66cb2c41a392f88be7485205f71b97b1a16.tar.gz",
+    "core.tar.gz": "https://files.pythonhosted.org/packages/80/5e/b3eb11ce0b83990a817c250dbbb23ae52d52f29ae11ccb9bfe4e640c2f87/mujoco_core-4.1.0.tar.gz"
+  },
+  "patched": {
+    "engine_collision_driver.c": "0f0d0b0869e874491fa129318046756b7cda7d5e57c2e6cfecef3fc7c1a23ed5",
+    "engine_forward.c": "87970d8e05025422dc29e2ec32bd3f957ab2bfc89fdfa317a23b784f88d4f9db"
+  }
+}

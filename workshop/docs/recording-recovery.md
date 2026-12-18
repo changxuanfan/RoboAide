@@ -1,16 +1,16 @@
 # Recover a batch after an interruption
 
-A depth frame still ends in `.npy` after a restart. Did compression fail? **Not necessarily.** In a development batch started with `dev.depth_archive: quantized`, the workspace keeps the original NPY files during the run. The batch converts eligible frames only when it seals a finished episode, including one that resumed. Raw is the default. You cannot switch an existing batch to quantized storage.
+A depth frame still ends in `.npy` after a restart. Did compression fail? **Not necessarily.** In a development batch started with `dev.depth_archive: quantized`, the workspace keeps the original NPY files during the run. The batch converts eligible frames only when it seals a finished episode, including one that resumed. Production discards temporary depth files on completion. Debug keeps raw depth unless you select quantization. You cannot switch an existing batch to quantized storage.
 
 ## Find the last completed step
 
-Stop other writers first. Keep the whole batch on persistent storage, including `batch.json`, `index.jsonl`, the workspace, logs, motion and checkpoints. Leave room for the working directory and the new archive at the same time. Back up the stopped batch before recovery.
+Stop other writers first. Keep the whole batch on persistent storage, including `batch.json`, `index.jsonl`, the workspace, logs, motion and the latest `resume.bin` if present. Leave room for the working directory and the new archive at the same time. Back up the stopped batch before recovery.
 
 For a trusted online batch, repeat the original command, for example `python -m roboaide.harness run my-batch.yaml`. Use the same checkout, inputs and batch name. This can make paid model calls. Resuming a single episode alone does not run the batch sealer. [Offline v2 recordings](../../docs/offline.md) cannot resume.
 
 | What you find | What the quantized batch does next |
 | --- | --- |
-| Interrupted episode, no result | Uses the checkpoint and the call journal to recover completed work. Without a usable checkpoint it may start over. |
+| Interrupted episode, no result | Both modes restore the latest valid snapshot and replay the remaining completed calls. If no snapshot works, replay begins at the opening. |
 | `result.json`, not yet archived | Seals the finished episode without repeating its actions. |
 | Tar, no complete index row | Checks the archive and compares it with the source if present. Rebuilds the index without converting again. |
 | Indexed tar and leftover directory | Rechecks both. Recovery does not automatically delete leftovers. If cleanup stopped halfway, verification may fail. Keep both for diagnosis. |

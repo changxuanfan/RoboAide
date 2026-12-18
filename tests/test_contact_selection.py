@@ -1,4 +1,5 @@
 """Sleeping rows can repeat; live rows and support measurements still change."""
+import hashlib
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
@@ -31,6 +32,30 @@ class ContactSelectionTest(TestCase):
         self.record._cache = None
         with patch.object(self.record, '_table', return_value=table):
             return self.record.table()
+
+    def test_digest_prefix_follows_row_changes_and_restore(self):
+        r = self.record
+        r._rows = {k: np.array([[0, 0]]) for k in contacts._FIELDS}
+        r._has[0] = True
+
+        def reference():
+            h = hashlib.sha256()
+            for k in contacts._FIELDS:
+                h.update(r._rows[k].tobytes())
+            h.update(r._has.tobytes())
+            return h.hexdigest()[:16]
+
+        self.assertEqual(r.digest(), reference())
+        original = r.capture_state()
+        prefix = r._digest_prefix
+        r._rows['force'][0, 0] = 1
+        self.assertEqual(r.digest(), reference())
+        self.assertIs(r._digest_prefix, prefix)
+        r._drop_rows_of([0])
+        self.assertEqual(r.digest(), reference())
+        self.assertIsNot(r._digest_prefix, prefix)
+        r.restore_state(original)
+        self.assertEqual(r.digest(), reference())
 
     def test_order_and_same_buffer_edits(self):
         table = self.table()

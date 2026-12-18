@@ -17,6 +17,7 @@ from roboaide.harness import RPC_VERSION
 from .schema import check
 
 MAX_LINE = 4 << 20
+TOOL_TIMEOUT_S = 172800  # includes the time to reconstruct physics after a server interruption
 
 ROBOT_REQ = {"type": "dict", "required": ["v", "id", "op"], "keys": {
     "v": {"type": "int", "enum": [RPC_VERSION]}, "id": {"type": "int", "min": 0}, "op": {"type": "str", "enum": ["hello", "call", "bye", "note"]},

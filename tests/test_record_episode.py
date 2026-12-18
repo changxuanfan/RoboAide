@@ -112,8 +112,8 @@ class RecordEpisodeTests(unittest.TestCase):
                 self.assertEqual(resp['result']['max_link_speed'], .543)
                 self.assertEqual(resp['sound_events'], [{'t': .08, 'kind': 'beep'}])
                 self.assertEqual(ep.b.samples, [i / 100 for i in range(13)])
-                self.assertEqual(ep.b.wakes, [0., .123])
-                self.assertEqual(ep.last_hash, '1:0.123')  # logged before the second wake
+                self.assertEqual(ep.b.wakes, [])
+                self.assertEqual(ep.last_hash, '0:0.123')
                 ep._handed = None
                 self.assertTrue(client.call('report', {'quantity': 'temperature', 'value': 20})['result']['ok'])
                 self.assertNotIn('truth', ep.s['reports'][0])
@@ -130,7 +130,7 @@ class RecordEpisodeTests(unittest.TestCase):
             calls = [r for r in log if r['k'] == 'call']
             self.assertEqual([r['tool'] for r in calls], ['robot', 'report', 'done'])
             self.assertEqual(calls[0]['model_s'], 1.123456789 - 1.)
-            self.assertEqual([r['state_hash'] for r in calls], ['1:0.123', '2:0.123', '2:0.123'])
+            self.assertEqual([r['state_hash'] for r in calls], ['0:0.123'] * 3)
             self.assertEqual([(r['src'], r['type']) for r in log if r['k'] == 'event'], [('harness', 'episode_end')])
             self.assertFalse(any(r.get('what') == 'grading_history' for r in log))
             _, frames = records.read_motion(folder)

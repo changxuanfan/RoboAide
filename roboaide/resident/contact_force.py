@@ -43,6 +43,8 @@ derived from the back of the hand and the shin.
 import collections
 import os
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 import mujoco
 import numpy as np
@@ -120,6 +122,19 @@ def judge_rows(rows, limits=None):
     return out
 
 
+_direct_capture_data = ContextVar("direct_capture_data", default=None)
+
+
+@contextmanager
+def direct_capture(data):
+    """Omit secondary resident diagnostics for one explicitly ungraded capture."""
+    token = _direct_capture_data.set(data)
+    try:
+        yield
+    finally:
+        _direct_capture_data.reset(token)
+
+
 class Recorder:
     def __init__(self, model, data, prefix="p_", threshold_n=1.0, owner=None, support=SUPPORT, limits=None, tissue=None):
         self.m, self.d = model, data
@@ -179,6 +194,10 @@ class Recorder:
         of about 3700 contacts in Python every step (13.5 ms in the whole room)."""
         m, d = self.m, self.d
         T = contacts.table(m, d)                # live and asleep alike: a resident at rest in bed keeps its contact forces
+        # Keep the same live/sleep contact synchronization at this phase.
+        # The separate contact event writer samples robot contacts after the step.
+        if _direct_capture_data.get() is d:
+            return
         if T.n == 0:
             return self._account([], m, d)
         g = T.geom

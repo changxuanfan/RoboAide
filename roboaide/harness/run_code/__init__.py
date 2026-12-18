@@ -204,10 +204,16 @@ def neutral_workspace(ws):
 
 
 def restore_workspace(ws):
+    import re
     import shutil
     if not os.path.islink(ws):
         return
-    real = os.path.realpath(ws)
+    real = os.readlink(ws)
+    if not re.fullmatch(r"/var/tmp/ws-[a-z0-9_]+", real) or os.path.islink(real) or not os.path.isdir(real):
+        raise RuntimeError("Unexpected linked workspace")
+    owner = os.stat(real)
+    if owner.st_uid != os.getuid() or owner.st_mode & 0o077:
+        raise RuntimeError("Expected a private workspace")
     os.unlink(ws)
     shutil.move(real, ws)
 

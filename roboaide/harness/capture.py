@@ -29,7 +29,8 @@ import zlib
 import numpy as np
 
 _PLAIN_MODULES = ("builtins", "collections", "numpy", "enum", "dataclasses", "fractions", "decimal", "datetime", "pathlib")
-_NEVER = ("onnxruntime", "mujoco", "threading", "_thread", "concurrent", "multiprocessing", "socket", "subprocess", "torch", "warp")
+# RM dispatch plans point into the live model and are rebuilt by the scene.
+_NEVER = ("roboaide.physics._accelerated", "onnxruntime", "mujoco", "threading", "_thread", "concurrent", "multiprocessing", "socket", "subprocess", "torch", "warp")
 
 
 class Placeholder:

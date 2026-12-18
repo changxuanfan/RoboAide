@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from roboaide import acceleration
 from roboaide.harness import batch, config, records, runner
 
 codec = unittest.skipUnless(importlib.util.find_spec('zstandard'), 'Optional depth codec')
@@ -38,7 +39,9 @@ class DepthBatch(unittest.TestCase):
         self.launch = self.enterContext(patch.object(runner, 'run_model_tool', side_effect=self.finish))
 
     def setting(self, **dev):
-        return config.validate(dict(self.raw, dev=dev), ['demo'], ['tiago_dual'])
+        cfg = config.validate(dict(self.raw, dev=dev), ['demo'], ['tiago_dual'])
+        runtime = acceleration.configure()
+        return dict(cfg, runtime=runtime, engine=runtime['engine'])
 
     def finish(self, folder, **kwargs):
         self.assertFalse(self.tar.exists())
@@ -46,8 +49,12 @@ class DepthBatch(unittest.TestCase):
         try:
             log.note('start')
             log.frame(0., lambda: [0.], force=True)
-            log.result(dict(state='finished', grade=dict(task_id='demo', valid=True, terminated='done',
-                                                         success=False, milestone_score=0., efficiency={})))
+            if records.online_manifest(folder).get('grading') == 'offline':
+                log.result(dict(state='finished', recording=dict(task_id='demo', graded=False, terminated='done',
+                                                               perf={'steps': 0}, efficiency={})))
+            else:
+                log.result(dict(state='finished', grade=dict(task_id='demo', valid=True, terminated='done',
+                                                             success=False, milestone_score=0., efficiency={})))
         finally:
             log.close()
 
@@ -168,3 +175,28 @@ class DepthBatch(unittest.TestCase):
             batch._run_pending(self.cfg, str(self.root), str(self.folder), [self.ep], {}, None, lambda _: None)
         self.assertTrue(self.tar.exists())
         self.assertTrue((self.original / records.MOTION).exists())
+
+    def test_production_index_has_no_placeholder_score(self):
+        cfg = self.setting(profile='standard')
+        self.assertEqual(self.execute(cfg)['sealed'], 1)
+        row = json.loads(self.index.read_bytes())
+        self.assertFalse(row['graded'])
+        for field in ('valid', 'success', 'milestone_score'):
+            self.assertIsNone(row[field])
+        self.assertEqual(self.execute(cfg)['sealed'], 1)
+        self.launch.assert_called_once()
+
+    def test_minimal_default_cleanup_after_index_recovery(self):
+        cfg = self.setting(profile='standard')
+        self.folder.mkdir()
+        config.freeze(cfg, self.folder, release='test')
+        self.index.mkdir()
+        with self.assertRaises(OSError):
+            batch._run_pending(cfg, str(self.root), str(self.folder), [self.ep], {}, None, lambda _: None)
+        self.assertTrue((self.original / 'workspace/agent.json').exists())
+        with tarfile.open(self.tar) as tar:
+            self.assertEqual(sorted(tar.getnames()), ['log.jsonl.gz', 'manifest.json', 'motion.bin.gz', 'result.json'])
+        self.index.rmdir()
+        self.assertEqual(self.execute(cfg)['sealed'], 1)
+        self.assertFalse(self.original.exists())
+        self.launch.assert_called_once()

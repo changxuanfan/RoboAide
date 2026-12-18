@@ -242,9 +242,6 @@ inverse kinematics (robot model only, ignores the scene): link, T (4x4, base fra
 ### robot/op/joints
 joint group target: group, positions (list, order as in capabilities.groups), duration (s)
 
-### robot/op/laser_scan
-one frame of the base laser scanner
-
 ### robot/op/native
 stretch_body manufacturer interface: component (base / lift / arm / head / end_of_arm / robot), method, args ({parameter name: value}). Commands to the base, lift and telescoping arm are queued and run only after a further method=push_command (component=robot); wrist, head and gripper commands run immediately. The available methods are in native_methods
 

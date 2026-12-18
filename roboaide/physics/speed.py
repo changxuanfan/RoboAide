@@ -102,6 +102,21 @@ def disable_sleep(model, data=None):
         mujoco.mj_forward(model, data)
 
 
+def restore_sleep(model, data, asleep, previous):
+    """Rebuild all sleep indexes before forward dynamics can wake a restored tree."""
+    import ctypes
+
+    # The pinned MuJoCo wheels export mj_updateSleep in C but omit its Python binding.
+    update = ctypes.CDLL(mujoco._functions.__file__).mj_updateSleep
+    update.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
+    update.restype = None
+    data.tree_asleep[:] = asleep
+    update(model._address, data._address)
+    mujoco.mj_forward(model, data)
+    if id(model) in _WATCH:
+        _WATCH[id(model)]["last"] = previous
+
+
 def wake_all(model, data):
     """Wake everything that sleeps. Call once after changing things the engine does not see, such as gravity, friction, mass or
     brakes. Every tree leaves in the same state, just woken (tree_asleep = -mjMINAWAKE): the pass with sleeping off wakes the sleeping

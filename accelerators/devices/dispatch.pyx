@@ -1,0 +1,163 @@
+"""Ordered HOME dispatch. Keep the existing state, timing and writer protocol."""
+from copy import deepcopy
+from functools import partial
+from math import lcm
+from libc.math cimport signbit
+
+# A slot replaces only a stock joint scalar reader. Other readers, including
+# clocks, locks, handles and forces, run at their original point in the loop.
+def _joint(read, qpos):
+    if (type(read) is partial and not read.keywords and len(read.args) == 1
+            and type(read.args[0]) is int and getattr(read.func, '__self__', None) is qpos
+            and read.func == qpos.item and 0 <= read.args[0] < qpos.size):
+        return read.args[0]
+    return -1
+
+
+cdef class Row:
+    cdef object beh, readers, writers, inp, trees, gate
+    cdef readonly int period, kind, joint
+
+    def __init__(self, row, gate, qpos):
+        from roboaide.behaviors.devices import SpringReturnButton, Latch
+        self.beh, self.period, self.readers, self.writers, self.inp = row
+        self.trees, self.gate = gate
+        self.kind = 0
+        self.joint = -1
+        b = self.beh
+        if self.trees is not None or 'step' in vars(b):
+            return
+        roles = tuple(r for r, read in self.readers)
+        if type(b) is SpringReturnButton and roles == ('joint', 't'):
+            self.kind = 1
+        elif type(b) is Latch and roles == ('door',) and not b.bolt:
+            self.kind = 2
+        if self.kind:
+            self.joint = _joint(self.readers[0][1], qpos)
+            if self.joint < 0:
+                self.kind = 0
+
+
+cdef inline bint unchanged(double a, double b):
+    return a == b and (a != 0 or signbit(a) == signbit(b))
+
+
+cdef inline bint idle(Row row, double q):
+    # Read current dictionaries after readers. No stale references after
+    # restores or earlier same-tick writes. Preserve signed zero.
+    cdef object b = row.beh
+    cdef dict s = b.s, p = b.p
+    cdef double frac, x, rest, end
+    cdef bint near
+    if row.kind == 1:
+        if s['pressed']:
+            return False  # dwell and release always execute
+        rest = b.rest
+        end = b.end
+        frac = (q - rest) / (end - rest)
+        return frac <= <double>p['press_frac'] and unchanged(frac, s['travel_frac'])
+    if b.bolt or p['closer_torque'] > 0:
+        return False
+    rest = b.closed
+    end = b.far
+    x = (q - rest) * <double>b.dir
+    if p['magnet_torque'] > 0:
+        near = x < <double>p['magnet_range']
+        if near != s['_mag'] or near != s['latched']:
+            return False
+    return (x > <double>p['open_tol']) == s['open'] and unchanged(x / abs(end - rest), s['open_frac'])
+
+
+cdef class Plan:
+    cdef list phases
+    cdef int period
+    cdef object order, gates, qpos
+
+    def __init__(self, w, gates):
+        self.order, self.gates, self.qpos = w._order, gates, w.data.qpos
+        rows = [Row(row, gate, self.qpos) for row, gate in zip(w._order, gates, strict=True)]
+        cycle = lcm(*(row.period for row in rows))
+        # Never expand an unbounded least common multiple.
+        self.period = cycle if cycle <= 200 else 0
+        self.phases = [[row for row in rows if i % row.period == 0]
+                       for i in range(self.period)] if self.period else [rows]
+
+    def stats(self):
+        return [sum(r.kind == k for r in self.phases[0]) for k in range(3)]
+
+    def run(self, w, gates, cs):
+        cdef Row row
+        cdef long long k = w.k
+        cdef double dt = w.dt, q
+        cdef bint candidate, active
+        cdef object awake = w.data.tree_awake
+        cdef const double[:] pos = w.data.qpos
+        if w._order is not self.order or gates is not self.gates or w.data.qpos is not self.qpos:
+            raise RuntimeError("HOME bindings changed, rebuild the dispatch plan")
+        for row in self.phases[k % self.period if self.period else 0]:
+            if not self.period and k % row.period:
+                continue
+            candidate = False
+            if row.trees is not None:
+                active = False
+                for tree in row.trees:
+                    if awake[tree]:
+                        active = True
+                        break
+                if active:
+                    row.gate['dormant'] = False
+                elif row.gate['dormant']:
+                    continue
+                else:
+                    candidate = True
+            before = deepcopy(row.beh.s) if candidate else None
+            if row.kind:
+                q = pos[row.joint]
+                if row.kind == 1:
+                    row.inp['joint'] = q
+                    row.inp['t'] = row.readers[1][1]()
+                else:
+                    row.inp['door'] = q
+                if idle(row, q):
+                    continue
+            else:
+                for role, read in row.readers:
+                    row.inp[role] = read()
+            out = row.beh.step(row.inp, dt * row.period)
+            if out:
+                cs._scope = cs._held = False
+                for role, value in out.items():
+                    row.writers[role](value)
+                cs._scope = True
+            if candidate and row.beh.s == before:
+                row.gate['dormant'] = True
+
+
+def touch_rows(const long[:, :] geom, const unsigned char[:] robot, const unsigned char[:] person):
+    """Return ordered (row, person geom) pairs, skipping flex sentinels."""
+    cdef Py_ssize_t i
+    cdef long a, b
+    cdef list hits = []
+    for i in range(geom.shape[0]):
+        a, b = geom[i, 0], geom[i, 1]
+        if a < 0 or b < 0:
+            continue
+        if person[a] and robot[b]:
+            hits.append((i, a))
+        elif person[b] and robot[a]:
+            hits.append((i, b))
+    return hits
+
+
+def robot_sides(const long[:, :] geom, const unsigned char[:] robot):
+    """Flattened indices of robot sides in row order, including self contacts."""
+    cdef Py_ssize_t i
+    cdef long a, b
+    cdef list sides = []
+    for i in range(geom.shape[0]):
+        a, b = geom[i, 0], geom[i, 1]
+        if a >= 0 and robot[a]:
+            sides.append(2*i)
+        if b >= 0 and robot[b]:
+            sides.append(2*i+1)
+    return sides

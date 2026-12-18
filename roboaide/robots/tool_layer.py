@@ -211,7 +211,6 @@ def _ops(rob):
     if name == "stretch3":
         ops["native"] = (None, text("robot/op/native"))
     if name == "tiago_dual":
-        ops["laser_scan"] = (drv.laser_scan, text("robot/op/laser_scan"))
         ops["home"] = (drv.home, text("robot/op/home"))
     if name == "rby1a":
         ops["submit"] = (None, text("robot/op/submit"))

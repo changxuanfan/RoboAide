@@ -31,9 +31,10 @@ import json
 import os
 import sys
 
+from .rpc import TOOL_TIMEOUT_S
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SERVER_NAME = "robot"
-TOOL_TIMEOUT_S = 172800           # a single tool call may simulate for a long time: the model tool must not give up on it
 KEEP_ENV = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "TERM", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY")
 
 

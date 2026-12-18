@@ -32,7 +32,7 @@ import numpy as np
 import yaml
 
 from . import sdk
-from .model import BODY_JOINTS, CAMERAS, HAND_JOINTS, LIDAR, PAD_NAMES
+from .model import BODY_JOINTS, CAMERAS, HAND_JOINTS, PAD_NAMES
 from .sdk import HandCmd, ris_mode
 
 SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "specs.yaml")      # this robot's specs (robot and gripper sections)
@@ -202,7 +202,7 @@ class Driver:
                          force_status=g["g1"]["status"], payload_kg=g["g1"]["payload_kg"], pad_friction=g["pad_friction"],
                          pressure_points=dict(count_per_hand=len(PAD_NAMES), names=PAD_NAMES, elements_per_hand=33, unit="N (normal force per patch)")),
             arm=dict(dof_per_arm=7, payload_kg=spec["arm"]["payload_kg"]),
-            sensors=dict(cameras={k: dict(v, prefix_name=self.prefix + k) for k, v in CAMERAS.items()}, lidar=LIDAR,
+            sensors=dict(cameras={k: dict(v, prefix_name=self.prefix + k) for k, v in CAMERAS.items()},
                          imu=dict(pelvis="LowState_.imu_state", torso="corresponds to the official rt/secondary_imu"), pressure="9 patches per hand (PressSensorState_)",
                          odometry="body odometry is given in the state as base.odom (pose and velocity relative to the start pose, fields as in the "
                                   "official rt/odommodestate). On the real robot it is an estimate from leg kinematics and the IMU; here it is exact"),

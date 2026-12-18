@@ -10,7 +10,7 @@ from unittest.mock import patch
 import numpy as np
 
 from roboaide import paths
-from roboaide.harness import offline, records, runner
+from roboaide.harness import cli, offline, production_grade, records, runner
 from roboaide.harness.offline_grade import grade_recording
 
 
@@ -80,7 +80,7 @@ class OfflineGradeTests(TestCase):
         self.enterContext(patch.object(paths, 'check_pack', return_value='a' * 64))
         self.enterContext(patch.object(runner.fetch, 'require_robot_sources'))
         self.enterContext(patch.object(runner.fetch, 'check_manifest', return_value=[]))
-        self.enterContext(patch.object(runner, 'scene_options', side_effect=lambda *args: {'robot': 'tiago_dual'}))
+        self.enterContext(patch.object(runner, 'scene_options', side_effect=lambda task, extra=None: {'robot': 'tiago_dual', **(extra or {})}))
         self.enterContext(patch.object(runner, 'fingerprint', return_value='b' * 20))
         self.enterContext(patch.object(runner, 'assets_digest', return_value='c' * 20))
         self.enterContext(patch.object(runner, 'build_backend', side_effect=self.build))
@@ -90,11 +90,94 @@ class OfflineGradeTests(TestCase):
         code = runner.code_version()
         self.enterContext(patch.object(runner, 'code_version', return_value=code))
 
-    def build(self, task, realized, options, before_settle, *, capture_only):
+    def build(self, task, realized, options, before_settle, *, capture_only, deferred=False):
         self.assertIsNone(before_settle)
         world = _Room(self.fail_at)
-        self.runs.append((capture_only, world))
+        self.runs.append((capture_only or deferred, world))
         return world, realized
+
+    def production(self, debug=False, external=False):
+        def run(client):
+            client.call('wait', {'seconds': .2})
+            if not client.ep.s['over']:
+                client.call('wait', {'seconds': .1})
+                if not external:
+                    client.call('done', {})
+        result, ep, folder = runner.run_inproc(offline._task_path('D02-06', 0), NS(run=run),
+                runs_root=self.root, run_id='debug' if debug else 'production', scene_options={'images': 'mujoco'}, debug=debug)
+        self.assertEqual(ep.deferred, not debug)
+        if not debug:
+            self.assertTrue(ep.b.capture_only)
+            self.assertIsNone(ep.grader)
+            self.assertIsNone(ep.grade)
+            self.assertFalse(result['graded'])
+            self.assertNotIn('success', result)
+            self.assertNotIn('grade', records.read_result(folder))
+            self.assertEqual(result['perf']['steps'], 300)
+            self.assertFalse(any(n['what'] == 'grading_history' for n in records.records(folder, 'note')))
+        return Path(folder), result
+
+    def test_production_records_only_and_scores_sealed_archive(self):
+        with patch.object(_Room, 'start_attribution', side_effect=AssertionError('online attribution')), \
+                patch.object(_Room, 'proximity', side_effect=AssertionError('online safety')), \
+                patch('roboaide.physics.monitor.BenchMonitor', side_effect=AssertionError('online monitor')):
+            folder, _ = self.production()
+        self.assertEqual(len(self.runs), 1)
+        arc = Path(records.seal(folder))
+        before = arc.read_bytes()
+        result = production_grade.grade(arc)
+        self.assertTrue(result['verified'] and result['grade']['success'])
+        self.assertEqual(result['steps'], 300)
+        self.assertEqual(before, arc.read_bytes())
+        self.assertEqual(runner.replay(folder)['grade']['success'], result['grade']['success'])
+        self.assertFalse((folder / 'workspace').exists())
+
+    def test_production_batch_cli(self):
+        folder, _ = self.production()
+        tar = Path(records.seal(folder))
+        row = dict(file=tar.name, name='production', sha256=hashlib.sha256(tar.read_bytes()).hexdigest())
+        (self.root / 'batch.json').write_text('{}')
+        index = self.root / 'index.jsonl'
+        index.write_text(json.dumps(row) + '\n')
+        scores = self.root / 'scores.jsonl'
+        self.assertEqual(cli.main(['grade', str(self.root), '--output', str(scores)]), 0)
+        report = json.loads(scores.read_text())
+        self.assertEqual(report['sha256'], row['sha256'])
+        self.assertTrue(report['grade']['success'])
+        index.write_text(json.dumps(dict(row, sha256='0' * 64)) + '\n')
+        with self.assertRaisesRegex(records.RunModeError, 'Changed batch archive'):
+            list(production_grade.reports(self.root))
+
+    def test_production_in_memory(self):
+        receipt, ep, folder = runner.run_inproc(offline._task_path('D02-06', 0),
+                NS(run=lambda c: c.call('wait', {'seconds': .2})), scene_options={'images': 'mujoco'})
+        self.assertIsNone(folder)
+        self.assertFalse(receipt['graded'])
+        report = production_grade.grade(ep)
+        self.assertTrue(report['verified'])
+        self.assertEqual(report['steps'], 200)
+
+    def test_production_terminal_stops_credit_and_verifies_tail(self):
+        self.fail_at = 30
+        folder, _ = self.production()
+        report = production_grade.grade(folder)
+        self.assertEqual(report['grade']['terminated'], 'fail_rule:G1')
+        self.assertFalse(report['grade']['success'])
+        self.assertEqual((report['steps'], report['unused_steps']), (30, 270))
+        self.assertTrue(report['full_capture_rechecked'])
+        self.assertEqual([(flag, b.tick) for flag, b in self.runs], [(True, 300), (False, 30), (True, 300)])
+        self.assertEqual(self.production(debug=True)[1]['terminated'], report['grade']['terminated'])
+
+    def test_production_rejects_torn_and_diverging_trajectories(self):
+        folder, _ = self.production(external=True)
+        self.assertEqual(production_grade.grade(folder)['grade']['terminated'], 'agent_stopped')
+        with patch.object(_Room, 'state_hash', return_value='different'):
+            with self.assertRaisesRegex(records.RunModeError, 'Physics mismatch'):
+                production_grade.grade(folder)
+        with (folder / records.MOTION).open('ab') as stream:
+            stream.write(b'corrupt')
+        with self.assertRaisesRegex(records.RunModeError, 'Changed file'):
+            production_grade.grade(folder)
 
     def record(self, done=True):
         def run(client):

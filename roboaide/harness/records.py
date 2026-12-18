@@ -6,10 +6,9 @@ While an episode runs its folder holds a fixed number of files, however long it 
     log.jsonl            Log: one line per record -- tool calls with their results, events, images taken, what the room shows
                          (screens, lamps), probes, resumes. Append-only. Record kinds: see EpisodeRecords.
     motion.bin           MotionWriter: the motion of everything, a few frames per simulated second, only what changed. Append-only.
-    checkpoint.bin       write_checkpoint: the newest complete state, for resuming. Overwritten each time ...
-    checkpoint.prev.bin  ... and the one before it, in case the newest is damaged.
-    result.json          written once at the end: the grade, the grading history it was computed from, the fingerprints of the files
-    process.log          what the processes wrote to stderr; folded into the log and removed when the episode ends
+    resume.bin        latest complete recovery state, replaced atomically and removed at completion
+    result.json          production receipt or Debug grade, with file fingerprints
+    process.log          temporary stderr, retained in logs only for debug or legacy episodes
     model_session/       optional Claude Code session copy, filtered by without_machine_names. Codex session files are not copied.
     workspace/           the model's own files
 
@@ -29,6 +28,7 @@ import json
 import os
 import pickle
 import re
+import shutil
 import struct
 import tarfile
 import zlib
@@ -141,8 +141,10 @@ def read_log(source, name="log.jsonl"):
 # A value is written when it differs from the LAST WRITTEN value of that entry by more than eps, so the error of what a reader
 # reconstructs never exceeds eps and does not accumulate. A key frame is written at the start and then every KEY_EVERY_S.
 MOTION_MAGIC = b"GRMF"
-TIERS = dict(compact=dict(fps=10.0, eps=1e-4, dtype="<f4"),        # 0.1 mm, 0.006 degree; quaternion components likewise
-             fine=dict(fps=30.0, eps=0.0, dtype="<f8"))            # everything, lossless
+# Keep the existing compact header for readers of earlier 10 Hz recordings.
+MOTION_FPS = 10.0
+MOTION_EPS = 1e-4
+MOTION_DTYPE = "<f4"
 KEY_EVERY_S = 600.0
 _HEAD = struct.Struct("<4sBI")
 
@@ -171,26 +173,27 @@ def _frames(f):
 
 class MotionWriter:
     """Append-only motion record of one state vector (the caller decides what is in it: joint positions, mocap poses ...).
-    add(time, vector) may be called every physics step; it keeps the frames the tier asks for and drops the rest."""
+    Record at 10 Hz in simulated time, plus the opening and final poses."""
 
-    def __init__(self, path, n, tier="compact", layout=""):
-        if tier not in TIERS:
-            raise ValueError(f"motion tier must be one of {sorted(TIERS)}")
+    def __init__(self, path, n, *, layout=""):
         _guard_reopen(path)
-        self.path, self.n, self.tier = path, int(n), tier
-        t = TIERS[tier]
-        self.dt, self.eps, self.dtype = 1.0 / t["fps"], t["eps"], np.dtype(t["dtype"])
+        self.path, self.n = path, int(n)
+        self.dt, self.eps, self.dtype = 1.0 / MOTION_FPS, MOTION_EPS, np.dtype(MOTION_DTYPE)
         self.repaired = 0
         self._last = None                     # the value last written for each entry
+        self._synced_size = None
         self._t_frame = self._t_key = None
         if os.path.exists(path) and os.path.getsize(path):
             self._resume(path, layout)
             self._f = open(path, "ab")
         else:
             self._f = open(path, "ab")
-            self._f.write(_frame(0, json.dumps(dict(n=self.n, tier=tier, fps=t["fps"], eps=t["eps"], dtype=t["dtype"], layout=layout)).encode()))
+            self._f.write(_frame(0, json.dumps(self._header(layout)).encode()))
         self._f.flush()
         self.size = os.path.getsize(path)
+
+    def _header(self, layout):
+        return dict(n=self.n, tier="compact", fps=MOTION_FPS, eps=MOTION_EPS, dtype=MOTION_DTYPE, layout=layout)
 
     def _resume(self, path, layout):
         """Continue an existing file: check it is the same kind of record, cut a torn tail, and pick up the last written values."""
@@ -200,8 +203,8 @@ class MotionWriter:
                 good = end
                 if kind == 0:
                     h = json.loads(payload)
-                    if (h["n"], h["tier"], h.get("layout", "")) != (self.n, self.tier, layout):
-                        raise ValueError(f"{path} was written for another vector or tier: {h}")
+                    if h != self._header(layout):
+                        raise ValueError(f"Cannot append to a different motion format: {h}")
                 else:
                     self._apply(kind, payload)
         if self._last is None and good == 0:
@@ -241,15 +244,18 @@ class MotionWriter:
             self.size += self._f.write(_frame(1, struct.pack("<d", time) + stored.tobytes()))
             self._last, self._t_key = stored.astype(np.float64), time
         else:
-            idx = np.flatnonzero(np.abs(v - self._last) > self.eps) if self.eps > 0 else np.flatnonzero(stored.astype(np.float64) != self._last)
+            idx = np.flatnonzero(np.abs(v - self._last) > self.eps)
             self.size += self._f.write(_frame(2, struct.pack("<dI", time, len(idx)) + idx.astype("<u4").tobytes() + stored[idx].tobytes()))
             self._last[idx] = stored[idx]
         self._t_frame = time
         return True
 
     def commit(self):
-        self._f.flush()
-        os.fsync(self._f.fileno())
+        # Query-only calls still commit their journal, but add no motion bytes.
+        if self._synced_size != self.size:
+            self._f.flush()
+            os.fsync(self._f.fileno())
+            self._synced_size = self.size
 
     def close(self):
         if not self._f.closed:
@@ -286,54 +292,62 @@ def read_motion(source, name="motion.bin"):
 
 
 # ---------------------------------------------------------------------------------------------------------------- checkpoints
-# checkpoint.bin = b"GRCP" | payload length u64 | crc32 u32 | payload. The payload is whatever the backend's capture returns, as bytes.
+# Only trusted, local live directories may supply Python recovery state. Never read it from an archive.
 _CP = struct.Struct("<4sQI")
-CHECKPOINT, CHECKPOINT_PREV = "checkpoint.bin", "checkpoint.prev.bin"
+CHECKPOINT, CHECKPOINT_PREV = "checkpoint.bin", "checkpoint.prev.bin"  # legacy, excluded from archives
+RESUME = "resume.bin"
+RECOVERY_FILES = (RESUME, RESUME + ".tmp", CHECKPOINT, CHECKPOINT_PREV, CHECKPOINT + ".tmp")
 
 
 def write_checkpoint(folder, payload):
-    """Make `payload` the newest checkpoint; the previous newest becomes checkpoint.prev.bin. Never leaves the folder without a whole
-    checkpoint: the new one is written to a temporary file and synced before any rename."""
+    """Publish one uncompressed snapshot only after syncing and checking its temporary file."""
     online_manifest(folder)
-    cur, prev, tmp = (os.path.join(folder, n) for n in (CHECKPOINT, CHECKPOINT_PREV, CHECKPOINT + ".tmp"))
-    with open(tmp, "wb") as f:
-        f.write(_CP.pack(b"GRCP", len(payload), zlib.crc32(payload) & 0xffffffff))
-        f.write(payload)
-        f.flush()
-        os.fsync(f.fileno())
-    if os.path.exists(cur):
-        os.replace(cur, prev)
-    os.replace(tmp, cur)
-    d = os.open(folder, os.O_RDONLY)
+    cur = os.path.join(folder, RESUME)
+    tmp = cur + ".tmp"
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
-        os.fsync(d)
+        with os.fdopen(fd, "wb") as f:
+            f.write(_CP.pack(b"RRS1", len(payload), zlib.crc32(payload)))
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        if _read_checkpoint_file(tmp) is None:
+            raise OSError("Recovery file failed validation")
+        os.replace(tmp, cur)
+        d = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(d)
+        finally:
+            os.close(d)
     finally:
-        os.close(d)
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
 
 
 def _read_checkpoint_file(path):
+    if not os.path.isfile(path) or os.path.islink(path):
+        return None
     try:
         with open(path, "rb") as f:
+            info = os.fstat(f.fileno())
+            if info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1:
+                return None
             head = f.read(_CP.size)
             if len(head) < _CP.size:
                 return None
             magic, n, crc = _CP.unpack(head)
-            payload = f.read(n + 1)
+            if magic != b"RRS1" or n != info.st_size - _CP.size:
+                return None
+            payload = f.read()
     except OSError:
         return None
-    if magic != b"GRCP" or len(payload) != n or (zlib.crc32(payload) & 0xffffffff) != crc:
-        return None
-    return payload
+    return payload if len(payload) == n and zlib.crc32(payload) == crc else None
 
 
 def read_checkpoint(folder):
-    """(payload, which) of the newest whole checkpoint: which is "newest" or "previous" (the newest was damaged or missing), or
-    (None, None) when there is none."""
-    for name, which in ((CHECKPOINT, "newest"), (CHECKPOINT_PREV, "previous")):
-        p = _read_checkpoint_file(os.path.join(folder, name))
-        if p is not None:
-            return p, which
-    return None, None
+    return _read_checkpoint_file(os.path.join(folder, RESUME))
 
 
 # ---------------------------------------------------------------------------------------------------------------- one episode
@@ -344,6 +358,46 @@ RECORDING = "recording.json"
 
 class RunModeError(ValueError):
     """A recording, or a folder that cannot safely be treated as an online run."""
+
+
+def debug_mode(manifest):
+    debug = manifest.get("debug", False)
+    if type(debug) is not bool or (debug and (manifest.get("formal") or manifest.get("capture_only") or minimal(manifest))):
+        raise RunModeError("Debug requires a nonformal online debug archive")
+    return debug
+
+
+def _manifest_id(manifest):
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()).digest()
+
+
+def recovery_point(folder, manifest):
+    """Ignore torn, stale and foreign snapshots. Only the call journal establishes progress."""
+    opening = dict(which="opening", log_bytes=0, motion_bytes=0)
+    if not os.path.isfile(os.path.join(folder, RESUME)):
+        return opening
+    payload = read_checkpoint(folder)
+    if payload is None:
+        return opening
+    try:
+        cp = pickle.loads(payload)
+        if cp["manifest"] != _manifest_id(manifest):
+            return opening
+        if not 0 < cp["motion_bytes"] <= os.path.getsize(os.path.join(folder, MOTION)):
+            return opening
+        with open(os.path.join(folder, LOG), "rb") as f:
+            if not 0 <= cp["call_start"] < cp["log_bytes"] <= os.fstat(f.fileno()).st_size:
+                return opening
+            f.seek(cp["call_start"])
+            line = f.readline()
+            row = _parse_line(line[:-1]) if line.endswith(b"\n") else None
+            if (not row or f.tell() != cp["log_bytes"] or row["k"] != "call"
+                    or row["motion_bytes"] != cp["motion_bytes"] or row["state_hash"] != cp["state_hash"]
+                    or row["call"] != cp["state"]["cur_call"] or row["steps"] != cp["state"]["episode"]["steps"]):
+                return opening
+        return dict(cp, which="latest")
+    except (OSError, ValueError, TypeError, EOFError, KeyError, ImportError, AttributeError, pickle.UnpicklingError):
+        return opening
 
 
 def online_manifest(folder):
@@ -375,6 +429,7 @@ def online_manifest(folder):
         raise RunModeError("Offline recording: capture_only episodes cannot be resumed or finalized online")
     if not isinstance(manifest.get("scene"), dict) or not manifest["scene"].get("id"):
         raise RunModeError("Cannot identify an online run: missing manifest scene")
+    debug_mode(manifest)
     return manifest
 
 
@@ -382,15 +437,6 @@ def _guard_reopen(path):
     # The first write belongs to the recorder. Opening for append can repair (truncate) a torn tail.
     if os.path.basename(path) in (LOG, MOTION) and os.path.lexists(path):
         online_manifest(os.path.dirname(path))
-
-
-def pack_state(state):
-    """A checkpoint payload: any picklable state, compressed."""
-    return zlib.compress(pickle.dumps(state, protocol=5), 1)
-
-
-def unpack_state(payload):
-    return pickle.loads(zlib.decompress(payload))
 
 
 def _plain(v):
@@ -419,10 +465,10 @@ class EpisodeRecords:
         note    the framework's own notes: start (what was randomised, the model fingerprint), probe, resume, process output
     """
 
-    def __init__(self, folder=None, motion_tier="compact"):
+    def __init__(self, folder=None):
         if folder and any(os.path.lexists(os.path.join(folder, n)) for n in (MOTION, RECORDING)):
             online_manifest(folder)
-        self.dir, self.mute, self.tier = folder, False, motion_tier
+        self.dir, self.mute = folder, False
         self.mem = {k: [] for k in KINDS}
         self.log = Log(os.path.join(folder, LOG)) if folder else None
         self.motion = None
@@ -439,6 +485,8 @@ class EpisodeRecords:
             self.mem[kind].append(row)
 
     def call(self, row):
+        if self.log is not None and not self.mute:
+            self._call_start = self.log.size
         self.put("call", dict(row, motion_bytes=self.motion.size if self.motion else 0))     # where the motion record stood when the call finished (finished_tail)
 
     def event(self, row):
@@ -465,7 +513,7 @@ class EpisodeRecords:
                 self.put("visual", dict(t=round(float(t), 4), state=visual))
         if self.motion is None:
             v = np.asarray(vector_fn(), np.float64)
-            self.motion = MotionWriter(os.path.join(self.dir, MOTION), len(v), self.tier, layout)
+            self.motion = MotionWriter(os.path.join(self.dir, MOTION), len(v), layout=layout)
             self.motion.add(t, v, force=force)                  # a new file takes its first frame anyway; a continued one keeps its rhythm
         else:
             self.motion.add(t, vector_fn(), force=force)
@@ -473,63 +521,67 @@ class EpisodeRecords:
     # ---- checkpoints
     def commit(self):
         """What has been recorded so far is on disk when this returns."""
-        if self.log is not None:
-            self.log.commit()
+        if self.mute:
+            return
         if self.motion is not None:
             self.motion.commit()
+        if self.log is not None:
+            self.log.commit()
 
-    def checkpoint(self, state):
-        """Make `state` the newest checkpoint. Log and motion are synced first and their lengths go into the checkpoint, so a resume
-        can cut both back to exactly this moment."""
+    def checkpoint(self, state, state_hash):
+        """The completed call and motion prefix have already been committed."""
         if self.dir is None or self.mute:
             return
-        self.commit()
-        write_checkpoint(self.dir, pack_state(dict(version=1, log_bytes=self.log.size, motion_bytes=self.motion.size if self.motion else 0,
-                                                    visual=self._visual, state=state)))
+        cp = dict(manifest=_manifest_id(online_manifest(self.dir)), log_bytes=self.log.size,
+                  call_start=self._call_start, motion_bytes=self.motion.size, visual=self._visual,
+                  state=state, state_hash=state_hash)
+        write_checkpoint(self.dir, pickle.dumps(cp, protocol=5))
 
     @staticmethod
     def rewind(folder):
-        """Before resuming: read the newest whole checkpoint and cut log and motion back to the end of the last call that finished
-        after it was taken (what a killed process wrote after that belongs to the call that is going to be done again; the calls
-        between the checkpoint and that end stay recorded, and the simulation does them again without recording). Returns the
-        checkpoint's dict, or None when the episode has no usable checkpoint -- then log and motion are removed and the episode
-        starts over."""
-        online_manifest(folder)
-        payload, which = read_checkpoint(folder)
-        cp = None
-        if payload is not None:
-            cp = unpack_state(payload)
-            cp["which"] = which
-            for name, size in ((LOG, cp["log_bytes"]), (MOTION, cp["motion_bytes"])):
-                p = os.path.join(folder, name)
-                have = os.path.getsize(p) if os.path.exists(p) else 0
-                if have < size:
-                    cp = None                                  # the files are shorter than the checkpoint says: it cannot be trusted
-                    break
-            if cp is not None:
-                tail = finished_tail(folder, cp)
-                cp["log_bytes"], cp["motion_bytes"], cp["finished_after"] = tail["log_bytes"], tail["motion_bytes"], len(tail["rows"])
-                kept = _kept_tail(os.path.join(folder, LOG), cp["log_bytes"])
-                for name, size in ((LOG, cp["log_bytes"]), (MOTION, cp["motion_bytes"])):
-                    p = os.path.join(folder, name)
-                    if os.path.exists(p) and os.path.getsize(p) > size:
-                        os.truncate(p, size)
-                if kept:
-                    log = Log(os.path.join(folder, LOG))
-                    for rec in kept:
-                        log.append(rec)
-                    log.close()
-                    cp["log_bytes"] = log.size
-        if cp is None:
-            for name in (LOG, MOTION, CHECKPOINT, CHECKPOINT_PREV):
-                p = os.path.join(folder, name)
-                if os.path.exists(p):
-                    os.unlink(p)
-        return cp
+        """Keep the committed call prefix. Discard only the interrupted call and its frames."""
+        manifest = online_manifest(folder)
+        if os.path.exists(os.path.join(folder, RESULT)):
+            raise RunModeError("Cannot rewind a finished episode")
+        if manifest.get("records", {}).get("motion", "compact") != "compact":
+            raise RunModeError("Resume legacy motion formats with the original checkout")
+        cp = recovery_point(folder, manifest)
+        tail = finished_tail(folder, cp)
+        if cp["which"] == "latest" and _valid_prefix(os.path.join(folder, LOG))[1] < tail["log_bytes"]:
+            raise RunModeError("Corrupt committed log before recovery snapshot")
+        if tail["motion_bytes"]:
+            # Validate the entire committed prefix before changing either file.
+            with open(os.path.join(folder, MOTION), "rb") as f:
+                if not any(end == tail["motion_bytes"] for _, _, end in _frames(f)):
+                    raise RunModeError("Incomplete committed motion during recovery")
+        cp.update(log_bytes=tail["log_bytes"], motion_bytes=tail["motion_bytes"], finished_after=len(tail["rows"]))
+        kept = _kept_tail(os.path.join(folder, LOG), cp["log_bytes"])
+        for name, size in ((LOG, cp["log_bytes"]), (MOTION, cp["motion_bytes"])):
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                if not size:
+                    os.unlink(path)
+                elif os.path.getsize(path) > size:
+                    os.truncate(path, size)
+        if kept:
+            log = Log(os.path.join(folder, LOG))
+            try:
+                for rec in kept:
+                    log.append(rec)
+            finally:
+                log.close()
+            cp["log_bytes"] = log.size
+        return None if cp["which"] == "opening" and not tail["rows"] else cp
 
     def resumed(self, visual):
         """After rewind() and a fresh EpisodeRecords on the folder: `visual` is what the room showed at the last record kept."""
         self._visual = visual
+        # A zero-step call immediately after resume still needs the correct motion offset.
+        path = os.path.join(self.dir, MOTION)
+        if self.motion is None and os.path.isfile(path):
+            with open(path, "rb") as f:
+                header = json.loads(next(_frames(f))[1])
+            self.motion = MotionWriter(path, header["n"], layout=header.get("layout", ""))
 
     # ---- the end
     def result(self, obj):
@@ -547,7 +599,7 @@ class EpisodeRecords:
 
 
 def finished_tail(folder, cp):
-    """The calls that finished after checkpoint `cp` (its dict) was taken: dict(rows = their records in order, log_bytes and
+    """The calls completed since the opening or latest snapshot. Returns dict(rows = their records in order, log_bytes and
     motion_bytes = how long log and motion were when the last of them finished, visual = what the room showed then). A call is
     finished when its record is whole and the motion file is as long as the record says; the first that is not ends the list."""
     out = dict(rows=[], log_bytes=cp["log_bytes"], motion_bytes=cp["motion_bytes"], visual=cp.get("visual"))
@@ -561,13 +613,15 @@ def finished_tail(folder, cp):
         for line in f:
             rec = _parse_line(line[:-1]) if line.endswith(b"\n") else None
             if rec is None:
+                if line.endswith(b"\n"):
+                    raise RunModeError("Corrupt call log during recovery")
                 break
             pos += len(line)
             if rec.get("k") == "visual":
                 visual = rec["state"]
             elif rec.get("k") == "call":
                 if rec.get("motion_bytes", 0) > have:
-                    break
+                    raise RunModeError("Incomplete committed motion during recovery")
                 out["rows"].append(rec)
                 out.update(log_bytes=pos, motion_bytes=rec.get("motion_bytes", out["motion_bytes"]), visual=visual)
     return out
@@ -601,12 +655,37 @@ def write_result(folder, obj):
     os.replace(p + ".tmp", p)
 
 
+def minimal(manifest):
+    return manifest.get("retention") in ("minimal", "minimal-batch")
+
+
+def outcome(result):
+    """An unscored recording never masquerades as a failed or successful task."""
+    return result["recording"] if "recording" in result else result["grade"]
+
+
 def finish(folder):
-    """The last step of a finished episode, done by whoever ran it once no process writes any more: fold the process output into the
-    log, put the size and SHA-256 of manifest, log and motion into result.json, remove the checkpoints. Can be repeated."""
-    online_manifest(folder)
-    fold_process_log(folder)
+    """Finalize only after writers stop. A partial run must retain its recovery workspace."""
+    manifest = online_manifest(folder)
     res = read_json_member(folder, RESULT)
+    lean = minimal(manifest)
+    if lean:
+        if os.path.islink(folder):
+            raise SealError("Cannot finalize a linked episode")
+        pending = manifest.get("grading") == "offline"
+        payload = res.get("recording" if pending else "grade")
+        if (res.get("state") != "finished" or not isinstance(payload, dict)
+                or pending and (payload.get("graded") is not False or "grade" in res)):
+            raise SealError("Cannot compact an unfinished episode")
+        for name in (LOG, MOTION, RESULT):
+            path = os.path.join(folder, name)
+            if not os.path.isfile(path) or os.path.islink(path):
+                raise SealError(f"Missing or linked {name}")
+        if "files" not in res:
+            from .retention import compact
+            compact(folder)
+    else:
+        fold_process_log(folder)
     files = {}
     for name in (MANIFEST, LOG, MOTION):
         p = os.path.join(folder, name)
@@ -616,11 +695,31 @@ def finish(folder):
                 for chunk in iter(lambda: f.read(1 << 20), b""):
                     h.update(chunk)
             files[name] = dict(bytes=os.path.getsize(p), sha256=h.hexdigest())
+    if lean and "files" in res and res["files"] != files:
+        raise SealError("Finished episode changed after verification")
     if res.get("files") != files:
         write_result(folder, dict(res, files=files))
-    for name in (CHECKPOINT, CHECKPOINT_PREV, CHECKPOINT + ".tmp"):
+    if lean:
+        if read_result(folder).get("files") != files:
+            raise SealError("Finished episode receipt mismatch")
+        fd = os.open(folder, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        if manifest["retention"] == "minimal":
+            for name in ("workspace", "egress"):
+                work = os.path.join(folder, name)
+                if os.path.islink(work):
+                    raise SealError(f"Unexpected linked {name} after completion")
+                if os.path.isdir(work):
+                    shutil.rmtree(work)
+        process = os.path.join(folder, PROCESS_LOG)
+        if os.path.lexists(process):
+            os.unlink(process)
+    for name in RECOVERY_FILES:
         p = os.path.join(folder, name)
-        if os.path.exists(p):
+        if os.path.lexists(p):
             os.unlink(p)
     return files
 
@@ -682,7 +781,7 @@ def fold_process_log(folder, limit=65536):
 
 # ---------------------------------------------------------------------------------------------------------------- sealing
 GZIP_MEMBERS = ("log.jsonl", "motion.bin")                                     # compressed inside the tar; everything else as is
-LEFT_OUT = (CHECKPOINT, CHECKPOINT_PREV, CHECKPOINT + ".tmp", PROCESS_LOG)     # only needed while the episode runs
+LEFT_OUT = (*RECOVERY_FILES, PROCESS_LOG)     # only needed while the episode runs
 # Login material of the model tools must never be sealed: it stays in the user's own configuration folder. These are refused by name ...
 CREDENTIAL_NAMES = re.compile(r"(^|/)(\.credentials\.json|credentials\.json|auth\.json|\.netrc|\.npmrc|\.env|id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.pem|[^/]*\.key)$")
 # ... and every file is scanned for strings that look like keys.
@@ -694,7 +793,12 @@ class SealError(RuntimeError):
     pass
 
 
+CORE_FILES = (MANIFEST, LOG, MOTION, RESULT)
+
+
 def _files(folder):
+    if minimal(online_manifest(folder)):
+        return [(name, os.path.join(folder, name)) for name in CORE_FILES]
     out = []
     for dp, dirs, names in os.walk(folder, followlinks=False):
         dirs.sort()
@@ -744,6 +848,9 @@ def seal(folder, out=None, *, depth_archive="raw"):
         raise SealError("the episode has no result.json: it is not finished")
     manifest = online_manifest(folder)
     _depth_mode(manifest, depth_archive)
+    if minimal(manifest):
+        if depth_archive != "raw" or not read_result(folder).get("files"):
+            raise SealError("Expected a finalized minimal run")
     if depth_archive == "quantized":
         from . import depth_members
         depth_members.check_tree(folder)
@@ -807,6 +914,10 @@ def check_sealed(folder, tar_path, *, depth_archive="raw"):
             return False
     with tarfile.open(tar_path, "r") as tar:
         names = set(tar.getnames())
+        if minimal(online_manifest(folder)):
+            if (names != {MANIFEST, RESULT, LOG + ".gz", MOTION + ".gz"}
+                    or len(names) != len(tar.getmembers()) or not all(m.isfile() for m in tar)):
+                return False
         if depth_archive == "raw" and "depth_archive/index.json" in names:
             return False
         for rel, p in _files(folder):

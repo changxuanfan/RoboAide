@@ -126,3 +126,10 @@ geometry were built by code, without importing earlier illustration or model fil
 Five loose figures have been replaced even though only three are on the ledge.
 Shared material records used elsewhere are retained. All upstream notices, including
 noncommercial restrictions on other components, still apply.
+
+RM engine patch
+---------------
+accelerators/rm/A-to-RM.patch modifies the collision driver and the forward dynamics code of MuJoCo 4.1.0
+(https://github.com/google-deepmind/mujoco, Copyright DeepMind Technologies Limited). The upstream code in the
+patch is licensed under Apache-2.0, reproduced in LICENSES/mujoco.txt. The source installer downloads third-party
+code separately. Keep the original licences and credits with any builds you redistribute.

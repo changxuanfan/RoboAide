@@ -34,7 +34,7 @@ def run():
         dict(tool='done'),
     ])
     with tempfile.TemporaryDirectory(prefix='roboaide-d02-06-') as root:
-        grade, ep, log = runner.run_inproc(str(folder), agent, runs_root=root, scene_options={'images': 'mujoco'})
+        grade, ep, log = runner.run_inproc(str(folder), agent, runs_root=root, debug=True, engine='official', scene_options={'images': 'mujoco'})
         require(not ep.b.info['standin_robot'] and ep.b.info['person'] == 'old_person', 'Wrong scene')
         require(ep.b.force_contacts and ep.b.proximity().get('distance_guard'), 'Missing resident checks')
         require(not grade['boundary']['images_taken'] and not grade['boundary_robot']['robot_truth_leaks'],

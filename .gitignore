@@ -30,3 +30,5 @@ MUJOCO_LOG.TXT
 # Locks taken while a command rewrites published data.
 roboaide/resident/data/*.lock
 /benchmark/*/data/*.lock
+/roboaide/physics/_accelerated*.so
+/.rm/

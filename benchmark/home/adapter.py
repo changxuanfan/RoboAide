@@ -167,7 +167,8 @@ class Apartment:
         self._collect_sounds()
 
     def capture_state(self):
-        saved = {n: (w.capture_state(), [s["dormant"] for _, s in behaviors._gates(w)]) for n, w in self.rooms.items()}
+        shared = {}
+        saved = {n: (w.capture_state(shared), [s["dormant"] for _, s in behaviors._gates(w)]) for n, w in self.rooms.items()}
         saved["sound"] = self.fields["sound"].capture_state(), self._heard.copy()
         return saved
 

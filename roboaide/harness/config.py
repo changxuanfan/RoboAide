@@ -3,6 +3,7 @@
 A batch is described by one YAML file (see docs/running.md for the scope of this checkout):
 
     name: pilot-01
+    engine: rm                       # or official, fixed across the batch
     scene: s01
     select:   {tasks: all, robots: all, models: [opus], episodes: 3}       what to run; frozen when the batch starts
     models:   {opus: {harness: claude_code, model: claude-opus-5-5, effort: high}}
@@ -32,7 +33,6 @@ import re
 from pathlib import Path
 
 HARNESSES = ("claude_code", "codex")
-MOTION_TIERS = ("compact", "fine")              # compact: 10 frames per simulated second with a 0.1 mm threshold; fine: 30, lossless
 RENDER_DEVICES = ("auto", "optix", "cuda", "cpu")  # auto prefers OptiX then CUDA; CPU is explicit
 STAND_IN = "standin"
 IMAGE_MODES = ("blender", "mujoco", "mujoco_proxy")
@@ -54,11 +54,11 @@ MACHINE_DEFAULTS = dict(
                                     # personal Claude Code and Codex history; user: use the user's own login and history
     max_resumes=3,                  # automatic resumes of one episode after a crash or an outage
     resume_wait_s=[30, 120, 600],   # wait before the 1st, 2nd, 3rd... resume (the last value repeats)
-    motion="compact",
     wall_limit_h=96.0,              # loose wall-clock backstop per episode; hitting it voids the episode, it is not a loss
 )
 SELECT_DEFAULTS = dict(tasks="all", robots="all", models=None, episodes=1)
 DEV_KEYS = dict(
+    debug=bool,                     # keep development observations and enable rolling recovery snapshots
     depth_archive=str,              # quantized: convert depth copies at final sealing, never live observations
     robot=str,                      # e.g. the stand-in robot, for checks of the task files and the grading
     images=str,                     # another image back end
@@ -66,8 +66,8 @@ DEV_KEYS = dict(
     budget_h=(int, float),          # another budget than the benchmark's 24 h
     set=dict,                       # overrides of grading or scene constants
 )
-TOP_KEYS = ("name", "scene", "select", "models", "machine", "dev")
-FROZEN_KEYS = ("scene", "select", "models", "dev")                  # may never change once a batch exists
+TOP_KEYS = ("name", "engine", "scene", "select", "models", "machine", "dev")
+FROZEN_KEYS = ("engine", "runtime", "scene", "select", "models", "dev")                  # may never change once a batch exists
 
 
 class ConfigError(ValueError):
@@ -103,6 +103,11 @@ def _names(value, known, where, problems):
         if x not in known:
             problems.append((where, f"no such name: {x!r} (known: {', '.join(known)})"))
     return list(value)
+
+
+def debug_mode(cfg):
+    dev = cfg["dev"]
+    return dev.get("debug", "depth_archive" in dev)
 
 
 def depth_archive(cfg):
@@ -151,6 +156,8 @@ def validate(raw, known_tasks, known_robots):
         raise ConfigError([("", "the file must be a mapping")])
     _unknown("", raw, TOP_KEYS, problems)
     cfg = dict(name=raw.get("name"), scene=raw.get("scene", "s01"))
+    if "engine" in raw and raw["engine"] not in ("rm", "official"):
+        problems.append(("engine", "must be rm or official"))
     if not (isinstance(cfg["name"], str) and NAME_RE.match(cfg["name"])):
         problems.append(("name", "required: lower-case letters, digits, - and _, starting with a letter or digit, at most 63 characters"))
     if not (isinstance(cfg["scene"], str) and NAME_RE.match(cfg["scene"])):
@@ -164,11 +171,13 @@ def validate(raw, known_tasks, known_robots):
     _unknown("dev", dev_raw, DEV_KEYS, problems)
     for k, typ in DEV_KEYS.items():
         if k in dev_raw:
-            if isinstance(dev_raw[k], bool) or not isinstance(dev_raw[k], typ):
+            if (typ is not bool and isinstance(dev_raw[k], bool)) or not isinstance(dev_raw[k], typ):
                 problems.append((f"dev.{k}", "wrong type"))
             else:
                 dev[k] = copy.deepcopy(dev_raw[k])
 
+    if dev.get("debug") is False and "depth_archive" in dev:
+        problems.append(("dev.depth_archive", "requires debug mode"))
     if dev.get("depth_archive", "raw") not in ("raw", "quantized"):
         problems.append(("dev.depth_archive", "must be raw or quantized"))
     if "images" in dev and dev["images"] not in IMAGE_MODES:
@@ -247,7 +256,7 @@ def validate(raw, known_tasks, known_robots):
 
     if problems:
         raise ConfigError(problems)
-    return dict(name=cfg["name"], scene=cfg["scene"], select=select, models=models, machine=machine, dev=dev, formal=not dev)
+    return dict(name=cfg["name"], engine=raw.get("engine"), scene=cfg["scene"], select=select, models=models, machine=machine, dev=dev, formal=not dev)
 
 
 def _machine(mach_raw, problems):
@@ -263,8 +272,6 @@ def _machine(mach_raw, problems):
         problems.append(("machine.render_device", f"must be one of {', '.join(RENDER_DEVICES)}"))
     if m["model_home"] not in ("own", "user"):
         problems.append(("machine.model_home", "must be own or user"))
-    if m["motion"] not in MOTION_TIERS:
-        problems.append(("machine.motion", f"must be one of {', '.join(MOTION_TIERS)}"))
     if not (isinstance(m["render_cache_gb"], (int, float)) and not isinstance(m["render_cache_gb"], bool) and m["render_cache_gb"] >= 4):
         problems.append(("machine.render_cache_gb", "must be a number of gigabytes, at least 4"))
     if m["render_cache"] is not None and not (isinstance(m["render_cache"], str) and m["render_cache"]):
@@ -338,7 +345,7 @@ def freeze(cfg, folder, release=None, check_only=False):
     else:
         if mode == "quantized" and os.path.isdir(folder) and os.listdir(folder):
             raise ConfigError([("dev.depth_archive", "start a new batch; refusing to adopt an unfrozen directory")])
-        frozen = dict(name=cfg["name"], scene=cfg["scene"], formal=cfg["formal"], release=release, select=cfg["select"], models=cfg["models"],
+        frozen = dict(name=cfg["name"], engine=cfg.get("engine"), runtime=cfg.get("runtime"), scene=cfg["scene"], formal=cfg["formal"], release=release, select=cfg["select"], models=cfg["models"],
                       dev=cfg["dev"], machine=cfg["machine"], segments=[seg])
     if check_only:                  # validate before probing a model or recording a new segment
         return frozen
@@ -371,6 +378,7 @@ def plan_text(cfg):
              f"  {plan} = {len(eps)} episodes"]
     for k, m in cfg["models"].items():
         lines.append(f"  model {k}: {m['harness']} {m['model']}" + (f" effort {m['effort']}" if m.get("effort") else ""))
+    lines += [f"  engine: {cfg.get('engine') or 'rm'}"]
     lines += [f"  machine.{k}: {v}" for k, v in cfg["machine"].items()]
     lines += [f"  dev.{k}: {v}" for k, v in cfg["dev"].items()]
     return "\n".join(lines)

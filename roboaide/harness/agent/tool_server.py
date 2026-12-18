@@ -27,7 +27,7 @@ import uuid
 from . import rpc
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")      # MCP revisions this server can speak; the client's choice is echoed
-RECONNECT_S = 3600.0                                        # how long a call waits for the simulation process to come back
+RECONNECT_S = rpc.TOOL_TIMEOUT_S  # the runner stops the tool earlier if recovery fails
 
 
 class Bridge:

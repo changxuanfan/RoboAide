@@ -694,8 +694,10 @@ def step(worlds):
     behaviours cost 420 ms per physics step). Behaviours with a time or observable input, or targets that cannot be told, always step."""
     import copy
 
+    from roboaide import acceleration
     from roboaide.physics.contacts import Contacts
 
+    dispatch = acceleration.current()
     for w in worlds.values():
         w.k = k = w.k + 1
         dt, awake = w.dt, w.data.tree_awake
@@ -705,28 +707,34 @@ def step(worlds):
         previous = cs._scope
         cs._scope, cs._held = True, False
         try:
-            for (beh, every, readers, writers, inp), (trees, st) in zip(w._order, _gates(w)):
-                if k % every:
-                    continue
-                cand = False
-                if trees is not None:
-                    if any(awake[t] for t in trees):
-                        st["dormant"] = False
-                    elif st["dormant"]:
+            if dispatch is not None:
+                plan = getattr(w, "_dispatch_plan", None)
+                if plan is None:
+                    w._dispatch_plan = plan = dispatch.Plan(w, _gates(w))
+                plan.run(w, _gates(w), cs)
+            else:
+                for (beh, every, readers, writers, inp), (trees, st) in zip(w._order, _gates(w)):
+                    if k % every:
                         continue
-                    else:
-                        cand = True
-                before = copy.deepcopy(beh.s) if cand else None
-                for r, f in readers:
-                    inp[r] = f()
-                out = beh.step(inp, dt * every)
-                if out:
-                    cs._scope = cs._held = False
-                    for r, v in out.items():
-                        writers[r](v)
-                    cs._scope = True
-                if cand and beh.s == before:
-                    st["dormant"] = True
+                    cand = False
+                    if trees is not None:
+                        if any(awake[t] for t in trees):
+                            st["dormant"] = False
+                        elif st["dormant"]:
+                            continue
+                        else:
+                            cand = True
+                    before = copy.deepcopy(beh.s) if cand else None
+                    for r, f in readers:
+                        inp[r] = f()
+                    out = beh.step(inp, dt * every)
+                    if out:
+                        cs._scope = cs._held = False
+                        for r, v in out.items():
+                            writers[r](v)
+                        cs._scope = True
+                    if cand and beh.s == before:
+                        st["dormant"] = True
         finally:
             cs._scope, cs._held = previous, False
         if w._wake:

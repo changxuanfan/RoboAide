@@ -7,7 +7,7 @@
         <task>__<robot>__<model>__NN.tar   a finished episode, sealed into one file (records.seal)
 
 Starting the same batch again continues it: sealed episodes are skipped, a finished but unsealed one is sealed, an interrupted one
-is resumed from its checkpoint, the rest are started. Nothing but `machine` may differ from what was frozen.
+resumes from the latest valid snapshot and action log, the rest are started. Nothing but `machine` may differ from what was frozen.
 
 The model tools log in once per machine, in their own folders under the cache directory (machine.model_home: own), so a batch
 neither reads nor writes the user's personal Claude Code or Codex history; `preflight` says how when the login is missing.
@@ -22,8 +22,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from .. import acceleration, paths
 from .. import cores as cores_
-from .. import paths
 from . import config, fetch, records, runner
 from .agent.util import sha_file
 
@@ -176,11 +176,11 @@ def _depth_preflight(cfg):
 
 def check_inputs(cfg):
     """Check the batch before asking any model tool to log in or make a request."""
-    mode = _depth_preflight(cfg)
+    _depth_preflight(cfg)
     eps = config.episodes(cfg)
     if not eps:
         raise config.ConfigError([("select", "the selection contains no episodes")])
-    if mode == "quantized" and len({config.episode_name(ep) for ep in eps}) != len(eps):
+    if len({config.episode_name(ep) for ep in eps}) != len(eps):
         raise config.ConfigError([("select", "episodes must have distinct archive names")])
     from .task import DEVELOPMENT
     tasks = cfg["select"]["tasks"]
@@ -196,8 +196,12 @@ def _check_owner(cfg, ep, tasks_root, source):
     """A matching path alone does not identify a resumed episode or an unindexed archive."""
     from .task import Task
     manifest = records.online_manifest(source) if os.path.isdir(source) else records.read_json_member(source, records.MANIFEST)
+    if "debug" in manifest and records.debug_mode(manifest) != config.debug_mode(cfg):
+        raise records.SealError(f"{source} has a different debug setting")
     if manifest.get("depth_archive", "raw") != config.depth_archive(cfg):
         raise records.SealError(f"{source} has a different depth_archive mode; start a new batch")
+    if cfg.get("runtime") and manifest.get("runtime") != cfg["runtime"]:
+        raise records.SealError(f"{source} has a different physics runtime")
     task = Task(os.path.join(tasks_root, ep["task"]))
     model = cfg["models"][ep["model"]]
     agent = manifest["agents"]["robot"]
@@ -242,8 +246,9 @@ def _index_line(cfg, ep, tasks_root, tar, previous=None):
     if not records.check_depth_archive(tar, mode):
         raise records.SealError(f"{tar} failed depth archive verification")
     res = records.read_result(tar)
-    g = res["grade"]
-    if res["state"] != "finished" or g["task_id"] != task_id or not isinstance(g["valid"], bool):
+    g = records.outcome(res)
+    pending = g.get("graded") is False
+    if res["state"] != "finished" or g["task_id"] != task_id or (not pending and not isinstance(g["valid"], bool)):
         raise records.SealError(f"{tar} has no finished result for this task")
     if previous is None or mode == "quantized":
         # A crash after sealing but before indexing leaves no outer checksum. Verify the embedded ones.
@@ -252,8 +257,10 @@ def _index_line(cfg, ep, tasks_root, tar, previous=None):
                 sha = hashlib.file_digest(f, "sha256").hexdigest()
                 if res["files"][member] != dict(bytes=f.tell(), sha256=sha):
                     raise records.SealError(f"{tar} has a damaged {member}")
-    row = dict(ep, name=config.episode_name(ep), state=res["state"], terminated=g["terminated"], valid=g["valid"], premise_ok=g.get("premise_ok"), success=g["success"],
-               milestone_score=g["milestone_score"], efficiency=g["efficiency"], file=os.path.basename(tar), bytes=size, sha256=digest)
+    row = dict(ep, name=config.episode_name(ep), state=res["state"], terminated=g["terminated"], valid=g.get("valid"), premise_ok=g.get("premise_ok"), success=g.get("success"),
+               milestone_score=g.get("milestone_score"), efficiency=g["efficiency"], file=os.path.basename(tar), bytes=size, sha256=digest)
+    if pending:
+        row["graded"] = False
     from .task import DEVELOPMENT
     calibration = DEVELOPMENT.get(cfg["scene"], {}).get(ep["task"])
     if calibration:
@@ -266,8 +273,9 @@ def _index_line(cfg, ep, tasks_root, tar, previous=None):
 def _existing_archive(cfg, ep, tasks_root, tar, previous=None):
     # A failure after sealing must not turn into a successful resume just because a tar exists.
     folder = os.path.splitext(tar)[0]
-    if config.depth_archive(cfg) == "quantized" and os.path.lexists(folder):
-        if not os.path.isdir(folder) or not records.check_sealed(folder, tar, depth_archive="quantized"):
+    mode = config.depth_archive(cfg)
+    if os.path.lexists(folder) and (mode == "quantized" or records.minimal(records.read_json_member(tar, records.MANIFEST))):
+        if os.path.islink(folder) or not os.path.isdir(folder) or not records.check_sealed(folder, tar, depth_archive=mode):
             raise records.SealError(f"{tar} differs from the original episode")
     return _index_line(cfg, ep, tasks_root, tar, previous)
 
@@ -287,9 +295,10 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
                   render_cache=os.path.join(ROOT, mach["render_cache"]) if mach["render_cache"] and not cfg["formal"] else None,
                   render_cache_gb=mach["render_cache_gb"],
                   **({"images": dev["images"]} if "images" in dev else {}))
-        runner.prepare_run(os.path.join(tasks_root, ep["task"]), folder, episode=ep["episode"], run_id=name, motion=mach["motion"],
+        runner.prepare_run(os.path.join(tasks_root, ep["task"]), folder, episode=ep["episode"], run_id=name,
                            robot_agent=dict(kind=model["harness"], model=model["model"], **({"effort": model["effort"]} if model.get("effort") else {})),
-                           scene_options=so, tool_profile=dev.get("profile"), overrides=dev.get("set"), budget=budget, formal=cfg["formal"], depth_archive=mode)
+                           scene_options=so, tool_profile=dev.get("profile"), overrides=dev.get("set"), budget=budget, formal=cfg["formal"], depth_archive=mode,
+                           batch_run=True, debug_archive=config.debug_mode(cfg), engine=cfg.get("engine"))
     else:
         _check_owner(cfg, ep, tasks_root, d)
     if runner.state(d) != "finished":
@@ -304,8 +313,8 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
         os.unlink(tar)
         raise RuntimeError(f"{name}: the sealed file does not match the folder; the folder is kept")
     row = _index_line(cfg, ep, tasks_root, tar)
-    # With quantization, defer removal until the worker has persisted the index row.
-    if mode == "raw":
+    # Ordinary observations remain available until the index is durable.
+    if mode == "raw" and not records.minimal(records.online_manifest(d)):
         shutil.rmtree(d)
     return row
 
@@ -315,6 +324,7 @@ def _restore_index(cfg, tasks_root, folder, eps):
     index = os.path.join(folder, INDEX)
     mode = config.depth_archive(cfg)
     old, done = {}, {}
+    pending_cleanup = []
     if os.path.exists(index):
         with open(index, "rb") as f:
             for line in f:
@@ -327,7 +337,7 @@ def _restore_index(cfg, tasks_root, folder, eps):
     for ep in eps:
         name = config.episode_name(ep)
         tar = os.path.join(folder, name + ".tar")
-        if mode == "quantized" and not os.path.exists(tar):
+        if (mode == "quantized" or "depth_archive" not in cfg["dev"]) and not os.path.exists(tar):
             # Do not silently rerun an indexed episode or probe a model for a legacy directory.
             if name in old:
                 raise records.SealError(f"{name}: missing indexed depth archive")
@@ -337,6 +347,11 @@ def _restore_index(cfg, tasks_root, folder, eps):
         if os.path.exists(tar):
             try:
                 done[name] = _existing_archive(cfg, ep, tasks_root, tar, old.get(name))
+                original = os.path.join(folder, name)
+                if os.path.isdir(original) and records.online_manifest(original).get("retention") == "minimal-batch":
+                    if records.read_json_member(tar, records.MANIFEST).get("retention") != "minimal-batch":
+                        raise records.SealError("Archive retention policy mismatch")
+                    pending_cleanup.append(original)
             except Exception as e:
                 raise records.SealError(f"cannot resume {name}: {e}") from e
     if done or os.path.exists(index):
@@ -347,12 +362,26 @@ def _restore_index(cfg, tasks_root, folder, eps):
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, index)
+        _sync_directory(folder)
+        for original in pending_cleanup:
+            shutil.rmtree(original)
     return done
+
+
+def _sync_directory(folder):
+    fd = os.open(folder, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def run(cfg, tasks_root, binaries=None, say=print, before_start=None):
     """Run or continue a batch, with one writer for the batch folder. Tests may substitute model tool commands via binaries.
     Returns {"folder", "episodes", "sealed", "open": [names not finished this time]}."""
+    runtime = acceleration.configure(cfg.get("engine"))
+    cfg = dict(cfg, engine=runtime["engine"], runtime=runtime)
+    say(f"Using {runtime['engine']} physics with {runtime['dispatch']} device dispatch")
     check_inputs(cfg)
     folder = config.batch_dir(cfg, ROOT)
     os.makedirs(folder, exist_ok=True)
@@ -397,7 +426,7 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
                 ep = todo.pop(0)
             name = config.episode_name(ep)
             t0 = time.time()
-            defer_cleanup = config.depth_archive(cfg) == "quantized" and not os.path.lexists(os.path.join(folder, name + ".tar"))
+            defer_cleanup = not os.path.lexists(os.path.join(folder, name + ".tar"))
             try:
                 row = run_episode(cfg, ep, folder, tasks_root, binary=(binaries or {}).get(cfg["models"][ep["model"]]["harness"]),
                                   extra_env=dict(CUDA_VISIBLE_DEVICES="" if cfg["machine"]["render_device"] == "cpu" else str(gpus[slot % len(gpus)])))
@@ -416,10 +445,14 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
                     except OSError:
                         todo.clear()  # do not launch more episodes on a full disk
                         raise
-                    if defer_cleanup and row.get("depth_archive") == "quantized":
-                        shutil.rmtree(os.path.join(folder, name))
+                    original = os.path.join(folder, name)
+                    if defer_cleanup and os.path.isdir(original) and (row.get("depth_archive") == "quantized"
+                            or records.online_manifest(original).get("retention") == "minimal-batch"):
+                        _sync_directory(folder)
+                        shutil.rmtree(original)
                     done[name] = row
-                    say(f"{name}: {row['terminated']}  success={row['success']}  score={row['milestone_score']}  {round(time.time() - t0)} s  {row['bytes'] // 1024} KB")
+                    status = "recorded, awaiting offline grade" if row.get("graded") is False else f"success={row['success']}  score={row['milestone_score']}"
+                    say(f"{name}: {row['terminated']}  {status}  {round(time.time() - t0)} s  {row['bytes'] // 1024} KB")
 
     # Propagate unexpected worker failures, including errors writing the index, to the caller.
     workers = min(len(todo), cfg["machine"]["parallel"])

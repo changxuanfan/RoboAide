@@ -251,7 +251,7 @@ class Driver:
                          payload_kg=grip["payload_kg"], pad_friction=[0.6, 1.0], current_limit=dict(controller="gripper_<side>_current_limit_controller", type="pal_ros_controllers/CurrentLimitController", type_status="vendor_source",
                                             command="0-1, fraction of the maximum current (16 N)", command_status="unknown (not found in the source; an assumption of the project)")),
             sensors=dict(head_camera=dict(CAMERA, name=self.prefix + "head_front_camera"), wrist_ft=dict(FT, sites=[self.prefix + f"wrist_ft_{s}" for s in SIDES]),
-                         base_laser=dict(LASER, sites=[self.prefix + "base_laser_front", self.prefix + "base_laser_rear"]), imu=self.prefix + "base_imu"),
+                         imu=self.prefix + "base_imu"),
             units=dict(length="m", angle="rad", time="s", force="N", torque="N·m"),
             model_patches=list(PATCHES),
         )

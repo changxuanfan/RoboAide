@@ -1,6 +1,6 @@
 # Archive depth frames
 
-**Keep the default raw batch format if you need the original sensor values.** Quantization rounds head depth to **1 cm** and wrist depth to **1 mm**. It does not change live observations, RGB images or laser scans.
+**Choose `dev.depth_archive: raw` explicitly to retain original sensor values in a debug batch.** Quantization rounds head depth to **1 cm** and wrist depth to **1 mm**. It does not change live observations or RGB images.
 
 ## Opt in for a new development batch
 
@@ -11,7 +11,7 @@ dev:
   depth_archive: quantized
 ```
 
-Omit `dev.depth_archive` to keep raw NPYs. The only values are `raw` and `quantized`; either explicit setting makes the batch a development run. The setting is frozen on first use. Missing `zstandard` stops a quantized batch before the model probe. Quantization is unavailable for formal runs and [offline v2 recordings](offline.md). It does not convert or delete historical runs.
+Omit `dev.depth_archive` for the default minimal archive. Live NPYs are removed after verification. The only values are `raw` and `quantized`; either explicit setting makes the batch a development run. The setting is frozen on first use. Missing `zstandard` stops a quantized batch before the model probe. Quantization is unavailable for formal runs and [offline v2 recordings](offline.md). It does not convert or delete historical runs.
 
 Sealing selects successful depth calls by their log entries and recorded hashes, not by filename. In the tar, `depth_archive/index.json` maps each original `source` to its `member`, camera, call and scale. Each selected NPY becomes a `.rad` member **instead of** a raw file in the tar. Other workspace files stay as they are. Use the original log for calibration and timing.
 

@@ -1274,11 +1274,20 @@ class World:
         return dict(behaviors=behs, fields=flds)
 
     # ---------------- snapshots ----------------
-    def capture_state(self):
+    def capture_state(self, shared=None):
+        # HOME has multiple behavior worlds backed by one model and data.
+        # Share immutable copies within this snapshot, never across calls.
         m, d = self.model, self.data
-        st = np.zeros(mujoco.mj_stateSize(m, STATE))
-        mujoco.mj_getState(m, d, st, STATE)
-        return dict(k=self.k, mj=st, model={a: getattr(m, a).copy() for a in self._arrays},
+        if shared is None:
+            shared = {}
+        if "mj" not in shared:
+            shared["mj"] = np.empty(mujoco.mj_stateSize(m, STATE))
+            mujoco.mj_getState(m, d, shared["mj"], STATE)
+        arrays = shared.setdefault("arrays", {})
+        for a in self._arrays:
+            if a not in arrays:
+                arrays[a] = getattr(m, a).copy()
+        return dict(k=self.k, mj=shared["mj"], model={a: arrays[a] for a in self._arrays},
                     behaviors={n: b.capture_state() if hasattr(b, "capture_state") else copy.deepcopy(b.s) for n, b in self.behaviors.items()},
                     fields={n: f.capture_state() for n, f in self.fields.items()},
                     visual=copy.deepcopy(self.timeline.state), n_events=len(self.timeline.events), wlast=dict(self._wlast), qheld=dict(self._qheld), inertial=sorted(self._imod))

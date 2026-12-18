@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
@@ -21,7 +22,7 @@ from .agent.util import canon, read_json, sha_file, write_json
 FORMAT = 'roboaide-recording-v2'
 RECORDING = 'recording.json'
 MOTION_OPS = frozenset('base_velocity joints gripper home submit set_posture set_base_height set_torso_rpy'.split())
-ROBOT_OPS = MOTION_OPS.union('state capabilities camera_info job stop wait_events action_batch estop laser_scan cancel ik ft tare set_base_acceleration'.split())
+ROBOT_OPS = MOTION_OPS.union('state capabilities camera_info job stop wait_events action_batch estop cancel ik ft tare set_base_acceleration'.split())
 TOOLS = ('robot', 'wait', 'report', 'done')
 
 
@@ -88,7 +89,7 @@ def _seal(folder, ep, manifest):
     s = ep.s
     if s['over'] not in ('done', 'agent_stopped', 'budget_time') or s['graded'] or ep.grade is not None:
         raise ValueError('Expected a finished, ungraded capture')
-    for name in (RECORDING, records.RESULT, records.CHECKPOINT, records.CHECKPOINT_PREV):
+    for name in (RECORDING, records.RESULT, *records.RECOVERY_FILES):
         if os.path.lexists(folder / name):
             raise ValueError(f'Unexpected file in recording: {name}')
     files = {}
@@ -101,7 +102,7 @@ def _seal(folder, ep, manifest):
     if canon(read_json(folder / records.MANIFEST)) != canon(manifest):
         raise ValueError('Manifest changed during capture')
     index, motion = manifest['motion_index'], ep.log.motion
-    if motion is None or motion.tier != 'compact' or motion.n != index['nq'] + 7 * index['nmocap']:
+    if motion is None or motion.n != index['nq'] + 7 * index['nmocap']:
         raise ValueError('Recorded motion does not match the model index')
     if files[records.LOG]['bytes'] != ep.log.log.size or files[records.MOTION]['bytes'] != motion.size:
         raise ValueError('Incomplete recording')
@@ -130,7 +131,8 @@ def _seal(folder, ep, manifest):
     return receipt
 
 
-def record_inproc(task_dir, robot_agent, episode=None, *, runs_root, run_id=None, scene_options=None):
+def record_inproc(task_dir, robot_agent, episode=None, *, runs_root, run_id=None, scene_options=None,
+                  contact_events=False, direct_only=False, engine=None):
     """Run a trusted local agent.run(client) at the request's catalog opening unless overridden.
 
     Return (ungraded receipt, episode, absolute run directory).
@@ -146,16 +148,20 @@ def record_inproc(task_dir, robot_agent, episode=None, *, runs_root, run_id=None
         raise ValueError('run_id must be a single directory name')
     if not runs_root or not callable(getattr(robot_agent, 'run', None)):
         raise ValueError('Expected a runs directory and trusted local agent')
+    if direct_only and not contact_events:
+        raise ValueError("Direct-only mode requires contact events")
     options = dict(scene_options or {})
     threads = options.get('threads', 1)
     if options.keys() - {'threads'} or type(threads) is not int or not 1 <= threads <= 32:
         raise ValueError('The only scene option is threads (1–32)')
+    from roboaide import acceleration
+    acceleration.configure(engine)
     task, episode = _opening(task_dir, episode)
     root = Path(runs_root).resolve()
     pack = paths.check_pack(strict=True)
     # prepare_run creates a fresh folder exclusively, never resumes or overwrites an old run.
     run_dir = runner.prepare_run(task, runs_root=str(root), episode=episode, robot_agent={'kind': 'inproc'},
-                                 isolation='none', run_id=run_id, scene_options=options, motion='compact', formal=False, capture_only=True)
+                                 isolation='none', run_id=run_id, scene_options=options, formal=False, capture_only=True, engine=engine)
     folder = Path(run_dir)
     folder.chmod(0o700)  # never depend on the caller’s umask for the recording directory
     manifest = read_json(folder / records.MANIFEST)
@@ -191,29 +197,49 @@ def record_inproc(task_dir, robot_agent, episode=None, *, runs_root, run_id=None
                 raise ValueError(f'Invalid recording arguments for {tool}')
             return super().call(tool, args)
 
+    stream = None
     ep = runner.build_episode(run_dir, manifest, prewarm=False, capture_only=True)
     try:
-        if not ep.capture_only:
-            raise ValueError('Expected capture-only episode')
-        # The compiled model fixes qpos offsets. Store its index once, before the first frame.
-        index = build_index(ep.b.model)
-        if not isinstance(index, dict) or any(type(index.get(k)) is not int or index[k] < 0 for k in ('nq', 'nmocap')):
-            raise ValueError('Expected a motion index for the recorded model')
-        if canon(read_json(folder / records.MANIFEST)) != canon(manifest):
-            raise ValueError('Manifest changed during setup')
-        manifest['motion_index'] = index
-        write_json(folder / records.MANIFEST, manifest)
-        ep.log.note('start', **ep.start_info)
-        ep.begin()
-        robot_agent.run(Client(ep))
-        if ep.s['over'] is None:
-            ep.external_end('agent_stopped')
+        try:
+            if not ep.capture_only:
+                raise ValueError('Expected capture-only episode')
+            # The compiled model fixes qpos offsets. Store its index once, before the first frame.
+            index = build_index(ep.b.model)
+            if not isinstance(index, dict) or any(type(index.get(k)) is not int or index[k] < 0 for k in ('nq', 'nmocap')):
+                raise ValueError('Expected a motion index for the recorded model')
+            if canon(read_json(folder / records.MANIFEST)) != canon(manifest):
+                raise ValueError('Manifest changed during setup')
+            manifest['motion_index'] = index
+            if contact_events:
+                manifest['contact_events'] = dict(format='roboaide-direct-contact-v1', direct_only=direct_only)
+            write_json(folder / records.MANIFEST, manifest)
+            ep.log.note('start', **ep.start_info)
+            ep.begin()
+            if contact_events:
+                from .contact_events import ContactEvents
+                stream = (folder / 'contacts.jsonl').open('xb')
+                ep.contact_events = ContactEvents(stream, ep.b)
+            diagnostics = nullcontext()
+            if direct_only:
+                from roboaide.resident.contact_force import direct_capture
+                diagnostics = direct_capture(ep.b.data)
+            with diagnostics:
+                robot_agent.run(Client(ep))
+            if ep.s['over'] is None:
+                ep.external_end('agent_stopped')
+        finally:
+            ep.log.close()
+        receipt = _seal(folder, ep, manifest)
+        if stream is not None:
+            ep.contact_events.finish(receipt)
+        return receipt, ep, run_dir
     finally:
-        ep.log.close()
-    return _seal(folder, ep, manifest), ep, run_dir
+        if stream is not None:
+            stream.close()
 
 
 def main(argv=None):
+    from roboaide.acceleration import fast_devices
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
     record = sub.add_parser('record', help='capture a JSON action script without evaluating it')
@@ -222,16 +248,34 @@ def main(argv=None):
     record.add_argument('--script', required=True, type=Path)
     record.add_argument('--runs', required=True, type=Path)
     record.add_argument('--run-id')
+    record.add_argument('--contacts', action='store_true', help='save direct contact intervals and normal force peaks')
+    record.add_argument('--direct-only', action='store_true',
+                        help='with --contacts, omit secondary resident force diagnostics during action capture')
     record.add_argument('--threads', type=int)
     grade = sub.add_parser('grade', allow_abbrev=False, help='review compact motion without re-simulation')
     grade.add_argument('run_dir')
     grade.add_argument('--replay', action='store_true', help='re-simulate physics to evaluate task rules')
+    record.add_argument("--engine", choices=("rm", "official"))
+    for command in (record, grade):
+        command.add_argument('--fast-devices', action='store_true', help='use the optional compiled dispatch extension')
     args = parser.parse_args(argv)
+    if not args.fast_devices:
+        return _execute(args)
+    with fast_devices():
+        return _execute(args)
+
+
+def _execute(args):
     try:
         if args.command == 'grade':
             if args.replay:
-                from .offline_grade import grade_recording
-                result = grade_recording(args.run_dir)
+                source = Path(args.run_dir)
+                if source.is_file() or (source / "result.json").is_file():
+                    from .production_grade import grade
+                    result = grade(source)
+                else:
+                    from .offline_grade import grade_recording
+                    result = grade_recording(args.run_dir)
             else:
                 from .motion_review import review_recording
                 result = review_recording(args.run_dir)
@@ -240,7 +284,8 @@ def main(argv=None):
             agent = _Script(read_json(args.script))
             options = {} if args.threads is None else {'threads': args.threads}
             receipt, _, folder = record_inproc(args.task, agent, args.episode, runs_root=args.runs,
-                                                run_id=args.run_id, scene_options=options)
+                                                run_id=args.run_id, scene_options=options, contact_events=args.contacts,
+                                                direct_only=args.direct_only, engine=args.engine)
             result, status = dict(run_dir=folder, **receipt), 0
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
         return status

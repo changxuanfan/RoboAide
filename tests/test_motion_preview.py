@@ -13,6 +13,22 @@ from tools import motion_preview as preview
 
 
 class PreviewPaths(unittest.TestCase):
+    def test_graded_visual_changes_are_applied_at_original_times(self):
+        sim = NS(visual_state={}, fields={'liquid': 'unchanged'})
+        rows = iter([{'t': .72, 'state': {'lamp': True}}, {'t': .92, 'state': {'lamp': False}}])
+        with patch.object(preview._VisualPlayback, '_read', return_value=rows):
+            playback = preview._VisualPlayback(sim, 'unused')
+        self.assertEqual(playback.visual_state, {})
+        playback.advance(.72)
+        self.assertTrue(playback.visual_state['lamp'])
+        playback.advance(.919)
+        self.assertTrue(playback.visual_state['lamp'])
+        playback.advance(.92)
+        self.assertFalse(playback.visual_state['lamp'])
+        self.assertIs(playback.fields, sim.fields)
+        self.assertEqual(sim.visual_state, {})
+
+
     def test_no_overwrite_or_output_inside_recording(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         folder = root / 'input'

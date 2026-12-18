@@ -1,6 +1,6 @@
 # Why did a recorded condition fail?
 
-Use this developer tool to check the task formulas against the predicate samples in a **finished online development run**. It does not start a simulator, replay actions or issue a grade. If you only want the existing result, read the batch index instead.
+Use this developer tool to check the task formulas against the predicate samples in a **finished Debug run**. It does not start a simulator, replay actions or issue a grade. For production runs, use [offline scoring](recordings.md#score-a-production-recording).
 
 Use Python 3.13 and PyYAML in the matching source checkout. Use only trusted private inputs. Supply the SHA-256 saved separately when the batch archive was sealed. Keep the report private too. A checksum detects changes, not authorship. Set `TAR_SHA256` to the trusted 64-digit hexadecimal digest, not the filename or a freshly calculated hash of unverified input. No account or network is needed.
 

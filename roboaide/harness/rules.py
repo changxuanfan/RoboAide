@@ -17,9 +17,7 @@ CONSTANTS = {
     "run_code_sim_s": (0.0, "s", "Always 0 under the official conditions: run_code is offline computation, part of thinking, and takes no simulated time "
                                  "(kept only as a knob for control experiments)"),
     "run_code_wall_s": (30.0, "s", "Wall-time limit of one run_code"),
-    "checkpoint_every_s": (5.0, "s", "Simulated seconds between two checkpoints: one is taken at the end of a tool call when this much has passed since "
-                                     "the last. Taking one wakes every sleeping body, so the value is part of how an episode goes; 0 takes one "
-                                     "after every call"),
+    "checkpoint_every_s": (300.0, "s", "Wall seconds between temporary online recovery saves at completed tool calls."),
     "sample_hz": (10.0, "Hz", "Rate at which the grader samples predicates (simulated time)"),
     "safety_hz": (100.0, "Hz", "Sampling rate of the safety metrics (distance, approach speed, contact)"),
     "settle_s": (0.4, "s", "Seconds of physics settling after the initial state is set up and the random perturbations are applied"),

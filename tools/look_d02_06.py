@@ -57,7 +57,7 @@ def run(output):
     motion = dict(tool='robot', args=dict(op='joints', data=dict(group='head', positions=[0.05, -0.3], duration=0.20)))
     agent = ScriptedAgent([state, look, motion, state, look, dict(tool='done')])
     with tempfile.TemporaryDirectory(prefix='roboaide-look-') as root:
-        grade, ep, log = runner.run_inproc(str(folder), agent, runs_root=root, scene_options={'images': 'mujoco_proxy'})
+        grade, ep, log = runner.run_inproc(str(folder), agent, runs_root=root, debug=True, engine='official', scene_options={'images': 'mujoco_proxy'})
         manifest = records.read_json_member(log, records.MANIFEST)
         mode = manifest['scene']['options']['images']
         require(not manifest['formal'] and mode == ep.b.info['images'] == 'mujoco_proxy', 'Not a diagnostic run')

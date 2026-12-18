@@ -36,6 +36,10 @@ Each task directory holds three files. `public.yaml` contains the request and op
 
 To try the assigned robot without a model, [record a script and inspect the motion](offline.md). The offline `grade` command checks the recording without replaying physics or awarding credit. Use `grade --replay` only when you want to re-simulate and evaluate the task.
 
+[Install RM and the native device scheduler](../accelerators/README.md) before running the Benchmark. Both modes default to RM. For the official MuJoCo installation, add `--engine official` to the run command or set `engine: official` in the batch YAML. Use the original executable environment to resume or score.
+
+Agent runs default to recording only. [Score a production recording](recordings.md#score-a-production-recording) with `python -m roboaide.harness grade PATH --output scores.jsonl`. Use `--debug` for live scoring.
+
 See [what to keep after a run](recordings.md) for disk usage, replay files and optional depth archives.
 
 ### Plan one episode per request
@@ -48,7 +52,7 @@ scene: s02
 select: {tasks: primary, models: [pilot]}
 models:
   pilot: {harness: codex, model: REPLACE_WITH_MODEL_ID}
-dev: {profile: standard, images: blender, depth_archive: quantized}
+dev: {profile: standard, images: blender}
 machine: {render_device: auto}
 ```
 
@@ -73,7 +77,7 @@ PY
 Expect **30 episodes**. `pilot` is the model key in names such as `d02-06__tiago_dual__pilot__00`. For all 240 requests per model, use seven YAML files, changing `scene` and `name` for each batch: `s01` through `s06` (30 each) and `home` (60). Each robot gets 80 assignments. Only `d06-22` and `x01-01` use opening `01`.
 
 - **Selection:** Leave out `select.robots`, `select.episodes` and `dev.robot`. Keep `dev` nonempty. `select.tasks: services` instead combines tasks with the selected robots, models and openings.
-- **Images and storage:** Install the [simulator inputs](#before-simulating-a-room), Blender dependencies and `zstandard` separately. `auto` targets an NVIDIA GPU (OptiX or CUDA); without one, set `render_device: cpu` under `machine`. [Quantization](depth-archive.md) only affects sealed depth frames. Omit `depth_archive` to keep exact sensor NPYs. Use a fresh batch name for a different plan.
+- **Images and storage:** Install the [simulator inputs](#before-simulating-a-room), and Blender dependencies. Install `zstandard` for quantized debug archives. `auto` targets an NVIDIA GPU (OptiX or CUDA); without one, set `render_device: cpu` under `machine`. [Quantization](depth-archive.md) only affects sealed depth frames. Omit `depth_archive` for temporary observations. Explicit `raw` or `quantized` enables debug retention. Use a fresh batch name for a different plan.
 - **Before launch:** Replace `REPLACE_WITH_MODEL_ID` and authorize the CLI in its batch environment. Unlike the local check, batch `--dry-run` checks robot files and CLI login status. A live batch probes models before starting episodes and can incur charges.
 
 ### Read the batch CPU plan
@@ -102,7 +106,7 @@ Choose the renderer when starting a development run, not inside `look`. Use `--i
 
 Formal runs reject both diagnostic modes. Choosing Cycles does not turn the 240 development requests into formal tests.
 
-**Comparing runs?** Check `scene.options.images` in the new manifest and `backend` in each image log entry. Use the original checkout for old runs. If a robot run has no recorded renderer, this version will not resume it. Start a fresh run or batch to change renderers. [Physics replay](recordings.md#what-can-i-verify) cannot restore details missing from saved JPEGs.
+**Comparing runs?** Check `scene.options.images` in the new manifest and, in debug archives, `backend` in each image log entry. Use the original checkout for old runs. If a robot run has no recorded renderer, this version will not resume it. Start a fresh run or batch to change renderers. [Physics replay](recordings.md#what-can-i-verify) cannot restore details missing from saved JPEGs.
 
 ### CPU Cycles for development
 

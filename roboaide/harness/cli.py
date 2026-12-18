@@ -10,7 +10,8 @@
     run <task dir> --script F.json  runs one episode with a scripted agent (multiprocess, isolated); --robot-model uses a real model;
                                     --robot changes the robot, --profile the tool profile, --images the image backend, --budget-s the
                                     budget (all written to the manifest)
-    replay <episode dir>            reruns from the log and checks the grade
+    grade <dir or tar>              score a production run or batch offline, writing JSON lines to stdout
+    replay <episode dir>            grade a production run or check an existing Debug grade
     resume <episode dir>            continues an interrupted episode
     synthetic [task dir ...]        checks the grading logic with the hand-written traces a task carries
     catalog                         prints the catalogue of predicates, operators, metrics and constants (Markdown)
@@ -112,7 +113,7 @@ def cmd_batch(a):
     model tools are installed and logged in, and run the batch (or continue it). With --dry-run nothing is started."""
     import yaml
 
-    from roboaide.robots.interface import NAMES
+    from roboaide import acceleration
 
     from . import batch, config
     from .task import SCENES, find_tasks
@@ -123,6 +124,15 @@ def cmd_batch(a):
         if not isinstance(scene, str) or scene not in SCENES:
             raise config.ConfigError([("scene", f"unknown scene {scene!r}, choose from {', '.join(SCENES)}")])
         tasks_root = os.path.join(BENCHMARK, scene, "tasks")
+        if getattr(a, "engine", None) and isinstance(raw, dict):
+            if "engine" in raw and raw["engine"] != a.engine:
+                raise config.ConfigError([("engine", "CLI and batch engines differ")])
+            raw["engine"] = a.engine
+        if isinstance(raw, dict):
+            if "engine" in raw and raw["engine"] not in acceleration.ENGINES:
+                raise config.ConfigError([("engine", "must be rm or official")])
+            acceleration.configure(raw.get("engine"))
+        from roboaide.robots.interface import NAMES
         cfg = config.validate(raw, [os.path.basename(d) for d in find_tasks(tasks_root)], NAMES)
     except (config.ConfigError, yaml.YAMLError, OSError) as e:
         print(f"error  {e}")
@@ -137,6 +147,8 @@ def cmd_batch(a):
         print("  " + line)
     try:
         if a.dry_run:
+            runtime = acceleration.configure(cfg.get("engine"))
+            print(f"  {runtime['engine']} physics with {runtime['dispatch']} device dispatch")
             batch.check_inputs(cfg)
             _check_tools(cfg, dry_run=True)
             return 0
@@ -167,6 +179,8 @@ def _check_tools(cfg, dry_run=False):
 
 def cmd_run(a):
     if a.task.endswith((".yaml", ".yml")):
+        if getattr(a, "debug", False):
+            raise SystemExit("For a batch, set dev.debug to true in the YAML")
         if a.render_device:
             raise SystemExit("For a batch, set machine.render_device: cpu and dev.images: blender in the YAML")
         if a.images is not None:
@@ -186,16 +200,44 @@ def cmd_run(a):
     ov = dict(kv.split("=") for kv in a.set or ())
     so = {k: v for k, v in (("robot", a.robot), ("images", a.images), ("render_device", a.render_device)) if v}
     run_dir, grade = runner.run_task(a.task, robot, episode=a.episode, runs_root=a.runs, overrides={k: float(v) if "." in v else int(v) for k, v in ov.items()},
-                                     scene_options=so or None, tool_profile=a.profile, budget=dict(time_s=a.budget_s) if a.budget_s else None)
+                                     scene_options=so or None, tool_profile=a.profile, budget=dict(time_s=a.budget_s) if a.budget_s else None,
+                                     debug=getattr(a, "debug", False), engine=getattr(a, "engine", None))
     from .grader import summary_line
     print("episode folder:", run_dir)
+    if grade.get("graded") is False:
+        print("Recorded. Awaiting offline grading.")
+        return 0
     print(summary_line(grade) if grade.get("valid") else f"invalid: {grade}")
     return 0 if grade.get("valid") else 2
+
+
+def cmd_grade(a):
+    import contextlib
+    import sys
+
+    from roboaide.acceleration import fast_devices
+
+    from .production_grade import reports
+    try:
+        with contextlib.ExitStack() as stack:
+            output = stack.enter_context(open(a.output, "x", encoding="utf-8")) if a.output else sys.stdout
+            stack.enter_context(contextlib.redirect_stdout(sys.stderr))
+            if a.fast_devices:
+                stack.enter_context(fast_devices())
+            for result in reports(a.run_dir):
+                print(json.dumps(result, ensure_ascii=False, allow_nan=False), file=output, flush=True)
+    except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
+        print(f"Cannot grade recording: {exc}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def cmd_replay(a):
     from .runner import replay
     r = replay(a.run_dir)
+    if r.get("graded"):
+        print(json.dumps(r, ensure_ascii=False, allow_nan=False))
+        return 0
     if r.get("scene_changed"):
         for key in ("model_fingerprint", "assets_digest", "asset_manifest_sha256"):
             pair = r[key]
@@ -214,6 +256,9 @@ def cmd_resume(a):
     from .grader import summary_line
     from .runner import resume
     g = resume(a.run_dir)
+    if g.get("graded") is False:
+        print("Recorded. Awaiting offline grading.")
+        return 0
     print(summary_line(g) if g.get("valid") else f"invalid: {g}")
     return 0 if g.get("valid") else 2
 
@@ -392,6 +437,8 @@ def main(argv=None):
     p = sub.add_parser("run"); p.add_argument("task"); p.add_argument("--script"); p.add_argument("--episode", type=int, default=0); p.add_argument("--runs")
     p.add_argument("--robot-model"); p.add_argument("--robot-api", default="anthropic", choices=["anthropic", "chat"]); p.add_argument("--robot-key-env", default="ANTHROPIC_API_KEY")
     p.add_argument("--robot-url"); p.add_argument("--effort")
+    p.add_argument("--engine", choices=("rm", "official"), help="default RM with native dispatch")
+    p.add_argument("--debug", action="store_true", help="retain full replies and the workspace for inspection")
     p.add_argument("--set", action="append", help="override a constant: name=value (written to the manifest)")
     p.add_argument("--robot", help="change the robot (scene option robot): stretch3 / tiago_dual / rby1a / g1; the task file's when not given")
     p.add_argument("--profile", help="change the tool profile: standard (the robot's own interface) / standin_skills (the scripted stand-in of the tests); the task file's when not given")
@@ -401,6 +448,11 @@ def main(argv=None):
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
     p.add_argument("--cores", type=int, help="batch only: planning budget for depth rays (default up to 32); does not cap processes or MuJoCo threads")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)
+    p = sub.add_parser("grade", help="score a trusted production directory, tar or batch offline")
+    p.add_argument("run_dir")
+    p.add_argument("--fast-devices", action="store_true", help="use the original compiled device dispatch")
+    p.add_argument("--output", help="new JSON Lines file, defaults to stdout")
+    p.set_defaults(fn=cmd_grade)
     p = sub.add_parser("replay"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_replay)
     p = sub.add_parser("resume"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_resume)
     p = sub.add_parser("synthetic"); p.add_argument("paths", nargs="*"); p.set_defaults(fn=cmd_synthetic)
@@ -411,13 +463,13 @@ def main(argv=None):
     p.add_argument("--assets-only", action="store_true", help="only the asset pack")
     p.add_argument("--assets-dir", help="unpack or check here; the simulator still reads assets/"); p.set_defaults(fn=cmd_fetch)
     a = ap.parse_args(argv)
-    if a.cmd in ("resume", "replay"):
+    if a.cmd in ("run", "resume", "replay"):
         import sys
 
         from .records import RunModeError
         try:
             return a.fn(a)
-        except RunModeError as exc:
+        except (RunModeError, RuntimeError) as exc:
             print(str(exc), file=sys.stderr)
             return 2
     return a.fn(a)

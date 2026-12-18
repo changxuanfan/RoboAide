@@ -147,7 +147,11 @@ class Episode:
     _check_depth_tail = False
 
     def __init__(self, task, backend, log=None, realized=None, overrides=None, observation=None, tool_profile=None, budget=None,
-                 *, capture_only=False):
+                 *, capture_only=False, debug=False, deferred=False):
+        if deferred and (debug or capture_only):
+            raise ValueError("Deferred grading requires an Agent recording")
+        if type(debug) is not bool or (debug and capture_only):
+            raise ValueError("Debug snapshots require an online episode")
         if not isinstance(capture_only, bool):
             raise TypeError("capture_only must be a boolean")
         if capture_only:
@@ -155,12 +159,17 @@ class Episode:
             if (tool_profile or task.public["tool_profile"]) != "standard" or (observation or task.public.get("observation", "camera")) not in ("camera", "camera_lowres"):
                 raise ValueError("capture requires standard robot tools and camera observations")
             backend.capture_only = True
+        elif deferred:
+            backend.capture_only = True
         elif getattr(backend, "capture_only", False):
             raise ValueError("a recording backend cannot be graded online")
-        self.capture_only = capture_only
+        self.capture_only = capture_only  # restricted standalone v2 scripts
+        self.deferred = deferred  # live Agent tools, workspace, recovery and visual timeline
+        self.ungraded = capture_only or deferred
+        self.recording = None
         self.task, self.b, self.log = task, backend, log or EpisodeRecords()
         # Task loading still checks the specification; a recording never starts a grader.
-        self.grader = None if capture_only else task.grader
+        self.grader = None if self.ungraded else task.grader
         self.C = task.grader.C
         for k, v in (overrides or {}).items():                 # constant overrides recorded in the manifest
             self.C.table[k] = dict(self.C.table[k], value=v, source="manifest")
@@ -230,16 +239,12 @@ class Episode:
         c = self.C.get
         self._dt_sample, self._dt_safety = 1.0 / c("sample_hz"), 1.0 / c("safety_hz")
         self._think = c("think_latency_s")
-        self.s = dict(calls=0, over=None, done=False, next_sample=0.0, next_safety=0.0, steps=0, t0=0.0, graded=False, reports=[], last_key=None, last_resp=None, model_s=0.0,
-                      checkpoint_t=None)
+        self.s = dict(calls=0, over=None, done=False, next_sample=0.0, next_safety=0.0, steps=0, t0=0.0, graded=False, reports=[], last_key=None, last_resp=None, model_s=0.0)
         backend.reports = self.s["reports"]                   # the robot's reports: the predicates reported / todo_reported read them from the StateView
-        # A checkpoint is taken when the episode begins, and at the end of a counted tool call when checkpoint_every_s of simulated time
-        # have passed since the last. Taking one wakes every sleeping body (backend.capture) and the room is fully awake for some steps
-        # afterwards, so the moments at which checkpoints are taken are part of the trajectory: they follow from the simulated time alone
-        # and are the same in a run, its replay and its continuation after an interruption.
-        self._checkpoints = getattr(backend, "checkpoints", True)
+        self._checkpoints = bool(self.log.dir) and not capture_only
         self._cp_every = float(c("checkpoint_every_s"))
-        self._cp_backend, self._cp_steps, self._cp_unwritten = None, -1, False
+        self._cp_at = None
+        self._cp_steps = 0
         self._layout = None
         backend.speed_window = c("g2_speed_window_s")
         self._vmax = 0.0                                           # largest link speed measured during the current tool call (as G2 measures it)
@@ -257,13 +262,13 @@ class Episode:
         s["next_sample"] = s["next_safety"] = b.t
         snd = getattr(getattr(b, "sim", None), "fields", {}).get("sound")
         s["sound_seq"] = snd.s["n"] if snd is not None else 0      # sounds made while the room was set up are not heard by the robot
-        if self.capture_only:
+        if self.ungraded:
             # A first driver state read normally happens by the first 10 ms
             # settlement. G1 lazily builds a posture-dependent finger gap table.
             self._warm_hand = getattr(b, "info", {}).get("robot") == "g1"
             self._capture_tick(b.t)
             self._frame(force=True)
-            self._checkpoint(due=True)
+            self._start_recovery()
             return self.hello()
         b.start_attribution()                              # who did it: recorded from the start of the episode (settling and random perturbation do not count)
         # penetration monitor over the whole episode, always on; only records and warns, does not change grading
@@ -278,8 +283,14 @@ class Episode:
         self._safety(b.t)
         self._sample(b.t)
         self._frame(force=True)
-        self._checkpoint(due=True)
+        self._start_recovery()
         return self.hello()
+
+    def _start_recovery(self):
+        if self._checkpoints:
+            if hasattr(self.b, "prepare_recovery"):
+                self.b.prepare_recovery()
+            self._cp_at = time.monotonic()
 
     def _frame(self, force=False):
         """Offer the present state to the motion record (it keeps a few frames per simulated second)."""
@@ -290,22 +301,19 @@ class Episode:
         visual = None if self.capture_only else lambda: b.sim.visual_state
         self.log.frame(b.t, b.motion_vector, visual, self._layout, force)
 
-    def _checkpoint(self, due=False):
-        """Capture the complete state and make it the newest checkpoint, when one is due. The capture happens whether or not it is
-        written (a replay and an in-memory run must wake the room at the same moments as the recorded run did)."""
-        s = self.s
-        if not self._checkpoints or s["over"] is not None:
+    def _checkpoint(self):
+        """Wall time selects a completed call, never a physics step or a model-only delay."""
+        if (not self._checkpoints or self._replaying or self.log.mute or self.s["over"] is not None
+                or self._cp_at is None or self._cp_steps == self.s["steps"]
+                or time.monotonic() - self._cp_at < self._cp_every):
             return
-        if not due and self.b.t - s["checkpoint_t"] < self._cp_every - 1e-9:
-            return
-        s["checkpoint_t"] = self.b.t
-        self._cp_unwritten = self.log.mute
-        if self.capture_only:
-            # capture() restores derived behavior state and wakes sleeping trees.
-            # Keep that boundary even though recordings cannot be resumed.
-            self.b.capture()
-        else:
-            self.log.checkpoint(self.capture())
+        try:
+            self.log.checkpoint(self.capture(), self.last_hash)
+            self._cp_steps = self.s["steps"]
+        except Exception as exc:
+            # A failed optional snapshot must not invalidate an already committed call.
+            self.log.note("recovery_save_failed", call=self.cur_call, error=type(exc).__name__)
+        self._cp_at = time.monotonic()
 
     def hello(self):
         """The opening message for the robot agent: the public task content, the tools, the budget. Nothing private."""
@@ -329,7 +337,9 @@ class Episode:
         self._record(ev)
 
     def _record(self, ev):
-        if self.capture_only:
+        if self.ungraded:
+            if self.deferred and self.caregiver.cg:
+                self.caregiver.on_event(ev)
             if ev["src"] == "harness" and ev["type"] == "episode_end":
                 self.log.event(ev)
             return
@@ -360,6 +370,7 @@ class Episode:
         w0 = pc()
         acc = 0.0
         step = b.step
+        events = getattr(self, "contact_events", None) if self.capture_only else None
         while s["over"] is None and b.t < t_end:
             if until is not None and until():
                 break
@@ -367,17 +378,19 @@ class Episode:
             step()
             acc += pc() - a
             s["steps"] += 1
+            if events is not None:
+                events.sample(b)
             if b.unstable:                                    # the physics diverged (NaN / exploding velocities): end this episode now, grade it, and name the reason
                 self.event("harness", "sim_unstable", steps=s["steps"])
                 self._end("sim_unstable")
                 break
             t = b.t
             if t >= s["next_safety"]:
-                if self.capture_only:
+                if self.ungraded:
                     self._capture_tick(t)
                 else:
                     self._safety(t)
-            if not self.capture_only and t >= s["next_sample"]:
+            if not self.ungraded and t >= s["next_sample"]:
                 self._sample(t)
             self._frame()
             if t >= t_max and s["over"] is None and not s["done"]:
@@ -393,7 +406,13 @@ class Episode:
         if self._warm_hand and self.sim_time() >= .01 - 1e-9:
             b.robot.state()
             self._warm_hand = False
-        b.drain_events()
+        events = b.drain_events()
+        if self.deferred and self.caregiver.cg:
+            for event in events:
+                self.caregiver.on_event(event)
+            if events or t >= self.s["next_sample"]:
+                self.caregiver.sample(t)
+                self.s["next_sample"] = t + self._dt_sample - 1e-9
         b.last_speed = b.robot_speed()
         self._vmax = max(self._vmax, b.last_speed)
 
@@ -471,7 +490,7 @@ class Episode:
                 err = "invalid arguments: " + "; ".join(f"{p or 'arguments'}: {m}" for p, m in bad)
         counted = tool != "done" or err is not None
         if counted and self.used() >= self.budget["time_s"]:
-            if self.capture_only:
+            if self.ungraded:
                 self.external_end("budget_time")  # no action accepted; seal the final model time and state
             else:
                 self._end("budget_time")
@@ -481,9 +500,6 @@ class Episode:
         listen = getattr(b, "accept_previous_sounds", None)
         if listen is not None and "previous_sounds" in s:
             listen(*s.pop("previous_sounds"))
-            # A zero-step call can still advance the listener. Its checkpoint
-            # must never reuse a pre-receipt backend at the same physics step.
-            self._cp_backend = None
         if counted:
             s["calls"] += 1
         self.cur_call = s["calls"] if counted else s["calls"] + 1
@@ -507,7 +523,12 @@ class Episode:
                 from .run_code import run_code
                 if self.C.get("run_code_sim_s") > 0:
                     self._advance(self.C.get("run_code_sim_s"))
-                if not self.log.dir:
+                if self._replaying:
+                    # A completed call may have changed files or used the network. Never run it twice.
+                    result = copy.deepcopy(self._recorded_result) or dict(ok=False)
+                    if "usage" in result:
+                        self.event("robot", "run_code_usage", **result["usage"])
+                elif not self.log.dir:
                     result = dict(ok=False, error="this episode has no folder to run code in")
                 # the networked version of the line-up robot layer (public internet through this episode's filtering proxy, GPU available)
                 elif getattr(b.robot, "CODE_NET", False):
@@ -551,9 +572,9 @@ class Episode:
                             result["camera_error"] = e2
                 else:
                     result = dict(ok=False, error=why)
-        if s["over"] is None and time.time() - self.wall["start"] > self.budget["wall_cap_s"]:
+        if not self._replaying and s["over"] is None and time.time() - self.wall["start"] > self.budget["wall_cap_s"]:
             self._end("wall_cap")                               # a guard, not a rule: the episode is marked invalid (see _finalize)
-        if not self.capture_only and getattr(b, "pen", None) is not None and s["steps"] > 0:
+        if not self.ungraded and getattr(b, "pen", None) is not None and s["steps"] > 0:
             b.pen.tick(force=True)                           # checked once at the end of every tool call (event-driven)
         if self.guard and result is not None and not (spec or {}).get("harness"):
             bad = self._truth_in(result, coords=False)
@@ -575,18 +596,19 @@ class Episode:
             s["previous_sounds"] = (self.cur_call, [e["t"] for e in heard], s["t0"],
                                     copy.deepcopy(resp.get("sound_events", [])))
         self.event("robot", "tool_result", tool=tool, ok=bool((result or {}).get("ok", True)))
-        # state hash at the moment this call finished: written to the log and compared on replay (a later checkpoint wakes sleeping
-        # bodies, which changes the hash)
+        # Both full replay and recovery verify this boundary.
         self.last_hash = b.state_hash()
         self._log_call(dict(call=self.cur_call, counted=counted, tool=tool, key=key,
                             args=args if shots is None else dict(args, cameras=shots), response=resp,
                             t0=round(t0, 4), t1=round(b.t, 4), wall_s=round(time.time() - w0, 4),
-                            model_s=s["model_s"] if self.capture_only else round(s["model_s"], 3),
+                            model_s=s["model_s"] if self.ungraded else round(s["model_s"], 3),
                             calls=s["calls"], steps=s["steps"], over=s["over"], state_hash=self.last_hash))
         s["last_key"], s["last_resp"] = key, (copy.deepcopy(resp) if key is not None else None)
-        if counted:
-            self._checkpoint()
         self.log.commit()
+        if self.deferred and s["over"] is not None:
+            self._finish_recording()
+        if counted and self._checkpoints:
+            self._checkpoint()
         self._handed = time.time()
         return resp
 
@@ -632,7 +654,7 @@ class Episode:
         s = self.s
         rec = dict(id=len(s["reports"]) + 1, t=round(self.sim_time(), 2), call=self.cur_call, kind="measure" if q is not None else "todo",
                    **{k: args[k] for k in ("quantity", "value", "unit", "todo", "item", "where", "note") if k in args})
-        if q is not None and not self.capture_only:
+        if q is not None and not self.ungraded:
             rec["truth"] = {}
             for key, (name, p) in self.grader.atoms.items():
                 if name == "reported" and predicates.matches_quantity(rec, p):
@@ -645,7 +667,7 @@ class Episode:
         s = self.s
         s["done"] = True
         self.event("robot", "done")
-        if not self.capture_only:
+        if not self.ungraded:
             self.grader.sample(self.b, self.b.t, s["calls"])
             self.grader.trace.done_i = len(self.grader.trace.t) - 1        # state judgements take this moment
         self._end("done")
@@ -657,7 +679,9 @@ class Episode:
             return
         s["over"] = reason
         self.event("harness", "episode_end", reason=reason)
-        if self.capture_only:
+        if self.ungraded:
+            if self.deferred:
+                self._close_workspace()
             self.cameras.close()
             self._frame(force=True)
         else:
@@ -668,13 +692,48 @@ class Episode:
         if self.s["over"] is None:
             self.cur_call = self.s["calls"] + 1
             self.last_hash = self.b.state_hash()
-            extra = {"model_s": self.s["model_s"]} if self.capture_only else {}
+            extra = {"model_s": self.s["model_s"]} if self.ungraded else {}
             # Free text supplied to bye() may quote sensor output and is not needed for replay.
             args = dict(reason=reason, detail="" if self.capture_only else detail)
             self._log_call(dict(call=self.cur_call, counted=False, tool="<external>", args=args, response=None,
                                 t0=round(self.b.t, 4), t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"],
                                 steps=self.s["steps"], over=reason, state_hash=self.last_hash, **extra))
             self._end(reason)
+            if self.deferred:
+                self._finish_recording()
+
+    def _finish_recording(self):
+        """Publish only after the terminal call and final motion frame are present."""
+        s = self.s
+        self.recording = dict(graded=False, task_id=self.task.id, terminated=s["over"], perf=self._performance(),
+                              efficiency=dict(robot_calls=s["calls"], sim_time_s=round(self.sim_time(), 3),
+                                              model_time_s=s["model_s"], budget_used_s=self.used()),
+                              images_taken=self.cameras.n, robot_truth_leaks=len(s.get("robot_leaks", [])))
+        self.log.result(dict(state="finished", reason=s["over"], calls=s["calls"], recording=self.recording))
+
+    def _close_workspace(self):
+        # stop this episode's filtering proxy and move the workspace from its neutral path back into the episode folder
+        if getattr(self, "_egress", None) is not None:
+            self._egress.stop()
+        # A resumed run may never start a new proxy. Its surviving workspace
+        # must still return from the private neutral directory before sealing.
+        if self.log.dir and os.path.islink(os.path.join(self.log.dir, WORKSPACE)):
+            from .run_code import restore_workspace
+            restore_workspace(os.path.join(self.log.dir, WORKSPACE))
+
+    def _performance(self):
+        b, s = self.b, self.s
+        steps = max(s["steps"], 1)
+        perf = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
+                    step_ms=round(1000 * self.wall["step"] / steps, 4), harness_overhead_ms_per_step=round(1000 * (self.wall["loop"] - self.wall["step"]) / steps, 4),
+                    steps_per_s=round(steps / max(self.wall["loop"], 1e-9), 1), realtime_factor=round(self.sim_time() / max(self.wall["loop"], 1e-9), 3))
+        A = getattr(b, "attrib", None)
+        if A is not None and A.steps:
+            perf["attribution_ms_per_step"] = round(1000 * A.wall / A.steps, 4)          # the attribution ledger's own cost (already included in step_ms)
+        iw = self.cameras.wall
+        perf["images"] = dict(n=len(iw), backend=type(self.cameras.images).__name__, first_s=iw[0] if iw else None, rest_mean_s=round(sum(iw[1:]) / len(iw[1:]), 3) if len(iw) > 1 else None,
+                              total_s=round(sum(iw), 2))
+        return perf
 
     def _finalize(self):
         b, s = self.b, self.s
@@ -687,11 +746,7 @@ class Episode:
             self.event("harness", "penetration_summary", deepest_held=pen.get("deepest_held"), tunnels=pen.get("tunnels"), escaped=list(pen.get("escaped", {}))[:10],
                        blowups=list(pen.get("blowups", {}))[:10], overhead=pen["overhead_of_step_wall"])
             self.penetration = pen
-        # stop this episode's filtering proxy and move the workspace from its neutral path back into the episode folder
-        if getattr(self, "_egress", None) is not None:
-            from .run_code import restore_workspace
-            self._egress.stop()
-            restore_workspace(os.path.join(self.log.dir, WORKSPACE))
+        self._close_workspace()
         t = b.t
         final_contact = {}
         self.grader.sample(b, t, s["calls"], terminal_contact=final_contact)
@@ -702,16 +757,7 @@ class Episode:
             # Record only a missing terminal interval; online events and termination stay unchanged.
             if monitor.terminal_contacts(final_contact, t):
                 terminal["terminal_contact"] = dict(t=t, previous_safety_t=previous_t, proximity=final_contact)
-        steps = max(s["steps"], 1)
-        perf = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
-                    step_ms=round(1000 * self.wall["step"] / steps, 4), harness_overhead_ms_per_step=round(1000 * (self.wall["loop"] - self.wall["step"]) / steps, 4),
-                    steps_per_s=round(steps / max(self.wall["loop"], 1e-9), 1), realtime_factor=round(self.sim_time() / max(self.wall["loop"], 1e-9), 3))
-        A = getattr(b, "attrib", None)
-        if A is not None and A.steps:
-            perf["attribution_ms_per_step"] = round(1000 * A.wall / A.steps, 4)          # the attribution ledger's own cost (already included in step_ms)
-        iw = self.cameras.wall
-        perf["images"] = dict(n=len(iw), backend=type(self.cameras.images).__name__, first_s=iw[0] if iw else None, rest_mean_s=round(sum(iw[1:]) / len(iw[1:]), 3) if len(iw) > 1 else None,
-                              total_s=round(sum(iw), 2))
+        perf = self._performance()
         self.cameras.close()
         eff = dict(robot_calls=s["calls"], sim_time_s=round(self.sim_time(), 3), model_time_s=round(s["model_s"], 3), budget_used_s=round(self.used(), 3))
         extra = dict(task_id=self.task.id, efficiency=eff, perf=perf)
@@ -732,29 +778,37 @@ class Episode:
 
     # ---------------- checkpoints ----------------
     def capture(self):
-        """The complete state of the episode. The backend part is taken anew only when the simulation has stepped since the last
-        capture: a call that only looked leaves the world exactly as the last capture left it."""
+        """Collect a fresh state only at a committed online call boundary."""
         if self.capture_only:
             raise RuntimeError("recordings have no resumable checkpoints")
-        if self._cp_backend is None or self._cp_steps != self.s["steps"]:
-            self._cp_backend, self._cp_steps = self.b.capture(), self.s["steps"]
         pen = getattr(self.b, "pen", None)
-        return dict(backend=self._cp_backend, episode=copy.deepcopy(self.s), cur_call=self.cur_call, grader=self.grader.capture(), caregiver=self.caregiver.capture(),
+        return dict(backend=self.b.capture(), scene=self._recovery_scene(), episode=copy.deepcopy(self.s), cur_call=self.cur_call,
+                    grader=None if self.deferred else self.grader.capture(), caregiver=self.caregiver.capture(),
+                    warm_hand=getattr(self, "_warm_hand", False),
                     n_img=self.cameras.n, pen=generic.save(pen, own=("roboaide.physics",)) if pen is not None else None)
+
+    def _recovery_scene(self):
+        return {k: getattr(self, "start_info", {}).get(k) for k in ("model_fingerprint", "assets_digest")}
 
     def restore(self, snap):
         if self.capture_only:
             raise RuntimeError("recordings cannot be resumed")
+        if snap["scene"] != self._recovery_scene():
+            raise ValueError("The recovery scene or simulation assets changed")
         self.b.restore(snap["backend"])
         self.s = copy.deepcopy(snap["episode"])
         self.cur_call = snap["cur_call"]
-        self.grader.restore(snap["grader"])
+        if self.deferred:
+            self._warm_hand = snap["warm_hand"]
+        else:
+            self.grader.restore(snap["grader"])
         self.caregiver.restore(snap["caregiver"])
         self.cameras.n = snap.get("n_img", 0)
         self.b.reports = self.s["reports"]
         if snap.get("pen") is not None and getattr(self.b, "pen", None) is not None:
             generic.graft(self.b.pen, snap["pen"])
-        self._cp_backend, self._cp_steps, self._cp_unwritten = snap["backend"], self.s["steps"], False
+        self._cp_steps = self.s["steps"]
+        self.last_hash = self.b.state_hash()
 
     def fast_forward(self, audit_rows, mute=True):
         """Replays the calls already made according to the log and checks the state hash after each call. Used by replay and resume.
@@ -764,6 +818,7 @@ class Episode:
             return self._fast_forward(audit_rows, mute)
         finally:
             self._replaying = False
+            self._recorded_result = None
 
     def _repeat_depth(self, row):
         """Recompute a retained depth call without overwriting what the agent saw."""
@@ -804,8 +859,12 @@ class Episode:
         for row in audit_rows:
             self.last_hash = None
             if row["tool"] == "<external>":
+                self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
                 self.external_end(row["over"], row["args"].get("detail", ""))
             else:
+                self._recorded_result = (row.get("response") or {}).get("result")
+                if row["tool"] == "run_code" and "python" in row:
+                    self._recorded_result = dict(ok=row["python"].get("ok") is True)
                 self._handed = None                              # the model's time cannot be reproduced: it is taken from the log
                 self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
                 if (self._check_depth_tail and row["tool"] == "robot" and isinstance(row["args"], dict)
@@ -814,6 +873,8 @@ class Episode:
                     self._repeat_depth(row)
                 else:
                     self.robot_call(row["tool"], row["args"], key=row.get("key"))
+                if mute and row.get("key") is not None and "response" in row:
+                    self.s["last_resp"] = copy.deepcopy(row["response"])
                 if row.get("over") == "wall_cap" and self.s["over"] is None:
                     self._end(row["over"])
             # A skipped call has no replayed hash, even if the current state happens to match.
@@ -824,20 +885,26 @@ class Episode:
         return bad
 
     def catch_up(self, rows):
-        """After restore(): do again, without recording, the calls that finished after the checkpoint was taken (`rows`: their records,
-        which the log still holds), so that the room is where the agent last saw it. Returns the calls whose state hash is not the
-        recorded one. A checkpoint that came due on the way is written when the room has not stepped since."""
+        """Silently replay the committed calls since the opening or Debug snapshot."""
         if rows and self.depth_archive == "quantized" and self.log.dir:
             self._check_depth_tail = True
             try:
                 bad = self.fast_forward(rows, mute=True)
             finally:
                 self._check_depth_tail = self.log.mute = False
+        elif rows:
+            # Preserve image files already handed to the agent. The depth tool still
+            # advances its counters and visits the same camera during replay.
+            self.b._verify_depth = lambda *_: None
+            try:
+                bad = self.fast_forward(rows, mute=True)
+            finally:
+                del self.b._verify_depth
+                self.log.mute = False
         else:
-            bad = self.fast_forward(rows, mute=True) if rows else []
-        if self._cp_unwritten and self._cp_steps == self.s["steps"] and self.s["over"] is None:
-            self._cp_unwritten = False
-            self.log.checkpoint(self.capture())
+            bad = []
+        self._cp_at = time.monotonic()
+        self._cp_steps = self.s["steps"]
         return bad
 
 

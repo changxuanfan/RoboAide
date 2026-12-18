@@ -78,6 +78,7 @@ def _manifest(m):
     _require(m['isolation'] == {'mode': 'none'} and m['agents']['robot']['kind'] == 'inproc'
              and m['tool_profile'] == 'standard' and m['observation'] == 'camera'
              and m['records'] == {'motion': 'compact'}, 'Unsupported recording profile')
+    runner.verify_runtime(m)
     code = runner.code_version()
     for key in ('tree_sha', 'n_files', 'bench_version', 'rpc_version'):
         _require(_same(m['code'][key], code[key]), 'Recording code version differs')
@@ -110,7 +111,7 @@ def _manifest(m):
 def _read_recording(folder):
     _local(folder.lstat())
     _require(folder.is_dir() and not folder.is_symlink(), 'Expected a local recording directory')
-    for name in (records.RESULT, records.CHECKPOINT, records.CHECKPOINT_PREV):
+    for name in (records.RESULT, *records.RECOVERY_FILES):
         _require(not os.path.lexists(folder / name), 'Graded or resumable runs are not ungraded recordings')
     receipt = _decode(_read(folder, offline.RECORDING, 65536))
     _require(set(receipt) == {'format', 'complete', 'graded', 'calls', 'steps', 'reason', 'files'}
@@ -200,7 +201,7 @@ def _replay(m, start, calls, *, verify_cut=None):
                 _require(spec and not check_json_schema(row['args'], spec['parameters']), 'Unsupported recorded tool schema')
         if validating:
             # A terminal rule may have cut through a long action. Compare the
-            # same pre-checkpoint physical instant, not the action's later end.
+            # state at the exact physics step where the rule took effect.
             frame = ep._frame
             matched = False
 
