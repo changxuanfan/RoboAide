@@ -167,6 +167,10 @@ class Episode:
         self.deferred = deferred  # live Agent tools, workspace, recovery and visual timeline
         self.ungraded = capture_only or deferred
         self.recording = None
+        self._direct = None
+        if deferred and hasattr(backend, "_cap_part"):
+            from .contact_events import PersonContacts
+            self._direct = PersonContacts(backend)
         self.task, self.b, self.log = task, backend, log or EpisodeRecords()
         # Task loading still checks the specification; a recording never starts a grader.
         self.grader = None if self.ungraded else task.grader
@@ -363,6 +367,15 @@ class Episode:
 
     # ---------------- physics loop ----------------
     def _advance(self, seconds, until=None):
+        if self._direct is not None:
+            # Preserve collision-shape updates and contact synchronization. Full tissue
+            # diagnostics are computed in Debug and in offline replay.
+            from roboaide.resident.contact_force import direct_capture
+            with direct_capture(self.b.data):
+                return self._advance_steps(seconds, until)
+        return self._advance_steps(seconds, until)
+
+    def _advance_steps(self, seconds, until):
         b, s = self.b, self.s
         t_end = b.t + seconds - 1e-9
         t_max = s["t0"] + self.budget["time_s"] - s["model_s"]      # the model's time does not run during a call
@@ -384,6 +397,8 @@ class Episode:
                 self.event("harness", "sim_unstable", steps=s["steps"])
                 self._end("sim_unstable")
                 break
+            if self._direct is not None and self._direct.parts:
+                self._direct.sample(b, s, self.log)
             t = b.t
             if t >= s["next_safety"]:
                 if self.ungraded:
@@ -678,6 +693,8 @@ class Episode:
         if s["over"] is not None:
             return
         s["over"] = reason
+        if self._direct is not None and s.get("direct_contacts"):
+            self._direct.update(s, self.log, {})
         self.event("harness", "episode_end", reason=reason)
         if self.ungraded:
             if self.deferred:
@@ -709,6 +726,8 @@ class Episode:
                               efficiency=dict(robot_calls=s["calls"], sim_time_s=round(self.sim_time(), 3),
                                               model_time_s=s["model_s"], budget_used_s=self.used()),
                               images_taken=self.cameras.n, robot_truth_leaks=len(s.get("robot_leaks", [])))
+        if s["over"] == "sim_unstable":
+            self.recording["instability"] = dict(step=s["steps"], warnings=getattr(self.b, "instability", []))
         self.log.result(dict(state="finished", reason=s["over"], calls=s["calls"], recording=self.recording))
 
     def _close_workspace(self):

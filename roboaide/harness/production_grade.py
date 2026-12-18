@@ -56,7 +56,9 @@ def _validate(calls, receipt):
         count += int(row['counted'])
         _require(row['call'] == i and row['calls'] == count and (row['over'] is not None) == (i == len(calls)),
                  'Inconsistent call count or ending')
-        _require(row['t0'] == clock and row['t1'] >= clock and row['steps'] >= steps
+        reset = (i == len(calls) and row['over'] == receipt['terminated'] == 'sim_unstable'
+                 and receipt.get('instability', {}).get('step') == row['steps'])
+        _require(row['t0'] == clock and math.isfinite(row['t1']) and (row['t1'] >= clock or reset) and row['steps'] >= steps
                  and math.isfinite(row['model_s']) and row['model_s'] >= model_s, 'Invalid call clocks')
         clock, steps, model_s = row['t1'], row['steps'], row['model_s']
     _require(steps == receipt['perf']['steps'] and count == receipt['efficiency']['robot_calls']
@@ -113,7 +115,7 @@ def _simulate(m, start, rows, *, check_cut=None):
             cut = ep.s['steps'], ep.last_hash if consumed else ep.b.state_hash()
         else:
             _require(consumed == len(rows), 'Replay ended before the final call')
-        return ep.grade, ep.s['calls'], ep.s['steps'], cut
+        return ep.grade, ep.s['calls'], ep.s['steps'], cut, getattr(ep, 'penetration', None)
     finally:
         if not ep.s['over']:
             ep.cameras.close()
@@ -128,13 +130,21 @@ def grade(source):
         _validate(rows, receipt)
     else:
         m, start, rows, receipt = _read(source)
-    grade, calls, steps, cut = _simulate(m, start, rows)
+    if receipt['terminated'] == 'sim_unstable':
+        # An engine reset can rewind time and destroy the pre-failure state. Do not
+        # claim successful replay, or abort a whole batch on a known invalid episode.
+        return dict(verified=False, match=False, graded=False, run_id=m.get('run_id'),
+                    recording_reason='sim_unstable', instability=receipt.get('instability'),
+                    recorded_steps=receipt['perf']['steps'], capture_perf=receipt['perf'],
+                    grade=dict(task_id=receipt['task_id'], terminated='sim_unstable',
+                               valid=False, success=False, milestone_score=None))
+    grade, calls, steps, cut, penetration = _simulate(m, start, rows)
     if cut is not None:
         _simulate(m, start, rows, check_cut=cut)
     if receipt['terminated'] in ('wall_cap', 'sim_unstable') or receipt['robot_truth_leaks']:
         grade['valid'] = False
     return records._plain(dict(verified=True, graded=True, match=True, grade=grade, calls=calls, steps=steps,
-                               perf=grade['perf'], grade_diffs=[], state_hash_mismatches=[], scene_changed=False,
+                               penetration=penetration, perf=grade['perf'], grade_diffs=[], state_hash_mismatches=[], scene_changed=False,
                                recorded_steps=receipt['perf']['steps'], recorded_calls=receipt['efficiency']['robot_calls'],
                                unused_steps=receipt['perf']['steps'] - steps, full_capture_rechecked=cut is not None,
                                recording_reason=receipt['terminated'], capture_perf=receipt['perf'], run_id=m.get('run_id')))

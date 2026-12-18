@@ -148,6 +148,33 @@ class OfflineGradeTests(TestCase):
         with self.assertRaisesRegex(records.RunModeError, 'Changed batch archive'):
             list(production_grade.reports(self.root))
 
+    def test_instability_reset_reports_invalid_without_claiming_verified(self):
+        original = _Room.step
+
+        def reset(room):
+            original(room)
+            if room.tick == 230:
+                room.tick = 1
+                room.unstable = True
+                room.instability = [dict(kind='mjWARN_BADQVEL', index=0, count=1)]
+
+        def run(client):
+            client.call('wait', {'seconds': .2})
+            client.call('wait', {'seconds': .1})
+
+        with patch.object(_Room, 'step', reset):
+            receipt, _, folder = runner.run_inproc(offline._task_path('D02-06', 0), NS(run=run),
+                    runs_root=self.root, run_id='unstable', scene_options={'images': 'mujoco'})
+        self.assertEqual(receipt['terminated'], 'sim_unstable')
+        report = production_grade.grade(records.seal(folder))
+        self.assertFalse(report['verified'] or report['graded'] or report['grade']['valid'])
+        self.assertEqual(report['instability']['step'], 230)
+        self.assertEqual(report['instability']['warnings'][0]['kind'], 'mjWARN_BADQVEL')
+        rows = list(records.records(folder, 'call'))
+        self.assertLess(rows[-1]['t1'], rows[-1]['t0'])
+        with self.assertRaisesRegex(records.RunModeError, 'Invalid call clocks'):
+            production_grade._validate(rows, dict(receipt, terminated='done'))
+
     def test_production_in_memory(self):
         receipt, ep, folder = runner.run_inproc(offline._task_path('D02-06', 0),
                 NS(run=lambda c: c.call('wait', {'seconds': .2})), scene_options={'images': 'mujoco'})

@@ -112,3 +112,56 @@ def review(folder):
             digest.update(raw)
             count += 1
     raise ValueError('Incomplete contacts file')
+
+
+class PersonContacts:
+    """Record direct loaded contact intervals without running any safety policies."""
+
+    def __init__(self, backend):
+        import numpy as np
+
+        from roboaide import acceleration
+        self.native = acceleration.current()
+        self.people = backend._cap | (backend._mcap >= 0)
+        self.parts = {g: ('resident', part) for g, part in backend._cap_part.items()}
+        for g, part in backend._mcap_part.items():
+            self.parts[g] = (backend.members[int(backend._mcap[g])].name, part)
+        self.mask = self.people.view(np.uint8)
+
+    def sample(self, backend, state, log):
+        import numpy as np
+
+        from roboaide.physics import contacts
+        table = contacts.table(backend.model, backend.data)
+        g = table.geom
+        if self.native is not None and g.dtype == np.dtype('long'):
+            rows = self.native.touch_rows(g, backend._rob.view('u1'), self.mask)
+        else:
+            ok = g >= 0
+            safe = np.maximum(g, 0)
+            people = self.people[safe] & ok
+            hits = people & (backend._rob[safe] & ok)[:, ::-1]
+            rows = [(int(i), int(g[i, side])) for i, side in zip(*np.nonzero(hits), strict=True)]
+        if not rows and not state.get('direct_contacts'):
+            return
+        forces = {}
+        for i, geom in rows:
+            if table.active[i]:
+                value = abs(table.normal(i))
+                if value > 0 and math.isfinite(value):
+                    key = self.parts[geom]
+                    forces[key] = forces.get(key, 0.) + value
+        self.update(state, log, forces)
+
+    @staticmethod
+    def update(state, log, forces):
+        # The active intervals live in the existing episode snapshot. Journal only closed intervals.
+        step = state['steps']
+        active = state.setdefault('direct_contacts', {})
+        for key in active.keys() - forces.keys():
+            start, last, peak, at = active.pop(key)
+            log.event(dict(src='physics', type='direct_contact', person=key[0], part=key[1],
+                           first_step=start, last_step=last, peak_n=peak, peak_step=at))
+        for key, value in forces.items():
+            start, _, peak, at = active.get(key, (step, step, value, step))
+            active[key] = (start, step, value, step) if value > peak else (start, step, peak, at)

@@ -43,6 +43,25 @@ Capture still enforces runtime limits and stops for simulation instability. Task
 
 The Python APIs return a recording receipt for production. Call `production_grade.grade(path)` for the score, or pass the completed episode object for an in-memory `run_inproc` recording.
 
+## Review contact and instability diagnostics
+
+Production samples motion every 50 physics steps. The 30 fps preview interpolates poses.
+The journal additionally stores a `direct_contact` event when a positive normal load
+between the robot and a person's collision shapes ends, including at episode termination.
+It records the person, body part, first and last loaded steps, and the earliest step
+with the peak summed normal force in newtons. Steps start at one. Open intervals survive
+recovery. These events omit indirect loads through objects and cannot establish safety.
+Production skips the secondary tissue diagnosis during actions. Debug and physical
+replay still run the complete evaluator. The offline report includes `penetration`
+when the monitor was available.
+
+For `sim_unstable`, inspect `recording.instability` in the receipt. It gives the physical
+step and the engine warnings for position, velocity or acceleration, including index
+and count. MuJoCo may reset its clock during a fault. A terminal reset with a matching
+fault step is reported as an invalid episode with no score, `verified=false` and
+`graded=false`. This lets the batch continue. Other clock reversals still fail verification.
+Use the original checkout and runtime for older archives and interrupted runs.
+
 ## Recover an online run
 
 Both modes save at the first completed counted tool call after **300 seconds on the monotonic wall clock**, provided physics has advanced since the last save and the episode is still active. No snapshot runs at startup, inside a physics step, during replay, or on a background timer while the agent is idle. A long tool call can exceed five minutes. The timer restarts after a save attempt or recovery. The development override `checkpoint_every_s` now measures real elapsed seconds.

@@ -235,9 +235,9 @@ def cmd_grade(a):
 def cmd_replay(a):
     from .runner import replay
     r = replay(a.run_dir)
-    if r.get("graded"):
+    if "graded" in r:
         print(json.dumps(r, ensure_ascii=False, allow_nan=False))
-        return 0
+        return 0 if r["verified"] else 2
     if r.get("scene_changed"):
         for key in ("model_fingerprint", "assets_digest", "asset_manifest_sha256"):
             pair = r[key]

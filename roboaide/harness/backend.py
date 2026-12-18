@@ -281,6 +281,10 @@ class MujocoBackend:
         # the simulation diverged: the engine resets the state to its initial values (time back to zero), and the episode loop would never end
         if w[_BADQPOS].number or w[_BADQVEL].number or w[_BADQACC].number:
             self.unstable = True
+            self.instability = [
+                dict(kind=mujoco.mjtWarning(i).name, index=int(w[i].lastinfo), count=int(w[i].number))
+                for i in (_BADQPOS, _BADQVEL, _BADQACC) if w[i].number
+            ]
         if A is not None:
             pc = _pc()
             A.begin_phase("beh")

@@ -3,9 +3,11 @@ import io
 import json
 import tempfile
 import unittest
+from copy import deepcopy
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -19,6 +21,29 @@ except ImportError:
 
 
 class IntervalTests(unittest.TestCase):
+    def test_direct_person_intervals_and_snapshot(self):
+        events = []
+        log = SimpleNamespace(event=events.append)
+        b = SimpleNamespace(_cap=np.array([False, True, False], bool), _rob=np.array([True, False, False], bool),
+                            _mcap=np.array([-1, -1, 0]), _cap_part={1: 'arm'}, _mcap_part={2: 'hand'},
+                            members=[SimpleNamespace(name='guest')], model=None, data=None)
+        probe = contact_events.PersonContacts(b)
+        table = SimpleNamespace(geom=np.array([[0, 1], [1, 0], [0, 2], [-1, 2], [0, 1]]),
+                                active=np.array([1, 1, 1, 1, 0]), normal=[2., 3., 1., 200., 400.].__getitem__)
+        with patch('roboaide.physics.contacts.table', return_value=table):
+            state = {'steps': 10}
+            probe.sample(b, state, log)
+            state = deepcopy(state)
+            state['steps'] += 1
+            table.active[2] = 0
+            table.normal = [1., 8.].__getitem__
+            probe.sample(b, state, log)
+            probe.update(state, log, {})
+        self.assertEqual([e['person'] for e in events], ['guest', 'resident'])
+        self.assertEqual(events[0]['last_step'], 10)
+        self.assertEqual(events[1], dict(src='physics', type='direct_contact', person='resident', part='arm',
+                                         first_step=10, last_step=11, peak_n=9., peak_step=11))
+
     def test_sparse_and_corrupt(self):
         record = {'steps': 5}
         stream = io.BytesIO()

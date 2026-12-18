@@ -24,7 +24,7 @@ python -m roboaide.harness.offline grade "$work/fridge" > "$work/motion.json"
 python -m json.tool "$work/motion.json"
 ```
 
-Expect `mode: motion_review`, `graded: false`, 100 steps and two sampled poses. `task_evidence.review_flags` highlights both doors and both drawers: all four are still open. Only D02-05, D02-06 and X01-01 have task-specific checks. For other requests, inspect `largest_excursions`.
+Expect `mode: motion_review`, `graded: false`, 100 steps and three sampled poses. `task_evidence.review_flags` highlights both doors and both drawers: all four are still open. Only D02-05, D02-06 and X01-01 have task-specific checks. For other requests, inspect `largest_excursions`.
 
 **`verified: true` means recording integrity only.** Even a report with no flags cannot establish safety or success. Poses sampled at 20 Hz plus endpoints can miss brief motion and contact.
 
@@ -41,7 +41,7 @@ python -m json.tool "$work/replay.json"
 
 Keep the original checkout, assets, robot files and exact Python and MuJoCo versions. Expect `grade.valid: true` and `grade.success: false`. A terminal failure stops credit even mid-action. In that case a second replay verifies the remaining trace without awarding credit. Both review modes leave the recording unchanged.
 
-**Timing example, not a throughput target.** In one CPU run, the 0.1 s wait took 0.52 s to capture (0.19× real time). The replay loop took 0.68 s (0.15×). Including startup, `record` took 27 s, `grade` 0.06 s and `grade --replay` 32 s. Reading two poses is not a physics speedup or a full-home benchmark.
+**Timing example, not a throughput target.** In one CPU run, the 0.1 s wait took 0.52 s to capture (0.19× real time). The replay loop took 0.68 s (0.15×). Including startup, `record` took 27 s, `grade` 0.06 s and `grade --replay` 32 s. Use loop timings from the same scene and capture version for speed comparisons.
 
 ## Change the script
 
