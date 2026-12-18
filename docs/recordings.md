@@ -45,7 +45,7 @@ The Python APIs return a recording receipt for production. Call `production_grad
 
 ## Review contact and instability diagnostics
 
-Production samples motion every 50 physics steps. The 30 fps preview interpolates poses.
+Production samples motion every 50 physics steps. The 20 fps preview uses those poses directly.
 The journal additionally stores a `direct_contact` event when a positive normal load
 between the robot and a person's collision shapes ends, including at episode termination.
 It records the person, body part, first and last loaded steps, and the earliest step
@@ -125,7 +125,7 @@ Production collects these facts during physics replay. Debug collects them durin
 
 Online replay does not call the model or verify saved images or replies. A match does not imply task success. None of these checks establishes safety around real people.
 
-Keep `motion.bin` for pose review. Production, Debug and offline recordings all sample at 20 Hz plus endpoints. Each sample stores float32 components that differ from their last recorded value by more than 0.0001, with periodic full keyframes. Omit `machine.motion` from batch configurations. The 30 fps video preview interpolates between recorded poses. Brief contacts can fall between samples.
+Keep `motion.bin` for pose review. Production, Debug and offline recordings all sample at 20 Hz plus endpoints. Each sample stores float32 components that differ from their last recorded value by more than 0.0001, with periodic full keyframes. Omit `machine.motion` from batch configurations. The 20 fps video preview uses those poses directly. Brief contacts can fall between samples.
 
 ## Measure storage
 

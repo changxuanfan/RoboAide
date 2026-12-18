@@ -93,12 +93,22 @@ class Preview(unittest.TestCase):
         self.assertEqual(next(gen)[0], 0)
         self.assertEqual(it.__length_hint__(), 1)
         rest = list(gen)
-        self.assertEqual([i for i, _ in rest], [1, 2, 3, 4])
+        self.assertEqual([i for i, _ in rest], [1, 2])
         for i, pose in rest:
-            self.assertAlmostEqual(pose[0], i / 30)
+            self.assertAlmostEqual(pose[0], i / 20)
             self.assertAlmostEqual(self.np.linalg.norm(pose[3:]), 1.)
-            self.assertAlmostEqual(abs(pose[3]), self.np.cos(min(i, 3) * self.np.pi / 9))
-        self.assertEqual(len(list(preview._poses(self.model, self.samples[:2], self.left, .72, 100))), 3)
+            self.assertAlmostEqual(abs(pose[3]), self.np.cos(i * self.np.pi / 6))
+        self.assertEqual(len(list(preview._poses(self.model, self.samples[:2], self.left, .72, 100))), 2)
+
+    def test_native_rate_uses_recorded_poses(self):
+        import mujoco
+        samples = [(.72, self.left), (.77, self.right), (.82, self.left), (.865, self.final)]
+        with patch.object(mujoco, 'mj_differentiatePos', side_effect=AssertionError), \
+                patch.object(mujoco, 'mj_integratePos', side_effect=AssertionError):
+            frames = list(preview._poses(self.model, samples, self.left, .72, 145, hz=20))
+        self.assertEqual([i for i, _ in frames], [0, 1, 2])
+        for i, pose in frames:
+            self.np.testing.assert_array_equal(pose, samples[i][1])
 
     def test_reject_misaligned_or_incomplete_samples(self):
         for opening, samples in [(self.left, []), (self.left, self.samples[:-1]), (self.right, self.samples),
@@ -133,7 +143,7 @@ class Preview(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.output.iterdir()), ['000000.jpg', '000001.jpg', 'preview.json'])
         self.assertFalse(result['original_rgb'] or result['graded'] or result['visual_timeline'])
         self.assertEqual(result['camera_crop'], (0, 0, 854, 640))
-        self.assertEqual((result['sample_hz'], result['fps'], result['jpeg_quality']), (10, 30, 85))
+        self.assertEqual((result['sample_hz'], result['fps'], result['jpeg_quality']), (10, 20, 85))
         self.assertEqual(result['motion_sha256'], receipt['files']['motion.bin']['sha256'])
         with self.image.open(self.output / '000000.jpg') as frame, self.image.open(jpeg) as reference:
             self.assertEqual(frame.size, (854, 672))

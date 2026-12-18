@@ -1,4 +1,4 @@
-"""Render 30 Hz TIAGo head-camera JPEGs from trusted local v2 motion using CPU Cycles. See docs/motion-preview.md."""
+"""Render 20 fps TIAGo head-camera JPEGs from trusted local v2 motion using CPU Cycles. See docs/motion-preview.md."""
 import argparse
 import contextlib
 import hashlib
@@ -16,7 +16,7 @@ if __name__ == '__main__':
 
 from roboaide.harness import motion_review
 
-FPS = 30
+FPS = 20
 CAMERA = 'head_front_camera'
 CAMERA_SIZE = (854, 640)
 STRIP_HEIGHT = 32
@@ -37,16 +37,18 @@ def _poses(model, samples, opening, start, steps, *, hz=10):
             or not np.array_equal(left, opening.astype('<f4'))):
         raise ValueError('Missing or mismatched compact opening pose')
     mujoco.mj_normalizeQuat(model, left)
-    delta = np.empty(model.nv)
+    delta = None if hz == FPS else np.empty(model.nv)
     frame = previous = 0
     for timestamp, right in samples:
         tick = min(previous + period, steps)
         if previous >= steps or abs(timestamp - start - tick / 1000) > 1e-6:
             raise ValueError('Unexpected sample timestamp')
         mujoco.mj_normalizeQuat(model, right)
-        # Free and ball joints use a relative rotation, not linear quaternion components.
-        mujoco.mj_differentiatePos(model, delta, 1., left, right)
-        while frame * 1000 < tick * FPS:
+        yield frame, left.copy()
+        frame += 1
+        if frame * 1000 < tick * FPS:
+            # Legacy 10 Hz input. Interpolate rotations in joint space.
+            mujoco.mj_differentiatePos(model, delta, 1., left, right)
             fraction = (frame * 1000 - previous * FPS) / ((tick - previous) * FPS)
             pose = left.copy()
             mujoco.mj_integratePos(model, pose, delta, fraction)
