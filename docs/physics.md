@@ -15,8 +15,6 @@ In isolated tests, a small object briefly penetrated a thin drawer bottom after 
 
 For Unitree G1, an accepted starting stance does not establish that both feet bear weight. Check foot support and base drift from the first controller update. Stable starts have not been verified across all G1 requests.
 
-## Reading contact counts
+## Contacts during a run
 
-For the seated resident in S02 and the primary resident in [home mode](home-mode.md), the harness checks both normal force by body part and clearance. A gap of **3 mm or less** between the robot and resident fails even without pressure. `person_contact_count` includes gap-only violations. Simultaneous gap and force readings on the same part count once. Only D02-10 and D02-11 extend this force scan to [eligible held objects](../benchmark/s02/services/_d02_access.py).
-
-When [replaying a run](tiago-task.md#comparing-kitchen-runs), use the original code, dependencies and scene pack. A missing force reading in an older log is not a measured zero.
+The engine resolves contacts at its normal step. Physical switches and other devices can read the contact table, including retained contacts for sleeping bodies. The recorder keeps the resulting motion at 20 Hz. It does not archive a contact graph or forces for each step. A video can show an impact or displacement, but a brief contact between frames can be invisible. See [recordings](recordings.md) for numerical instability and interruption handling.

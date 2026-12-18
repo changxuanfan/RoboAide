@@ -1,12 +1,11 @@
 # Install and verify RoboAide
 
-Use the **240-task checkout** for the request catalog, development grader, kitchen physics check and scene installer. Use the [earlier simulator](#earlier-simulator) in a separate directory for its 20 original tasks. The commands below use a Linux shell. Start each section at the repository root unless noted otherwise.
+Use the **240-task checkout** for the request catalog, kitchen physics check and scene installer. Use the [earlier simulator](#earlier-simulator) in a separate directory for its 20 original tasks. The commands below use a Linux shell. Start each section at the repository root unless noted otherwise.
 
 | Goal | What you need | What you learn |
 | --- | --- | --- |
 | Read a request | Python 3.11 or newer | What the resident asks for and which robot is assigned |
 | Validate the request files | Python and PyYAML | Whether the public YAML files match the expected structure and index |
-| Check the development grader | Python and PyYAML | Whether the grader agrees with the written examples |
 | [Step the kitchen shell](shell-smoke.md) | Linux x86-64, Python 3.13 and the small physics environment | Whether the unfurnished kitchen floor supports a falling test sphere |
 | [Build the scene pack](assets.md) | Linux with glibc, Python 3.11+, `zstandard` and 12 GiB free | Whether all 11,026 payloads can be reconstructed and verified |
 | Build an earlier room | Earlier checkout, Python 3.13, simulator dependencies and matching assets | Whether that earlier room builds on your machine |
@@ -35,21 +34,6 @@ python -m roboaide.harness validate services --public
 ```
 
 Expect one `PASS` line per request. This checks public files, not the position of the robot or the state of the room. If the catalog reports a checksum mismatch, start from a clean copy of the same revision rather than mixing files from two revisions.
-
-## Check the development grader
-
-Keep the environment from the previous step active. Start with one task, then check the full set:
-
-```bash
-python -m roboaide.examples D02-10
-python -m roboaide.examples
-```
-
-The first command checks three examples for the spoon request. The second checks **741 authored examples across 240 services**. Two services declare an additional opening, which gives 242 starts, not 242 tasks. An example supplies a sequence of events and an expected verdict. Matching an expected rejection is a passing test. The count is neither a robot success rate nor a count of simulated episodes.
-
-These development examples are visible to researchers. When testing an agent, give it only its task instructions, opening, rules and robot interface. Keep the repository, grader and example traces out of its workspace.
-
-The standalone catalog does not include the grader. If `roboaide.examples` is missing, use the development checkout, not the catalog wheel or the earlier simulator. No model login, robot weights, GPU or scene files are needed for these checks. A full robot episode additionally requires compatible scene assets, models and runtime components. The earlier pack alone cannot supply these for the 240-task set.
 
 ## Try physics or prepare a scene
 

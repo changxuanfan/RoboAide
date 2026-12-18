@@ -25,31 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-f1a885cc-5008-4fa0-a7d5-6e276fe6d762
   base_seed: 40402
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-f1a885cc-5008-4fa0-a7d5-6e276fe6d762
-  stages:
-  - id: service
-    title: Thermometer filed before the large tissue pack reaches the stool. Lamp stable; thermometer and balm
-      in their requested closed compartments.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: A wrong compartment, premature return, disturbed protected items or unsafe handling of the occupied
-      area. Dropping task cargo also fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - kept_on_bedside_table_00_tissue_pack_1_body
-  - thermometer_thermometer_01_obj_00

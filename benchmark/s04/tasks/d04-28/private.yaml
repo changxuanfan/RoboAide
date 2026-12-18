@@ -28,28 +28,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-b09ef254-106f-4def-8de2-710c8cb06a6a
   base_seed: 40428
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-b09ef254-106f-4def-8de2-710c8cb06a6a
-  stages:
-  - id: service
-    title: Unloaded and aligned for 0.25 seconds before testing; platform bears 85 to 115 percent of basket weight
-      with pointer deflected for 0.35 seconds; empty scale returns to zero and loaded basket rests on the floor
-      beside the mat.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject pressing the scale by hand, supporting the basket during the reading or removing the original towel.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

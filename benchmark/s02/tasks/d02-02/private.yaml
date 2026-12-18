@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-3414e748-bca4-4af3-af08-5bdc9bfde02c
   base_seed: 40202
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-3414e748-bca4-4af3-af08-5bdc9bfde02c
-  stages:
-  - id: service
-    title: "Hawthorn seal loosened with threads still engaged; jar upright and released on counter; table roll rests in my bowl."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Separating the cap or damaging glass.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

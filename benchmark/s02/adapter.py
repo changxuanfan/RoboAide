@@ -12,7 +12,6 @@ Robot (options["robot"]):
   g1 / stretch3 / tiago_dual / rby1a   the four robots through the one robot tool (robots/tool_layer.py)
 """
 import os
-from copy import deepcopy
 
 import mujoco
 
@@ -41,33 +40,14 @@ DEFAULT_PLACE = {"old_person_entry": "entry_north", "old_person_slider": "entry_
 
 NAMES = dict(objects=list(breakfast.BREAKFAST_ITEMS), fixtures=["s02_shell"], frames=[], regions=[], levels={}, places=sorted(ROBOT_PLACES),
              postures=["floor", *[s for s in SCENE_STATES if s != "empty"]], scene_states=SCENE_STATES, tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"],
-             obs_prefixes=["@s02.", "@liquid.", "water_cup.", "fridge."])
+             obs_prefixes=["@liquid.", "water_cup.", "fridge."])
 
 
 class KitchenBackend(MujocoBackend):
     _grips = None                               # household_poses.grips_step when the scene has grip welds, else False
-    """The S02 backend: clear-breakfast's evidence and impact history when the breakfast items are in the scene."""
-    breakfast = None
-    evidence = None
-
-    def _scan_contacts(self):
-        # Include the held implement only for services with a contact-row observer.
-        select = getattr(self.service, "resident_force_rows", None)
-        super()._scan_contacts(None if select is None else lambda *args: select(self, *args))
-
-    def mark_initial(self):
-        super().mark_initial()
-        if self.breakfast is not None:
-            self.breakfast.begin()
 
     def step(self):
-        h = self.breakfast
-        if h is None or not h.state:
-            super().step()
-        else:
-            incoming = h.incoming()
-            super().step()
-            h.impacts(incoming)
+        super().step()
         if self._grips is None:                 # docs/household.md 4a: grips_step after every physics step in scenes with people openings
             from roboaide.resident import household_poses
             self._grips = household_poses.grips_step if any((mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_EQUALITY, e) or "").startswith(household_poses.GRIP)
@@ -75,53 +55,20 @@ class KitchenBackend(MujocoBackend):
         if self._grips:
             self._grips(self.model, self.data)
 
-    def capture(self):
-        state = super().capture()
-        if self.breakfast is not None:
-            state["breakfast"] = deepcopy(self.breakfast.state)
-        return state
-
-    def restore(self, state):
-        super().restore(state)
-        if self.breakfast is not None:
-            self.breakfast.state = deepcopy(state.get("breakfast", {}))
-
-    def obs_keys(self):
-        extra = set(breakfast.OBSERVATIONS) if self.evidence is not None else set()
-        return sorted(set(super().obs_keys()) | extra)
-
-    def obs(self, key):
-        if self.evidence is not None and key in breakfast.OBSERVATIONS:
-            name = key.removeprefix("@s02.")
-            for suffix in ("_in_sink", "_in_food_box"):
-                name = name.removesuffix(suffix)
-            return self.evidence.read(name)
-        return super().obs(key)
-
 
 class NoResident:
     """The skeleton opening has no person in it."""
-    body_contact = False
     human = None
     eyes_closed = False
 
     def after_physics(self):
         pass
 
-    def set_robot_geoms(self, ids):
-        pass
-
-    def contact_parts(self):
-        return {}
-
     def frame(self, name):
         return None
 
     def state(self):
-        return dict(opening=None, posture=None, hands=[], shoulders={}, arm_len={}, pos=None, head=None, moved_m=0.0, tilt_deg=0.0)
-
-    def proximity(self):
-        return dict(min_dist=None, closing=0.0, part=None)
+        return dict(opening=None, posture=None, hands=[], shoulders={}, pos=None, head=None)
 
 
 def spawn_floors(model, data):
@@ -171,23 +118,6 @@ def apply_people(model, data, snap):
     return n
 
 
-class KitchenResident(Resident):
-    """Expose the fitted S02 collision geometry without replacing the resident used by services."""
-
-    # The original distance rule remains in force even with a working force sensor.
-    distance_guard = True
-
-    def proximity(self):
-        return dict(super().proximity(), distance_guard=self.distance_guard)
-
-    @property
-    def body_contact(self):
-        return bool(self.parts)
-
-    def contact_parts(self):
-        return dict(self.parts)
-
-
 def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
     """Brakes locked, the old person posed in his wheelchair from the published opening (without its stale chair entries, CHAIR_STALE), then
     the opening's settled people snapshot when there is one (as HOME's people.py does), his dynamic body; returns the resident port."""
@@ -204,7 +134,7 @@ def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
         apply_people(model, data, people_snapshot(state))
     mujoco.mj_forward(model, data)
     body = resident_in_home.old_person_body(model, data, h)
-    return KitchenResident(model, data, h, body, "wheelchair")
+    return Resident(model, data, h, body, "wheelchair")
 
 
 TIME_OPTION = "time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)
@@ -273,9 +203,6 @@ def build(scene_state="empty", persona=None, options=None):
     if "depth_threads" in opt:
         b.depth_threads = int(opt["depth_threads"])
     b.scene_look = scene["look"]
-    if scene_state == "breakfast":                      # clear-breakfast: evidence of the @s02. observations, drop history
-        b.evidence = breakfast.Evidence(b)
-        b.breakfast = breakfast.History(b)
     b.light_time = opt["time"]
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     if opt["images"] == "blender":

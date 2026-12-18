@@ -25,26 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-1ed85d55-5b63-4b5f-b6f8-46e51fc38dcf
   base_seed: 40303
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-1ed85d55-5b63-4b5f-b6f8-46e51fc38dcf
-  stages:
-  - id: service
-    title: One bolted status and talk session lasting at least 0.15 s in talk, then bolted standby.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Unsecured or interrupted test, visitor signal, attempted late locking, electric release or open door.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

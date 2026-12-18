@@ -1,7 +1,3 @@
-"""Serve only the open-top dumpling."""
-from ._d02_table import Table
-from .kitchen import History
-
 SCENE_STATE = "old_person_table"
 OPTIONS = {}
 SETUP = {"settle_s": 0.72}
@@ -26,11 +22,3 @@ def prepare(backend, setup):
     place(backend, DUMPLING, (2.29, .916, .167))
     place(backend, RICE, (2.50, .916, .181))
     mujoco.mj_forward(backend.model, backend.data)
-
-
-class Request(Table, History):
-    pass
-
-
-def begin(backend, setup):
-    return Request(25, backend, setup)

@@ -49,12 +49,8 @@ class DepthBatch(unittest.TestCase):
         try:
             log.note('start')
             log.frame(0., lambda: [0.], force=True)
-            if records.online_manifest(folder).get('grading') == 'offline':
-                log.result(dict(state='finished', recording=dict(task_id='demo', graded=False, terminated='done',
-                                                               perf={'steps': 0}, efficiency={})))
-            else:
-                log.result(dict(state='finished', grade=dict(task_id='demo', valid=True, terminated='done',
-                                                             success=False, milestone_score=0., efficiency={})))
+            log.result(dict(state='finished', recording=dict(task_id='demo', review='video', terminated='done',
+                                                             perf={'steps': 0}, efficiency={})))
         finally:
             log.close()
 
@@ -180,9 +176,9 @@ class DepthBatch(unittest.TestCase):
         cfg = self.setting(profile='standard')
         self.assertEqual(self.execute(cfg)['sealed'], 1)
         row = json.loads(self.index.read_bytes())
-        self.assertFalse(row['graded'])
+        self.assertEqual(row['review'], 'video')
         for field in ('valid', 'success', 'milestone_score'):
-            self.assertIsNone(row[field])
+            self.assertNotIn(field, row)
         self.assertEqual(self.execute(cfg)['sealed'], 1)
         self.launch.assert_called_once()
 

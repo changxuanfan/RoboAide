@@ -268,7 +268,7 @@ class ToolLoopAgent:
             none = prompt("agent/none")
             system = prompt("system" if lineup else "system_standin", opening=task["opening"], rules="\n".join("- " + r for r in task.get("house_rules", [])) or none,
                             manual=task.get("manual") or none, scene=task.get("scene_brief") or none,
-                            cameras=_cameras_text(task.get("cameras")), scoring=task.get("scoring_rules") or none)
+                            cameras=_cameras_text(task.get("cameras")))
             first = prompt("agent/instruction", instruction=task["instruction"]) if task.get("instruction") else prompt("agent/no_instruction")
             first += "\n" + prompt("agent/budget", hours=f"{task['budget']['time_s'] / 3600:g}")
             self.model.start(system, hello["tools"], first)

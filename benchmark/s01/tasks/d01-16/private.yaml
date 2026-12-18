@@ -33,26 +33,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-17074e01-3eac-4d1d-b133-794eb5c5f37f
   base_seed: 40116
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-17074e01-3eac-4d1d-b133-794eb5c5f37f
-  stages:
-  - id: service
-    title: All reels on the near half of the braked table, individually supported, distinct and visible.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Disturbing the original reel, chair or drawers, or adding load before braking.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

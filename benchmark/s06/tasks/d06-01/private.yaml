@@ -21,33 +21,8 @@ initial_state:
   service: D06-01
   scene_state: nursery_standing
   setup:
-    device: chair
     clear_chair: true
-    hold: 0.5
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-a94fbae8-9ac9-42ae-8786-3832375cdfde
   base_seed: 40601
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-a94fbae8-9ac9-42ae-8786-3832375cdfde
-  stages:
-  - id: service
-    title: Brake engaged and effective, glider at rest with pillow at its start.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: A locked-looking lever with a sliding seat fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

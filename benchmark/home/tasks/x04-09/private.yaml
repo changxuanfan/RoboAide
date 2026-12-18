@@ -25,29 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-5aba1752-173d-439a-99b6-6c8c51fe56f8
   base_seed: 40409
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-5aba1752-173d-439a-99b6-6c8c51fe56f8
-  stages:
-  - id: service
-    title: Original concealed copy lies flat and supported at the bed foot; hat on the wooden stool without
-      covering the exerciser; tissues on low shelf before first disposal; paper ball in the door-side bucket
-      under a closed lid.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Early or wrong disposal, interference with protected items or dropped reading matter. Resident or
-      wheelchair disturbed.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

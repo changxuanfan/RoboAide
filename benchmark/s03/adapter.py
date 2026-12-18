@@ -8,7 +8,6 @@ of docs/household.md; see build()).
 import json
 
 import mujoco
-import numpy as np
 
 from roboaide.harness.backend import MujocoBackend, Registry, container_regions
 from roboaide.harness.stand_in import ScriptedRobot
@@ -38,7 +37,7 @@ LEVELS = {"utility_basin_lever": {"closed": 0.0, "half": 45.0, "open": 90.0},
 NAMES = dict(objects=OBJECTS, fixtures=FIXTURES, frames=[], regions=["floor/turning_circle_s01", "floor/turning_circle_foyer", "floor/living",
              "floor/foyer", "floor/balcony", "floor/porch", "indoors/living"], levels={k: sorted(v) for k, v in LEVELS.items()}, places=sorted(ROBOT_PLACES), postures=POSTURES, scene_states=SCENE_STATES,
              tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"],
-             obs_prefixes=["@s03.", "utility_tap.", "insect_screen.", "crank_rack.", "tv.", "intercom.", "front_door", "balcony_slider", "media_unit_", "bookshelf_", "coffee_table_"])
+             obs_prefixes=["utility_tap.", "insect_screen.", "crank_rack.", "tv.", "intercom.", "front_door", "balcony_slider", "media_unit_", "bookshelf_", "coffee_table_"])
 
 
 def _layout_names():
@@ -63,21 +62,13 @@ NAMES["regions"] += sorted(CONTAINERS)
 
 class NoResident:
     """Port for openings without a resident: the framework's resident interface with nobody in the room."""
-    body_contact = False
 
     def __init__(self):
         self.s = dict(posture="absent")
 
     def state(self):
         far = [100.0, 100.0, 0.0]
-        return dict(posture="absent", hands=["L", "R"], pos=far, shoulders={"L": far, "R": far}, arm_len={"L": 0.0, "R": 0.0}, head=far,
-                    moved_m=0.0, tilt_deg=0.0)
-
-    def proximity(self):
-        return dict(min_dist=None, closing=0.0, part=None)
-
-    def set_robot_geoms(self, ids):
-        pass
+        return dict(posture="absent", hands=["L", "R"], pos=far, shoulders={"L": far, "R": far}, head=far)
 
     def after_physics(self):
         pass
@@ -90,49 +81,12 @@ class NoResident:
 
 
 class S03Backend(MujocoBackend):
-    """Scene evidence exists only for the selected opening."""
-    garment = None
-    _actor_static = None
     parcel_service = False
-    mail = None
 
     def apply_initial(self, init, realized, C, before_settle=None):
         if self.parcel_service:
-            self.mail = None
             parcel.prepare(self.data, realized["episode"])
         super().apply_initial(init, realized, C, before_settle=before_settle)
-        if self.parcel_service and not getattr(self, "capture_only", False):
-            self.mail = parcel.ParcelAudit(self)
-            self.scene_parts = dict(self.scene_parts or {}, mail=self.mail)
-
-    def record_view(self, camera, size):
-        if self.mail is not None:
-            self.mail.record_view(self, camera, size)
-
-    def step(self):
-        out = super().step()
-        if getattr(self, "capture_only", False):
-            return out
-        if self.mail is not None:
-            self.mail.update(self)
-        if self.garment is not None:
-            if self._actor_static is None:       # the robot's and the people's geoms: their contact means the garment is still held
-                self._actor_static = np.isin(self.model.geom_bodyid, list(self.robot_bodies | self.human))
-            self.garment.step(self.dt, self._actor_static | self._rob)
-        return out
-
-    def obs_keys(self):
-        keys = super().obs_keys()
-        if self.mail is not None:
-            keys = sorted(set(keys) | set(self.mail.observables()))
-        return sorted(set(keys) | set(flexcloth.OBS_KEYS)) if self.garment is not None else keys
-
-    def obs(self, key):
-        if self.mail is not None and key.startswith(parcel.PREFIX):
-            return self.mail.observables().get(key)
-        if self.garment is not None and key in flexcloth.OBS_KEYS:
-            return self.garment.observables()[key]
-        return super().obs(key)
 
 
 def _circle(c, d):
@@ -252,8 +206,6 @@ def build(scene_state="empty", persona=None, options=None):
     if "depth_threads" in opt:
         b.depth_threads = int(opt["depth_threads"])
     b.parcel_service = bool(opt.get("parcel_service", False))
-    if opt["wet_garment"]:
-        b.garment = flexcloth.PoleCheck.bind(model, data)    # the drying-pole task's success check
     b.scene_look = scene.get("look")
     b.shell_look = scene.get("shell_look")
     b.light_time = opt["time"]

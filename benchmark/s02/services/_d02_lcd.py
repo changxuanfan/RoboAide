@@ -1,16 +1,8 @@
-"""D02-only housing display. An optical consumer of the stock spring scale, not a balance."""
-
 import math
-
-import numpy as np
 
 from roboaide.render.presets import DSEG7
 
 LCD = "kitchen_scale_lcd"
-ORIGIN = np.array([0.0, -0.07430257012715688, 0.09050898659855929])
-RIGHT = np.array([1.0, 0.0, 0.0])
-UP = np.array([0.0, 0.2544932992796438, 0.9670745372626464])
-FRONT = np.cross(RIGHT, UP)
 
 
 def panel(body):
@@ -20,13 +12,6 @@ def panel(body):
         emit=0.75,
         text=dict(size=(668, 248), font=DSEG7, px=176, fg=(0.93, 1.0, 0.96, 1), bg=(0.001, 0.003, 0.003, 1)),
     )
-
-
-def landmarks(housing):
-    """Active window corners, centre and printed unit, using the actual instrument transform."""
-    for x, y in ((-48, -36.75), (38, -36.75), (38, -10.75), (-48, -10.75), (-5, -23.75), (44, -24)):
-        point = ORIGIN + 0.001 * (x * RIGHT + y * UP + 7.30 * FRONT)
-        yield housing.xpos + housing.xmat.reshape(3, 3) @ point
 
 
 def digits(grams, overload):

@@ -1,118 +1,18 @@
-"""Offline sidecar integrity, optional dispatch equivalence, same-step effects."""
-import io
-import json
-import tempfile
+"""Optional dispatch equivalence, same-step effects."""
 import unittest
 from copy import deepcopy
 from functools import partial
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 
 from roboaide import acceleration
-from roboaide.harness import contact_events
 
 try:
     from roboaide.physics import _accelerated
 except ImportError:
     _accelerated = None
-
-
-class IntervalTests(unittest.TestCase):
-    def test_direct_person_intervals_and_snapshot(self):
-        events = []
-        log = SimpleNamespace(event=events.append)
-        b = SimpleNamespace(_cap=np.array([False, True, False], bool), _rob=np.array([True, False, False], bool),
-                            _mcap=np.array([-1, -1, 0]), _cap_part={1: 'arm'}, _mcap_part={2: 'hand'},
-                            members=[SimpleNamespace(name='guest')], model=None, data=None)
-        probe = contact_events.PersonContacts(b)
-        table = SimpleNamespace(geom=np.array([[0, 1], [1, 0], [0, 2], [-1, 2], [0, 1]]),
-                                active=np.array([1, 1, 1, 1, 0]), normal=[2., 3., 1., 200., 400.].__getitem__)
-        with patch('roboaide.physics.contacts.table', return_value=table):
-            state = {'steps': 10}
-            probe.sample(b, state, log)
-            state = deepcopy(state)
-            state['steps'] += 1
-            table.active[2] = 0
-            table.normal = [1., 8.].__getitem__
-            probe.sample(b, state, log)
-            probe.update(state, log, {})
-        self.assertEqual([e['person'] for e in events], ['guest', 'resident'])
-        self.assertEqual(events[0]['last_step'], 10)
-        self.assertEqual(events[1], dict(src='physics', type='direct_contact', person='resident', part='arm',
-                                         first_step=10, last_step=11, peak_n=9., peak_step=11))
-
-    def test_sparse_and_corrupt(self):
-        record = {'steps': 5}
-        stream = io.BytesIO()
-        events = contact_events.Intervals(stream)
-        events.emit(dict(format='roboaide-direct-contact-v1'))
-        for force in [None, 2., 5., None, 1.]:
-            events.update({} if force is None else {('resident', 'hand'): force})
-        events.finish(record)
-        data = stream.getvalue()
-        rows = list(map(json.loads, data.splitlines()))
-        self.assertEqual(rows[1:3], [['resident', 'hand', 2, 3, 5., 3], ['resident', 'hand', 5, 5, 1., 5]])
-        with tempfile.TemporaryDirectory() as root:
-            root = Path(root)
-            (root / 'recording.json').write_text(json.dumps(record))
-            path = root / 'contacts.jsonl'
-            path.write_bytes(data)
-            self.assertEqual(contact_events.review(root)['intervals'], 2)
-            for broken in (data[:-1], data.replace(b'5.0', b'4.0'), data + data):
-                path.write_bytes(broken)
-                with self.assertRaises(ValueError):
-                    contact_events.review(root)
-
-    def test_contact_peak_uses_current_forces_and_all_rows(self):
-        from unittest.mock import patch
-
-        cap = SimpleNamespace(_rob=np.array([True, False, False]), _cap_part={1: 'palm'},
-                              _mcap_part={}, dt=.001)
-        stream = io.BytesIO()
-        ev = contact_events.ContactEvents(stream, cap)
-        geom = np.array([[0, 1], [1, 0], [0, 0], [0, 2], [-1, 0]])
-        forces = [-2., 1., 0., 0., 0.]
-        table = SimpleNamespace(n=len(geom), geom=geom, body=np.array([[1, 3], [3, 1], [1, 1], [1, 5], [-1, 1]]),
-                                normal=forces.__getitem__)
-        cap.data = cap.model = None
-        with patch('roboaide.physics.contacts.table', return_value=table):
-            ev.sample(cap)
-            forces[0] = 5.
-            ev.sample(cap)
-            table.n = 0
-            ev.sample(cap)
-        ev.finish({'steps': 3})
-        self.assertCountEqual(list(map(json.loads, stream.getvalue().splitlines()))[1:-1],
-                              [['resident', 'palm', 1, 2, 6., 2], ['body', 5, 1, 2, None, None]])
-
-    def test_diagnostics_scope_resets_on_error(self):
-        from unittest.mock import Mock, patch
-
-        from roboaide.resident.contact_force import Recorder, direct_capture
-
-        recorder = Recorder.__new__(Recorder)
-        recorder.d = object()
-        recorder.m = object()
-        recorder._account = Mock()
-        with patch('roboaide.resident.contact_force.contacts.table', return_value=SimpleNamespace(n=0)) as sync:
-            with self.assertRaisesRegex(ValueError, 'test'):
-                with direct_capture(recorder.d):
-                    recorder.step()
-                    recorder._account.assert_not_called()
-                    raise ValueError('test')
-            recorder.step()
-            recorder._account.assert_called_once()
-            self.assertEqual(sync.call_count, 2)
-
-    def test_no_force_data_loss(self):
-        ev = contact_events.Intervals(io.BytesIO())
-        with self.assertRaises(ValueError):
-            ev.update({('person', 'arm'): float('nan')})
-        with self.assertRaises(ValueError):
-            ev.finish({'steps': 0})
 
 
 class DeviceDemandTests(unittest.TestCase):

@@ -77,7 +77,7 @@ from .core import (
     stable_gain,
     travel,
 )
-from .fields import hhmm
+from .fields import SignalField, hhmm
 
 # Numbers of our own built assets that the behaviours and binding helpers below take as given: the folding walker's lock and two vessels.
 WALKER_LOCK_SIDES = ("left", "right")
@@ -136,11 +136,20 @@ class _Attach(Behavior):
         return min(float(np.linalg.norm(pi - (ps if self.rel is None else ps + Rs @ self.rel))) for ps, Rs in seats)
 
 
+def _signal_pending(beh, inp):
+    # The standard field delivers only the previous tick's messages. A custom
+    # field or custom receive method may deliver commands independently.
+    signal = beh.f["signal"]
+    return type(signal) is not SignalField or "receive" in vars(signal) or bool(signal.s["prev"])
+
+
 class _Receiver(Behavior):
     """Shared part of appliances that receive remote control signals: a code is received when the remote is within range, in room
     and home mode alike; aiming is not checked (fields.SignalField)."""
 
     def _commands(self, inp):
+        if "receiver" in inp and inp["receiver"] is None:
+            return []
         pos = inp["receiver"][0] if "receiver" in inp else None
         return self.f["signal"].receive(self.p["channel"], pos, self.p["range"])
 
@@ -603,6 +612,8 @@ class AirConditioner(_Receiver):
                        louvre_frac=Obs("float", "", "target louvre opening (fraction of travel)"),
                        display_text=Obs("str", "", "text shown on the panel"), room_temp_c=Obs("float", "°C", "room temperature it senses"),
                        thermal_w=Obs("float", "W", "heat delivered now (negative when cooling)"), command_count=Obs("int", "times", "number of commands received and executed"))
+
+    _read_if = {"receiver": ((), _signal_pending)}
 
     def setup(self, info):
         p = self.p
@@ -1675,6 +1686,7 @@ class FanHeater(Behavior):
     """Fan heater with a tip-over switch. Power chain: the tip-over switch plunger is pressed in by the floor -> overheat
     protection not tripped -> mode not "off"; only then the fan runs. The heating wire is powered only in low/high heat and while the
     room is colder than the thermostat knob's setting. Heat goes into the room air heat node.
+    With scan_idle disabled, idle clearance_m, blocked_by, outlet_clear, blocked and exposed are unsampled (None).
     A bundle of rays is cast forward from the outlet to see what is in front: very close (within block_range) counts as a blocked
     outlet, and with the wire powered and the outlet blocked long enough the overheat protection trips (it resets after cooling down).
     Things within hot_range accumulate a "heat dose" while blown at (faster when closer); above scorch_dose it is logged as a risk. A
@@ -1687,7 +1699,8 @@ class FanHeater(Behavior):
     inputs = dict(mode=In("observable", "mode (index of the StopDetent)"), thermo=In("joint_pos", "thermostat knob joint"), tip=In("joint_pos", "tip-over switch plunger joint"),
                   outlet=In("frame_pose", "outlet frame, z axis in the airflow direction"), filter=In("joint_pos", "slide joint of the intake filter", required=False), t=In("time"))
     outputs = dict(glow=Out("emission", "heating wire"), lamp=Out("emission", "power indicator"), airflow=Out("visible", "airflow"))
-    params = dict(watts=([0.0, 28.0, 1000.0, 2000.0], "W", "electric power of the four modes: off, fan, low heat, high heat"),
+    params = dict(scan_idle=(True, "", "measure outlet clearance when the heating element is off"),
+                  watts=([0.0, 28.0, 1000.0, 2000.0], "W", "electric power of the four modes: off, fan, low heat, high heat"),
                   node=("room_air", "", "heat node the heat goes to"), sense=("room_air", "", "heat node whose temperature the thermostat senses"),
                   t_lo=(5.0, "°C", "temperature at the thermostat knob's lower limit"),
                   t_hi=(35.0, "°C", "temperature at the thermostat knob's upper limit"), hyst=(1.0, "°C", "thermostat hysteresis"),
@@ -1742,6 +1755,9 @@ class FanHeater(Behavior):
                       overheat=False, overheat_count=0, exposed=[], dose={}, risk=False, risk_bodies=[], filter_seated=True, filter_clog=float(p["clog0"]), pitch_deg=0.0,
                       energy_wh=0.0, heat_s=0.0, _hot=0.0, _cool=0.0, _glow=0.0, _gq=-1.0, _lamp=-1.0, _air=None)
 
+        if not p["scan_idle"]:
+            self.s.update(clearance_m=None, blocked_by=None, outlet_clear=None, blocked=None, exposed=None)
+
     def _scan(self, pos, R):
         """Cast rays forward from the outlet. Returns (nearest distance straight ahead, that body, {body name: nearest distance})."""
         m, d, p = self.m, self.d, self.p
@@ -1788,14 +1804,23 @@ class FanHeater(Behavior):
         seated = True
         if "filter" in inp:
             seated = abs(inp["filter"]) < 0.004
-        near, who, hits = self._scan(pos, R)
-        clear = near > p["block_range"]
-        blocked = (not clear) or s["filter_clog"] >= p["clog_block"]
         was_fan = s["fan_on"]
         fan = tip and lvl >= 1 and not s["overheat"]
         if was_fan and not tip and s["tip_switch"]:
             s["trip_count"] += 1
         heating = fan and lvl >= 2 and want
+        # The outlet affects overheat and heat transfer on the first powered
+        # sample. Inactive diagnostics are explicitly absent when disabled.
+        if heating or p["scan_idle"]:
+            near, who, hits = self._scan(pos, R)
+            clear = near > p["block_range"]
+            blocked = (not clear) or s["filter_clog"] >= p["clog_block"]
+            if near >= p["hot_range"]:
+                who = ""
+            ignored = set(p["ignore"])
+            exposed = sorted(n for n in hits if n not in ignored)
+        else:
+            near = who = clear = blocked = exposed = None
         # Overheat protection: wire powered with poor airflow makes the inside temperature rise; it trips at the limit and resets only after cooling
         if heating and blocked:
             s["_hot"] += dt
@@ -1811,8 +1836,6 @@ class FanHeater(Behavior):
         w_el = (p["watts"][1] if fan else 0.0) + ((p["watts"][lvl] - p["watts"][1]) if heating else 0.0)
         w_heat = w_el if fan else 0.0
         # Things in the hot zone accumulate heat dose; those registered with a heat node take part of the power
-        ign = set(p["ignore"])
-        exposed = sorted(n for n in hits if n not in ign)
         share = {}
         if heating:
             k = (p["watts"][lvl] - p["watts"][1]) / max(p["watts"][3] - p["watts"][1], 1.0)
@@ -1829,7 +1852,7 @@ class FanHeater(Behavior):
         if fan:
             s["filter_clog"] = min(1.0, s["filter_clog"] + p["clog_per_h"] * dt / 3600.0)
         s.update(level=lvl, level_name=self.NAMES[lvl], powered=True, tip_switch=tip, tip_mm=x * 1000.0, fan_on=fan, heating=heating, output_w=w_heat, draw_w=w_el,
-                 setpoint_c=sp, room_c=room, thermostat_on=want, clearance_m=near, blocked_by=who if near < p["hot_range"] else "", outlet_clear=clear, blocked=blocked,
+                 setpoint_c=sp, room_c=room, thermostat_on=want, clearance_m=near, blocked_by=who, outlet_clear=clear, blocked=blocked,
                  exposed=exposed, risk=bool(rb), risk_bodies=rb, filter_seated=seated, pitch_deg=math.degrees(math.asin(max(-1.0, min(1.0, float(R[2, 2]))))),
                  energy_wh=s["energy_wh"] + w_el * dt / 3600.0, heat_s=s["heat_s"] + (dt if heating else 0.0))
         # Red glow of the wire: glows red about 4 s after power on, fades about 8 s after power off; low heat powers only one of the two wire sets
@@ -3231,6 +3254,8 @@ class RemoteControl(Behavior):
     observables = dict(last_command=Obs("str", "", "latest command sent"), command_count=Obs("int", "times", "total commands sent"),
                        log=Obs("list", "", "send log: [time s, command]"))
 
+    _demand_frames = {"emitter": ("buttons", lambda keys: any(keys.values()))}
+
     def setup(self, info):
         if not isinstance(self._bind["buttons"], dict):
             raise BindingError(f"behaviour {self.name} (RemoteControl): buttons must be a dict {{command name: 'button_behaviour.pressed'}}")
@@ -3921,6 +3946,8 @@ class Television(_ReceiverTV):
 
     observables = dict(_ReceiverTV.observables, guide=Obs("str", "", "active list: channels, input, or empty"),
                        cursor=Obs("int", "", "highlighted channel number"), notice=Obs("str", "", "last navigation notice"))
+
+    _read_if = {"receiver": ((), _signal_pending)}
 
     def setup(self, info):
         super().setup(info)

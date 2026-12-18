@@ -1833,7 +1833,7 @@ def make_opening(opening, roles=None, settle_s=6.0, verbose=True, method="settle
     t0 = time.time()
     bodies = []
     for slot, (h, posture) in enumerate(people):
-        bodies.append(household.member_body(m, d, h, posture, slot=slot, record_forces=False))
+        bodies.append(household.member_body(m, d, h, posture, slot=slot))
     # pose
     for h, _ in people:
         h._cross_tilt = spec.get("cross_tilt")

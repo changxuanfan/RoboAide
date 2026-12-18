@@ -1,7 +1,7 @@
 """Isolation: how the agent process is started, what it may touch, and the boundary probe before every episode.
 
 Default level (jail, no root needed), three layers:
-  1. A separate OS process. It gets one inherited socket descriptor; the simulation, the grader and the private task files are not in its
+  1. A separate OS process. It gets one inherited socket descriptor; the simulation and the private task files are not in its
      address space.
   2. A cleared environment: only a whitelist (PATH, language, the temporary directory pointing into the workspace), plus the one model-key
      variable the manifest names.

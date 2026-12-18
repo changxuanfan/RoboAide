@@ -153,6 +153,24 @@ def friction_b0(sr, dw):
     return np.where(direct, -sr[:, 1] / dw, 2.0 / (dw * tc)), direct
 
 
+@numba.njit(cache=False, boundscheck=True)
+def _sliding_candidates(address, dimension, kind, velocity, threshold):
+    """Collect potentially sliding rows in contact order. Preserve NumPy hypot at the boundary."""
+    out = np.empty(len(address), np.int64)
+    n = 0
+    half = threshold * .5
+    for i, a in enumerate(address):
+        if a < 0 or dimension[i] < 3 or kind[a] != ELLIPTIC:
+            continue
+        # If both tangential components are below half the threshold,
+        # the Euclidean norm cannot exceed it. For NaNs fall through.
+        if abs(velocity[a + 1]) < half and abs(velocity[a + 2]) < half:
+            continue
+        out[n] = i
+        n += 1
+    return out[:n]
+
+
 def cap_regulate(model, data, kappa=None, v_stick=None):
     """Call after mj_step1, before mj_step2: set the friction-direction damping of sliding contacts. Returns how many contacts
     were changed."""
@@ -164,16 +182,10 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
         return 0
     con = data.contact
     adr = con.efc_address
-    dim = con.dim
-    ok = (adr >= 0) & (dim >= 3)
-    if not ok.any():
-        return 0
-    idx = np.flatnonzero(ok)
-    a = adr[idx]
-    ok2 = data.efc_type[a] == ELLIPTIC
-    idx, a = idx[ok2], a[ok2]
+    idx = _sliding_candidates(adr, con.dim, data.efc_type, data.efc_vel, v_stick)
     if not len(idx):
         return 0
+    a = adr[idx]
     vt = np.hypot(data.efc_vel[a + 1], data.efc_vel[a + 2])
     sliding = vt > v_stick
     if not sliding.any():
@@ -477,14 +489,14 @@ def _spec_pre(model):
     coll = (model.geom_contype != 0) | (model.geom_conaffinity != 0)
     trees = np.unique(model.body_treeid[gb[coll]])
     trees = trees[trees >= 0]
-    qidx = []
+    tracked = np.zeros(model.nq, dtype=np.bool_)
     trees = set(trees)
     for j in range(model.njnt):
         if model.body_treeid[model.jnt_bodyid[j]] in trees:
             a0 = int(model.jnt_qposadr[j])
             a1 = int(model.jnt_qposadr[j + 1]) if j + 1 < model.njnt else model.nq
-            qidx.extend(range(a0, a1))
-    pre["qidx"] = np.array(qidx, np.int64)
+            tracked[a0:a1] = True
+    pre["tracked"] = tracked
     _SPEC_MODEL[k] = (weakref.ref(model), pre)
     return pre
 
@@ -688,6 +700,14 @@ def _spec_needed_reference(model, data):
     return bool((S >= SPEC_SAFETY * np.minimum(msn, P["ms_b"][b])).any())
 
 
+@numba.njit(cache=False)
+def _continuous(qpos, last, tracked):
+    for j in range(len(qpos)):
+        if tracked[j] and not abs(qpos[j] - last[j]) < 1e-3:
+            return False
+    return True
+
+
 def _spec_begin(model, data):
     """Call before mj_step1: switch speculative contacts off when not needed. Returns the enableflags to restore (None when
     unchanged)."""
@@ -697,9 +717,11 @@ def _spec_begin(model, data):
     st = _history(_SPEC_DATA, data)
     if st is None:
         st = _new_history(_SPEC_DATA, data, t=None, q=None, steps=0, on_steps=0)
-    qi = _spec_pre(model)["qidx"]
-    fresh = (st["t"] is not None and st["t"] == data.time and st["q"] is not None and len(st["q"]) == len(qi)
-             and float(np.abs(data.qpos[qi] - st["q"]).max(initial=0.0)) < 1e-3)
+    # Copy qpos as one contiguous block at each boundary. Only the original
+    # collidable coordinates participate in the continuity test.
+    tracked = _spec_pre(model)["tracked"]
+    fresh = (st["t"] is not None and st["t"] == data.time and st["q"] is not None and len(st["q"]) == len(tracked)
+             and _continuous(data.qpos, st["q"], tracked))
     on = (not fresh) or spec_needed(model, data)
     st["steps"] += 1
     st["on_steps"] += int(on)
@@ -715,7 +737,7 @@ def _spec_end(model, data, flags):
     st = _history(_SPEC_DATA, data)
     if st is not None:
         st["t"] = data.time
-        st["q"] = data.qpos[_spec_pre(model)["qidx"]]
+        st["q"] = data.qpos.copy()
 
 
 def spec_stats(data):
@@ -801,7 +823,7 @@ def step_capped(model, data, n=1, kappa=None):
             st = _history(_SPEC_DATA, data)
             if st is not None:
                 st["t"] = data.time
-                st["q"] = data.qpos[_spec_pre(model)["qidx"]]
+                st["q"] = data.qpos.copy()
 
 
 # The step: the one step function for the whole room. Used like mujoco.mj_step(model, data, n).

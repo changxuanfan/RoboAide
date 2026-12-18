@@ -1,8 +1,6 @@
-"""Return the garlic to the prep board."""
-
 import mujoco
 
-from ._d02_hand import TARGET, Exchange, arrange
+from ._d02_hand import TARGET, arrange
 
 SCENE_STATE = "old_person_table_rx"
 OPTIONS = {}
@@ -20,7 +18,3 @@ def prepare(backend, setup):
     if tree < 0:
         raise ValueError("Expected a dynamic transfer item")
     model.tree_sleep_policy[tree] = int(mujoco.mjtSleepPolicy.mjSLEEP_NEVER)
-
-
-def begin(backend, setup):
-    return Exchange(22, backend, setup)

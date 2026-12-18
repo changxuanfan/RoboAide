@@ -9,12 +9,10 @@ Anchored to the wall (fixed), as nursery dressers are against tip-over. Drawers 
 
 Child latch on the bottom drawer: a hinged hook `<p>_latch` hangs under the divider rail; a strike bar inside the drawer front catches
 it after about 2 cm of travel. Closing pushes the hook up and it drops behind the strike again. To open, press the latch tab down
-(through the 2 cm gap) and pull. `S06Dresser` reads open distances and the latch state.
+(through the 2 cm gap) and pull.
 """
-import math
 
 from roboaide import paths
-from roboaide.behaviors.core import Behavior, In, Obs, register
 from roboaide.physics.materials import spring_damping
 
 from .common import LIMIT, METAL, NC, WOOD, WOOD_DARK, box, column_tendons, published, quat_z, v
@@ -147,35 +145,3 @@ def xml(p="dresser", pos=(0, 0, 0), yaw=0.0):
     """Prototype (placeholder look): fixed (anchored) carcass with its drawers and latch; used by the prototype bench tests."""
     return (f'<body name="{p}" pos="{v(*pos)}" quat="{quat_z(yaw)}">'
             + _carcass(p) + "".join(_drawer(p, n, *z) for n, z in DRAWERS.items()) + _latch(p) + "</body>")
-
-
-def bindings(p="dresser"):
-    j = {f"drawer_{n}": f"{p}_drawer_{n}" for n in DRAWERS}
-    return [dict(name=p, type="S06Dresser", bind=dict(j, latch=f"{p}_latch"))], {}
-
-
-@register
-class S06Dresser(Behavior):
-    """Open distance of each drawer and the child-latch state of the bottom drawer."""
-    every_s = 0.01
-    contract = "Slide joints <p>_drawer_top/mid/bottom (0 closed, + open) and the latch hinge <p>_latch (0 hanging)."
-    inputs = dict(drawer_top=In("joint_pos", "top drawer"), drawer_mid=In("joint_pos", "middle drawer"), drawer_bottom=In("joint_pos", "bottom drawer"),
-                  latch=In("joint_pos", "latch hook"))
-    params = dict(closed_tol=(0.005, "m", "a drawer within this of 0 is closed"), hang_tol_deg=(8.0, "°", "the hook within this of hanging is in place"))
-    observables = dict(top_open_m=Obs("float", "m", "top drawer opening"), mid_open_m=Obs("float", "m", "middle drawer opening"),
-                       bottom_open_m=Obs("float", "m", "bottom drawer opening"), top_closed=Obs("bool", "", "top drawer closed"),
-                       mid_closed=Obs("bool", "", "middle drawer closed"), bottom_closed=Obs("bool", "", "bottom drawer closed"),
-                       latched=Obs("bool", "", "bottom drawer closed and the child-latch hook hanging behind its strike"))
-
-    def setup(self, info):
-        self.s.update(top_open_m=0.0, mid_open_m=0.0, bottom_open_m=0.0, top_closed=True, mid_closed=True, bottom_closed=True, latched=True)
-
-    def step(self, inp, dt):
-        s, tol = self.s, self.p["closed_tol"]
-        for k in ("top", "mid", "bottom"):
-            x = float(inp[f"drawer_{k}"])
-            s[f"{k}_open_m"] = x
-            s[f"{k}_closed"] = bool(x <= tol)
-        s["latched"] = bool(s["bottom_closed"] and abs(math.degrees(inp["latch"])) <= self.p["hang_tol_deg"])
-
-

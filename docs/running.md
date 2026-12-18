@@ -5,12 +5,8 @@ Start with the [installation guide](install.md). For day-to-day work on a reques
 ```bash
 python3 -m roboaide.catalog --show D02-10
 python3 -m roboaide.harness validate services --public
-python3 -m roboaide.examples D02-10
-python3 -m roboaide.examples --verbose
 python3 -m unittest discover -s tests -p test_public.py
 ```
-
-The spoon request has three written examples. The full set has 741, including 499 expected rejections. `validate services --public` checks the public view only. `roboaide.examples` compares the grader with the expected decisions in the examples. It does not load scene adapters, apply forces or prove that the initial state can be built. Neither command starts an agent.
 
 ## Run the repository tests
 
@@ -32,15 +28,11 @@ With the [verified scene pack](assets.md) installed, run `MUJOCO_GL=disable pyth
 
 The [index](../benchmark/requests.json) records `robot`, `starts` and the zero-based primary `ordinal`. The catalog display counts from one. For D06-22 and X01-01, the designated opening is the second of two; every other task has one. The earlier 20 tasks are maintained in a [separate revision](install.md#earlier-simulator).
 
-Each task directory holds three files. `public.yaml` contains the request and opening. `private.yaml` supplies evaluator-only setup, randomization and grading; `synthetic.yaml` supplies authored logic tests. These are development fixtures, not unseen test data. The model must not read the checkout, evaluator install, request index or grader records. Keep them outside its environment and supply only the projected request, interface and permitted observations. Do not install the evaluator in the model's interpreter.
+Each task has a public request and a private scene setup. Keep the checkout and simulator files outside the agent environment. Give the agent its assigned request, interface and permitted observations.
 
-To try the assigned robot without a model, [record a script and inspect the motion](offline.md). The offline `grade` command checks the recording without replaying physics or awarding credit. Use `grade --replay` only when you want to re-simulate and evaluate the task.
+[Install RM and the native device scheduler](../accelerators/README.md) before running the Benchmark. Both modes default to RM. Add `--engine official` or configure `engine: official` in a batch for stock MuJoCo.
 
-[Install RM and the native device scheduler](../accelerators/README.md) before running the Benchmark. Both modes default to RM. For the official MuJoCo installation, add `--engine official` to the run command or set `engine: official` in the batch YAML. Use the original executable environment to resume or score.
-
-Agent runs record measurements and defer grading by default. Scoring a new production recording does not rerun physics. [Score a production recording](recordings.md#score-a-production-recording) with `python -m roboaide.harness grade PATH --output scores.jsonl`. Use `--debug` for live scoring.
-
-See [what to keep after a run](recordings.md) for disk usage, replay files and optional depth archives.
+[Record a script](offline.md) and [render its motion](motion-preview.md) for human review. Use `--debug` to keep the agent's original RGB and depth files as well. See [what to keep](recordings.md) for the file formats and interruption recovery.
 
 ### Plan one episode per request
 
@@ -106,7 +98,7 @@ Choose the renderer when starting a development run, not inside `look`. Use `--i
 
 Formal runs reject both diagnostic modes. Choosing Cycles does not turn the 240 development requests into formal tests.
 
-**Comparing runs?** Check `scene.options.images` in the new manifest and, in debug archives, `backend` in each image log entry. Use the original checkout for old runs. If a robot run has no recorded renderer, this version will not resume it. Start a fresh run or batch to change renderers. [Physics replay](recordings.md#what-can-i-verify) cannot restore details missing from saved JPEGs.
+Check `scene.options.images` in the manifest to identify the renderer. Keep each run's original checkout. Start a new run or batch to change renderers.
 
 ### CPU Cycles for development
 

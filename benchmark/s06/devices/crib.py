@@ -14,13 +14,8 @@ Base heights. The base (deck + mattress, 7.5 kg) hangs from two spring pins, one
 0 = out). Each pin runs in a channel in the end panel with four holes (deck at 0.12 / 0.22 / 0.32 / 0.42 m; mattress top 0.109 m
 higher). The base has a lift slide `<p>_base_z` and a tilt hinge `<p>_base_tilt` (about y), so one end can be moved at a time, as one
 does with a real crib: press the pin, lift or lower that end, let the pin snap into the next hole, then the other end.
-
-Behaviour `S06Crib` reads the state: rail_up, catch_head, catch_foot, secured; base_head_idx, base_foot_idx, base_idx, base_level_mm,
-base_locked. It writes nothing.
 """
-import math
 
-from roboaide.behaviors.core import Behavior, In, Obs, register
 from roboaide.physics import materials as _MT
 
 from .common import published
@@ -115,55 +110,6 @@ def set_state(model, data, p="crib", rail_up=True, base_idx=2):
     data.qpos[q("base_tilt")] = 0.0
     data.qpos[q("pin_head")] = data.qpos[q("pin_foot")] = 0.0
     mujoco.mj_forward(model, data)
-
-
-def bindings(p="crib"):
-    j = lambda n: f"{p}_{n}"
-    return [dict(name=p, type="S06Crib", bind=dict(rail=j("rail"), catch_head=j("catch_head"), catch_foot=j("catch_foot"),
-                                                   base_z=j("base_z"), base_tilt=j("base_tilt"), pin_head=j("pin_head"), pin_foot=j("pin_foot")))], {}
-
-
-@register
-class S06Crib(Behavior):
-    """Reads the crib's drop side, its two catches and the base height from the joints (state only; the mechanism is contact)."""
-    every_s = 0.01
-    contract = "Joints <p>_rail, <p>_catch_head/foot, <p>_base_z, <p>_base_tilt, <p>_pin_head/foot as built by benchmark/s06/devices/crib.py."
-    inputs = dict(rail=In("joint_pos", "drop side slide"), catch_head=In("joint_pos", "head-end tongue"), catch_foot=In("joint_pos", "foot-end tongue"),
-                  base_z=In("joint_pos", "base lift"), base_tilt=In("joint_pos", "base tilt"), pin_head=In("joint_pos", "head-end pin"),
-                  pin_foot=In("joint_pos", "foot-end pin"))
-    params = dict(up_tol=(0.012, "m", "the side counts as up within this of full travel"),
-                  hole_tol=(0.006, "m", "an end within this of a hole centre is at that height"))
-    observables = dict(rail_up=Obs("bool", "", "drop side raised"), rail_height_m=Obs("float", "m", "drop side travel (0 lowered, 0.20 raised)"),
-                       catch_head=Obs("bool", "", "head-end catch engaged (tongue out and in the notch)"),
-                       catch_foot=Obs("bool", "", "foot-end catch engaged"), secured=Obs("bool", "", "side up and both catches engaged"),
-                       base_head_idx=Obs("int", "", "head-end height 0 (lowest) to 3, -1 between holes"),
-                       base_foot_idx=Obs("int", "", "foot-end height, -1 between holes"),
-                       base_idx=Obs("int", "", "base height when both ends agree, else -1"),
-                       base_level_mm=Obs("float", "mm", "head-end minus foot-end height"),
-                       base_locked=Obs("bool", "", "both pins out and in holes"))
-
-    def setup(self, info):
-        # engaged: a tongue or pin pressed back by less than half its travel (its joint range; 0 = out) is still in its notch or hole
-        self.engaged_q = {k: 0.5 * min(info[k]["range"]) for k in ("catch_head", "catch_foot", "pin_head", "pin_foot")}
-        self.s.update(rail_up=False, rail_height_m=0.0, catch_head=False, catch_foot=False, secured=False, base_head_idx=-1,
-                      base_foot_idx=-1, base_idx=-1, base_level_mm=0.0, base_locked=False)
-
-    def _end(self, z, tilt, sx, pin, pin_role):
-        h = z - sx * PIN_X * math.sin(tilt)            # rotation about +y lowers the +x end
-        k = round((h + (HOLE_HALF - PIN_R)) / PITCH)
-        at = 0 <= k < N_HEIGHTS and abs(h + (HOLE_HALF - PIN_R) - k * PITCH) <= self.p["hole_tol"]
-        return (k if at else -1), h, (pin > self.engaged_q[pin_role] and at)
-
-    def step(self, inp, dt):
-        p, s = self.p, self.s
-        r = inp["rail"]
-        up = r >= RAIL_TRAVEL - p["up_tol"]
-        ch, cf = (up and inp[k] > self.engaged_q[k] for k in ("catch_head", "catch_foot"))
-        hi, hh, ph = self._end(inp["base_z"], inp["base_tilt"], 1, inp["pin_head"], "pin_head")
-        fi, hf, pf = self._end(inp["base_z"], inp["base_tilt"], -1, inp["pin_foot"], "pin_foot")
-        s.update(rail_up=bool(up), rail_height_m=float(r), catch_head=bool(ch), catch_foot=bool(cf), secured=bool(up and ch and cf),
-                 base_head_idx=int(hi), base_foot_idx=int(fi), base_idx=int(hi) if hi == fi else -1,
-                 base_level_mm=float((hh - hf) * 1000.0), base_locked=bool(ph and pf))
 
 
 def contact(p="crib", free=True):

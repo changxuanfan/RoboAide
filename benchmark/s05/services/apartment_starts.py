@@ -1,5 +1,3 @@
-"""Home opening poses, with no commands or transfer waypoints."""
-
 OPENINGS = {
     1: {
         "keep": ["s05/p3_straw_hat_body", "s05/curtains_a_seg4", "s05/curtains_b_seg4", "s05/craft_cabinet_bolt"],
@@ -100,66 +98,5 @@ OPENINGS = {
             "s05/p3_lantern_body": [3.450601, 0.574597, 0.314409],
             "s05/p3_plush_hippo2_body": [4.893241, -0.219577, 0.009612],
         },
-    },
-}
-ITEMS = {
-    1: {
-        "items": [("s05/p3_goggles_body", "chair"), ("s05/p3_stopwatch_body", "stool"), ("s05/p3_card_tin_body", "q")],
-        "main": "s05/p3_straw_hat_body",
-    },
-    3: {"items": [("s05/p3_notebook_green_body", "stool")], "main": "s05/night_cup_body"},
-    4: {
-        "items": [
-            ("s05/drawer_r_set_square_body", "b"),
-            ("s05/study_pencil_blue_body", "c"),
-            ("s05/p3_notebook_green_body", "a"),
-            ("s05/p3_eraser_r6_body", "stool"),
-        ],
-        "main": "s05/p3_notebook_pink_body",
-    },
-    5: {
-        "items": [
-            ("s05/p3_notebook_green_body", "chair"),
-            ("s05/drawer_l_highlighter_body", "stool"),
-            ("s05/p3_card_tin_body", "q"),
-            ("s05/p3_stopwatch_body", "p"),
-        ],
-        "main": "s05/desk_juice_box_body",
-    },
-    6: {"items": [("s05/shelf_book_bird_atlas_book", "q"), ("s05/p3_magnifier_r6_body", "p")], "main": ""},
-    7: {
-        "items": [
-            ("s05/p3_diecast_body", "toy"),
-            ("s05/p3_dino_crested_body", "a"),
-            ("s05/p3_plush_hippo2_body", "b"),
-            ("s05/p3_stopwatch_body", "stool"),
-        ],
-        "main": "s05/desk_tangerine_body",
-    },
-    8: {
-        "items": [
-            ("s05/p3_ruler_body", "b"),
-            ("s05/study_pencil_blue_body", "c"),
-            ("s05/p3_eraser_r6_body", "drawer"),
-            ("s05/p3_notebook_pink_body", "chair"),
-        ],
-        "main": "s05/p3_notebook_green_body",
-    },
-    9: {
-        "items": [
-            ("s05/p3_stopwatch_body", "stool"),
-            ("s05/p3_goggles_body", "chair"),
-            ("s05/p3_notebook_green_body", "q"),
-            ("s05/drawer_l_highlighter_body", "p"),
-        ],
-        "main": "s03/console_watch_body",
-    },
-    10: {
-        "items": [
-            ("s05/p3_plush_hippo2_body", "b"),
-            ("s05/p3_stopwatch_body", "stool"),
-            ("s05/p3_dino_crested_body", "a"),
-        ],
-        "main": "s05/p3_lantern_body",
     },
 }

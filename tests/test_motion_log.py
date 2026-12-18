@@ -1,97 +1,118 @@
-"""Action commands are reproducible; measured forces and other sensor outputs are not stored."""
-import hashlib
+"""A common recorder for both modes. Only Debug has a camera archive."""
+import io
 import json
 import tempfile
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock
+from zipfile import ZipFile
 
-from roboaide.harness import config, records, runner
+import numpy as np
+
+from roboaide.harness import media, records, review
 from roboaide.harness.episode import Episode
 from tests.test_record_episode import World, task
 
 
-def digest(reply):
-    data = json.dumps(reply, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)
-    return hashlib.sha256(data.encode()).hexdigest()
-
-
 class MotionLogTests(TestCase):
-    def episode(self, *, capture):
-        folder = self.enterContext(tempfile.TemporaryDirectory())
+    def episode(self, debug, *, unstable=False):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (folder / 'manifest.json').write_text(json.dumps(dict(scene={'id': 's02'}, task={'id': task().id},
+             randomization={'episode': 0}, retention='minimal', review='video', debug=debug)))
         b = World()
-        b.checkpoints = False
-        b.sim.visual_state = {'screen': 'readout'}
-        b.drain_events = Mock(return_value=[dict(t=0., src='scene', type='impact', force_n=9876.543)])
+        b.robot.abort = Mock()
+        b.sim.visual_state = {'screen': '01', 'lamp': True}
         b.robot.tool_specs = lambda _: [dict(name='robot', parameters={'type': 'object'})]
         b.robot.result = lambda: dict(ok=True, sensor={'measured_n': [9876.543], 'status': '±'})
         log = records.EpisodeRecords(folder)
         self.addCleanup(log.close)
-        return Episode(task(), b, log, capture_only=capture)
-
-    def test_only_digests_of_results_and_sounds_but_original_commands_and_motion(self):
-        ep = self.episode(capture=True)
+        ep = Episode(task(), b, log, debug=debug)
         ep.begin()
-        client = runner.InprocClient(ep)
+        b.sim.visual_state.update(screen='02')
+        del b.sim.visual_state['lamp']
+        b.drain_events = Mock(side_effect=lambda: [dict(type='sound', t=b.t, kind='bell')] if b.t == .05 else [])
+        b.unstable = unstable
+        return folder, ep
+
+    def finish(self, folder, ep):
         command = dict(op='gripper', data=dict(force_n=12.5))
-        result = client.call('robot', command)
-        self.assertEqual(result['result']['sensor']['measured_n'], [9876.543])
-        self.assertEqual(result['sound_events'][0]['kind'], 'beep')
-        self.assertGreater(ep.b.drain_events.call_count, 1)
-        reading = client.call('robot', dict(op='ft', data={}))
-        self.assertTrue(reading['result']['ok'])
-        client.bye(str(reading))  # Do not retain diagnostic text quoting a private reading.
+        result = ep.robot_call('robot', command)
+        if not result.get('finished'):
+            self.assertEqual(result['result']['sensor']['measured_n'], [9876.543])
+            ep.robot_call('done', {})
         ep.log.close()
-        first, second, stop, end = records.read_log(ep.log.dir)
-        self.assertEqual((end['src'], end['type']), ('harness', 'episode_end'))
-        self.assertEqual(first['args'], command)
-        self.assertEqual((first['t0'], first['t1'], first['steps']), (0., .123, 123))
-        self.assertEqual(first['state_hash'], '0:0.123')
-        self.assertEqual(stop['args'], {'reason': 'agent_stopped', 'detail': ''})
-        for row, reply in zip([first, second, stop], [result, reading, None], strict=True):
-            self.assertEqual(row['k'], 'call')
-            self.assertNotIn('response', row)
-            self.assertEqual(row['response_sha256'], digest(reply))
-        raw = Path(ep.log.dir, records.LOG).read_text()
-        for marker in ('readout', '9876.543', 'measured_n', 'impact', 'beep'):
-            self.assertNotIn(marker, raw)
-        header, frames = records.read_motion(ep.log.dir)
-        self.assertEqual(header['tier'], 'compact')
-        self.assertEqual([round(t, 3) for t, _ in frames], [0., .05, .1, .124])
+        records.finish(folder)
+        self.assertEqual(records.finish(folder), records.read_result(folder)["files"])
+        return records.seal(folder)
 
-    def test_one_motion_format_across_modes_and_resume(self):
-        self.assertNotIn("motion", config.MACHINE_DEFAULTS)
-        for debug, capture in ((False, False), (True, False), (False, True)):
-            with self.subTest(debug=debug, capture=capture), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
-                if not capture:
-                    (root / records.MANIFEST).write_text(json.dumps(dict(scene=dict(id='s02'), debug=debug)))
-                ep = Episode(task(), World(), records.EpisodeRecords(folder), debug=debug, capture_only=capture)
-                try:
-                    for tick in range(1043):
-                        if tick == 455 and not capture:
-                            ep.log.close()
-                            ep.log = records.EpisodeRecords(folder)
-                            ep.log.resumed({})
-                        ep.b.t = tick / 1000
-                        ep.b.data.qpos[0] = ep.b.t
-                        ep._frame(force=tick in (0, 1042))
-                finally:
-                    ep.log.close()
-                header, frames = records.read_motion(folder)
-                self.assertEqual((header['fps'], header['dtype'], header['eps']), (20, '<f4', 1e-4))
-                self.assertEqual([round(t * 1000) for t, _ in frames], [*range(0, 1001, 50), 1042])
-
-    def test_online_logs_still_include_visual_events_and_full_response(self):
-        ep = self.episode(capture=False)
-        ep.grader.add_event = Mock()
-        ep.b.robot.start = lambda *_: (True, None)  # Observation, no simulated step.
-        ep._frame(force=True)
-        ep.event('scene', 'door')
-        reply = ep.robot_call('robot', {'op': 'ft', 'data': {}})
+    def test_end_flushes_sound_after_last_regular_sample(self):
+        folder, ep = self.episode(False)
+        ep.b.drain_events = Mock(return_value=[dict(t=ep.b.t, type='sound', kind='chime')])
+        ep.robot_call('done', {})
         ep.log.close()
-        rows = list(records.read_log(ep.log.dir))
-        self.assertEqual([r['state'] for r in rows if r['k'] == 'visual'], [ep.b.sim.visual_state])
-        self.assertEqual([r['type'] for r in rows if r['k'] == 'event'], ['door', 'tool_call', 'tool_result'])
-        self.assertEqual(rows[-1]['response'], reply)
-        self.assertNotIn('response_sha256', rows[-1])
+        records.finish(folder)
+        self.assertEqual([r['kind'] for r in records.records(folder, 'event') if r['type'] == 'sound'], ['chime'])
+
+    def test_identical_trajectories_and_sparse_display_changes(self):
+        saved = []
+        for debug in (True, False):
+            folder, ep = self.episode(debug)
+            archive = self.finish(folder, ep)
+            self.assertTrue(records.check_sealed(folder, archive))
+            summary = review.inspect(archive)
+            self.assertEqual(summary['sounds'], 1)
+            self.assertEqual(summary['motion']['frames'], 4)
+            rows = list(records.read_log(folder))
+            self.assertNotIn('9876.543', json.dumps(rows))
+            self.assertEqual([r['change'] for r in rows if 'change' in r], [{'screen': '02'}])
+            self.assertTrue(all('evidence' not in r and 'response' not in r for r in rows))
+            self.assertNotIn('grade', records.read_result(folder))
+            self.assertFalse((folder / media.ARCHIVE).exists())
+            visuals = [r['state'] for r in records.records(archive, 'visual')]
+            self.assertEqual(visuals, [{'lamp': True, 'screen': '01'}, {'screen': '02'}])
+            saved.append((visuals, (folder / records.MOTION).read_bytes()))
+        self.assertEqual(*saved)
+
+    def test_only_requested_camera_bytes_survive(self):
+        folder, ep = self.episode(True)
+        original = np.array([[.1234, np.nan, 3.14]], dtype='<f4')
+        ep.b.record_depth('images/depth_0001_head.npy', original, ep.b.t)
+        media.capture(ep.log, 'images/0001_head.jpg', b'original jpeg', ep.b.t)
+        workspace = folder / 'workspace' / 'images'
+        workspace.mkdir(parents=True)
+        (workspace / '0001_head.jpg').write_bytes(b'changed by agent')
+        (workspace / 'other.jpg').write_bytes(b'unrelated')
+        self.assertFalse((folder / media.ARCHIVE).exists())
+        archive = self.finish(folder, ep)
+        self.assertTrue(records.check_sealed(folder, archive))
+        self.assertTrue(records.check_depth_archive(archive, 'raw'))
+        self.assertEqual(review.inspect(archive)['debug'], True)
+        self.assertFalse(workspace.exists())
+        with ZipFile(folder / media.ARCHIVE) as z:
+            self.assertEqual(set(z.namelist()), {'depth_0001_head.npy', '0001_head.jpg', 'index.json'})
+            self.assertEqual(z.read('0001_head.jpg'), b'original jpeg')
+            arr = np.load(io.BytesIO(z.read('depth_0001_head.npy')), allow_pickle=False)
+            np.testing.assert_array_equal(arr, original)
+
+    def test_debug_missing_camera_refuses_cleanup(self):
+        folder, ep = self.episode(True)
+        media.capture(ep.log, 'images/0001_head.jpg', b'first', ep.b.t)
+        (folder / media._STAGE / '0001_head.jpg').write_bytes(b'second')
+        with self.assertRaises(records.SealError):
+            self.finish(folder, ep)
+        self.assertTrue((folder / media._STAGE).exists())
+
+    def test_divergence_keeps_last_good_motion(self):
+        folder, ep = self.episode(False, unstable=True)
+        archive = self.finish(folder, ep)
+        info = review.inspect(archive)
+        self.assertEqual(info['instability']['step'], 1)
+        self.assertEqual(info['motion']['frames'], 1)
+
+    def test_reject_corrupt_motion(self):
+        folder, ep = self.episode(False)
+        self.finish(folder, ep)
+        with (folder / records.MOTION).open('ab') as f:
+            f.write(b'torn')
+        with self.assertRaises(records.RunModeError):
+            review.inspect(folder)

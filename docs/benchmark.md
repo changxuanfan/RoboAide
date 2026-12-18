@@ -26,7 +26,7 @@ Choose a task to read its original request. `D` identifies a single-room task an
 | 05 · Child’s room | [D05-12 · Access to a basketball](../benchmark/s05/tasks/d05-12/public.yaml) | [X05-07 · A tangerine and a dinosaur](../benchmark/home/tasks/x05-07/public.yaml) |
 | 06 · Nursery | [D06-10 · The changing pad](../benchmark/s06/tasks/d06-10/public.yaml) | [X06-03 · Nap time](../benchmark/home/tasks/x06-03/public.yaml) |
 
-The development set contains 240 distinct requests. Two tasks have a second opening, giving 242 declared starts. The main assignment uses one opening per task. The 741 written examples exercise grading logic and do not add task IDs.
+The development set contains 240 distinct requests. Two tasks have a second opening, giving 242 declared starts. The main assignment uses one opening per task.
 
 ## Compare two requests
 
@@ -70,14 +70,8 @@ rby1a 60 20
 tiago_dual 60 20
 ```
 
-## Interpreting a result
+## Reviewing a trial
 
-A file check answers whether the expected requests are present. A grader check compares written examples with expected decisions. Neither demonstrates that a robot can reach a particular shelf or complete a handoff. A robot trial must also account for the initial state, actions, time and contact history. Report incomplete attempts and safety violations separately; do not compare robots on different requests as if they faced identical conditions.
-
-`success` reports whether the request passed. `milestone_score` measures task progress, not who caused it. On 236 of the 240 requests, the only stage has no separate milestones, so its progress is the stage success flag. An episode can still fail, for example if the agent does not call `done`.
-
-**Do not use `robot_part_score` to compare agents on this set.** The outcome signals used for automatic credit are not linked to the motion ledger. An unassigned result (`success_credit.robot` or a milestone’s `credit.robot` is `null`) adds zero to the numeric score. This does not show that the robot did nothing. Conversely, movement of an object alone does not establish that the robot completed a request.
-
-The summary omits robot credit when there is no progress to attribute. For earned progress, it says `robot attribution unavailable` if no credit is assigned, or `incomplete attribution` if only some components are assigned. A recorded zero with an identified non-robot cause is different from missing attribution. When reading older results, check the nested credit fields rather than relying on the summary or the numeric score alone.
+Read the request and watch the [recorded motion](motion-preview.md) from the start. Note which parts the robot completed, what limits the resident set and anything that the camera missed. When an object is occluded, render the same motion from a second angle. A call to `done` ends the attempt. The reviewer decides the outcome. Report the robot, opening and viewpoint alongside that judgment.
 
 [Install and verify](install.md) · [Return to RoboAide](../README.md)

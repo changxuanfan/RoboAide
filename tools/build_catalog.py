@@ -37,7 +37,7 @@ def contents(version):
     info = f'{NAME}-{version}.dist-info'
     yield f'{info}/METADATA', (
         f'Metadata-Version: 2.4\nName: roboaide-catalog\nVersion: {version}\n'
-        'Summary: The 240 public RoboAide requests, without the simulator or grader\n'
+        'Summary: The 240 public RoboAide requests, without the simulator\n'
         'Requires-Python: >=3.11\nLicense-File: LICENSE\nLicense-File: NOTICE\n\n'
         'Code: MIT. Public task text: CC BY 4.0. See the bundled notices.\n'
     ).encode()

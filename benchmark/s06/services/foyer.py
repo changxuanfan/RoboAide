@@ -1,5 +1,3 @@
-"""X06 opening only: translate the free rollator and its hanging basket together."""
-
 from math import dist, isfinite
 
 _SERVICES = frozenset(f"X06-{n:02d}" for n in range(1, 11))

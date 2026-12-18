@@ -401,9 +401,10 @@ def device(S, kind, name, pos, yaw=0.0, state=None, xml_opts=None, bind_opts=Non
             S.contact += mod.contact(name)
     if hasattr(mod, "equality"):
         S.equality += mod.equality(name, **(eq_opts or {}))
-    specs, frames = mod.bindings(name, **(bind_opts or {}))
-    S.bindings += specs
-    S.frames.update(frames)
+    if hasattr(mod, "bindings"):
+        specs, frames = mod.bindings(name, **(bind_opts or {}))
+        S.bindings += specs
+        S.frames.update(frames)
     S.devices[name] = dict(kind=kind, state=state or {})
     S.info[name] = dict(asset=(xml_opts or {}).get("asset") or getattr(mod, "ASSET", None) or f"prototype:{kind}", xy=list(pos[:2]), zone=None, fixed=kind == "dresser")
 

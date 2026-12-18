@@ -25,30 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-8c3c3a19-7719-4f36-8d52-678cc1c943dc
   base_seed: 40103
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-8c3c3a19-7719-4f36-8d52-678cc1c943dc
-  stages:
-  - id: service
-    title: Tissues settled at the front center before the upright tube took the former corner. Both drawers
-      and cabinet closed, sconces lit and other main lights off.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Early placement, moving the rinse dish, purse or stand, or disturbing the seated resident. Dropping
-      task cargo also fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s04/wash_toothpaste_body

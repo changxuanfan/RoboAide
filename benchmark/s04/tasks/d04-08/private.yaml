@@ -23,30 +23,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-a65c1153-d1f7-419e-a3ab-8048cb3b6f02
   base_seed: 40408
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-a65c1153-d1f7-419e-a3ab-8048cb3b6f02
-  stages:
-  - id: service
-    title: Tap and flow off, stopper open and bowl empty; teal brush and tube upright on their respective supports;
-      front approach clear for a 142 by 136 mm open case.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject moving the amber brush or glasses and putting them back, removing the case to measure it, or flooding
-      the deck.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - wash_brush_teal

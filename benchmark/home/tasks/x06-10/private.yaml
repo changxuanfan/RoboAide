@@ -19,13 +19,6 @@ initial_state:
   service: X06-10
   scene_state: x06_mother
   setup:
-    deliver:
-      s03/console_calendar_body: s06/cubby_bench_bench
-      s06/hairbrush_baby_body: s06/ottoman_top
-      s06/shelf_photo_frame: s06/cubby_bench_bench
-    hold: 0.5
-    near:
-    - s06/hairbrush_baby_body
     opening:
       doors:
         shell_door_s06_: 1.665
@@ -39,44 +32,16 @@ initial_state:
         - 8.52
         - -0.734
         - 0.486
-    outcomes: []
-    preserve:
+    settle_s: 0.7
+    keep_awake:
+    - s03/console_calendar_body
+    - s06/hairbrush_baby_body
+    - s06/shelf_photo_frame
     - s06/bench_tower_0_body
     - s06/bench_planter_body
     - s06/bench_tower_1_body
     - s06/bench_tower_2_body
-    settle_s: 0.7
-    upright:
-    - s06/shelf_photo_frame
-    - s03/console_calendar_body
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-4ac27988-6215-46c0-83b1-ab2d0a23dbbb
   base_seed: 40610
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-4ac27988-6215-46c0-83b1-ab2d0a23dbbb
-  stages:
-  - id: service
-    title: Brush at mother first, then two separate upright displays in the original gap facing her.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Moving landmarks or disturbing the mother. Dropping cargo also fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s03/console_calendar_body
-  - s06/hairbrush_baby_body
-  - s06/shelf_photo_frame

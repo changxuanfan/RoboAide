@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-65b78cbb-742a-4816-a92c-8979fa66e504
   base_seed: 40229
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-65b78cbb-742a-4816-a92c-8979fa66e504
-  stages:
-  - id: service
-    title: "Both levers above 0.89 rad and both shoes engaged past 9 mm; left brake holds throughout and chair remains in place."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Rolling the chair or releasing the engaged brake.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

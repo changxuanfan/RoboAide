@@ -1,4 +1,4 @@
-"""The simulation process: owns the MuJoCo model, the behaviour layer, the resident's body, the grader, the task's private files and
+"""The simulation process: owns the MuJoCo model, the behaviour layer, the resident's body, the task's private files and
 all ground truth. An agent can only talk to it through a socket.
 
     python -m roboaide.harness.server --run-dir runs/<id> --robot-fd N [--resume]         one agent process on an inherited socket
@@ -93,7 +93,7 @@ def main(argv=None):
 
 def serve(ep, robot, C):
     """Main loop of the robot channel. Nothing the agent sends makes the server fail: a bad message gets an error reply and is counted;
-    a disconnect, a timeout or leaving without a word each count as the reason the episode ended, and the episode is graded as usual."""
+    a disconnect, a timeout or leaving without a word each count as the reason the episode ended."""
     from .agent import rpc
     bad = 0
     timeout = C.get("agent_timeout_s")

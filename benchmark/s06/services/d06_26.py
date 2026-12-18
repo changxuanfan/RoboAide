@@ -1,7 +1,5 @@
-"""Nursery service registration."""
 from .. import pacifier
-from .bedside import Bedside as begin
-from .bedside import prepare as base_prepare
+from .handling import prepare as base_prepare
 
 
 def prepare(b, setup):
@@ -14,9 +12,8 @@ def prepare(b, setup):
         mujoco.mj_forward(b.model, b.data)
 
 
-__all__ = ["begin", "prepare"]
 SCENE_STATE = "nursery_standing"
 OPTIONS = {'robot': 'g1', 'setup': 'nursery_standing', 'nursery_service': 'D06-26', 'robot_pose': 'door'}
-SETUP = {'outcomes': ['chair'], 'hold': 0.5, 'clear_chair': True, 'land': {'clean_laundry_basket_body': 'world__cell0'}, 'place': {}}
+SETUP = {'clear_chair': True, 'place': {}}
 INITIAL = {"time_of_day": "10:00"}
 EPISODES = 1

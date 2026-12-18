@@ -1,12 +1,13 @@
-"""Render 20 fps TIAGo head-camera JPEGs from trusted local v2 motion using CPU Cycles. See docs/motion-preview.md."""
+"""Render recorded poses, displays and sound captions with Cycles at 20 fps."""
 import argparse
 import contextlib
-import hashlib
 import io
 import itertools
 import json
+import math
 import os
-import platform
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -14,36 +15,34 @@ from pathlib import Path
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from roboaide.harness import motion_review
+from roboaide.harness import records, review
 
 FPS = 20
-CAMERA = 'head_front_camera'
-CAMERA_SIZE = (854, 640)
 STRIP_HEIGHT = 32
 QUALITY = 85
 
 
-def _poses(model, samples, opening, start, steps, *, hz=10):
-    """Stream the half-open recording interval. Work in integer milliseconds at the input boundary."""
+def _poses(model, samples, opening, start, steps, *, hz=10, terminal=False):
+    """Stream poses on the display grid. Include the exact final pose for human review."""
     import mujoco
     import numpy as np
 
-    if hz not in (10, 20):
+    if hz not in (10, 20) or (model.nmocap and hz != FPS):
         raise ValueError('Unsupported capture frequency')
     period = 1000 // int(hz)
     samples = iter(samples)
     first, left = next(samples, (None, None))
-    if (model.nmocap or first is None or abs(first - start) > 1e-6 or steps <= 0
+    if (first is None or abs(first - start) > 1e-6 or steps < 0
             or not np.array_equal(left, opening.astype('<f4'))):
         raise ValueError('Missing or mismatched compact opening pose')
-    mujoco.mj_normalizeQuat(model, left)
+    mujoco.mj_normalizeQuat(model, left[:model.nq])
     delta = None if hz == FPS else np.empty(model.nv)
     frame = previous = 0
     for timestamp, right in samples:
         tick = min(previous + period, steps)
         if previous >= steps or abs(timestamp - start - tick / 1000) > 1e-6:
             raise ValueError('Unexpected sample timestamp')
-        mujoco.mj_normalizeQuat(model, right)
+        mujoco.mj_normalizeQuat(model, right[:model.nq])
         yield frame, left.copy()
         frame += 1
         if frame * 1000 < tick * FPS:
@@ -57,35 +56,30 @@ def _poses(model, samples, opening, start, steps, *, hz=10):
         previous, left = tick, right
     if previous != steps:
         raise ValueError('Incomplete motion stream')
+    if terminal:
+        yield frame, left.copy()
 
 
-def _graded(source):
-    """Inspect a finished, trusted compact run in place, without extracting its workspace."""
-    from roboaide.harness import offline, records, runner
+def _inspect(source):
+    """Verify data identity before importing a scene or opening a renderer."""
+    from roboaide import acceleration
+    from roboaide.harness import offline, runner
     from roboaide.harness.task import Task
 
-    result = records.read_result(source)
+    if not source.is_file() and not (source / records.RESULT).is_file():
+        raise ValueError('Expected a completed recording')
+    timeline = review.inspect(source)
     m = records.read_json_member(source, records.MANIFEST)
+    acceleration.configure(m['runtime']['engine'])
     runner.verify_runtime(m)
-    if (not records.minimal(m) or result['state'] != 'finished' or m.get('capture_only')
-            or m['records']['motion'] != 'compact' or m['host']['python'] != platform.python_version()
-            or m['host']['mujoco'] != runner._mujoco_version()
-            or m['code']['tree_sha'] != runner.code_version()['tree_sha']):
-        raise ValueError('Expected a finished minimal run with the matching engine and source')
-    for name in (records.LOG, records.MANIFEST, records.MOTION):
-        with records._open_member(source, name) as f:
-            digest = hashlib.file_digest(f, 'sha256').hexdigest()
-            if result['files'][name] != dict(bytes=f.tell(), sha256=digest):
-                raise ValueError(f'Changed recording member {name}')
-    episode, task_id = m['randomization']['episode'], m['task']['calibration']
-    task = Task(offline._task_path(task_id, episode))
+    task, episode = offline._opening(timeline['task'], timeline['episode'])
+    task = Task(task)
     if (task.id != m['task']['id'] or task.scene != m['scene']['id']
             or task.hashes()['task'] != m['task']['hashes']['task']
             or runner.realize(task, episode) != m['randomization']):
         raise ValueError('Mismatched task or opening')
-    start, = [r for r in records.records(str(source), 'note') if r['what'] == 'start']
-    receipt = dict(files=result['files'], steps=records.outcome(result)['perf']['steps'])
-    return m, start, receipt, task
+    start, = [r for r in records.records(source, 'note') if r['what'] == 'start']
+    return m, start, timeline, task
 
 
 class _VisualPlayback:
@@ -95,6 +89,7 @@ class _VisualPlayback:
         self._events = records_iter = self._read(source)
         self._next = next(records_iter, None)
         self.visual_state = sim.visual_state
+        self.temperatures = {}
 
     @staticmethod
     def _read(source):
@@ -106,96 +101,166 @@ class _VisualPlayback:
 
     def advance(self, t):
         while self._next is not None and self._next['t'] <= t + 1e-9:
-            self.visual_state = self._next['state']
+            state = self._next['state']
+            self.visual_state = {k: v for k, v in state.items() if not k.startswith('temperature:')}
+            self.temperatures = {k.removeprefix('temperature:'): v for k, v in state.items() if k.startswith('temperature:')}
             self._next = next(self._events, None)
 
 
-def _build_graded(source, inspected):
+def _build(source, inspected, device):
     from roboaide.harness import runner
-    m, note, receipt, task = inspected
-    options = m['scene']['options']
-    if (task.scene not in ('s02', 's06', 'home') or options['robot'] != 'tiago_dual'
-            or not receipt['steps'] or runner.assets_digest() != note['assets_digest']):
-        raise ValueError('Expected supported TIAGo motion and matching assets')
-    runner.fetch.require_robot_sources(['tiago_dual'])
-    options = dict(options, images='blender', render_device='cpu', render_cache=None)
-    b, draw = runner.build_backend(task, m['randomization'], options, deferred=m.get('grading') == 'offline')
-    if hasattr(b, 'play_opening'):
-        b.play_opening()
-    if (b.model.nmocap or b.info['standin_robot'] or draw != note['randomization']
-            or runner.fingerprint(b.model) != note['model_fingerprint']):
-        raise ValueError('Recording and reconstructed opening differ')
-    b.sim = _VisualPlayback(b.sim, source)
-    return b, receipt
+
+    m, note, timeline, task = inspected
+    if runner.assets_digest() != note['assets_digest']:
+        raise ValueError('Scene assets differ from the recording')
+    options = dict(m['scene']['options'], images='blender', render_device=device, render_cache=None)
+    runner.fetch.require_robot_sources([options['robot']])
+    b, draw = runner.build_backend(task, m['randomization'], options)
+    try:
+        if hasattr(b, 'play_opening'):
+            b.play_opening()
+        if (b.info.get('standin_robot') or draw != note['randomization']
+                or runner.fingerprint(b.model) != note['model_fingerprint']):
+            raise ValueError('Recording and reconstructed opening differ')
+        b.sim = _VisualPlayback(b.sim, source)
+        return b
+    except Exception:
+        b.images.close()
+        raise
 
 
-def _build(folder):
-    from roboaide.harness import offline, offline_grade, runner
-    from roboaide.harness.task import Task
-
-    # Reuse the local replay gates (runtime, catalog, code, asset and log checks), not its action loop or grader.
-    manifest, note, _, receipt = offline_grade._read_recording(folder)
-    scene = manifest['scene']
-    if (scene['id'] not in ('s02', 's06', 'home') or scene['options'].get('robot') != 'tiago_dual'
-            or manifest['motion_index']['nmocap'] or not receipt['steps']):
-        raise ValueError('Expected nonempty TIAGo Dual motion without mocap in S02, S06 or HOME')
-    task = Task(offline._task_path(manifest['task']['calibration'], manifest['randomization']['episode']))
-    runner.fetch.require_robot_sources(['tiago_dual'])
-    options = dict(scene['options'], images='blender', render_device='cpu')
-    b, draw = runner.build_backend(task, manifest['randomization'], options, capture_only=True)
-    # Only the requested rendering backend may differ from the capture opening.
-    expected = dict(note['scene'], images='blender')
-    if (not b.capture_only or b.info['standin_robot'] or not offline_grade._same(expected, b.info)
-            or not offline_grade._same(draw, note['randomization']) or len(b.obs_keys()) != note['obs_keys']
-            or runner.fingerprint(b.model) != note['model_fingerprint'] or runner.assets_digest() != note['assets_digest']
-            or not offline_grade._same(motion_review.build_index(b.model), manifest['motion_index'])):
-        raise ValueError('Recording and reconstructed opening differ')
-    return b, receipt
+def _camera(b, camera, view):
+    if view:
+        pos, target = view[:3], view[3:]
+        if list(pos) == list(target):
+            raise ValueError('The camera and its target must differ')
+        return 'external', dict(pos=pos, look_at=target, fovy=60.), (960, 540)
+    cameras = b.robot.cameras()
+    name = camera or next((k for k in cameras if 'head' in k), next(iter(cameras), None))
+    if name not in cameras:
+        raise ValueError(f'Choose one of {list(cameras)} or use --view')
+    return name, dict(mj_camera=cameras[name]), b.robot.colour_size(name)
 
 
-def _render(b, poses, output):
+def _apply_pose(b, pose, t):
     import mujoco
+
+    m, d = b.model, b.data
+    d.time = t
+    d.qpos[:] = pose[:m.nq]
+    if m.nmocap:
+        k = m.nq + 3*m.nmocap
+        d.mocap_pos[:] = pose[m.nq:k].reshape(-1, 3)
+        d.mocap_quat[:] = pose[k:].reshape(-1, 4)
+    # No contact search, solver, behavior execution or time integration.
+    mujoco.mj_fwdKinematics(m, d)
+    b.sim.advance(t)
+
+
+def _render(b, poses, output, camera, view, sounds, end, device, temperature, video):
     from PIL import Image, ImageDraw, ImageFont
 
     from roboaide.harness.observe import BlenderImages
     from roboaide.physics import speed
+    from roboaide.render.agent_view import BlenderImages as Direct
 
-    if not isinstance(b.images, BlenderImages) or b.scene_look['machine']['device'] != 'cpu':
-        raise ValueError('Expected CPU Cycles')
-    cam = dict(mj_camera=b.robot.cameras()[CAMERA])
-    if b.robot.colour_size(CAMERA) != CAMERA_SIZE:
-        raise ValueError('Unexpected TIAGo head camera resolution')
-    width, height = CAMERA_SIZE
-    font = ImageFont.load_default(size=16)
+    impl = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
+    if not isinstance(impl, Direct):
+        raise ValueError('Expected a Cycles renderer')
+    name, cam, size = _camera(b, camera, view)
+    width, height = size
+    font = ImageFont.load_default(size=15)
     start = b.t
     count = 0
+    speed.disable_sleep(b.model, b.data)
+    visible = []
+    pending = next(sounds, None)
     for i, pose in poses:
-        if not i:
-            speed.disable_sleep(b.model, b.data)
-        b.data.time = start + i / FPS
-        b.data.qpos[:] = pose
-        mujoco.mj_fwdPosition(b.model, b.data)
-        if isinstance(getattr(b, "sim", None), _VisualPlayback):
-            b.sim.advance(b.data.time)
-        jpeg = b.images.render(b, cam, CAMERA_SIZE)
-        if b.images.impl.av.br.startup_stat['device'] != 'CPU' or b.images.unresolved():
-            raise RuntimeError('Expected CPU Cycles with resolved visual targets')
+        t = min(start + i / FPS, end)
+        _apply_pose(b, pose, t)
+        if temperature and temperature not in b.sim.temperatures:
+            raise ValueError(f'Choose a temperature node from {sorted(b.sim.temperatures)}')
+        # Already projected at capture time. Recomputing from the opening
+        # would overwrite liquid, eye and device states with stale values.
+        av = impl._view(b)
+        jpeg = av.render_many(b.data, [cam], size, state=b.sim.visual_state)[0]
+        unresolved = (av.br.last_stat or {}).get('unresolved', ())
+        actual = av.br.startup_stat['device'].lower()
+        if actual != device:
+            raise RuntimeError(f'Requested {device} but Cycles selected {actual}')
+        if unresolved:
+            raise RuntimeError(f'Unresolved display channels {unresolved}')
         with Image.open(io.BytesIO(jpeg)) as im:
-            if im.format != 'JPEG' or im.size != CAMERA_SIZE:
+            if im.format != 'JPEG' or im.size != size:
                 raise ValueError('Unexpected renderer output')
             frame = Image.new('RGB', (width, height + STRIP_HEIGHT), '#17232b')
             frame.paste(im)
-        text = f'TIAGo head  |  Cycles materials  |  Reconstructed, not recorded RGB  |  {i / FPS:.3f} s'
-        ImageDraw.Draw(frame).text((12, height + 5), text, fill='white', font=font)
-        with (output / f'{i:06d}.jpg').open('xb') as stream:
-            frame.save(stream, 'JPEG', quality=QUALITY)
+        while pending and pending['t'] <= t + 1e-8:
+            if pending["t"] >= t - 1.:
+                visible.append(pending)
+            pending = next(sounds, None)
+        visible = [s for s in visible if s['t'] >= t - 1.]
+        caption = '  '.join(dict.fromkeys(s['kind'] for s in visible))
+        label = f'{t - start:.3f} s   |   {name}   |   Motion reconstruction'
+        if temperature:
+            label += f'   |   {temperature}  {b.sim.temperatures[temperature]:.1f} °C'
+        if caption:
+            label += '   |   Sound  ' + caption
+        ImageDraw.Draw(frame).text((12, height + 5), label, fill='white', font=font)
+        if video is not None:
+            video.write(frame.tobytes())
+        else:
+            with (output / f'{i:06d}.jpg').open('xb') as stream:
+                frame.save(stream, 'JPEG', quality=QUALITY)
         count += 1
     if not count:
         raise ValueError('Empty preview')
-    return count
+    return dict(camera=name, frames=count, size=[width, height + STRIP_HEIGHT], camera_crop=[0, 0, width, height])
 
 
-def preview(folder, output, *, limit=None):
+def _encoder():
+    binary = shutil.which('ffmpeg')
+    if binary:
+        return binary
+    from imageio_ffmpeg import get_ffmpeg_exe
+    return get_ffmpeg_exe()
+
+
+@contextlib.contextmanager
+def _video(encoder, output, size):
+    """Stream RGB directly. Publish the movie only after FFmpeg has flushed successfully."""
+    if not encoder:
+        yield None
+        return
+    width, height = size
+    cmd = [encoder, '-nostdin', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+           '-s', f'{width}x{height + STRIP_HEIGHT}', '-framerate', str(FPS), '-i', 'pipe:0',
+           '-c:v', 'libx264', '-threads', '2', '-crf', '17', '-pix_fmt', 'yuv420p',
+           '-movflags', '+faststart', str(output / 'partial.mp4')]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        try:
+            with proc.stdin as pixels:
+                yield pixels
+            if proc.wait():
+                raise subprocess.CalledProcessError(proc.returncode, cmd)
+            (output / 'partial.mp4').rename(output / 'review.mp4')
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+            (output / 'partial.mp4').unlink(missing_ok=True)
+
+
+def _first_frame(seconds, motion):
+    duration = motion['last_s'] - motion['first_s']
+    if not math.isfinite(seconds) or seconds < 0 or seconds > duration + 1e-9:
+        raise ValueError(f'Choose a start time between 0 and {duration:.3f} seconds')
+    return max(0, math.ceil((seconds - 1e-9) * FPS))
+
+
+def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, device='cpu',
+            temperature=None, start=0.):
+    if device not in ('cpu', 'optix', 'cuda'):
+        raise ValueError('Unsupported Cycles device')
     if limit is not None and limit < 1:
         raise ValueError('Expected a positive frame limit')
     if folder.is_symlink() or output.resolve().is_relative_to(folder.resolve()):
@@ -203,34 +268,35 @@ def preview(folder, output, *, limit=None):
     if os.path.lexists(output):
         raise FileExistsError('Choose a new output directory')
     folder, output = folder.resolve(strict=True), output.absolute()
-    graded = folder.is_file() or (folder / 'result.json').is_file()
-    if graded:
-        inspected = _graded(folder)
-        m = inspected[0]
-        review = dict(task=m['task']['calibration'], episode=m['randomization']['episode'])
-    else:
-        review = motion_review.review_recording(folder)
-    from roboaide.harness import observe, offline_grade, records
-
+    inspected = _inspect(folder)
+    timeline = inspected[2]
+    offset = _first_frame(start, timeline["motion"])
+    if temperature and temperature not in timeline.get('temperatures', ()):
+        raise ValueError(f"Choose a temperature node from {timeline.get('temperatures', [])}")
+    encoder = _encoder() if mp4 else None
+    from roboaide.harness import observe
     observe.require_blender()
-    # Redirect incidental engine logs away from the recording. No run writer is created.
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp, contextlib.chdir(tmp):
-        b, receipt = _build_graded(folder, inspected) if graded else _build(folder)
+    sounds = (r for r in records.records(folder, 'event') if r['type'] == 'sound')
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
+        b = _build(folder, inspected, device)
         with contextlib.closing(b.images):
-            header, samples = records.read_motion(str(folder))
+            header, samples = records.read_motion(folder)
             with contextlib.closing(samples):
-                review['sample_hz'] = header['fps']
-                poses = _poses(b.model, samples, b.motion_vector(), b.t, receipt['steps'], hz=header['fps'])
+                m = timeline['motion']
+                steps = round((m['last_s'] - m['first_s'])*1000)
+                poses = _poses(b.model, samples, b.motion_vector(), b.t, steps, hz=header['fps'], terminal=True)
                 output.mkdir(mode=0o700)
-                count = _render(b, itertools.islice(poses, limit), output)
-    if not graded:
-        offline_grade._read(folder, records.MOTION, seal=receipt['files'])
-    width, height = CAMERA_SIZE
-    report = dict(mode='diagnostic', task=review['task'], episode=review['episode'], graded=False,
-                  original_rgb=False, visual_timeline=graded, renderer='cycles', device='cpu', camera=CAMERA,
-                  motion_sha256=receipt['files'][records.MOTION]['sha256'], recording_s=receipt['steps'] / 1000,
-                  sample_hz=review['sample_hz'], fps=FPS, frames=count, format='jpeg', jpeg_quality=QUALITY,
-                  size=(width, height + STRIP_HEIGHT), camera_crop=(0, 0, width, height))
+                size = _camera(b, camera, view)[2]
+                with _video(encoder, output, size) as video:
+                    clip = itertools.islice(poses, offset, None if limit is None else offset + limit)
+                    result = _render(b, clip, output, camera, view, sounds,
+                                     m['last_s'], device, temperature, video)
+    report = dict(task=timeline['task'], episode=timeline['episode'], original_rgb=False,
+                  visual_timeline=True, renderer='cycles', device=device, sample_hz=header['fps'],
+                  fps=FPS, format='mp4' if encoder else 'jpeg', temperature=temperature,
+                  jpeg_quality=None if encoder else QUALITY, video='review.mp4' if encoder else None,
+                  recording_s=steps/1000, first_frame=offset, start_s=min(steps/1000, offset/FPS),
+                  recorded_sounds=timeline['sounds'], view=view, **result)
     with (output / 'preview.json').open('x', encoding='utf-8') as f:
         json.dump(report, f, indent=2)
     return report
@@ -240,16 +306,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('recording', type=Path)
     parser.add_argument('output', type=Path, help='New directory outside the recording')
-    parser.add_argument('--renderer', choices=['cycles'], default='cycles', help='CPU Cycles only; no fallback')
-    parser.add_argument('--limit', type=int, help='Render only the first N display frames')
-    parser.add_argument('--fast-devices', action='store_true', help='match an accelerated recording')
+    parser.add_argument('--renderer', choices=['cycles'], default='cycles')
+    parser.add_argument('--device', choices=('cpu', 'optix', 'cuda'), default='cpu')
+    parser.add_argument('--start', type=float, default=0., help='Skip rendering before this many seconds into the recording')
+    parser.add_argument('--limit', type=int, help='Render at most N frames')
+    parser.add_argument('--temperature', help='Include one recorded temperature in the caption strip')
+    parser.add_argument('--mp4', action='store_true', help='Stream to review.mp4 with FFmpeg and skip JPEG files')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--camera', help='Robot camera name, defaulting to a head camera')
+    group.add_argument('--view', nargs=6, type=float, metavar=('X', 'Y', 'Z', 'TX', 'TY', 'TZ'),
+                       help='Camera and target positions in world coordinates, metres')
     args = parser.parse_args()
-    os.environ.update(CUDA_VISIBLE_DEVICES='', MUJOCO_GL='disable')
+    os.environ['MUJOCO_GL'] = 'disable'
+    if args.device == 'cpu':
+        os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:
-        from roboaide.acceleration import fast_devices
-        with fast_devices() if args.fast_devices else contextlib.nullcontext():
-            print(json.dumps(preview(args.recording, args.output, limit=args.limit)))
-    except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError) as exc:
+        print(json.dumps(preview(args.recording, args.output, limit=args.limit, camera=args.camera,
+                                 view=args.view, mp4=args.mp4, device=args.device, temperature=args.temperature, start=args.start)))
+    except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 
 

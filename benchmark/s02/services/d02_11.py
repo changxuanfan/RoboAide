@@ -1,8 +1,6 @@
-"""Slide my lunch bowl to my left. No handoff or consent to touch."""
-
 import mujoco
 
-from ._d02_access import Access, keep_active
+from ._d02_access import keep_active
 from .kitchen import place
 from .meals import BOWL, DUMPLING, SPARE
 
@@ -20,7 +18,3 @@ def prepare(backend, setup):
     place(backend, DUMPLING, (3.770, 2.746, 0.804))
     keep_active(backend, BOWL, DUMPLING)
     mujoco.mj_forward(backend.model, backend.data)
-
-
-def begin(backend, setup):
-    return Access(11, backend, setup)

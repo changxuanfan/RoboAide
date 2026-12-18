@@ -16,9 +16,9 @@ def forbidden(*args, **kwargs):
 
 
 def task():
-    return NS(scene='s02', calibration='D02-06', dir='d02-06', meta={'split': 'dev'},
+    return NS(id='s02-d02-06', scene='s02', calibration='D02-06', dir='d02-06', meta={'split': 'dev'},
               role={'posture': 'seated'}, init={'service': 'D02-06'}, public={'tool_profile': 'standard'},
-              public_payload=dict, grader=NS(C=rules.Constants()))
+              public_payload=dict, constants=rules.Constants())
 
 
 class Robot:
@@ -90,9 +90,10 @@ class World:
 
 class RecordEpisodeTests(unittest.TestCase):
     def episode(self, folder=None):
-        ep = Episode(task(), World(), records.EpisodeRecords(folder), capture_only=True,
-                     overrides={'checkpoint_every_s': .1})
-        ep._safety = ep._sample = ep._finalize = ep.log.result = ep.log.checkpoint = forbidden
+        ep = Episode(task(), World(), records.EpisodeRecords(folder),
+                     overrides={'checkpoint_every_s': 300})
+        ep._safety = ep._sample = ep._finalize = ep.log.checkpoint = forbidden
+        ep.log.result = Mock()
         ep.begin()
         return ep
 
@@ -101,10 +102,6 @@ class RecordEpisodeTests(unittest.TestCase):
             ep = self.episode(folder)
             try:
                 client = runner.InprocClient(ep)
-                self.assertNotIn('run_code', {t['name'] for t in client.hello()['tools']})
-                for tool in ('run_code', 'unknown'):
-                    with self.assertRaises(ValueError):
-                        client.call(tool, {})
                 with patch('roboaide.harness.episode.time.time', return_value=1.123456789):
                     ep._handed = 1.
                     resp = ep.robot_call('robot', {}, key='motion')
@@ -120,8 +117,8 @@ class RecordEpisodeTests(unittest.TestCase):
                 self.assertEqual(ep.b.receipts, [(1, [.0801], 0., resp['sound_events'])])
                 self.assertTrue(client.call('done', {})['finished'])
                 self.assertEqual(ep.s['over'], 'done')
-                self.assertFalse(ep.s['graded'])
-                self.assertIsNone(ep.grade)
+                self.assertEqual(ep.recording['review'], 'video')
+                self.assertFalse(hasattr(ep, 'grader'))
                 ep.b.images.close.assert_called_once()
             finally:
                 ep.log.close()
@@ -149,8 +146,8 @@ class RecordEpisodeTests(unittest.TestCase):
         b = World()
         b.info = {'robot': 'g1'}
         warm = []
-        b.robot.state = lambda: warm.append(b.t)
-        ep = Episode(task(), b, capture_only=True)
+        b.robot._ee_world = lambda: warm.append(b.t)
+        ep = Episode(task(), b)
         ep.begin()
         ep.robot_call('wait', {'seconds': .1})
         self.assertEqual(warm, [.01])
@@ -167,7 +164,7 @@ class RecordEpisodeTests(unittest.TestCase):
                 ep.wall['start'] -= ep.budget['wall_cap_s'] + 1
             self.assertTrue(ep.robot_call('wait', {'seconds': .1})['finished'])
             self.assertEqual(ep.log.mem['call'][-1]['over'], reason)
-            self.assertIsNone(ep.grade)
+            self.assertFalse(hasattr(ep, 'grader'))
         ep = self.episode()
         ep.s['model_s'] = ep.budget['time_s'] + .123456
         ep._handed = None
@@ -176,35 +173,10 @@ class RecordEpisodeTests(unittest.TestCase):
         self.assertEqual((row['tool'], row['over'], row['model_s']), ('<external>', 'budget_time', ep.s['model_s']))
         self.assertEqual(row['steps'], 0)
 
-    def test_initialization_guards(self):
-        for formal in (True, None, 0):
-            with self.assertRaises(ValueError):
-                runner.build_episode(None, dict(schema_version=1, formal=formal), capture_only=True)
-        t = task()
-        t.init['caregiver'] = {'then': [{'target': 'device'}]}
-        with self.assertRaisesRegex(ValueError, 'caregiver'):
-            Episode(t, World(), capture_only=True)
-        t = task()
-        t.scene = 'other'
-        with self.assertRaisesRegex(ValueError, 'registered'):
-            Episode(t, World(), capture_only=True)
-        with self.assertRaisesRegex(ValueError, 'standard'):
-            Episode(task(), World(), capture_only=True, observation='ground_truth')
-        self.assertIsNotNone(Episode(task(), World()).grader)
-
-    def test_flag_precedes_initialization(self):
-        b = World()
-        seen = []
-        b.apply_initial = lambda *a, **kw: seen.append(b.capture_only)
-        with (patch('roboaide.harness.task.scene_module', return_value=NS(build=lambda **kw: b)),
-              patch('roboaide.resident.body_model.anny_session'), patch('roboaide.harness.rules.persona')):
-            runner.build_backend(task(), {'persona': 'P2'}, {}, capture_only=True)
-        self.assertEqual(seen, [True])
-
     def test_controller_and_devices_without_observers(self):
         from roboaide.harness.backend import MujocoBackend
         world = MujocoBackend.__new__(MujocoBackend)
-        world.capture_only = world.sleep = world.force_contacts = world.member_contacts = True
+        world.sleep = True
         world.dt = .001
         events = []
         mark = lambda name: lambda *a: events.append(name)

@@ -11,7 +11,6 @@ Robot (options["robot"]):
                                        by default on this path (sim_speed.setup, tolerance 5e-3), stepping with sim_speed.step.
 """
 import os
-from math import acos, degrees
 
 import mujoco
 import numpy as np
@@ -111,30 +110,29 @@ LABELS = {
 
 
 class S01Backend(MujocoBackend):
-    MOBILITY_OBS = ("@s01.hat_on_head", "@s01.walker_docked", "@s01.walker_trip_clear",
-                    "@s01.walker_unfolded", "@s01.walker_latches_engaged", "@s01.wheelchair_travelled",
-                    "@s01.wheelchair_stopped", "@s01.wheelchair_outside", "@s01.wheelchair_transfer_heading_deg",
-                    "@s01.transfer_path_clear", "@s01.wheelchair_peak_tilt_deg")
-    wheelchair_peak_tilt_deg = 0.0
-    bed_service = None
-
-    def configure_bed_service(self, request):
-        from benchmark.s01.bed_service import BedService
-        self.bed_service = BedService(request)
-        self.scene_parts = dict(self.scene_parts or {}, bed_service=self.bed_service)
-
-    def step(self):
-        super().step()
-        if getattr(self, "capture_only", False):
-            return
-        if self.bed_service is not None:
-            self.bed_service.sample(self)
-        if self.resident_state()["posture"] == "wheelchair":
-            start = self.objects["wheelchair"]["qadr"]
-            qx, qy = self.data.qpos[start + 4:start + 6]
-            up = 1. - 2. * (qx*qx + qy*qy)
-            angle = degrees(acos(min(1., max(-1., up))))
-            self.wheelchair_peak_tilt_deg = max(self.wheelchair_peak_tilt_deg, angle)
+    def _opening_support(self, name):
+        """Find the support and gap when moving a loaded table or randomizing a floor placement."""
+        m, d = self.model, self.data
+        o = self.objects[name]
+        lo, hi = self.aabb(name)
+        # cast from the object's mid-height: its bottom may sink slightly into a soft support, and a ray from there would go through it
+        z = float(lo[2] + hi[2]) / 2
+        xy = (lo[:2] + hi[:2]) / 2
+        skip = set(o["bodies"]) | self.human | self.robot_bodies
+        gid = np.zeros(1, np.int32)
+        for _ in range(12):
+            dist = mujoco.mj_ray(m, d, np.array([xy[0], xy[1], z]), np.array([0.0, 0.0, -1.0]), None, 1, -1, gid)
+            if dist < 0:
+                return "floor", float(lo[2])
+            b = int(m.geom_bodyid[gid[0]])
+            if b in skip or not (m.geom_contype[gid[0]] or m.geom_conaffinity[gid[0]]):
+                z -= dist + 1e-4
+                continue
+            gap = float(lo[2]) - (z - dist)
+            if m.geom_type[gid[0]] == mujoco.mjtGeom.mjGEOM_PLANE or b == 0 and self.owner(b) == "world":
+                return "floor", gap
+            return self.owner(b), gap
+        return "floor", float(lo[2])
 
     def jitter_candidates(self, exclude, max_mass):
         # Jittering things independently would pry apart stacks in drawers, move containers that hold things, or slide small items
@@ -143,7 +141,7 @@ class S01Backend(MujocoBackend):
         supporting = set()
         floor_items = set()
         for name in self.objects:
-            support, gap = self.support(name)
+            support, gap = self._opening_support(name)
             if -.003 <= gap <= .006:
                 if support == "floor":
                     floor_items.add(name)
@@ -167,76 +165,11 @@ class S01Backend(MujocoBackend):
                     inside.add(name)
         return [name for name in candidates if name in floor_items and name not in supporting and name not in inside]
 
-    def obs_keys(self):
-        keys = set(super().obs_keys()) | set(self.MOBILITY_OBS)
-        if self.bed_service is not None:
-            keys.update(self.bed_service.readings)
-        if hasattr(self, "direct_pour"):
-            keys.update((setups.WaterService.DIRECT_POUR, setups.WaterService.CUP_SUPPORTED))
-        return sorted(keys)
-
-    def mark_initial(self):
-        super().mark_initial()
-        if self.bed_service is not None:
-            self.bed_service.begin(self)
-        self._wheelchair_start_xy = self.data.xpos[self.objects["wheelchair"]["body"], :2].copy()
-        self.wheelchair_peak_tilt_deg = 0.0
-
-    def obs(self, key):
-        if self.bed_service is not None and key in self.bed_service.readings:
-            return self.bed_service.readings[key]
-        if key == "@s01.wheelchair_peak_tilt_deg":
-            return self.wheelchair_peak_tilt_deg
-        if key == setups.WaterService.DIRECT_POUR:
-            return getattr(self, "direct_pour", None)
-        if key == setups.WaterService.CUP_SUPPORTED:
-            return setups.WaterService.cup_supported(self) if hasattr(self, "direct_pour") else None
-        if key == "@s01.hat_on_head":
-            return bool(self.resident.hat_on_head())
-        if key == "@s01.walker_docked":
-            return setups.Mobility.walker_in_front(self)
-        if key == "@s01.walker_trip_clear":
-            return setups.Mobility.walker_path_clear(self)
-        if key == "@s01.walker_unfolded":
-            read = super().obs
-            sides = [read(f"walker_latch_{side}.unfolded") for side in ("left", "right")]
-            if all(state is not None for state in sides):
-                return all(sides)
-            angles = [self.data.joint(f"walker_{side}_fold").qpos[0] for side in ("left", "right")]
-            return bool(np.all(np.abs(angles) <= np.radians(5.0)))
-        if key == "@s01.walker_latches_engaged":
-            read = super().obs
-            locks = [read(f"walker_latch_{side}.locked") for side in ("left", "right")]
-            if all(v is None for v in locks):          # the walker asset has no fold-lock joints: unfolded is the locked state
-                return self.obs("@s01.walker_unfolded")
-            return all(v is True for v in locks)
-        if key == "@s01.wheelchair_travelled":
-            start = getattr(self, "_wheelchair_start_xy", None)
-            current = self.data.xpos[self.objects["wheelchair"]["body"], :2]
-            return start is not None and np.linalg.norm(current - start) >= 0.20
-        if key == "@s01.wheelchair_stopped":
-            chair = self.objects["wheelchair"]
-            speed = self.data.qvel[chair["dadr"]:chair["dadr"] + 6]
-            return np.linalg.norm(speed[:3]) < 0.02 and np.linalg.norm(speed[3:]) < 0.05
-        if key == "@s01.wheelchair_outside":
-            from benchmark.s01 import room
-            lo, _ = self.aabb("wheelchair")
-            return lo[1] > room.Y[1] + room.TW
-        if key == "@s01.wheelchair_transfer_heading_deg":
-            _, rotation = self.pose("wheelchair")
-            return float(np.degrees(np.arctan2(abs(rotation[1, 1]), abs(rotation[0, 1]))))
-        if key == "@s01.transfer_path_clear":
-            return setups.Mobility.transfer_path_clear(self)
-        return super().obs(key)
-
 
 class ResidentPort:
-    """The framework's view of the passive resident (roboaide.resident.person.Resident): state and contact read-outs only."""
-    body_contact = True                    # his body collides with the robot through the engine: contact forces are measurable
-
+    """Resident state, pose anchors and physical opening adjustments."""
     def __init__(self, res):
         self.R = res
-        self.worn_hat = None
 
     def after_physics(self):
         self.R.after_physics()
@@ -249,16 +182,6 @@ class ResidentPort:
 
     def state(self):
         return self.R.state()
-
-    def proximity(self):
-        return self.R.proximity()
-
-    def set_robot_geoms(self, ids):
-        self.R.set_robot_geoms(ids)
-
-    def contact_parts(self):
-        """{geom id: bone name} of his collision shapes: the backend sums the robot's contact force per part from these."""
-        return dict(self.R.parts)
 
     @property
     def human(self):
@@ -285,11 +208,6 @@ class ResidentPort:
     def wear_hat_now(self, obj):
         from roboaide.resident import person
         person.place_hat(self.R, obj)
-        self.worn_hat = obj
-
-    def hat_on_head(self):
-        from roboaide.resident import person
-        return self.worn_hat is not None and person.hat_on_head(self.R, self.worn_hat)
 
 
 def registry(model, data):
@@ -302,7 +220,7 @@ def registry(model, data):
         return np.array([hi[0] - 0.07, hi[1] - 0.07, hi[2]]), np.eye(3)
 
     def right_side(b):                                     # bed surface at his right (south side of the bed); his left is ResidentPort's bed/side
-        p = b.resident_state()["pos"]
+        p = b.resident.state()["pos"]
         return np.array([p[0] + 0.12, float(np.clip(p[1] - 0.30, bed_y - 0.36, bed_y + 0.36)), bed_top + 0.05]), np.eye(3)
     r.frames = {"floor/bed_north": lambda b: (np.array([-0.3, bed_y + 0.95, 0.0]), np.eye(3)), "bed/right_side": right_side, "bedside_table/near_bed": near_bed,
                 "floor/bed_south_pendant": lambda b: (np.array([0.0, -1.336, 0.0]), np.eye(3)),
@@ -409,8 +327,7 @@ def build(scene_state="lying", persona=None, options=None):
       overbed_table_setup   blocked_pendant | breakfast_on_cabinet (setups.OverbedTable)
       glasses_setup   morning | shelf (setups.Glasses)
       bedside_setup   tissue_swap (setups.Bedside)
-      bed_service     knee | tv (measure the requested occupied bed adjustment)
-      water_service   the overbed table at the bedside, the flask-to-cup pour counted (setups.WaterService)
+      water_service   the overbed table at the bedside, the kettle moved clear (setups.WaterService)
       spilled_tea     the mop and bucket in the bathroom, tea leaves in the mug (setups.SpilledTea)
       walker_docked   the walker stands in front of him, as if already brought (setups.Mobility)
       wheelchair_transfer_start   he sits in the wheelchair at the bed-transfer spot; the robot may go into the corridor (setups.Mobility)
@@ -509,8 +426,6 @@ def build(scene_state="lying", persona=None, options=None):
     if opt.get("overbed_table_setup"):
         setups.OverbedTable.apply(b, opt["overbed_table_setup"])
     setups.Bedside.configure(b, opt.get("bedside_setup"))
-    if opt.get("bed_service") is not None:
-        b.configure_bed_service(opt["bed_service"])
     if opt.get("water_service"):
         setups.WaterService.prepare(b)
     return b
@@ -595,8 +510,6 @@ def room_with_resident(state="semi", lite=True, extra_world="", build=None, extr
         scene["worn_cannula"] = route
     mujoco.mj_forward(model, data)
     res = Resident(model, data, human, fn.body, state, hands=hands, asleep=asleep is True)
-    if dummy:
-        res.set_robot_geoms([model.geom("robot_dummy_box").id, model.geom("robot_gripper_box").id])
     return model, data, res, scene
 
 

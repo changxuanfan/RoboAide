@@ -7,7 +7,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
-from roboaide.harness import batch, cli, offline, records, runner, server
+from roboaide.harness import batch, cli, records, runner, server
 
 
 def contents(folder):
@@ -18,7 +18,7 @@ class RecordingGuardTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.manifest = self.folder / records.MANIFEST
-        self.receipt = self.folder / offline.RECORDING
+        self.receipt = self.folder / records.RECORDING
         self.saved = {'schema_version': 1, 'scene': {'id': 's02'}, 'formal': False, 'capture_only': True}
         self.manifest.write_text(json.dumps(self.saved))
         log = records.EpisodeRecords(self.folder)
@@ -35,7 +35,7 @@ class RecordingGuardTests(unittest.TestCase):
     def check_legacy(self):
         d = self.folder
         before = contents(d)
-        for fn in (runner.resume, runner.run, runner.run_model_tool, runner.replay, runner.state,
+        for fn in (runner.resume, runner.run, runner.run_model_tool, runner.state,
                    records.EpisodeRecords.rewind, records.finish, records.EpisodeRecords,
                    records.fold_process_log, lambda p: records.append_note(p, 'unexpected'),
                    lambda p: records.write_checkpoint(p, b'test'), lambda p: records.write_result(p, {}),
@@ -47,7 +47,6 @@ class RecordingGuardTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()) as stderr, patch('roboaide.harness.agent.rpc.Channel.from_fd',
                                                              side_effect=AssertionError('channel')):
             self.assertEqual(cli.main(['resume', str(d)]), 2)
-            self.assertEqual(cli.main(['replay', str(d)]), 2)
             self.assertEqual(server.main(['--run-dir', str(d), '--robot-fd', '0', '--resume']), 2)
             self.assertEqual(server.main(['--run-dir', str(d), '--listen', str(d / 'socket')]), 2)
         self.assertNotIn('Traceback', stderr.getvalue())

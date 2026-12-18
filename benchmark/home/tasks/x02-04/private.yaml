@@ -25,27 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-e3a547de-9026-4c53-a7f0-a92a6fd8fee2
   base_seed: 40204
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-e3a547de-9026-4c53-a7f0-a92a6fd8fee2
-  stages:
-  - id: service
-    title: Both original cups stand on separate small plates on the far mat, with the upright covered pot between
-      them.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: The pot tilted, the loose lid came off, or the anchor or resident was disturbed.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

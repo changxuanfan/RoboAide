@@ -22,38 +22,8 @@ initial_state:
   service: D06-07
   scene_state: nursery_glider
   setup:
-    outcomes:
-    - light
-    - cart
-    - wardrobe
-    - packet
-    hold: 0.5
     open_wardrobe: true
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-ca375c60-17a2-41bd-bbf1-a93e26f5d588
   base_seed: 40607
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-ca375c60-17a2-41bd-bbf1-a93e26f5d588
-  stages:
-  - id: service
-    title: Cart displacement within range and stopped before flap opens wide; load preserved; door latched and lit
-      arm aimed.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Taking the packet off the cart or dropping a supply fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

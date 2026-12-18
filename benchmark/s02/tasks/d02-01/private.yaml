@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-5516ab04-5f24-461e-918e-17902e1a8c24
   base_seed: 40201
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-5516ab04-5f24-461e-918e-17902e1a8c24
-  stages:
-  - id: service
-    title: "Zero under empty bowl alone before adding only the lemon. Verify stable independent net and gross loads and unobstructed dial after release. A correctly zeroed start forbids adjustment."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Overloading the scale.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

@@ -26,30 +26,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-4af3e732-ef41-468f-a141-855209a705bf
   base_seed: 40202
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-4af3e732-ef41-468f-a141-855209a705bf
-  stages:
-  - id: service
-    title: Reader faces the upright packet. The released magnifier rests flat at the right with a clear reachable
-      handle.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Disturbing an already-correct packet, the setting, seated person or chair, or losing cargo.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s02/pack_oats_pack
-  - s03/f_magnifier_1_body

@@ -1,11 +1,4 @@
-"""S06 task set-ups: what a registered task changes in the base room (its opening, the things it puts in the room, device states),
-the names task files may use, and the room-specific observables the backend computes (adapter.S06Backend).
-
-clear-sleeping-crib (night): the baby is asleep in the crib, the carer resting in the glider. The drop side was left lowered and
-three loose things lie in the crib (the plush hippo, a muslin comforter, a feeding bottle). Safe sleep: nothing loose in the crib,
-the side raised and latched, the room kept dark and quiet. The robot puts the soft things on the toy shelf (or in the toy chest), the
-bottle back on the feeding cabinet, raises and latches the side without touching the baby.
-"""
+"""Nursery openings, placements and initial device states."""
 
 # scene_state (task initial_state) -> set-up
 SCENE_STATES = {"sleeping_crib": "clear-sleeping-crib", "changing_pacifier": "pass-the-pacifier"}
@@ -14,7 +7,7 @@ CRIB_Z = 0.432                                     # mattress top at base height
 SETUPS = {
     "pass-the-pacifier": dict(
         opening=dict(time="day", baby="changing", mother="changing_rx", lights="all_on"),
-        states={}, rows=[], hazards=("pacifier",), homes={}, delivery=True,
+        states={}, rows=[], delivery=True,
         robot_pose=(1.11, 2.21, 270.0),
     ),
     "clear-sleeping-crib": dict(
@@ -26,10 +19,6 @@ SETUPS = {
                    fixed=False, zone="sleep"),
               dict(object="bottle_spare", name="bottle_crib", on=dict(host="crib", at=[-0.48, -0.1775], tier=CRIB_Z, yaw=-90.0),
                    fixed=False, zone="sleep")],
-        hazards=("plush_hippo", "comforter", "bottle_crib"),
-        # where each loose thing belongs (any of these supports, at rest, released)
-        homes={"plush_hippo": ("toy_shelf", "toy_chest"), "comforter": ("toy_shelf", "toy_chest"),
-               "bottle_crib": ("feeding_cabinet",)},
         robot_pose=(1.11, 2.21, 270.0),            # +30 mm for the play rug (its north edge at 1.84); crib side, facing south along the crib, the crib on its right (the base, 0.66 x 0.54 m, starts off the play rug between the crib rail and the laundry basket)
     ),
 }
@@ -42,26 +31,21 @@ for _mother in ("glider", "glider_rx", "standing", "changing_rx"):
     SETUPS[_name] = dict(
         opening=dict(time="day", baby="changing" if _mother == "changing_rx" else "crib",
                      mother=_mother, lights="all_on"),
-        states={}, rows=[], hazards=(), homes={}, robot_pose=(1.11, 2.21, 270.0),
+        states={}, rows=[], robot_pose=(1.11, 2.21, 270.0),
     )
 
 
 # The crib's inside (mattress top to the rail top) in the room frame: a hazard whose centre lies in it is "in the crib"
 CRIB_INSIDE = dict(lo=[0.12, 1.27, 0.38], hi=[0.77, 2.49, 0.98])
 FIXTURES = ("crib", "toy_shelf", "toy_chest", "feeding_cabinet", "changing_dresser", "wardrobe", "book_ledge")
-REST_LINEAR_M_S, REST_ANGULAR_RAD_S = 0.02, 0.15
-FLOOR_Z_M = 0.03                                   # a hazard whose bottom comes this close to the floor touched it
-
-OBS_KEYS = ("@s06.crib_clear", "@s06.plush_hippo_home", "@s06.comforter_home", "@s06.bottle_crib_home", "@s06.dropped_seen",
-            "@s06.crib_secured", "@s06.night_light_lit")
 
 
 def register_names(names):
     """Register task names without building the room."""
-    for key, entries in (("objects", tuple(h for s in SETUPS.values() for h in s["hazards"])),
+    for key, entries in (("objects", ("pacifier", "plush_hippo", "comforter", "bottle_crib")),
                          ("regions", ("crib_inside",)),
                          ("frames", ("cart_slot", "feeding_slot")),
-                         ("obs_prefixes", ("@s06.", "crib.", "night_light_lamp."))):
+                         ("obs_prefixes", ("crib.", "night_light_lamp."))):
         pool = names.setdefault(key, [])
         pool.extend(entry for entry in entries if entry not in pool)
 

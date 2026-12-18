@@ -34,9 +34,8 @@ class RetentionTests(unittest.TestCase):
             log.event(event)
             log.call(dict(call=1, tool='run_code', args=event['args'], response=dict(result=dict(ok=True, exit_code=0, stdout='private reply', stderr='private warning'))))
             log.call(dict(call=2, tool='robot', args=dict(op='joints', data={'q': [1]}), response={'state': [2]}))
-            log.note('grading_history', trace=dict(events=[event]))
             log.note('timeline', timeline=[])
-            log.result(dict(state='finished', grade=dict(valid=True)))
+            log.result(dict(state='finished', recording=dict(review='video')))
         finally:
             log.close()
 
@@ -57,7 +56,7 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(len(calls[-1]['response_sha256']), 64)
         self.assertFalse(any('response' in r or r['k'] == 'image' for r in rows))
         self.assertEqual(list(records.records(arc, 'visual'))[0]['state'], {'lamp': True})
-        self.assertEqual(next(records.records(arc, 'event')), next(r['trace']['events'][0] for r in rows if 'trace' in r))
+        self.assertNotIn('args', next(records.records(arc, 'event')))
         with tarfile.open(arc, 'a') as tar:
             tar.addfile(tarfile.TarInfo('workspace/depth.npy'))
         self.assertFalse(records.check_sealed(self.root, arc))

@@ -26,14 +26,12 @@ uses it when robot names one of these robots.
 import inspect
 import json
 import math
-from functools import lru_cache
 
 import mujoco
 import numpy as np
 
 from roboaide.harness.agent.util import text
 from roboaide.names import resolve
-from roboaide.physics import contacts
 
 from . import cameras as CAM
 from . import interface
@@ -337,21 +335,6 @@ class WheelOdom:
         self.t_prev = t
 
 
-@lru_cache(maxsize=8)
-def _pad_bits(ngeom, groups):
-    """Pure geometry membership. No model, episode data or contact rows in this cache."""
-    if len(groups) > 8:
-        return None
-    bits = np.zeros(ngeom + 1, dtype=np.uint8)  # the extra entry maps flex geom -1 to no pads
-    for k, pads in enumerate(groups):
-        for g in pads:
-            if type(g) is not int or not 0 <= g < ngeom:
-                return None
-            bits[g] |= 1 << k
-    bits.flags.writeable = False
-    return bits
-
-
 class LineupLayer:
     """A RobotLayer (roboaide/harness/backend.py) with lineup.Robot as back end. One tool, robot."""
     STANDIN = False
@@ -374,8 +357,6 @@ class LineupLayer:
         self.robot_bodies = {b for b in range(self.m.nbody) if self.m.body(b).name.startswith(PREFIX)}
         hand = interface.hand_geoms(self.m, PREFIX, rob.name)
         self._hand_bodies = {int(self.m.geom_bodyid[g]) for g in hand["hand"]}
-        self._pads = {s: interface.hand_geoms(self.m, PREFIX, rob.name, sides=[s])["pads"] for s in interface.HAND_SIDES[rob.name]}
-        self._geoms = [g for g in range(self.m.ngeom) if int(self.m.geom_bodyid[g]) in self.robot_bodies and (self.m.geom_contype[g] or self.m.geom_conaffinity[g])]
         self._st_cache = (None, None)
         self._k = 0
         from roboaide.behaviors.core import steps_of
@@ -574,6 +555,8 @@ class LineupLayer:
         else:
             os.makedirs(os.path.join(ws, "images"), exist_ok=True)
             np.save(os.path.join(ws, rel), z)
+            if getattr(self.b, "record_depth", None) is not None:
+                self.b.record_depth(rel, z, float(self.d.time))
         valid = np.isfinite(z)
         return _plain(dict(ok=True, call_id=cid, camera=cam, path=rel, t=round(float(self.d.time), 3), shape=list(z.shape), dtype="float32", unit="m (z along the optical axis)",
                            invalid="NaN (nearer than %.3g m, or nothing met within %g m)" % (lo, hi), valid_fraction=round(float(valid.mean()), 4), nearest_m=lo,
@@ -1010,88 +993,12 @@ class LineupLayer:
         self._res = dict(ok=False, error="tool timed out; the action was stopped")
         self._cur = None
 
-    # ------------------------------------------------------------------ for grading and safety (framework internal, not given to the model)
+    # The G1 driver calibrates finger gaps from the opening posture.
     def _ee_world(self):
         t = float(self.d.time)
         if self._st_cache[0] != t:
             self._st_cache = (t, self.rob.state()["ee"])
         return self._st_cache[1]
-
-    def state(self):
-        v6 = np.zeros(6)
-        sp = 0.0
-        for b in self.link_bodies():
-            mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_BODY, b, v6, 0)
-            sp = max(sp, float(np.linalg.norm(v6[3:])))
-        ee = self._ee_world()
-        pos = next(iter(ee.values()))["pos"] if ee else list(self.d.xpos[self.rob.base_body])
-        return dict(holding=self._holding(), pos=[float(x) for x in pos], base=[float(x) for x in self.d.xpos[self.rob.base_body]], speed=sp)
-
-    def _pad_touch(self):
-        """Which geoms the finger pads of each hand touch in this step: {side: {geom: {pad body}}}. Computed once per simulation time."""
-        t = float(self.d.time)
-        if getattr(self, "_touch_t", None) == t:
-            return self._touch
-        out = {s: {} for s in self._pads}
-        pairs = contacts.table(self.m, self.d).geom       # a held object asleep in the gripper still touches the pads
-        marks = None
-        if pairs.size and self._pads and pairs.dtype.kind in "iu":
-            n = len(self.m.geom_bodyid)
-            # Keep the original membership path for nonstandard IDs; never wrap -2 onto a real pad.
-            if int(pairs.min()) >= -1 and int(pairs.max()) < n:
-                bits = _pad_bits(n, tuple(tuple(group) for group in self._pads.values()))
-                if bits is not None:
-                    marks = bits[pairs]
-                    rows = np.flatnonzero((marks[:, 0] | marks[:, 1]) != 0)
-                    pairs, marks = pairs[rows], marks[rows]
-        for k, (side, pads) in enumerate(self._pads.items()):
-            if not len(pairs):
-                break
-            matches = np.isin(pairs, list(pads)) if marks is None else (marks & (1 << k)) != 0
-            # Keep the later geom when both belong to the same hand,
-            # matching the original precedence of the second contact side.
-            for i in np.flatnonzero(matches.any(axis=1)):
-                pad_side = int(matches[i, 1])
-                other_geom = int(pairs[i, 1 - pad_side])
-                pad_geom = int(pairs[i, pad_side])
-                out[side].setdefault(other_geom, set()).add(int(self.m.geom_bodyid[pad_geom]))
-        self._touch_t, self._touch = t, out
-        return out
-
-    def _obj_of_geom(self):
-        if getattr(self, "_g2o", None) is None:
-            self._g2o = {}
-            for o, rec in (self.b.objects if self.b is not None else {}).items():
-                for g in rec.get("geoms", []):
-                    self._g2o[int(g)] = o
-        return self._g2o
-
-    def _holding(self):
-        g2o = self._obj_of_geom()
-        held = set()
-        for side, touch in self._pad_touch().items():
-            per = {}
-            for g, bodies in touch.items():
-                o = g2o.get(g)
-                if o is not None:
-                    per.setdefault(o, set()).update(bodies)
-            held |= {o for o, bodies in per.items() if len(bodies) >= 2}
-        return sorted(held)
-
-    def held_objects(self):
-        """Same held names as state(), without the unrelated motion and position readings."""
-        return self._holding()
-
-    def geoms(self):
-        return list(self._geoms)
-
-    def holds(self, obj):
-        """At least 2 finger pad bodies of the same hand touch this object (framework internal, not given to the model)."""
-        return obj in self._holding()
-
-    def released(self, obj):
-        return not self.holds(obj)
-
 
     def capture_state(self):
         """The record of actions, as plain data. The drivers' internal state (targets, controller memory, the walking policy's history)

@@ -1,16 +1,7 @@
-"""The records of one episode: few files, append-only, safe against a kill at any moment.
-
-While an episode runs its folder holds a fixed number of files, however long it runs:
-
-    manifest.json        written once at the start (by the runner)
-    log.jsonl            Log: one line per record -- tool calls with their results, events, images taken, what the room shows
-                         (screens, lamps), probes, resumes. Append-only. Record kinds: see EpisodeRecords.
-    motion.bin           MotionWriter: the motion of everything, a few frames per simulated second, only what changed. Append-only.
-    resume.bin        latest complete recovery state, replaced atomically and removed at completion
-    result.json          production receipt or Debug grade, with file fingerprints
-    process.log          temporary stderr, retained in logs only for debug or legacy episodes
-    model_session/       optional Claude Code session copy, filtered by without_machine_names. Codex session files are not copied.
-    workspace/           the model's own files
+"""While running, keep the immutable manifest, append-only action journal,
+20 Hz motion and the latest recovery snapshot. Working files and full responses
+are temporary. At completion both modes keep a receipt with file fingerprints.
+Debug additionally packs the original requested camera inputs into cameras.zip.
 
 `EpisodeRecords` is the one writer of log, motion and checkpoints while an episode runs.
 
@@ -362,7 +353,7 @@ class RunModeError(ValueError):
 
 def debug_mode(manifest):
     debug = manifest.get("debug", False)
-    if type(debug) is not bool or (debug and (manifest.get("formal") or manifest.get("capture_only") or minimal(manifest))):
+    if type(debug) is not bool or (debug and (manifest.get("formal") or manifest.get("capture_only") or (minimal(manifest) and manifest.get("review") != "video"))):
         raise RunModeError("Debug requires a nonformal online debug archive")
     return debug
 
@@ -408,7 +399,7 @@ def online_manifest(folder):
     """
     path = os.path.join(folder, MANIFEST)
     if os.path.lexists(os.path.join(folder, RECORDING)):
-        raise RunModeError("Offline recording: use 'python -m roboaide.harness.offline grade', not online resume or replay")
+        raise RunModeError("Standalone captures cannot be resumed as Agent runs")
     if not os.path.isfile(path) or os.path.islink(path):
         raise RunModeError("Cannot identify an online run without a regular manifest.json")
 
@@ -507,10 +498,19 @@ class EpisodeRecords:
         if not (force or self.motion is None or self.motion.due(t)):
             return
         if visual_fn is not None:
-            visual = json.loads(json.dumps(_plain(visual_fn())))
+            visual = _plain(visual_fn() or {})
             if visual != self._visual:
+                row = dict(t=round(float(t), 4))
+                if self._visual is None:
+                    row["state"] = visual
+                else:
+                    row["change"] = {k: v for k, v in visual.items() if k not in self._visual or self._visual[k] != v}
+                    _liquid_changes(self._visual, row)
+                    removed = sorted(self._visual.keys() - visual.keys())
+                    if removed:
+                        row["remove"] = removed
+                self.put("visual", row)
                 self._visual = visual
-                self.put("visual", dict(t=round(float(t), 4), state=visual))
         if self.motion is None:
             v = np.asarray(vector_fn(), np.float64)
             self.motion = MotionWriter(os.path.join(self.dir, MOTION), len(v), layout=layout)
@@ -618,7 +618,7 @@ def finished_tail(folder, cp):
                 break
             pos += len(line)
             if rec.get("k") == "visual":
-                visual = rec["state"]
+                visual = visual_update(visual, rec)
             elif rec.get("k") == "call":
                 if rec.get("motion_bytes", 0) > have:
                     raise RunModeError("Incomplete committed motion during recovery")
@@ -660,8 +660,10 @@ def minimal(manifest):
 
 
 def outcome(result):
-    """An unscored recording never masquerades as a failed or successful task."""
-    return result["recording"] if "recording" in result else result["grade"]
+    """Only a recording receipt is a current episode result."""
+    if not isinstance(result.get("recording"), dict) or result["recording"].get("review") != "video":
+        raise RunModeError("Expected a video recording receipt")
+    return result["recording"]
 
 
 def finish(folder):
@@ -672,10 +674,11 @@ def finish(folder):
     if lean:
         if os.path.islink(folder):
             raise SealError("Cannot finalize a linked episode")
-        pending = manifest.get("grading") == "offline"
-        payload = res.get("recording" if pending else "grade")
-        if (res.get("state") != "finished" or not isinstance(payload, dict)
-                or pending and (payload.get("graded") is not False or "grade" in res)):
+        payload = res.get("recording")
+        if manifest.get("review") == "video":
+            if res.get("state") != "finished" or not isinstance(payload, dict) or payload.get("review") != "video":
+                raise SealError("Cannot compact an unfinished episode")
+        elif res.get("state") != "finished" or not isinstance(payload, dict):
             raise SealError("Cannot compact an unfinished episode")
         for name in (LOG, MOTION, RESULT):
             path = os.path.join(folder, name)
@@ -683,11 +686,14 @@ def finish(folder):
                 raise SealError(f"Missing or linked {name}")
         if "files" not in res:
             from .retention import compact
+            if manifest.get("review") == "video":
+                from . import media
+                media.archive(folder, manifest)
             compact(folder)
     else:
         fold_process_log(folder)
     files = {}
-    for name in (MANIFEST, LOG, MOTION):
+    for name in _recording_files(folder, manifest):
         p = os.path.join(folder, name)
         if os.path.exists(p):
             h = hashlib.sha256()
@@ -707,6 +713,9 @@ def finish(folder):
             os.fsync(fd)
         finally:
             os.close(fd)
+        if manifest.get("review") == "video":
+            from . import media
+            media.cleanup(folder)
         if manifest["retention"] == "minimal":
             for name in ("workspace", "egress"):
                 work = os.path.join(folder, name)
@@ -734,9 +743,61 @@ def read_result(source):
     return read_json_member(source, RESULT)
 
 
+_SHAPES = "liquid:shapes"
+
+
+def _liquid_changes(previous, row):
+    """An open tap need only change two fields of one basin in a whole home."""
+    new = row["change"].get(_SHAPES)
+    if not new:
+        return
+    old = previous.get(_SHAPES)
+    if not old or len(old) != len(new):
+        return
+    changes = []
+    for index, (a, b) in enumerate(zip(old, new)):
+        if a == b:
+            continue
+        if (a.keys() != b.keys() or a.get("shape") != b.get("shape") or a.get("name") != b.get("name")):
+            return
+        changes.append([index, {k: v for k, v in b.items() if v != a[k]}])
+    if len(changes) * 2 <= len(new):
+        del row["change"][_SHAPES]
+        row["liquid"] = changes
+
+
+def visual_update(previous, row):
+    """Decode one visual sample. A missing field changes only on explicit removal."""
+    if "state" in row:
+        return row["state"]
+    if previous is None:
+        raise RunModeError("Missing initial visual state")
+    state = previous.copy()
+    for key in row.get("remove", ()):
+        del state[key]
+    state.update(row["change"])
+    if "liquid" in row:
+        if _SHAPES not in state or _SHAPES in row["change"]:
+            raise RunModeError("Missing or conflicting liquid base")
+        shapes = state[_SHAPES] = list(state[_SHAPES])
+        last = -1
+        for index, fields in row["liquid"]:
+            if (type(index) is not int or not last < index < len(shapes)
+                    or not isinstance(fields, dict) or not fields.keys() <= shapes[index].keys()
+                    or "name" in fields or "shape" in fields):
+                raise RunModeError("Invalid liquid change")
+            shapes[index] = {**shapes[index], **fields}
+            last = index
+    return state
+
+
 def records(source, kind=None):
     """The records of an episode's log (folder or sealed tar), optionally of one kind, without their "k"."""
+    visual = None
     for rec in read_log(source):
+        if rec.get("k") == "visual" and kind in (None, "visual"):
+            visual = visual_update(visual, rec)
+            rec = dict(k="visual", t=rec["t"], state=visual)
         if kind is None:
             yield rec
         elif rec.get("k") == kind:
@@ -796,9 +857,20 @@ class SealError(RuntimeError):
 CORE_FILES = (MANIFEST, LOG, MOTION, RESULT)
 
 
+def _recording_files(folder, manifest):
+    from .media import ARCHIVE
+    names = [MANIFEST, LOG, MOTION]
+    if manifest.get("review") == "video" and debug_mode(manifest) and os.path.lexists(os.path.join(folder, ARCHIVE)):
+        if os.path.islink(os.path.join(folder, ARCHIVE)):
+            raise SealError("Linked camera archive")
+        names.append(ARCHIVE)
+    return names
+
+
 def _files(folder):
-    if minimal(online_manifest(folder)):
-        return [(name, os.path.join(folder, name)) for name in CORE_FILES]
+    manifest = online_manifest(folder)
+    if minimal(manifest):
+        return [(name, os.path.join(folder, name)) for name in [*_recording_files(folder, manifest), RESULT]]
     out = []
     for dp, dirs, names in os.walk(folder, followlinks=False):
         dirs.sort()
@@ -849,16 +921,16 @@ def seal(folder, out=None, *, depth_archive="raw"):
     manifest = online_manifest(folder)
     _depth_mode(manifest, depth_archive)
     if minimal(manifest):
-        if depth_archive != "raw" or not read_result(folder).get("files"):
+        if (manifest.get("review") != "video" and depth_archive != "raw") or not read_result(folder).get("files"):
             raise SealError("Expected a finalized minimal run")
-    if depth_archive == "quantized":
+    if depth_archive == "quantized" and manifest.get("review") != "video":
         from . import depth_members
         depth_members.check_tree(folder)
     bad = find_secrets(folder)
     if bad:
         raise SealError("not sealed, the folder holds what must not leave this machine: " + "; ".join(f"{r} ({w})" for r, w in bad))
     out = os.fspath(out or folder + ".tar")
-    if depth_archive == "quantized":
+    if depth_archive == "quantized" and manifest.get("review") != "video":
         return depth_members.seal(folder, out, manifest)
     tmp = out + f".{os.getpid()}.tmp"
     _write_tar(folder, tmp)
@@ -896,6 +968,21 @@ def _write_tar(folder, tmp, depth=None):
 
 def check_depth_archive(tar_path, depth_archive):
     """Validate a sealed depth inventory without the original run. Not a source-equivalence check."""
+    manifest = read_json_member(tar_path, MANIFEST)
+    if manifest.get("review") == "video":
+        _depth_mode(manifest, depth_archive)
+        from .media import ARCHIVE
+        receipt = read_result(tar_path)["files"].get(ARCHIVE)
+        with tarfile.open(tar_path) as archive:
+            if archive.getnames().count(ARCHIVE) != int(receipt is not None):
+                raise SealError("Camera inventory mismatch")
+            if receipt is not None:
+                if not debug_mode(manifest):
+                    raise SealError("Unexpected camera archive")
+                with archive.extractfile(ARCHIVE) as f:
+                    if hashlib.file_digest(f, "sha256").hexdigest() != receipt["sha256"] or f.tell() != receipt["bytes"]:
+                        raise SealError("Damaged camera archive")
+        return True
     from . import depth_members
     depth_members.check(tar_path, depth_archive)
     return True
@@ -906,7 +993,7 @@ def check_sealed(folder, tar_path, *, depth_archive="raw"):
     decompression). For quantized runs, compare depth to the exact nearest codes or lossless fallback.
     Call it before removing the folder."""
     replaced = ()
-    if depth_archive != "raw":
+    if depth_archive != "raw" and online_manifest(folder).get("review") != "video":
         from . import depth_members
         try:
             replaced = depth_members.check(tar_path, depth_archive, folder)
@@ -915,7 +1002,8 @@ def check_sealed(folder, tar_path, *, depth_archive="raw"):
     with tarfile.open(tar_path, "r") as tar:
         names = set(tar.getnames())
         if minimal(online_manifest(folder)):
-            if (names != {MANIFEST, RESULT, LOG + ".gz", MOTION + ".gz"}
+            expected = {name + ".gz" if name in GZIP_MEMBERS else name for name, _ in _files(folder)}
+            if (names != expected
                     or len(names) != len(tar.getmembers()) or not all(m.isfile() for m in tar)):
                 return False
         if depth_archive == "raw" and "depth_archive/index.json" in names:

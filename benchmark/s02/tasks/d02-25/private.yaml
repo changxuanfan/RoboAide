@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-5bcb29d9-7daa-4a79-a48a-e1cefd426e06
   base_seed: 40225
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-5bcb29d9-7daa-4a79-a48a-e1cefd426e06
-  stages:
-  - id: service
-    title: "Only the open-top snack travels from the bottom drawer to the original empty bowl on the peninsula; wrapped snack stays supported in that drawer; both drawers sealed."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Crushing or dropping food.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

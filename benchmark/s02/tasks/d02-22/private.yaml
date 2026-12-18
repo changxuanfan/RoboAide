@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-e1540e08-9cbb-478d-8aba-ab55759f3aaa
   base_seed: 40222
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-e1540e08-9cbb-478d-8aba-ab55759f3aaa
-  stages:
-  - id: service
-    title: "The bulb initially supported by my right palm transfers to the board; the loose steel press rests beside it; both drawers below shut and released."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Forcing the palm or damaging the food.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

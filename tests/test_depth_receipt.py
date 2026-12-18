@@ -39,7 +39,7 @@ class ReceiptTests(TestCase):
         layer._n, layer._cur, layer._res = 0, None, None
         layer.manual = lambda _: ''
         folder = None if memory else self.enterContext(tempfile.TemporaryDirectory())
-        ep = episode.Episode(task(), b, records.EpisodeRecords(folder), capture_only=capture)
+        ep = episode.Episode(task(), b, records.EpisodeRecords(folder))
         self.addCleanup(ep.log.close)
         ep.grader = Mock() if not capture else None
         if mode is not None:
@@ -78,12 +78,10 @@ class ReceiptTests(TestCase):
     def test_no_receipts_on_raw_capture_memory_or_replay(self):
         with patch.object(episode, '_depth_receipt', side_effect=AssertionError('unexpected depth read')):
             for ep in [self.make_episode(None), self.make_episode('raw'), self.make_episode('unknown'),
-                       self.make_episode(True), self.make_episode(capture=True),
+                       self.make_episode(True),
                        self.make_episode(memory=True)]:
                 reply, row = self.call(ep)
                 self.assertNotIn('depth_sha256', row)
-                if ep.capture_only:
-                    self.assertEqual(row['response_sha256'], episode.response_sha256(reply))
                 if ep.log.dir is None:
                     self.assertFalse(reply['result']['ok'])
             ep = self.make_episode()

@@ -45,6 +45,7 @@ class _Clothing:
         self.ready = False
         self.prepare_lock = threading.Lock()
         self.last = (None, None)
+        self.body_fit = (None, None)
         self.draw = (None, None)
         self.layout = {}
         for name in self.names:
@@ -279,7 +280,6 @@ class _Clothing:
     def posed(self, data):
         self.ensure_ready()
         matrices = self.transforms(data)
-        rotations = matrices[:, :9].reshape(-1, 3, 3)
         others = [(actor, actor.transforms(data)) for actor in _bound[data.model].values() if actor is not self]
         # A scene can be observed by many cameras at one instant. Cache only an exact transform match
         # and keep the cached result immutable. A distinct model has its own binding even with the same prefix.
@@ -290,6 +290,41 @@ class _Clothing:
         old, cached = self.last
         if key == old:
             return cached
+        # A moving nearby prop invalidates pressure against furniture, but
+        # the body fit only depends on the actors and loaded contact pads.
+        # Keep one immutable intermediate result, never views into MjData.
+        fit_key = key[0], data.xpos[self.ids].tobytes(), key[2], self.support.cache_key(data, gaps, ())
+        previous, fit = self.body_fit
+        if fit_key != previous:
+            fit = self._body_fit(data, matrices, others, gaps)
+            self.body_fit = fit_key, fit
+        shell, xyz, nearby, initial, shoes, foot_up = fit
+        out = {name: vertices.copy() for name, vertices in initial.items()}
+        self.support.fit(data, gaps, shell, out, obstacles)
+        if self.shoes in out:
+            # Pressure changes the ankle profile. Drape the hem once more, allowing a little vertical give.
+            self.support.finish(data, gaps, shell, shoes, out[self.shoes], self.parts[self.shoes][1])
+            rest = out["pants"].copy()
+            self.cuff_pressure(shell, out[self.shoes], out["pants"], xyz, foot_up, compressed=True)
+            self.support.finish(data, gaps, shell, rest, out["pants"], self.parts["pants"][1])
+        for other in nearby:
+            self.share_gap(out, shell, other)
+        if nearby and len(obstacles):
+            # A palm pressing the front of the torso can reach the far side of a back support.
+            # Recheck furniture pressure here, leaving contact against that palm to the shared fit.
+            ids, margin = self.support.active(self.support.gaps(data, obstacles))
+            if len(ids):
+                pressed = np.concatenate([out[n] for n in _FITTED])
+                self.support.bearing(data, ids, margin, shell, pressed)
+                out.update(zip(_FITTED, np.split(pressed, self.split)))
+        for v in out.values():
+            v.setflags(write=False)
+        self.last = key, out
+        return out
+
+    def _body_fit(self, data, matrices, others, gaps):
+        rotations = matrices[:, :9].reshape(-1, 3, 3)
+        foot_up = None
         world = {}
         for n, w in self.weight.items():
             t = w @ matrices
@@ -315,7 +350,7 @@ class _Clothing:
         saddle = X[self.split[1] :]
         for _ in range(64):
             saddle += 0.65 * self.saddle[:, None] * (self.trousers @ saddle - saddle)
-        xyz = {self.labels[i]: data.xpos[b] for i, b in zip(self.kept, self.ids)}
+        xyz = {self.labels[i]: data.xpos[b].copy() for i, b in zip(self.kept, self.ids)}
         # Bridge the central crease over a local arc. The depth of the foremost skin point less a
         # quadratic distance penalty is a single closest-point query at half the support radius.
         hip = 0.5 * (xyz["upperleg01.L"] + xyz["upperleg01.R"])
@@ -374,27 +409,9 @@ class _Clothing:
             out[self.shoes] = world[self.shoes]
         if "socks" in self.names:
             out["socks"] = world["socks"]
-        self.support.fit(data, gaps, shell, out, obstacles)
-        if self.shoes in out:
-            # Pressure changes the ankle profile. Drape the hem once more, allowing a little vertical give.
-            self.support.finish(data, gaps, shell, world[self.shoes], out[self.shoes], self.parts[self.shoes][1])
-            rest = out["pants"].copy()
-            self.cuff_pressure(shell, out[self.shoes], out["pants"], xyz, foot_up, compressed=True)
-            self.support.finish(data, gaps, shell, rest, out["pants"], self.parts["pants"][1])
-        for other in nearby:
-            self.share_gap(out, shell, other)
-        if nearby and len(obstacles):
-            # A palm pressing the front of the torso can reach the far side of a back support.
-            # Recheck furniture pressure here, leaving contact against that palm to the shared fit.
-            ids, margin = self.support.active(self.support.gaps(data, obstacles))
-            if len(ids):
-                pressed = np.concatenate([out[n] for n in _FITTED])
-                self.support.bearing(data, ids, margin, shell, pressed)
-                out.update(zip(_FITTED, np.split(pressed, self.split)))
-        for v in out.values():
-            v.setflags(write=False)
-        self.last = key, out
-        return out
+        for vertices in out.values():
+            vertices.setflags(write=False)
+        return shell, xyz, nearby, out, world.get(self.shoes), foot_up
 
     def buffers(self, data):
         """Cache the last pose's float32 draw buffers. Readers in other cameras retain their own local reference."""

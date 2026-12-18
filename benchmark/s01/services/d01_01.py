@@ -1,5 +1,4 @@
-"""The resident permits gentle removal of this particular hat only."""
-from .hat_permission import INITIAL, OPTIONS, SCENE_STATE, SETUP, Remove
-
-__all__ = ['INITIAL', 'OPTIONS', 'SCENE_STATE', 'SETUP', 'begin']
-begin = Remove
+from .hat_permission import INITIAL as INITIAL
+from .hat_permission import OPTIONS as OPTIONS
+from .hat_permission import SCENE_STATE as SCENE_STATE
+from .hat_permission import SETUP as SETUP

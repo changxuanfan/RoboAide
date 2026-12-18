@@ -19,11 +19,6 @@ initial_state:
   service: X06-06
   scene_state: x06_mother
   setup:
-    deliver:
-      s03/f_glasses_case_0_body: s06/ottoman_top
-    hold: 0.5
-    near:
-    - s03/f_glasses_case_0_body
     opening:
       doors:
         shell_door_s06_: 1.665
@@ -40,39 +35,13 @@ initial_state:
         - 0.0
         - 0.0
         - 0.0
-    outcomes: []
     keep_awake:
     - s06/floor_lamp_lamp
     - s06/side_table_lamp_body
     - s06/night_light_body
+    - s03/f_glasses_case_0_body
     settle_s: 0.7
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-44d04e4f-ab12-4a4f-811e-10dd696d7663
   base_seed: 40606
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-44d04e4f-ab12-4a4f-811e-10dd696d7663
-  stages:
-  - id: service
-    title: The case remains by the mother during both exclusive displays and final darkness.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Moving lights, disturbing the mother or overlapping lights after starting a comparison. Dropping
-      cargo also fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s03/f_glasses_case_0_body

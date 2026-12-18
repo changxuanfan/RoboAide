@@ -1,6 +1,6 @@
 # Rebuild the scene pack
 
-**Reading requests or checking the grader?** Those [development checks](install.md) need no scene files. Use this guide to reconstruct the house that goes with the 240-task source. The application version is `0.3.1`; look for the **data** version `0.3.1+data82` in [asset_release.json](../roboaide/data/asset_release.json).
+**Reading requests or checking the catalog?** Those [development checks](install.md) need no scene files. Use this guide to reconstruct the house that goes with the 240-task source. The application version is `0.3.1`; look for the **data** version `0.3.1+data82` in [asset_release.json](../roboaide/data/asset_release.json).
 
 The installer combines five [original archives](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/tree/464d9bbdd3587b9970c3caa4707617bc70e03249) with five smaller update archives and their metadata. Both sets are required. You do not need an existing installation, the files used to author the objects or an earlier checkout. Neither set works alone. Do not unzip the updates by hand: the entries are named by content hash, not destination path.
 

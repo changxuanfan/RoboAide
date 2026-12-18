@@ -24,30 +24,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-c28c98e0-9b93-4db4-80f5-b5773d344325
   base_seed: 40429
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-c28c98e0-9b93-4db4-80f5-b5773d344325
-  stages:
-  - id: service
-    title: Empty upright basket supported in the bottom space beside the box; closed pouch on the cleared footprint,
-      upright cup beside it and both catches latched.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject displacing the dentures, opening the soak box, substituting another basket or dripping onto the
-      pouch.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - f_v_deck_e2_0

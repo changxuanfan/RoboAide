@@ -23,27 +23,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-da524fa6-8fac-46a0-b67a-5edd6838d363
   base_seed: 40401
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-da524fa6-8fac-46a0-b67a-5edd6838d363
-  stages:
-  - id: service
-    title: Sealed bowl holds the mark with zero inflow for five continuous seconds; tap shut, drain open, less than
-      0.01 L remaining and pump unlocked.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject topping up during the timed hold, dispensing soap or spilling onto the floor.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

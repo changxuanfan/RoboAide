@@ -25,27 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-d52bc6c6-8d7c-45ab-ba98-f60418809461
   base_seed: 40316
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-d52bc6c6-8d7c-45ab-ba98-f60418809461
-  stages:
-  - id: service
-    title: Both stools clear. Seed jar and sealed plant food upright on upper board, both sponges and watering
-      head on lower board. Existing garden shelf contents remain in place.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Displacing an original shelf occupant, moving a stool or dropping a requested object.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

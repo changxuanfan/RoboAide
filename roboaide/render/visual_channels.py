@@ -263,39 +263,99 @@ def _bath(device, name, field, shapes, frame):
             yield key, 'bowl water agitation'
 
 
-def physical_state(backend, state, audit=None):
-    """Project a copy of the recorder timeline into commands for the installed hardware."""
+# Only these companion displays have a second channel to suppress.
+_COMPANIONS = frozenset(('BPMonitor', 'FingerOximeter', 'AimThermometer', 'Clock', 'KeypadDisplay',
+                         'Intercom', 'FanHeater', 'SealedCap'))
+_INSTALLED = frozenset(('Heater', 'BrewValve', 'DialScale'))
+
+
+def _plan(backend):
+    """Resolve fixed scene bindings once. Only live outputs and field shapes vary during a run."""
     sim = getattr(backend, 'sim', None)
     if not getattr(sim, 'behaviors', None):
-        return state
+        return None
     look = getattr(backend, 'scene_look', None) or {}
     assets = {a['body']: a.get('object') for a in look.get('assets', ())}
-    table = look.get('targets', {})
-    frame = dict(state)
     worlds = _providers(sim)
-    if len(worlds) > 1 and not hasattr(sim, 'liquid_shapes'):
-        # The apartment only exposes its primary room through sim.fields.
-        frame['liquid:shapes'] = [s for world in worlds if 'liquid' in world.fields for s in world.fields['liquid'].shapes()]
-    if 'liquid:shapes' in frame:
-        frame['liquid:shapes'] = list(frame['liquid:shapes'])
-    shapes = frame.get('liquid:shapes', [])
+    ports = []
     for world in worlds:
         field = world.fields.get('liquid')
         for name, device in world.behaviors.items():
             if not hasattr(device, '_bind') or not device.outputs:
                 continue
             driver = type(device).__name__
-            choices = list(_companion(name, driver, device._bind, frame))
+            liquid = field if field is not None and 'liquid' in device.fields else None
+            if driver in _COMPANIONS or driver in _INSTALLED or driver == 'UmbrellaState' or liquid is not None:
+                ports.append((world, name, device, driver, liquid))
+    return worlds, ports, assets, look, look.get('targets', {})
+
+
+def physical_state(backend, state, audit=None, *, plan=None):
+    """Project a copy of the recorder timeline into commands for the installed hardware."""
+    plan = plan if plan is not None else _plan(backend)
+    if plan is None:
+        return state
+    worlds, ports, assets, look, table = plan
+    sim = backend.sim
+    frame = dict(state)
+    if len(worlds) > 1 and not hasattr(sim, 'liquid_shapes'):
+        # The apartment only exposes its primary room through sim.fields.
+        frame['liquid:shapes'] = [s for world in worlds if 'liquid' in world.fields for s in world.fields['liquid'].shapes()]
+    if 'liquid:shapes' in frame:
+        frame['liquid:shapes'] = list(frame['liquid:shapes'])
+    shapes = frame.get('liquid:shapes', [])
+    for world, name, device, driver, field in ports:
+        choices = []
+        if driver in _COMPANIONS:
+            choices.extend(_companion(name, driver, device._bind, frame))
+        if driver in _INSTALLED:
             choices.extend(_installed(world, name, device, frame, assets, look))
-            if driver == 'UmbrellaState':
-                choices.extend(_umbrella(device, frame, assets))
-            if field is not None and 'liquid:shapes' in frame and 'liquid' in device.fields:
-                choices.extend(_bath(device, name, field, shapes, frame))
-                choices.extend(_liquid_ports(world, name, device, field, shapes, frame, assets))
-            for key, reason in choices:
-                # A scene-authored override is a real request, including broken ones.
-                if key in frame and key.partition(':')[2] not in table:
-                    if audit is not None:
-                        audit[key] = reason
-                    del frame[key]
+        if driver == 'UmbrellaState':
+            choices.extend(_umbrella(device, frame, assets))
+        if field is not None and 'liquid:shapes' in frame:
+            choices.extend(_bath(device, name, field, shapes, frame))
+            choices.extend(_liquid_ports(world, name, device, field, shapes, frame, assets))
+        for key, reason in choices:
+            # A scene-authored override is a real request, including broken ones.
+            if key in frame and key.partition(':')[2] not in table:
+                if audit is not None:
+                    audit[key] = reason
+                del frame[key]
     return frame
+
+
+def recorded_state(backend, *, plan=None):
+    """Capture the same lamp, screen, eye and liquid geometry channels as live cameras."""
+    sim = getattr(backend, "sim", None)
+    from roboaide.render.resident_detail import with_eyes
+    state = dict(with_eyes(backend, getattr(sim, "visual_state", None)) or {})
+    liquid = (getattr(sim, "fields", None) or {}).get("liquid")
+    if hasattr(sim, "liquid_shapes"):
+        state["liquid:shapes"] = sim.liquid_shapes()
+    elif liquid is not None:
+        state["liquid:shapes"] = liquid.shapes()
+    return physical_state(backend, state, plan=plan) or None
+
+def _temperature_nodes(sim):
+    rooms = getattr(sim, 'rooms', None)
+    for room, world in (rooms.items() if rooms is not None else (('', sim),)):
+        heat = (getattr(world, 'fields', None) or {}).get('heat')
+        if heat is not None:
+            for name in heat.s['T']:
+                if name not in heat.fixed:
+                    key = f'{room}/{name}' if room and not name.startswith(room + '/') else name
+                    yield 'temperature:' + key, heat, name
+
+
+def frame_reader(backend):
+    """Bind an episode's recorder. Thermometer captions are private to video review."""
+    plan = _plan(backend)
+    nodes = tuple(_temperature_nodes(getattr(backend, 'sim', None)))
+
+    def read():
+        state = recorded_state(backend, plan=plan) or {}
+        for key, heat, name in nodes:
+            state[key] = round(float(heat.s['T'][name]), 1)
+        return state
+
+    return read

@@ -26,26 +26,12 @@ After the setup above, try two `look` calls on the public [D02-06](../benchmark/
 python -IB tools/look_d02_06.py kitchen-view
 ```
 
-Open `kitchen-view/before.jpg` and `after.jpg`. TIAGo turns its head by 0.05 radians between the two views. Check `diagnostic.json` for the measured angles, renderer and image size. Choose a new directory on each run. The run is deliberately unfinished: turning the head does not close the fridge, so `task_success: false` is expected.
+Open `kitchen-view/before.jpg` and `after.jpg`. TIAGo turns its head by 0.05 radians between the two views. Check `diagnostic.json` for the measured angles, renderer and image size. Choose a new directory on each run. This example checks the camera and head movement only.
 
 **These are collision shapes, not surface materials.** Plain MuJoCo can show little more than the room shell because it hides the collision group used by the furniture. The diagnostic colors those shapes by body. Do not use the colors to judge materials, water levels or reflections.
 
 This example explicitly selects `mujoco_proxy` and software EGL for D02-06. The proxy is available in S02, S06 and HOME. For the [default material view](running.md#choose-a-camera-view) in a new online TIAGo run, install the Blender dependencies instead.
 
-## Score and replay an unfinished request
+## Record a short motion
 
-Keep the same environment and assets. In [D02-06](../benchmark/s02/tasks/d02-06/public.yaml), the resident asks TIAGo to close both fridge doors and both freezer drawers without removing the dumplings. What happens if the robot only turns its head and says it is done?
-
-```bash
-python -IB tools/score_d02_06.py
-```
-
-The [example](../tools/score_d02_06.py) reads the joint state, turns the head by 0.05 radians, reads the state again and calls `done`. The expected result is **`valid: true`, `success: false`, `milestone_score: 0`**. The movement completed, but the request did not. This is a development check, not a solution or a benchmark score.
-
-Look for **`replay_match: true`**. The harness rebuilds the scene, repeats the calls and compares the grade and each state hash. It uses a new temporary directory and removes it on exit. No saved runs are read or overwritten. The example uses no language model, camera images or code tool.
-
-## Comparing kitchen runs
-
-In S02 with the seated resident, the original minimum-gap rule still applies: a measured gap of 3 mm or less fails even with no pressure. The harness also checks the configured normal-force limits by body part. A gap flag and a force reading for the same part at the same time count once. A gap-only event has no measured peak. The dining access checks additionally attribute contacts from eligible held implements; stricter service-specific rules still apply.
-
-Use the original checkout, dependencies and data when replaying old runs. Earlier kitchen logs can lack per-part force history, including short contacts between grading samples. Do not resume old checkpoints on this version, infer a zero force from a missing reading or compare old and new safety counts as if the measurements were identical. Start new runs to compare methods under one version.
+Use the [local script example](offline.md) to turn the head and save an episode. Follow the [video guide](motion-preview.md) to inspect it from a second angle. Older runs require their original source and environment.

@@ -24,26 +24,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-bcbf5323-3135-4d82-b68a-16ce9ee92c07
   base_seed: 40312
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-bcbf5323-3135-4d82-b68a-16ce9ee92c07
-  stages:
-  - id: service
-    title: Seated fan-only detent and clear airflow for a quarter second.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Selecting heat, a trip, risk, filter displacement or an obstructed outlet.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

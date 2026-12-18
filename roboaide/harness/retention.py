@@ -10,8 +10,7 @@ from .agent_python import Sources
 
 
 def _event(event):
-    # The matching call already contains its replay arguments. Keep boundaries
-    # identical in the event stream and the grader's copy of the same events.
+    # The matching call already contains its arguments.
     if event.get('src') == 'robot' and event.get('type') == 'tool_call':
         event.pop('args', None)
     return event
@@ -23,6 +22,15 @@ def project(row, sources):
         if row['tool'] == 'run_code':
             sources.call(row)
         if 'response' in row:
+            result = row['response']
+            if isinstance(result, dict):
+                result = result.get('result', result)
+            if isinstance(result, dict) and isinstance(result.get('ok'), bool):
+                row['ok'] = result['ok']
+                if not result['ok'] and row['tool'] != 'run_code':
+                    error = result.get('error')
+                    if isinstance(error, str) and not records.SECRET_TEXT.search(error.encode()):
+                        row['error'] = error.encode()[:512].decode('utf-8', 'ignore')
             raw = json.dumps(row.pop('response'), sort_keys=True, separators=(',', ':'), allow_nan=False)
             row['response_sha256'] = hashlib.sha256(raw.encode()).hexdigest()
         for key in ('wall_s', 'motion_bytes', 'key', 'depth_sha256'):
@@ -33,10 +41,7 @@ def project(row, sources):
         _event(row)
     elif kind == 'note':
         what = row['what']
-        if what == 'grading_history':
-            for event in row['trace']['events']:
-                _event(event)
-        elif what not in ('start', 'timeline'):
+        if what not in ('start', 'timeline'):
             # Retain audit exclusions, never process output, credentials,
             # private model session IDs, prompts or tool transcripts.
             keys = ('k', 'what', 'resume', 'resumes', 'continuing', 'state_hash_mismatches')

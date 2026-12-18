@@ -21,10 +21,6 @@ initial_state:
   service: D06-06
   scene_state: nursery_glider
   setup:
-    outcomes: []
-    hold: 0.5
-    land:
-      side_table_cup_lid: side_table_cup_cup
     place:
       side_table_cup_lid:
       - 3.221
@@ -34,26 +30,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-7da48ac7-7282-429f-9688-624cd0e7005e
   base_seed: 40606
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-7da48ac7-7282-429f-9688-624cd0e7005e
-  stages:
-  - id: service
-    title: Lid seated before handle rotation; upright cup remains safely supported, handle accessible, no handoff.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject an offset lid, a handle against the wall or moving the cup to the edge.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

@@ -1,4 +1,3 @@
-"""Arrange loose cargo on the offered hand before the ordinary passive settle."""
 import mujoco
 import numpy as np
 

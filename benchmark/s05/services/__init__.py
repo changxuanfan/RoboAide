@@ -1,1 +1,1 @@
-"""Private service outcome observers for the occupied child room."""
+"""S05 opening definitions for single rooms and HOME."""

@@ -23,39 +23,8 @@ initial_state:
   service: D06-25
   scene_state: nursery_glider
   setup:
-    outcomes:
-    - cart
-    - wardrobe
-    - drawer
-    hold: 0.5
     open_wardrobe: true
-    land:
-      clean_laundry_basket_body: world__cell0
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-ff8c1266-c525-4bc3-8803-464952c59f7e
   base_seed: 40625
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-ff8c1266-c525-4bc3-8803-464952c59f7e
-  stages:
-  - id: service
-    title: Both loaded moves in range without lost contents; wardrobe closed before top drawer reaches half travel;
-      path and bib access clear after opening.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Dropping cargo, opening the lower drawer or blocking the extended drawer fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

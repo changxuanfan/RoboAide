@@ -31,27 +31,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-bed10153-34ec-4dda-a05f-d542e4183882
   base_seed: 40113
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-bed10153-34ec-4dda-a05f-d542e4183882
-  stages:
-  - id: service
-    title: Both slippers stand upright on the floor separately in front of their corresponding feet with the
-      lamp lit and shade mostly drawn.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: No separate order constraint.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

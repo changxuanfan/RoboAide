@@ -22,39 +22,8 @@ initial_state:
   service: D06-20
   scene_state: nursery_glider_rx
   setup:
-    outcomes:
-    - toy_shut
-    hold: 0.5
     open_wardrobe: true
-    land:
-      rattle_bird_body: hand
-      maraca_body: toy_chest_box
-    palm: rattle_bird_body
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-a888315c-ee63-4646-b95f-023ab7fff8af
   base_seed: 40620
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-a888315c-ee63-4646-b95f-023ab7fff8af
-  stages:
-  - id: service
-    title: Shaker fully supported inside chest, lid closed without trapping it before bird transfer; bird resting
-      on right palm.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject an empty open chest or pressure used to force palm acceptance.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

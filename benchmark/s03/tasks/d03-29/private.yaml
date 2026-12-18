@@ -24,27 +24,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-6c419e94-8275-41c5-8cc2-0d977791f589
   base_seed: 40329
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-6c419e94-8275-41c5-8cc2-0d977791f589
-  stages:
-  - id: service
-    title: The occupied chair faces at least eight degrees closer to the screen, rests on both brakes with seat
-      and foot support maintained, both lamps dark.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Unsafe tipping, forcing a braked chair or losing the passenger or foot support.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

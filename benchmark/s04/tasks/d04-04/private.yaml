@@ -23,27 +23,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-c79352cd-7e68-4d07-a291-0dc48297dfe3
   base_seed: 40404
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-c79352cd-7e68-4d07-a291-0dc48297dfe3
-  stages:
-  - id: service
-    title: Two distinct station calls in either order; each authorized test is cleared before the next call and
-      the line finishes idle.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject two tests of one station, the entrance button as a substitute or clearing an unrelated call.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

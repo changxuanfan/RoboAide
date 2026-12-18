@@ -1,9 +1,6 @@
-"""Make a place for the green book."""
-from .apartment_x_child import Child as begin
-from .house import prepare
+from .house import prepare as prepare
 
 SCENE_STATE = 'x05'
 PERSONA = 'child'
 SETUP = {'settle_s': .7}
 EPISODES = 1
-__all__ = ['begin', 'prepare']

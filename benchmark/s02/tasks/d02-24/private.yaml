@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-c314e20d-76e7-4391-b693-54dcca16ceaa
   base_seed: 40224
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-c314e20d-76e7-4391-b693-54dcca16ceaa
-  stages:
-  - id: service
-    title: "One distinct original guest cup and one distinct spoon per end, accessible with no rim crossing. Leave both preplacements and the five original resident items undisturbed throughout."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Disturbing the opening guest pieces or the resident setting.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

@@ -237,8 +237,8 @@ def desk(P="desk", pos=(0.0, 0.0, 0.0), yaw=0.0):
 
 
 def chair(P="chair", pos=(0.0, 0.0, 0.0), yaw=0.0, seat=None, footrest=None, tilt=None):
-    """The finished adjustable chair (asset study_chair_adjustable): frame, seat and footrest are free bodies; S05SlotIndex reads the
-    groove each plate rests in. seat / footrest: start grooves (0-15, the asset's 30 mm pitch; default the asset's 11 / 3): the plate
+    """The finished adjustable chair (asset study_chair_adjustable): frame, seat and footrest are free bodies.
+    seat / footrest: start grooves (0-15, the asset's 30 mm pitch; default the asset's 11 / 3): the plate
     body is lifted or lowered by the groove difference."""
     import re
     a, xml, contact, eq = _place("study_chair_adjustable", P, pos, yaw, fixed=False)
@@ -264,10 +264,7 @@ def chair(P="chair", pos=(0.0, 0.0, 0.0), yaw=0.0, seat=None, footrest=None, til
             p1, q1 = pv + Rt.apply(p0 - pv), (Rt * q0).as_quat(scalar_first=True)
             xml = (xml[:m.start(1)] + " ".join(f"{v:.6f}" for v in p1) + xml[m.end(1):m.start(2)] + " ".join(f"{v:.6f}" for v in q1)
                    + xml[m.end(2):])
-    under = {n: g[k] + 0.001 for n, k in start.items()}
-    b = [dict(name=f"{P}_slots", type="S05SlotIndex", bind=dict(frame=f"{P}_frame", plates={n: f"{P}_{n}" for n in under}),
-              params=dict(grooves=g, under=under))]
-    return Proto("chair", world=xml, equality=eq, contact=contact, bindings=b, assets=a.asset_xml,
+    return Proto("chair", world=xml, equality=eq, contact=contact, assets=a.asset_xml,
                  info=dict(frame=f"{P}_frame", seat=f"{P}_seat", footrest=f"{P}_footrest", grooves=g, start=start,
                            asset="study_chair_adjustable"))
 

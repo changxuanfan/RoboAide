@@ -3,8 +3,7 @@
 `build_room` compiles the room of one opening, optionally with its household members (the baby and mother, the household's
 one able adult: roboaide/resident/household.py, placed from the published household openings of
 roboaide/resident/household_poses.py onto S06's own furniture). `build` is the harness entry point of a task episode
-(the S04 pattern): the set-up of setups.py, the baby as the graded person (MemberPort, read-outs only) and the carer as a household
-member, the robot through the tool layer, the room's behaviours in one World.
+(the S04 pattern): the set-up of setups.py, the baby and the carer through MemberPort, the robot through the tool layer, the room's behaviours in one World.
 """
 import numpy as np
 
@@ -374,38 +373,16 @@ from . import pacifier, setups
 NAMES = dict(objects=[], fixtures=list(setups.FIXTURES), frames=[], regions=[], levels={}, places=list(ROBOT_PLACES),
              postures=["floor", "crib", "glider", "sleeping_crib"], scene_states=list(setups.SCENE_STATES), tool_profiles=["standard"], obs_prefixes=[])
 setups.register_names(NAMES)
-SUPPORTS = {"baby": "crib_deck", "mother": "glider_seat"}
 
 
 class S06Backend(MujocoBackend):
-    """The nursery backend: the room's own observables (setups.OBS_KEYS) on top of the behaviours' ones."""
-
-    family = None
-    # The registered care tasks grade the mother and additionally protect each passive member.
-    resident_contact_policy = "no_contact"
-
     def configure(self, setup):
-        self.setup = setup
-        # A hand on the rail does not make the crib or its mattress a carried item.
-        self._portable = np.zeros(self.model.ngeom, dtype=bool)
-        for name, obj in self.objects.items():
-            if not any(name == f or name.startswith(f + "_") for f in setups.FIXTURES):
-                self._portable[obj["geoms"]] = True
-        self.hazards = tuple(h for h in setup["hazards"] if h in self.objects)
-        self.dropped = set()
-        self._n = 0
-        from roboaide.behaviors.core import steps_of
-        self._drop_every = steps_of(0.02, self.model.opt.timestep)      # check for dropped hazards every 0.02 s of simulated time
         import mujoco
 
         from roboaide.resident.household_poses import GRIP
+        self.delivery = bool(setup.get("delivery"))
         self._grips = any((mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_EQUALITY, e) or "").startswith(GRIP)
                           for e in range(self.model.neq))
-
-        self.delivery = None
-        if setup.get("delivery"):
-            self.delivery = pacifier.Delivery(self)
-            self.scene_parts = {"delivery": self.delivery.history}
 
     def place_object(self, name, frame):
         if self.delivery and name == "pacifier" and frame in pacifier.FRAMES:
@@ -417,113 +394,15 @@ class S06Backend(MujocoBackend):
 
     def mark_initial(self):
         super().mark_initial()
-        if self.family and not getattr(self, "capture_only", False):
-            self.family.begin(self)
-        if self.delivery:
-            self.delivery.begin(self)
-
-    def record_view(self, camera, size):
-        if self.family and self.delivery and not getattr(self, "capture_only", False):
-            self.family.record_view(self, camera, size)
-
-    def _resident_contact_rows(self, table, cap, direct):
-        # Include carried objects in the same per-step history as direct contact, even if
-        # released before the next grading sample. Proximity and margin-only rows are harmless.
-        if self.robot.STANDIN:
-            return np.zeros(table.n, dtype=bool)
-        touch = table.active & (table.dist <= 0)
-        hit = direct & touch
-        for side in (0, 1):
-            other = table.geom[:, 1 - side]
-            candidates = touch & cap[:, side] & ~hit & (other >= 0) & self._portable[other]
-            for i in np.flatnonzero(candidates):
-                name = self._body_owner[int(self.model.geom_bodyid[other[i]])]
-                hit[i] = self.robot.holds(name)
-        return hit
-
-    def _scan_contacts(self):
-        super()._scan_contacts(self._resident_contact_rows)
-        if self.robot.STANDIN:
-            # The stand-in has collisionless mocap boxes. Use the unrounded signed distance.
-            ids = [g for g in self.robot.geoms() if g in self.robot.gid or self._portable[g]]
-            gap, part = self.resident.R.nearest(ids)
-            if gap is not None and gap <= 0:
-                self._force_hist.append((self.t, part, 0.0))
-
-    def proximity(self):
-        x = super().proximity()
-        if getattr(self, "family", None):
-            for member in self.members:
-                distance = member.proximity().get("min_dist")
-                if distance is not None and (x.get("min_dist") is None or distance < x["min_dist"]):
-                    x["min_dist"] = distance
-        x["contact_policy"] = self.resident_contact_policy
-        x["physical_contact"] = bool(self._force_hist)
-        # The base view only includes positive forces. An active touch also counts at zero load.
-        for _, part, _ in self._force_hist:
-            x["forces"].setdefault(part, 0.0)
-        return x
+        if self.family_key:
+            from roboaide.harness.service import warm_g1
+            warm_g1(self)
 
     def step(self):
         super().step()
         if self._grips:                                         # docs/household.md 4a: the held-baby grip after every physics step
             from roboaide.resident.household_poses import grips_step
             grips_step(self.model, self.data)
-        # The grip above changes constraints; the dropped-object event below
-        # belongs to the scene. Only these two private witnesses are deferred.
-        if not getattr(self, "capture_only", False):
-            if self.delivery:
-                self.delivery.step(self)
-            if self.family:
-                self.family.observe(self)
-        self._n += 1
-        if self._n % self._drop_every == 0:                     # every 0.02 s: a hazard that came down to the floor counts as dropped
-            for h in self.hazards:
-                if h not in self.dropped and self.aabb(h)[0][2] < setups.FLOOR_Z_M and not self.robot.holds(h):
-                    self.dropped.add(h)
-                    self._events.append(dict(t=float(self.data.time), src="s06", type="dropped", obj=h))
-
-    def obs_keys(self):
-        keys = set(super().obs_keys()) | set(setups.OBS_KEYS)
-        if self.delivery:
-            keys.update(pacifier.PREFIX + k for k in pacifier.KEYS)
-        return sorted(keys)
-
-    def _in_crib(self, name):
-        lo, hi = self.aabb(name)
-        c = (np.asarray(lo) + np.asarray(hi)) / 2
-        return bool(np.all(c >= setups.CRIB_INSIDE["lo"]) and np.all(c <= setups.CRIB_INSIDE["hi"]))
-
-    def _at_rest(self, name):
-        o = self.objects[name]
-        v = self.data.qvel[o["dadr"]:o["dadr"] + 6]
-        return float(np.linalg.norm(v[:3])) <= setups.REST_LINEAR_M_S and float(np.linalg.norm(v[3:])) <= setups.REST_ANGULAR_RAD_S
-
-    def _home(self, name):
-        if name not in self.objects or self.robot.holds(name) or not self._at_rest(name):
-            return False
-        sup, gap = self.support(name)
-        return sup in self.setup["homes"][name] and gap < 0.02
-
-    def obs(self, key):
-        if self.family and self.family.history.bad:
-            if key in ("@service.unsafe", pacifier.PREFIX + "unsafe_path"):
-                return True
-            if key in ("@service.complete", pacifier.PREFIX + "supported"):
-                return False
-        if self.delivery and key.startswith(pacifier.PREFIX):
-            return self.delivery.history.value(key[len(pacifier.PREFIX):], self.delivery.n)
-        if key == "@s06.crib_clear":
-            return not any(self._in_crib(h) for h in self.hazards)
-        if key.startswith("@s06.") and key.endswith("_home"):
-            return self._home(key[5:-5])
-        if key == "@s06.dropped_seen":
-            return bool(self.dropped)
-        if key == "@s06.crib_secured":
-            return bool(super().obs("crib.secured"))
-        if key == "@s06.night_light_lit":
-            return bool(super().obs("night_light_lamp.lit"))
-        return super().obs(key)
 
 
 def build(scene_state="sleeping_crib", persona=None, options=None):
@@ -542,7 +421,7 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     if opt["setup"] not in setups.SETUPS:
         raise ValueError(f"S06 has no setup {opt['setup']!r}")
     su = setups.SETUPS[opt["setup"]]
-    from .family import Family, cast
+    from .family import cast
     key = opt.get("nursery_service")
     expected = cast(key, scene_state, opt["setup"], persona)
     standin = opt["robot"] == "standin"
@@ -565,13 +444,7 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     ports = []
     for (h, body, posture), who in zip(scene["members"], scene["people"]):
         name = "baby" if who["role"] == BABY else "mother"
-        try:
-            supported = (su["opening"][name] == "crib" if name == "baby" else
-                         su["opening"][name].startswith("glider"))
-            sup = model.body(SUPPORTS[name]).name if supported else None
-        except KeyError:
-            sup = None
-        ports.append(MemberPort(name, model, data, h, body, posture, support=sup))
+        ports.append(MemberPort(name, model, data, h, body, posture))
     if expected and (len(ports) != len(expected) or {p.name for p in ports} != expected):
         raise ValueError("Incorrect nursery household")
     main = next(p for p in ports if p.name == (MOTHER if key else BABY))
@@ -582,9 +455,6 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     backend.family_key = key
     backend.attach_robot(ScriptedRobot(backend) if standin else tool_layer.LineupLayer(scene["driver"], backend=backend))
     backend.configure(su)
-    backend.family = Family(backend, key) if key else None
-    if backend.family is not None:
-        backend.scene_parts = dict(backend.scene_parts or {}, family=backend.family.history)
     backend.depth_threads = int(opt["depth_threads"])
     if key == 'D06-16':
         # Follow the real shade. The original world coordinates are for zero arm yaw.

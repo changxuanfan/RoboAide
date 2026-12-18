@@ -1,6 +1,5 @@
 """One occupied apartment. The shell, person and room behaviours share a single physical model."""
 import math
-from copy import deepcopy
 
 import mujoco
 from scipy.spatial.transform import Rotation
@@ -16,7 +15,7 @@ from roboaide.robots import clearance
 
 from . import behaviors
 from . import build as home
-from .passage import CART, LOAD, OBS, Passage
+from .passage import CART, LOAD
 from .service import CASTS, awake
 
 SCENE_ID = "home"
@@ -85,7 +84,7 @@ NAMES = dict(objects=["wheelchair", "wheelchair_cushion", "s02/trolley", "s02/br
                        "s06/shelf_photo_frame",
                        "thermometer_thermometer_01_obj_00"],
              fixtures=[], frames=[], regions=[], levels={}, places=list(PLACES), postures=["floor", "wheelchair", "armchair", "m_stand", "m_sit", "m_lie"], scene_states=SCENE_STATES,
-             tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"], obs_prefixes=["@home.", "wheelchair."])
+             tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"], obs_prefixes=["wheelchair."])
 
 
 class Apartment:
@@ -210,10 +209,8 @@ def _stage(m, d, blocked):
 
 
 class HomeBackend(MujocoBackend):
-    passage = None
-
     def apply_initial(self, init, realized, C, before_settle=None):
-        if self.passage is not None or self.t:
+        if self.t:
             raise RuntimeError("An opening requires a fresh apartment")
         m, d = self.model, self.data
         if init.get("service"):
@@ -251,53 +248,7 @@ class HomeBackend(MujocoBackend):
         self.mark_initial()
         if init.get("service"):
             services.begin(self, init, setup)
-            if not getattr(self, 'capture_only', False) and self.info['state'] in ('x02', 'x04'):
-                from .stationary import Stationary
-                self.service = Stationary(self, self.service)
-        elif not getattr(self, "capture_only", False):
-            self.passage = Passage(self)
         self.drain_events()
-
-    def step(self):
-        super().step()
-        if self.passage is not None:
-            self.passage.sample()
-
-    def obs_keys(self):
-        keys = super().obs_keys()
-        return sorted(set(keys) | set(OBS)) if self.info.get("state", "wheelchair") == "wheelchair" else keys
-
-    def obs(self, key):
-        if key in OBS and self.passage is not None:
-            return self.passage.read(key)
-        return super().obs(key)
-
-    def capture(self):
-        state = super().capture()
-        if self.passage is not None:
-            state["passage"] = deepcopy(self.passage.state)
-        return state
-
-    def restore(self, state):
-        super().restore(state)
-        if self.passage is not None:
-            self.passage.state = deepcopy(state["passage"])
-
-
-class HomeResident(Resident):
-    """Use the primary resident's fitted shapes and keep HOME's original distance limit."""
-
-    distance_guard = True
-
-    @property
-    def body_contact(self):
-        return bool(self.parts)
-
-    def contact_parts(self):
-        return dict(self.parts)
-
-    def proximity(self):
-        return dict(super().proximity(), distance_guard=self.distance_guard)
 
 
 def _backend(apartment):
@@ -306,7 +257,7 @@ def _backend(apartment):
     from roboaide.resident.household import MemberPort
     people = iter(apartment["people"].items())
     _, first = next(people)
-    resident = HomeResident(m, d, first["human"], first["body"], first["posture"])
+    resident = Resident(m, d, first["human"], first["body"], first["posture"])
     members = [MemberPort(name, m, d, who["human"], who["body"], who["posture"]) for name, who in people]
     reg = Registry(places=PLACES, cameras=apartment["cameras"], static=NAMES)
     b = HomeBackend(SCENE_ID, m, d, Apartment(apartment["worlds"]), resident, reg, object_names=NAMES["objects"],

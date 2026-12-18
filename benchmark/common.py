@@ -10,6 +10,22 @@ from roboaide import paths
 HOME = paths.room_data("home", "home.json")       # room origins, openings and shell of the whole home
 
 
+# Shared assets supply both physical controls and optional readouts. Filter
+# after calibration: e.g. S05 uses the bolt row to set the sliding bolt's friction.
+# Keep every field producer, command target and observable used by a device.
+_READOUTS = frozenset({
+    "AbacusValue", "BingoBoard", "BingoDraw", "CaseLid", "ComboDials",
+    "CommodeChair", "FoldCane", "GrabBarState", "MahjongTable",
+    "RailLatch", "RampState", "ReadingStand", "RegionCount", "RollatorState",
+    "S05BoltLatch",
+})
+
+
+def device_rows(rows):
+    """Select physical scene bindings after the room has applied its mechanical calibration."""
+    return [r for r in rows if r["type"] not in _READOUTS]
+
+
 def load_home():
     with open(HOME, encoding="utf-8") as f:
         return json.load(f)

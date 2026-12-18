@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-7e3be567-9642-40e2-bedf-9fe6032da7a0
   base_seed: 40230
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-7e3be567-9642-40e2-bedf-9fe6032da7a0
-  stages:
-  - id: service
-    title: "Right lower pocket floor bears at least 80% of the upright milk carton weight; freezer drawers support their respective snacks; all fronts shut and sealed."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Crushing groceries or damaging fittings.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

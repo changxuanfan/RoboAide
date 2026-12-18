@@ -14,12 +14,12 @@ import math
 
 import mujoco
 
-from benchmark.common import asset_rows
+from benchmark.common import asset_rows, device_rows
 from benchmark.shared.keypad import feedback
 from benchmark.shared.table_radio import radio_bindings
 from roboaide.names import has
 
-from .devices import crank_rack, indicators, intercom, tv  # noqa: F401  (register the CrankRack, Intercom and S03Television behaviour types)
+from .devices import indicators, intercom, tv  # noqa: F401  (register the Intercom and S03Television behaviour types)
 from .devices.tea import tea_set
 
 INTERCOM = "shell_intercom"                 # instance names given by the shell (shell.json devices)
@@ -54,9 +54,6 @@ def make(model, data, lights=None, wiring=None):
         j = f"{FRONT_DOOR}_deadbolt"
         B.append(dict(name="front_door_deadbolt", type="StopDetent", bind=dict(joint=j, spring=j, damping=j),
                       params=dict(stops=[0.0, math.pi / 2], labels=["open", "locked"], torque=0.15)))
-    # ---- balcony crank rack (the mechanism is real; this reads travel, height and turns)
-    if has(m, "joint", "crank_rack_carrier") and has(m, "joint", "crank_rack_winch_crank"):
-        B.append(crank_rack.binding(m, data))
     # ---- laundry on the crank rack (S01 garments): each hangs by a breakable weld to the rack carrier (layout `hang_<name>`); the hook
     #      frame sits on the carrier where the hanger's hook is, so the garment comes off when lifted and can be hung back (S01 pattern)
     for e in range(m.neq):
@@ -104,7 +101,7 @@ def make(model, data, lights=None, wiring=None):
         for k, fr in Asset("fan_heater_2").meta.get("frames", {}).items():
             if has(m, "body", f"{FH}_{fr['body']}"):
                 frames[f"{FH}_{k}"] = dict(body=f"{FH}_{fr['body']}", pos=fr["pos"], quat=fr.get("quat", [1, 0, 0, 0]))
-        B.extend(devices.bindings_heater(P=FH, name="fan_heater"))
+        B.extend(devices.bindings_heater(P=FH, name="fan_heater", scan_idle=False))
     if has(m, "joint", "tv_power_key"):
         bind = dict(screen="tv_tv_screen", led="tv_tv_led", osd="tv_tv_osd", key="tv_key.press_count")
         fr = _frame(m, "tv", "tv_wall_55", "receiver")
@@ -252,7 +249,7 @@ def make(model, data, lights=None, wiring=None):
     for j, v in holds:                          # an asset that holds its own joint (its object.json row) keeps that row
         if f"{j}_hold" not in have:
             B.append(dict(name=f"{j}_hold", type="JointFriction", bind=dict(frictionloss=[j]), params=dict(value=v)))
-    return B, frames, fields
+    return device_rows(B), frames, fields
 
 
 # the tower AC's instance: its remote's templates name it as {AC}

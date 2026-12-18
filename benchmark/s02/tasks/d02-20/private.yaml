@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-76dfe747-f48e-4599-9457-7b2e5cc1f6a5
   base_seed: 40220
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-76dfe747-f48e-4599-9457-7b2e5cc1f6a5
-  stages:
-  - id: service
-    title: "At least 39 mL of the original 40 mL reaches the lower jug; less than 1 mL remains above; valve shut and insert seated."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Losing the infusion.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

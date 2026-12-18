@@ -30,26 +30,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-08b89d55-8dcd-4487-b06a-1b74c4cf3932
   base_seed: 40112
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-08b89d55-8dcd-4487-b06a-1b74c4cf3932
-  stages:
-  - id: service
-    title: Each heavy curtain is set independently at the requested level.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Switching lights or moving a sheer curtain.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

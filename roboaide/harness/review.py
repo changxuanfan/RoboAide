@@ -1,0 +1,115 @@
+"""Verify an archived recording and summarize the timeline for a human reviewer."""
+import hashlib
+import json
+import math
+import re
+import struct
+
+import numpy as np
+
+from . import records
+
+
+def _require(test, message):
+    if not test:
+        raise records.RunModeError(message)
+
+
+def _motion(source, receipt, byte_count):
+    """Validate the timeline without a scene, model, renderer or physics engine."""
+    total = receipt['perf']['steps']
+    _require(type(total) is int and total >= 0, 'Invalid step count')
+    unstable = receipt['terminated'] == 'sim_unstable'
+    with records._open_member(source, records.MOTION) as stream:
+        frames = records._frames(stream)
+        header = next(frames, None)
+        _require(header and header[0] == 0, 'Missing motion header')
+        meta = json.loads(header[1])
+        layout = re.fullmatch(r'qpos:(\d+),mocap_pos:(\d+),mocap_quat:(\d+)', meta['layout'])
+        _require(layout is not None and meta['dtype'] == records.MOTION_DTYPE, 'Unexpected motion layout')
+        q, p, r = map(int, layout.groups())
+        n = meta['n']
+        _require(n == q + p + r and n > 0 and p*4 == r*3, 'Invalid position counts')
+        hz = meta['fps']
+        _require(hz in (10, 20), 'Unexpected motion rate')
+        step = 1000 // hz
+        size = np.dtype(meta['dtype']).itemsize
+        count = end = 0
+        opening = last = None
+        for kind, payload, end in frames:
+            _require(kind in (1, 2) and len(payload) >= 8, 'Invalid motion frame')
+            t = struct.unpack_from('<d', payload)[0]
+            if not count:
+                _require(kind == 1, 'Missing opening pose')
+                opening = t
+            tick = min(count * step, total)
+            _require(abs(t - opening - tick * .001) < 1e-6 and (last is None or t > last), 'Unexpected frame timestamp')
+            if kind == 1:
+                _require(len(payload) == 8 + size*n, 'Unexpected key size')
+                values = np.frombuffer(payload, meta['dtype'], n, 8)
+            else:
+                _require(len(payload) >= 12, 'Missing delta count')
+                c = struct.unpack_from('<I', payload, 8)[0]
+                _require(len(payload) == 12 + c*(4 + size), 'Unexpected delta size')
+                ids = np.frombuffer(payload, '<u4', c, 12)
+                _require(not c or (ids[-1] < n and np.all(ids[1:] > ids[:-1])), 'Invalid pose indices')
+                values = np.frombuffer(payload, meta['dtype'], c, 12 + c*4)
+            _require(np.isfinite(values).all(), 'Nonfinite recorded pose')
+            last, count = t, count + 1
+        _require(count and end == byte_count, 'Incomplete motion frames')
+        span = (last - opening) * 1000
+        _require(abs(total - span) < 1e-3 or (unstable and 0 < total - span <= step + 1e-3), 'Missing terminal frame')
+        return dict(hz=hz, frames=count, first_s=opening, last_s=last, coordinates=n)
+
+
+def inspect(source):
+    """Check a trusted local episode directory or sealed tar. The result contains no performance verdict."""
+    result = records.read_result(source)
+    manifest = records.read_json_member(source, records.MANIFEST)
+    receipt = result.get('recording')
+    _require(result.get('state') == 'finished' and receipt and manifest.get('review') == 'video',
+             'Expected a completed video recording')
+    files = result['files']
+    expected = {records.MANIFEST, records.MOTION, records.LOG}
+    if 'cameras.zip' in files and records.debug_mode(manifest):
+        expected.add('cameras.zip')
+    _require(set(files) == expected, 'Unexpected recording members')
+    _require(manifest['task']['id'] == receipt['task_id'], 'Task and recording differ')
+    for name in expected:
+        with records._open_member(source, name) as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+            _require(files[name] == dict(bytes=stream.tell(), sha256=digest), f'Changed recording member {name}')
+    motion = _motion(source, receipt, files[records.MOTION]['bytes'])
+    calls = sounds = changes = 0
+    visual = final = None
+    temperatures = set()
+    last = -math.inf
+    with records._open_member(source, records.LOG) as stream:
+        for line in stream:
+            row = records._parse_line(line[:-1]) if line.endswith(b'\n') else None
+            _require(row is not None, 'Incomplete journal')
+            if row['k'] == 'call':
+                calls += 1
+                _require(final is None and row['call'] == calls, 'Out-of-order call')
+                final = row['over']
+                if final is not None:
+                    _require(row['steps'] == receipt['perf']['steps'], 'Terminal step mismatch')
+            elif row['k'] == 'visual':
+                _require(last <= row['t'] <= motion['last_s'] + .0001, 'Visual event outside the timeline')
+                if not changes:
+                    _require(abs(row['t'] - motion['first_s']) < .0001, 'Missing opening display state')
+                last = row['t']
+                visual = records.visual_update(visual, row)
+                for key, value in row.get('state', row.get('change', {})).items():
+                    if key.startswith('temperature:'):
+                        _require(isinstance(value, (int, float)) and math.isfinite(value), 'Invalid temperature')
+                        temperatures.add(key.removeprefix('temperature:'))
+                changes += 1
+            elif row['k'] == 'event' and row['type'] == 'sound':
+                sounds += 1
+    _require(final and final == receipt['terminated'] and changes, 'Missing terminal call or display state')
+    return dict(verified=True, task=manifest['task'].get('calibration', receipt['task_id']),
+                episode=manifest['randomization']['episode'], terminated=final, motion=motion,
+                visual_samples=changes, sounds=sounds, temperatures=sorted(temperatures),
+                debug=records.debug_mode(manifest),
+                instability=receipt.get('instability'), bytes={k: v['bytes'] for k, v in files.items()})

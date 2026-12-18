@@ -6,7 +6,9 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
+from zipfile import ZipFile
 
 
 def mesa_cpu():
@@ -44,7 +46,6 @@ def run(output):
     from smoke_tiago import MANIFEST, ROBOT, ROOT, check_inputs, require
 
     from roboaide.harness import observe, records, runner
-    from roboaide.harness.agent.main import ScriptedAgent
     from roboaide.harness.task import Task
 
     check_inputs()
@@ -55,33 +56,45 @@ def run(output):
     look = dict(tool='look', args=dict(cameras=[camera]))
     state = dict(tool='robot', args=dict(op='state', data={}))
     motion = dict(tool='robot', args=dict(op='joints', data=dict(group='head', positions=[0.05, -0.3], duration=0.20)))
-    agent = ScriptedAgent([state, look, motion, state, look, dict(tool='done')])
+    replies, elapsed = [], []
+
+    class CameraCheck:
+        def run(self, client):
+            client.hello()
+            for row in (state, look, motion, state, look, dict(tool='done')):
+                start = time.monotonic()
+                reply = client.call(row['tool'], row.get('args', {}))
+                if row is look:
+                    elapsed.append(time.monotonic() - start)
+                replies.append(reply['result'])
+
+    agent = CameraCheck()
     with tempfile.TemporaryDirectory(prefix='roboaide-look-') as root:
-        grade, ep, log = runner.run_inproc(str(folder), agent, runs_root=root, debug=True, engine='official', scene_options={'images': 'mujoco_proxy'})
+        receipt, ep, log = runner.run_inproc(str(folder), agent, runs_root=root, debug=True, engine='official', scene_options={'images': 'mujoco_proxy'})
         manifest = records.read_json_member(log, records.MANIFEST)
         mode = manifest['scene']['options']['images']
         require(not manifest['formal'] and mode == ep.b.info['images'] == 'mujoco_proxy', 'Not a diagnostic run')
         require(not ep.b.info['standin_robot'] and ep.b.info['person'] == 'old_person', 'Wrong opening')
-        require(not ep.cameras.fixed and not grade['boundary_robot']['robot_truth_leaks'], 'Unexpected observation')
-        require(grade['valid'] and not grade['success'] and grade['milestone_score'] == 0, 'Unexpected task grade')
+        require(not ep.cameras.fixed and not receipt['robot_truth_leaks'], 'Unexpected observation')
+        require(receipt['review'] == 'video', 'Missing video recording')
         require(not ep.b.unstable and not any(w.number for w in ep.b.data.warning), 'Solver warning')
-        start, first, action, end, second, done = [r['response']['result'] for r in records.records(log, 'call')]
+        start, first, action, end, second, done = replies
         require(all(r['ok'] for r in (start, first, action, end, second)) and done['finished'], 'Tool call failed')
         require(action['execution_status'] == 'completed' and not action.get('note'), 'Head motion failed')
         pan = [r['state']['joints']['head_1_joint']['q'] for r in (start, end)]
         require(abs(pan[1] - 0.05) < 0.01 and pan[1] - pan[0] > 0.04, 'Head did not turn')
-        photos = list(records.records(log, 'image'))
-        require(len(photos) == 2 and observe.JPEG_QUALITY == 85, 'Expected two Q85 images')
+        require(receipt['images_taken'] == 2 and observe.JPEG_QUALITY == 85, 'Expected two Q85 images')
         frames = {}
-        for label, reply, image in zip(('before', 'after'), (first, second), photos, strict=True):
-            require(image['backend'] == 'MujocoProxyImages' and image['camera'] == camera, 'Wrong renderer or camera')
-            require(reply['images'][0]['path'] == image['path'], 'Image record does not match look')
-            frames[label] = (Path(log) / 'workspace' / image['path']).read_bytes()
+        with ZipFile(Path(log) / 'cameras.zip') as archive:
+            for label, reply in zip(('before', 'after'), (first, second), strict=True):
+                image, = reply['images']
+                require(image['camera'] == camera, 'Wrong camera')
+                frames[label] = archive.read(Path(image['path']).name)
         require(frames['before'] != frames['after'], 'Camera image did not change')
-        report = dict(task='D02-06', formal=False, images=mode, backend=photos[0]['backend'], camera=camera,
+        report = dict(task='D02-06', formal=False, images=mode, backend=type(ep.b.images).__name__, camera=camera,
                       robot=ROBOT, manifest_sha256=MANIFEST, jpeg_quality=observe.JPEG_QUALITY,
-                      size=[photos[0]['width'], photos[0]['height']], head_pan_rad=pan, steps=grade['perf']['steps'],
-                      render_s=[p['render_wall_s'] for p in photos], task_success=False, output=str(output))
+                      size=[image['width'], image['height']], head_pan_rad=pan, steps=receipt['perf']['steps'],
+                      look_s=elapsed, output=str(output))
         output.mkdir(mode=0o700)
         for name, data in frames.items():
             (output / f'{name}.jpg').write_bytes(data)

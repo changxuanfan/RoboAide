@@ -23,30 +23,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-26a22414-dd85-4e21-926a-cdb09d504940
   base_seed: 40419
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-26a22414-dd85-4e21-926a-cdb09d504940
-  stages:
-  - id: service
-    title: Short brush released, resting with 70 to 130 percent of its weight on the right hand, under five percent
-      external support and speed below 0.02 m/s for half a second.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject a wrist displacement over 20 mm even during the grasp, a brush held against the palm or a drop
-      onto the fingers.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - f_shower_sh0_3

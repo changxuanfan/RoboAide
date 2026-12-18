@@ -1188,7 +1188,7 @@ def self_contact_table(h):
         model, data = build(dict(assets="", world=""), [h])
         mujoco.mj_forward(model, data)
         h.bind(model, data)
-        b = Body(model, data, human=h, posture="rest", record_forces=False)
+        b = Body(model, data, human=h, posture="rest")
         gs = contact_body.geoms_of(model, h.prefix)
         tag = h.prefix + "col_"
         names = {g: mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g)[len(tag):] for g in gs}
@@ -1475,7 +1475,7 @@ FINGER_ARMATURE_FLOOR = 2e-4     # kg m^2: body.yaml's finger armature (0.0002),
 MEMBER_FINGER_K = 1.0           # N*m/rad at the old person's size (x tone_scale): finger and metacarpal tone floor of every member hand (S05)
 
 
-def member_body(model, data, h, posture, slot=0, record_forces=True):
+def member_body(model, data, h, posture, slot=0):
     """The member as a dynamic body (roboaide.resident.body.Body) in a built model: mass, segment split, tone scaled to the member,
     posture tone, the member's own contact table, collision with the other people (person_bits, slot 0 or 1). posture names the
     opening (m_stand, m_sit, m_sit_sofa, m_kneel, m_lie, m_lap). The S01 resident's registration (body.body_of) is left as it was."""
@@ -1488,7 +1488,7 @@ def member_body(model, data, h, posture, slot=0, record_forces=True):
     cfg = member_cfg(model, h, posture)
     keep = dict(_bodies())
     try:
-        b = Body(model, data, human=h, posture=posture, tone_scale=tone_scale(h), record_forces=record_forces, cfg=cfg)
+        b = Body(model, data, human=h, posture=posture, tone_scale=tone_scale(h), cfg=cfg)
     finally:
         _bodies().clear()
         _bodies().update(keep)
@@ -1582,18 +1582,12 @@ def member_stepper(model, data, members):
 
 
 class MemberPort:
-    """The framework's view of one household member (MujocoBackend(members=[...])): read-outs only, like the resident's port.
-    name: how graders and logs call this person (e.g. "carer", "infant"); support: body name of what the member rests on (chair,
-    crib ...): moved_m and tilt_deg are measured in its frame (pushing the crib with the baby in it does not move the baby)."""
-    body_contact = True
+    """Physical state and draw geometry for one household member."""
 
-    def __init__(self, name, model, data, human, body, posture, support=None):
+    def __init__(self, name, model, data, human, body, posture):
         from .person import Resident
         self.name, self.prefix, self.role = name, human.prefix, human.role
         self.R = Resident(model, data, human, body, posture)
-        if support:
-            self.R._sup = model.body(support).id
-            self.R.mark_start()
 
     def after_physics(self):
         self.R.after_physics()
@@ -1606,15 +1600,6 @@ class MemberPort:
 
     def state(self):
         return dict(self.R.state(), role=self.role)
-
-    def proximity(self):
-        return self.R.proximity()
-
-    def set_robot_geoms(self, ids):
-        self.R.set_robot_geoms(ids)
-
-    def contact_parts(self):
-        return dict(self.R.parts)
 
     @property
     def human(self):

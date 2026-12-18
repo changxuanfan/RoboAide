@@ -25,29 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-b2811716-1908-4c9d-8db4-786891497214
   base_seed: 40405
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-b2811716-1908-4c9d-8db4-786891497214
-  stages:
-  - id: service
-    title: Both bench items reach the bathroom; mug upright with separate dry support beside the clean roll,
-      dish supported by the basin, original stool roll contained in laundry.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Dirty contact, lost cargo or movement of protected items. Resident or wheelchair disturbed.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s04/f_ledge_s_7_body

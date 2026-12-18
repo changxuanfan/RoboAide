@@ -8,13 +8,11 @@
     joints      the single-axis joints of roboaide/resident/joints.py: range, limit softness, stiffness, couplings are in the MJCF and
                 handled by the engine; Body scales the stiffness (tone_scale, posture tone), sets the spring zero points (from the published
                 opening, or target + offset) and the damping (damping ratio x per-axis effective inertia)
-    forces      roboaide/resident/contact_force.py records the contact force on every part against force_limits.yaml
 
 Use:
     contact_body.install(human) before building the model; after building and posing
         body = Body(model, data, human=human)          # posture="semi" etc. names the opening; "auto" recognises it
         every physics step: body.physics_step()        # = mj_step1, contact_body.friction_reference, mj_step2, body.step()
-        body.forces.summary() / body.forces.violations()
     Test helpers (tests only): calibrate, calibrate_here (the small test scene bench_scene is tests/unit/resident/rig.py).
 """
 import os
@@ -285,8 +283,8 @@ class Body:
     """The dynamic resident. The constructor modifies model in place (mass, inertia, tone, collision); the pose is unchanged. Call
     step() after every step."""
 
-    def __init__(self, model, data, human=None, prefix=None, mass=None, posture="auto", tone_scale=1.0, record_forces=True,
-                 owner=None, cfg=None, openings=None):
+    def __init__(self, model, data, human=None, prefix=None, mass=None, posture="auto", tone_scale=1.0,
+                 cfg=None, openings=None):
         self.m, self.d = model, data
         self.openings = openings        # the scene's published openings file (joints.opening_if_at), or None
         self.prefix = prefix if prefix is not None else (human.prefix if human is not None else "p_")
@@ -331,10 +329,6 @@ class Body:
         self._setup_blend(human)
         self.update_shape(force=True)
         mujoco.mj_forward(model, data)
-        self.forces = None
-        if record_forces:
-            from .contact_force import Recorder
-            self.forces = Recorder(model, data, P, owner=owner)
         _BODIES[id(model)] = self
 
     # ---- parameters
@@ -620,15 +614,9 @@ class Body:
             self.step()
 
     def step(self):
-        """Call after mj_step: blend the sitting collision geoms by the current joint angles, record forces.
-        Sleep (MuJoCo documentation, Simulation, "Sleeping islands"): while the resident's tree sleeps only forces are recorded."""
-        if self._asleep():
-            if self.forces is not None:
-                self.forces.step()
-            return
-        self.update_shape()
-        if self.forces is not None:
-            self.forces.step()
+        """Update the posture-dependent collision geometry after each awake step."""
+        if not self._asleep():
+            self.update_shape()
 
     def _asleep(self):
         """Whether the resident's tree is asleep now (sleep enabled and d.tree_asleep[tree] >= 0; MuJoCo 4: < 0 = awake)."""

@@ -21,38 +21,8 @@ initial_state:
   canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
   service: D06-10
   scene_state: nursery_glider
-  setup:
-    outcomes:
-    - packet
-    hold: 0.5
-    land:
-      cart_diaper_2_body: changing_dresser_pad_
-      cart_cream_jar_body: changing_dresser_pad_
+  setup: {}
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
   base_seed: 40610
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-78466cdd-81ed-44f4-93b8-4794d307369a
-  stages:
-  - id: service
-    title: Top diaper and upright jar separately borne by pad, centers over 8 cm apart without overlap; lower two
-      stay within 4 cm; flap at least 1.50 rad.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject lifting the stack, placing cream on the diaper or taking the wipes away.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

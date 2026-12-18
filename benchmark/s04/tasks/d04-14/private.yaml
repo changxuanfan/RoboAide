@@ -24,29 +24,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-6eea136c-ad12-4c16-b6d0-bb7cfd07b2a9
   base_seed: 40414
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-6eea136c-ad12-4c16-b6d0-bb7cfd07b2a9
-  stages:
-  - id: service
-    title: Clean lid items reach separate dry supports before the bins are used; stool towel in laundry; jar supported
-      inside the door-side bucket and sponge inside the basin-side bucket; both lids closed.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject dropping a clean item into a bin even if retrieved, swapping the rolls or mixing the two discards.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - f_ledge_s_7

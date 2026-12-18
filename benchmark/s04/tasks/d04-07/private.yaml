@@ -26,27 +26,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-1d2f8ef4-e61a-4e62-82a8-6e00700acbe1
   base_seed: 40407
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-1d2f8ef4-e61a-4e62-82a8-6e00700acbe1
-  stages:
-  - id: service
-    title: Exactly one reduced flush discharges more than 2 L; no full flush and neither flushing nor refilling
-      at the end.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Full, repeated or dry activation, water overflow or supply interruption.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

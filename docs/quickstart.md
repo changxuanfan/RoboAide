@@ -52,6 +52,6 @@ To test the source without installing anything, run `python3 -IBS tools/smoke_ca
 
 ## What this verifies
 
-The catalog checks request integrity. It does not run a scene, test a robot, connect to a service or produce a benchmark score. Installing the full project is a different operation. The public request catalog does not include evaluator definitions, a compatible simulator asset pack, robot models or controller weights. An earlier asset release is not a substitute.
+The catalog checks request integrity. It does not run a scene, test a robot, connect to a service or produce a benchmark score. Installing the full project is a different operation. The public request catalog does not include a compatible simulator asset pack, robot models or controller weights. An earlier asset release is not a substitute.
 
-[Check the development grader](install.md#check-the-development-grader) · [Back to RoboAide](../README.md)
+[Validate request files](install.md#validate-the-request-files) · [Back to RoboAide](../README.md)

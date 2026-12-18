@@ -80,7 +80,6 @@ class RecoveryModes(unittest.TestCase):
     def test_recovery_never_executes_agent_python(self):
         ep = Episode(task(), World(), records.EpisodeRecords(self.root))
         self.addCleanup(ep.log.close)
-        ep.grader = Mock()
         response = dict(result=dict(ok=True, exit_code=0, stdout='first execution'))
         row = dict(call=1, tool='run_code', args=dict(code='raise Exception()'), key='same',
                    response=response, state_hash=ep.b.state_hash())
@@ -162,7 +161,7 @@ class RecoveryModes(unittest.TestCase):
         ep.log.close()
         point = records.EpisodeRecords.rewind(self.root)
         self.assertEqual((point['which'], point['state']['cur_call'], point['finished_after']), ('latest', 4, 1))
-        records.write_result(self.root, dict(state='finished', grade={'valid': True}))
+        records.write_result(self.root, dict(state='finished', recording={'review': 'video'}))
         records.finish(self.root)
         self.assertFalse(path.exists())
 

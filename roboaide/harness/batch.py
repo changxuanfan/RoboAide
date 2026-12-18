@@ -247,8 +247,7 @@ def _index_line(cfg, ep, tasks_root, tar, previous=None):
         raise records.SealError(f"{tar} failed depth archive verification")
     res = records.read_result(tar)
     g = records.outcome(res)
-    pending = g.get("graded") is False
-    if res["state"] != "finished" or g["task_id"] != task_id or (not pending and not isinstance(g["valid"], bool)):
+    if res["state"] != "finished" or g["task_id"] != task_id or g.get("review") != "video":
         raise records.SealError(f"{tar} has no finished result for this task")
     if previous is None or mode == "quantized":
         # A crash after sealing but before indexing leaves no outer checksum. Verify the embedded ones.
@@ -257,10 +256,8 @@ def _index_line(cfg, ep, tasks_root, tar, previous=None):
                 sha = hashlib.file_digest(f, "sha256").hexdigest()
                 if res["files"][member] != dict(bytes=f.tell(), sha256=sha):
                     raise records.SealError(f"{tar} has a damaged {member}")
-    row = dict(ep, name=config.episode_name(ep), state=res["state"], terminated=g["terminated"], valid=g.get("valid"), premise_ok=g.get("premise_ok"), success=g.get("success"),
-               milestone_score=g.get("milestone_score"), efficiency=g["efficiency"], file=os.path.basename(tar), bytes=size, sha256=digest)
-    if pending:
-        row["graded"] = False
+    row = dict(ep, name=config.episode_name(ep), state=res["state"], terminated=g["terminated"], review="video",
+               efficiency=g["efficiency"], file=os.path.basename(tar), bytes=size, sha256=digest)
     from .task import DEVELOPMENT
     calibration = DEVELOPMENT.get(cfg["scene"], {}).get(ep["task"])
     if calibration:
@@ -451,7 +448,7 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
                         _sync_directory(folder)
                         shutil.rmtree(original)
                     done[name] = row
-                    status = "recorded, awaiting offline grade" if row.get("graded") is False else f"success={row['success']}  score={row['milestone_score']}"
+                    status = "recorded"
                     say(f"{name}: {row['terminated']}  {status}  {round(time.time() - t0)} s  {row['bytes'] // 1024} KB")
 
     # Propagate unexpected worker failures, including errors writing the index, to the caller.

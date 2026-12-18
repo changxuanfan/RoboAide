@@ -1,14 +1,14 @@
 """Behaviour bindings and named frames of the S04 care bathroom.
 
 Every device's state lives in the behaviour layer (roboaide.behaviors); this table says which joints, frames and lights each
-behaviour reads and writes. The shower's suction handle and seat are read by devices.shower.Shower in the backend.
+behaviour reads and writes. The legacy suction handle receives its forces through devices.shower.Shower.
 """
 import math
 
 import mujoco
 
 import roboaide.behaviors.library  # noqa: F401  (ToiletFlush, SoftClose, FloorDrain, SuctionCup, ...)
-from benchmark.common import asset_rows
+from benchmark.common import asset_rows, device_rows
 from roboaide.behaviors import devices
 from roboaide.physics.asset import description
 
@@ -138,21 +138,10 @@ def functional(model):
         P = first(obj)
         if P and has_b(f"{P}_s0_sheet"):
             out += devices.bindings_dispenser(obj, P=P, name=name, count=60)
-    # hearing aid case (mirror cabinet): lid + catch, both aids counted in their slots
-    P = first("hearing_aid_case")
-    if P and has_b(f"{P}_aid_l_aid"):
-        out += devices.bindings_hearing_case(P=P, name="hearing_case", aids={"l": f"{P}_aid_l_aid", "r": f"{P}_aid_r_aid"})
-    # glasses case (vanity top drawer): bistable lid; the reading glasses (vanity deck) counted when they are in the case
-    P = first("glasses_case")
-    g = _root(model, "reading_glasses")
-    if P and has_j(f"{P}_lid"):
-        out += devices.bindings_glasses_case(P=P, name="glasses_case", glasses={"glasses": g} if g else None)
-    # blister card (mirror cabinet pill drawer) with 10 tablets; the press (vanity bottom drawer) pops them; the catch drawer counts them
-    card, press, drawer = first("blister_card"), first("blister_box"), first("blister_box_drawer")
+    # blister card (mirror cabinet pill drawer) with 10 tablets; the press (vanity bottom drawer) pops them
+    card, press = first("blister_card"), first("blister_box")
     if card and has_b(f"{card}_p0_pill"):
         out += devices.bindings_blister(card, press=press if press and has_b(f"{press}_plunger") else None, name="blister_pop")
-        if drawer and has_b(f"{drawer}_drawer"):
-            out += devices.bindings_drawer_count([f"{card}_p{i}_pill" for i in range(10)], drawer=drawer, name="blister_drawer")
     # the pocket radio on the WC shelf (battery, no cord): red power key, 12-step volume knob
     if has_j("f_wc_shelf_2_power") and has_j("f_wc_shelf_2_volume"):
         out += [dict(name="f_wc_shelf_2_power", type="SpringReturnButton", bind=dict(joint="f_wc_shelf_2_power"), params=dict(force=4.5)),
@@ -168,9 +157,6 @@ def functional(model):
         out.append(dict(name="bath_fan", type="OnOffAppliance", bind=dict(switch=["bath_fan_switch.on"], spin_force="bath_fan_blades",
                      spin_vel="bath_fan_blades", at="bath_fan_body"), params=dict(rpm=1500.0, watts=8.0, gain=0.005, torque_max=0.05,
                      sound_on="", sound_off="", sound_running="fan", sound_period_s=5.0, running_db=40.0, running_db_min=40.0)))
-    # the denture case on the vanity shelf: flip lid held by the release latch
-    if has_j("wash_denture_case_lid"):
-        out.append(dict(name="denture_case", type="CaseLid", bind=dict(lid="wash_denture_case_lid", catch="wash_denture_case_release")))
     # body lotion pump (mirror cabinet): pump press doses (library.care_aids DosePump, no lock)
     P = first("lotion_pump")
     if P and has_j(f"{P}_press"):
@@ -283,7 +269,7 @@ def make(model, lighting_mode, preset=None):
     if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "f_floor_0_lid_hinge") >= 0:
         out.append(dict(name="bin_soft", type="SoftClose", bind=dict(joint="f_floor_0_lid_hinge", vel="f_floor_0_lid_hinge", damping="f_floor_0_lid_hinge"),
                         params=dict(close_damping=0.35, open_damping=0.12)))
-    # the suction grab bar on the landing tile (load_bearing_aids SuctionCup x2 + GrabBarState): prepare-shower's @s04.handle_secure reads it
+    # the suction grab bar on the landing tile (two independent SuctionCup actuators)
     if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_handle_bar") >= 0:
         from roboaide.behaviors.library import load_bearing_aids
         out.extend(load_bearing_aids.bindings_suction_bar("shower_handle", surfaces={"landing": "shower_mount/face"},
@@ -404,4 +390,4 @@ def make(model, lighting_mode, preset=None):
                  ("f_floor_3_zero_ring", 0.08)):                                         # bathroom scale zero ring
         if has_joint(j):
             out.append(dict(name=f"{j}_hold", type="JointFriction", bind=dict(frictionloss=[j]), params=dict(value=v)))
-    return out
+    return device_rows(out)

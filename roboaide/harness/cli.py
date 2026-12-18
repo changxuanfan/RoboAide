@@ -1,26 +1,4 @@
-"""Command line: python -m roboaide.harness <command>.
-
-    validate [task dir ...]         checks task files (all under benchmark/ when no directory is given); --deep also builds the scene,
-                                    checks the keys of state quantities and evaluates every predicate once
-    validate services --public     check public requests, without private definitions or a simulator
-    validate services              check development definitions with installed simulator packages
-    synthetic services             check examples with scene-name validation
-    describe <task dir>             prints the generated grading description
-    run <batch.yaml> [--dry-run]    checks a batch configuration and prints the plan; without --dry-run runs the batch (or continues it)
-    run <task dir> --script F.json  runs one episode with a scripted agent (multiprocess, isolated); --robot-model uses a real model;
-                                    --robot changes the robot, --profile the tool profile, --images the image backend, --budget-s the
-                                    budget (all written to the manifest)
-    review <dir or tar>             inspect production motion, contact and instability records without replay
-    grade <dir or tar>              score a production run or batch offline, writing JSON lines to stdout
-    replay <episode dir>            explicitly re-simulate a production run or check an existing Debug grade
-    resume <episode dir>            continues an interrupted episode
-    synthetic [task dir ...]        checks the grading logic with the hand-written traces a task carries
-    catalog                         prints the catalogue of predicates, operators, metrics and constants (Markdown)
-    sandbox                         reports the isolation means available on this machine
-    fetch [--check] [--assets-from URL|dir] [--assets-only] [--assets-dir DIR]
-                                    checks local files; without --check it may also download robot inputs or listed asset shards.
-                                    A file check is not a scene test. For asset-free grading examples, run python -m roboaide.examples.
-"""
+"""Record robot episodes and inspect the video inputs without stepping physics."""
 import argparse
 import json
 import os
@@ -77,7 +55,7 @@ def cmd_validate(a):
             extra = ""
             if a.deep:
                 extra = "; deep check " + deep_check(t)
-            print(f"PASS  {os.path.relpath(td, ROOT)}  [{t.meta['class']}/{t.meta['split']}, {len(t.grader.stages)} stages, {len(t.grader.atoms)} predicates]{extra}")
+            print(f"PASS  {os.path.relpath(td, ROOT)}  [{t.meta['class']}/{t.meta['split']}]{extra}")
         except TaskError as e:
             bad += 1
             print(f"FAIL  {e}")
@@ -88,19 +66,12 @@ def cmd_validate(a):
 
 
 def deep_check(task):
-    """Builds the scene once and evaluates every predicate the task uses (checks that the state-quantity keys, objects and frames really exist)."""
-    from .records import EpisodeRecords
-    from .runner import build_episode, realize
-    m = dict(task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, 0),
-             scene=dict(options=task.meta.get("scene_options", {})), config=dict(overrides={}))
-    ep = build_episode(None, m, log=EpisodeRecords(None))
-    keys = set(ep.b.obs_keys())
-    for key, (name, params) in ep.grader.atoms.items():
-        if name == "obs" and params["key"] not in keys:
-            from .agent.schema import suggest
-            raise SystemExit(f"FAIL  {task.dir}: state quantity {params['key']!r} does not exist{suggest(params['key'], keys)}")
-    ep.begin()
-    return f"passed ({len(ep.grader.atoms)} predicates evaluated once each, {len(keys)} state quantities)"
+    """Build the registered physical opening."""
+    from .runner import build_backend, realize
+    b, _ = build_backend(task, realize(task, 0), task.meta.get("scene_options", {}))
+    if b.unstable:
+        raise RuntimeError("Unstable scene opening")
+    return f"passed ({b.model.nbody} bodies)"
 
 
 def cmd_describe(a):
@@ -200,188 +171,24 @@ def cmd_run(a):
         raise SystemExit("give --script or --robot-model")
     ov = dict(kv.split("=") for kv in a.set or ())
     so = {k: v for k, v in (("robot", a.robot), ("images", a.images), ("render_device", a.render_device)) if v}
-    run_dir, grade = runner.run_task(a.task, robot, episode=a.episode, runs_root=a.runs, overrides={k: float(v) if "." in v else int(v) for k, v in ov.items()},
+    run_dir, receipt = runner.run_task(a.task, robot, episode=a.episode, runs_root=a.runs, overrides={k: float(v) if "." in v else int(v) for k, v in ov.items()},
                                      scene_options=so or None, tool_profile=a.profile, budget=dict(time_s=a.budget_s) if a.budget_s else None,
                                      debug=getattr(a, "debug", False), engine=getattr(a, "engine", None))
-    from .grader import summary_line
-    print("episode folder:", run_dir)
-    if grade.get("graded") is False:
-        print("Recorded. Awaiting offline grading.")
-        return 0
-    print(summary_line(grade) if grade.get("valid") else f"invalid: {grade}")
-    return 0 if grade.get("valid") else 2
-
-
-def cmd_grade(a):
-    import contextlib
-    import sys
-
-    from roboaide.acceleration import fast_devices
-
-    from .production_grade import reports
-    try:
-        with contextlib.ExitStack() as stack:
-            output = stack.enter_context(open(a.output, "x", encoding="utf-8")) if a.output else sys.stdout
-            stack.enter_context(contextlib.redirect_stdout(sys.stderr))
-            if a.fast_devices:
-                stack.enter_context(fast_devices())
-            for result in reports(a.run_dir, reuse=a.reuse, review_only=a.review_only):
-                print(json.dumps(result, ensure_ascii=False, allow_nan=False), file=output, flush=True)
-    except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
-        print(f"Cannot read or grade recording: {exc}", file=sys.stderr)
-        return 2
-    return 0
-
-
-def cmd_replay(a):
-    from .runner import replay
-    r = replay(a.run_dir)
-    if "graded" in r:
-        print(json.dumps(r, ensure_ascii=False, allow_nan=False))
-        return 0 if r["verified"] else 2
-    if r.get("scene_changed"):
-        for key in ("model_fingerprint", "assets_digest", "asset_manifest_sha256"):
-            pair = r[key]
-            if pair["logged"] is not None and pair["logged"] != pair["replayed"]:
-                print(f"note: scene changed ({key}: {pair['logged']} -> {pair['replayed'] or '<unreadable>'})")
-    print(("match" if r["match"] else "MISMATCH") + f": {r['calls']} calls, {r['steps']} steps; {len(r['grade_diffs'])} grade differences, "
-          f"{len(r['state_hash_mismatches'])} state hash mismatches")
-    for d in r["grade_diffs"][:20]:
-        print("  ", d)
-    for d in r["state_hash_mismatches"][:20]:
-        print(f"  call {d['call']}: state hash logged {d['logged'] or '<missing>'}, replayed {d['replayed'] or '<missing>'}")
-    return 0 if r["match"] else 1
+    print(run_dir)
+    print(json.dumps(receipt, ensure_ascii=False))
+    return 0 if receipt.get("review") == "video" else 2
 
 
 def cmd_resume(a):
-    from .grader import summary_line
     from .runner import resume
-    g = resume(a.run_dir)
-    if g.get("graded") is False:
-        print("Recorded. Awaiting offline grading.")
-        return 0
-    print(summary_line(g) if g.get("valid") else f"invalid: {g}")
-    return 0 if g.get("valid") else 2
+    receipt = resume(a.run_dir)
+    print(json.dumps(receipt, ensure_ascii=False))
+    return 0 if receipt.get("review") == "video" else 2
 
 
-def cmd_synthetic(a):
-    from .grader import check_task
-    from .task import PRIVATE_FILE, SYNTHETIC_FILE, Task
-    folders = _tasks(a.paths)
-    if not folders or any(not os.path.isfile(os.path.join(td, name)) for td in folders for name in (PRIVATE_FILE, SYNTHETIC_FILE)):
-        raise SystemExit("Synthetic grading check development definitions with installed simulator packages and fixtures; public requests are not scores.")
-    bad = 0
-    for td in folders:
-        t = Task(td)
-        if not (t.synthetic() or {}).get("cases"):
-            raise SystemExit("No synthetic grading cases in the supplied fixture")
-        for name, ok, msg in check_task(t):
-            bad += not ok
-            print(f"{'PASS' if ok else 'FAIL'}  {t.id} / {name}  {msg}")
-    return 1 if bad else 0
-
-
-def catalog_markdown():
-    """The catalogue of predicates, operators, metrics and constants as Markdown, generated from the code (command `catalog`)."""
-    from roboaide.harness import predicates, rules
-    from roboaide.harness.grader import GLOBAL_FAIL_RULES, METRICS
-
-    parameter_kinds = {
-        "object": "object name",
-        "surface": "object or fixed furniture",
-        "frame": "frame or object",
-        "region": "region name",
-        "obs": "state-quantity key",
-        "joint": "joint name",
-        "level": "level name",
-        "const": "constant or literal",
-        "str": "string",
-        "list": "list",
-        "posture": "list of posture names",
-        "any": "any",
-    }
-
-    def parameter_list(params):
-        parts = []
-        for name, (kind, required, description, *_) in params.items():
-            optional = "" if required else ", optional"
-            parts.append(f"`{name}` ({parameter_kinds[kind]}{optional}) {description}")
-        return "; ".join(parts) or "none"
-
-    lines = ["### State predicates", "", "| Predicate | Parameters | Meaning |", "|---|---|---|"]
-    for name, atom in predicates.ATOMS.items():
-        lines.append(f"| `{name}` | {parameter_list(atom['params'])} | {atom['doc']} |")
-
-    lines += [
-        "",
-        "### Combinations and temporal operators",
-        "",
-        "| Operator | Meaning |",
-        "|---|---|",
-        "| `all` / `any` / `not` | Boolean combinations. When the subformulas are state formulas they combine "
-        "sample by sample, and the result is a state formula |",
-        f"| `event` | {predicates.EVENT_DOC} |",
-    ]
-    for name, meaning in predicates.TEMPORAL_OPS.items():
-        lines.append(f"| `{name}` | {meaning} |")
-
-    lines += [
-        "",
-        "### Global failure rules (every task carries them)",
-        "",
-        "| Id | Rule | When it fires |",
-        "|---|---|---|",
-    ]
-    for rule in GLOBAL_FAIL_RULES:
-        outcome = "the episode ends at once" if rule["terminal"] else "goes on, success is no"
-        lines.append(f"| {rule['id']} | {rule['desc']} | {outcome} |")
-
-    lines += [
-        "",
-        "### Safety and efficiency metrics (reported every episode, in safety.metrics of grade.json)",
-        "",
-        "| Metric | Unit | Category | Meaning |",
-        "|---|---|---|---|",
-    ]
-    for name, (unit, category, meaning) in METRICS.items():
-        lines.append(f"| `{name}` | {unit} | {category} | {meaning} |")
-
-    lines += [
-        "",
-        "### Named constants (rules.py; tasks refer to them as `const:name`)",
-        "",
-        "| Name | Value | Unit | Meaning |",
-        "|---|---|---|---|",
-    ]
-    for name, (value, unit, meaning) in rules.CONSTANTS.items():
-        lines.append(f"| `{name}` | {value} | {unit} | {meaning} |")
-
-    lines += [
-        "",
-        "### Resident personas (up to one supported modifier; the resident is a passive body, so a persona "
-        "sets only the label and the usable hands)",
-        "",
-        "| Code | Persona | English name | Usable hands |",
-        "|---|---|---|---|",
-    ]
-    for code, persona in rules.PERSONAS.items():
-        hands = ", ".join(persona["hands"])
-        lines.append(f"| {code} | {persona['label']} | `{persona['resident']}` | {hands} |")
-
-    lines += ["", "| Modifier | Meaning | What the harness changes |", "|---|---|---|"]
-    for name, modifier in rules.MODIFIERS.items():
-        changes = ", ".join(f"{key}={value}" for key, value in modifier.items() if key != "label")
-        lines.append(f"| `{name}` | {modifier['label']} | {changes or '- (only a label)'} |")
-    lines += [
-        "",
-        "How to write it: role card `persona: P1`, optionally `modifier: hemiplegia`; "
-        "randomization `persona_variants: [P1, P1+hemiplegia]`.",
-    ]
-    return "\n".join(lines)
-
-
-def cmd_catalog(a):
-    print(catalog_markdown())
+def cmd_review(a):
+    from .review import inspect
+    print(json.dumps(inspect(a.run_dir), ensure_ascii=False, indent=2))
     return 0
 
 
@@ -439,7 +246,7 @@ def main(argv=None):
     p.add_argument("--robot-model"); p.add_argument("--robot-api", default="anthropic", choices=["anthropic", "chat"]); p.add_argument("--robot-key-env", default="ANTHROPIC_API_KEY")
     p.add_argument("--robot-url"); p.add_argument("--effort")
     p.add_argument("--engine", choices=("rm", "official"), help="default RM with native dispatch")
-    p.add_argument("--debug", action="store_true", help="retain full replies and the workspace for inspection")
+    p.add_argument("--debug", action="store_true", help="retain requested RGB and depth images after the run")
     p.add_argument("--set", action="append", help="override a constant: name=value (written to the manifest)")
     p.add_argument("--robot", help="change the robot (scene option robot): stretch3 / tiago_dual / rby1a / g1; the task file's when not given")
     p.add_argument("--profile", help="change the tool profile: standard (the robot's own interface) / standin_skills (the scripted stand-in of the tests); the task file's when not given")
@@ -449,20 +256,12 @@ def main(argv=None):
     p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
     p.add_argument("--cores", type=int, help="batch only: planning budget for depth rays (default up to 32); does not cap processes or MuJoCo threads")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)
-    p = sub.add_parser("grade", help="score a trusted production directory, tar or batch offline")
+    p = sub.add_parser("review", help="verify motion and summarize the saved video timeline")
     p.add_argument("run_dir")
-    p.add_argument("--fast-devices", action="store_true", help="use the original compiled device dispatch")
-    p.add_argument("--output", help="new JSON Lines file, defaults to stdout")
-    p.add_argument("--reuse", help="trusted prior grade JSONL, score only recordings missing a matching verified result")
-    p.set_defaults(fn=cmd_grade, review_only=False)
-    p = sub.add_parser("review", help="report production facts without simulation or scoring")
+    p.set_defaults(fn=cmd_review)
+    p = sub.add_parser("resume")
     p.add_argument("run_dir")
-    p.add_argument("--output", help="new JSON Lines file, defaults to stdout")
-    p.set_defaults(fn=cmd_grade, fast_devices=False, reuse=None, review_only=True)
-    p = sub.add_parser("replay"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_replay)
-    p = sub.add_parser("resume"); p.add_argument("run_dir"); p.set_defaults(fn=cmd_resume)
-    p = sub.add_parser("synthetic"); p.add_argument("paths", nargs="*"); p.set_defaults(fn=cmd_synthetic)
-    p = sub.add_parser("catalog"); p.set_defaults(fn=cmd_catalog)
+    p.set_defaults(fn=cmd_resume)
     p = sub.add_parser("sandbox"); p.set_defaults(fn=cmd_sandbox)
     p = sub.add_parser("fetch"); p.add_argument("--check", action="store_true")
     p.add_argument("--assets-from", help="where the asset shards are: a URL base or a local folder (default: the dataset URL in roboaide/data/asset_release.json)")

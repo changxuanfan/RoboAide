@@ -24,26 +24,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-9138a8e6-29df-47c3-a7ed-2db2a59dfc70
   base_seed: 40321
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-9138a8e6-29df-47c3-a7ed-2db2a59dfc70
-  stages:
-  - id: service
-    title: Both brakes hold, each grip is locked in the next hole, the seat is raised and the basket stays attached.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Leaving a pin loose, dropping the basket or tipping the walker.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

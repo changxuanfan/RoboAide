@@ -60,9 +60,6 @@ def inventory(folder, archive=False):
                   file_bytes=sizes, log_rows=lines, motion_frames=frames, motion_bytes=motion)
     if packed:
         result['estimated_depth_payload_bytes'] = packed
-    if files['contacts.jsonl']:
-        from roboaide.harness.contact_events import review
-        result['contacts'] = review(folder)
     return result
 
 

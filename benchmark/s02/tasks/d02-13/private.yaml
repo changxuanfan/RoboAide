@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-19fea232-68b6-4632-ae69-1a4476b1550c
   base_seed: 40213
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-19fea232-68b6-4632-ae69-1a4476b1550c
-  stages:
-  - id: service
-    title: "Both tins and packet from the top deck stand on the prep counter; tall lid seated; rice bowl bearing the roll and loose spoon beside it on the top deck; cart remains parked."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Loss of food or loose lid.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

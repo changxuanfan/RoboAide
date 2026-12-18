@@ -206,7 +206,7 @@ cdef class Plan:
         self.clock = getattr(w, '_clock', None)
         self.order, self.gates, self.qpos = w._order, gates, w.data.qpos
         if gates is None:
-            rows = [Row(entry, (None, None), self.qpos) for entry in w._order]
+            rows = [Row(entry, getattr(entry[0], "_weld_gate", (None, None)), self.qpos) for entry in w._order]
         else:
             rows = [Row(entry, gate, self.qpos) for entry, gate in zip(w._order, gates, strict=True)]
         # JointFriction only writes at setup. Keep the binding for snapshots.

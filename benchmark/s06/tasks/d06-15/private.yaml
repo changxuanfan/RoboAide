@@ -22,38 +22,8 @@ initial_state:
   service: D06-15
   scene_state: nursery_glider_rx
   setup:
-    outcomes:
-    - restore
-    hold: 0.5
-    land:
-      teether_ring_body: hand
-    palm: teether_ring_body
     place: {}
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-70620647-4563-4766-b520-414b227d4b4b
   base_seed: 40615
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-70620647-4563-4766-b520-414b227d4b4b
-  stages:
-  - id: service
-    title: Original drawer ring delivered to mother's right palm only after latch; pacifier stays within 4 cm of
-      its drawer-relative start.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject a duplicate ring or any lower-drawer opening.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

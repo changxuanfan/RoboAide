@@ -473,6 +473,96 @@ class World:
             if r in writers:
                 writers[r](v)
 
+        if "force" in bind or "forces" in bind:
+            self._bind_weld_sleep(beh, info)
+
+    def _bind_weld_sleep(self, beh, info):
+        """Skip a settled attachment only while its entire set of inputs stays unchanged.
+
+        Tree wake-up is the first check. The normal dispatch loop still runs a
+        full step and compares state before sleeping, so grace/hold/settling
+        timers finish even if the attached bodies have stopped moving.
+        """
+        from .devices import DetachableLid, Hanging, PressFitPlug, SheetDispenser
+
+        if type(self) is not World or type(beh) not in (DetachableLid, Hanging, PressFitPlug, SheetDispenser):
+            return
+        m, d = self.model, self.data
+        ids, bodies, geometry = set(), set(), []
+        for role, port in beh.inputs.items():
+            if role not in info:
+                continue
+            for item in _targets(info[role]) if port.many else (info[role],):
+                name = item["name"]
+                if port.kind == "constraint_force":
+                    eid = m.equality(name).id
+                    if int(m.eq_objtype[eid]) != int(mujoco.mjtObj.mjOBJ_BODY):
+                        return
+                    ids.add(eid)
+                    bodies.update((int(m.eq_obj1id[eid]), int(m.eq_obj2id[eid])))
+                    continue
+                body = item.get("body", name)
+                if not body:
+                    return
+                bid = m.body(body).id
+                bodies.add(bid)
+                if port.kind == "joint_pos":
+                    adr = m.jnt_qposadr[m.joint(name).id]
+                    geometry.append(d.qpos[adr:adr + 1])
+                elif port.kind in ("body_pose", "frame_pose"):
+                    if port.kind == "frame_pose":
+                        # Match _frame's resolution order. An array offset may alias mutable input.
+                        if name in self.frames:
+                            if type(self.frames[name].get("pos", ())) not in (tuple, list):
+                                return
+                        elif (site := mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, name)) >= 0:
+                            geometry.extend((d.site_xpos[site], d.site_xmat[site]))
+                            continue
+                    geometry.extend((d.xpos[bid], d.xmat[bid]))
+                else:
+                    return
+        trees = tuple(sorted({int(m.body_treeid[i]) for i in bodies if i >= 0 and m.body_treeid[i] >= 0}))
+        if not ids or not trees:
+            return
+        ids = tuple(sorted(ids))
+        single = ids[0] if len(ids) == 1 else None
+        active = d.eq_active
+        cs = contacts.Contacts.of(m, d)
+        geometry = tuple(a.tobytes for a in geometry)
+        saved = previous = None
+        attached = {Hanging: "hanging", DetachableLid: "attached"}.get(type(beh))
+        clock = dict(beh._readers).get("t")
+        gate = dict(dormant=False)
+
+        def changed():
+            nonlocal saved, previous
+            if cs.CHECK_HELD or "step" in vars(beh):
+                return True
+            # Keep the first synchronization after a writer. Compare the
+            # recorded forces and actual frame inputs, even within a tick.
+            if not cs._held:
+                cs._sync()
+            if cs._just is not None and any(t in trees for t in cs._just):
+                return True  # live rows may still coexist with the new record
+            if single is not None:
+                forces = bool(active[single]), cs._eq.get(single)
+            else:
+                forces = tuple((bool(active[e]), cs._eq.get(e)) for e in ids)
+            poses = () if attached and beh.s[attached] else tuple(read() for read in geometry)
+            current = beh.s, beh.p, forces, poses
+            was = previous
+            previous = self.k
+            if was != self.k - beh._every or saved != current:
+                saved = copy.deepcopy(current)
+                return True
+            # SheetDispenser uses its clock when logging a pull or a command.
+            if clock is not None and gate["dormant"]:
+                beh._inp["t"] = clock()
+            return False
+
+        gate["external"] = changed
+        beh._weld_gate = trees, gate
+
     def _info(self, kind, t):
         m, d = self.model, self.data
         if kind.startswith("joint"):
@@ -589,7 +679,7 @@ class World:
             if not isinstance(t, (list, tuple)) or len(t) != 2:
                 raise BindingError(f"{who}: a contact force port binds [body, body], got {t!r}")
             self._cports.append((self._subtree(t[0], who), self._subtree(t[1], who)))
-            return partial(self._contact, len(self._cports) - 1), dict(name=list(t))
+            return self._contact_reader(len(self._cports) - 1), dict(name=list(t))
         if kind == "constraint_force":
             e = self._id("equality", t, who)
             if int(m.eq_type[e]) != int(mujoco.mjtEq.mjEQ_WELD):
@@ -597,18 +687,62 @@ class World:
             return partial(self._eqforce, e), self._info(kind, t)
         raise BindingError(f"{who}: no input port kind {kind!r}; available: {sorted(IN_KINDS)}")
 
+    def _contact_reader(self, i):
+        """Skip only empty membership for two sleeping subtrees, never a force."""
+        direct = partial(self._contact, i)
+        if type(self) is not World:
+            return direct
+        m, d = self.model, self.data
+        a, b = self._cports[i]
+        tree = m.body_treeid
+        trees = tuple(int(t) for t in np.unique(tree[a | b]) if t >= 0)
+        # A fixed counterpart is fine, but mocap can move independently.
+        static = (a | b) & (tree < 0)
+        if not trees or ((a & static).any() and (b & static).any()):
+            return direct
+        if (m.body_mocapid[m.body_rootid[static]] >= 0).any():
+            return direct
+        cs, awake = contacts.Contacts.of(m, d), d.tree_awake
+        empty = None
+
+        def read():
+            nonlocal empty
+            if not cs._scope or cs.CHECK_HELD or any(awake[t] for t in trees):
+                return direct()
+            if not cs._held:
+                cs._sync()
+            # A transition can leave the final live rows in place for this tick.
+            if cs._prev is None or cs._just is not None or cs._cache is not None:
+                return direct()
+            # Neither sleeping body can gain a live contact without waking.
+            # Recorded row membership is invalidated by reset, restore and
+            # any change of the sleeping contact records.
+            if empty == cs._ver:
+                return 0.0
+            table = cs.table()
+            if not table.n or not len(self._contact_rows(table)[i]):
+                empty = cs._ver
+                return 0.0
+            return direct()
+
+        return read
+
     def _contact(self, i):
         T = contacts.table(self.model, self.data)           # live and asleep contacts alike (roboaide/physics/contacts.py)
         if T.n == 0:
             return 0.0
-        held = T.__dict__.setdefault("_port_rows", {})      # kept on the table: valid for its step, never part of a checkpoint
-        rows = held.get(id(self))
-        if rows is None:
-            rows = held[id(self)] = self._port_rows(T)
+        rows = self._contact_rows(T)
         f = 0.0                                             # as Table.normal_between: the rows in table order, summed one by one
         for r in rows[i]:
             f += T.normal(r)
         return float(f)
+
+    def _contact_rows(self, T):
+        held = T.__dict__.setdefault("_port_rows", {})      # kept on the table: valid for its step, never part of a checkpoint
+        rows = held.get(id(self))
+        if rows is None:
+            rows = held[id(self)] = self._port_rows(T)
+        return rows
 
     def _port_rows(self, T):
         """The contact rows of each contact-force port (Table.rows_between of its two body masks), for all ports in one pass: only the

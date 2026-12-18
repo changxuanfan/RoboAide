@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-eca47c9b-bf7b-49b0-a532-725ad4649cce
   base_seed: 40214
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-eca47c9b-bf7b-49b0-a532-725ad4649cce
-  stages:
-  - id: service
-    title: Seal both fridge doors, fold the empty slicer once, then lift and release one spoon beside each snack on the far mat, between the plates with handles away from the host.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Wrong order, repeated pressing, lost support, disturbed food or settings, and unsafe contact can fail the service.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

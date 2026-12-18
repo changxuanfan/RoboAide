@@ -19,11 +19,6 @@ initial_state:
   service: X06-07
   scene_state: x06_mother
   setup:
-    deliver:
-      s06/maraca_body: s05/entry_bench_bench
-      s06/rattle_bird_body: s06/toy_chest_box
-    hold: 0.5
-    near: []
     opening:
       doors:
         shell_door_s05_: 1.665
@@ -46,37 +41,12 @@ initial_state:
         - 4.095
         - 1.835
         - 0.00075
-    outcomes: []
     settle_s: 0.7
     keep_awake:
     - s06/toy_chest_box
+    - s06/maraca_body
+    - s06/rattle_bird_body
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-f72a7f13-7cf7-4746-843a-e18d7b0003fa
   base_seed: 40607
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-f72a7f13-7cf7-4746-843a-e18d7b0003fa
-  stages:
-  - id: service
-    title: Shaker on child entry bench; bird completely inside closed nursery chest.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Moving the bench, trapping the bird in the lid or disturbing the mother. Dropping cargo also fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s06/maraca_body
-  - s06/rattle_bird_body

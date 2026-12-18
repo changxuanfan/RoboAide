@@ -25,27 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-86176170-6df5-4f37-a522-ea4879cfe253
   base_seed: 40327
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-86176170-6df5-4f37-a522-ea4879cfe253
-  stages:
-  - id: service
-    title: Each released tile rests flat, mark up, on its requested end. The lid is shut and both independent
-      catches are down and engaged with the tray still inside.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Taking other pieces or damaging the lid or latches.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

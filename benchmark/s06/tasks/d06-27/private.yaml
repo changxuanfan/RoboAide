@@ -20,36 +20,8 @@ initial_state:
   canary: ROBOAIDE-PRIVATE-CANARY-1d94d93e-e5f5-4055-85f0-e8e68f053ff8
   service: D06-27
   scene_state: nursery_glider
-  setup:
-    outcomes: []
-    hold: 0.5
-    land:
-      rattle_bunny_body: play_mat_pad_
+  setup: {}
 randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-1d94d93e-e5f5-4055-85f0-e8e68f053ff8
   base_seed: 40627
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-1d94d93e-e5f5-4055-85f0-e8e68f053ff8
-  stages:
-  - id: service
-    title: Bunny above 0.68 m over mat, clear of gym in mother's view for at least 0.5 seconds then supported by
-      play mat.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Merely lifting behind the gym or passing the toy to a hand fails.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

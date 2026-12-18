@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-effc12e1-9a55-445c-bb00-4e2c6ea0b3d9
   base_seed: 40226
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-effc12e1-9a55-445c-bb00-4e2c6ea0b3d9
-  stages:
-  - id: service
-    title: "Flow ceases before either tool or open door moves appreciably; sponge and brush rest at opposite ends; both cupboard latches engage."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Damage to sink equipment.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

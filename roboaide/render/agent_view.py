@@ -407,16 +407,8 @@ class BlenderImages:
     def _state(backend):
         """What the picture shows besides the poses: the behaviours' visual state (screens, lamps), the resident's eyes (closed while
         he sleeps at the start), and the liquid (what stands in containers, wet patches, a stream being poured)."""
-        sim = getattr(backend, "sim", None)
-        from roboaide.render.resident_detail import with_eyes
-        state = dict(with_eyes(backend, getattr(sim, "visual_state", None)) or {})
-        liquid = (getattr(sim, "fields", None) or {}).get("liquid")
-        if hasattr(sim, "liquid_shapes"):
-            state["liquid:shapes"] = sim.liquid_shapes()
-        elif liquid is not None:
-            state["liquid:shapes"] = liquid.shapes()
-        from .visual_channels import physical_state
-        return physical_state(backend, state) or None
+        from .visual_channels import recorded_state
+        return recorded_state(backend)
 
     def render(self, backend, cam, size):
         return self._view(backend).render_many(backend.data, [cam], size, state=self._state(backend))[0]

@@ -263,6 +263,9 @@ class Cameras:
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 with open(p, "wb") as f:
                     f.write(data)
+                if getattr(ep, "debug", False):
+                    from .media import capture
+                    capture(ep.log, rel, data, float(ep.b.t))
                 rec["bytes"] = len(data)
                 missing = self.images.unresolved() if hasattr(self.images, "unresolved") else []
                 # The worker reports the actual device after startup. Keep this in the run log, not the robot reply.
@@ -271,9 +274,5 @@ class Cameras:
                 device = (getattr(worker, "startup_stat", None) or {}).get("device")
                 ep.log.image(dict(rec, call=ep.cur_call, render_wall_s=self.wall[-1], backend=type(self.images).__name__,
                                   **({"render_device": device} if device else {}), **({"unresolved": missing} if missing else {})))
-            # A task can record exposure from the camera pose. Replay skips pixels but visits the same pose.
-            record_view = getattr(ep.b, "record_view", None)
-            if record_view is not None:
-                record_view(self.fixed.get(n) or self.robot[n], size)
             out.append(rec)
         return out, None

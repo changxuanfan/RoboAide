@@ -73,13 +73,6 @@ class OnlineRGB(unittest.TestCase):
             self.assertIsNone(build.call_args.kwargs['before_settle'])
             check.assert_not_called()
 
-    def test_capture_keeps_original_options(self):
-        run, m = self.prepare(capture_only=True)
-        self.assertTrue(m['capture_only'])
-        self.assertNotIn('images', m['scene']['options'])
-        with self.assertRaises(records.RunModeError):
-            records.online_manifest(run)
-
     def test_resume_failures_before_rewind_and_model(self):
         run, m = self.prepare(robot_agent={'kind': 'codex'})
         path = Path(run) / records.MANIFEST
@@ -126,7 +119,7 @@ class OnlineRGB(unittest.TestCase):
                 self.assertIsNone(err)
                 self.assertEqual([i['id'] for i in images], [1, 2])
                 ep.log.mute = False
-        self.assertEqual(ep.b.record_view.call_count, 4)
+        ep.b.record_view.assert_not_called()
         ep.log.image.assert_not_called()
 
     def test_batch_flags_and_early_dependency_check(self):

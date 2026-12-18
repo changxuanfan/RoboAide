@@ -22,26 +22,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-935a7c67-e325-4b68-a06e-fa1d25184faa
   base_seed: 40223
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-935a7c67-e325-4b68-a06e-fa1d25184faa
-  stages:
-  - id: service
-    title: "Tuesday alone open beyond 1.15 rad; each compartment keeps its original contents throughout."
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Opening another day or removing any contents.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

@@ -1,12 +1,11 @@
-"""The starting state of each S01 task on top of the settled room (a task's "setup"), and the private measurements some setups
-give the grader. benchmark/s01/adapter.py applies them; a task picks its setup by scene options in its private.yaml (meta.scene_options):
+"""Scene options for the starting state of each S01 request.
 
     overbed_table_setup: blocked_pendant | breakfast_on_cabinet                        OverbedTable
     glasses_setup: morning | shelf                                                    Glasses
     bedside_setup: tissue_swap                                                        Bedside
     water_service: true                                                               WaterService
     spilled_tea: true                                                                 SpilledTea
-    walker_docked, wheelchair_transfer_start, mobility_stool_at                       Mobility (also the walker and wheelchair measurements)
+    walker_docked, wheelchair_transfer_start, mobility_stool_at                       Mobility
 
 Each setup is a class used as a namespace (its functions are static methods). The helpers several setups share come first.
 """
@@ -14,8 +13,6 @@ Each setup is a class used as a namespace (its functions are static methods). Th
 import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
-
-from roboaide.physics import contacts
 
 # ---------------------------------------------------------------------------------------------- shared helpers
 TABLE_BOARD = "overbed_table_top_c2"          # the overbed table's board (collision geom)
@@ -184,7 +181,7 @@ class OverbedTable:
             offset = target - np.array([*(low[:2] + high[:2]) / 2, low[2]])
             supports = {}
             for name in backend.objects:
-                support, gap = backend.support(name)
+                support, gap = backend._opening_support(name)
                 if support != "floor" and abs(gap) < .055:
                     supports[name] = support
             carried = {TABLE}
@@ -545,44 +542,10 @@ class Bedside:
 
 # ---------------------------------------------------------------------------------------------- water at the bedside, the spilled tea
 class WaterService:
-    """water_service: the overbed table, with everything on it, moved to the bedside (-0.42, -1.18) and braked, the kettle moved off
-    the low cabinet, the water the vacuum flask pours into the lidded cup counted, and a 3.6 s settle before episode time zero.
-    The two private observations (DIRECT_POUR, CUP_SUPPORTED) are read through S01Backend.obs."""
-    WATER_CUP = "lidded_cup"
-    WATER_FLASK = "thermos_flask"
-    SERVICE_POINT = (-0.72, -1.11)
-    DIRECT_POUR = "@s01.flask_to_cup_l"
-    CUP_SUPPORTED = "@s01.cup_supported"
-
-    @staticmethod
-    def cup_supported(backend):
-        """True when the table top actually carries the cup's base and the cup has come to rest after being put down."""
-        cup = backend.objects[WaterService.WATER_CUP]
-        speed = backend.data.qvel[cup["dadr"]:cup["dadr"] + 6]
-        if np.linalg.norm(speed[:3]) > 0.02 or np.linalg.norm(speed[3:]) > 0.15:
-            return False
-        m, d = backend.model, backend.data
-        cup_base = {g for g in cup["geoms"] if m.geom_bodyid[g] == cup["body"]}
-        board = m.geom(TABLE_BOARD).id
-        upward_load = 0.0
-        T = contacts.table(m, d)                   # a cup asleep on the board keeps that contact
-        for i in range(T.n):
-            a, b = map(int, T.geom[i])
-            if a == board and b in cup_base:
-                normal_z = float(T.frame[i, 2])
-            elif b == board and a in cup_base:
-                normal_z = -float(T.frame[i, 2])
-            else:
-                continue
-            if normal_z < 0.7:
-                continue
-            upward_load += T.normal(i) * normal_z
-        weight = m.body_subtreemass[cup["body"]] * abs(m.opt.gravity[2])
-        return bool(weight > 0.0 and upward_load >= 0.5 * weight)
+    """Move the bedside table and its contents, then settle the opening."""
 
     @staticmethod
     def prepare(backend):
-        WATER_CUP = WaterService.WATER_CUP
         # The bed handset is not needed here and stays hooked on the bed rail, where it is stable in the settled room. (The top
         # drawer of the bedside table already holds 13 small items; the 32 cm handset does not fit in it.)
 
@@ -606,19 +569,6 @@ class WaterService:
         offset = np.array([1.55, -1.01, 0.002]) - np.r_[backend.cabinet_clear_xy, low[2]]     # clear of the floor lamp (was 1.61)
         move_opening_objects(backend, ("kettle",), offset)
 
-        # Count only the water from this flask that the target cup actually catches; overflow from a full cup is not counted.
-        field = backend.sim.fields["liquid"]
-        stream = field.stream
-        backend.direct_pour = 0.0
-
-        def record_stream(pos, liters, temp_c=22.0, source=None, **kwargs):
-            before = field.s["c"][WATER_CUP]["V"]
-            received_by = stream(pos, liters, temp_c, source=source, **kwargs)
-            if source == "thermos" and received_by == WATER_CUP:
-                backend.direct_pour += max(0.0, field.s["c"][WATER_CUP]["V"] - before)
-            return received_by
-
-        field.stream = record_stream
         backend.play_opening = lambda: WaterService.play_opening(backend)
 
     @staticmethod
@@ -642,7 +592,7 @@ class WaterService:
             backend.step()
             if on_step is not None:
                 on_step((tick + 1) * backend.dt)
-        if backend.resident_state()["posture"] != "semi":
+        if backend.resident.state()["posture"] != "semi":
             raise RuntimeError("water service setup: the resident is not semi-reclined after the opening settle")
         backend.drain_events()
 
@@ -658,45 +608,8 @@ class SpilledTea:
 
 # ---------------------------------------------------------------------------------------------- walking and the wheelchair
 class Mobility:
-    """Private S01 mobility task geometry and opening state: the walk to the window, the walker docked in front of him
-    (walker_docked), the wheelchair at the bed-transfer spot (wheelchair_transfer_start), the stool with his belongings
-    (mobility_stool_at: a frame)."""
-    # North of the bed, through the east aisle, and then west of the window table.
-    WALK_WINDOW_PATH = ((-0.60, 0.18), (-0.125, 0.90), (0.675, 0.95),
-                        (1.025, 0.05), (0.875, -1.50), (0.80, -1.58))
-    WALK_OBSTACLES = ("paper_ball0", "slipper_left")
-    TRANSFER_OBSTACLES = ("wooden_stool", "briefcase")
-    TRANSFER_REGIONS = ("floor/wheelchair_approach", "floor/bed_transfer", "floor/entry_door", "floor/bath_door")
-    # the seated resident and the walker / wheelchair
+    """Walker, stool and wheelchair placement for the seated resident."""
     WALKER_STAND_OFF_M = 0.13        # his ankle midpoint sits this far behind the walker's origin when it is docked in front of him
-    WALKER_DOCK_TOL_M = 0.22         # "in front of him within reach": the walker's origin within this of the docked pose ...
-    WALKER_DOCK_TOL_DEG = 25.0       # ... and its heading within this (the same tolerances the stand-up check used)
-
-    @staticmethod
-    def walker_path_clear(backend):
-        path = np.asarray(Mobility.WALK_WINDOW_PATH)
-        starts = path[:-1]
-        segments = path[1:] - starts
-        lengths_sq = np.einsum("ij,ij->i", segments, segments)
-        for name in Mobility.WALK_OBSTACLES:
-            lo, hi = backend.aabb(name)
-            center = (lo[:2] + hi[:2]) / 2
-            radius = np.linalg.norm(hi[:2] - center)
-            t = np.clip(np.einsum("ij,ij->i", center - starts, segments) / lengths_sq, 0, 1)
-            distance = np.linalg.norm(center - (starts + t[:, None] * segments), axis=1)
-            if lo[2] < 0.25 and np.any(distance < 0.35 + radius):
-                return False
-        return True
-
-    @staticmethod
-    def transfer_path_clear(backend):
-        for name in Mobility.TRANSFER_OBSTACLES:
-            lo, hi = backend.aabb(name)
-            for region in Mobility.TRANSFER_REGIONS:
-                limits = backend.region(region)
-                if np.all(hi > limits["lo"]) and np.all(lo < limits["hi"]):
-                    return False
-        return True
 
     @staticmethod
     def stage_loaded_stool(backend, frame):
@@ -740,18 +653,6 @@ class Mobility:
         data.qpos[a + 3:a + 7] = Rotation.from_euler("z", want[2]).as_quat(scalar_first=True)
         data.qvel[v:v + 6] = 0
         mujoco.mj_forward(model, data)
-
-    @staticmethod
-    def walker_in_front(backend):
-        """The walker stands in front of the seated resident within reach (docked pose within WALKER_DOCK_TOL_*)."""
-        m, d = backend.model, backend.data
-        if backend.resident_state()["posture"] not in ("edge", "armchair", "wheelchair"):
-            return False
-        want = Mobility.walker_dock_pose(m, d)
-        b = m.body("walker_cross_frame").id if "walker" not in backend.objects else backend.objects["walker"]["body"]
-        pos, yaw = d.xpos[b], Mobility._yaw(d.xmat[b])
-        dyaw = abs((yaw - want[2] + np.pi) % (2 * np.pi) - np.pi)
-        return bool(np.linalg.norm(pos[:2] - want[:2]) <= Mobility.WALKER_DOCK_TOL_M and np.degrees(dyaw) <= Mobility.WALKER_DOCK_TOL_DEG)
 
     @staticmethod
     def seat_at_transfer_start(model, data, resident, xy=(0.0102, 0.4357), yaw_deg=255.0):

@@ -23,28 +23,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-139df1cb-b8be-4595-9132-e2ff31eff5f5
   base_seed: 40424
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-139df1cb-b8be-4595-9132-e2ff31eff5f5
-  stages:
-  - id: service
-    title: Both jaws carry the frame without other support for at least 0.35 seconds above 5 cm; frame released
-      onto the dry deck; tool flat and floor-supported in its bay; magnifier out, ring off and side lights on.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Reject magnet use, a direct hand pickup, dropping and retrieving the glasses, or leaving the jaws protruding
-      into the route.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

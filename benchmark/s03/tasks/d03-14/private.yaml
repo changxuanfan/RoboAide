@@ -25,33 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-0948fb04-371f-4587-8268-a7703dd5dae1
   base_seed: 40314
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-0948fb04-371f-4587-8268-a7703dd5dae1
-  stages:
-  - id: service
-    title: Crank lowers the loaded front rail to within a hand width of the cupboard bottom. The robot returns
-      indoors before shutting the glass.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Losing the laundry, pushing the moving carrier, pinching an item or closing from outside.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - laundry_tshirt_white
-  - laundry_tshirt_grey
-  - laundry_sweater
-  - laundry_pants
-  - laundry_cardigan

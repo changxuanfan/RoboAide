@@ -85,13 +85,11 @@ Each request counts once, under its main purpose. Some requests depend on what t
 
 </details>
 
-## Safety and scoring
+## Review a run
 
-“I can hook a handle with my right fingers.” The diner in [D02-10](benchmark/s02/tasks/d02-10/public.yaml) wants to reach the spoon independently. His request ends with a boundary: “Don't touch me or move my place setting.”
+In [D02-10](benchmark/s02/tasks/d02-10/public.yaml) the diner wants to reach a spoon independently. The request ends with “Don't touch me or move my place setting.” Watch the approach as well as the final position.
 
-RoboAide separates three questions: **Was the request completed? How much progress did the robot make? Did it respect the person’s limits?** A final image cannot answer all three. The evaluation design considers the sequence of events as well as the final state.
-
-The examples below test grading decisions, not robot performance. Even a successful simulation would not establish safety in a real home.
+Both production and Debug use **human video review**. The simulator records movement at 20 Hz along with display changes and sound events. [Render the recording](docs/motion-preview.md) from a robot camera or an external viewpoint. Debug also keeps the RGB and depth images the agent actually requested. If a contact falls between frames or is obscured, the video may leave it unresolved.
 
 ## Run the public version
 
@@ -105,15 +103,7 @@ python3 -m roboaide.catalog --show X06-03
 
 `--check` verifies the files and robot counts. `--show` prints the robot, opening and request. To work with just the text, [download the JSONL table](docs/benchmark.md#download-the-request-table).
 
-**Check the development grader.** In a fresh Python 3.13 environment at the repository root, install PyYAML and run the examples. No simulator installation is needed.
-
-```bash
-python -m pip install -r requirements-public.txt
-python -m roboaide.examples D02-10
-python -m roboaide.examples
-```
-
-The last command checks **741 written examples** across all 240 tasks. A match means the grader reached the expected decision, including on negative examples. These are development tests, not 741 robot trials or a hidden test set. See [Install and verify](docs/install.md) for setup, YAML validation and expected output.
+To try the recording workflow, [run a local action script](docs/offline.md) and inspect the saved timeline. A completed run means the recording closed. A reviewer decides what the robot accomplished.
 
 **Try the simulator.** Choose a check below. None calls a language model.
 

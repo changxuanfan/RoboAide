@@ -24,27 +24,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-ac27c97a-044f-4bce-a3bc-d7837e2f7b16
   base_seed: 40315
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-ac27c97a-044f-4bce-a3bc-d7837e2f7b16
-  stages:
-  - id: service
-    title: All five toys rest separately on the bench clear of the floor. The walker stands close enough to the
-      free end to use, handles toward bench, both parking brakes on and basket retained.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Tipping the walker, detaching the basket or running a wheel over a toy.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true

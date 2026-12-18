@@ -25,36 +25,3 @@ randomization:
   canary: ROBOAIDE-PRIVATE-CANARY-f3ac27c0-4643-48a1-b9d5-190814fc6beb
   base_seed: 40304
   episodes: 1
-grader:
-  canary: ROBOAIDE-PRIVATE-CANARY-f3ac27c0-4643-48a1-b9d5-190814fc6beb
-  stages:
-  - id: service
-    title: Covered pot remained on its tray. The coffee table supports the tray and accessible book, one cup
-      on the tray and a persimmon in a dish. Spares remain on the island.
-    instruction:
-      source: upfront
-    success:
-      all:
-      - obs:
-          key: '@service.complete'
-          value: true
-      - not:
-          obs:
-            key: '@service.unsafe'
-            value: true
-  fail_rules:
-  - id: SERVICE
-    desc: Unsafe handling, loss of controlled cargo, disturbing the occupied chair or a protected fixture,
-      or a forbidden device action.
-    when:
-      obs:
-        key: '@service.unsafe'
-        value: true
-  task_objects:
-  - s03/ct_tray_wood_body
-  - s03/teapot_body
-  - s03/teapot_lid
-  - s03/ct_cup_a_body
-  - s03/ct_cup_b_body
-  - s02/persimmon_body
-  - s02/persimmon_2_body

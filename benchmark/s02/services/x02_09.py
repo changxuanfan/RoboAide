@@ -1,8 +1,6 @@
-"""A reserved, local-only simulated rehearsal with source-qualified reset."""
-from benchmark.home.practice_guard import Rehearsal as begin
-from benchmark.home.practice_guard import begin_capture, prepare
+from benchmark.home.practice_guard import begin_capture as begin_capture
+from benchmark.home.practice_guard import prepare as prepare
 
-__all__ = ['begin', 'begin_capture', 'prepare']
 SCENE_STATE = 'x02'
 SETUP = {'settle_s': .6}
 EPISODES = 1

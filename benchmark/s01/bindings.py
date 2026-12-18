@@ -10,7 +10,7 @@ import os
 import mujoco
 import numpy as np
 
-from benchmark.common import asset_rows
+from benchmark.common import asset_rows, device_rows
 from benchmark.shared.keypad import feedback
 from roboaide.behaviors import devices as types
 from roboaide.physics.asset import description, folder
@@ -315,7 +315,7 @@ def make(model, data):
     fields = FIELDS
     if all(curtains):
         fields = dict(FIELDS, light=dict(FIELDS["light"], windows={}))
-    _fx_s01(m, d, B, frames, skipped, names)
+    _fx_s01(m, d, B, frames, skipped)
     # ---- every placed object's own behaviours, from its object.json (screw and snap caps, zipped bags, ...): the rows the room
     #      does not bind itself (benchmark.common.asset_rows; an instance placed fixed keeps its frames, its cap rows are skipped)
     rows, fr, left = asset_rows(m, B)
@@ -331,7 +331,7 @@ def make(model, data):
                     row["bind"]["buttons"][key_id] = button_id + ".pressed"
     frames.update({k: v for k, v in fr.items() if k not in frames})
     skipped += [(r["name"], [why]) for r, why in left]
-    return B, frames, fields, skipped
+    return device_rows(B), frames, fields, skipped
 
 
 def park_twins(m, d):
@@ -353,7 +353,7 @@ def park_twins(m, d):
     return out
 
 
-def _fx_s01(m, d, B, frames, skipped, names):
+def _fx_s01(m, d, B, frames, skipped):
     """Functional devices placed with (benchmark/s01/room.py). Each is bound only when its bodies are in the model; the
     default scene has none of them and nothing is added. The forehead thermometer uses the resident's forehead site; the oximeter senses the distal index pads of a mounted resident."""
     O = mujoco.mjtObj
@@ -398,7 +398,8 @@ def _fx_s01(m, d, B, frames, skipped, names):
     if body("fan_heater_base"):                                   # fan heater: settings, thermostat, tip-over switch
         reg("fan_heater", "fan_heater")
         # always powered, no cord or plug (powered stays True): the mode knob (index 0 off) is its on/off
-        B.extend(types.bindings_heater(name="heater"))
+        # Clearance diagnostics have no consumer here or in the attached room.
+        B.extend(types.bindings_heater(name="heater", scan_idle=False))
     if body("commode_frame"):                                    # commode chair: leg height pins, seat ring, armrests, pail and lid (empty)
         for p, a in (("commode", "commode"), ("commode_pail", "commode_pail"), ("commode_pail_lid", "commode_pail_lid")):
             reg(p, a)
@@ -416,11 +417,8 @@ def _fx_s01(m, d, B, frames, skipped, names):
         B.extend(types.bindings_spittoon(P="spittoon", L="spittoon_lid", name="spittoon", volume_l=0.2))
     if body("glasses_case_base"):                             # glasses case: closed; the reading glasses eyeglasses are on the desk, not in the case
         reg("glasses_case", "glasses_case")
-        gl = [m.body(b).name for b in range(m.nbody) if m.body(b).name.startswith("eyeglasses_") and m.body_parentid[b] == 0]
-        B.extend(types.bindings_glasses_case(P="glasses_case", name="glasses_case", glasses={"glasses": gl[0]} if gl else None))
     if body("hearing_aid_case_base"):                             # hearing aid case: both hearing aids inside, lid closed
         reg("hearing_aid_case", "hearing_aid_case")
-        add(types.bindings_hearing_case(), ["hearing_aid_left_aid", "hearing_aid_right_aid"])
         add([dict(name="hearing_case_lid_hold", type="JointFriction", bind=dict(frictionloss=["hearing_aid_case_lid"]), params=dict(value=0.14))], ["hearing_aid_case_base"])   # 2 N at 70 mm
     for P, asset, name in (("tissue_box", "tissue_box", "tissue_box"), ("wet_wipes", "wet_wipes", "wipes")):      # tissue box and wet wipes pack, 60 sheets left in each
         if body(f"{P}_{'box' if asset == 'tissue_box' else 'pack'}"):
@@ -449,7 +447,7 @@ def _fx_s01(m, d, B, frames, skipped, names):
     if body("blister_a_card"):                                   # blister press: all 10 pills of card A in place, the catch drawer empty
         reg("blister_box", "blister_box"); reg("blister_box_drawer", "blister_box_drawer"); reg("blister_a", "blister_card")
         pills = [f"blister_a_p{i}_pill" for i in range(10)]
-        add(types.bindings_blister("blister_a", press="blister_box") + types.bindings_drawer_count(pills), ["blister_box_base", "blister_box_drawer_drawer"] + pills)
+        add(types.bindings_blister("blister_a", press="blister_box"), ["blister_box_base", "blister_box_drawer_drawer"] + pills)
     if body("forehead_thermometer_gun"):
         reg("forehead_thermometer", "forehead_thermometer"); reg("forehead_thermometer_dock", "forehead_thermometer_dock")
         targets = {"forehead": "p_forehead"} if _has(m, O.mjOBJ_SITE, "p_forehead") else {}
@@ -468,8 +466,3 @@ def _fx_s01(m, d, B, frames, skipped, names):
         # piece only touches the lid's hook, so the hold is the behaviour's, not an overlap)
         B.append(dict(name="pillbox_lock", type="Latch", bind=dict(door="pillbox_rotary_lid", handles=["pillbox_rotary_lock"], door_range="pillbox_rotary_lid"),
                       params=dict(release_angle=0.006)))
-        pills = {n[:-5]: n for n in sorted(names) if n.startswith("pillbox_day") and n.endswith("_pill")}   # sorted: a set's order changes per process
-        if pills:
-            regions = description("pillbox_rotary")["regions"]
-            B.append(dict(name="pillbox_pills", type="RegionCount", every_s=0.02, bind=dict(frames=dict(carousel="pillbox_rotary_carousel"), items=pills),
-                          params=dict(regions=regions, class_prefix=dict(tab="tab", cap="cap", gel="gel"))))

@@ -35,7 +35,7 @@ NAMES = dict(
     frames=[], regions=sorted(f"zone/{z}" for z in room.ZONES) + ["floor/all"],                       # frames: filled below (FRAMES)
     levels={}, places=sorted(ROBOT_PLACES), postures=POSTURES, scene_states=SCENE_STATES,
     tool_profiles=[ScriptedRobot.PROFILE, "camera_skills", "standard", "oracle"],
-    obs_prefixes=["@", "@s05.", "desk_lamp.", "desk_", "star_projector.", "aquarium", "wardrobe", "craft_cabinet", "window_seat",
+    obs_prefixes=["@", "desk_lamp.", "desk_", "star_projector.", "aquarium", "wardrobe", "craft_cabinet", "window_seat",
                   "window_", "bedside", "bed_", "chair", "pegboard", "ceiling_", "night_light", "entry_bench"],
 )
 
@@ -52,17 +52,10 @@ class AbsentResident:
         self.s = dict(posture=posture)
 
     def state(self):
-        return dict(posture=self.s["posture"], present=False, hands=list(self.persona.get("hands", ("L", "R"))), pos=None,
-                    moved_m=0.0, tilt_deg=0.0)
-
-    def proximity(self):
-        return dict(min_dist=None, closing=0.0, part=None)
+        return dict(posture=self.s["posture"], present=False, hands=list(self.persona.get("hands", ("L", "R"))), pos=None)
 
     def frame(self, name):
         return None
-
-    def set_robot_geoms(self, ids):
-        pass
 
     def after_physics(self):
         pass
@@ -177,7 +170,8 @@ def build(scene_state="absent", persona=None, options=None):
         # two-position detents on handle0/1 (unlocked | locked) and restrictor0/1 (engaged | folded), an open reader per sash. Rest pose:
         # shut, unlocked, restrictor engaged. The readers carry the row name: win_s05_s_handle0.label, win_s05_s_sash0.open, ...
         binds += [b for b, _ in bindings_window(model, "shell_win_s05_s", name="win_s05_s")]
-    sim = World(model, data, binds, frames=sc.get("frames", {}), fields={})
+    from benchmark.common import device_rows
+    sim = World(model, data, device_rows(binds), frames=sc.get("frames", {}), fields={})
     backend = SearchBackend if search else MujocoBackend
     b = backend(SCENE_ID, model, data, sim, res, registry(sc["cameras"]), object_names=sorted(sc["used"]),
                 human_prefix=res.prefix if occupied else "p_", fixed_names=["standin_shell"])

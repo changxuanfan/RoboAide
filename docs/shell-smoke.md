@@ -18,6 +18,4 @@ The program uses `roboaide.physics.model.build` and advances 1,000 native `mj_st
 
 With the matching scene pack, [step the furnished kitchen](kitchen-smoke.md) to check the layout, resting poses and contacts over ten 1 ms steps. This check uses no robot or resident.
 
-This is not a furnished kitchen, a render, a robot action, or a score. To inspect the request for the loose spoon in this same room and run its written grader examples, use the [development checks](install.md#check-the-development-grader). Do not interpret those examples as simulated trials.
-
-A full D02-10 initialization additionally needs the exact compatible scene pack, object and resident data, G1 vendor inputs, and the full runtime. The historical 0.3.0 pack is not a substitute. The later integration check is `python -m roboaide.harness validate --deep benchmark/s02/tasks/d02-10` **only after** the corresponding [scene prerequisites](assets.md) have been met. It builds an episode and checks its predicates once; it does not perform or score a policy rollout. Do not run that command as part of this shell check.
+The shell check uses an empty room. To add furniture, start with the [scene pack](assets.md) and [kitchen check](kitchen-smoke.md). Building a task with a resident and a robot also requires the matching robot files and simulator dependencies.

@@ -285,7 +285,8 @@ def _make_s05(m, d, loc, ctx):
     B = [fixes.get(row["name"], row) for row in B]
     additions = {("S05Radio", "radio"), ("CoupledJoints", "radio_dial")}
     B.extend(row for row in tuned if (row["type"], row["name"]) in additions and row["name"] not in original)
-    return B, dict(loc.get("frames", {})), {}
+    from benchmark.common import device_rows
+    return device_rows(B), dict(loc.get("frames", {})), {}
 
 
 def _make_s06(m, d, loc, ctx):
@@ -618,7 +619,8 @@ def _resolve_trees(w, beh):
     m, J = w.model, mujoco.mjtObj
     # Remote signals are outside the kinematic tree. A command can arrive
     # between two timer deadlines even while the receiver is stationary.
-    if "signal" in getattr(beh, "fields", ()) or any(p.kind in ("time", "observable") for p in beh.inputs.values()):
+    # A tree alone cannot prove that a constraint input is unchanged.
+    if "signal" in getattr(beh, "fields", ()) or any(p.kind in ("time", "observable", "constraint_force") for p in beh.inputs.values()):
         return None
     trees = set()
 
@@ -662,7 +664,8 @@ def _resolve_trees(w, beh):
 def _gates(w):
     g = getattr(w, "_home_gates", None)
     if g is None:
-        g = [(_resolve_trees(w, beh), dict(dormant=False, external=getattr(beh, "_external_active", None)))
+        g = [getattr(beh, "_weld_gate", None) or
+             (_resolve_trees(w, beh), dict(dormant=False, external=getattr(beh, "_external_active", None)))
              for beh, *_ in w._order]
         w._home_gates = g
     return g
@@ -700,7 +703,8 @@ def step(worlds):
     """After each physics step: every World's behaviours, as World.step (same order, `every`, wake handling, fields, masses), except
     that a behaviour whose trees (what it reads and writes) are all asleep, and whose state did not change on its last step, is not
     stepped until one of those trees wakes: its inputs cannot change and it has nothing left to do (the full step of ~700
-    behaviours cost 420 ms per physics step). Behaviours with a time or observable input, or targets that cannot be told, always step."""
+    behaviours cost 420 ms per physics step). A bound weld also checks its recorded forces and external state. Other behaviours
+    with a time or observable input, or targets that cannot be told, always step."""
     import copy
 
     from roboaide import acceleration

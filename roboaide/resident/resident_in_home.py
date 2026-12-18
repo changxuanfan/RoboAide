@@ -336,12 +336,12 @@ def pose_arms(sc, arms):
     return out
 
 
-def old_person_body(model, data, h, record_forces=True):
+def old_person_body(model, data, h):
     """His Body (roboaide.resident.body.Body: S01's body.yaml, 70 kg, the posture's S01 tone rules), the spring zeros from the opening
     applied on h (h._opening), plus the receiving arm's tone when the opening has one (h._receive)."""
     from .body import Body
     posture = (getattr(h, "_opening", None) or {}).get("state") or getattr(h, "_posture", None)
-    b = Body(model, data, human=h, posture=posture, record_forces=record_forces)
+    b = Body(model, data, human=h, posture=posture)
     b.extra_hold = []
     for side in getattr(h, "_hold", None) or []:          # every posed arm is held (supported ones too: orientation and grip)
         handover.hold_arm(model, data, b, side, scale=1.0, finger_k=getattr(h, "_finger_k", None))
@@ -509,7 +509,7 @@ def settle_variant(model, data, h, posture, arms=None, head=None, receive="R"):
     record: root_qpos (world), joints_deg, spring_deg, posture, hold, receive - apply it like a joints.apply_opening record."""
     sc = dict(model=model, data=data, human=h, opening=None, furniture_at=None)
     h._posture, h._hold, h._receive = posture, sorted(arms or {}), receive
-    b = old_person_body(model, data, h, record_forces=False)
+    b = old_person_body(model, data, h)
     if head:
         h.set_pose(HEAD[head])
     if arms:

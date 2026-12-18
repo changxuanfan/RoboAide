@@ -14,7 +14,7 @@ For the public development requests of one scene use `select: {tasks: primary, m
 and `dev: {profile: standard}`. The catalog fixes one robot and opening per request.
 
 Settings fall into four kinds and only two of them are in this file:
-  - what the benchmark IS (physics, grading constants, image sizes, the 24 h budget, the tools) is in the repository and cannot be set here;
+  - what the benchmark IS (physics, image sizes, the 24 h budget, the tools) is in the repository and cannot be set here;
   - what to run (`select`, `models`) and how to run it on this machine (`machine`) are set here;
   - model tools use their own login. Credentials do not belong in the batch configuration.
 
@@ -58,13 +58,13 @@ MACHINE_DEFAULTS = dict(
 )
 SELECT_DEFAULTS = dict(tasks="all", robots="all", models=None, episodes=1)
 DEV_KEYS = dict(
-    debug=bool,                     # keep development observations and enable rolling recovery snapshots
+    debug=bool,                     # retain the requested RGB and depth files in Debug
     depth_archive=str,              # quantized: convert depth copies at final sealing, never live observations
-    robot=str,                      # e.g. the stand-in robot, for checks of the task files and the grading
+    robot=str,                      # e.g. the stand-in robot, for checks of the task files
     images=str,                     # another image back end
     profile=str,                    # a tool profile other than the task's
     budget_h=(int, float),          # another budget than the benchmark's 24 h
-    set=dict,                       # overrides of grading or scene constants
+    set=dict,                       # overrides of scene constants
 )
 TOP_KEYS = ("name", "engine", "scene", "select", "models", "machine", "dev")
 FROZEN_KEYS = ("engine", "runtime", "scene", "select", "models", "dev")                  # may never change once a batch exists

@@ -32,14 +32,14 @@ class SessionRetentionTest(unittest.TestCase):
                 proc.stdout = [b'{"event":"session","id":"synthetic"}', b'{"event":"usage","input":5,"output":3}']
 
                 def launch(*args, **kwargs):
-                    (root / records.RESULT).write_text('{"grade":{"valid":true}}')
+                    (root / records.RESULT).write_text('{"recording":{"review":"video"}}')
                     return proc
 
                 with (patch.object(model_tools, 'make', return_value=tool), patch.object(model_tools, 'version', return_value='stub'),
                       patch.object(model_tools, 'opening_texts', return_value=('', '')), patch.object(model_tools, 'resume_text'),
                       patch.object(records.EpisodeRecords, 'rewind'), patch.object(runner, '_start_server', return_value=server),
                       patch.object(runner, '_connect', return_value=control), patch.object(runner.subprocess, 'Popen', side_effect=launch)):
-                    self.assertTrue(runner.run_model_tool(tmp, resume=resume)['valid'])
+                    self.assertEqual(runner.run_model_tool(tmp, resume=resume)['review'], 'video')
 
                 tool.account_names.assert_not_called()
                 tool.session_files.assert_not_called()

@@ -201,12 +201,12 @@ def make(model=None, data=None, lights=None, wiring=None):
             for k in json.load(open(os.path.join(paths.object_dir(asset), "object.json"))).get("frames", {}):
                 frame(inst, asset, k)
             return True
-        opener = fx("jar_opener_wall", "jar_opener_wall")
+        fx("jar_opener_wall", "jar_opener_wall")
         for jar, cap in (("sesame_oil_bottle", "bottle_cap_sesame_oil"), ("hawthorn_jam_jar", "jar_cap_hawthorn_jam"),
                          ("fermented_tofu_jar", "jar_cap_fermented_tofu")):
             if fx(jar, jar):
                 fx(f"{jar}_cap", cap)
-                jr = jar_and_egg_tools.bindings_jar(jar, liquid=(jar == "sesame_oil_bottle"), opener="jar_opener_wall" if opener else None)
+                jr = jar_and_egg_tools.bindings_jar(jar, liquid=(jar == "sesame_oil_bottle"), opener=None)
                 for r_ in jr:       # cap opening torque in G1's band (0.25 N m at a 40 mm grip); jar_and_egg_tools.JARS keeps 0.55-1.4
                     if r_.get("type") == "SealedCap":
                         pr = r_.setdefault("params", {})

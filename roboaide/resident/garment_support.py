@@ -97,7 +97,9 @@ class Support:
     def cache_key(self, data, gaps, obstacles):
         # A prop can press on the fabric before reaching a collision pad. Track obstacle
         # transforms independently of gaps, as well as the live size of each near pad.
-        ids = np.r_[self.ids[gaps < REACH], obstacles]
+        ids = self.ids[gaps < REACH]
+        if len(obstacles):
+            ids = np.r_[ids, obstacles]
         return (
             gaps.tobytes(),
             ids.tobytes(),

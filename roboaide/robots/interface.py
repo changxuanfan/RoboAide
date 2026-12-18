@@ -142,7 +142,7 @@ class Robot:
 
     def step(self):
         if self.name != "stretch3":                       # Stretch's Driver records its own 50 ms readings; the other three are recorded here
-            self._hist.append(self._raw())
+            self._hist.append(self._force_sample())
         self.driver.step()
 
     def place(self, x=0.0, y=0.0, yaw=0.0):
@@ -219,57 +219,81 @@ class Robot:
         return bool(drv.robot.fallen)
 
     # ------------------------------------------------------------------ readings
-    def _raw(self):
-        """This step's force readings: {("joints", name): tau, ("grippers", side): grip force on one side, ("ft", side): six-axis
-        force/torque}. Only reads arrays, cheap."""
-        d, drv, out = self.d, self.driver, {}
-        if self.name in ("tiago_dual", "rby1a"):
-            keys, src, idx = self._joint_index()
-            out = dict(zip(keys, getattr(d, src)[idx].tolist()))      # the joint torques in one read (same values as float() of each)
-        if self.name == "tiago_dual":
-            for s in ("left", "right"):
-                G = drv.groups["hand_" + s]
-                out[("grippers", s)] = float(np.min(np.abs(d.actuator_force[G["act"]])))
-                f0, fn = drv.sensor[(s, "force")]
-                t0, tn = drv.sensor[(s, "torque")]
-                out[("ft", s)] = np.r_[d.sensordata[f0:f0 + fn], d.sensordata[t0:t0 + tn]].copy()
-        elif self.name == "rby1a":
-            for s in ("right", "left"):
-                out[("grippers", s)] = abs(float(d.actuator_force[drv.finger_act[s]])) / 2
-                out[("ft", s)] = drv.ft(s).copy()
-        elif self.name == "g1":
-            r = drv.robot
-            from .g1.model import BODY_JOINTS, HAND_JOINTS, PAD_NAMES
-            for k, n in enumerate(BODY_JOINTS):
-                out[("joints", n)] = float(d.actuator_force[r.body_act[k]])
-            for s in ("left", "right"):
-                for i, n in enumerate(HAND_JOINTS[s]):
-                    out[("joints", n)] = float(d.actuator_force[r.hand_act[s][i]])
-                pads = r.pad_forces(s)
-                thumb = float(pads[PAD_NAMES.index("thumb_pad")] + pads[PAD_NAMES.index("thumb_tip")])
-                fingers = float(sum(pads[PAD_NAMES.index(p)] for p in ("index_pad", "index_tip", "middle_pad", "middle_tip")))
-                out[("grippers", s)] = min(thumb, fingers) if thumb > 0 and fingers > 0 else 0.0
-        return out
-
-    def _joint_index(self):
-        """(keys, data array name, indices) of the joint torques _raw reads every step, made once per driver (TIAGo++: each group's
-        actuator forces; RB-Y1: the joints' and wheels' actuator generalised forces), in the order _raw records them."""
+    def _force_layout(self):
+        """Resolve array indices once per driver. Samples contain values only."""
         drv = self.driver
-        c = getattr(self, "_jidx", None)
-        if c is None or c[0] is not drv:
-            if self.name == "tiago_dual":
-                kv = [(("joints", n), int(G["act"][i])) for G in drv.groups.values() for i, n in enumerate(G["names"])]
-                src = "actuator_force"
-            else:
-                kv = [(("joints", n), int(drv.vadr[n])) for n in drv.jid] + [(("joints", k), int(w)) for k, w in zip(("left_wheel", "right_wheel"), drv.wheel_v)]
-                src = "qfrc_actuator"
-            c = self._jidx = (drv, [k for k, _ in kv], src, np.array([i for _, i in kv], dtype=np.intp))
-        return c[1], c[2], c[3]
+        cached = getattr(self, "_force_index", None)
+        if cached is not None and cached[0] is drv:
+            return cached[1]
+        if self.name == "g1":
+            from .g1.model import BODY_JOINTS, HAND_JOINTS, PAD_NAMES
+            r = drv.robot
+            groups = list(zip(BODY_JOINTS, r.body_act))
+            pads = ("thumb_pad", "thumb_tip", "index_pad", "index_tip", "middle_pad", "middle_tip")
+            for side in ("left", "right"):
+                groups.extend(zip(HAND_JOINTS[side], r.hand_act[side]))
+            grip = np.array([[r.pad_adr[side][PAD_NAMES.index(k)] for k in pads]
+                             for side in ("left", "right")], dtype=np.intp)
+            wrist = None
+        elif self.name == "tiago_dual":
+            groups = [(name, g["act"][i]) for g in drv.groups.values() for i, name in enumerate(g["names"])]
+            grip = np.array([drv.groups["hand_" + s]["act"] for s in ("left", "right")], dtype=np.intp)
+            channels = []
+            for side in ("left", "right"):
+                indices = []
+                for kind in ("force", "torque"):
+                    start, count = drv.sensor[side, kind]
+                    indices.extend(range(start, start + count))
+                channels.append(indices)
+            wrist = np.array(channels, dtype=np.intp)
+        else:
+            groups = [(n, drv.vadr[n]) for n in drv.jid]
+            groups.extend(zip(("left_wheel", "right_wheel"), drv.wheel_v))
+            grip = np.array([drv.finger_act[s] for s in ("left", "right")], dtype=np.intp)
+            wrist = None
+        layout = ([n for n, _ in groups], np.array([i for _, i in groups], dtype=np.intp), grip, wrist)
+        self._force_index = drv, layout
+        return layout
 
-    def _avg(self, key, now):
-        vals = [h[key] for h in list(self._hist)[-(self.n_avg - 1):] if key in h] if self.n_avg > 1 else []
-        vals.append(now)
-        return np.mean(np.array(vals, dtype=float), axis=0)
+    def _force_sample(self):
+        """Copy exactly one tick. Do not defer RB-Y1 tare corrections across commands."""
+        d = self.d
+        _, joints, grip, wrist = self._force_layout()
+        if self.name == "tiago_dual":
+            return d.actuator_force[joints], d.actuator_force[grip], d.sensordata[wrist]
+        if self.name == "g1":
+            return d.actuator_force[joints], d.sensordata[grip], None
+        ft = self.driver.ft("left"), self.driver.ft("right")
+        return d.qfrc_actuator[joints], d.actuator_force[grip], ft
+
+    def _force_window(self):
+        """Reduce the short observation window only on demand. Keep scalar means in time order."""
+        names, _, _, _ = self._force_layout()
+        history = list(self._hist)[1-self.n_avg:] if self.n_avg > 1 else []
+        history.append(self._force_sample())
+        forces, pads, wrists = zip(*history)
+        pads = np.asarray(pads)
+        if self.name == "tiago_dual":
+            grips = np.abs(pads).min(axis=2)
+        elif self.name == "g1":
+            thumb = pads[:, :, 0] + pads[:, :, 1]
+            fingers = pads[:, :, 2] + pads[:, :, 3] + pads[:, :, 4] + pads[:, :, 5]
+            grips = np.where((thumb > 0) & (fingers > 0), np.minimum(thumb, fingers), 0.)
+        else:
+            grips = np.abs(pads) / 2
+        raw, smooth = {}, {}
+        # Each scalar time series was previously reduced as one contiguous
+        # array. Preserve that summation order even for long windows.
+        for n, v in zip(names, np.asarray(forces).T):
+            raw["joints", n] = float(v[-1])
+            smooth["joints", n] = np.mean(np.ascontiguousarray(v))
+        for i, side in enumerate(("left", "right")):
+            raw["grippers", side] = float(grips[-1, i])
+            smooth["grippers", side] = np.mean(np.ascontiguousarray(grips[:, i]))
+            if wrists[-1] is not None:
+                raw["ft", side] = wrists[-1][i]
+                smooth["ft", side] = np.mean([ft[i] for ft in wrists], axis=0)
+        return raw, smooth
 
     def state(self):
         m, d, drv = self.m, self.d, self.driver
@@ -285,7 +309,6 @@ class Robot:
                     vel_body=[float(v_body[0]), float(v_body[1])], ang_vel_world=[float(x) for x in w_world], wz=float(w_world[2]),
                     ground_truth=True, odometry=dict(ODOMETRY[self.name]))
         joints, grippers = {}, {}
-        raw = self._raw() if self.name != "stretch3" else {}
         if self.name == "stretch3":
             for n, j in nat["joints"].items():
                 joints[n] = dict(q=j["q"], dq=j["qd"], tau=j["tau"], tau_raw=j.get("tau_raw", j["tau"]))
@@ -294,20 +317,21 @@ class Robot:
                                      force_limit_n=g.get("force_limit_n"), wrist_ft=None,
                                      controller_limits=dict(overload_sentry=dict(g["overload_sentry"])) if "overload_sentry" in g else None)
         else:
+            raw, smooth = self._force_window()
             key_q = dict(tiago_dual=("position", "velocity"), rby1a=("q", "dq"), g1=("q", "dq"))[self.name]
             for n, j in nat["joints"].items():
                 now = raw.get(("joints", n), j.get("tau", j.get("effort", 0.0)))
-                joints[n] = dict(q=float(j[key_q[0]]), dq=float(j[key_q[1]]), tau=float(self._avg(("joints", n), now)), tau_raw=float(now))
+                joints[n] = dict(q=float(j[key_q[0]]), dq=float(j[key_q[1]]), tau=float(smooth.get(("joints", n), now)), tau_raw=float(now))
             for s, g in nat["grippers"].items():
                 now = raw.get(("grippers", s), 0.0)
                 opening = g.get("opening_m", g.get("opening"))
                 limit = g.get("force_limit_n", g.get("force_limit"))
                 ft = None
                 if ("ft", s) in raw:
-                    a = self._avg(("ft", s), raw[("ft", s)])
+                    a = smooth["ft", s]
                     ft = dict(force=[float(x) for x in a[:3]], torque=[float(x) for x in a[3:]], force_raw=[float(x) for x in raw[("ft", s)][:3]],
                               torque_raw=[float(x) for x in raw[("ft", s)][3:]], frame="sensor")
-                grippers[s] = dict(opening_m=float(opening), force_n=float(self._avg(("grippers", s), now)), force_n_raw=float(now),
+                grippers[s] = dict(opening_m=float(opening), force_n=float(smooth.get(("grippers", s), now)), force_n_raw=float(now),
                                    force_limit_n=None if limit is None else float(limit), wrist_ft=ft, controller_limits=None)
         for n, j in joints.items():
             jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, self.prefix + n)

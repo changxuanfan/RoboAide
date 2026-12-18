@@ -1,8 +1,7 @@
-"""Shower fixtures (folding seat with pin lock, suction grab handle with pressure flag; the thermostatic column's dial and lever) and their
-private readings. Placed by the layout's `shower` step row."""
+"""Shower fixtures, locking seat and suction-handle dynamics."""
 
 from contextlib import contextmanager
-from math import degrees, pi, radians
+from math import pi, radians
 
 import mujoco
 import numpy as np
@@ -12,8 +11,6 @@ from roboaide.physics.asset import Asset
 
 SHOWER_ORIGIN = (0.01, 1.80, 0.0)          # room local frame (legacy home frame (-5.49, 1.50))
 SEAT_PIVOT = (0.10, 0.0, 0.455)
-SEAT_DOWN_DEG = 95.0
-SEAT_LOCK_TRAVEL_M = 0.030
 PANEL_ORIGIN = (0.030, -0.43, 0.950)
 PANEL_HALF_YZ_M = (0.192, 0.075)
 HANDLE_PARK = (0.101, -0.43, 0.818)
@@ -23,9 +20,6 @@ BAR_PARK = (0.075, 0.0, -0.127)
 BAR_QUAT = (0.5, 0.5, 0.5, 0.5)
 CUP_SPACING_M = 0.25
 CUP_RADIUS_M = 0.042
-# The thermostatic column replaces a mixer plate: the readings below come from its dial (0..200 deg = 20..50 C) and
-# its flow lever (8 deg dead band); see devices/column.py.
-DIAL_DEG, T_MIN, T_MAX, LEVER_DEAD_DEG = 200.0, 20.0, 50.0, 8.0
 
 # Pilot pressure proxy: each engaged cup pulls normally into the tile. The
 # contact solver supplies friction and permits slip. Pressure leaks with lip
@@ -42,10 +36,6 @@ SHOWER_ASSETS = (
     ("seat_shower_teak", "shower_seat", (0.0, 0.0, 0.0), True),
     ("landing_suction_tile", "shower_mount", PANEL_ORIGIN, True),
     ("grab_bar_suction", "shower_handle", HANDLE_PARK, False),
-)
-
-OBS_KEYS = (
-    "@s04.seat_ready", "@s04.handle_secure", "@s04.water_on", "@s04.dial_c",
 )
 
 
@@ -117,7 +107,6 @@ class Shower:
     def __init__(self, model, data, prefix=""):
         self.model, self.data = model, data
         self.prefix = prefix
-        self.world = None                       # the behaviour world (set by the backend): the bar mode reads its GrabBarState
         self.bar = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, prefix + "shower_handle_bar") >= 0
         self.handle = model.body(prefix + ("shower_handle_bar" if self.bar else "shower_handle_grip")).id
         panel = model.body(prefix + "shower_mount_panel").id
@@ -125,13 +114,9 @@ class Shower:
         self.panel_mat = data.xmat[panel].reshape(3, 3).copy()
         self.cup_centres = np.array([[0.0, -CUP_SPACING_M / 2, 0.0],
                                      [0.0, CUP_SPACING_M / 2, 0.0]])
-        self.seat_q = self._address("shower_seat_fold")
-        self.lock_q = self._address("shower_seat_lock")
         if not self.bar:
             self.root_q = self._address("shower_handle_grip_free")
             self.cams_q = [self._address(f"shower_handle_cam_{side}") for side in ("right", "left")]
-        self.heat_q = self._address("shower_column_dial")
-        self.flow_q = self._address("shower_column_lever")
         self.indicator_drive = None if self.bar else model.actuator(prefix + "shower_handle_indicator_hold").id
 
     def _address(self, name):
@@ -180,24 +165,3 @@ class Shower:
             yield
         finally:
             applied[:] = previous
-
-    def observables(self):
-        q = self.data.qpos
-        return {
-            "@s04.seat_ready": bool(
-                abs(degrees(q[self.seat_q]) - SEAT_DOWN_DEG) <= 2.0
-                and q[self.lock_q] >= SEAT_LOCK_TRAVEL_M - 0.005
-            ),
-            "@s04.handle_secure": self._handle_secure(),
-            "@s04.water_on": bool(abs(degrees(q[self.flow_q])) > LEVER_DEAD_DEG),
-            "@s04.dial_c": float(T_MIN + (T_MAX - T_MIN) * np.clip(degrees(q[self.heat_q]) / DIAL_DEG, 0.0, 1.0)),
-        }
-
-    def _handle_secure(self):
-        """prepare-shower's contract: both cups sealed on a valid surface and the bar safe to hold. Grab bar: the GrabBarState of
-        its two SuctionCups (holding = both sealed, surface_ok = both on smooth tile, not grout or edge); legacy handle: both cups at
-        the secure fraction."""
-        if self.bar:
-            st = self.world.behaviors["shower_handle"].s if self.world is not None else {}
-            return bool(st.get("holding") and st.get("surface_ok"))
-        return bool(np.all(self._cup_state()[2] >= CUP_SECURE_FRACTION))

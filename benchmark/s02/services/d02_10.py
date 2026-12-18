@@ -1,8 +1,6 @@
-"""Bring the spare spoon within reach. No handoff or consent to touch."""
-
 import mujoco
 
-from ._d02_access import MAT, OTHER, SPOON, Access, keep_active
+from ._d02_access import MAT, OTHER, SPOON, keep_active
 from .kitchen import place
 
 SCENE_STATE = "old_person_table_rx"
@@ -20,7 +18,3 @@ def prepare(backend, setup):
     place(backend, SPOON, (4.167, 2.690, 0.769))
     keep_active(backend, SPOON)
     mujoco.mj_forward(backend.model, backend.data)
-
-
-def begin(backend, setup):
-    return Access(10, backend, setup)

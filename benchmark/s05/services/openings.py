@@ -1,5 +1,3 @@
-"""Settled-service inputs before warmup. Position units are metres."""
-
 START = {
     4: {"p3_diecast_body": [2.42, 1.46, 0.025], "p3_police_car2_body": [2.57, 1.36, 0.035]},
     5: {
@@ -89,20 +87,4 @@ START = {
         "p3_eraser_r6_body": [0.94, 0.74, 0.37586],
         "p3_notebook_green_body": [2.672, 1.416, 0.014420000000000025],
     },
-}
-ITEMS = {
-    10: [
-        ("p3_dino_crested_body", "a"),
-        ("p3_plush_hippo2_body", "c"),
-        ("p3_lantern_body", "b"),
-    ],
-    14: [
-        ("p3_dh_table_body", "table"),
-        ("p3_dh_sink_body", "right"),
-        ("dh_family_body", "middle"),
-        ("p3_dh_lamp_body", "left"),
-        ("dh_sofa_body", "sofa"),
-    ],
-    15: [("shelf_book_bug_book_book", "q"), ("shelf_book_bird_atlas_book", "p"), ("p3_magnifier_r6_body", "stool")],
-    18: [("drawer_l_highlighter_body", "q"), ("p3_magnifier_r6_body", "r")],
 }
