@@ -413,8 +413,8 @@ def build(scene_state="lying", persona=None, options=None):
         b.images = IMAGE_BACKENDS[opt["images"]]()
     b.depth_threads = int(opt["depth_threads"])
     if opt["images"] == "blender":
-        from roboaide.resident.render_look import with_people
-        b.scene_look = with_people(b.scene_look, [res.h], opt["render_cache"], dict(cache_gb=opt["render_cache_gb"], device=opt["render_device"]))
+        from roboaide.resident.render_look import for_scene
+        b.scene_look = for_scene(b.scene_look, [res.h], opt)
     if opt["sleep"]:                                   # the setting for real episodes: sleeping of resting bodies, tolerance 5e-3; off for settling and acceptance scripts
         b.enable_sleep(sim_speed.SLEEP_TOL, threads=int(opt["threads"]))
         sim_speed.passive_trees_may_sleep(model)       # the shared rule (no sleep on tendon-tied trees)

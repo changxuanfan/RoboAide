@@ -87,10 +87,9 @@ def build(scene_state="wheelchair", persona=None, options=None):
     images = opt["images"] or ("mujoco" if standin else "blender")
     if images == "blender":
         from roboaide.render import presets
-        from roboaide.resident.render_look import with_people
+        from roboaide.resident.render_look import for_scene
 
-        backend.scene_look = with_people(backend.scene_look, [resident.h], opt["render_cache"],
-                                         dict(cache_gb=opt["render_cache_gb"], device=opt["render_device"]))
+        backend.scene_look = for_scene(backend.scene_look, [resident.h], opt)
         settings = presets.settings("agent", exposure=room.LIGHT_EXPOSURE, white_balance=None)     # auto exposure on (S01 limits)
         if opt["render_device"] == "cpu":
             settings["denoise_gpu"] = False

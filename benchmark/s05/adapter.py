@@ -187,11 +187,8 @@ def build(scene_state="absent", persona=None, options=None):
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     if opt["images"] == "blender":
         from roboaide.harness.observe import BlenderImages
-        if occupied:
-            from roboaide.resident.render_look import with_people
-            b.scene_look = with_people(b.scene_look, humans, opt.get("render_cache"))
-        if opt.get("render_device") == "cpu":
-            b.scene_look = dict(b.scene_look, machine=dict(b.scene_look.get("machine") or {}, device="cpu"))
+        from roboaide.resident.render_look import for_scene
+        b.scene_look = for_scene(b.scene_look, humans if occupied else (), opt)
         b.images = BlenderImages(time=opt["time"])
     if opt["sleep"]:
         b.enable_sleep(SLEEP_TOL, threads=int(opt["threads"]))

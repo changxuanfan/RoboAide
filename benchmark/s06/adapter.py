@@ -465,9 +465,8 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     backend.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     images = opt["images"] or "mujoco"
     if images == "blender":
-        from roboaide.resident.render_look import with_people
-        backend.scene_look = with_people(backend.scene_look, [h for h, _, _ in scene["members"]], opt["render_cache"],
-                                         dict(cache_gb=opt["render_cache_gb"], device=opt["render_device"]))
+        from roboaide.resident.render_look import for_scene
+        backend.scene_look = for_scene(backend.scene_look, [h for h, _, _ in scene["members"]], opt)
     if images == "mujoco_proxy":
         from roboaide.harness.observe import MujocoProxyImages
         backend.images = MujocoProxyImages()

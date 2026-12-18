@@ -1,11 +1,17 @@
 """The people's drawn look for the Blender image backend, merged into a scene's look the same way in every room.
 
-    with_people(scene_look, humans, render_cache=None, machine=None)   scene_look with every person's skins (Human.look) in "skins"
+    for_scene(scene_look, humans, options) combines the skin materials and the renderer settings.
 
 Without it the renderer draws a person's skins with the plain MuJoCo rgba (bald, flat grey, eyebrow cards). A room adapter calls it
 when its images are "blender", for the resident and every household member it built. The MuJoCo images need none of it.
 """
 import os
+
+
+def for_scene(scene_look, humans, options):
+    """Apply the same renderer settings in a room and in the full home, including unoccupied rooms."""
+    machine = dict(cache_gb=options.get("render_cache_gb", 80), device=options.get("render_device", "auto"))
+    return with_people(scene_look, humans, options.get("render_cache"), machine)
 
 
 def with_people(scene_look, humans, render_cache=None, machine=None):
@@ -21,5 +27,5 @@ def with_people(scene_look, humans, render_cache=None, machine=None):
         skins.update(h.look(cache_dir=os.path.join(cache, "skin_uv")))
     look["skins"] = skins
     if machine is not None:
-        look["machine"] = dict(cache_dir=cache, cache_gb=float(machine["cache_gb"]), device=str(machine["device"]))
+        look["machine"] = dict(look.get("machine") or {}, cache_dir=cache, cache_gb=float(machine["cache_gb"]), device=str(machine["device"]))
     return look

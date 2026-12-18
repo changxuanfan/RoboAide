@@ -1,4 +1,4 @@
-"""Exercise the CPU choice without Blender, a GPU, a model account, or scene downloads."""
+"""Exercise renderer selection without Blender, a GPU, a model account, or scene downloads."""
 
 import io
 import tempfile
@@ -9,10 +9,27 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from roboaide.harness import batch, cli, config, observe, runner
-from roboaide.render import blender, presets
+from roboaide.render import DEFAULT_RENDER_CACHE, blender, presets
+from roboaide.resident.render_look import for_scene
 
 
 class RenderDeviceTest(unittest.TestCase):
+    def test_scene_settings_reach_both_render_libraries_and_resident(self):
+        original = {'machine': {'render_threads': 3}, 'skins': {'existing': {}}}
+        resident = Mock()
+        resident.look.return_value = {'resident': {}}
+        with tempfile.TemporaryDirectory() as cache:
+            for device in config.RENDER_DEVICES:
+                with self.subTest(device=device):
+                    opts = dict(render_device=device, render_cache=cache, render_cache_gb=42.5)
+                    look = for_scene(original, [resident], opts)
+                    self.assertEqual(look['machine'], dict(render_threads=3, device=device, cache_dir=cache, cache_gb=42.5))
+                    self.assertEqual(set(look['skins']), {'existing', 'resident'})
+                    resident.look.assert_called_with(cache_dir=str(Path(cache) / 'skin_uv'))
+        self.assertEqual(original, {'machine': {'render_threads': 3}, 'skins': {'existing': {}}})
+        empty = for_scene({}, [], {})
+        self.assertEqual(empty['machine'], dict(device='auto', cache_dir=str(DEFAULT_RENDER_CACHE), cache_gb=80.))
+
     def test_cli(self):
         with tempfile.TemporaryDirectory() as root, redirect_stdout(io.StringIO()):
             script = Path(root, 'script.json')

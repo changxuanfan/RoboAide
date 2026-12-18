@@ -112,6 +112,12 @@ For a new single-task development run, add `--images blender --render-device cpu
 
 This selects CPU rendering and denoising, not a lower-quality preset or a collision preview. The normal agent preset still uses six samples and JPEG quality 85; the low-resolution condition remains separate. CPU rendering can be slow and needs temporary space. Without an explicit CPU request, the Blender backend still prefers the GPU. The renderer accepts frame and lighting requests, not Python commands.
 
+## Renderer settings across scenes
+
+All six rooms and the full home pass the batch setting `machine.render_device` to Cycles. The default `auto` prefers OptiX and then CUDA. Use the image log to see which device Cycles actually selected.
+
+A development batch can reuse prepared model libraries by setting `machine.render_cache` to a directory. Use a temporary directory for the batch and remove it once the workers finish. The cache stores asset libraries and skin coordinates. Robot camera images and live scene state stay local to each episode. By default the renderer uses process-local scratch space. Formal episodes always use private scratch space, including after a resume.
+
 ## Before simulating a room
 
 If you only want to run MuJoCo, try the [unfurnished kitchen](shell-smoke.md) first. That check advances the physics engine without a renderer or scene download. It does not exercise the robot, furniture, resident or task grader. In two runs with MuJoCo 4.1.0, the 60 mm test sphere first contacted the floor at step 256 of 1,000. Its centre settled about 30 mm above the floor. The maximum overlap was about 4.04 mm, so a successful drop does not mean the surfaces never overlapped.
