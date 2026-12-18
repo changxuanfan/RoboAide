@@ -116,7 +116,9 @@ This selects CPU rendering and denoising, not a lower-quality preset or a collis
 
 All six rooms and the full home pass the batch setting `machine.render_device` to Cycles. The default `auto` prefers OptiX and then CUDA. Use the image log to see which device Cycles actually selected.
 
-A development batch can reuse prepared model libraries by setting `machine.render_cache` to a directory. Use a temporary directory for the batch and remove it once the workers finish. The cache stores asset libraries and skin coordinates. Robot camera images and live scene state stay local to each episode. By default the renderer uses process-local scratch space. Formal episodes always use private scratch space, including after a resume.
+When a development batch has multiple Blender episodes left, its workers share prepared model libraries and skin coordinates in a private temporary directory. The batch removes this directory after all workers stop. Camera images, exposure and live scene state stay local to each episode. A single episode and every formal run use process-local scratch space, including on resume.
+
+To keep libraries between development batches, set `machine.render_cache` to a directory you manage. The batch leaves that directory in place.
 
 ## Before simulating a room
 

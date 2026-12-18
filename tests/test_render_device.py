@@ -1,6 +1,7 @@
 """Exercise renderer selection without Blender, a GPU, a model account, or scene downloads."""
 
 import io
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -29,6 +30,48 @@ class RenderDeviceTest(unittest.TestCase):
         self.assertEqual(original, {'machine': {'render_threads': 3}, 'skins': {'existing': {}}})
         empty = for_scene({}, [], {})
         self.assertEqual(empty['machine'], dict(device='auto', cache_dir=str(DEFAULT_RENDER_CACHE), cache_gb=80.))
+
+    def test_batch_shares_libraries_only_until_workers_finish(self):
+        raw = dict(name='camera', scene='s02', select=dict(episodes=1),
+                   models={'local': {'harness': 'codex', 'model': 'unused'}}, dev={'images': 'blender'})
+        cfg = config.validate(raw, ['one', 'two'], ['tiago_dual'])
+        eps = config.episodes(cfg)
+        locations, reused = [], []
+
+        def worker(*args, extra_env, **kwargs):
+            root = Path(extra_env[runner.BATCH_LIBRARIES])
+            locations.append(root)
+            if len(locations) == 1:
+                (root / 'prepared').touch()
+                raise RuntimeError('interrupted episode')
+            reused.append((root / 'prepared').is_file())
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(batch, 'run_episode', side_effect=worker):
+            batch._run_pending(cfg, folder, folder, eps, {}, None, lambda _: None)
+            self.assertEqual(len(locations), 2)
+            self.assertEqual(reused, [True])
+            self.assertEqual(locations[0], locations[1])
+            self.assertFalse(locations[0].exists())
+            for options, jobs in ((cfg, eps[:1]), (dict(cfg, formal=True), eps),
+                                  (dict(cfg, machine=dict(cfg['machine'], render_cache=folder)), eps)):
+                with patch.object(batch, 'run_episode', return_value=None) as launch:
+                    batch._run_pending(options, folder, folder, jobs, {}, None, lambda _: None)
+                    self.assertEqual(launch.call_count, len(jobs))
+                    for call in launch.call_args_list:
+                        self.assertNotIn(runner.BATCH_LIBRARIES, call.kwargs['extra_env'])
+
+    def test_private_batch_library_never_enters_the_manifest(self):
+        opts = dict(images='blender', render_cache=None)
+        manifest = dict(scene=dict(options=opts), formal=False, retention='minimal-batch')
+        with patch.dict(os.environ, {runner.BATCH_LIBRARIES: '/temporary'}):
+            self.assertEqual(runner._render_options(manifest, True)['render_cache'], '/temporary')
+            self.assertIsNone(opts['render_cache'])
+            self.assertIsNone(runner._render_options(manifest, False)['render_cache'])
+            for changes in (dict(formal=True), dict(retention='minimal')):
+                self.assertIsNone(runner._render_options(dict(manifest, **changes), True)['render_cache'])
+            opts['render_cache'] = '/configured'
+            self.assertEqual(runner._render_options(manifest, True)['render_cache'], '/configured')
+            self.assertIsNone(runner._render_options(dict(manifest, formal=True), True)['render_cache'])
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as root, redirect_stdout(io.StringIO()):

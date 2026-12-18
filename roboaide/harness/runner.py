@@ -314,6 +314,23 @@ def prewarm_images(b):
     imgs.prewarm(b, cams=[dict(mj_camera=c) for c in rc.values()])
 
 
+BATCH_LIBRARIES = "ROBOAIDE_BATCH_LIBRARIES"
+
+
+def _render_options(manifest, live):
+    """Resolve the worker's temporary libraries without recording a machine-local scratch path."""
+    options = manifest["scene"].get("options")
+    if not options:
+        return options
+    if manifest.get("formal") is not False:
+        # Old formal manifests may name a shared directory. Always start cold.
+        return dict(options, render_cache=None) if "render_cache" in options else options
+    if (live and manifest.get("retention") == "minimal-batch" and options.get("images") == "blender"
+            and not options.get("render_cache") and (libraries := os.environ.get(BATCH_LIBRARIES))):
+        return dict(options, render_cache=libraries)
+    return options
+
+
 def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False):
     """Build the scene by the manifest, set the initial state, apply the randomisation; returns the Episode (not yet begun). The
     simulation process, in-process runs and replays all come through here. `start_info` on the episode is what the "start" note of
@@ -355,13 +372,10 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
     if h != manifest["task"]["hashes"]["task"]:
         raise RuntimeError(f"the files of task {task.id} do not match the hash recorded in the manifest (manifest {manifest['task']['hashes']['task'][:12]}, "
                            f"now {h[:12]}); a changed task needs a new episode")
-    options = manifest["scene"].get("options")
+    live = run_dir is not None
+    options = _render_options(manifest, live)
     _check_images(task.scene, options, manifest.get("formal"))
     fetch.require_robot_sources([(options or {}).get("robot")])
-    # Old manifests may still name a shared render directory. Formal episodes always start cold, including on resume.
-    if manifest.get("formal") and options and "render_cache" in options:
-        options = dict(options, render_cache=None)
-    live = run_dir is not None
     kind = manifest.get("agents", {}).get("robot", {}).get("kind")
     # A script may never request a view. Render lazily there and never warm a replay or a recording.
     warm = live and prewarm and kind not in ("scripted", "inproc")
@@ -539,6 +553,8 @@ def _start_server(run_dir, sock, resume, plog, extra_env=None):
     records.online_manifest(run_dir)
     cmd = [sys.executable, "-m", "roboaide.harness.server", "--run-dir", run_dir, "--listen", sock] + (["--resume"] if resume else [])
     env = dict(os.environ, MUJOCO_GL=os.environ.get("MUJOCO_GL", "egl"), PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""), **(extra_env or {}))
+    if BATCH_LIBRARIES not in (extra_env or {}):
+        env.pop(BATCH_LIBRARIES, None)
     return subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=plog, stderr=plog)
 
 

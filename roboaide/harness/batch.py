@@ -18,9 +18,11 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 
 from .. import acceleration, paths
 from .. import cores as cores_
@@ -425,8 +427,11 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
             t0 = time.time()
             defer_cleanup = not os.path.lexists(os.path.join(folder, name + ".tar"))
             try:
+                env = dict(CUDA_VISIBLE_DEVICES="" if cfg["machine"]["render_device"] == "cpu" else str(gpus[slot % len(gpus)]))
+                if libraries:
+                    env[runner.BATCH_LIBRARIES] = libraries
                 row = run_episode(cfg, ep, folder, tasks_root, binary=(binaries or {}).get(cfg["models"][ep["model"]]["harness"]),
-                                  extra_env=dict(CUDA_VISIBLE_DEVICES="" if cfg["machine"]["render_device"] == "cpu" else str(gpus[slot % len(gpus)])))
+                                  extra_env=env)
             except Exception as e:                              # one episode's failure must not stop the batch
                 row = None
                 say(f"{name}: {type(e).__name__}: {e}")
@@ -453,5 +458,10 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
 
     # Propagate unexpected worker failures, including errors writing the index, to the caller.
     workers = min(len(todo), cfg["machine"]["parallel"])
-    with ThreadPoolExecutor(workers) as pool:
+    # Keep prepared Blender assets across workers of this invocation only.
+    # The pool must join before the temporary directory is removed.
+    share = (len(todo) > 1 and not cfg["formal"] and not cfg["machine"]["render_cache"]
+             and cfg["dev"].get("images", "blender") == "blender")
+    scratch = tempfile.TemporaryDirectory(prefix="roboaide-libraries-") if share else nullcontext()
+    with scratch as libraries, ThreadPoolExecutor(workers) as pool:
         list(pool.map(worker, range(workers)))
