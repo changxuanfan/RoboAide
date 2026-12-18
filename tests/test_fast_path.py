@@ -126,12 +126,13 @@ class DispatchTests(unittest.TestCase):
                 self.assertIsNone(acceleration.current())
         self.assertIs(acceleration.current(), initial)
 
-    def test_flex_rows_and_self_contacts(self):
-        g = np.array([[-1, 0], [1, 2], [2, 0], [0, 2], [0, 0], [-1, -1]])
-        robot = np.array([1, 0, 0], 'u1')
-        resident = np.array([0, 0, 1], 'u1')
-        self.assertEqual(_accelerated.robot_sides(g, robot), [1, 5, 6, 8, 9])
-        self.assertEqual(_accelerated.touch_rows(g, robot, resident), [(2, 2), (3, 2)])
+    def test_device_port_rows_ignore_invalid_sides_and_preserve_table_order(self):
+        left = np.array([[1, 0, 0], [0, 1, 0]], 'u1')
+        right = np.array([[0, 0, 1], [0, 0, 1]], 'u1')
+        used = np.array([1, 1, 1], 'u1')
+        for dtype in (np.int32, np.int64):
+            body = np.array([[-1, 0], [1, 2], [2, 0], [0, 2], [0, 0], [-1, -1]], dtype=dtype)
+            self.assertEqual(_accelerated.port_rows(body, left, right, used), [[2, 3], [1]])
 
     def test_recorded_joint_writes(self):
         ref = np.zeros(10000)

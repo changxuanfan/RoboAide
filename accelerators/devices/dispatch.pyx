@@ -308,36 +308,6 @@ cdef class Plan:
                 row.gate['dormant'] = True
 
 
-def touch_rows(const long[:, :] geom, const unsigned char[:] robot, const unsigned char[:] person):
-    """Return ordered (row, person geom) pairs, skipping flex sentinels."""
-    cdef Py_ssize_t i
-    cdef long a, b
-    cdef list hits = []
-    for i in range(geom.shape[0]):
-        a, b = geom[i, 0], geom[i, 1]
-        if a < 0 or b < 0:
-            continue
-        if person[a] and robot[b]:
-            hits.append((i, a))
-        elif person[b] and robot[a]:
-            hits.append((i, b))
-    return hits
-
-
-def robot_sides(const long[:, :] geom, const unsigned char[:] robot):
-    """Flattened indices of robot sides in row order, including self contacts."""
-    cdef Py_ssize_t i
-    cdef long a, b
-    cdef list sides = []
-    for i in range(geom.shape[0]):
-        a, b = geom[i, 0], geom[i, 1]
-        if a >= 0 and robot[a]:
-            sides.append(2*i)
-        if b >= 0 and robot[b]:
-            sides.append(2*i+1)
-    return sides
-
-
 def recorded_change(const double[::1] pos, const double[::1] ref, const unsigned char[::1] recorded):
     """Common case: no sleeping joint was written. Keep the original fallback for changed trees."""
     cdef Py_ssize_t i, n = pos.shape[0]
