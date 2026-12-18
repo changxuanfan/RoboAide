@@ -114,7 +114,7 @@ def _require_complete_home(rooms, behaviours, meta, worlds):
 
 def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=False, ceilings=True, ground=None,
           extra_spec=None, lamps=None, s01_state="lying", humans=(), openings=None, lights=None, people=None, behaviours=True,
-          home_settled=True, plan_cut=None, settled=None, robot=None, practice=None):
+          home_settled=True, plan_cut=None, settled=None, robot=None, practice=None, *, _prewarm_cast=False):
     """ground: the garden's ground parameters (benchmark.home.shell.home.GROUND by default; randomized_ground(seed) for training).
     extra_spec: a function called with the home MjSpec just before compiling (e.g. roboaide.robots.interface.attach for a robot).
     lamps: None (the lamps of `time`, the rooms' own presets) or a time ("evening"): `time`'s daylight with every lamp that time's
@@ -139,11 +139,17 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
     rooms = tuple(rooms)
     plan = PP.resolve(people)
     s01_state = PP.s01_state(plan, s01_state)
-    cast = PP.humans(plan)
+    # Only the task adapter opts in, with its validated, nonempty cast. The child's generic
+    # model loads before it reads a request. Keep every phenotype and scene write serial.
+    deferred = False
+    if _prewarm_cast and plan:
+        from roboaide.resident.body_model import prewarm_anny
+        deferred = prewarm_anny()
+    cast = None if deferred else PP.humans(plan)
     for r, kw in PP.room_openings(plan).items():          # what the cast asks of a room's rows (S03: CLEAR where the old person goes)
         openings = dict(openings or {})
         openings[r] = dict(openings.get(r) or {}, **kw)
-    humans = list(humans) + [h for _, h in cast]
+    humans = list(humans)
     home = load_home()
     meta = dict(mode="home", time=time, rooms={}, timing={})
     # ---- base: S01 as published + the shell + the home's cameras
@@ -159,6 +165,10 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
     cams = cameras()
     for c in cams:
         S.add(dict(camera=c["name"], pos=c["pos"], target=c["target"], fovy=c.get("fovy", 55), purpose=c.get("purpose", "review")))
+    shell_s = _time.time() - t1
+    if cast is None:
+        cast = PP.humans(plan)
+    humans.extend(h for _, h in cast)
     t2 = _time.time()
     base = dict(assets=_dedupe_assets(s01["scene"]["assets"] + S.mesh), world=s01["scene"]["world"] + S.world,
                 contact=s01["scene"]["contact"] + S.contact, equality=s01["scene"]["equality"] + S.equality + PP.extra_equality(cast, plan),
@@ -169,7 +179,7 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
     spec = scene_spec(base, list(humans))
     meta["rooms"]["s01"] = dict(ok=True, prefix="", origin=[0.0, 0.0], note="S01 as published (benchmark/s01/room.build), its own names")
     meta["shell"] = {k: v for k, v in sh["meta"].items() if k not in ("footprint",)}
-    meta["timing"].update(s01_build_s=round(t1 - t0, 2), shell_rows_s=round(t2 - t1, 2))
+    meta["timing"].update(s01_build_s=round(t2 - t0 - shell_s, 2), shell_rows_s=round(shell_s, 2))
     # ---- the other rooms, each attached under its prefix at its origin
     locs = {}
     for r in rooms:

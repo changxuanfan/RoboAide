@@ -335,7 +335,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
 
     built = home.build(time=opt["time"], lights=opt["lights"], people=CASTS.get(scene_state, CASTS["x02"]),
                        check_rooms=False, robot=robot, extra_spec=blocks if robot is None else None,
-                       practice=opt.get('practice'))
+                       practice=opt.get('practice'), _prewarm_cast=True)
     b = _backend(built)
     if "depth_threads" in opt:
         b.depth_threads = int(opt["depth_threads"])

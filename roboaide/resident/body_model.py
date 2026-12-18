@@ -188,15 +188,22 @@ _session = 0
 
 class _AnnyChild:
     """The child process. A failure (exit, timeout, closed pipe) kills it and raises with its stderr; nothing falls back."""
-    def __init__(self):
+    def __init__(self, *, prewarm=False):
         import subprocess
         import sys
         import threading
         self.p = subprocess.Popen([sys.executable, "-c", _ANNY_CHILD, *_STATIC], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE)
+        self._prewarming = prewarm
         self.err = bytearray()
-        self.t = threading.Thread(target=self._drain, daemon=True)  # stderr read all along: a chatty child never blocks on it
-        self.t.start()
+        try:
+            self.t = threading.Thread(target=self._drain, daemon=True)
+            self.t.start()
+        except BaseException:
+            if prewarm:
+                with self.p:
+                    self.p.kill()
+            raise
 
     def _drain(self):
         for line in self.p.stderr:
@@ -211,8 +218,10 @@ class _AnnyChild:
             self.p.stdin.write(struct.pack("<Q", len(b)) + b)
             self.p.stdin.flush()
         except BrokenPipeError:
-            self._fail(f"exited with {self.p.wait()}")
-        return pickle.loads(self._read(struct.unpack("<Q", self._read(8))[0]))
+            self._fail("closed its pipe before the first reply" if self._prewarming else f"exited with {self.p.wait()}")
+        result = pickle.loads(self._read(struct.unpack("<Q", self._read(8))[0]))
+        self._prewarming = False
+        return result
 
     def _read(self, n):
         import select
@@ -223,7 +232,7 @@ class _AnnyChild:
                 self._fail(f"timed out after {_ANNY_TIMEOUT_S} s")
             c = os.read(self.p.stdout.fileno(), n - len(buf))
             if not c:
-                self._fail(f"exited with {self.p.wait()}")
+                self._fail("closed its pipe before the first reply" if self._prewarming else f"exited with {self.p.wait()}")
             buf += c
         return buf
 
@@ -233,10 +242,32 @@ class _AnnyChild:
         self.t.join(5)
         raise RuntimeError(f"Anny child process {what}: {bytes(self.err).decode(errors='replace')[-4000:]}")
 
+    def cancel_prewarm(self):
+        # Only on a failed build before the first reply. Offer EOF and a short grace
+        # period to the unused helper. Normal session cleanup still reaps the child.
+        import subprocess
+        with contextlib.suppress(BrokenPipeError):
+            self.p.stdin.close()
+        try:
+            self.p.wait(timeout=min(5., _ANNY_TIMEOUT_S))
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+
     def close(self):
         self.p.stdin.close()
         self.p.wait()
         self.t.join(5)
+        self.p.stdout.close()
+        self.p.stderr.close()
+
+
+def prewarm_anny():
+    """Start the existing helper for a single scene build. No request or new session."""
+    global _child
+    if _session != 1 or _child is not None:
+        return False
+    _child = _AnnyChild(prewarm=True)
+    return True
 
 
 @contextlib.contextmanager
@@ -246,6 +277,10 @@ def anny_session():
     _session += 1
     try:
         yield
+    except BaseException:
+        if _session == 1 and _child is not None and _child._prewarming:
+            _child.cancel_prewarm()
+        raise
     finally:
         _session -= 1
         if not _session and _child is not None:
