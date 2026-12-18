@@ -134,7 +134,7 @@ class RecordEpisodeTests(unittest.TestCase):
             self.assertEqual([(r['src'], r['type']) for r in log if r['k'] == 'event'], [('harness', 'episode_end')])
             self.assertFalse(any(r.get('what') == 'grading_history' for r in log))
             _, frames = records.read_motion(folder)
-            self.assertEqual([round(t, 3) for t, _ in frames], [0., .1, .123])
+            self.assertEqual([round(t, 3) for t, _ in frames], [0., .05, .1, .123])
 
     def test_camera_arguments_retained_without_rendering_in_memory(self):
         ep = self.episode()

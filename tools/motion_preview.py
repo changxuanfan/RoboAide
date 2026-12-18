@@ -23,11 +23,14 @@ STRIP_HEIGHT = 32
 QUALITY = 85
 
 
-def _poses(model, samples, opening, start, steps):
+def _poses(model, samples, opening, start, steps, *, hz=10):
     """Stream the half-open recording interval. Work in integer milliseconds at the input boundary."""
     import mujoco
     import numpy as np
 
+    if hz not in (10, 20):
+        raise ValueError('Unsupported capture frequency')
+    period = 1000 // int(hz)
     samples = iter(samples)
     first, left = next(samples, (None, None))
     if (model.nmocap or first is None or abs(first - start) > 1e-6 or steps <= 0
@@ -37,7 +40,7 @@ def _poses(model, samples, opening, start, steps):
     delta = np.empty(model.nv)
     frame = previous = 0
     for timestamp, right in samples:
-        tick = min(previous + 100, steps)
+        tick = min(previous + period, steps)
         if previous >= steps or abs(timestamp - start - tick / 1000) > 1e-6:
             raise ValueError('Unexpected sample timestamp')
         mujoco.mj_normalizeQuat(model, right)
@@ -202,7 +205,7 @@ def preview(folder, output, *, limit=None):
     if graded:
         inspected = _graded(folder)
         m = inspected[0]
-        review = dict(task=m['task']['calibration'], episode=m['randomization']['episode'], sample_hz=10)
+        review = dict(task=m['task']['calibration'], episode=m['randomization']['episode'])
     else:
         review = motion_review.review_recording(folder)
     from roboaide.harness import observe, offline_grade, records
@@ -212,9 +215,10 @@ def preview(folder, output, *, limit=None):
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp, contextlib.chdir(tmp):
         b, receipt = _build_graded(folder, inspected) if graded else _build(folder)
         with contextlib.closing(b.images):
-            _, samples = records.read_motion(str(folder))
+            header, samples = records.read_motion(str(folder))
             with contextlib.closing(samples):
-                poses = _poses(b.model, samples, b.motion_vector(), b.t, receipt['steps'])
+                review['sample_hz'] = header['fps']
+                poses = _poses(b.model, samples, b.motion_vector(), b.t, receipt['steps'], hz=header['fps'])
                 output.mkdir(mode=0o700)
                 count = _render(b, itertools.islice(poses, limit), output)
     if not graded:

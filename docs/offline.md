@@ -26,7 +26,7 @@ python -m json.tool "$work/motion.json"
 
 Expect `mode: motion_review`, `graded: false`, 100 steps and two sampled poses. `task_evidence.review_flags` highlights both doors and both drawers: all four are still open. Only D02-05, D02-06 and X01-01 have task-specific checks. For other requests, inspect `largest_excursions`.
 
-**`verified: true` means recording integrity only.** Even a report with no flags cannot establish safety or success. Poses sampled at 10 Hz plus endpoints can miss brief motion and contact.
+**`verified: true` means recording integrity only.** Even a report with no flags cannot establish safety or success. Poses sampled at 20 Hz plus endpoints can miss brief motion and contact.
 
 The default review needs only the Python package, the standard library and four files: `recording.json` (the `roboaide-recording-v2` receipt), `manifest.json`, `log.jsonl` and `motion.bin`. The log stores reply hashes, not raw replies or a force trace. Requested forces and user reports remain in the arguments. Use a fresh directory per run. No resumable checkpoints, v1 recordings, graded runs, videos or standalone motion files are accepted.
 

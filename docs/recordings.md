@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `manifest.json` | Task, opening, robot, settings and versions | Also flags capture mode and indexes poses |
 | `log.jsonl` | Replay arguments, reply hashes, simulation timing, state hashes, visual changes, Agent Python and end reason. Debug also keeps events and scoring history | Arguments, timing, state hashes and **reply hashes**, not raw replies |
-| `motion.bin` | 10 Hz joint and motion-capture poses, including endpoints | Same 10 Hz poses and endpoints |
+| `motion.bin` | 20 Hz joint and motion-capture poses, including endpoints | Same 20 Hz poses and endpoints |
 | `resume.bin` | Temporary online recovery state, removed during finalization | Absent |
 | `result.json` | Recording receipt or Debug grade, diagnostics and hashes of manifest, log and motion | Absent |
 | `recording.json` | Absent | Receipt with sizes and hashes of the first three files |
@@ -106,7 +106,7 @@ Production collects these facts during physics replay. Debug collects them durin
 
 Online replay does not call the model or verify saved images or replies. A match does not imply task success. None of these checks establishes safety around real people.
 
-Keep `motion.bin` for pose review. Production, Debug and offline recordings all sample at 10 Hz plus endpoints. Each sample stores float32 components that differ from their last recorded value by more than 0.0001, with periodic full keyframes. Omit `machine.motion` from batch configurations. The 30 fps video preview interpolates between recorded poses. Brief contacts can fall between samples.
+Keep `motion.bin` for pose review. Production, Debug and offline recordings all sample at 20 Hz plus endpoints. Each sample stores float32 components that differ from their last recorded value by more than 0.0001, with periodic full keyframes. Omit `machine.motion` from batch configurations. The 30 fps video preview interpolates between recorded poses. Brief contacts can fall between samples.
 
 ## Measure storage
 

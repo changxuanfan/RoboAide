@@ -165,8 +165,11 @@ def _samples(stream, meta, owners, calls):
     n = nq + nm*7
     kind, header = _frame(stream, 4096)
     layout = f'qpos:{nq},mocap_pos:{3*nm},mocap_quat:{4*nm}'
-    _require(kind == 0 and _json(header) == dict(n=n, tier='compact', fps=10., eps=_EPS, dtype='<f4', layout=layout),
+    info = _json(header)
+    hz = info.get('fps')
+    _require(kind == 0 and hz in (10, 20) and info == dict(n=n, tier='compact', fps=hz, eps=_EPS, dtype='<f4', layout=layout),
              'Motion header disagrees with joint index')
+    period = 1000 // int(hz)
     start, stop = calls[0]['t0'], calls[-1]['steps']
     next_call = tick = 0
     while True:
@@ -200,15 +203,15 @@ def _samples(stream, meta, owners, calls):
             row = calls[next_call]
             at = row['steps']
             if not row['over'] or row['tool'] == '<external>':
-                at -= at % 100
+                at -= at % period
             if at != tick:
                 break
             _require(row['motion_bytes'] == stream.tell(), 'Call references a different motion frame')
             next_call += 1
-        yield tick*.001
+        yield tick*.001, int(hz)
         if tick == stop:
             break
-        tick = min(tick + 100, stop)
+        tick = min(tick + period, stop)
     _require(next_call == len(calls) and not stream.read(1), 'Incorrect recording tail')
 
 
@@ -297,9 +300,9 @@ def _review(stream, meta, calls, task):
     robot = roots[0] if len(roots) == 1 else None
     path = []
     count = 0
-    for t in _samples(stream, meta, owners, calls):
+    for t, hz in _samples(stream, meta, owners, calls):
         count += 1
-        if robot is not None and (not path or t >= path[-1][0]+1 or count == 1+math.ceil(calls[-1]['steps']/100)):
+        if robot is not None and (not path or t >= path[-1][0]+1 or t == calls[-1]['steps']*.001):
             path.append([t, *robot.last[:2]])
         if task == 'X01-01' and {_GLASS, _CUP, _GUEST} <= items.keys():
             # The vacant location is the farther of the two place settings at the opening.
@@ -355,7 +358,7 @@ def _review(stream, meta, calls, task):
         group = [j for j in active if j.kind == kind]
         if group:
             top[label] = [j.summary() for j in sorted(group, key=lambda j: j.peak, reverse=True)[:4]]
-    return dict(frames=count, duration_s=calls[-1]['steps']*.001, nq=meta['nq'], joints=len(joints),
+    return dict(sample_hz=hz, frames=count, duration_s=calls[-1]['steps']*.001, nq=meta['nq'], joints=len(joints),
                 sampled_active_joints=len(active), largest_excursions=top, task_evidence=lens,
                 change_thresholds=dict(translation_m=.0004, rotation_rad=.001, hinge_rad=.0002, slide_m=.0002),
                 sampled_quiet_tail_s=max(0., t - max(j.last_delta for j in joints.values())),
@@ -397,7 +400,7 @@ def review_recording(run_dir):
             report = _review(f, m['motion_index'], calls, task)
         return dict(mode='motion_review', verified=True, verification_scope='recording integrity only', graded=False,
                     formal=False, task=task, episode=episode, calls=receipt['calls'], steps=receipt['steps'],
-                    reason=receipt['reason'], sample_hz=10, delta_epsilon=_EPS,
+                    reason=receipt['reason'], delta_epsilon=_EPS,
                     limits='Sampled poses only. No inference of between-frame motion, contact, force, support, seal, safety or task success.',
                     **report)
     except (OSError, KeyError, IndexError, TypeError, AttributeError, OverflowError, RecursionError, zlib.error, struct.error) as exc:

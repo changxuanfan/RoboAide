@@ -57,7 +57,7 @@ class MotionLogTests(TestCase):
             self.assertNotIn(marker, raw)
         header, frames = records.read_motion(ep.log.dir)
         self.assertEqual(header['tier'], 'compact')
-        self.assertEqual([round(t, 3) for t, _ in frames], [0., .1, .124])
+        self.assertEqual([round(t, 3) for t, _ in frames], [0., .05, .1, .124])
 
     def test_one_motion_format_across_modes_and_resume(self):
         self.assertNotIn("motion", config.MACHINE_DEFAULTS)
@@ -79,8 +79,8 @@ class MotionLogTests(TestCase):
                 finally:
                     ep.log.close()
                 header, frames = records.read_motion(folder)
-                self.assertEqual((header['fps'], header['dtype'], header['eps']), (10, '<f4', 1e-4))
-                self.assertEqual([round(t * 1000) for t, _ in frames], [*range(0, 1001, 100), 1042])
+                self.assertEqual((header['fps'], header['dtype'], header['eps']), (20, '<f4', 1e-4))
+                self.assertEqual([round(t * 1000) for t, _ in frames], [*range(0, 1001, 50), 1042])
 
     def test_online_logs_still_include_visual_events_and_full_response(self):
         ep = self.episode(capture=False)

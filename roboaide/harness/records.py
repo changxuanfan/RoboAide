@@ -141,8 +141,8 @@ def read_log(source, name="log.jsonl"):
 # A value is written when it differs from the LAST WRITTEN value of that entry by more than eps, so the error of what a reader
 # reconstructs never exceeds eps and does not accumulate. A key frame is written at the start and then every KEY_EVERY_S.
 MOTION_MAGIC = b"GRMF"
-# Keep the existing compact header for readers of earlier 10 Hz recordings.
-MOTION_FPS = 10.0
+# Fifty physics steps per sample. Always keep the exact terminal pose.
+MOTION_FPS = 20.0
 MOTION_EPS = 1e-4
 MOTION_DTYPE = "<f4"
 KEY_EVERY_S = 600.0
@@ -173,7 +173,7 @@ def _frames(f):
 
 class MotionWriter:
     """Append-only motion record of one state vector (the caller decides what is in it: joint positions, mocap poses ...).
-    Record at 10 Hz in simulated time, plus the opening and final poses."""
+    Record at 20 Hz in simulated time, plus the opening and final poses."""
 
     def __init__(self, path, n, *, layout=""):
         _guard_reopen(path)

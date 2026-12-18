@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import TestCase
+from unittest.mock import patch
 
 from roboaide.harness import records
 from roboaide.harness.motion_review import build_index, review_recording
@@ -28,7 +29,9 @@ def _pose(x=0., y=0., sign=1.):
 
 
 class MotionReviewTests(TestCase):
-    def _record(self, task, model, frames, external=False, episode=0):
+    def _record(self, task, model, frames, external=False, episode=0, hz=10):
+        # Historical fixtures below exercise the 10 Hz reader.
+        self.enterContext(patch.object(records, "MOTION_FPS", hz))
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         scene = 's02' if task.startswith('D02') else 'home'
         m = dict(capture_only=True, recording_version=2, schema_version=1, formal=False, code_tool=False,
@@ -90,6 +93,14 @@ class MotionReviewTests(TestCase):
         self.assertIn('left_armrest_excursion_rad', evidence['review_flags'])
         self.assertNotIn('grade', report)
         self.assertFalse(report['graded'])
+
+    def test_current_cadence_with_partial_tail(self):
+        for external in (True, False):
+            model = _model([(3, 'arm')])
+            root = self._record('D02-06', model, [(0, [0.]), (50, [.3]), (100, [.5]), (142, [.6])],
+                                external=external, hz=20)
+            review = review_recording(root)
+            self.assertEqual((review['sample_hz'], review['frames']), (20, 4))
 
     def test_fridge_external_partial_interval(self):
         model = _model([(3, 'fridge_door_l'), (3, 'fridge_door_r'), (2, 'fridge_drawer_1'), (2, 'fridge_drawer_3')])

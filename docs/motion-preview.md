@@ -25,7 +25,7 @@ Omit `--limit` to render the entire sequence. Even one frame requires the full o
 ## Read the images and timing
 
 - Each JPEG uses quality 85. The upper 854 × 640 pixels show the material render. A separate 32-pixel strip labels it as a reconstruction and shows seconds since the opening. `preview.json` identifies the motion digest, task, episode, frame count and camera crop.
-- Compact motion supplies 10 Hz samples plus the final pose. The tool interpolates positions between adjacent samples. For free and ball joints it uses MuJoCo’s relative rotation and position integration, not a linear blend of quaternion components. The camera follows the reconstructed head pose.
+- Compact motion supplies 20 Hz samples plus the final pose. The tool interpolates positions between adjacent samples. For free and ball joints it uses MuJoCo’s relative rotation and position integration, not a linear blend of quaternion components. The camera follows the reconstructed head pose.
 - Frame `i` is at `i / 30` seconds, strictly before `recording_s`. No pose is extrapolated. For example, 220 ms gives seven frames at 0 through 200 ms. At constant 30 fps they display for 233.3 ms, including the final frame’s hold.
 - **V2 captures lack a visual or force history.** Lighting, displays, liquids and other state not encoded in the poses may differ from the original simulation. Brief movements and impacts can be missed. These images cannot establish contact, force, safety or task success.
 
