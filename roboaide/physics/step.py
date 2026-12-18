@@ -100,20 +100,26 @@ def _cap_remember(model, data):
     prev = st.get("C")
     if prev is None or len(prev) != model.nbody:
         prev = np.zeros(model.nbody)
-    cur = np.zeros(model.nbody)
-    if data.ncon:
-        con = data.contact
-        adr = con.efc_address
-        g = con.geom
-        ok = (adr >= 0) & (con.dim >= 3) & (g[:, 0] >= 0) & (g[:, 1] >= 0)       # flex contacts have geom -1 and are not counted
-        if ok.any():
-            cap = np.maximum(data.efc_force[adr[ok]], 0.0) * con.friction[ok, 0]
-            root = model.body_rootid[model.geom_bodyid[g[ok]]]
-            np.add.at(cur, root[:, 0], cap)
-            np.add.at(cur, root[:, 1], cap)
-    new = np.where(prev > 0, (1 - w) * prev + w * cur, cur)             # a tree with a new contact starts from the current value, not from 0
-    new[(new < 1e-9) & (cur == 0)] = 0.0
-    st["C"] = new
+    con = data.contact
+    st["C"] = _capacity(prev, w, con.efc_address, con.dim, con.geom, con.friction, data.efc_force,
+                        model.geom_bodyid, model.body_rootid)
+
+
+@numba.njit(cache=False, boundscheck=True)
+def _capacity(prev, w, adr, dim, geom, friction, force, body, root):
+    """Preserve the two np.add.at passes in order, including contacts on the same root."""
+    cur = np.zeros(len(prev))
+    for side in range(2):
+        for j in range(len(adr)):
+            # Ignore inactive, frictionless and flex contacts.
+            if adr[j] >= 0 and dim[j] >= 3 and geom[j, 0] >= 0 and geom[j, 1] >= 0:
+                cur[root[body[geom[j, side]]]] += max(force[adr[j]], 0.) * friction[j, 0]
+    for i in range(len(prev)):
+        value = cur[i]
+        if prev[i] > 0.:
+            value = (1. - w) * prev[i] + w * value
+        cur[i] = 0. if value < 1e-9 and cur[i] == 0. else value
+    return cur
 
 
 # The cap leaves PREDICTED contacts alone. With speculative contacts on, the engine adds a contact before two surfaces touch
@@ -395,7 +401,8 @@ def _spec_pre(model):
     import scipy.sparse as sp
     G = mujoco.mjtGeom
     gt = model.geom_type
-    ok = (gt == G.mjGEOM_SPHERE) | (gt == G.mjGEOM_CAPSULE) | (gt == G.mjGEOM_ELLIPSOID) | (gt == G.mjGEOM_CYLINDER) | (gt == G.mjGEOM_BOX) | (gt == G.mjGEOM_MESH)
+    ok = ((gt == int(G.mjGEOM_SPHERE)) | (gt == int(G.mjGEOM_CAPSULE)) | (gt == int(G.mjGEOM_ELLIPSOID))
+          | (gt == int(G.mjGEOM_CYLINDER)) | (gt == int(G.mjGEOM_BOX)) | (gt == int(G.mjGEOM_MESH)))
     gb = model.geom_bodyid
     ms_g = model.geom_aabb[:, 3:].min(1)
     nb = model.nbody
@@ -408,7 +415,7 @@ def _spec_pre(model):
         canc[gb[model.pair_geom2]] = True
     weld = model.body_weldid
     plane = np.zeros(nb, bool)
-    plane[gb[gt == G.mjGEOM_PLANE]] = True
+    plane[gb[gt == int(G.mjGEOM_PLANE)]] = True
     # bodies that pair with every body: the world body with geoms, bodies without dofs that carry a plane (the first part of the
     # broad phase)
     always = canc & (((np.arange(nb) == 0) & (model.body_geomnum > 0)) | ((model.body_dofnum[weld] == 0) & plane))
@@ -417,7 +424,9 @@ def _spec_pre(model):
     cen = np.zeros((nb, 3))
     rad = np.zeros(nb)
     for b in np.flatnonzero(has):
-        g = np.flatnonzero((gb == b) & ok)
+        # A body's geoms are contiguous. Scanning all scene geoms here is quadratic.
+        first = model.body_geomadr[b]
+        g = first + np.flatnonzero(ok[first:first + model.body_geomnum[b]])
         p = model.geom_pos[g]
         c = 0.5 * (p.min(0) + p.max(0))
         cen[b] = c
@@ -442,7 +451,7 @@ def _spec_pre(model):
     gsel = np.flatnonzero(ok & (weld[gb] != 0) & canc[gb])
     pre = dict(dyn=dyn, A=A, cen=cen, rad=rad, ms_b=ms_b, ms_always=ms_always, root=model.body_rootid[dyn],
                ms_global=float(ms_b[has].min()) if has.any() else np.inf, cand_pair=cand_pair, always=always,
-               gsel=gsel, gsel_body=gb[gsel], gsel_sphere=(gt[gsel] == G.mjGEOM_SPHERE), gsel_rb=model.geom_rbound[gsel],
+               gsel=gsel, gsel_body=gb[gsel], gsel_sphere=(gt[gsel] == int(G.mjGEOM_SPHERE)), gsel_rb=model.geom_rbound[gsel],
                pos_of_dyn=np.full(nb, -1, np.int64))
     pre["pos_of_dyn"][dyn] = np.arange(len(dyn))
     # bodies whose threshold is 0 (a zero-thickness geom in the body, e.g. a decal mesh): any motion of them is "fast" for the
@@ -469,6 +478,7 @@ def _spec_pre(model):
     trees = np.unique(model.body_treeid[gb[coll]])
     trees = trees[trees >= 0]
     qidx = []
+    trees = set(trees)
     for j in range(model.njnt):
         if model.body_treeid[model.jnt_bodyid[j]] in trees:
             a0 = int(model.jnt_qposadr[j])
@@ -526,6 +536,12 @@ def _spec_kernel(h, qv, cdof, xmat, xpos, scom, gxpos, indptr, indices, dyn, cen
     pcs = np.empty((nd, 3))
     nc = 0
     for i in range(nd):
+        # Skip the six component sums for a body whose entire chain is at rest.
+        for jj in range(indptr[i], indptr[i + 1]):
+            if qv[indices[jj]] != 0.0:
+                break
+        else:
+            continue
         for k in range(6):
             cv[k] = 0.0
         for jj in range(indptr[i], indptr[i + 1]):
