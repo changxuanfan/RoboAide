@@ -1,6 +1,6 @@
 --- a/src/engine/engine_collision_driver.c
 +++ b/src/engine/engine_collision_driver.c
-@@ -380,6 +380,43 @@
+@@ -380,8 +380,47 @@
  }
 
 
@@ -42,9 +42,31 @@
 +
 +
  // return 1 if any geom in body pair (b1, b2) sweeps past the pair's minimum geom half-thickness
- static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2) {
+-static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2) {
++static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2,
++                               unsigned char* cache) {
++  mjtNum dx[3];
    int adr1 = m->body_geomadr[b1], num1 = m->body_geomnum[b1];
-@@ -448,7 +485,8 @@
+   int adr2 = m->body_geomadr[b2], num2 = m->body_geomnum[b2];
+   mjtNum min_size = mjMAXVAL;
+@@ -407,14 +446,14 @@
+   for (int i = 0; i < num1; i++) {
+     int g = adr1 + i;
+     if ((mjcb_contactfilter || !filterGeomBody(m, g, b2)) &&
+-        geomStepSweep(m, d, g, min_size, NULL, NULL) > 0) {
++        memoSweep(m, d, g, min_size, dx, cache) > 0) {
+       return 1;
+     }
+   }
+   for (int i = 0; i < num2; i++) {
+     int g = adr2 + i;
+     if ((mjcb_contactfilter || !filterGeomBody(m, g, b1)) &&
+-        geomStepSweep(m, d, g, min_size, NULL, NULL) > 0) {
++        memoSweep(m, d, g, min_size, dx, cache) > 0) {
+       return 1;
+     }
+   }
+@@ -448,7 +487,8 @@
 
 
  // filter contact based on bounding sphere test (swept over step for fast geoms)
@@ -54,7 +76,7 @@
    // static bounding sphere test when speculative collisions are disabled
    if (!speculativeEnabled(m)) {
      return filterSphereStatic(m, d, g1, g2, margin);
-@@ -457,8 +495,8 @@
+@@ -457,8 +497,8 @@
    // if speculative collisions are enabled, compute the step sweep distance for each geom
    mjtNum dx1[3], dx2[3];
    mjtNum min_size = pairMinSize(m, g1, g2);
@@ -65,7 +87,7 @@
 
    // no sweeping motion needed, check distance between centers
    if (s1 == 0 && s2 == 0) {
-@@ -636,6 +674,24 @@
+@@ -636,6 +676,24 @@
    uint16_t hi, lo;
  } mjPacked32;
 
@@ -90,7 +112,7 @@
  // broadphase collision detection; return number of bodyflex pairs
  static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair);
 
-@@ -959,7 +1015,7 @@
+@@ -959,7 +1017,7 @@
 
  // filter candidate collision pair; return 0 if pair should be discarded
  static int filterCollisionPair(const mjModel* m, mjData* d, int g1, int g2, int ipair,
@@ -99,7 +121,7 @@
    // merged, find matching pair
    if (merged && isPairMerged(m, g1, g2, startadr, pairadr)) {
      return 0;
-@@ -995,7 +1051,7 @@
+@@ -995,7 +1053,7 @@
    // bounding sphere filter
    mjtNum margin = getMargin(m, g1, g2, ipair);
    mjtNum gap = getGap(m, g1, g2, ipair);
@@ -108,7 +130,7 @@
  }
 
 
-@@ -1012,6 +1068,73 @@
+@@ -1012,6 +1070,73 @@
  }
 
 
@@ -138,7 +160,7 @@
 +  return (SweepBound){p[0], p[1], p[2], r + 1e-12*scale};
 +}
 +
-+enum { mjMAX_SWEEP_BOUNDS = 1024 };
++enum { mjMIN_SWEEP_PAIRS = 128, mjMAX_SWEEP_BOUNDS = 1024 };
 +
 +// Keep bounded scratch off the common call path. Preserve the nested loop's
 +// original order, duplicate filtering, masks and contact buffer semantics.
@@ -182,7 +204,7 @@
  // main collision function
  void mj_collision(const mjModel* m, mjData* d) {
    TM_START1;
-@@ -1041,7 +1164,10 @@
+@@ -1041,7 +1166,10 @@
    // broadphase collision detector
    TM_START;
    int nmaxpairs = (nbodyflex*(nbodyflex - 1))/2;
@@ -194,7 +216,7 @@
    int nbfpair = mj_broadphase(m, d, broadphasepair, nmaxpairs);
    unsigned int last_signature = -1;
    TM_END(mjTIMER_COL_BROAD);
-@@ -1059,6 +1185,12 @@
+@@ -1059,6 +1187,12 @@
    mjCollisionTree* body_stack = NULL;
    int body_max_stack = 0;
 
@@ -207,7 +229,7 @@
    for (int i=0; i < nbfpair; i++) {
      // reconstruct bodyflex pair ids
      int bf1 = broadphasepair[i].hi;
-@@ -1080,7 +1212,7 @@
+@@ -1080,7 +1214,7 @@
      for (; pairadr < npair && m->pair_signature[pairadr] <= signature; pairadr++) {
        merged = (m->pair_signature[pairadr] == signature);
        g1 = m->pair_geom1[pairadr], g2 = m->pair_geom2[pairadr];
@@ -216,7 +238,7 @@
          pushGeomGeom(m, d, &arena, g1, g2, pairadr);
        }
      }
-@@ -1115,7 +1247,7 @@
+@@ -1115,7 +1249,7 @@
      int cg1 = isbody1 ? singleBodyGeom(m, bf1) : -1;
      int cg2 = isbody2 ? singleBodyGeom(m, bf2) : -1;
      if (cg1 >= 0 && cg2 >= 0) {
@@ -225,7 +247,16 @@
          pushGeomGeom(m, d, &arena, cg1, cg2, -1);
        }
      }
-@@ -1164,16 +1296,27 @@
+@@ -1123,7 +1257,7 @@
+     // process bodyflex pair: midphase
+     else if (!mjDISABLED(mjDSBL_MIDPHASE) && bvh1 >= 0 && bvh2 >= 0 &&
+              !(speculativeEnabled(m) && isbody1 && isbody2 &&
+-               bodyPairHasFastGeom(m, d, bf1, bf2))) {
++               bodyPairHasFastGeom(m, d, bf1, bf2, cache))) {
+       // lazily allocate reusable stack sized for the two largest body BVHs
+       if (isbody1 && isbody2 && !body_stack) {
+         // TODO(b/273737633): Store bvh max depths to make this bound tighter.
+@@ -1164,16 +1298,27 @@
 
        // body : body
        if (isbody1 && isbody2) {
@@ -235,14 +266,14 @@
 -          }
 -          for (g2=geomadr2; g2 < geomadr_end2; g2++) {
 -            if (!mjcb_contactfilter && filterGeomPair(m, g1, g2)) {
-+        // Only initialize the optional memo at the first large body pair.
-+        if (tryCache && (uint64_t)m->body_geomnum[bf1] * (uint64_t)m->body_geomnum[bf2] >= 1024) {
++        // Share the per-pass motion memo with subsequent BVH eligibility checks.
++        uint64_t count = (uint64_t)m->body_geomnum[bf1] * (uint64_t)m->body_geomnum[bf2];
++        if (tryCache && count >= mjMIN_SWEEP_PAIRS) {
 +          tryCache = 0;
 +          cache = sweepScratch(pair_storage, nmaxpairs, nbfpair, m->ngeom);
 +        }
 +        if (cache && sizeof(mjtNum) == sizeof(double) && !mjENABLED(mjENBL_OVERRIDE) &&
-+            m->body_geomnum[bf2] <= mjMAX_SWEEP_BOUNDS &&
-+            (uint64_t)m->body_geomnum[bf1] * (uint64_t)m->body_geomnum[bf2] >= 1024) {
++            m->body_geomnum[bf2] <= mjMAX_SWEEP_BOUNDS && count >= mjMIN_SWEEP_PAIRS) {
 +          screenBodyPair(m, d, &arena, bf1, bf2, merged, startadr, pairadr, cache);
 +        } else {
 +          for (g1=geomadr1; g1 < geomadr_end1; g1++) {
@@ -261,7 +292,7 @@
              }
            }
          }
-@@ -1244,7 +1387,7 @@
+@@ -1244,7 +1389,7 @@
    // finish merging predefined geom pairs
    for (; pairadr < npair; pairadr++) {
      g1 = m->pair_geom1[pairadr], g2 = m->pair_geom2[pairadr];
@@ -270,7 +301,7 @@
        pushGeomGeom(m, d, &arena, g1, g2, pairadr);
      }
    }
-@@ -2061,6 +2204,21 @@
+@@ -2061,6 +2206,21 @@
  }
 
 
@@ -292,7 +323,7 @@
  // make AAMM (xmin[3], xmax[3]) for one bodyflex, in the frame whose axes are the rows of sap_frame
  static void makeAAMM(const mjModel* m, mjData* d,
                       mjtNum* x_min, mjtNum* y_min, mjtNum* z_min,
-@@ -2074,7 +2232,7 @@
+@@ -2074,7 +2234,7 @@
      int body = bf;
      int body_geomnum = m->body_geomnum[body];
      int has_filter = (mjcb_contactfilter != NULL);
@@ -301,7 +332,7 @@
      mjtNum4 vzero = v4_splat(0);
      mjtNum4 vmin = vzero;
      mjtNum4 vmax = vzero;
-@@ -2599,6 +2757,169 @@
+@@ -2599,6 +2759,169 @@
  }
 
 
@@ -471,7 +502,7 @@
  // accumulator for shifted single-pass covariance (s[6]: 00, 01, 02, 11, 12, 22)
  typedef struct {
    mjtNum p0[3];   // shift origin (first point)
-@@ -2920,6 +3241,28 @@
+@@ -2920,6 +3243,28 @@
  }
 
 
@@ -500,7 +531,7 @@
  // broadphase collision detector
  static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair) {
    int npair = 0, nbody = m->nbody, nflex = m->nflex;
-@@ -2987,21 +3330,43 @@
+@@ -2987,21 +3332,43 @@
      if (sap_axis >= 0) {
        // allocate and construct AAMMs for collidable only
        mjtNum* aamm = mjSTACKALLOC(d, 6*ncollide, mjtNum);

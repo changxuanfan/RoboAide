@@ -7,7 +7,7 @@
     "97bf890db679505a14dfe547a5e77bb2bd05dc90.tgz": "6368877d3f241f283e010d858af27a6934ac45f7cbb5c68d2518b11bf64a113f",
     "core.tar.gz": "5be81b551dbc497ef570cdf59595838a34ed4ab475544ac9578017fe49023f7c",
     "eigen.tgz": "08d6c23c6c935cf4828500df08b2c09316f9a3848a5592f37ba8cf3a96c74641",
-    "A-to-RM.patch": "93c0a371942a02df3cdd0256cef11163336851b2659255dbcbb4a70cc4081875",
+    "A-to-RM.patch": "4a29e2bade4e5ec40c95a002526c3f0d1368458fc3023f5fa3839161ff871c83",
     "mujoco.tar.gz": "40f2aad27c87e2955f122d8650cc1d23b6cfcfb5952e81b963f6966faf850d04",
     "ccd.tar.gz": "479994a86d32e2effcaad64204142000ee6b6b291fd1859ac6710aee8d00a482",
     "qhull.tar.gz": "421177cc21a7dcb4c1bbc51f65bc16f21d1f157814116bb5c341d694e23d154d",
@@ -33,7 +33,7 @@
     "core.tar.gz": "https://files.pythonhosted.org/packages/80/5e/b3eb11ce0b83990a817c250dbbb23ae52d52f29ae11ccb9bfe4e640c2f87/mujoco_core-4.1.0.tar.gz"
   },
   "patched": {
-    "engine_collision_driver.c": "92c21ab113c18bc573bd7f888d7dfe997721b6e740121836f2e2ab6ea95a8056",
+    "engine_collision_driver.c": "b3803b24fa7069f66a895809187e2dbe4f6b3f88972733ac8dfbb227b09d8b7e",
     "engine_forward.c": "87970d8e05025422dc29e2ec32bd3f957ab2bfc89fdfa317a23b784f88d4f9db"
   }
 }

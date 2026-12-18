@@ -801,6 +801,10 @@ def measure_asset(asset):
             M[:, v] = col
         total = float(sum(m.body_mass))
         nwheel = max(1, sum(1 for b in B.values() if b.get("joint") and b["joint"]["role"] == "wheel"))
+        # Range probes need only the gravity component of qfrc_bias. Preserve
+        # the full reference state for actuator forces, anchors and geom poses.
+        # Tendon armature can add bias beyond the rigid-body recursion.
+        probe = mujoco.MjData(m) if not m.ntendon else None
         for j in range(m.njnt):
             name = m.joint(j).name[2:]
             v, a = m.jnt_dofadr[j], m.jnt_qposadr[j]
@@ -808,12 +812,20 @@ def measure_asset(asset):
             lo, hi = (m.jnt_range[j] if m.jnt_limited[j] else (0.0, 2 * np.pi if jt == "hinge" else 0.0))
             G = 0.0
             for q in np.linspace(lo, hi, 13):
+                state = probe if probe is not None else d
+                state.qpos[:] = m.qpos0
+                state.qpos[a] = q
+                if probe is None:
+                    mujoco.mj_forward(m, state)
+                else:
+                    mujoco.mj_kinematics(m, state)
+                    mujoco.mj_comPos(m, state)
+                    mujoco.mj_comVel(m, state)
+                    mujoco.mj_rne(m, state, 0, state.qfrc_bias)
+                G = max(G, abs(float(state.qfrc_bias[v])))
+            if probe is None:
                 d.qpos[:] = m.qpos0
-                d.qpos[a] = q
                 mujoco.mj_forward(m, d)
-                G = max(G, abs(float(d.qfrc_bias[v])))
-            d.qpos[:] = m.qpos0
-            mujoco.mj_forward(m, d)
             q0 = float(d.qpos[a])
             sgn = 1.0 if (hi - q0) >= (q0 - lo) else -1.0      # opening: towards the far end of the range (as the bench pushes)
             b = int(m.jnt_bodyid[j])
