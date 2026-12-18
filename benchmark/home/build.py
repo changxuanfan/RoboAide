@@ -26,7 +26,7 @@ import time as _time
 import mujoco
 import numpy as np
 
-from benchmark.common import load_home
+from benchmark.common import ROLLING_BIT, enable_rolling_floor, load_home
 from roboaide import paths
 from roboaide.physics.model import compile_scene, scene_spec
 
@@ -282,7 +282,6 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
                 worlds=worlds)
 
 
-ROLLING_BIT = 16          # S01 wheel_rolling: the chair's tyre cylinders are contype 16 / conaffinity 4 and roll on floors only
 
 
 def apply_home_settled(model, data, tol=1e-4, path=None, own=()):
@@ -324,10 +323,10 @@ def rolling_floors(model):
         name = model.geom(g).name
         base = name.split("/", 1)[1] if "/" in name else name
         if not (name == "floor" or name.startswith(("shell_floor_", "shell_threshold")) or (base != name and base.startswith("floor")
-                and model.geom_type[g] in (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_PLANE))):
+                and int(model.geom_type[g]) in (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_PLANE))):
             continue
         if model.geom_conaffinity[g] & 1 and not model.geom_conaffinity[g] & ROLLING_BIT:
-            model.geom_conaffinity[g] |= ROLLING_BIT
+            enable_rolling_floor(model, g)
             n += 1
     return n
 

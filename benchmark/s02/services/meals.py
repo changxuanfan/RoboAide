@@ -68,7 +68,8 @@ OPEN.update({
 STAGE.update({
     4:{**CENTRE,ROLL:(3.62,2.56,.79), TREAT:(4.225,2.763,.79),PLATES[0]:(4.044,3.185,.787)},
     6:{},12:{**PORTIONS,RED:(3.82,2.848,.83),SUN:(4.189,2.85,.807),CRACKER:(3.715,2.748,.77),CAKE:(4.25,2.716,.792)},
-    19:{},22:{GARLIC:(3.995,2.454,.845),PRESS:(.365,1.967,.951)},
+    # Lift the loose bulb by the same millimetre as the change from rear rims to tyres.
+    19:{},22:{GARLIC:(3.995,2.454,.846),PRESS:(.365,1.967,.951)},
     24:{CUPS[0]:CUP_START,SPOONS[1]:SPOON_START,CUPS[1]:(4.17,2.77,.823),SPOONS[2]:(3.807,2.91,.787)},
     25:{**PORTIONS,CRACKER:(3.815,2.871,.77),CAKE:(4.25,2.716,.792),CUPS[0]:(4.17,2.925,.825),CUPS[1]:(3.60,2.60,.825)}
 })

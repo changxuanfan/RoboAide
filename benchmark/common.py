@@ -31,7 +31,14 @@ def load_home():
         return json.load(f)
 
 
+ROLLING_BIT = 16
 ROLLING = ("wheelchair_wheel_l_prim0", "wheelchair_wheel_r_prim0")
+
+
+def enable_rolling_floor(model, geom):
+    """Mirror the new mask in the body's broadphase union after compilation."""
+    model.geom_conaffinity[geom] |= ROLLING_BIT
+    model.body_conaffinity[model.geom_bodyid[geom]] |= ROLLING_BIT
 
 
 def wheel_rolling(model, floors):
@@ -43,10 +50,13 @@ def wheel_rolling(model, floors):
     for g in range(model.ngeom):
         name = model.geom(g).name
         if name in ROLLING:
-            model.geom_contype[g], model.geom_conaffinity[g] = 16, 4
+            model.geom_contype[g], model.geom_conaffinity[g] = ROLLING_BIT, 4
+            body = model.geom_bodyid[g]
+            model.body_contype[body] |= ROLLING_BIT
+            model.body_conaffinity[body] |= 4
             nt += 1
-        elif name in floors and model.geom_type[g] in (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_PLANE) and model.geom_conaffinity[g] & 1:
-            model.geom_conaffinity[g] |= 16
+        elif name in floors and int(model.geom_type[g]) in (mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_PLANE) and model.geom_conaffinity[g] & 1:
+            enable_rolling_floor(model, g)
             nf += 1
     return nt, nf
 
