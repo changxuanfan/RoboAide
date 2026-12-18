@@ -485,6 +485,19 @@ def _is_floor(name):
     return base == "floor" or base.startswith(("floor_", "shell_floor_", "shell_threshold"))
 
 
+def _can_group_look(spec, geoms, pair_geoms):
+    # Removing a frame also removes references to its contents. A single geom
+    # deletion does not, so stay on that path when a reference could be lost.
+    # Frame deletion also stores keyframes against the current DOF count;
+    # their vectors may already include a robot that will be attached later.
+    if (mujoco.__version__ != "4.1.0" or len(geoms) < 2 or spec.sensors or spec.tuples or spec.keys
+            or spec.plugins or spec.hasImplicitPluginElem):
+        return False
+    if any(w.type != mujoco.mjtWrap.mjWRAP_JOINT for t in spec.tendons for w in t.path):
+        return False
+    return all(g.frame is None and g.name and g.name not in pair_geoms and spec.geom(g.name) is g for g in geoms)
+
+
 def split_world(spec, cell=None, max_geoms=None):
     """The world body's thin look geoms into a non-colliding look body and its collision (but planes, floors and thresholds) into
     plan-grid cells (see above). Returns dict(look=geoms moved, cells=bodies made, moved=collision geoms moved)."""
@@ -515,6 +528,23 @@ def split_world(spec, cell=None, max_geoms=None):
     for j, (fr, gs) in enumerate(look.values()):
         nb = fr.add_body() if fr is not None else spec.worldbody.add_body()
         nb.name = "world_look" if j == 0 else f"world_look{j}"
+        # Deleting one geom at a time rechecks the entire spec each time. Move
+        # only the unframed originals into a disposable frame, then delete that
+        # frame and its contents together. Copy first; publish the names only
+        # after the originals and their references are gone. Existing frames
+        # keep the single-geom path, including all their siblings and children.
+        if fr is None and _can_group_look(spec, gs, pair_geoms):
+            copies = [(_copy_geom(nb, g), g.name) for g in gs]
+            discard = spec.worldbody.add_frame()
+            for g in gs:
+                g.set_frame(discard)
+                if g.frame is not discard:
+                    raise RuntimeError("Could not isolate visual geometry for removal")
+            spec.delete(discard)
+            for ng, name in copies:
+                ng.name = name
+            nlook += len(copies)
+            continue
         for g in gs:
             name = g.name
             ng = _copy_geom(nb, g)
