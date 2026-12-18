@@ -1,4 +1,4 @@
-"""Ordered HOME dispatch. Keep the existing state, timing and writer protocol."""
+"""Ordered room and HOME dispatch. Keep the existing state, timing and writer protocol."""
 from copy import deepcopy
 from functools import partial
 from math import lcm
@@ -75,7 +75,10 @@ cdef class Plan:
 
     def __init__(self, w, gates):
         self.order, self.gates, self.qpos = w._order, gates, w.data.qpos
-        rows = [Row(row, gate, self.qpos) for row, gate in zip(w._order, gates, strict=True)]
+        if gates is None:
+            rows = [Row(row, (None, None), self.qpos) for row in w._order]
+        else:
+            rows = [Row(row, gate, self.qpos) for row, gate in zip(w._order, gates, strict=True)]
         cycle = lcm(*(row.period for row in rows))
         # Never expand an unbounded least common multiple.
         self.period = cycle if cycle <= 200 else 0
@@ -118,17 +121,21 @@ cdef class Plan:
                     row.inp['t'] = row.readers[1][1]()
                 else:
                     row.inp['door'] = q
-                if idle(row, q):
+                if idle(row, q) and (gates is not None or not row.beh._qtrees):
                     continue
             else:
                 for role, read in row.readers:
                     row.inp[role] = read()
             out = row.beh.step(row.inp, dt * row.period)
             if out:
-                cs._scope = cs._held = False
+                cs._held = False
+                if gates is not None:
+                    cs._scope = False
                 for role, value in out.items():
                     row.writers[role](value)
                 cs._scope = True
+            if gates is None and row.beh._qtrees:
+                w._hold_ended(row.beh, out or {})
             if candidate and row.beh.s == before:
                 row.gate['dormant'] = True
 
@@ -161,3 +168,14 @@ def robot_sides(const long[:, :] geom, const unsigned char[:] robot):
         if b >= 0 and robot[b]:
             sides.append(2*i+1)
     return sides
+
+
+def recorded_change(const double[::1] pos, const double[::1] ref, const unsigned char[::1] recorded):
+    """Common case: no sleeping joint was written. Keep the original fallback for changed trees."""
+    cdef Py_ssize_t i, n = pos.shape[0]
+    cdef int changed = 0
+    if ref.shape[0] != n or recorded.shape[0] != n:
+        raise ValueError("Inconsistent recorded joint layout")
+    for i in range(n):
+        changed |= recorded[i] & (pos[i] != ref[i])
+    return changed != 0

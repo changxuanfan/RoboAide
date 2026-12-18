@@ -1721,7 +1721,6 @@ class FanHeater(Behavior):
         c2, s2 = math.cos(math.radians(p["cone_deg"] / 2)), math.sin(math.radians(p["cone_deg"] / 2))
         self.rays = [(0.0, 0.0, 1.0)] + [(s2 * math.cos(a), s2 * math.sin(a), c2) for a in np.arange(6) * math.pi / 3] + [(s_ * math.cos(a), s_ * math.sin(a), c) for a in (np.arange(8) + 0.5) * math.pi / 4]
         self.offs = [(0.0, 0.0), (-0.07, 0.0), (0.07, 0.0), (0.0, 0.05), (0.0, -0.05)]         # the outlet is a surface (about 180 × 130 mm): a few parallel rays straight ahead
-        self._gid = np.zeros(1, np.int32)
         self.s.update(level=0, level_name="off", powered=False, tip_switch=False, tip_mm=0.0, trip_count=0, fan_on=False, heating=False, output_w=0.0, draw_w=0.0,
                       setpoint_c=p["t_lo"], room_c=self.f["heat"].temp(p["sense"]), thermostat_on=False, clearance_m=2.0, blocked_by="", outlet_clear=True, blocked=False,
                       overheat=False, overheat_count=0, exposed=[], dose={}, risk=False, risk_bodies=[], filter_seated=True, filter_clog=float(p["clog0"]), pitch_deg=0.0,
@@ -1730,24 +1729,35 @@ class FanHeater(Behavior):
     def _scan(self, pos, R):
         """Cast rays forward from the outlet. Returns (nearest distance straight ahead, that body, {body name: nearest distance})."""
         m, d, p = self.m, self.d, self.p
-        hits, near, who = {}, 2.0, ""
+        from roboaide.physics.speed import worker_count
 
-        def cast(o, v):
-            dist = mujoco.mj_ray(m, d, o, v, None, 1, self.ex, self._gid)
+        hits, near, who = {}, 2.0, ""
+        axis = np.ascontiguousarray(R[:, 2])
+        rays = [(pos + R[:, 0] * ox + R[:, 1] * oy, axis) for ox, oy in self.offs]
+        rays.extend((pos, np.ascontiguousarray(R @ np.array(v))) for v in self.rays[1:])
+
+        def cast(ray):
+            gid = np.empty(1, np.int32)
+            dist = mujoco.mj_ray(m, d, *ray, None, 1, self.ex, gid)
+            return float(dist), int(gid[0])
+
+        # No concurrent stepping. BVH visualization and SDF plugins can write to
+        # shared state, so keep their original serial execution order.
+        count = min(4, worker_count(d))
+        if count > 1 and m.ngeom >= 20000 and not m.vis.global_.bvactive and not np.any(m.geom_type == int(mujoco.mjtGeom.mjGEOM_SDF)):
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(count) as pool:
+                results = list(pool.map(cast, rays))
+        else:
+            results = map(cast, rays)
+        for i, (dist, gid) in enumerate(results):
             if dist < 0:
-                return None
-            return float(dist), m.body(int(m.geom_bodyid[self._gid[0]])).name
-        for ox, oy in self.offs:                                # the parallel rays: measure "straight ahead"
-            r = cast(pos + R[:, 0] * ox + R[:, 1] * oy, np.ascontiguousarray(R[:, 2]))
-            if r:
-                if r[0] < near:
-                    near, who = r
-                if r[0] < p["hot_range"]:
-                    hits[r[1]] = min(hits.get(r[1], 9.0), r[0])
-        for v in self.rays[1:]:                                 # the spread bundle: what is in the hot zone
-            r = cast(pos, np.ascontiguousarray(R @ np.array(v)))
-            if r and r[0] < p["hot_range"]:
-                hits[r[1]] = min(hits.get(r[1], 9.0), r[0])
+                continue
+            name = m.body(int(m.geom_bodyid[gid])).name
+            if i < len(self.offs) and dist < near:
+                near, who = dist, name
+            if dist < p["hot_range"]:
+                hits[name] = min(hits.get(name, 9.0), dist)
         return near, who, hits
 
     def step(self, inp, dt):

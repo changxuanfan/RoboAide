@@ -831,7 +831,7 @@ class LiquidField(Field):
             import mujoco
             import numpy as np
             # floor level: the highest horizontal collision plane at or below the hit (a spill landing on a rug or mat), else the hit
-            planes = [float(d.geom_xpos[gg, 2]) for gg in np.flatnonzero((m.geom_type == mujoco.mjtGeom.mjGEOM_PLANE)
+            planes = [float(d.geom_xpos[gg, 2]) for gg in np.flatnonzero((m.geom_type == int(mujoco.mjtGeom.mjGEOM_PLANE))
                                                                           & ((m.geom_contype != 0) | (m.geom_conaffinity != 0)))
                       if d.geom_xmat[gg, 8] > 0.999 and z - self.p["floor_z"] < float(d.geom_xpos[gg, 2]) <= z + 1e-6]
             zf = max(planes) if planes else float(z)

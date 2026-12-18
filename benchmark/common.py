@@ -3,6 +3,7 @@ import json
 import re
 
 import mujoco
+import numpy as np
 
 from roboaide import paths
 
@@ -54,9 +55,9 @@ def asset_instances(model):
             except (OSError, ValueError):
                 metas[a] = None
         return metas[a]
-    for g in range(model.ngeom):
-        if model.geom_dataid[g] < 0 or model.geom_type[g] != mujoco.mjtGeom.mjGEOM_MESH:
-            continue
+    # Filter in the array's integer dtype before resolving room-local names.
+    meshes = (model.geom_dataid >= 0) & (model.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH))
+    for g in np.flatnonzero(meshes).tolist():
         gname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
         if "/" in gname or "\x00" in gname:                # home mode: another room's element (attached under "<room>/")
             continue

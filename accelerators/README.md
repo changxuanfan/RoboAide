@@ -62,11 +62,18 @@ with `ROBOAIDE_CHECK_SCREEN` defined checks every rejection against the original
 **Upgrading RM** requires rebuilding the wheel with the current patch. Use a fresh
 checkout for the new installation and preserve the old checkout, core and scheduler
 together for replay. An existing wheel does not acquire changes to the source patch.
-The HOME device scheduler preserves execution order, immediate writes, original periods,
+The device scheduler runs in HOME and in the six individual rooms. Rebuild the
+device extension after scheduler changes, even if the core wheel is unchanged:
+
+```bash
+CC=clang python accelerators/devices/build.py build_ext --inplace --force
+```
+
+The scheduler preserves execution order, immediate writes, original periods,
 sleep and wake transitions. A phase table skips devices that are not due. Eligible buttons
 and latches skip idempotent updates. Held buttons keep their original time increments.
 Custom readers, locks and output changes use the general path. Contact helpers select
-indices. Live forces are read at the original cadence.
+indices and check sleeping joint positions before rebuilding the changed-tree list. Live forces are read at the original cadence.
 
 ## Compare runs
 

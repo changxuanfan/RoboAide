@@ -28,6 +28,8 @@ import weakref
 import mujoco
 import numpy as np
 
+from roboaide import acceleration
+
 _SLEEP = int(mujoco.mjtEnableBit.mjENBL_SLEEP)
 _EQ = int(mujoco.mjtConstraint.mjCNSTR_EQUALITY)
 _WELD = int(mujoco.mjtEq.mjEQ_WELD)
@@ -253,8 +255,9 @@ class Contacts:
             return False
         d = self.d
         n = int(d.ncon)
-        live = T.live >= 0
-        if int(live.sum()) != n:
+        # Live rows are the contiguous suffix after the recorded sleeping rows.
+        live = slice(T._nrec, None)
+        if T.n - T._nrec != n:
             return False
         if not n:
             return True
@@ -327,6 +330,9 @@ class Contacts:
         """Recorded trees whose joint positions changed since the record (a state write that did not wake them yet). One vectorised
         comparison of qpos (a loop over trees, or a comparison of body poses, cost 0.1-1 ms a step with ~400 sleeping trees)."""
         if not self._pose:
+            return []
+        native = acceleration.current()
+        if native is not None and not native.recorded_change(self.d.qpos, self._qref, self._qrec.view(np.uint8)):
             return []
         bad = (self.d.qpos != self._qref) & self._qrec
         return np.unique(self._qtree[bad]).tolist() if bad.any() else []

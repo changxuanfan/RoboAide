@@ -20,6 +20,7 @@ from functools import partial
 import mujoco
 import numpy as np
 
+from roboaide import acceleration
 from roboaide.names import UnknownName, resolve
 from roboaide.physics import contacts, speed
 
@@ -546,7 +547,7 @@ class World:
                 raise BindingError(f"{who}: mesh ray distance needs [frame, body]")
             frame, _ = self._frame(t[0], who)
             subtree = self._subtree(t[1], who)
-            geoms = np.flatnonzero(subtree[m.geom_bodyid] & (m.geom_type == mujoco.mjtGeom.mjGEOM_MESH)
+            geoms = np.flatnonzero(subtree[m.geom_bodyid] & (m.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH))
                                    & ((m.geom_contype != 0) | (m.geom_conaffinity != 0)))
             if not len(geoms):
                 raise BindingError(f"{who}: {t[1]} has no collision mesh")
@@ -1154,18 +1155,25 @@ class World:
         dt = self.dt
         cs._scope = cs._held = True                    # the contact queries of the readers below sync once until a writer runs
         try:
-            for beh, every, readers, writers, inp in self._order:
-                if k % every:
-                    continue
-                for r, f in readers:
-                    inp[r] = f()
-                out = beh.step(inp, dt * every)
-                if out:
-                    cs._held = False
-                    for r, v in out.items():
-                        writers[r](v)
-                if beh._qtrees:
-                    self._hold_ended(beh, out or {})
+            native = acceleration.current()
+            if native is not None:
+                plan = getattr(self, "_room_plan", None)
+                if plan is None:
+                    self._room_plan = plan = native.Plan(self, None)
+                plan.run(self, None, cs)
+            else:
+                for beh, every, readers, writers, inp in self._order:
+                    if k % every:
+                        continue
+                    for r, f in readers:
+                        inp[r] = f()
+                    out = beh.step(inp, dt * every)
+                    if out:
+                        cs._held = False
+                        for r, v in out.items():
+                            writers[r](v)
+                    if beh._qtrees:
+                        self._hold_ended(beh, out or {})
         finally:
             cs._scope = cs._held = False
         if self._wake:

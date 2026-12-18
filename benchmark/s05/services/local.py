@@ -83,7 +83,7 @@ def prepare_case(b, k):
         # Shift the freestanding table and everything on it as a unit. Clear
         # one corner by moving the board together with its seven played balls.
         board_load = {f"bingo_b_{n:02d}_ball" for n in (7, 12, 23, 38, 41, 59, 66)}
-        for j in np.flatnonzero(m.jnt_type == mj.mjtJoint.mjJNT_FREE):
+        for j in np.flatnonzero(m.jnt_type == int(mj.mjtJoint.mjJNT_FREE)):
             n = m.body(m.jnt_bodyid[j]).name
             if n == "craft_table_table" or n.startswith("bingo_"):
                 board = n == "bingo_board_board" or n in board_load

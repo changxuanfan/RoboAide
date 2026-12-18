@@ -115,6 +115,39 @@ class IntervalTests(unittest.TestCase):
             ev.finish({'steps': 0})
 
 
+class OutletTests(unittest.TestCase):
+    def test_ordered_hits_and_serial_fallbacks(self):
+        import mujoco
+
+        from roboaide.behaviors.devices import FanHeater
+
+        heater = FanHeater('fan', {'hot_range': 1.})
+        heater.offs = [(0., 0.), (.1, 0.), (.2, 0.)]
+        heater.rays = [(0., 0., 1.), (1., 0., 0.)]
+        heater.ex, heater.d = 0, object()
+        flags = SimpleNamespace(bvactive=False)
+        heater.m = SimpleNamespace(ngeom=20000, geom_type=np.zeros(20000, np.int32), vis=SimpleNamespace(global_=flags),
+                                   geom_bodyid=np.arange(4), body=lambda i: SimpleNamespace(name=str(i)))
+
+        def ray(m, d, origin, direction, group, static, excluded, gid):
+            i = 3 if direction[0] else round(origin[0] * 10)
+            gid[0] = i
+            return [.5, .5, -1., .1][i]
+
+        with patch('roboaide.physics.speed.worker_count', return_value=4) as workers, patch.object(mujoco, 'mj_ray', ray):
+            expected = (.5, '0', {'0': .5, '1': .5, '3': .1})
+            self.assertEqual(heater._scan(np.zeros(3), np.eye(3)), expected)
+            with patch('concurrent.futures.ThreadPoolExecutor', side_effect=AssertionError('serial')):
+                flags.bvactive = True
+                self.assertEqual(heater._scan(np.zeros(3), np.eye(3)), expected)
+                flags.bvactive = False
+                heater.m.geom_type[8] = int(mujoco.mjtGeom.mjGEOM_SDF)
+                self.assertEqual(heater._scan(np.zeros(3), np.eye(3)), expected)
+                heater.m.geom_type[8] = 0
+                workers.return_value = 1
+                self.assertEqual(heater._scan(np.zeros(3), np.eye(3)), expected)
+
+
 @unittest.skipUnless(_accelerated, 'Build optional dispatch first')
 class DispatchTests(unittest.TestCase):
     def test_scoped(self):
@@ -131,6 +164,35 @@ class DispatchTests(unittest.TestCase):
         resident = np.array([0, 0, 1], 'u1')
         self.assertEqual(_accelerated.robot_sides(g, robot), [1, 5, 6, 8, 9])
         self.assertEqual(_accelerated.touch_rows(g, robot, resident), [(2, 2), (3, 2)])
+
+    def test_recorded_joint_writes(self):
+        ref = np.zeros(10000)
+        pos = ref.copy()
+        recorded = np.zeros(len(ref), 'u1')
+        recorded[-1] = 1
+        pos[0] = np.nan
+        self.assertFalse(_accelerated.recorded_change(pos, ref, recorded))
+        for value in (-0., np.nextafter(0., 1.), np.nan, 1.):
+            pos[-1] = value
+            self.assertEqual(_accelerated.recorded_change(pos, ref, recorded), value != 0.)
+        with self.assertRaises(ValueError):
+            _accelerated.recorded_change(pos, ref[:-1], recorded)
+
+    def test_room_plan_preserves_hold_release_and_writes(self):
+        events = []
+        cs = SimpleNamespace(_scope=True, _held=True)
+        device = SimpleNamespace(_qtrees={'hold': (1,)}, step=lambda inp, dt: {'hold': 2.} if w.k == 1 else {})
+        def write(value):
+            self.assertFalse(cs._held)
+            self.assertTrue(cs._scope)
+            events.append(value)
+        w = SimpleNamespace(_order=[(device, 1, [], {'hold': write}, {})],
+                            data=SimpleNamespace(qpos=np.zeros(1), tree_awake=np.ones(2)),
+                            dt=.001, _hold_ended=lambda b, out: events.append(out))
+        plan = _accelerated.Plan(w, None)
+        for w.k in (1, 2):
+            plan.run(w, None, cs)
+        self.assertEqual(events, [2., {'hold': 2.}, {}])
 
     def test_ordered_activity(self):
         from roboaide.behaviors.devices import Latch, SpringReturnButton

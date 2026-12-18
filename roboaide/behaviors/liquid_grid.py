@@ -123,7 +123,7 @@ def raster(model, data, x0, y0, nx, ny, dx, zf, overrides=None, noblock=None):
     coll = (model.geom_contype != 0) | (model.geom_conaffinity != 0)
     if noblock is not None:
         coll = coll & ~noblock
-    plane = model.geom_type == mujoco.mjtGeom.mjGEOM_PLANE
+    plane = model.geom_type == int(mujoco.mjtGeom.mjGEOM_PLANE)
     z = np.full((ny, nx), np.nan)
     sg = np.full((ny, nx), -1, np.int32)
     for g in np.flatnonzero(coll & plane & (R[:, 2, 2] > 0.999) & (np.abs(data.geom_xpos[:, 2] - zf) < THIN)):

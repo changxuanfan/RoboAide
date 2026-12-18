@@ -257,6 +257,13 @@ def step(model, data, n=1, each=None):
 THREADS = 1                 # default thread count of threads(); callers pass their own (the scene option `threads`)
 
 
+_workers = weakref.WeakKeyDictionary()
+
+
+def worker_count(data):
+    return _workers.get(data, 1)
+
+
 def threads(data, n=None):
     """Create a thread pool for this data: constraint islands and collisions are computed in parallel, bit for bit identical to a
     single thread. Single-threaded by default (without n, THREADS = 1 and no pool is created); the scene option `threads` sets more.
@@ -267,6 +274,7 @@ def threads(data, n=None):
     n = THREADS if n is None else int(n)
     if n > 1:
         mujoco.mju_threadpool(data, n)
+        _workers[data] = n
 
 
 def stats(model, data):

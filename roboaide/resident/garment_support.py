@@ -77,8 +77,8 @@ class Support:
         if not len(self.ids):
             return self.ids
         m = data.model
-        walls = (m.geom_type == mujoco.mjtGeom.mjGEOM_BOX) | (m.geom_type == mujoco.mjtGeom.mjGEOM_PLANE)
-        walls |= m.geom_type == mujoco.mjtGeom.mjGEOM_MESH
+        walls = (m.geom_type == int(mujoco.mjtGeom.mjGEOM_BOX)) | (m.geom_type == int(mujoco.mjtGeom.mjGEOM_PLANE))
+        walls |= m.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH)
         typ = np.bitwise_or.reduce(m.geom_contype[self.ids])
         affinity = np.bitwise_or.reduce(m.geom_conaffinity[self.ids])
         enabled = (typ & m.geom_conaffinity) | (affinity & m.geom_contype)

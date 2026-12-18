@@ -30,7 +30,7 @@ def collect(model, assets):
     if not owners:
         return [], []
     groups = {}
-    for joint in np.flatnonzero(model.jnt_type == mujoco.mjtJoint.mjJNT_SLIDE):
+    for joint in np.flatnonzero(model.jnt_type == int(mujoco.mjtJoint.mjJNT_SLIDE)):
         b = model.jnt_bodyid[joint]
         if model.body_geomnum[b] != 1:
             continue

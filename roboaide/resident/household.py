@@ -1193,7 +1193,7 @@ def self_contact_table(h):
         tag = h.prefix + "col_"
         names = {g: mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g)[len(tag):] for g in gs}
         cls = {g: contact_body.self3_class(bone) for g, bone in gs.items()}
-        cap = model.geom_type == mujoco.mjtGeom.mjGEOM_CAPSULE
+        cap = model.geom_type == int(mujoco.mjtGeom.mjGEOM_CAPSULE)
         # the seated fitting pose for the trunk and legs only (its arm angles put an adult's hands on the thighs; on other bodies the
         # hands would sink into thighs and belly and be cut for the wrong reason)
         sit = {k: v for k, v in contact_body.SIT_FIT_POSES[0][1].items() if not k.startswith(("upperarm", "lowerarm", "wrist"))}
