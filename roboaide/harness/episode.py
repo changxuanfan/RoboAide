@@ -160,7 +160,10 @@ class Episode:
                 raise ValueError("capture requires standard robot tools and camera observations")
             backend.capture_only = True
         elif deferred:
-            backend.capture_only = True
+            from . import evidence
+            self.sensor_keys = evidence.keys(task.grader)
+            self.measurements = []
+            self.pending_report = None
         elif getattr(backend, "capture_only", False):
             raise ValueError("a recording backend cannot be graded online")
         self.capture_only = capture_only  # restricted standalone v2 scripts
@@ -268,6 +271,11 @@ class Episode:
         s["next_sample"] = s["next_safety"] = b.t
         snd = getattr(getattr(b, "sim", None), "fields", {}).get("sound")
         s["sound_seq"] = snd.s["n"] if snd is not None else 0      # sounds made while the room was set up are not heard by the robot
+        if self.deferred:
+            from . import evidence
+            from .records import MOTION_EPS
+            self.endpoint_eps = min(MOTION_EPS, self.C.get("displaced_m") / 6, self.C.get("dropped_m") / 2)
+            self.opening_measurements = evidence.endpoint(b)
         if self.ungraded:
             # A first driver state read normally happens by the first 10 ms
             # settlement. G1 lazily builds a posture-dependent finger gap table.
@@ -344,6 +352,8 @@ class Episode:
 
     def _record(self, ev):
         if self.ungraded:
+            if self.deferred and ev["src"] == "robot" and ev["type"] == "robot_report":
+                self.pending_report = ev
             if self.deferred and self.caregiver.cg:
                 self.caregiver.on_event(ev)
             if ev["src"] == "harness" and ev["type"] == "episode_end":
@@ -430,7 +440,11 @@ class Episode:
             if events or t >= self.s["next_sample"]:
                 self.caregiver.sample(t)
                 self.s["next_sample"] = t + self._dt_sample - 1e-9
-        b.last_speed = b.robot_speed()
+        if self.deferred and not self.verify_tail:
+            from . import evidence
+            evidence.sample(self, t, events)
+        else:
+            b.last_speed = b.robot_speed()
         self._vmax = max(self._vmax, b.last_speed)
 
     def _safety(self, t):
@@ -476,6 +490,12 @@ class Episode:
 
     # ---------------- one call of the robot ----------------
     def _log_call(self, row):
+        if self.deferred and not self.verify_tail:
+            from . import evidence
+            evidence.attach(self, row)
+            if self.pending_report:
+                row["evidence"]["report"] = self.pending_report
+                self.pending_report = None
         if self.capture_only:
             row["response_sha256"] = response_sha256(row.pop("response"))
         elif (self.depth_archive == "quantized" and not self._replaying and self.log.dir and not self.log.mute
@@ -832,6 +852,8 @@ class Episode:
         self.s = copy.deepcopy(snap["episode"])
         self.cur_call = snap["cur_call"]
         if self.deferred:
+            self.measurements.clear()
+            self.pending_report = None
             self._warm_hand = snap["warm_hand"]
         else:
             self.grader.restore(snap["grader"])

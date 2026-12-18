@@ -1,13 +1,13 @@
 # What to keep after a run
 
-**New production runs defer scoring until [offline replay](#score-a-production-recording).** The agent can read its RGB and depth observations during the run. A completed minimal episode keeps four core files. A batch packs them into one tar with compressed log and motion members. Standalone runs keep the four files in their directory.
+**Production runs physics once. [Offline scoring](#score-a-production-recording) reads the recorded measurements.** The agent can read its RGB and depth observations during the run. A completed minimal episode keeps four core files. A batch packs them into one tar with compressed log and motion members. Standalone runs keep the four files in their directory.
 
 **Keep interrupted online runs intact.** Resume only from trusted local files. Keep the original folder or verified archive when finished. [Offline v2](offline.md) is a separate format.
 
 | File | Online episode | Offline `record` (v2) |
 | --- | --- | --- |
 | `manifest.json` | Task, opening, robot, settings and versions | Also flags capture mode and indexes poses |
-| `log.jsonl` | Replay arguments, reply hashes, simulation timing, state hashes, visual changes, Agent Python and end reason. Debug also keeps events and scoring history | Arguments, timing, state hashes and **reply hashes**, not raw replies |
+| `log.jsonl` | Replay arguments, reply hashes, simulation timing, state hashes, visual changes, production measurements, Agent Python and end reason. Debug also keeps events and scoring history | Arguments, timing, state hashes and **reply hashes**, not raw replies |
 | `motion.bin` | 20 Hz joint and motion-capture poses, including endpoints | Same 20 Hz poses and endpoints |
 | `resume.bin` | Temporary online recovery state, removed during finalization | Absent |
 | `result.json` | Recording receipt or Debug grade, diagnostics and hashes of manifest, log and motion | Absent |
@@ -23,7 +23,7 @@ The same two modes apply to MuJoCo and RM. The manifest stores `debug`. A batch'
 
 | Contents | Production (default) | Debug (opt-in) |
 | --- | --- | --- |
-| While running | Call journal, motion, temporary observations, workspace, latest recovery state | Same, plus live scoring, attribution, safety checks and optional depth receipts |
+| While running | Call journal, sensor changes, motion, temporary observations, workspace, latest recovery state | Live scoring, attribution, safety checks and optional depth receipts |
 | After completion | Four core files with compact log and deduplicated Agent Python | Core files with full tool replies and additional diagnostics, workspace and requested images |
 | Recovery files in an archive | None | None |
 
@@ -31,15 +31,19 @@ Use `--debug` on a single `python -m roboaide.harness run` command, `dev.debug: 
 
 ## Score a production recording
 
-Run this on a trusted, finished episode directory, sealed tar or batch directory. Use the original code, Python, MuJoCo build and assets. The manifest selects the original engine and device dispatch automatically. See [engine installation](../accelerators/README.md).
+Run this on a trusted, finished episode directory, sealed tar or batch directory. Use the matching task files and evaluator. This path needs neither scene assets nor a MuJoCo installation. Keep the private log outside the Agent environment.
 
 ```bash
 python -m roboaide.harness grade runs/episode.tar --output scores.jsonl
 ```
 
-The command writes one JSON object per recording to a new file or to stdout. For a batch it processes the archives listed in `index.jsonl`. Check the exit code before aggregation. A failure can leave partial output. The archive and index stay unchanged. A pending receipt has `recording.graded=false` in `result.json`. Its index row has `graded=false` and null score fields. Join the output by `run_id` and check `grade.valid`, `grade.success` and `grade.milestone_score`. The `verified` flag reports replay integrity.
+The command writes one JSON object per recording to a new file or to stdout. For a batch it processes the archives listed in `index.jsonl`. Check the exit code before aggregation. A failure can leave partial output. The archive and index stay unchanged. A pending receipt has `recording.graded=false` in `result.json`. Its index row has `graded=false` and null score fields. Join the output by `run_id` and check `grade.valid`, `grade.success` and `grade.milestone_score`. The `verified` flag covers recording integrity and measurement checks. The result includes `physics_replayed=false` and `match=null`. An independent trajectory comparison requires an explicit audit.
 
-Capture still enforces runtime limits and stops for simulation instability. Task rules cannot stop the live Agent. Offline replay evaluates the action journal in physics, including contacts, safety, attribution and terminal rules. It skips model calls, Python execution and image generation. A terminal rule ends credit at the triggering step, even during an action. The evaluator freezes the grade at that step and checks every remaining call boundary in the same pass. This verifies the uncredited `unused_steps` against the original action hashes. It does not independently reproduce a mid-action failure twice. Budget for replay separately from capture.
+Production enforces runtime limits and stops on physical instability. Task rules cannot interrupt the Agent. The scene still runs its task observer, including any per-step contact, support, timing and completion conditions. The capture loop records changes in the requested observer readings, resident posture and proximity measurements at the safety cadence (100 Hz by default), event markers, reports and the final reading. It compares object centers and tilts at the two endpoints and omits movement of at most 0.1 mm per axis. The cutoff shrinks with tighter displacement and drop limits so a scored change cannot be filtered out. Measurements travel in the existing call rows. Motion stays at 20 Hz and is used for rendering and review.
+
+After capture the evaluator applies the safety monitor and task rules to those readings, using the original sample cadence (10 Hz by default) and event timing. The first terminal rule ends credit even in the middle of an action. Object displacement and falls describe the full recording endpoints, including any motion after that cutoff. They describe world changes without assigning a cause. The world-change metric can include passive falls that a causal audit would exclude. The production score includes task success, milestones, failure rules, safety and efficiency. Motion attribution, robot-only credit and penetration diagnostics are unavailable in this score.
+
+Use `python -m roboaide.harness replay PATH` on an individual episode **only** for a physical audit. It requires the matching physics environment and assets, recomputes attribution and penetration diagnostics, and checks the recorded state hashes. The normal `grade` command never falls back to replay. For old recordings without measurements, use their original checkout for a physical evaluation. Standalone [v2 script capture](offline.md) remains a separate format.
 
 To inspect recorded facts without building a scene, or to resume a scoring batch with trusted prior results, run:
 
@@ -50,7 +54,7 @@ python -m roboaide.harness grade runs/episode.tar --reuse scores.jsonl --output 
 
 Both commands also accept an episode directory or batch. `review` checks the core file hashes and call clocks and reports Motion timing, direct contacts, efficiency and recorded instability. It produces no task or safety verdict. An empty contact list only means there are no such events in the log.
 
-Use `--reuse` only with your own trusted score output from this version. It validates the prior score checksum, recording receipt and file hashes, task and runtime. Checksums cannot authenticate a score. Matching rows have `reused=true` and retain the original replay timings. Missing rows run normal grading. Omit the option for independent verification. Keep scores outside the recording.
+Use `--reuse` only with your own trusted score output from this version. It validates the prior score checksum, recording receipt and file hashes, task and evaluator. Checksums cannot authenticate a score. Matching rows have `reused=true` and retain the original evaluation timings. Missing rows run normal grading. Omit the option for independent verification. Keep scores outside the recording.
 
 The Python APIs return a recording receipt for production. Call `production_grade.grade(path)` for the score, or pass the completed episode object for an in-memory `run_inproc` recording.
 
@@ -63,7 +67,7 @@ It records the person, body part, first and last loaded steps, and the earliest 
 with the peak summed normal force in newtons. Steps start at one. Open intervals survive
 recovery. These events omit indirect loads through objects and cannot establish safety.
 Production skips the secondary tissue diagnosis during actions. Debug and physical
-replay still run the complete evaluator. The offline report includes `penetration`
+replay still run the complete evaluator. The explicit replay report includes `penetration`
 when the monitor was available.
 
 For `sim_unstable`, inspect `recording.instability` in the receipt. It gives the physical
@@ -122,7 +126,7 @@ Leave `dev.depth_archive` and `dev.debug` unset for temporary observations. Expl
 
 ## What can I verify?
 
-Production collects these facts during physics replay. Debug collects them during the run and can interrupt an action immediately.
+Production records measurements while the scene runs. Debug applies rules during the run and can interrupt an action immediately.
 
 | What do you want to know? | Use |
 | --- | --- |

@@ -107,7 +107,7 @@ class OfflineGradeTests(TestCase):
                 runs_root=self.root, run_id='debug' if debug else 'production', scene_options={'images': 'mujoco'}, debug=debug)
         self.assertEqual(ep.deferred, not debug)
         if not debug:
-            self.assertTrue(ep.b.capture_only)
+            self.assertFalse(getattr(ep.b, "capture_only", False))
             self.assertIsNone(ep.grader)
             self.assertIsNone(ep.grade)
             self.assertFalse(result['graded'])
@@ -119,13 +119,20 @@ class OfflineGradeTests(TestCase):
 
     def test_production_records_only_and_scores_sealed_archive(self):
         with patch.object(_Room, 'start_attribution', side_effect=AssertionError('online attribution')), \
-                patch.object(_Room, 'proximity', side_effect=AssertionError('online safety')), \
+                patch('roboaide.harness.grader.SafetyMonitor.tick', side_effect=AssertionError('online safety')), \
+                patch('roboaide.harness.grader.Grader.sample', side_effect=AssertionError('online grade')), \
                 patch('roboaide.physics.monitor.BenchMonitor', side_effect=AssertionError('online monitor')):
             folder, _ = self.production()
         self.assertEqual(len(self.runs), 1)
         arc = Path(records.seal(folder))
         before = arc.read_bytes()
-        result = production_grade.grade(arc)
+        with patch.object(runner, 'build_episode', side_effect=AssertionError('physics')), \
+                patch('roboaide.harness.task.scene_module', side_effect=AssertionError('adapter')), \
+                patch.object(runner, 'verify_runtime', side_effect=AssertionError('runtime')):
+            result = production_grade.grade(arc)
+        self.assertFalse(result['physics_replayed'])
+        self.assertIsNone(result['match'])
+        self.assertIsNone(result['grade']['robot_part_score'])
         self.assertTrue(result['verified'] and result['grade']['success'])
         self.assertEqual(result['steps'], 300)
         self.assertEqual(before, arc.read_bytes())
@@ -234,7 +241,11 @@ class OfflineGradeTests(TestCase):
         self.assertEqual(report['grade']['terminated'], 'fail_rule:G1')
         self.assertFalse(report['grade']['success'])
         self.assertEqual((report['steps'], report['unused_steps']), (30, 270))
-        self.assertTrue(report['full_capture_rechecked'])
+        self.assertFalse(report['full_capture_rechecked'])
+        self.assertEqual(len(self.runs), 1)
+        audit = runner.replay(folder)
+        self.assertTrue(audit['full_capture_rechecked'] and audit['physics_replayed'])
+        self.assertEqual(audit['grade']['terminated'], report['grade']['terminated'])
         self.assertEqual([(flag, b.tick) for flag, b in self.runs], [(True, 300), (False, 300)])
         self.assertEqual(self.production(debug=True)[1]['terminated'], report['grade']['terminated'])
 
@@ -244,13 +255,13 @@ class OfflineGradeTests(TestCase):
         original = _Room.state_hash
         with patch.object(_Room, 'state_hash', lambda b: 'different' if b.tick > 200 else original(b)):
             with self.assertRaisesRegex(records.RunModeError, 'Physics mismatch at call 2'):
-                production_grade.grade(folder)
+                runner.replay(folder)
 
     def test_terminal_at_opening_and_final_call(self):
         folder, _ = self.production()
         for self.fail_at in (0, 200, 300):
             with self.subTest(tick=self.fail_at):
-                report = production_grade.grade(folder)
+                report = runner.replay(folder)
                 self.assertEqual(report['steps'], self.fail_at)
                 self.assertEqual(report['unused_steps'], 300 - self.fail_at)
                 self.assertTrue(report['verified'])
@@ -258,16 +269,28 @@ class OfflineGradeTests(TestCase):
                 self.assertEqual(report['grade']['efficiency']['robot_calls'], report['calls'])
         self.assertEqual(len(self.runs), 4)
 
+    def test_missing_measurements_never_fall_back_to_replay(self):
+        _, ep, _ = runner.run_inproc(offline._task_path('D02-06', 0),
+                NS(run=lambda c: c.call('wait', {'seconds': .2})), scene_options={'images': 'mujoco'})
+        row = ep.log.mem['call'][0]
+        with patch.object(runner, 'build_episode', side_effect=AssertionError('physics')):
+            row['evidence']['samples'].pop()
+            with self.assertRaisesRegex(records.RunModeError, 'Incomplete safety'):
+                production_grade.grade(ep)
+            del row['evidence']
+            with self.assertRaisesRegex(records.RunModeError, 'No supported measurements'):
+                production_grade.grade(ep)
+
     def test_production_rejects_torn_and_diverging_trajectories(self):
         folder, _ = self.production(external=True)
         self.assertEqual(production_grade.grade(folder)['grade']['terminated'], 'agent_stopped')
         with patch.object(_Room, 'state_hash', return_value='different'):
             with self.assertRaisesRegex(records.RunModeError, 'Physics mismatch'):
-                production_grade.grade(folder)
+                runner.replay(folder)
         with (folder / records.MOTION).open('ab') as stream:
             stream.write(b'corrupt')
         with self.assertRaisesRegex(records.RunModeError, 'Changed file'):
-            production_grade.grade(folder)
+            runner.replay(folder)
 
     def record(self, done=True):
         def run(client):

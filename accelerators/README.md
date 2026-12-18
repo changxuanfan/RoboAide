@@ -3,7 +3,7 @@
 The Benchmark defaults to RM in both Production and Debug. The official MuJoCo 4.1.0
 installation remains available through `--engine official`. Each process loads one engine.
 Keep the same engine, bindings, plugins, device extension, source and assets for the entire
-batch, including restart and offline scoring.
+batch, including restart and explicit physics audits.
 
 ## Install RM
 
@@ -40,7 +40,7 @@ python -m roboaide.harness grade "$work"/runs/* --output "$work/scores.jsonl"
 ```
 
 `--images mujoco` selects the diagnostic image backend only. Omit that option to use
-the normal camera renderer. Offline scoring reads the engine selection from the recording.
+the normal camera renderer. Production scoring uses [measurements](../docs/recordings.md#score-a-production-recording) without loading an engine.
 Add `--debug` to the run command for immediate scoring and diagnostic files. A batch may
 set top-level `engine: official` or `engine: rm`. Set `dev.debug: true` for a Debug batch.
 The engine selection and native fingerprints are frozen with the batch.
@@ -53,7 +53,7 @@ native scheduler stops the launch. Start a new process to change engines.
 ## What runs in native code
 
 RM reuses geometry motion within one collision pass and accelerates smooth dynamics.
-For large all-to-all rigid body pairs, it first rejects separated spheres expanded by
+It reuses per-geometry motion in the decision to traverse a body hierarchy. For eligible rigid body pairs with at least 128 geometry combinations it rejects separated spheres expanded by
 one step of possible translation plus margins and rounding slack. The exact swept
 sphere test still runs on the remaining pairs in their original order. Overrides,
 callbacks and unavailable scratch storage use the general path. A diagnostic build
@@ -70,8 +70,7 @@ CC=clang python accelerators/devices/build.py build_ext --inplace --force
 ```
 
 The scheduler preserves execution order, immediate writes, original periods,
-sleep and wake transitions. A phase table skips devices that are not due. Eligible buttons
-and latches skip idempotent updates. Held buttons keep their original time increments.
+sleep and wake transitions. A phase table skips devices that are not due. Eligible buttons, latches, rockers and dials skip idempotent updates. Attached lids and hanging objects only read poses when their current state needs them. Held buttons keep their original time increments.
 Custom readers, locks and output changes use the general path. Contact helpers select
 indices and check sleeping joint positions before rebuilding the changed-tree list. Live forces are read at the original cadence.
 
@@ -119,4 +118,4 @@ response and contact table synchronization still run. This mode loses support an
 indirect squeeze diagnostics. A peak cannot recover a sustained force or the chain
 of objects which transmitted it. Use normal graded mode for those questions.
 Recordings remain ungraded. Review without replay only inspects the recording.
-A fresh physics replay is still needed for the existing development score.
+Standalone v2 scripts still need explicit physics replay for evaluation. The default Agent recording includes measurements for offline scoring.

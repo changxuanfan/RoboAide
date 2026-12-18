@@ -1,4 +1,4 @@
-"""Read-only physical scoring of trusted Agent recordings. Never open a live workspace."""
+"""Read-only offline scoring of trusted Agent recordings. Physical replay is explicit."""
 import hashlib
 import json
 import math
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from roboaide import paths
 
-from . import records, runner
+from . import evidence, records, runner
 
 
 def _require(condition, message):
@@ -16,7 +16,7 @@ def _require(condition, message):
         raise records.RunModeError(message)
 
 
-def _read(source, *, review_only=False):
+def _read(source, *, review_only=False, replay=False):
     result = records.read_result(source)
     _require(result['state'] == 'finished' and result.get('recording', {}).get('graded') is False,
              'Expected a completed, ungraded Agent recording')
@@ -27,13 +27,16 @@ def _read(source, *, review_only=False):
     m = records.read_json_member(source, records.MANIFEST)
     _require(m.get('grading') == 'offline' and not m.get('capture_only') and not records.debug_mode(m)
              and records.minimal(m), 'Not a production recording')
-    if not review_only:
+    if replay:
         runner.verify_runtime(m)
         _require(m['code']['tree_sha'] == runner.code_version()['tree_sha']
                  and m['host']['mujoco'] == runner._mujoco_version() and m['host']['python'] == platform.python_version(),
                  'Use the original code, physics engine and Python version')
         if m.get('formal'):
             _require(paths.check_pack(strict=True) == m['asset_manifest_sha256'], 'Asset pack differs')
+    elif not review_only and m.get('evidence_version') is not None:
+        _require(m['evidence_version'] == evidence.VERSION and m.get('evaluator_sha256') == evidence.evaluator_hash(),
+                 'Use the recorded version of the evaluator')
     start, calls, contacts = None, [], []
     with records._open_member(source, records.LOG) as stream:
         for line in stream:
@@ -146,30 +149,30 @@ def _previous(path):
                 report.pop(name, None)
             checksum = report.pop('score_sha256', None)
             _require(checksum == _digest(report) and report['graded'] is True and report['verified'] is True
-                     and report['match'] is True, 'Invalid prior score')
+                     and report['physics_replayed'] is False, 'Invalid prior score')
             key = report['recording_sha256']
             _require(key not in previous, 'Duplicate prior score')
             previous[key] = dict(report, score_sha256=checksum, reused=True)
     return previous
 
 
-def grade(source):
+def grade(source, *, replay=False):
     """Verify and score a completed production directory or sealed tar, without changing it."""
-    return _grade(source, None)
+    return _grade(source, None, replay=replay)
 
 
-def _grade(source, previous):
+def _grade(source, previous, *, replay=False):
     key = None
     if hasattr(source, 'recording_manifest'):
         m, start, rows, receipt = source.recording_manifest, source.start_info, source.log.mem['call'], source.recording
         _require(receipt and rows, "Incomplete in-memory recording")
         _validate(rows, receipt)
     else:
-        m, start, rows, receipt, key, _ = _read(source)
+        m, start, rows, receipt, key, _ = _read(source, replay=replay)
         if previous and key in previous:
             from .task import Task
             cached = previous[key]
-            task = Task(os.path.join(paths.ROOT, m['task']['dir']))
+            task = Task(os.path.join(paths.ROOT, m['task']['dir']), measurements_only=True)
             _require(task.hashes()['task'] == m['task']['hashes']['task'] and cached['run_id'] == m.get('run_id')
                      and cached['grade']['task_id'] == task.id == receipt['task_id'], 'Prior score identity mismatch')
             return cached
@@ -181,7 +184,13 @@ def _grade(source, previous):
                     recorded_steps=receipt['perf']['steps'], capture_perf=receipt['perf'],
                     grade=dict(task_id=receipt['task_id'], terminated='sim_unstable',
                                valid=False, success=False, milestone_score=None))
-    grade, calls, steps, cut, penetration = _simulate(m, start, rows)
+    if replay:
+        grade, calls, steps, cut, penetration = _simulate(m, start, rows)
+    else:
+        _require(m.get('evidence_version') == evidence.VERSION and all('evidence' in row for row in rows),
+                 'No supported measurements. Use explicit replay with the original checkout.')
+        grade, calls, steps = evidence.grade(m, rows, receipt)
+        cut, penetration = False, None
     if receipt['terminated'] in ('wall_cap', 'sim_unstable') or receipt['robot_truth_leaks']:
         grade['valid'] = False
     report = records._plain(dict(verified=True, graded=True, match=True, grade=grade, calls=calls, steps=steps,
@@ -189,6 +198,9 @@ def _grade(source, previous):
                                  recorded_steps=receipt['perf']['steps'], recorded_calls=receipt['efficiency']['robot_calls'],
                                  unused_steps=receipt['perf']['steps'] - steps, full_capture_rechecked=cut,
                                  recording_reason=receipt['terminated'], capture_perf=receipt['perf'], run_id=m.get('run_id')))
+    report.update(physics_replayed=replay, verification_scope='physics' if replay else 'recorded measurements')
+    if not replay:
+        report.update(match=None, state_hash_mismatches=None, scene_changed=None, grade_diffs=None)
     if key is not None:
         report['recording_sha256'] = key
         report.update(score_sha256=_digest(report), reused=False)

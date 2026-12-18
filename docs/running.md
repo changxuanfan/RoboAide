@@ -38,7 +38,7 @@ To try the assigned robot without a model, [record a script and inspect the moti
 
 [Install RM and the native device scheduler](../accelerators/README.md) before running the Benchmark. Both modes default to RM. For the official MuJoCo installation, add `--engine official` to the run command or set `engine: official` in the batch YAML. Use the original executable environment to resume or score.
 
-Agent runs default to recording only. [Score a production recording](recordings.md#score-a-production-recording) with `python -m roboaide.harness grade PATH --output scores.jsonl`. Use `--debug` for live scoring.
+Agent runs record measurements and defer grading by default. Scoring a new production recording does not rerun physics. [Score a production recording](recordings.md#score-a-production-recording) with `python -m roboaide.harness grade PATH --output scores.jsonl`. Use `--debug` for live scoring.
 
 See [what to keep after a run](recordings.md) for disk usage, replay files and optional depth archives.
 

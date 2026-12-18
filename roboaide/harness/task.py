@@ -180,7 +180,7 @@ def _load_yaml(path, problems, rel):
 class Task:
     """A task, read and checked. public may be sent to the robot agent; the rest is used only in the sim server process."""
 
-    def __init__(self, task_dir, need_private=True):
+    def __init__(self, task_dir, need_private=True, *, measurements_only=False):
         self.dir = os.path.abspath(task_dir)
         problems = []
         self.public = _load_yaml(os.path.join(self.dir, PUBLIC_FILE), problems, PUBLIC_FILE) or {}
@@ -219,7 +219,7 @@ class Task:
             if not self.has_private:
                 problems.append((PRIVATE_FILE, "", f"no {PRIVATE_FILE} (hidden test tasks in a public release do not carry it; they cannot be graded locally)"))
             elif private:
-                self._load_private(private, problems)
+                self._load_private(private, problems, measurements_only)
         if problems:
             raise TaskError(self.dir, problems)
         self.id, self.scene = self.meta.get("id"), self.meta.get("scene")          # None for a task without private.yaml
@@ -241,7 +241,7 @@ class Task:
                 problems.append((f"{PRIVATE_FILE}:{k}", "", "section missing"))
         return d
 
-    def _load_private(self, private, problems):
+    def _load_private(self, private, problems, measurements_only):
         loaded = {}
         for name, sch in PRIVATE_SECTIONS.items():
             rel = f"{PRIVATE_FILE}:{name}"
@@ -268,13 +268,15 @@ class Task:
         if key is not None or (self.calibration and folder not in CALIBRATION.get(scene, {})):
             if not key or key != self.calibration or folder != key.lower():
                 problems.append((PRIVATE_FILE, "initial_state.service", "service identity does not match the task folder"))
-            else:
+            elif not measurements_only:
                 from .service import resolve
                 try:
                     resolve(scene, key)
                 except (ImportError, KeyError, ValueError) as exc:
                     problems.append((PRIVATE_FILE, "initial_state.service", str(exc)))
-        self._check_names(problems)
+        # The original scene was checked during recording. The offline reader verifies its task hash.
+        if not measurements_only:
+            self._check_names(problems)
 
     # ---------------- name checks: the objects, frames, regions, levels and postures a task names must be registered by the scene ----------------
     def _check_names(self, problems):

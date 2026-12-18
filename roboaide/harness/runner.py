@@ -22,7 +22,7 @@ import time
 
 from roboaide import acceleration, paths
 
-from . import RPC_VERSION, VERSION, fetch, records, rules
+from . import RPC_VERSION, VERSION, evidence, fetch, records, rules
 from .agent import jail
 from .agent.util import canon, read_json, sha, sha_file, write_json
 from .episode import WORKSPACE
@@ -239,6 +239,7 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
         manifest["capture_only"] = True
     elif not debug_archive:
         manifest["grading"] = "offline"
+        manifest.update(evidence_version=evidence.VERSION, evaluator_sha256=evidence.evaluator_hash())
         manifest["retention"] = "minimal-batch" if batch_run else "minimal"
     if depth_archive == "quantized":
         manifest["depth_archive"] = depth_archive
@@ -307,7 +308,7 @@ def build_backend(task, realized, options, before_settle=None, *, capture_only=F
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                            options=clock_time_options(task, resident_sleep_options(task, options)))
-    if capture_only or deferred:
+    if capture_only:
         b.capture_only = True  # before any settling or task-specific opening hook
     C = task.grader.C
     jit = realized.get("jitter")
@@ -844,6 +845,8 @@ def run_inproc(task_dir, robot_agent, episode=0, runs_root=None, overrides=None,
         manifest = dict(runtime=runtime, debug=debug, grading="online" if debug else "offline", task=dict(dir=os.path.relpath(task.dir, ROOT), hashes=dict(task=task.hashes()["task"])), randomization=realize(task, episode),
                         scene=dict(options=_online_options(task, scene_options)), config=dict(overrides=dict(overrides or {})), observation=observation,
                         tool_profile=tool_profile, budget=episode_budget(overrides, budget))
+        if not debug:
+            manifest.update(evidence_version=evidence.VERSION, evaluator_sha256=evidence.evaluator_hash())
     ep = build_episode(run_dir, manifest, prewarm=True)
     if run_dir is None and ep.deferred:
         ep.recording_manifest = manifest
@@ -888,7 +891,7 @@ def replay(run_dir):
         raise records.RunModeError("Offline recording: use offline grade instead of replay")
     if manifest.get("grading") == "offline":
         from .production_grade import grade
-        return grade(run_dir)
+        return grade(run_dir, replay=True)
     old = records.read_result(run_dir)["grade"]
     ep = build_episode(None, manifest, log=records.EpisodeRecords(None))
     start = next((n for n in records.records(run_dir, "note") if n["what"] == "start"), {})

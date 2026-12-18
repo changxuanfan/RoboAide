@@ -12,7 +12,7 @@
                                     budget (all written to the manifest)
     review <dir or tar>             inspect production motion, contact and instability records without replay
     grade <dir or tar>              score a production run or batch offline, writing JSON lines to stdout
-    replay <episode dir>            grade a production run or check an existing Debug grade
+    replay <episode dir>            explicitly re-simulate a production run or check an existing Debug grade
     resume <episode dir>            continues an interrupted episode
     synthetic [task dir ...]        checks the grading logic with the hand-written traces a task carries
     catalog                         prints the catalogue of predicates, operators, metrics and constants (Markdown)
@@ -453,7 +453,7 @@ def main(argv=None):
     p.add_argument("run_dir")
     p.add_argument("--fast-devices", action="store_true", help="use the original compiled device dispatch")
     p.add_argument("--output", help="new JSON Lines file, defaults to stdout")
-    p.add_argument("--reuse", help="trusted prior grade JSONL, replay only recordings missing a matching verified result")
+    p.add_argument("--reuse", help="trusted prior grade JSONL, score only recordings missing a matching verified result")
     p.set_defaults(fn=cmd_grade, review_only=False)
     p = sub.add_parser("review", help="report production facts without simulation or scoring")
     p.add_argument("run_dir")
