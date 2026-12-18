@@ -69,6 +69,55 @@ def _pair_bounds(xr, xg, rr, rg, I, J, boff, blocks, below):
     return lb[:k], ci[:k], cj[:k]
 
 
+_SPHERE = int(mujoco.mjtGeom.mjGEOM_SPHERE)
+_CAPSULE = int(mujoco.mjtGeom.mjGEOM_CAPSULE)
+_ELLIPSOID = int(mujoco.mjtGeom.mjGEOM_ELLIPSOID)
+_CYLINDER = int(mujoco.mjtGeom.mjGEOM_CYLINDER)
+_BOX = int(mujoco.mjtGeom.mjGEOM_BOX)
+_MESH = int(mujoco.mjtGeom.mjGEOM_MESH)
+
+
+@numba.njit(cache=False)
+def _reach(g, types, size, mat, box, x, y, z, length):
+    """Extent along the unnormalized center line. Enclose mesh vertices in their local box."""
+    kind = types[g]
+    s = size[g]
+    if kind == _SPHERE:
+        return s[0] * length
+    # Rotate the axis into the geom frame. Read live sizes for deforming body shapes.
+    u = x * mat[g, 0] + y * mat[g, 3] + z * mat[g, 6]
+    v = x * mat[g, 1] + y * mat[g, 4] + z * mat[g, 7]
+    w = x * mat[g, 2] + y * mat[g, 5] + z * mat[g, 8]
+    if kind == _CAPSULE:
+        return s[0] * length + s[1] * abs(w)
+    if kind == _ELLIPSOID:
+        return math.sqrt((s[0] * u)**2 + (s[1] * v)**2 + (s[2] * w)**2)
+    if kind == _CYLINDER:
+        return s[0] * math.sqrt(u*u + v*v) + s[1] * abs(w)
+    if kind == _BOX:
+        return s[0] * abs(u) + s[1] * abs(v) + s[2] * abs(w)
+    if kind == _MESH:
+        a = box[g]
+        return abs(a[0]*u + a[1]*v + a[2]*w) + a[3]*abs(u) + a[4]*abs(v) + a[5]*abs(w)
+    return np.inf
+
+
+@numba.njit(cache=False)
+def _within_projection(robot, person, ci, cj, limit, pos, types, size, mat, box):
+    """Discard only separated intervals. Overlapping and coincident pairs still need signed distance."""
+    keep = np.empty(len(ci), np.bool_)
+    for i in range(len(ci)):
+        a, b = robot[ci[i]], person[cj[i]]
+        x, y, z = pos[a, 0] - pos[b, 0], pos[a, 1] - pos[b, 1], pos[a, 2] - pos[b, 2]
+        sq = x*x + y*y + z*z
+        length = math.sqrt(sq)
+        span = (_reach(a, types, size, mat, box, x, y, z, length)
+                + _reach(b, types, size, mat, box, x, y, z, length))
+        # Widen the retained interval for compiled mesh precision and roundoff.
+        keep[i] = not (sq > span + length * (limit + 1e-5) + 1e-6 * (sq + span))
+    return keep
+
+
 class Resident:
     def __init__(self, model, data, human, body, state, hands=("L", "R"), asleep=False):
         self.m, self.d, self.h, self.body = model, data, human, body
@@ -160,7 +209,8 @@ class Resident:
 
         The bound of a pair of geoms is the distance of their centres less both bounding radii (geom_rbound). It is computed only for the
         pairs that can matter, found through a sphere around each body's geoms on both sides: no pair of two bodies is closer than their
-        spheres' bound. Within FAR_M: every pair under it, measured in the order of its bound. Beyond: the smallest bound of all pairs,
+        spheres' bound. Within FAR_M, a fresh distance to a previous winner can tighten the cutoff. Pairs whose projections are
+        separated by more than that cutoff cannot win. Measure the rest in sphere-bound order. Beyond: the smallest bound of all pairs,
         searched body pair by body pair from the closest. Each pair's bound is computed by the same arithmetic as in the full matrix, so
         the result is the full search's to the last bit (_nearest_reference, compared in tests/unit/resident/test_nearest.py); equal
         bounds at the winning pair, whose order only the full sort decides, and positions that are not finite go to it."""
@@ -182,11 +232,33 @@ class Resident:
         if not np.isfinite(gb).all():
             return self._nearest_reference(R)
         args = (xr, xg, rr, rg, H["I"], H["J"], H["boff"])
+        # The last winner is only a search hint. Remeasure it in the current
+        # state, including after a teleport or a change of collision shapes.
+        # Keep the original sphere order for all exact queries and ties.
+        hint = H.get("winner")
+        if hint is not None and not (self.m.opt.disableflags & int(mujoco.mjtDisableBit.mjDSBL_NATIVECCD)):
+            upper = mujoco.mj_geomDistance(self.m, d, *hint, FAR_M, None)
+            if math.isfinite(upper) and upper < FAR_M:
+                limit = min(FAR_M, max(0., upper) + _SLACK)
+                lb, ci, cj = _pair_bounds(*args, np.flatnonzero(gb < limit + _SLACK), limit)
+                if lb.size:
+                    m = self.m
+                    keep = _within_projection(R, self._g, ci, cj, limit, d.geom_xpos, m.geom_type,
+                                              m.geom_size, d.geom_xmat, m.geom_aabb)
+                    lb, ci, cj = lb[keep], ci[keep], cj[keep]
+                    if lb.size:
+                        best, k = self._measure(R, lb, ci, cj)
+                        if k is not None and best <= upper:
+                            H["winner"] = int(R[ci[k]]), int(self._g[cj[k]])
+                            return best, self.parts[int(self._g[cj[k]])]
+        # Cold query, far field, ties, or a bound inconsistent with the exact query.
         lb, ci, cj = _pair_bounds(*args, np.flatnonzero(gb < FAR_M + _SLACK), FAR_M)
         if lb.size:
             best, k = self._measure(R, lb, ci, cj)
             if k is None:                                  # unresolved order, or no measured distance was a number
                 return self._nearest_reference(R)
+            if len(R) * len(self._g) >= 4096:
+                H["winner"] = int(R[ci[k]]), int(self._g[cj[k]])
             return best, self.parts[int(self._g[cj[k]])]
         # nothing within FAR_M: the smallest bound and its part. The closest body pair's own smallest bound caps the answer; only body
         # pairs whose bound is not above that cap can hold a smaller one.
@@ -235,7 +307,7 @@ class Resident:
 
     def _pairs_of(self, R):
         """The grouping of the geom pairs by body pair for this set of robot geoms (kept for the last few sets)."""
-        key = R.tobytes()
+        key = R.tobytes(), self._g.tobytes()
         cache = self.__dict__.setdefault("_pair_cache", {})
         H = cache.get(key)
         if H is None:
