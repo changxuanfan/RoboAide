@@ -53,6 +53,15 @@ native scheduler stops the launch. Start a new process to change engines.
 ## What runs in native code
 
 RM reuses geometry motion within one collision pass and accelerates smooth dynamics.
+For large all-to-all rigid body pairs, it first rejects separated spheres expanded by
+one step of possible translation plus margins and rounding slack. The exact swept
+sphere test still runs on the remaining pairs in their original order. Overrides,
+callbacks and unavailable scratch storage use the general path. A diagnostic build
+with `ROBOAIDE_CHECK_SCREEN` defined checks every rejection against the original filter.
+
+**Upgrading RM** requires rebuilding the wheel with the current patch. Use a fresh
+checkout for the new installation and preserve the old checkout, core and scheduler
+together for replay. An existing wheel does not acquire changes to the source patch.
 The HOME device scheduler preserves execution order, immediate writes, original periods,
 sleep and wake transitions. A phase table skips devices that are not due. Eligible buttons
 and latches skip idempotent updates. Held buttons keep their original time increments.
