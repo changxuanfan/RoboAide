@@ -69,7 +69,36 @@ class Table:
 
     def rows_between(self, a, b):
         """Rows with one side's body in mask a and the other's in mask b (boolean arrays over bodies)."""
-        b0, b1 = self.body[:, 0], self.body[:, 1]
+        # A large sleeping prefix often survives many observations. Only membership
+        # can be reused: forces, activation, frames and live rows are always current.
+        memo = getattr(self, "_selection", None)
+        n = self._nrec
+        if (memo is not None and 1024 <= n <= 65536 and n * 2 >= self.n
+                and type(a) is type(b) is np.ndarray and a.dtype == b.dtype == bool
+                and a.ndim == 1 and a.shape == b.shape and a.size <= 16384):
+            prefix = self.body[:n]
+            # Contact buffers and caller masks can change in place, even at one time.
+            stamp = (prefix.shape, prefix.dtype, prefix.tobytes())
+            if stamp != memo[0]:
+                memo[0], memo[1] = stamp, {}
+            cache = memo[1]
+            key = a.tobytes(), b.tobytes()
+            rows = cache.get(key)
+            if rows is None:
+                rows = self._between(self.body, a, b)
+                if len(cache) >= 16:
+                    cache.clear()
+                cache[key] = rows[:rows.searchsorted(n)].copy()
+                return rows
+            if n == self.n:
+                return rows.copy()
+            live = self._between(self.body[n:], a, b)
+            return np.concatenate((rows, live + n)) if live.size else rows.copy()
+        return self._between(self.body, a, b)
+
+    @staticmethod
+    def _between(body, a, b):
+        b0, b1 = body[:, 0], body[:, 1]
         ok = (b0 >= 0) & (b1 >= 0)
         b0, b1 = np.where(ok, b0, 0), np.where(ok, b1, 0)
         return np.flatnonzero(ok & ((a[b0] & b[b1]) | (b[b0] & a[b1])))
@@ -161,6 +190,7 @@ class Contacts:
         self._qtree = qtree                     # qpos index -> tree
         self._qref = np.zeros(m.nq)             # qpos of each recorded tree at its record (where _qrec)
         self._qrec = np.zeros(m.nq, bool)
+        self._selection = [None, {}]            # exact prefix and mask membership, never forces
         self._weld_rows = [None, {}]            # equality layout and row indexes, never forces
         self._eq = {}                           # weld id -> recorded 3-force on body2
         self._just = None                       # trees recorded at the last update (data.contact still holds their rows)
@@ -364,6 +394,7 @@ class Contacts:
         if self._cache is not None:
             return self._cache
         T = self._table()
+        T._selection = self._selection
         T._key = (self._ver, np.array(self.d.tree_awake, dtype=bool)) if self._just is None else None
         return T
 

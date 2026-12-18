@@ -46,8 +46,34 @@ def load(b, cargo_mask, support_mask):
     if (cargo_mask & support_mask).any():
         raise ValueError("Support and cargo groups overlap")
     table = contacts.table(m, d)
+    return _load_rows(table, cargo_mask, table.rows_between(cargo_mask, support_mask))
+
+
+def support_loads(b, cargo_mask, supports):
+    """One signed load per support in a single read-only observation.
+
+    Select contacts once. Keep the original order within each group, including
+    retained contacts. A row shared by two supports contributes to both.
+    """
+    supports = tuple(supports)
+    union = np.zeros(b.model.nbody, dtype=bool)
+    for group in (cargo_mask, *supports):
+        if group.shape != union.shape or group.dtype != bool:
+            raise ValueError("Expected boolean masks for this model")
+    for group in supports:
+        union |= group
+    if (cargo_mask & union).any():
+        raise ValueError("Support and cargo groups overlap")
+    table = contacts.table(b.model, b.data)
+    rows = table.rows_between(cargo_mask, union)
+    first, second = table.body[rows].T
+    other = np.where(cargo_mask[first], second, first)
+    return [_load_rows(table, cargo_mask, rows[group[other]]) for group in supports]
+
+
+def _load_rows(table, cargo_mask, rows):
     result = 0.0
-    for i in table.rows_between(cargo_mask, support_mask):
+    for i in rows:
         if table.active[i]:
             sign = 1 if cargo_mask[table.body[i, 1]] else -1
             result += sign * float(table.frame[i, 2::3] @ table.force(i)[:3])

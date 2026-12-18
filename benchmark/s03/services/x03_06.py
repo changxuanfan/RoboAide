@@ -7,7 +7,7 @@ import numpy as np
 from benchmark.home.service import configure
 from benchmark.s03.services.reading import Monitor
 from benchmark.services.equipment import released
-from benchmark.services.measure import load, mask
+from benchmark.services.measure import mask, support_loads
 from roboaide.physics import contacts
 
 from . import apartment as r
@@ -46,7 +46,7 @@ def _check(a, b):
     bad |= not (wc['brake_l'] and wc['brake_r'] and wc['footplate_l'] == wc['footplate_r'] == 'down')
     bad |= np.linalg.norm(b.data.body('wheelchair_frame_r').xpos - s['chair']) > .03
     # Check actual support continuously; a deployed footplate alone is not evidence of load.
-    loads = [load(b, a.person, pad) for pad in a.pads]
+    loads = support_loads(b, a.person, a.pads)
     bad |= loads[0] <= 240. or min(loads[1:]) <= 0.
     tab = contacts.table(b.model, b.data)
     sides = tab.body[tab.active & (tab.dist <= 0.)]

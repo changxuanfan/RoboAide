@@ -52,8 +52,22 @@ def _num(x, decimals):
 
 def obj_text(p):
     out = [p.header]
-    out += ["v %s %s %s\n" % tuple(_num(x, p.decimals) for x in v) for v in np.asarray(p.verts, np.float64)]
-    out += ["f " + " ".join(str(i + 1) for i in f) + "\n" for f in p.faces]
+    verts = np.asarray(p.verts, np.float64)
+    # Keep Python's %f rounding, including signed zero. Only batch regular xyz rows
+    # with fixed precision; other inputs retain the scalar formatter and its errors.
+    if verts.ndim == 2 and verts.shape[1] == 3 and type(p.decimals) is int and 0 <= p.decimals <= 17:
+        line = "v" + f" %.{p.decimals}f" * 3 + "\n"
+        for i in range(0, len(verts), 1024):
+            block = verts[i:i + 1024]
+            out.append((line * len(block)) % tuple(block.ravel().tolist()))
+    else:
+        out += ["v %s %s %s\n" % tuple(_num(x, p.decimals) for x in v) for v in verts]
+    for face in p.faces:
+        if isinstance(face, (list, tuple)) and len(face) == 3:
+            a, b, c = face
+            out.append(f"f {a + 1} {b + 1} {c + 1}\n")
+        else:
+            out.append("f " + " ".join(str(i + 1) for i in face) + "\n")
     out.append(p.trailer)
     return "".join(out)
 

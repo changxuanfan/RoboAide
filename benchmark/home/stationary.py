@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from benchmark.services.measure import load
+from benchmark.services.measure import support_loads
 
 
 def locked(b):
@@ -42,7 +42,7 @@ class Stationary:
         elif np.linalg.norm(frame.xpos - self.frame) > .03 or np.linalg.norm(frame.xmat - self.basis) > .04:
             self.violation = 'frame'
         else:
-            loads = [load(b, self.person, pad) for pad in self.pads]
+            loads = support_loads(b, self.person, self.pads)
             if not (loads[0] > 240. and min(loads[1:]) > 0.):
                 self.violation = 'support'
 

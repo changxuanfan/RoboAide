@@ -3,7 +3,7 @@ import numpy as np
 
 from benchmark.home.indirect import Boundary
 from benchmark.services.equipment import released
-from benchmark.services.measure import held, load, mask
+from benchmark.services.measure import held, load, mask, support_loads
 from roboaide.physics import contacts
 
 from .kitchen import History
@@ -42,7 +42,7 @@ class Transfer(History):
 
     def sample(self, b):
         wc = b.sim.behaviors['wheelchair'].s
-        seat = [load(b, self.boundary.people, pad) for pad in self.pads]
+        seat = support_loads(b, self.boundary.people, self.pads)
         self.state['seat'] = seat
         bad = (not (wc['brake_l'] and wc['brake_r']) or seat[0] <= 240. or min(seat[1:]) <= 0.
                or self.boundary.violation(b, self.state)

@@ -4,7 +4,7 @@ import numpy as np
 from benchmark.home.custody import Custody
 from benchmark.home.indirect import Boundary, _bounds
 from benchmark.services.equipment import released
-from benchmark.services.measure import load
+from benchmark.services.measure import support_loads
 from roboaide.physics import contacts
 
 from .reading import Monitor
@@ -16,7 +16,7 @@ def _measure(a, b):
     ok, bad = a.inspect(a, b)
     d = b.data
     wc = b.sim.behaviors['wheelchair'].s
-    seat = [load(b, a.people.people, mask) for mask in a.pads]
+    seat = support_loads(b, a.people.people, a.pads)
     a.state['seat'] = seat
     unsafe = (a.people.violation(b, a.state) or a.custody.violation(b, a.state)
               or seat[0] <= 240. or min(seat[1:]) <= 0. or not (wc['brake_l'] and wc['brake_r'])

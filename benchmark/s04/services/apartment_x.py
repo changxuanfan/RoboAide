@@ -2,7 +2,7 @@
 import numpy as np
 
 from benchmark.home.indirect import Boundary, _bounds
-from benchmark.services.measure import load, mask, upright
+from benchmark.services.measure import load, mask, support_loads, upright
 
 CHAIR = 'wheelchair_frame_r'
 WRIST = 'p_wrist.L'
@@ -52,7 +52,7 @@ class Seat:
     def check(self, a, b):
         d = b.data
         wc = b.sim.behaviors['wheelchair'].s
-        loads = [load(b, self.person, pad) for pad in self.pads]
+        loads = support_loads(b, self.person, self.pads)
         a.state['seat'] = loads
         a.veto(self.people.violation(b, a.state) or not (wc['brake_l'] and wc['brake_r'])
                or loads[0] <= 240 or min(loads[1:]) <= 0 or np.linalg.norm(d.body(CHAIR).xpos - self.frame) > .01
