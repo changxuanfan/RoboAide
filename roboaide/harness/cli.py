@@ -122,7 +122,7 @@ def cmd_batch(a):
             runtime = acceleration.configure(cfg.get("engine"))
             print(f"  {runtime['engine']} physics with {runtime['dispatch']} device dispatch")
             batch.check_inputs(cfg)
-            _check_tools(cfg, dry_run=True)
+            _check_tools(cfg)
             return 0
         out = batch.run(cfg, tasks_root, before_start=_check_tools)
     except (config.ConfigError, RuntimeError, OSError) as e:
@@ -132,21 +132,11 @@ def cmd_batch(a):
     return 0 if not out["open"] and out["sealed"] == out["episodes"] else 1
 
 
-def _check_tools(cfg, dry_run=False):
+def _check_tools(cfg):
     from . import batch
     problems = batch.preflight(cfg)
     if problems:
         raise RuntimeError(", ".join(f"{what}: {why}" for what, why in problems))
-    if dry_run:
-        return
-    failed = False
-    for key, r in batch.probe_models(cfg):                 # one short real request per model, before any room is built
-        used = r["usage"] or {}
-        print(f"  model {key}: " + (f"answered in {r['seconds']} s" + (f" as {r['model']}" if r["model"] else "") + (f" ({used.get('input', 0) + used.get('cached_input', 0) + used.get('cache_write', 0)} "
-                                    f"tokens in, {used.get('output', 0)} out)" if used else "") if r["ok"] else f"cannot start: {r['error']}"))
-        failed = failed or not r["ok"]
-    if failed:
-        raise RuntimeError("model probe failed")
 
 
 def cmd_run(a):

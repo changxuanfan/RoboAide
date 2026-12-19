@@ -137,6 +137,10 @@ def _lineup(scene, options):
 def _check_live_images(scene, options, formal):
     from .config import IMAGE_MODES
     _check_images(scene, options, formal)
+    if "rgb_samples" in options:
+        n = options["rgb_samples"]
+        if formal or options.get("images") != "blender" or type(n) is not int or not 1 <= n <= 6:
+            raise ValueError("rgb_samples requires development Blender images and a sample count from 1 to 6")
     if "images" in options and options["images"] not in IMAGE_MODES:
         raise ValueError(f"images must be one of {IMAGE_MODES}")
     if _lineup(scene, options):
@@ -288,9 +292,17 @@ def build_backend(task, realized, options, before_settle=None):
     from ..resident.body_model import anny_session
     from .task import scene_module
     options = dict(options or {})
+    rgb_samples = options.pop("rgb_samples", None)
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                            options=clock_time_options(task, resident_sleep_options(task, options)))
+    if rgb_samples is not None:
+        from roboaide.render import presets
+
+        from .observe import BlenderImages
+        renderer = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
+        renderer.settings = dict(renderer.settings or presets.AGENT, samples=rgb_samples)
+        renderer.lowres_settings = dict(renderer.lowres_settings or presets.AGENT_LOWRES, samples=rgb_samples)
     C = task.constants
     jit = realized.get("jitter")
     if jit:

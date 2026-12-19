@@ -33,7 +33,7 @@ HARNESS_TOOLS = [
     dict(name="report", description=prompt("tools/report"), harness=True,
          parameters=dict(type="object", properties=dict(quantity=dict(type="string", maxLength=40), value=dict(type="number"), unit=dict(type="string", maxLength=12),
                                                         todo=dict(type="string", enum=list(rules.TODO_KINDS)), item=dict(type="string", maxLength=60), where=dict(type="string", maxLength=60),
-                                                        note=dict(type="string", maxLength=120)), additionalProperties=False)),
+                                                        note=dict(type="string", maxLength=1024)), additionalProperties=False)),
     dict(name="done", description=prompt("tools/done"), harness=True,
          parameters=dict(type="object", properties={}, additionalProperties=False)),
 ]

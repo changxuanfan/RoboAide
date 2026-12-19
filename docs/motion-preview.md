@@ -9,10 +9,13 @@ python tools/motion_preview.py runs/kitchen head-view --mp4
 
 Open `head-view/review.mp4`. A second file, `preview.json`, identifies the camera, renderer, dimensions, capture frequency and frame count. Without `--mp4` the tool writes numbered JPEGs. The output directory must be new and outside the recording. A sealed tar works in place of the run directory.
 
+For batch export and resume, see [the suite launcher](codex.md#review). The low-level command also accepts `--samples 1` through `--samples 6` to override the recorded sample count, and `--cache DIR` to reuse a local library of prepared assets. Neither option changes the recording.
+
 ## Choose a view
 
 | Option | Effect |
 | --- | --- |
+| `--camera follow` | Place a third-person view behind the robot. Check for occlusion. |
 | `--camera head_front_camera` | Select a named TIAGo camera. The default follows an available head camera. |
 | `--view 1.6 3.4 2.1 3.2 2.1 1.0` | Place an external camera at the first XYZ position aimed at the second, in metres. Choose a position clear of walls and furniture. |
 | `--temperature airpot` | Show one heat node below the image. Use a name listed by the file check. Full-home names include the room. |

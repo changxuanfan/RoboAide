@@ -3346,6 +3346,7 @@ print("@@STAT", json.dumps(dict(startup=round(time.time() - T_START, 2), models=
                                  devices=DEVICE_NAMES, thin_glass=len(THIN_GLASS), cache=dict(keys=CACHE_KEYS, dir=CACHE_DIR, base=BASE, remapped=N_REMAPPED),
                                  shards=SHARD_STAT, threads=THREAD_STAT)), flush=True)
 print("@@READY", flush=True)
+last_linear = None
 previous_image = None
 for line in sys.stdin:
     line = line.strip()
@@ -3353,6 +3354,7 @@ for line in sys.stdin:
         continue
     req = json.loads(line)
     prior_image, previous_image = previous_image, None
+    prior_linear, last_linear = last_linear, None
     if req.get("quit"):
         break
     try:
@@ -3376,10 +3378,24 @@ for line in sys.stdin:
         image_key = repeat_view.signature(req, s)
         if image_key is not None and repeat_view.repeat(prior_image, image_key, req["views"][0]["out"]):
             previous_image = prior_image
+            last_linear = prior_linear
             N_FRAME += 1
             stat.update(reused=True, views=[dict(render=0., post=0., split={})], t_total=round(time.time()-t0, 3))
             print("@@STAT", json.dumps(stat), flush=True)
             print("@@DONE", req["views"][0]["out"], flush=True)
+            continue
+        linear = repeat_view.linear_key(image_key, s)
+        if linear is not None and linear == prior_linear:
+            view = req["views"][0]
+            _colour_settings(sc, s, _view_exposure(view, s))
+            os.makedirs(os.path.dirname(os.path.abspath(view["out"])), exist_ok=True)
+            bpy.data.images["Render Result"].save_render(view["out"], scene=sc)
+            stat.update(reexposed=True, views=[dict(render=0., post=0., split={})], t_total=round(time.time()-t0, 3))
+            previous_image = repeat_view.remember(image_key, view["out"], stat, prior_image)
+            last_linear = linear
+            N_FRAME += 1
+            print("@@STAT", json.dumps(stat), flush=True)
+            print("@@DONE", view["out"], flush=True)
             continue
         if resident_detail.FALLBACK:                         # the resident's head detail fell back to the plain look: reported every frame (production renders fail on it)
             stat["headfx_fallback"] = list(resident_detail.FALLBACK)
@@ -3489,6 +3505,8 @@ for line in sys.stdin:
         if unresolved:
             stat["unresolved"] = sorted(unresolved)
         previous_image = repeat_view.remember(image_key, views[0]["out"], stat, prior_image)
+        if previous_image is not None and _direct_out(views[0]["out"], s):
+            last_linear = linear
         print("@@STAT", json.dumps(stat), flush=True)
         gpu_handoff.first_frame_done(MACHINE.get("first_frame_flag"))     # a scheduler may share the card from now on
         print("@@DONE", views[-1]["out"], flush=True)

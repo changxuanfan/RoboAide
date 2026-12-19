@@ -96,7 +96,7 @@ class PreviewPaths(unittest.TestCase):
         stdout = self.enterContext(patch.object(sys, 'stdout', io.StringIO()))
         with patch.object(preview, 'preview', return_value={'frames': 7}) as render:
             preview.main()
-        render.assert_called_once_with(Path('input'), Path('frames'), limit=7, camera=None, view=None, mp4=False, device="cpu", temperature=None, start=0.)
+        render.assert_called_once_with(Path('input'), Path('frames'), limit=7, camera=None, view=None, mp4=False, device="cpu", temperature=None, start=0., samples=None, cache=None)
         self.assertEqual(json.loads(stdout.getvalue()), {'frames': 7})
 
 

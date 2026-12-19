@@ -23,8 +23,8 @@ def signature(request, settings):
     # A look can request a head camera and two wrists. Auto exposure
     # submits them separately, sometimes with a second pass at a new EV.
     state = {k: v for k, v in request.items() if k not in ('views', 'frame', 'settings', 'res', 'samples')}
-    lens = [view, request.get('res'), request.get('samples'), settings]
-    return (pose, json.dumps(state, separators=(',', ':'))), json.dumps(lens, separators=(',', ':'))
+    lens = [view, request.get('res'), request.get('samples'), {k: v for k, v in settings.items() if k != 'exposure'}]
+    return (pose, json.dumps(state, separators=(',', ':'))), (json.dumps(lens, separators=(',', ':')), settings.get('exposure'))
 
 
 def remember(key, path, report, previous=None):
@@ -51,3 +51,10 @@ def repeat(last, key, path):
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(jpeg)
     return True
+
+def linear_key(key, settings):
+    """Only display exposure can differ when reusing the last linear Cycles result."""
+    if key is None or settings.get("engine") != "CYCLES" or settings.get("vignette"):
+        return None
+    scene, (view, _) = key
+    return scene, view

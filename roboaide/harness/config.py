@@ -58,6 +58,7 @@ MACHINE_DEFAULTS = dict(
 )
 SELECT_DEFAULTS = dict(tasks="all", robots="all", models=None, episodes=1)
 DEV_KEYS = dict(
+    rgb_samples=int,
     debug=bool,                     # retain the requested RGB and depth files in Debug
     depth_archive=str,              # quantized: convert depth copies at final sealing, never live observations
     robot=str,                      # e.g. the stand-in robot, for checks of the task files
@@ -184,6 +185,8 @@ def validate(raw, known_tasks, known_robots):
         problems.append(("dev.images", f"must be one of {IMAGE_MODES}"))
     if dev.get("images") == "mujoco_proxy" and cfg["scene"] not in PROXY_SCENES:
         problems.append(("dev.images", "mujoco_proxy is a development diagnostic for S02, S06 and HOME only"))
+    if "rgb_samples" in dev and (dev.get("images") != "blender" or not _is_int(dev["rgb_samples"], 1) or dev["rgb_samples"] > 6):
+        problems.append(("dev.rgb_samples", "requires Blender and an integer from 1 to 6"))
     models_raw = raw.get("models")
     models = {}
     if not (isinstance(models_raw, dict) and models_raw):
@@ -209,7 +212,9 @@ def validate(raw, known_tasks, known_robots):
     if not isinstance(sel_raw, dict):
         problems.append(("select", "required: {tasks, robots, models, episodes}"))
         sel_raw = {}
-    _unknown("select", sel_raw, SELECT_DEFAULTS, problems)
+    _unknown("select", sel_raw, (*SELECT_DEFAULTS, "primary_ids"), problems)
+    if "primary_ids" in sel_raw and sel_raw.get("tasks") != "primary":
+        problems.append(("select.primary_ids", "requires tasks: primary"))
     sel = dict(SELECT_DEFAULTS, **{k: v for k, v in sel_raw.items() if k in SELECT_DEFAULTS})
     robots_known = list(known_robots) + ([STAND_IN] if dev.get("robot") == STAND_IN else [])
     from .task import DEVELOPMENT, current_services
@@ -224,6 +229,10 @@ def validate(raw, known_tasks, known_robots):
         if "robot" in dev:
             problems.append(("dev.robot", "primary cannot override the catalog robot"))
         primary = _primary(cfg["scene"], tasks)
+        if "primary_ids" in sel_raw:
+            by_id = {row["task"]: row for row in primary}
+            selected = _names(sel_raw["primary_ids"], list(by_id), "select.primary_ids", problems)
+            primary = [by_id[t] for t in selected if t in by_id]
         sel["tasks"] = [row["task"] for row in primary]
         sel["robots"] = list(dict.fromkeys(row["robot"] for row in primary))
     elif sel["tasks"] == "services" and isinstance(cfg["scene"], str):

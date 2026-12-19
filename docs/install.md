@@ -12,18 +12,11 @@ Use the **240-task checkout** for the request catalog, kitchen physics check and
 
 ## Install the full simulator
 
-Start from a fresh Git checkout in a path without whitespace. Use a regular user account on Linux x86-64 with AVX, glibc, Landlock, seccomp and [uv](https://docs.astral.sh/uv/). For an Ubuntu 24.04 host, install the system prerequisites once.
+Start from a fresh Git checkout in a path without whitespace. Use a regular user account on Linux x86-64 with AVX, glibc, Landlock, seccomp and Python 3 with venv. Setup installs [uv](https://docs.astral.sh/uv/) in a local bootstrap environment if needed. For an Ubuntu 24.04 host, install the system prerequisites once.
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y build-essential clang-20 libc++-20-dev libc++abi-20-dev libunwind-20-dev curl git patch ca-certificates python3 python3-venv libseccomp2 libgl1 libegl1 libx11-6 libxrender1 libxi6 libxkbcommon0 libsm6 libxfixes3 libxxf86vm1 libxrandr2
-# If uv is missing, install it without changing the system Python.
-if ! command -v uv >/dev/null; then
-    python3 -m venv "$HOME/.local/share/roboaide-uv"
-    "$HOME/.local/share/roboaide-uv/bin/python" -m pip install uv==0.13.7
-    export PATH="$HOME/.local/share/roboaide-uv/bin:$PATH"
-fi
-uv --version
 ```
 
 Allow about 45 GiB of free space during installation, including package caches and space on the filesystem containing `/var/tmp`. Use a host with enough RAM for C++ compilation and the furnished home. Reduce the number of compiler jobs with `JOBS=1` if necessary. Read [NOTICE](../NOTICE) before downloading. Some scene content is restricted to noncommercial use. The robot files have separate terms.
@@ -31,14 +24,14 @@ Allow about 45 GiB of free space during installation, including package caches a
 ```bash
 git clone https://github.com/changxuanfan/RoboAide.git
 cd RoboAide
-bash tools/setup.sh
+./ra setup
 source .venv/bin/activate
 python -m roboaide.harness.offline record D02-01 --script examples/turn.json --runs runs --run-id kitchen --threads 4
 python -m roboaide.harness review runs/kitchen
 python tools/motion_preview.py runs/kitchen head-view --mp4 --limit 3
 ```
 
-The example turns TIAGo's head, waits and finishes. Use a new run ID and output path if repeating it. Expect `terminated` to be `done`, 20 Hz motion and a short `head-view/review.mp4`. Omit `--limit 3` in a fresh output directory for the full video. The first occupied scene builds an Anny cache (about 1 GiB) under `~/.cache/anny`. CPU rendering may take a while. This exercise needs no GPU, model login or API key. To run a live model, see [batch configuration and CLI authorization](running.md#plan-one-episode-per-request).
+The example turns TIAGo's head, waits and finishes. Use a new run ID and output path if repeating it. Expect `terminated` to be `done`, 20 Hz motion and a short `head-view/review.mp4`. Omit `--limit 3` in a fresh output directory for the full video. The first occupied scene builds an Anny cache (about 1 GiB) under `~/.cache/anny`. CPU rendering may take a while. This exercise needs no GPU, model login or API key. To run a live model, see [the Codex quickstart](codex.md).
 
 ### What setup does
 

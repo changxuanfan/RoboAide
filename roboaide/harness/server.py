@@ -10,6 +10,7 @@ and, at the end, to say why the agent stopped) and the model tool's tool server 
 import argparse
 import os
 import sys
+import time
 import traceback
 
 
@@ -62,6 +63,27 @@ def start_episode(ep, manifest, resume):
     return ep
 
 
+def prepare_camera(ep, manifest):
+    """Only expose the control socket after Blender has returned a real opening image."""
+    kind = manifest.get("agents", {}).get("robot", {}).get("kind")
+    if ep.s["over"] is not None or kind in ("scripted", "inproc") or ep.cameras.expected_images != "blender":
+        return
+    # begin() and recovery may have set a handoff time. The real client hello
+    # will start its clock after this barrier.
+    ep._handed = None
+    start = time.monotonic()
+    print("Preparing cameras", flush=True)
+    try:
+        camera = ep.cameras.prepare()
+    except Exception:
+        ep.cameras.close()
+        raise
+    if camera:
+        elapsed = round(time.monotonic() - start, 3)
+        ep.log.note("camera_ready", camera=camera, seconds=elapsed)
+        print(f"Camera ready {camera} in {elapsed}s", flush=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
@@ -80,6 +102,7 @@ def main(argv=None):
         ep = build_episode(run_dir, manifest, prewarm=True)
         log = ep.log
         ep = start_episode(ep, manifest, a.resume)
+        prepare_camera(ep, manifest)
         log.commit()
         if ep.s["over"] is None:
             if robot is not None:

@@ -226,6 +226,7 @@ def _check_owner(cfg, ep, tasks_root, source):
             or manifest["task"]["id"] != task.id or manifest["task"]["hashes"]["task"] != task.hashes()["task"]
             or manifest["scene"]["id"] != task.scene or manifest["scene"]["options"]["robot"] != ep["robot"]
             or manifest["scene"]["options"].get("images") != images
+            or manifest["scene"]["options"].get("rgb_samples") != dev.get("rgb_samples")
             or manifest["randomization"] != runner.realize(task, ep["episode"])
             or (agent["kind"], agent["model"], agent.get("effort")) != (model["harness"], model["model"], model["effort"])):
         raise records.SealError(f"{source} does not belong to the selected episode")
@@ -293,7 +294,7 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
         so = dict(robot=ep["robot"], threads=mach["threads"], depth_threads=depth_threads(cfg), render_device=mach["render_device"],
                   render_cache=os.path.join(ROOT, mach["render_cache"]) if mach["render_cache"] and not cfg["formal"] else None,
                   render_cache_gb=mach["render_cache_gb"],
-                  **({"images": dev["images"]} if "images" in dev else {}))
+                  **{k: dev[k] for k in ("images", "rgb_samples") if k in dev})
         runner.prepare_run(os.path.join(tasks_root, ep["task"]), folder, episode=ep["episode"], run_id=name,
                            robot_agent=dict(kind=model["harness"], model=model["model"], **({"effort": model["effort"]} if model.get("effort") else {})),
                            scene_options=so, tool_profile=dev.get("profile"), overrides=dev.get("set"), budget=budget, formal=cfg["formal"], depth_archive=mode,
@@ -430,6 +431,7 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
                 ep = todo.pop(0)
             name = config.episode_name(ep)
             t0 = time.time()
+            say(f"{name}: preparing scene and cameras")
             defer_cleanup = not os.path.lexists(os.path.join(folder, name + ".tar"))
             try:
                 env = dict(CUDA_VISIBLE_DEVICES="" if cfg["machine"]["render_device"] == "cpu" else str(gpus[slot % len(gpus)]))
@@ -459,7 +461,7 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
                         shutil.rmtree(original)
                     done[name] = row
                     status = "recorded"
-                    say(f"{name}: {row['terminated']}  {status}  {round(time.time() - t0)} s  {row['bytes'] // 1024} KB")
+                    say(f"{name}: {len(done)}/{len(eps)} {status}, termination={row['terminated']}  {round(time.time() - t0)} s  {row['bytes'] // 1024} KB")
 
     # Propagate unexpected worker failures, including errors writing the index, to the caller.
     workers = min(len(todo), cfg["machine"]["parallel"])

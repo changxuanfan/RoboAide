@@ -36,6 +36,8 @@ Each task has a public request and a private scene setup. Keep the checkout and 
 
 ### Plan one episode per request
 
+For all scenes with Codex, use [the suite launcher](codex.md) to generate and run these plans.
+
 Save this development example as `kitchen.yaml` in the checkout root. `select.tasks: primary` uses the [assigned robot and opening](benchmark.md) for each of the 30 kitchen requests. This plan explicitly selects [Blender Cycles](#choose-a-camera-view).
 
 ```yaml
@@ -70,7 +72,7 @@ Expect **30 episodes**. `pilot` is the model key in names such as `d02-06__tiago
 
 - **Selection:** Leave out `select.robots`, `select.episodes` and `dev.robot`. Keep `dev` nonempty. `select.tasks: services` instead combines tasks with the selected robots, models and openings.
 - **Images and storage:** Install the [simulator inputs](#before-simulating-a-room), and Blender dependencies. Install `zstandard` for quantized debug archives. `auto` targets an NVIDIA GPU (OptiX or CUDA); without one, set `render_device: cpu` under `machine`. [Quantization](depth-archive.md) only affects sealed depth frames. Omit `depth_archive` for temporary observations. Explicit `raw` or `quantized` enables debug retention. Use a fresh batch name for a different plan.
-- **Before launch:** Replace `REPLACE_WITH_MODEL_ID` and authorize the CLI in its batch environment. Unlike the local check, batch `--dry-run` checks robot files and CLI login status. A live batch probes models before starting episodes and can incur charges.
+- **Before launch:** Replace `REPLACE_WITH_MODEL_ID` and authorize the CLI in its batch environment. Unlike the local check, batch `--dry-run` checks robot files and CLI login status. The suite checks the Codex model catalog without a paid test prompt. Live episodes can incur charges.
 
 ### Read the batch CPU plan
 
@@ -110,7 +112,7 @@ For a single material image without a model, follow the [TIAGo kitchen example](
 
 For a new single-task development run, add `--images blender --render-device cpu`. In Python pass `scene_options={"images": "blender", "render_device": "cpu"}` and a `runs_root` directory to `runner.run_inproc` so it writes the images. For a new development batch, set `dev.images: blender` and `machine.render_device: cpu` in the corresponding YAML sections. Use a new batch name when changing between GPU and CPU. The manifest records the requested device; the image log records the device reported by Cycles.
 
-This selects CPU rendering and denoising, not a lower-quality preset or a collision preview. The normal agent preset still uses six samples and JPEG quality 85; the low-resolution condition remains separate. CPU rendering can be slow and needs temporary space. Without an explicit CPU request, the Blender backend still prefers the GPU. The renderer accepts frame and lighting requests, not Python commands.
+This selects CPU rendering and denoising, not a lower-quality preset or a collision preview. The normal agent preset uses six samples by default (override with dev.rgb_samples from 1 to 6 for Blender development runs) and JPEG quality 85; the low-resolution condition remains separate. CPU rendering can be slow and needs temporary space. Without an explicit CPU request, the Blender backend still prefers the GPU. The renderer accepts frame and lighting requests, not Python commands.
 
 ## Renderer settings across scenes
 

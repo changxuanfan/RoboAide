@@ -93,10 +93,12 @@ Both production and Debug use **human video review**. The simulator records move
 
 ## Run the public version
 
-**Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With uv, Clang 20, libc++ 20 and the system libraries installed, run the following from a fresh checkout.
+**[Codex quickstart](docs/codex.md)** · After installation, run `./ra login`, `./ra check` and `./ra run --tasks pilot --live` for a short trial. Use `./ra run --live` for all 240 assignments, `./ra status` to check progress and `./ra render` to export videos. Live runs use model credits.
+
+**Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With Clang 20, libc++ 20 and the system libraries installed, run the following from a fresh checkout.
 
 ```bash
-bash tools/setup.sh
+./ra setup
 source .venv/bin/activate
 python -m roboaide.harness.offline record D02-01 --script examples/turn.json --runs runs --run-id kitchen --threads 4
 python -m roboaide.harness review runs/kitchen

@@ -201,6 +201,16 @@ class Cameras:
         self.n = 0
         self.wall = []                                      # time to produce each image (wall seconds); the first includes the image backend's cold start
 
+    def prepare(self):
+        """Finish queued exposure measurements, then prime the settled primary view without a tool call."""
+        renderer = self.images._impl() if isinstance(self.images, BlenderImages) else self.images
+        if renderer is None or not hasattr(renderer, "prime") or not self.robot:
+            return None
+        name = next((n for n in self.robot if "head" in n), next(iter(self.robot)))
+        size = self.sizes.get(name, SIZES[self.observation])
+        renderer.prime(self.ep.b, self.robot[name], size)
+        return name
+
     def close(self):
         if hasattr(self.images, "close"):
             self.images.close()

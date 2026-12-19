@@ -398,6 +398,18 @@ class BlenderImages:
             return
         self._view(backend, wait=False).prewarm(backend.data, state=self._state(backend), cams=cams)
 
+    def prime(self, backend, cam, size):
+        """Fill the worker's exact-frame cache. Do not advance camera exposure history."""
+        view = self._view(backend)
+        view.br.wait_idle()
+        saved = view.ae_dv.copy(), view.ae_last, view.last_ae
+        try:
+            image = self.render(backend, cam, size)
+            if not image or view.br.last_stat.get("unresolved") or view.br.last_stat.get("headfx_fallback"):
+                raise RuntimeError(f"Camera preparation failed: {view.br.last_stat}")
+        finally:
+            view.ae_dv, view.ae_last, view.last_ae = saved
+
     @property
     def ready(self):
         """The render process has loaded the scene and finished any warm-up frame (False before prewarm or the first image)."""

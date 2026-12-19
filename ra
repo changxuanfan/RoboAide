@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$(readlink -f "$0")")"
+case ${1:-} in
+    setup) shift; exec bash tools/setup.sh "$@" ;;
+    verify) shift; exec bash tools/verify.sh "$@" ;;
+    login)
+        shift
+        if [[ ${1:-} == --isolated ]]; then
+            shift
+            export CODEX_HOME="$PWD/.cache/model_tools/codex"
+            mkdir -p -m 700 "$CODEX_HOME"
+        fi
+        exec codex login "$@" ;;
+    help|-h|--help)
+        echo "Also available: ./ra setup, ./ra verify, ./ra login [--isolated] [--device-auth]"
+        set -- --help ;;
+esac
+if [[ ! -x .venv/bin/python ]]; then
+    echo 'Start with ./ra setup (see docs/install.md).' >&2
+    exit 1
+fi
+exec .venv/bin/python -u tools/suite.py "$@"

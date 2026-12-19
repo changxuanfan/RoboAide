@@ -107,13 +107,15 @@ class _VisualPlayback:
             self._next = next(self._events, None)
 
 
-def _build(source, inspected, device):
+def _build(source, inspected, device, cache=None, samples=None):
     from roboaide.harness import runner
 
     m, note, timeline, task = inspected
     if runner.assets_digest() != note['assets_digest']:
         raise ValueError('Scene assets differ from the recording')
-    options = dict(m['scene']['options'], images='blender', render_device=device, render_cache=None)
+    options = dict(m['scene']['options'], images='blender', render_device=device, render_cache=cache)
+    if samples is not None:
+        options["rgb_samples"] = samples
     runner.fetch.require_robot_sources([options['robot']])
     b, draw = runner.build_backend(task, m['randomization'], options)
     try:
@@ -137,9 +139,28 @@ def _camera(b, camera, view):
         return 'external', dict(pos=pos, look_at=target, fovy=60.), (960, 540)
     cameras = b.robot.cameras()
     name = camera or next((k for k in cameras if 'head' in k), next(iter(cameras), None))
+    if name == "follow":
+        head = next((k for k in cameras if "head" in k), next(iter(cameras)))
+        return name, dict(mj_camera=cameras[head]), (960, 540)
     if name not in cameras:
         raise ValueError(f'Choose one of {list(cameras)} or use --view')
     return name, dict(mj_camera=cameras[name]), b.robot.colour_size(name)
+
+
+def _follow(b, head):
+    """Keep a fixed three-quarter offset in the robot base frame, independent of camera tilt."""
+    import numpy as np
+    camera = b.model.camera(head).id
+    base = b.model.body_rootid[b.model.cam_bodyid[camera]]
+    if not base:
+        raise ValueError("Following a world-fixed camera is unsupported")
+    axes = b.data.xmat[base].reshape(3, 3)
+    yaw = math.atan2(axes[1, 0], axes[0, 0])
+    fwd = np.array([math.cos(yaw), math.sin(yaw), 0.])
+    side = np.array([-fwd[1], fwd[0], 0.])
+    head_pos = b.data.cam_xpos[camera]
+    return dict(pos=(head_pos - 1.25*fwd + .85*side + [0., 0., .6]).tolist(),
+                look_at=(head_pos + .5*fwd - [0., 0., .35]).tolist(), fovy=72., name="follow")
 
 
 def _apply_pose(b, pose, t):
@@ -183,10 +204,11 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
         # Already projected at capture time. Recomputing from the opening
         # would overwrite liquid, eye and device states with stale values.
         av = impl._view(b)
-        jpeg = av.render_many(b.data, [cam], size, state=b.sim.visual_state)[0]
+        current = _follow(b, cam["mj_camera"]) if name == "follow" else cam
+        jpeg = av.render_many(b.data, [current], size, state=b.sim.visual_state)[0]
         unresolved = (av.br.last_stat or {}).get('unresolved', ())
         actual = av.br.startup_stat['device'].lower()
-        if actual != device:
+        if actual != device and device != 'auto':
             raise RuntimeError(f'Requested {device} but Cycles selected {actual}')
         if unresolved:
             raise RuntimeError(f'Unresolved display channels {unresolved}')
@@ -215,7 +237,7 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
         count += 1
     if not count:
         raise ValueError('Empty preview')
-    return dict(camera=name, frames=count, size=[width, height + STRIP_HEIGHT], camera_crop=[0, 0, width, height])
+    return dict(camera=name, actual_device=actual, frames=count, size=[width, height + STRIP_HEIGHT], camera_crop=[0, 0, width, height])
 
 
 def _encoder():
@@ -270,8 +292,12 @@ def _staged_output(destination):
 
 
 def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, device='cpu',
-            temperature=None, start=0.):
-    if device not in ('cpu', 'optix', 'cuda'):
+            temperature=None, start=0., samples=None, cache=None):
+    if samples is not None and (type(samples) is not int or not 1 <= samples <= 6):
+        raise ValueError("Use 1 to 6 Cycles samples")
+    if cache:
+        cache = str(Path(cache).resolve())
+    if device not in ('auto', 'cpu', 'optix', 'cuda'):
         raise ValueError('Unsupported Cycles device')
     if limit is not None and limit < 1:
         raise ValueError('Expected a positive frame limit')
@@ -291,20 +317,21 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
     sounds = (r for r in records.records(folder, 'event') if r['type'] == 'sound')
     with _staged_output(output) as staged:
         with tempfile.TemporaryDirectory(dir=staged.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
-            b = _build(folder, inspected, device)
+            b = _build(folder, inspected, device, cache, samples)
             with contextlib.closing(b.images):
-                header, samples = records.read_motion(folder)
-                with contextlib.closing(samples):
+                header, poses_iter = records.read_motion(folder)
+                with contextlib.closing(poses_iter):
                     m = timeline['motion']
                     steps = round((m['last_s'] - m['first_s'])*1000)
-                    poses = _poses(b.model, samples, b.motion_vector(), b.t, steps, hz=header['fps'], terminal=True)
+                    poses = _poses(b.model, poses_iter, b.motion_vector(), b.t, steps, hz=header['fps'], terminal=True)
                     size = _camera(b, camera, view)[2]
                     with _video(encoder, staged, size) as video:
                         clip = itertools.islice(poses, offset, None if limit is None else offset + limit)
                         result = _render(b, clip, staged, camera, view, sounds,
                                          m['last_s'], device, temperature, video)
         report = dict(task=timeline['task'], episode=timeline['episode'], original_rgb=False,
-                      visual_timeline=True, renderer='cycles', device=device, sample_hz=header['fps'],
+                      visual_timeline=True, renderer='cycles', device=device,
+                      samples=samples or inspected[0]['scene']['options'].get('rgb_samples', 6), sample_hz=header['fps'],
                       fps=FPS, format='mp4' if encoder else 'jpeg', temperature=temperature,
                       jpeg_quality=None if encoder else QUALITY, video='review.mp4' if encoder else None,
                       recording_s=steps/1000, first_frame=offset, start_s=min(steps/1000, offset/FPS),
@@ -319,13 +346,15 @@ def main():
     parser.add_argument('recording', type=Path)
     parser.add_argument('output', type=Path, help='New directory outside the recording')
     parser.add_argument('--renderer', choices=['cycles'], default='cycles')
-    parser.add_argument('--device', choices=('cpu', 'optix', 'cuda'), default='cpu')
+    parser.add_argument('--device', choices=('auto', 'cpu', 'optix', 'cuda'), default='cpu')
     parser.add_argument('--start', type=float, default=0., help='Skip rendering before this many seconds into the recording')
     parser.add_argument('--limit', type=int, help='Render at most N frames')
+    parser.add_argument('--samples', type=int, choices=range(1, 7), help='Override Cycles samples for video only')
+    parser.add_argument('--cache', help='Local Blender asset library directory for repeated exports')
     parser.add_argument('--temperature', help='Include one recorded temperature in the caption strip')
     parser.add_argument('--mp4', action='store_true', help='Stream to review.mp4 with FFmpeg and skip JPEG files')
     group = parser.add_mutually_exclusive_group()
-    group.add_argument('--camera', help='Robot camera name, defaulting to a head camera')
+    group.add_argument('--camera', help='Robot camera name, or follow for a third-person view')
     group.add_argument('--view', nargs=6, type=float, metavar=('X', 'Y', 'Z', 'TX', 'TY', 'TZ'),
                        help='Camera and target positions in world coordinates, metres')
     args = parser.parse_args()
@@ -334,7 +363,8 @@ def main():
         os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:
         print(json.dumps(preview(args.recording, args.output, limit=args.limit, camera=args.camera,
-                                 view=args.view, mp4=args.mp4, device=args.device, temperature=args.temperature, start=args.start)))
+                                 view=args.view, mp4=args.mp4, device=args.device, temperature=args.temperature, start=args.start,
+                                 samples=args.samples, cache=args.cache)))
     except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 

@@ -25,6 +25,13 @@ py=$root/.venv/bin/python
 policy=roboaide/harness/run_code/env.py
 if [[ ${1:-} != --check ]]; then
     export CC=clang-20 CXX="$root/accelerators/rm/clang++.sh"
+    if ! command -v uv >/dev/null; then
+        if [[ ! -x .cache/bootstrap/bin/uv ]]; then
+            python3 -m venv .cache/bootstrap
+            .cache/bootstrap/bin/python -m pip install --only-binary :all: uv==0.13.7
+        fi
+        export PATH="$root/.cache/bootstrap/bin:$PATH"
+    fi
     tools=(uv git curl patch)
     if [[ ! -d .rm ]]; then tools+=("$CC" clang++-20 "$CXX"); fi
     for tool in "${tools[@]}"; do
@@ -84,4 +91,7 @@ with tempfile.TemporaryDirectory() as workspace:
 if not result["ok"] or result["stdout"].strip() != "42":
     raise SystemExit(f"Agent Python worker failed. Check Linux sandbox support. {result}")
 PYTHON
-echo "Ready. Run bash tools/verify.sh for a local episode and the engine tests."
+if [[ ${1:-} != --check ]]; then
+    ln -sfn ../../ra .venv/bin/roboaide
+fi
+echo "Ready. Run ./ra verify for the engine tests or ./ra plan for the Codex task list."
