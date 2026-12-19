@@ -9,6 +9,8 @@ import difflib
 
 import mujoco
 
+from roboaide import room_view
+
 # kind -> (MuJoCo object type, model size field): the kinds a name can be resolved as
 KINDS = [
     ("body", mujoco.mjtObj.mjOBJ_BODY, "nbody"),
@@ -38,19 +40,19 @@ def _kind(kind):
 
 def has(model, kind, name, prefix=""):
     """Whether the model has a kind object named prefix + name (for parts a scene or an asset may leave out)."""
-    return mujoco.mj_name2id(model, _kind(kind)[0], prefix + name) >= 0
+    return room_view.name2id(model, _kind(kind)[0], prefix + name) >= 0
 
 
 def resolve(model, kind, name, prefix=""):
     """The id of the model's kind object named prefix + name; UnknownName (with similar names) when there is none."""
     object_type, size_field = _kind(kind)
     full_name = prefix + name if isinstance(name, str) else name
-    object_id = mujoco.mj_name2id(model, object_type, full_name) if isinstance(full_name, str) else -1
+    object_id = room_view.name2id(model, object_type, full_name) if isinstance(full_name, str) else -1
     if object_id >= 0:
         return object_id
 
     count = int(getattr(model, size_field))
-    names = [mujoco.mj_id2name(model, object_type, index) or "" for index in range(count)]
+    names = [room_view.id2name(model, object_type, index) or "" for index in range(count)]
     similar = difflib.get_close_matches(str(full_name), names, 5, 0.5)
     hint = f"; similar names: {similar}" if similar else f" (the model has {count} {kind}s)"
     raise UnknownName(f"the model has no {kind} {full_name!r}{hint}")

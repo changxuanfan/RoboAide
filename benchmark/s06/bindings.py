@@ -89,9 +89,10 @@ def tune_bindings(model, rows):
     import mujoco
     import numpy as np
 
+    from roboaide import room_view
     from roboaide.behaviors.devices import tune_keys
     J = mujoco.mjtObj.mjOBJ_JOINT
-    has = lambda j: mujoco.mj_name2id(model, J, j) >= 0
+    has = lambda j: room_view.name2id(model, J, j) >= 0
     tune_keys(rows)
     for b in rows:
         t, n, p = b.get("type"), b.get("name", ""), b.setdefault("params", {})

@@ -5,7 +5,7 @@ import re
 import mujoco
 import numpy as np
 
-from roboaide import paths
+from roboaide import paths, room_view
 
 HOME = paths.room_data("home", "home.json")       # room origins, openings and shell of the whole home
 
@@ -81,13 +81,15 @@ def asset_instances(model):
             except (OSError, ValueError):
                 metas[a] = None
         return metas[a]
-    # Filter in the array's integer dtype before resolving room-local names.
-    meshes = (model.geom_dataid >= 0) & (model.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH))
-    for g in np.flatnonzero(meshes).tolist():
-        gname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
+    ids = model.mesh_ids if isinstance(model, room_view.RoomView) else None
+    if ids is None:
+        meshes = (model.geom_dataid >= 0) & (model.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH))
+        ids = np.flatnonzero(meshes).tolist()
+    for g in ids:
+        gname = room_view.id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
         if "/" in gname or "\x00" in gname:                # home mode: another room's element (attached under "<room>/")
             continue
-        mesh = (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_MESH, int(model.geom_dataid[g])) or "").split("/")[-1]
+        mesh = (room_view.id2name(model, mujoco.mjtObj.mjOBJ_MESH, int(model.geom_dataid[g])) or "").split("/")[-1]
         for k in [i for i, ch in enumerate(mesh) if ch == "_"]:
             a, piece = mesh[:k], mesh[k + 1:]
             if not gname.endswith("_" + piece) or gname[: -len(piece) - 1] in out:
@@ -116,7 +118,7 @@ def asset_rows(model, room_rows=(), subs=None):
         mt = description(a)
         P = pre + "_"
         for k, fr in (mt.get("frames") or {}).items():
-            if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, P + fr["body"]) >= 0:
+            if room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, P + fr["body"]) >= 0:
                 frames[P + k] = dict(body=P + fr["body"], pos=fr["pos"], quat=fr.get("quat", [1, 0, 0, 0]))
         txt = json.dumps(mt.get("bindings") or []).replace("{P}", P).replace("{N}", pre)
         for k, v in (subs or {}).items():
@@ -141,7 +143,7 @@ def asset_rows(model, room_rows=(), subs=None):
                     if p.kind == "observable":
                         if t.split(".")[0] not in names:
                             why = f"reads {t}, not bound"
-                    elif t not in frames and all(mujoco.mj_name2id(model, o, t) < 0 for o in ELEMENTS):
+                    elif t not in frames and all(room_view.name2id(model, o, t) < 0 for o in ELEMENTS):
                         why = f"{t} not in the model"
         (keep if why is None else out).append((P, r, why))
     while True:                                              # a row reading a left-out row is left out too

@@ -12,7 +12,7 @@ import numpy as np
 
 import roboaide.behaviors.library  # noqa: F401  fx behaviour types
 from benchmark.common import asset_rows
-from roboaide import paths
+from roboaide import paths, room_view
 from roboaide.behaviors.library import jar_and_egg_tools, kitchen_aids, lidded_vessels
 from roboaide.names import has
 
@@ -173,9 +173,9 @@ def make(model=None, data=None, lights=None, wiring=None):
                           params=dict(index=k, level_max=9, watts=(2000.0 if k < 2 else 1400.0), radius=0.1, height=0.03)))
     if model is not None and has_body("print_e_frame"):      # the ink print hangs on its wall hook (breakable weld)
         lp = frame("print_e", "framed_print_persimmon", "loop")
-        d0 = data if data is not None else mujoco.MjData(model)
+        d0 = data if data is not None else room_view.make_data(model)
         if data is None:
-            mujoco.mj_kinematics(model, d0)
+            room_view.kinematics(model, d0)
         b = d0.body("print_e_frame")
         F["print_e_hook"] = dict(body="world", pos=(b.xpos + b.xmat.reshape(3, 3) @ np.asarray(F[lp]["pos"])).round(5).tolist())
         B.append(dict(name="print_e_hanging", type="Hanging", bind=dict(force="print_e_hang", weld="print_e_hang", loop=lp, hooks=["print_e_hook"])))
@@ -185,9 +185,9 @@ def make(model=None, data=None, lights=None, wiring=None):
             if not has_body(f"{inst}_body"):
                 continue
             hook = frame("rail_west", "utensil_rail_bronze", f"hook_{k}")
-            d1 = data if data is not None else mujoco.MjData(model)
+            d1 = data if data is not None else room_view.make_data(model)
             if data is None:
-                mujoco.mj_kinematics(model, d1)
+                room_view.kinematics(model, d1)
             bh, bi = d1.body("rail_west_rail"), d1.body(f"{inst}_body")
             hp = bh.xpos + bh.xmat.reshape(3, 3) @ np.asarray(F[hook]["pos"])
             F[f"{inst}_loop"] = dict(body=f"{inst}_body", pos=(bi.xmat.reshape(3, 3).T @ (hp - bi.xpos)).round(5).tolist())
@@ -230,9 +230,9 @@ def make(model=None, data=None, lights=None, wiring=None):
         # the electric kettle (row "kettle", kettle_2), bound as S01 binds the same kettle; every lever move clicks
         KE = "kettle_joint_sm_kitchenware_kettle_n01_"
         if has(model, "joint", KE + "switch_joint_00"):
-            dk = data if data is not None else mujoco.MjData(model)
+            dk = data if data is not None else room_view.make_data(model)
             if data is None:
-                mujoco.mj_kinematics(model, dk)
+                room_view.kinematics(model, dk)
             body = model.body(model.body_parentid[model.jnt_bodyid[model.joint(KE + "switch_joint_00").id]]).name
             F["kettle_opening"] = top_frame(model, dk, body)
             B.append(dict(name="kettle", type="ElectricKettle", bind=dict(opening="kettle_opening", lid=KE + "lid_joint_00", lever=KE + "switch_joint_00",

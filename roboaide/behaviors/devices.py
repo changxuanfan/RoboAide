@@ -56,6 +56,7 @@ import math
 import mujoco
 import numpy as np
 
+from roboaide import room_view
 from roboaide.physics.materials import HAND_REACH, ROLES
 
 from .core import (
@@ -4676,7 +4677,7 @@ def bindings_call_system(model, name="call", indicators=(), cords=(), extra_call
     the call source is the row prefix plus the key (s02_call_panel/call). Named "call" by default, so the harness logs nurse_call
     events from it; in a whole-home world it replaces the per-room CallSystems."""
     J = mujoco.mjtObj.mjOBJ_JOINT
-    # a room's view of the home model (benchmark/home/behaviors.RoomView) shows other rooms' joints under a name starting with "\x00":
+    # a room's view of the home model (roboaide.room_view.RoomView) shows other rooms' joints under a name starting with "\x00":
     # they are not this room's keys (the home-wide call system binds them by their real names), so they are left out
     names = sorted(n for n in (model.joint(i).name for i in range(model.njnt)) if n and not n.startswith("\x00"))
     out, call, cancel, leds = [], {}, {}, []
@@ -4694,7 +4695,7 @@ def bindings_call_system(model, name="call", indicators=(), cords=(), extra_call
                 leds.append(f"{P}_led_call")
     for c in cords:
         jn = f"{c}_pull"
-        if mujoco.mj_name2id(model, J, jn) >= 0 and c not in exclude:
+        if room_view.name2id(model, J, jn) >= 0 and c not in exclude:
             out.append((dict(name=jn, type="SpringReturnButton", bind=dict(joint=jn)), [jn]))
             call[f"{c}/pull"] = f"{jn}.pressed"
     call.update(extra_calls or {})
@@ -4739,11 +4740,11 @@ def bindings_window(model, P, name=None):
     J = mujoco.mjtObj.mjOBJ_JOINT
     name = name or P
     out = []
-    if mujoco.mj_name2id(model, J, f"{P}_lock") >= 0 and mujoco.mj_name2id(model, J, f"{P}_lock_in") < 0:
+    if room_view.name2id(model, J, f"{P}_lock") >= 0 and room_view.name2id(model, J, f"{P}_lock_in") < 0:
         return out                                                               # window_sliding: S01's own readers
     for part, kind in WINDOW_PARTS:
         j = f"{P}_{part}"
-        if mujoco.mj_name2id(model, J, j) < 0:
+        if room_view.name2id(model, J, j) < 0:
             continue
         if kind == "sash":
             out.append((dict(name=f"{name}_{part}", type="Latch", bind=dict(door=j)), [j]))

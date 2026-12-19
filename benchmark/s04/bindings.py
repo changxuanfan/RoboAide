@@ -9,6 +9,7 @@ import mujoco
 
 import roboaide.behaviors.library  # noqa: F401  (ToiletFlush, SoftClose, FloorDrain, SuctionCup, ...)
 from benchmark.common import asset_rows, device_rows
+from roboaide import room_view
 from roboaide.behaviors import devices
 from roboaide.physics.asset import description
 
@@ -127,8 +128,8 @@ def _root(model, prefix):
 def functional(model):
     """Bindings of the functional items (each is skipped if its parts are not in the model)."""
     from roboaide.behaviors.library import bathroom_water, care_aids, rehabilitation
-    has_b = lambda n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n) >= 0
-    has_j = lambda n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, n) >= 0
+    has_b = lambda n: room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, n) >= 0
+    has_j = lambda n: room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, n) >= 0
     inst = _instances()
     first = lambda obj: (inst.get(obj) or [None])[0]
     out = []
@@ -238,14 +239,14 @@ def make(model, lighting_mode, preset=None):
     """The binding list for the room as built."""
     out = devices.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion")
     door = dict(name="door_bath", type="Latch", bind=dict(door="bath_door_door"))
-    if all(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name) >= 0
+    if all(room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name) >= 0
            for name in ("bath_door_lever", "bath_door_latch")):
         door["type"] = "S04BathroomDoor"
         door["bind"].update(lever="bath_door_lever", bolt="bath_door_latch")
     out.append(door)
     # library.bathroom_water on S04's own pieces: WC flush + soft-close seat and lid, shower floor drain,
     # pedal-bin soft-close lid
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "wc_flush_plate_btn_full") >= 0:
+    if room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "wc_flush_plate_btn_full") >= 0:
         out.extend((
             dict(name="wc_tank", type="LiquidContainer", bind=dict(opening="wc_flush_plate_tank_opening"),
                  params=dict(capacity_l=7.0, radius=0.12, height=0.16, volume_l=6.0, temp_c=15.0, c_dry=6000.0, loss_w_per_k=1.0, q_max=0.5)),
@@ -258,29 +259,29 @@ def make(model, lighting_mode, preset=None):
             dict(name="wc_lid", type="SoftClose", bind=dict(joint="toilet_lid", vel="toilet_lid", damping="toilet_lid"),
                  params=dict(close_damping=2.2, open_damping=0.05)),
         ))
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_drain_grate") >= 0:
-        hair = {"hair": "hair_clump_clump"} if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "hair_clump_clump") >= 0 else {}
+    if room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_drain_grate") >= 0:
+        hair = {"hair": "hair_clump_clump"} if room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, "hair_clump_clump") >= 0 else {}
         out.extend((
             dict(name="shower_grate", type="LiquidContainer", bind=dict(opening="shower_drain/grate"),
                  params=dict(capacity_l=0.39, radius=0.05, height=0.05, drain=True)),
             dict(name="shower_floor", type="FloorDrain", bind=dict(zone="s04_shower_zone", grate="shower_drain/grate", **({"hair": hair} if hair else {})),
                  params=dict(half_x=SHOWER_ZONE["half_x"], half_y=SHOWER_ZONE["half_y"], grate_hx=0.035, grate_hy=0.300, hold_l=3.0, clog_lps=0.01)),
         ))
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "f_floor_0_lid_hinge") >= 0:
+    if room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "f_floor_0_lid_hinge") >= 0:
         out.append(dict(name="bin_soft", type="SoftClose", bind=dict(joint="f_floor_0_lid_hinge", vel="f_floor_0_lid_hinge", damping="f_floor_0_lid_hinge"),
                         params=dict(close_damping=0.35, open_damping=0.12)))
     # the suction grab bar on the landing tile (two independent SuctionCup actuators)
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_handle_bar") >= 0:
+    if room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_handle_bar") >= 0:
         from roboaide.behaviors.library import load_bearing_aids
         out.extend(load_bearing_aids.bindings_suction_bar("shower_handle", surfaces={"landing": "shower_mount/face"},
                                             surface_specs={"landing": LANDING_SURFACE}, name="shower_handle"))
     # closed detent on every cabinet door and drawer: a magnetic catch holds each shut against small nudges
     # (doors 1.2 N m within 0.02 rad, drawers 4 N within 6 mm); a deliberate pull lets go
     for j, torque, rng in CATCHES:
-        if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0:
+        if room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0:
             out.append(dict(name=f"catch_{j}", type="Latch", bind=dict(door=j, door_spring=j),
                             params=dict(magnet_torque=torque, magnet_range=rng, closed="lo")))
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, NIGHT_ROCKER) >= 0:
+    if room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, NIGHT_ROCKER) >= 0:
         out.extend(rocker_switch("bath_night_switch", NIGHT_ROCKER, lighting_mode == "night", SMALL_ROCKER_TORQUE["bath_night"]))
         out.append(dict(name="bath_night_light", type="Lamp", bind=dict(switch=["bath_night_switch.on"], light=NIGHT_GLOW),
                         params=dict(zones={"bath": 0.5})))
@@ -289,7 +290,7 @@ def make(model, lighting_mode, preset=None):
     from . import room
     lights = room.rows("light")
     for circuit, joint in CIRCUITS.items():
-        if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, joint) < 0:
+        if room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, joint) < 0:
             continue
         mine = [r for r in lights if r.get("switch") == circuit]
         on = any(room.light_on(r, lighting_mode, preset) > 0 for r in mine)        # the opening's preset (lights.json) or the time
@@ -328,8 +329,8 @@ def make(model, lighting_mode, preset=None):
                        head="shower_column/head_spray", hand="shower_hand/spray", dock="shower_hand/dock", cradle="shower_column/cradle",
                        dial_range="shower_column_dial")),
     ))
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "shower_column_head_turn") >= 0 and \
-            mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_head_twin_head") >= 0:
+    if room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "shower_column_head_turn") >= 0 and \
+            room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, "shower_head_twin_head") >= 0:
         # the rain head unscrews from its drop (c55 descale): 3 turns, then the free twin takes over
         out.append(dict(name="rain_head_thread", type="ThreadedCap",
                         bind=dict(turn="shower_column_head_turn", cap="shower_column_head", base="shower_column_bar", free="shower_head_twin_head",
@@ -347,7 +348,7 @@ def make(model, lighting_mode, preset=None):
                                                                weld=en, capture=en), params=dict(lift_force=4.0, hold_s=0.15)))
     # the pull cords call (spring-return pull switch); the towel rail is warm while its rocker is on (rail_heat circuit)
     def has_joint(j):
-        return mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0
+        return room_view.name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0
 
     call = {}
     for cord in ("cord_wc", "cord_shower"):

@@ -13,109 +13,15 @@ No room logic is copied here: only the arguments each adapter passes (ROOM_MAKE)
 prime(): every behaviour's outputs once (setup's static outputs are written when a World is built; step outputs such as a closed umbrella's
 canopy panels switched off are written here), so the built state is what an adapter's first step gives. The Worlds stay on the build
 result (H["worlds"]): an adapter steps them (World.step after each physics step) instead of rebuilding them."""
-import contextlib
 import re
 from copy import deepcopy
 
 import mujoco
 import numpy as np
 
+from roboaide.room_view import HIDDEN, index_rooms
+
 O = mujoco.mjtObj
-NAMED = (O.mjOBJ_BODY, O.mjOBJ_JOINT, O.mjOBJ_GEOM, O.mjOBJ_SITE, O.mjOBJ_CAMERA, O.mjOBJ_LIGHT, O.mjOBJ_ACTUATOR, O.mjOBJ_EQUALITY,
-         O.mjOBJ_TENDON, O.mjOBJ_SENSOR, O.mjOBJ_MESH, O.mjOBJ_MATERIAL, O.mjOBJ_TEXTURE, O.mjOBJ_PAIR, O.mjOBJ_EXCLUDE, O.mjOBJ_NUMERIC,
-         O.mjOBJ_TEXT, O.mjOBJ_KEY)
-SHARED_ASSETS = (O.mjOBJ_MESH, O.mjOBJ_MATERIAL, O.mjOBJ_TEXTURE)      # deduplicated in the home spec: may keep their plain names
-ACCESSORS = dict(body=O.mjOBJ_BODY, joint=O.mjOBJ_JOINT, jnt=O.mjOBJ_JOINT, geom=O.mjOBJ_GEOM, site=O.mjOBJ_SITE, camera=O.mjOBJ_CAMERA,
-                 cam=O.mjOBJ_CAMERA, light=O.mjOBJ_LIGHT, actuator=O.mjOBJ_ACTUATOR, equality=O.mjOBJ_EQUALITY, eq=O.mjOBJ_EQUALITY,
-                 tendon=O.mjOBJ_TENDON, ten=O.mjOBJ_TENDON, sensor=O.mjOBJ_SENSOR, mesh=O.mjOBJ_MESH, material=O.mjOBJ_MATERIAL,
-                 mat=O.mjOBJ_MATERIAL, texture=O.mjOBJ_TEXTURE, tex=O.mjOBJ_TEXTURE, pair=O.mjOBJ_PAIR, exclude=O.mjOBJ_EXCLUDE,
-                 numeric=O.mjOBJ_NUMERIC, text=O.mjOBJ_TEXT, key=O.mjOBJ_KEY, keyframe=O.mjOBJ_KEY)
-HIDDEN = "\x00"                                     # the name another room's element shows through a RoomView (matches nothing)
-
-
-class _Named:
-    """A model accessor (model.joint(i)) whose .name is the room-local name."""
-    def __init__(self, acc, name):
-        self._acc, self.name = acc, name
-
-    def __getattr__(self, k):
-        return getattr(self._acc, k)
-
-
-class RoomView:
-    """The home model as one room sees it: names without the room's prefix, other rooms' elements hidden. Arrays and sizes are the home
-    model's (ids are the home ids, so the bindings' ids and data match). Passed to mujoco functions inside `patched()`."""
-    def __init__(self, model, prefix, shared=()):
-        object.__setattr__(self, "_m", model)
-        object.__setattr__(self, "_p", prefix)
-        object.__setattr__(self, "_s", tuple(shared))
-
-    def __getattr__(self, k):
-        v = getattr(self._m, k)
-        if k in ACCESSORS:
-            return self._accessor(v, ACCESSORS[k])
-        return v
-
-    def __setattr__(self, k, v):
-        setattr(self._m, k, v)
-
-    def local(self, name):
-        p = self._p
-        if name and name.startswith(p):
-            return name[len(p):]
-        return name if _is_shared(name, self._s) else HIDDEN + (name or "")
-
-    def _accessor(self, fn, obj):
-        def get(key):
-            if isinstance(key, str):
-                i = name2id(self, obj, key)
-                if i < 0:
-                    raise KeyError(f"Invalid name '{key}'")
-                key = i
-            a = fn(key)
-            return _Named(a, self.local(a.name))
-        return get
-
-
-class DataView:
-    """The home MjData as one room sees it (names translated as in RoomView; the arrays are the home data's)."""
-    def __init__(self, data, prefix, shared=()):
-        object.__setattr__(self, "_d", data)
-        object.__setattr__(self, "_p", prefix)
-        object.__setattr__(self, "_s", tuple(shared))
-
-    def __getattr__(self, k):
-        v = getattr(self._d, k)
-        if k in ACCESSORS:
-            obj, p, sh = ACCESSORS[k], self._p, self._s
-
-            def get(key, v=v, obj=obj):
-                if isinstance(key, str):
-                    try:
-                        return v(p + key)
-                    except KeyError:
-                        if not _is_shared(key, sh):
-                            raise
-                return v(key)
-            return get
-        return v
-
-    def __setattr__(self, k, v):
-        setattr(self._d, k, v)
-
-
-_real = {}
-
-
-def _unwrap(x):
-    if isinstance(x, RoomView):
-        return x._m
-    return x._d if isinstance(x, DataView) else x
-
-
-def _is_shared(name, shared):
-    """A home-shell fixture of one of the room's own openings (instance shell_<opening id>, unprefixed in the home model)."""
-    return bool(name) and any(name == s or name.startswith(s + "_") for s in shared)
 
 
 def shared_fixtures(room):
@@ -126,66 +32,6 @@ def shared_fixtures(room):
     home = load_home()
     return tuple(sorted("shell_" + o["id"] for o in home["openings"] + home["windows"]
                         if room in (o.get("between") or []) or o.get("room") == room))
-
-
-def name2id(m, obj, name):
-    if not isinstance(m, RoomView):
-        return _real["mj_name2id"](m, obj, name)
-    i = _real["mj_name2id"](m._m, obj, m._p + name)
-    if i < 0 and (obj in SHARED_ASSETS or _is_shared(name, m._s)):
-        i = _real["mj_name2id"](m._m, obj, name)
-    return i
-
-
-def id2name(m, obj, i):
-    if not isinstance(m, RoomView):
-        return _real["mj_id2name"](m, obj, i)
-    n = _real["mj_id2name"](m._m, obj, i)
-    if n is None:
-        return None
-    loc = m.local(n)
-    return n if loc.startswith(HIDDEN) and obj in SHARED_ASSETS else loc
-
-
-@contextlib.contextmanager
-def patched():
-    """mujoco.mj_* accept a RoomView while the room's binding code runs (name lookups translated, everything else unwrapped)."""
-    saved = {}
-    for k in dir(mujoco):
-        f = getattr(mujoco, k)
-        if not (k.startswith("mj_") and callable(f)) and k != "MjData":
-            continue
-        saved[k] = f
-        _real.setdefault(k, f)
-        if k == "mj_name2id":
-            setattr(mujoco, k, name2id)
-        elif k == "mj_id2name":
-            setattr(mujoco, k, id2name)
-        elif k == "MjData":                                                 # a room's scratch MjData(view) answers in its names too
-            setattr(mujoco, k, (lambda f: lambda m, *a: DataView(f(_unwrap(m), *a), m._p, m._s) if isinstance(m, RoomView) else f(m, *a))(f))
-        else:
-            setattr(mujoco, k, (lambda f: lambda *a, **kw: f(*[_unwrap(x) for x in a], **{q: _unwrap(v) for q, v in kw.items()}))(f))
-    try:
-        yield
-    finally:
-        for k, f in saved.items():
-            setattr(mujoco, k, f)
-
-
-def room_names(model, prefix):
-    """Every name of the room (without its prefix)."""
-    out = set()
-    for obj in NAMED:
-        n = {O.mjOBJ_BODY: model.nbody, O.mjOBJ_JOINT: model.njnt, O.mjOBJ_GEOM: model.ngeom, O.mjOBJ_SITE: model.nsite,
-             O.mjOBJ_CAMERA: model.ncam, O.mjOBJ_LIGHT: model.nlight, O.mjOBJ_ACTUATOR: model.nu, O.mjOBJ_EQUALITY: model.neq,
-             O.mjOBJ_TENDON: model.ntendon, O.mjOBJ_SENSOR: model.nsensor, O.mjOBJ_MESH: model.nmesh, O.mjOBJ_MATERIAL: model.nmat,
-             O.mjOBJ_TEXTURE: model.ntex, O.mjOBJ_PAIR: model.npair, O.mjOBJ_EXCLUDE: model.nexclude, O.mjOBJ_NUMERIC: model.nnumeric,
-             O.mjOBJ_TEXT: model.ntext, O.mjOBJ_KEY: model.nkey}[obj]
-        for i in range(n):
-            nm = _real.get("mj_id2name", mujoco.mj_id2name)(model, obj, i)
-            if nm and nm.startswith(prefix):
-                out.add(nm[len(prefix):])
-    return out
 
 
 def prefix_rows(rows, frames, fields, names, prefix):
@@ -505,6 +351,7 @@ def _attach(model, data, locs, ctx, rooms, batch):
     # The two local cord signals remain readable in bathroom controllers.
     # They have no physical outputs. Their global readers are also read-only.
     call_joints = {j for _, js in call_rows for j in js if j not in ("s04/cord_wc_pull", "s04/cord_shower_pull")}
+    views = index_rooms(model, {r: shared_fixtures(r) for r in rooms if r != "s01" and r in locs})
     shared_bound = {}                                                        # shell fixture joint -> the room that binds it
     for r in rooms:
         info = meta.setdefault(r, dict(rows=0, dropped=[], skipped=[]))
@@ -516,11 +363,9 @@ def _attach(model, data, locs, ctx, rooms, batch):
             if r == "s01":
                 B, FR, FL = ROOM_MAKE[r](model, data, {}, ctx)
             else:
-                sh = shared_fixtures(r)
-                view = RoomView(model, f"{r}/", sh)
-                with patched():
-                    B, FR, FL = ROOM_MAKE[r](view, DataView(data, f"{r}/", sh), locs[r], ctx)
-                B, FR, FL = prefix_rows(B, FR, FL, room_names(model, f"{r}/"), f"{r}/")
+                view = views[r]
+                B, FR, FL = ROOM_MAKE[r](view, view.data_view(data), locs[r], ctx)
+                B, FR, FL = prefix_rows(B, FR, FL, view.binding_names, view.prefix)
         except Exception as e:
             info["error"] = f"{type(e).__name__}: {str(e)[:400]}"
             continue

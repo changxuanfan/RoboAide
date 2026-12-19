@@ -1,5 +1,7 @@
 import mujoco
 
+from roboaide import room_view
+
 SINK_ITEMS = ("porridge_bowl", "side_dish", "plate", "chopsticks", "chopstick_2")
 BUNS = ("bun_1", "bun_2")
 RIGHT_HAND_ITEMS = ("medicine", "water_cup")
@@ -11,7 +13,7 @@ def rows(model):
     """Behaviour rows of the breakfast opening: the water cup (LiquidContainer, 0.15 L of water) and the leftovers box lid
     (PressFitPlug on the box rim; its weld starts inactive: the lid lies beside the box). Returns (rows, frames)."""
     def has(b):
-        return mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, b) >= 0
+        return room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, b) >= 0
     B, F = [], {}
     if has("water_cup_cup"):
         F["water_cup_opening"] = dict(body="water_cup_cup", pos=[0.0, 0.0, 0.119])
