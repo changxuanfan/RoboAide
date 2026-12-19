@@ -93,7 +93,7 @@ Both production and Debug use **human video review**. The simulator records move
 
 ## Run the public version
 
-**Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With uv, Clang and the system libraries installed, run the following from a fresh checkout.
+**Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With uv, Clang 20, libc++ 20 and the system libraries installed, run the following from a fresh checkout.
 
 ```bash
 bash tools/setup.sh

@@ -16,7 +16,13 @@ Start from a fresh Git checkout in a path without whitespace. Use a regular user
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential clang curl git patch ca-certificates python3 libseccomp2 libgl1 libegl1 libx11-6 libxrender1 libxi6 libxkbcommon0 libsm6 libxfixes3 libxxf86vm1 libxrandr2
+sudo apt-get install -y build-essential clang-20 libc++-20-dev libc++abi-20-dev libunwind-20-dev curl git patch ca-certificates python3 python3-venv libseccomp2 libgl1 libegl1 libx11-6 libxrender1 libxi6 libxkbcommon0 libsm6 libxfixes3 libxxf86vm1 libxrandr2
+# If uv is missing, install it without changing the system Python.
+if ! command -v uv >/dev/null; then
+    python3 -m venv "$HOME/.local/share/roboaide-uv"
+    "$HOME/.local/share/roboaide-uv/bin/python" -m pip install uv==0.13.7
+    export PATH="$HOME/.local/share/roboaide-uv/bin:$PATH"
+fi
 uv --version
 ```
 
@@ -42,6 +48,8 @@ The example turns TIAGo's head, waits and finishes. Use a new run ID and output 
 | `.rm/`, `roboaide/physics/_accelerated*.so` | RM core built from pinned and verified sources, its wheel and the native device scheduler |
 | `assets/`, `third_party/` | Verified [scene pack and robot inputs](assets.md) from Hugging Face and upstream Git repositories |
 | `/var/tmp/pyenv-<lock hash>/` | Separate read-only Python environment for agent code, pinned by the [agent lock](../roboaide/harness/run_code/requirements.lock) |
+
+The installer uses the [Clang 20 wrapper](../accelerators/rm/clang++.sh) to link the tested libc++ runtime. Changing the C++ library can change the initial poses even if the collision tests pass. Keep the wrapper when building manually.
 
 Setup never launches a model. Run it once per fresh checkout, from the project root. The agent environment must be owned by your account. The final check runs a fixed arithmetic expression in the offline Python worker. It uses the checkout directly. No editable installation or global Python package is needed. Use `--engine official` on the recording command to select stock MuJoCo. Start a new process to switch engines.
 

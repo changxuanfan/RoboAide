@@ -7,8 +7,10 @@ batch, including restart and explicit physics audits.
 
 ## Install RM
 
+For a new installation, follow [the full setup](../docs/install.md#install-the-full-simulator). It includes both engines. The manual steps below are for developers rebuilding the native runtime.
+
 Start in the checkout root with the [simulator dependencies](../docs/running.md#before-simulating-a-room)
-and CPython 3.13. The tested target is Linux x86-64 with AVX, Clang, CMake, Ninja, curl,
+and CPython 3.13. The tested target is Linux x86-64 with AVX, Clang 20, libc++ 20, CMake, Ninja, curl,
 patch and the Python development headers. Use a clean directory without spaces for the build.
 The source download is about 90 MB. The installer writes the core under `.rm/` and builds
 the device extension in place. It leaves the system installation unchanged.
@@ -16,8 +18,8 @@ the device extension in place. It leaves the system installation unchanged.
 ```bash
 python -m pip install 'Cython>=3,<4' 'setuptools>=77' wheel
 work=$(mktemp -d)
-CC=clang CXX=clang++ python accelerators/rm/build.py "$work/inputs" "$work/build" --fetch --arm RM
-python accelerators/install.py "$work"/build/dist/mujoco_core-*.whl
+CC=clang-20 CXX="$PWD/accelerators/rm/clang++.sh" python accelerators/rm/build.py "$work/inputs" "$work/build" --fetch --arm RM
+CC=clang-20 python accelerators/install.py "$work"/build/dist/mujoco_core-*.whl
 python -m pytest --physics-engine rm
 python -m pytest --physics-engine official
 ```
@@ -66,7 +68,7 @@ The device scheduler runs in HOME and in the six individual rooms. Rebuild the
 device extension after scheduler changes, even if the core wheel is unchanged:
 
 ```bash
-CC=clang python accelerators/devices/build.py build_ext --inplace --force
+CC=clang-20 python accelerators/devices/build.py build_ext --inplace --force
 ```
 
 The scheduler preserves execution order, immediate writes, original periods,

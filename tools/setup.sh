@@ -24,9 +24,9 @@ done
 py=$root/.venv/bin/python
 policy=roboaide/harness/run_code/env.py
 if [[ ${1:-} != --check ]]; then
-    export CC=${CC:-clang} CXX=${CXX:-clang++}
+    export CC=clang-20 CXX="$root/accelerators/rm/clang++.sh"
     tools=(uv git curl patch)
-    if [[ ! -d .rm ]]; then tools+=("$CC" "$CXX"); fi
+    if [[ ! -d .rm ]]; then tools+=("$CC" clang++-20 "$CXX"); fi
     for tool in "${tools[@]}"; do
         command -v "$tool" >/dev/null || fail "Missing $tool. See docs/install.md."
     done
@@ -56,7 +56,7 @@ if [[ ${1:-} != --check ]]; then
         "$py" accelerators/rm/build.py .cache/rm "$work/build" --arm RM --fetch -j "${JOBS:-4}"
         "$py" accelerators/install.py "$work"/build/dist/mujoco_core-*.whl
         cp "$work"/build/dist/mujoco_core-*.whl .rm/
-        sha256sum accelerators/rm/{build.py,lock.json,A-to-RM.patch} accelerators/devices/{build.py,dispatch.pyx} \
+        sha256sum accelerators/rm/{build.py,clang++.sh,lock.json,A-to-RM.patch} accelerators/devices/{build.py,dispatch.pyx} \
             roboaide/physics/_accelerated*.so > .rm/build.sha256
     fi
     UV_LINK_MODE=copy "$py" "$policy" build
