@@ -327,7 +327,7 @@ def build(scene_state="lying", persona=None, options=None):
             clearance.spawn_pose(rob, model, data, pose, name=place_name)
     from benchmark.s01 import bindings
     from roboaide.behaviors import World
-    B_, FR_, FL_, _ = bindings.make(model, data)
+    B_, FR_, FL_ = bindings.bind(model, data, scene, {})
     sim = World(model, data, B_, frames=FR_, fields=FL_)
     if opt["walker_docked"]:
         setups.Mobility.dock_walker(model, data, res.prefix)

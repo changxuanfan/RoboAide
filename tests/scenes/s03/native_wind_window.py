@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import mujoco
 
-from benchmark.s03.services import x03_10
+from benchmark.s03.openings import x03_10
 from roboaide import paths
 from roboaide.physics import contacts, model, selfcollide
 from roboaide.physics.asset import Asset

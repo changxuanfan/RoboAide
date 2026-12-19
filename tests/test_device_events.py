@@ -6,7 +6,7 @@ from unittest.mock import patch
 import mujoco
 import numpy as np
 
-from benchmark.home import behaviors
+from benchmark.home import bindings as behaviors
 from benchmark.s04.devices.wash import S04VanityBasin
 from benchmark.s05.devices.room_behaviors import S05SlotIndex
 from roboaide.behaviors.core import World

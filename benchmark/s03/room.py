@@ -37,7 +37,7 @@ def lamp(row, time="day", lights=None):
     """A layout `light` row as a renderer light, converted like S01's lamps (presets.power_from_lumens, CCT_RGB, white
     balance 4000 K). By day every lamp is on (rooms.lamp_on, as S01's care room); evening and night by the row's `presets`, on
     without one. `presets`: {"day"|"evening"|"night": on (bool) or a dimming factor}."""
-    from benchmark.home.rooms import lamp_on
+    from benchmark.composition import lamp_on
     from roboaide.render import presets
     f = lamp_on(row, time)
     if lights == "all_on":                         # phaseB2 §24: review sheets are day + every light on (data/lights.json "all_on")
@@ -286,7 +286,7 @@ def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
     if wet_garment:                                      # the drying-pole task's flex garment (benchmark/s03/devices/flexcloth.py), that opening only
         from .devices import flexcloth
         S.world += flexcloth.xml()
-    if "wheelchair_cushion" in S.used:                   # the old person's S01 wheelchair cushion: S01's spring columns (benchmark/s01/devices/soft.py, read only)
+    if "wheelchair_cushion" in S.used:                   # the old person's S01 wheelchair cushion: S01's spring columns (benchmark/shared/soft.py, read only)
         from benchmark.shared import soft
         soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
     lamps_preset = lights

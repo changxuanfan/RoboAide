@@ -59,9 +59,8 @@ def toy_chest_stop(model):
 
 def make(model, data, scene):
     """(behaviours, frames) of the room: the binding specs and frames each device step added to the scene, and the wall switches."""
+    from benchmark.objects import nursery as devices  # noqa: F401  registers the S06 behaviour types
     from roboaide.behaviors.library import care_aids, living_room_aids  # noqa: F401  DosePump (caddy pump) and WaterDispenser
-
-    from . import devices  # noqa: F401  registers the S06 behaviour types
     toy_chest_stop(model)
     lights = {L["name"] for L in (scene.get("look") or {}).get("lights", [])} | set(getattr(scene.get("scene"), "light_rows", {}) or {})
     glows = set(((scene.get("look") or {}).get("targets") or {}).keys())
@@ -134,3 +133,15 @@ def tune_bindings(model, rows):
                          params=dict(value=round(max(0.3, 0.5 * mass * 9.81 * lever), 3))))
         rows.append(dict(name="toy_chest_lid", type="Latch", bind=dict(door="toy_chest_lid")))         # reads open / closed
     return rows
+
+
+def bind(m, d, loc, ctx):
+    import types
+
+    # bindings.make finds S06's lights in the look's light list or in the room's Scene (scene.light_rows); the home's look does not list
+    # them under these names, so the rows are passed here, or the rockers would bind but their Lamps would never be made
+    if ctx.get("home"):
+        loc = dict(loc, scene=types.SimpleNamespace(light_rows=dict.fromkeys(loc.get("light_rows") or [])))
+    B, FR = make(m, d, loc)
+    start = {"night": "20:00", "evening": "18:30"}.get(ctx.get("time", "day"), "10:00")
+    return B, FR, {"clock": {"start": start}, "liquid": {}, "light": {}, "heat": {}}

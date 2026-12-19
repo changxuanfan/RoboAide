@@ -24,7 +24,7 @@ A placement is "<room>/<opening>[@<place>]":
   baby        s06/<S06 infant option>         (crib | play_mat | changing | mat_sitting; lap / arms / changing pair with the mother)
   child       s05/<standing opening>@<place> (stand, stand_rx, stand_hook_rx or stand_arms_back, default floor)
 
-    from benchmark.home import build as HB
+    from benchmark.home import room as HB
     H = HB.build(people="default")                 # or {"old_person": "s01/semi", "mother": "s05/stand@floor_side", ...}
     H["people"]                                    # {person: dict(room, opening, place, prefix, human, body)}
 """
@@ -375,7 +375,7 @@ def _place_s04(model, data, plan, h, home, meta):
     # (bath_door_door 0..90 deg with the stop in the hinge, bath_door_privacy, _lever, _latch; no rollers, no bath_door_lock) or S01's
     # slider (unprefixed; rollers coupled to the slide, hook lock). The record's values go on only when it was made with the same kind
     # of door; a slider-era record on the hinged door is stale: the door is placed as compile_occupied places it (open at its stop)
-    from benchmark.home.rooms import bath_door_prefix
+    from benchmark.composition import bath_door_prefix
     P = bath_door_prefix()
     door_note = None
     jd = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, P + "door")
@@ -571,7 +571,7 @@ def place(model, data, plan, people, home, meta):
             if j >= 0:
                 data.qpos[model.jnt_qposadr[j]] = q
         if any(fk == "glider" and role == adapter.MOTHER for role, _, fk in specs):
-            from benchmark.s06.devices import glider
+            from benchmark.objects.nursery import glider
             glider.set_state(model, data, "s06/glider", locked=True)
         for role, key, fk in specs:
             who = "mother" if role == adapter.MOTHER else "baby"
@@ -597,7 +597,7 @@ def place(model, data, plan, people, home, meta):
                 d0 = model.jnt_dofadr[j]
                 data.qvel[d0:d0 + {7: 6, 4: 3}.get(n, 1)] = 0.0
             if fk == "glider":
-                from benchmark.s06.devices import glider
+                from benchmark.objects.nursery import glider
                 glider.set_state(model, data, "s06/glider", locked=True)
         if any(household_poses.OPENINGS[key].get("grip") for _, key, _ in specs):
             household_poses.apply_grip(model, data)

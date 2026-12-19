@@ -13,10 +13,10 @@ from roboaide.resident.contact_body import friction_reference
 from roboaide.resident.person import Resident
 from roboaide.robots import clearance
 
-from . import behaviors
-from . import build as home
+from . import bindings as behaviors
+from . import room as home
+from .openings import CASTS, awake
 from .passage import CART, LOAD
-from .service import CASTS, awake
 
 SCENE_ID = "home"
 LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
@@ -214,7 +214,7 @@ class HomeBackend(MujocoBackend):
             raise RuntimeError("An opening requires a fresh apartment")
         m, d = self.model, self.data
         if init.get("service"):
-            from benchmark import services
+            from roboaide.harness import service as services
             setup = services.prepare(self, init, realized)
             keep = awake(self.home["people"], setup)
             duration = setup.get("settle_s", .600)

@@ -7,8 +7,8 @@ from unittest.mock import patch
 import mujoco
 import numpy as np
 
-from benchmark.s02.devices.appliances import Dishwasher, InductionHob
-from benchmark.s02.devices.microwave import MicrowaveOven
+from benchmark.objects.appliances import Dishwasher, InductionHob
+from benchmark.objects.microwave import MicrowaveOven
 from roboaide.behaviors.core import World
 from roboaide.behaviors.devices import BistableRocker
 

@@ -15,11 +15,12 @@ import math
 import mujoco
 
 from benchmark.common import asset_rows, device_rows
+from benchmark.objects import tv  # noqa: F401  (register the Intercom and S03Television behaviour types)
 from benchmark.shared.keypad import feedback
 from benchmark.shared.table_radio import radio_bindings
 from roboaide.names import has
 
-from .devices import indicators, intercom, tv  # noqa: F401  (register the Intercom and S03Television behaviour types)
+from .devices import indicators, intercom  # noqa: F401
 from .devices.tea import tea_set
 
 INTERCOM = "shell_intercom"                 # instance names given by the shell (shell.json devices)
@@ -266,3 +267,7 @@ def _frame(m, inst, asset, fname):
     if not fr or not has(m, "body", f"{inst}_{fr['body']}"):
         return None
     return dict(body=f"{inst}_{fr['body']}", pos=fr["pos"], quat=fr["quat"])
+
+
+def bind(m, d, loc, ctx):
+    return make(m, d, lights=ctx.get("light_names"), wiring=ctx.get("wiring"))

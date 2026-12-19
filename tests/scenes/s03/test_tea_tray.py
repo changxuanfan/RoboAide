@@ -6,7 +6,7 @@ from unittest import TestCase
 
 import numpy as np
 
-from benchmark.s03.services import d03_08, d03_26
+from benchmark.s03.openings import d03_08, d03_26
 from roboaide import paths
 
 TEA = ('ct_tray_wood_body', 'teapot_body', 'teapot_lid', 'ct_cup_a_body', 'ct_cup_b_body')

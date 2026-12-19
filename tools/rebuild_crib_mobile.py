@@ -49,7 +49,7 @@ OBJECTS = {
 }
 SOURCE = {
     "benchmark/s06/data/selfcollide.json": "4e6f3e50045a959fc69b6c6af94cced2b2323dbaa7980ee177c3e99372f972c7",
-    "benchmark/s06/devices/mobile.py": "bfddedeedb8b04693c13e7a30ac0d4ec12f768239812f2b225c01c6a8a9df27c",
+    "benchmark/objects/nursery/mobile.py": "bfddedeedb8b04693c13e7a30ac0d4ec12f768239812f2b225c01c6a8a9df27c",
 }
 
 

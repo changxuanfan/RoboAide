@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from benchmark.home import behaviors
+from benchmark.home import bindings as behaviors
 from roboaide.behaviors.core import steps_of
 from roboaide.behaviors.devices import PressFitPlug
 from roboaide.physics.contacts import Contacts

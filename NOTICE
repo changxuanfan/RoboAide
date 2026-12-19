@@ -82,7 +82,7 @@ Data distributed with the Python package
 ----------------------------------------
 - benchmark/s01/data/soft_shapes.npz: pre-settled furniture surfaces by
   The RoboAide Authors, CC BY 4.0, distributed as benchmark scene data.
-- benchmark/s02/services/data/d02_01/d02_01_face.blend: The RoboAide Authors,
+- benchmark/s02/openings/data/d02_01/d02_01_face.blend: The RoboAide Authors,
   CC BY 4.0. Adapted from objects/kitchen_scale_dial/look.blend in RoboAide
   assets 0.3.1. The dial, pointer and LCD housing were adapted for D02-01.
   d02_01_face.json records the source, modifications, texture credits and

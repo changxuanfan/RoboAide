@@ -47,7 +47,8 @@ class Placement(unittest.TestCase):
             wake.assert_called_once_with(robot.m, robot.d)
 
     def test_s05_shell_and_home_diagnostics(self):
-        from benchmark.home import rooms, shell
+        from benchmark import composition as rooms
+        from benchmark.home import shell
         from benchmark.s05 import room
 
         with patch.object(room, 'layout', return_value=[]) as layout, patch.object(room, 'shell_textures', return_value={}):

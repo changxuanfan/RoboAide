@@ -262,7 +262,7 @@ class batched_flushes:
     Worlds calls it once per World (7 calls x 3.1 s with nobody in the home, 14 x 3.6 s with the people); mj_setConst derives the
     model's constants from the model's current values (masses, inertias, geom masks and poses at qpos0), so the last call alone gives
     the result of the whole sequence as long as nothing between the calls reads those constants for a result that is kept. The caller
-    places flush() right where the last call happened (benchmark/home/behaviors.attach: before the last mj_forward); the built model, data and rollouts are
+    places flush() right where the last call happened (benchmark/home/bindings.attach: before the last mj_forward); the built model, data and rollouts are
     bit-identical to the unbatched build's.
     Off (enabled False): nothing changes."""
 

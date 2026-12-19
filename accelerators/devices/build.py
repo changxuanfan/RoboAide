@@ -4,7 +4,7 @@ from pathlib import Path
 from Cython.Build import cythonize
 from setuptools import Extension, setup
 
-if not Path("benchmark/home/behaviors.py").is_file():
+if not Path("benchmark/home/bindings.py").is_file():
     raise SystemExit("Run from the RoboAide checkout root.")
 # Omit path-dependent compiler debug sections from the fingerprinted binary.
 module = Extension("roboaide.physics._accelerated", ["accelerators/devices/dispatch.pyx"],

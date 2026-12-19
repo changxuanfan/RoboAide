@@ -12,11 +12,12 @@ import numpy as np
 
 import roboaide.behaviors.library  # noqa: F401  fx behaviour types
 from benchmark.common import asset_rows
+from benchmark.objects import appliances, filter_jug, fridge, microwave, rice_cooker  # noqa: F401  registers the S02 device types
 from roboaide import paths, room_view
 from roboaide.behaviors.library import jar_and_egg_tools, kitchen_aids, lidded_vessels
 from roboaide.names import has
 
-from .devices import appliances, filter_jug, fridge, indicators, microwave, rice_cooker  # noqa: F401  registers the S02 device types
+from .devices import indicators  # noqa: F401
 
 DRAWER_GASKET_N = 25.0                               # fridge: the freezer drawer's gasket holds 25 N
 
@@ -369,3 +370,11 @@ def _electrical(model, lights, wiring):
         if ln in lights:
             B.append(dict(name=ln, type="Lamp", bind={kind: src, "light": ln}))
     return B
+
+
+def bind(m, d, loc, ctx):
+    from benchmark.s02.devices import breakfast
+    # as the S02 adapter calls it: the room's light rows and the shell's switch map (lamps, wall rockers, niche key, display LED)
+    B, FR, FL = make(m, d, lights=ctx.get("light_names") or [], wiring=ctx.get("wiring"))
+    bf, bff = breakfast.rows(m)
+    return B + bf, {**FR, **bff}, FL

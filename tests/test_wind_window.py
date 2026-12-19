@@ -3,7 +3,7 @@ from math import cos, pi, sin
 from unittest import TestCase
 from unittest.mock import patch
 
-from benchmark.s03.services import x03_10
+from benchmark.s03.openings import x03_10
 
 
 class WindWindow(TestCase):

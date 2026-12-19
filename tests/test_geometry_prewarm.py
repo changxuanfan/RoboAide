@@ -5,7 +5,8 @@ import time
 from unittest import TestCase
 from unittest.mock import patch
 
-from benchmark.home import build, people, shell
+from benchmark.home import people, shell
+from benchmark.home import room as build
 from roboaide.resident import body_model as bm
 
 ECHO = '''import pickle, struct, sys
@@ -136,7 +137,6 @@ class GeometryPrewarm(TestCase):
             events.append(('shell', len(self.procs)))
             return {'rows': []}
 
-        self.enterContext(patch.object(build.RM, 'PLAN_CUT', None))
         self.enterContext(patch.object(build.RM, 'local', room))
         self.enterContext(patch.object(build, 'load_home', return_value={}))
         self.enterContext(patch.object(build, '_room_selfcollide', return_value=[]))

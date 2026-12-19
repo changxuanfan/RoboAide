@@ -392,3 +392,11 @@ def make(model, lighting_mode, preset=None):
         if has_joint(j):
             out.append(dict(name=f"{j}_hold", type="JointFriction", bind=dict(frictionloss=[j]), params=dict(value=v)))
     return device_rows(out)
+
+
+def bind(m, d, loc, ctx):
+    from . import room
+    opening = ctx.get("opening", "wheelchair")
+    lights = ctx.get("lights") if isinstance(ctx.get("lights"), str) else room.openings().get(opening, {}).get("lights")
+    mode = room.lighting_mode(ctx.get("time", "day"))
+    return make(m, mode, lights), frames(m), {"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}}

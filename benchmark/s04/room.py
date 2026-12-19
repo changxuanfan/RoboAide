@@ -117,7 +117,7 @@ def light_on(row, mode, preset=None):
     if preset == "all_on" and (row["light"] in spec or row["light"] in ls.get("all_on_also", ())):
         return 1.0                                   # ALL lights on, the night route and the glows included
     if preset is None or row["light"] not in spec:
-        from benchmark.home.rooms import lamp_on
+        from benchmark.composition import lamp_on
         return lamp_on(row, mode, {})                  # by day on; S04's default otherwise: a light without a preset is off
     if preset == "all_on":
         return 1.0

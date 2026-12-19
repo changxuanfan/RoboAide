@@ -326,7 +326,7 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
         if j >= 0:
             data.qpos[model.jnt_qposadr[j]] = q
     if any(fk == "glider" for _, _, fk in specs):           # a seated carer: the glide lock is down
-        from .devices import glider
+        from benchmark.objects.nursery import glider
         glider.set_state(model, data, "glider", locked=True)
     bodies = []
     recs = []
@@ -341,7 +341,7 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
                 d0 = model.jnt_dofadr[j]
                 data.qvel[d0:d0 + {0: 6, 1: 3}.get(int(model.jnt_type[j]), 1)] = 0.0
         if fk == "glider":
-            from .devices import glider
+            from benchmark.objects.nursery import glider
             glider.set_state(model, data, "glider", locked=True)
     for rec, (role, key, fk) in zip(recs, specs):          # what a member carries (standing_basket: the room's own basket)
         for ob, v in (rec.get("objects") or {}).items():
@@ -438,9 +438,8 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
         for body, xyz in pacifier.COMMON.items():
             pacifier.stage(model, data, body, xyz)
         mujoco.mj_forward(model, data)
-    specs, frames = bindings.make(model, data, scene)
-    sim = World(model, data, specs, frames, fields={"clock": {"start": {"night": "20:00", "evening": "18:30"}.get(su["opening"]["time"], "10:00")},
-                                                     "liquid": {}, "light": {}, "heat": {}})
+    specs, frames, fields = bindings.bind(model, data, scene, dict(time=su["opening"]["time"]))
+    sim = World(model, data, specs, frames, fields=fields)
     ports = []
     for (h, body, posture), who in zip(scene["members"], scene["people"]):
         name = "baby" if who["role"] == BABY else "mother"

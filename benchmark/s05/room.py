@@ -291,7 +291,7 @@ def shell_available():
 
 # What each lamp's switch lights (S01's pattern, presets.S01_TARGETS): the Lamp behaviour outputs one emission name; these look targets
 # make that name drive every glowing part of the fixture (and, for the ceiling lamp, its light object), in the room and in home mode
-# (benchmark/home/rooms.py prefixes them). Without them the shades of the desk lamp and the bed wall lamp stay dark.
+# (benchmark/composition.py prefixes them). Without them the shades of the desk lamp and the bed wall lamp stay dark.
 # The downlights (kit asset "downlight", deep anti-glare: the 43 mm lens 45 mm up a cone): their lens glow is the shared
 # presets.downlight_lens (the kit trim is open, asset set downlight_trim_open), its strength from the light's
 # lumens and CCT in data/lights.json.
@@ -395,7 +395,7 @@ def build(posture="absent", time="day", adult=False):
         placed.add(row.get("name"))
     if shell_meta is not None:
         S.bindings += wiring_bindings(shell_meta.get("wiring"), S.world)
-    from benchmark.home.rooms import lamp_row
+    from benchmark.composition import lamp_row
     lights = [L for L in (lamp_row(r, time) for r in S.lights) if L]     # each row's time-of-day preset (lamp_on: by day every lamp is on)
     look = dict(lights=lights, assets=S.looks, time=time, textures=shell_textures(),
                 targets=lamp_targets(placed))

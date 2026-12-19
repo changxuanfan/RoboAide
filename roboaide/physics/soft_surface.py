@@ -190,7 +190,7 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
 #   - Column geoms get priority 1 so the contact uses the column's own stiff solref; with the resident's direct-stiffness tissue
 #     contact (under-damped) the light columns chattered and Newton needed 20-40 iterations per step.
 #   - Tendon couplings get damping (couple_tau x stiffness, set by the caller): otherwise the modes carried by the tendons are
-#     under-damped. Columns on a body welded to the world must share one tree (_tree_base in benchmark/s01/devices/soft.py): MuJoCo islands ignore
+#     under-damped. Columns on a body welded to the world must share one tree (_tree_base in benchmark/shared/soft.py): MuJoCo islands ignore
 #     passive tendons, so separate column trees fall asleep one by one and keep the resident awake.
 #   - drop: per-column top offset for shaped tops (pillow crown).
 

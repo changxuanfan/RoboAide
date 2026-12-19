@@ -4,7 +4,7 @@ For more completed episodes per hour, run independent simulations in separate pr
 
 ## One light, two switches
 
-In [X04-08](../../benchmark/home/tasks/x04-08/public.yaml), light the bedroom entrance **before** turning off either overhead light or the mirror strip. If both changes first appear in the same video frame, the reviewer cannot determine their order from that frame. The bedroom switch for the bathroom light belongs to the [bathroom behavior group](../../benchmark/home/behaviors.py) so the lamp can read both switches. The switches update every millisecond, the lamp every ten.
+In [X04-08](../../benchmark/home/tasks/x04-08/public.yaml), light the bedroom entrance **before** turning off either overhead light or the mirror strip. If both changes first appear in the same video frame, the reviewer cannot determine their order from that frame. The bedroom switch for the bathroom light belongs to the [bathroom behavior group](../../benchmark/home/bindings.py) so the lamp can read both switches. The switches update every millisecond, the lamp every ten.
 
 Freezing the bathroom while the robot stands in the bedroom can freeze the switch it operates. Reading all inputs before updating the switches can leave the lamp one update behind. Committing the writes in order won't repair a stale read.
 

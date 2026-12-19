@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import mujoco
 
-from benchmark.home import behaviors
+from benchmark.home import bindings as behaviors
 from roboaide.behaviors import World
 from roboaide.physics import contacts, speed
 from tests.test_blister_inputs import card

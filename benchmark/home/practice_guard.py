@@ -1,5 +1,5 @@
+from .openings import configure
 from .practice import PENDANT, SERVICE, WALL, PracticeReceiver
-from .service import configure
 
 TABLE = 's03/side_table_E_TONSTAD_Side_table_off_white_64x40cm_1'
 

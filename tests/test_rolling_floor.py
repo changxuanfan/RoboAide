@@ -2,7 +2,7 @@
 import mujoco
 
 from benchmark.common import wheel_rolling
-from benchmark.home.build import ROLLING_BIT, rolling_floors
+from benchmark.home.room import ROLLING_BIT, rolling_floors
 
 
 def _model():

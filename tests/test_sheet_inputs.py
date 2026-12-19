@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import mujoco
 
-from benchmark.home import behaviors
+from benchmark.home import bindings as behaviors
 from roboaide.behaviors import TYPES, World, devices
 from roboaide.physics import contacts
 

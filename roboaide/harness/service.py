@@ -31,7 +31,7 @@ def resolve(scene, key):
         raise ValueError(f"{key} cannot be used in scene {scene}")
     origin = "s" + key[1:3]
     package = SCENES[origin].rsplit(".", 1)[0]
-    openings = importlib.import_module(f"{package}.services").OPENINGS
+    openings = importlib.import_module(f"{package}.openings").OPENINGS
     try:
         return openings[key]
     except KeyError as exc:

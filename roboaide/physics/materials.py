@@ -190,7 +190,7 @@ SPECIAL = {
     # spring-column soft surfaces (roboaide/physics/soft_surface.column_surface): the softness comes from the column springs, the contact
     # itself stays at the hard 5 ms (the columns keep 0.005), priority 1 over the person and the objects on it
     "spring_surface": dict(solref="0.005 1.5", solimp="0.99 0.999 0.001 0.5 2", priority=1),
-    # rigid stand-in for a column surface (benchmark/s06/devices/common.slab_geom, opening columns=off): hard contact, priority 1 as the columns
+    # rigid stand-in for a column surface (benchmark/objects/nursery/common.slab_geom, opening columns=off): hard contact, priority 1 as the columns
     "support_slab":   dict(solref=CONTACT["hard"]["solref"], solimp=CONTACT["hard"]["solimp"], priority=1),
     # the resident's tissue blocks: the contact class of the "skin" material (contact_body.apply_contact writes it on every fitted
     # block; the single source, body.yaml no longer repeats it): 4 ms, damping ratio 1 (no rebound)

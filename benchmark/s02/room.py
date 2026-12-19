@@ -169,7 +169,7 @@ class Scene:
         if eq:
             self.equality += eq.replace("{P}", name + "_")
         self.looks.extend(a.look_assets())
-        if a.name in S01_ASSETS:                   # the old person's wheelchair cushion -> S01's spring columns (benchmark/s01/devices/soft.py), unchanged
+        if a.name in S01_ASSETS:                   # the old person's wheelchair cushion -> S01's spring columns (benchmark/shared/soft.py), unchanged
             from benchmark.shared import soft
             soft.after_put(self, a, name)
         if fixed:
@@ -428,7 +428,7 @@ def make_look(S, time="day", preset=None):
             fg = [1.0, 0.50, 0.10, 1.0] if key.startswith(("oven", "microwave")) else [0.78, 0.92, 1.0, 1.0]
             targets[key] = [dict(body=body, object=face, flip_u=flip, emit=1.0,
                                  text=dict(size=[width, 96], fg=fg, bg=[0.01, 0.01, 0.01, 1.0]))]
-    from benchmark.home.rooms import lamp_on
+    from benchmark.composition import lamp_on
     for L in S.lights:
         on = lamp_on(L, time)                          # by day on; S02's default otherwise: a light without a preset is on
         if L["name"] in spec:

@@ -51,7 +51,6 @@ def build(scene_state="wheelchair", persona=None, options=None):
                depth_threads=1, render_device="auto", render_cache=None, render_cache_gb=80.0, lighting_time="day",
                resident_asleep=False)
     opt.update(options or {})
-    lighting_mode = room.lighting_mode(opt["lighting_time"])
     if opt["setup"] != "prepare-shower":
         raise ValueError(f"S04 has no setup {opt['setup']!r}")
     if opt["robot"] != "standin" and opt["robot"] not in tool_layer.LAYER_ROBOTS:
@@ -63,10 +62,9 @@ def build(scene_state="wheelchair", persona=None, options=None):
         robot=None if standin else opt["robot"], robot_pose=opt["robot_pose"],
         asleep=bool(opt["resident_asleep"]), hands=hands, standin=standin, lighting_time=opt["lighting_time"],
         opening=scene_state, lights=opt["lights"] if isinstance(opt.get("lights"), str) else None)
-    # all_on | one_on:<light> (lights.json); a non-string "lights" option (callers' own light lists) is not a preset
-    lights = opt["lights"] if isinstance(opt.get("lights"), str) else room.openings()[scene_state].get("lights")
-    sim = World(model, data, bindings.make(model, lighting_mode, lights), bindings.frames(model),
-                fields={"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}})
+    rows, frames, fields = bindings.bind(model, data, scene, dict(
+        time=opt["lighting_time"], opening=scene_state, lights=opt.get("lights")))
+    sim = World(model, data, rows, frames, fields=fields)
 
     seated = room.openings()[scene_state]["seated_pelvis"]
     reg = Registry(static=NAMES, frames={

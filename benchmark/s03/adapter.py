@@ -193,7 +193,8 @@ def build(scene_state="empty", persona=None, options=None):
     from roboaide.behaviors import World as SimWorld
 
     from . import bindings
-    B_, FR_, FL_ = bindings.make(model, data, lights=[l["name"] for l in scene["scene"].lights], wiring=(scene.get("shell") or {}).get("wiring"))
+    B_, FR_, FL_ = bindings.bind(model, data, scene, dict(
+        light_names=[light["name"] for light in scene["scene"].lights], wiring=(scene.get("shell") or {}).get("wiring")))
     sim = SimWorld(model, data, B_, frames=FR_, fields=FL_)
     b = S03Backend("s03", model, data, sim, resident or NoResident(), registry(model, data), object_names=list(scene["info"]), members=members,
                    fixed_names=FIXTURES + ["shell"])

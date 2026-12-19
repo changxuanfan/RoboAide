@@ -44,7 +44,7 @@ class SceneHooks(unittest.TestCase):
                 hand.add(key)
             registered.add(key)
         for room in range(1, 7):
-            registry = importlib.import_module(f"benchmark.s{room:02}.services").OPENINGS
+            registry = importlib.import_module(f"benchmark.s{room:02}.openings").OPENINGS
             self.assertEqual(set(registry), {k for k in registered if k[1:3] == f"{room:02}"})
         self.assertEqual(hand, {"D01-20", "D01-30", "D03-16", "D03-19", "D03-23"})
         self.assertEqual(custom, {"D03-20", "D05-16", "D06-22", "X03-01"})

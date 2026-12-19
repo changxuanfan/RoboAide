@@ -5,11 +5,11 @@ import mujoco
 import numpy as np
 import pytest
 
-from benchmark.home import behaviors
-from benchmark.s02.devices.appliances import Dishwasher
-from benchmark.s02.devices.fridge import FridgeFreezer
+from benchmark.home import bindings as behaviors
+from benchmark.objects.appliances import Dishwasher
+from benchmark.objects.fridge import FridgeFreezer
+from benchmark.objects.microwave import MicrowaveOven
 from benchmark.s02.devices.indicators import CircuitIndicator
-from benchmark.s02.devices.microwave import MicrowaveOven
 from benchmark.s03.devices.intercom import Intercom
 from benchmark.s04.devices.hardware import S04RailDamper
 from roboaide.behaviors.core import World

@@ -3,7 +3,7 @@ build().
 
 Openings (data/openings.json): "empty" has no person; the "old_person_*" openings put the old person (the S01 resident, S01's body and published
 contact shapes) in S01's wheelchair at one of his places P1-P6 with a published household posture (docs/household.md): the
-wheelchair rows of the layout, its brakes locked (benchmark.s01.room.set_wheelchair "parked"), resident_in_home.apply_old_person_opening, then
+wheelchair rows of the layout, its brakes locked (benchmark.shared.care.set_wheelchair "parked"), resident_in_home.apply_old_person_opening, then
 his dynamic body (resident_in_home.old_person_body) stepped after every physics step through the resident port (person.Resident). Wheelchair v2:
 the published record without its stale chair entries (CHAIR_STALE), then data/room_state.json (people) (as the home build seats him).
 
@@ -188,10 +188,8 @@ def build(scene_state="empty", persona=None, options=None):
     robot_clear = None
     if rob is not None and place_name is not None:      # the default or a named place: the nearest clear pose within 0.30 m, or an error
         pose, robot_clear = clearance.spawn_pose(rob, model, data, pose, spawn_floors(model, data), place_name)
-    b_rows, frames, fields = bindings.make(model, data, lights=[L["name"] for L in scene["scene"].lights],
-                                           wiring=(scene.get("shell") or {}).get("wiring"))
-    bf_rows, bf_frames = breakfast.rows(model)
-    b_rows, frames = b_rows + bf_rows, {**frames, **bf_frames}
+    b_rows, frames, fields = bindings.bind(model, data, scene, dict(
+        light_names=[light["name"] for light in scene["scene"].lights], wiring=(scene.get("shell") or {}).get("wiring")))
     sim = World(model, data, b_rows, frames=frames, fields=fields)
     b = KitchenBackend(SCENE_ID, model, data, sim, resident, registry(scene["cameras"]), object_names=list(scene["info"]),
                        fixed_names=list(scene["fixtures"]))

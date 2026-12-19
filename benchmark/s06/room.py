@@ -63,7 +63,7 @@ OPTIONS = dict(
 DEFAULT_OPENING = dict(time="day", baby="crib", mother="glider", lights="time", top_view="off", softfix="on", columns="on",
                        roomstate="settled", people_sink="on")
 # Task-opening lighting (spec data/lights.json): "time" = the time-of-day presets of the light rows
-# (by day every lamp is on, benchmark.home.rooms.lamp_on), "all_on" = every light of the spec on, or the name of the one light that
+# (by day every lamp is on, benchmark.composition.lamp_on), "all_on" = every light of the spec on, or the name of the one light that
 # is on alone. The moon night light is in the spec (every render has ALL lights on, night-route lights
 # included); its Lamp follows with "all_on" in its initial state.
 SPEC_LIGHTS = ("ceiling_main", "downlight_0", "downlight_1", "downlight_2", "downlight_3", "downlight_4", "downlight_5", "changing_sconce", "floor_lamp", "night_light")
@@ -113,7 +113,7 @@ class Scene:
         else:
             frag = a.placed(xy, yaw=yaw, z=z, fixed=fixed, mass=mass, prefix=prefix, root_pose=rp)
         if a.name == "teacup_white_2":
-            from .devices import cup
+            from benchmark.objects.nursery import cup
 
             frag = cup.split_wall(frag, prefix or a.name)
         if a.name == "pump_bottle_counter":
@@ -258,7 +258,7 @@ class Scene:
 
     def light_factor(self, row):
         """The preset factor of a light row in this opening: 0 when off."""
-        from benchmark.home.rooms import lamp_on
+        from benchmark.composition import lamp_on
         preset = lamp_on(row, self.opening.get("time", "day"))   # by day on; S06's default otherwise: on
         mode = self.opening.get("lights", "time")
         if mode != "time" and row["light"] in SPEC_LIGHTS:
@@ -379,10 +379,10 @@ def temp_enclosure(S, wall=None, plaster=(0.93, 0.88, 0.84, 1), floor=(0.72, 0.5
 
 
 def device(S, kind, name, pos, yaw=0.0, state=None, xml_opts=None, bind_opts=None, eq_opts=None):
-    """A mechanism prototype from benchmark/s06/devices (placeholder look until its published asset replaces it, keeping joint names):
+    """A mechanism prototype from benchmark/objects/nursery (placeholder look until its published asset replaces it, keeping joint names):
     its model text, contact exclusions, equalities, behaviour bindings and frames, and its opening state (applied after compiling).
     xml_opts / bind_opts / eq_opts: extra keyword arguments for the module's xml(), bindings() and equality()."""
-    from . import devices
+    from benchmark.objects import nursery as devices
     mod = getattr(devices, kind)
     if hasattr(mod, "parts"):                      # final look: published asset(s) (joint names unchanged)
         frag, mesh, contact = mod.parts(name, pos=pos, yaw=yaw, **(xml_opts or {}))
@@ -574,7 +574,7 @@ def build(extra_rows=(), states=None, **opening):
         if k not in OPTIONS or v not in OPTIONS[k]:
             raise ValueError(f"S06 opening option {k}={v!r}; allowed: {OPTIONS.get(k)}")
     S = Scene(op)
-    from .devices import common
+    from benchmark.objects.nursery import common
     common.COLUMNS = op["columns"] == "on"
     base = list(layout(**op))
     S.light_rows = {r["light"]: r for r in base if "light" in r}
@@ -601,7 +601,7 @@ def apply_device_states(model, data, scene, only=None):
 
     import mujoco
 
-    from . import devices
+    from benchmark.objects import nursery as devices
     for jn, val in (scene.get("qinit") or {}).items() if only is None else ():
         j = model.joint(jn).id
         data.qpos[model.jnt_qposadr[j]] = math.radians(val) if int(model.jnt_type[j]) == int(mujoco.mjtJoint.mjJNT_HINGE) else val

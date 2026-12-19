@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import mujoco
 import numpy as np
 
-from benchmark.s03.devices.tv import S03Television
+from benchmark.objects.tv import S03Television
 from roboaide.behaviors.core import World
 from roboaide.behaviors.devices import FanHeater
 from roboaide.behaviors.fields import HeatField

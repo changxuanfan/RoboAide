@@ -99,7 +99,6 @@ def registry(cameras):
 
 
 
-from roboaide.behaviors.devices import bindings_window  # window locks
 from roboaide.physics.speed import SLEEP_TOL, passive_trees_may_sleep  # the shared rule and play tolerance:
 
 # passive-actuator trees (the door_room closer) may sleep, never a tree a stiff or damped tendon ties to another.
@@ -165,13 +164,9 @@ def build(scene_state="absent", persona=None, options=None):
     # Check the default or named spawn after the child is in place.
     if rob is not None and place_name is not None:
         pose, _ = clearance.spawn_pose(rob, model, data, pose, name=place_name)
-    binds = list(sc.get("bindings", []))
-    if sc.get("shell") is not None:             # window locks: the shell places win_s05_s (joints shell_win_s05_s_*);
-        # two-position detents on handle0/1 (unlocked | locked) and restrictor0/1 (engaged | folded), an open reader per sash. Rest pose:
-        # shut, unlocked, restrictor engaged. The readers carry the row name: win_s05_s_handle0.label, win_s05_s_sash0.open, ...
-        binds += [b for b, _ in bindings_window(model, "shell_win_s05_s", name="win_s05_s")]
-    from benchmark.common import device_rows
-    sim = World(model, data, device_rows(binds), frames=sc.get("frames", {}), fields={})
+    from . import bindings
+    rows, frames, fields = bindings.bind(model, data, sc, {})
+    sim = World(model, data, rows, frames, fields=fields)
     backend = SearchBackend if search else MujocoBackend
     b = backend(SCENE_ID, model, data, sim, res, registry(sc["cameras"]), object_names=sorted(sc["used"]),
                 human_prefix=res.prefix if occupied else "p_", fixed_names=["standin_shell"])

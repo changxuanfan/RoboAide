@@ -355,7 +355,7 @@ def _overlaps(ivs, a, b):
 
 
 def _home_shell_variant():
-    from benchmark.home.rooms import home_shell_available
+    from benchmark.composition import home_shell_available
     return home_shell_available()
 
 

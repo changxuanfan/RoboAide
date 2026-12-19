@@ -465,3 +465,8 @@ def _fx_s01(m, d, B, frames, skipped):
         # piece only touches the lid's hook, so the hold is the behaviour's, not an overlap)
         B.append(dict(name="pillbox_lock", type="Latch", bind=dict(door="pillbox_rotary_lid", handles=["pillbox_rotary_lock"], door_range="pillbox_rotary_lid"),
                       params=dict(release_angle=0.006)))
+
+
+def bind(m, d, loc, ctx):
+    B, FR, FL, _ = make(m, d)
+    return B, FR, FL
