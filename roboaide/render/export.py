@@ -190,7 +190,7 @@ class Exporter:
         found.update(targets or {})
         return out, qadr, found
 
-    def write_frame(self, data, path, *, fit_clothing_if=None):
+    def write_frame(self, data, path, *, fit_clothing_if=None, filter_skin=None):
         m = self.model
         from roboaide.resident.posed_garments import update_skin_scene
         # Geometry poses come directly from MjData. Only the skin buffers are needed here.
@@ -210,12 +210,15 @@ class Exporter:
         vis = m.geom_rgba[self.geoms, 3] > 0
         bhide = np.array([n.startswith(tuple(self.hidden)) if self.hidden else False for n in self.asset_names], bool)
         extra = dict(support_q=data.qpos[self.support_qadr]) if self.support_qadr else {}
+        skin = np.asarray(self.scn.skinvert[:3 * int(m.skin_vertnum.sum())], np.float32)
+        if filter_skin is not None:
+            skin = filter_skin(skin)
         np.savez(path, **extra, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
                  vis=vis,
                  bpos=bpos, bmat=bmat,
                  bhide=bhide,
                  sq=np.array([data.qpos[q] if q >= 0 else np.nan for q in self.state_qadr], float),
-                 skin=np.asarray(self.scn.skinvert[:3 * int(m.skin_vertnum.sum())], np.float32))
+                 skin=skin)
 
     def camera(self, data, name):
         cid = self.model.camera(name).id

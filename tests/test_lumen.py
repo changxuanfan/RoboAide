@@ -266,3 +266,33 @@ def test_lumen_frustum_keeps_crossing_and_nearby_surfaces():
     assert keep((1, 0, 0))
     assert not keep((-1, 0, 0))
     assert not keep((1, 0, 3))
+
+
+def test_camera_clothing_checks_support_and_accumulated_motion():
+    import numpy as np
+
+    from roboaide.resident.posed_garments import _same_camera_fit
+
+    def key(offset=0., gap=2e-7, obstacle=1, size=1.0, other=()):
+        def data(x):
+            return np.array([x], dtype=np.float64).tobytes()
+
+        return data(offset), (data(gap), bytes([obstacle]), data(offset), data(offset), data(size)), other
+
+    original = key()
+    assert _same_camera_fit(original, key(1.5e-5))
+    assert not _same_camera_fit(original, key(3e-5))
+    assert not _same_camera_fit(original, key(gap=-2e-7))
+    assert not _same_camera_fit(original, key(gap=2e-6))
+    assert not _same_camera_fit(original, key(obstacle=2))
+    assert not _same_camera_fit(original, key(size=1.01))
+    assert not _same_camera_fit(original, key(other=(("room", b"pose"),)))
+    worker = lumen.PoseExporter.__new__(lumen.PoseExporter)
+    worker.last_skin = None
+    coords = np.array([0.0, 0.0, 0.0], dtype=np.float32)
+    first = worker.stable_skin(coords)
+    coords[0] += 6e-6
+    assert worker.stable_skin(coords) is first
+    assert first[0] == 0.
+    coords[0] += 6e-6
+    assert worker.stable_skin(coords) is not first

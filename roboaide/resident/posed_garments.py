@@ -18,6 +18,30 @@ _APRON = ("apron", "apron_strap", "apron_tie", "apron_bow")
 _bound = weakref.WeakKeyDictionary()
 
 
+def _same_camera_fit(old, current):
+    """Ignore small settling motions on the private camera copy only.
+
+    Compare against the last *solved* pose so sub-threshold movement accumulates.
+    Require the same contact side, pads, obstacle set, sizes and other actors.
+    Transforms and support gaps are float64 in the MuJoCo binding.
+    """
+    pose, (gaps, ids, pos, rot, sizes), others = current
+    last, (g0, ids0, p0, r0, sizes0), previous = old
+    if ids != ids0 or sizes != sizes0 or previous != others:
+        return False
+
+    def close(a, b, tolerance):
+        return len(a) == len(b) and np.max(abs(np.frombuffer(a) - np.frombuffer(b)), initial=0) <= tolerance
+
+    return (
+        close(pose, last, 5e-5)
+        and close(pos, p0, 2e-5)
+        and close(rot, r0, 1.5e-4)
+        and close(gaps, g0, 1e-6)
+        and np.array_equal(np.frombuffer(gaps) <= 0, np.frombuffer(g0) <= 0)
+    )
+
+
 class _Clothing:
     """Rest bindings for one person. Keep arrays only, never a reference to the owning model or its data."""
 
@@ -289,6 +313,8 @@ class _Clothing:
         key = matrices.tobytes(), constraint, tuple((actor.prefix, pose.tobytes()) for actor, pose in others)
         old, cached = self.last
         if key == old:
+            return cached
+        if old is not None and getattr(self, "camera_copy", False) and _same_camera_fit(old, key):
             return cached
         # A moving nearby prop invalidates pressure against furniture, but
         # the body fit only depends on the actors and loaded contact pads.
@@ -706,6 +732,7 @@ def bind_camera_copy(model, camera_model):
         copies = {}
         for prefix, cloth in _bound[model].items():
             clone = copy.copy(cloth)
+            clone.camera_copy = True
             clone.support = copy.copy(cloth.support)
             clone.support.hulls = {}
             clone.support.lock = threading.Lock()

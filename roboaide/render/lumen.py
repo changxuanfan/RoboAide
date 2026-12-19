@@ -321,6 +321,15 @@ class PoseExporter:
         self.exporter.model = self.model
         self.data = mujoco.MjData(self.model)
         bind_camera_copy(exporter.model, self.model)
+        self.last_skin = None
+
+    def stable_skin(self, vertices):
+        # Avoid re-uploading the entire resident for a few micrometres of
+        # settling. The reference is the last sent mesh, never an average.
+        if self.last_skin is not None and np.max(np.abs(vertices - self.last_skin), initial=0) <= 1e-5:
+            return self.last_skin
+        self.last_skin = vertices.copy()
+        return self.last_skin
 
     @staticmethod
     def inputs(model, data):
@@ -351,7 +360,7 @@ class PoseExporter:
         def visible(points):
             return camera is None or near_view(points, camera, size)
 
-        self.exporter.write_frame(self.data, str(path), fit_clothing_if=visible)
+        self.exporter.write_frame(self.data, str(path), fit_clothing_if=visible, filter_skin=self.stable_skin)
 
 
 class LumenImages:
