@@ -70,9 +70,10 @@ def inspect(source):
     result = records.read_result(source)
     manifest = records.read_json_member(source, records.MANIFEST)
     receipt = records.outcome(result)
-    _require(result.get('state') == 'finished' and receipt and manifest.get('review') == 'video',
+    _require(result.get('state') == 'finished' and isinstance(manifest, dict) and manifest.get('review') == 'video',
              'Expected a completed video recording')
     files = result['files']
+    _require(isinstance(files, dict), 'Invalid recording inventory')
     expected = {records.MANIFEST, records.MOTION, records.LOG}
     if 'cameras.zip' in files and records.debug_mode(manifest):
         expected.add('cameras.zip')
@@ -110,13 +111,17 @@ def inspect(source):
                 if not changes:
                     _require(abs(row['t'] - motion['first_s']) < .0001, 'Missing opening display state')
                 last = row['t']
-                visual = records.visual_update(visual, row)
-                for key, value in row.get('state', row.get('change', {})).items():
+                update = row.get('state', row.get('change'))
+                _require(isinstance(update, dict), 'Invalid visual sample')
+                for key, value in update.items():
                     if key.startswith('temperature:'):
                         _require(isinstance(value, (int, float)) and math.isfinite(value), 'Invalid temperature')
                         temperatures.add(key.removeprefix('temperature:'))
+                visual = records.visual_update(visual, row)
                 changes += 1
             elif row['k'] == 'event' and row['type'] == 'sound':
+                _require(isinstance(row.get('kind'), str) and isinstance(row.get('t'), (float, int))
+                         and math.isfinite(row['t']), 'Invalid sound event')
                 sounds += 1
     _require(final and final == receipt['terminated'] and changes, 'Missing terminal call or display state')
     _require(final == result['reason'] and counted == result['calls'] == receipt['efficiency']['robot_calls'],

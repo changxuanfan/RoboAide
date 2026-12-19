@@ -42,7 +42,8 @@ def _parse_line(line):
     if not m or f"{zlib.crc32(m.group(2)) & 0xffffffff:08x}".encode() != m.group(1):
         return None
     try:
-        return json.loads(m.group(2))
+        record = json.loads(m.group(2))
+        return record if isinstance(record, dict) else None
     except ValueError:
         return None
 
@@ -80,6 +81,8 @@ class Log:
 
     def append(self, record):
         """Add one record (a JSON-serialisable dict). It is on disk for certain only after commit()."""
+        if not isinstance(record, dict):
+            raise TypeError("A journal record must be a JSON object")
         body = json.dumps(record, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
         if b"\n" in body:
             raise ValueError("a record cannot contain a raw newline")
@@ -675,9 +678,10 @@ def minimal(manifest):
 
 def outcome(result):
     """Only a recording receipt is a current episode result."""
-    if not isinstance(result.get("recording"), dict) or result["recording"].get("review") != "video":
+    receipt = result.get("recording") if isinstance(result, dict) else None
+    if not isinstance(receipt, dict) or receipt.get("review") != "video":
         raise RunModeError("Expected a video recording receipt")
-    return result["recording"]
+    return receipt
 
 
 def finish(folder):

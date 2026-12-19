@@ -4,6 +4,7 @@ import json
 import struct
 import tarfile
 import tempfile
+import zlib
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -185,3 +186,27 @@ class MotionLogTests(TestCase):
             records.write_result(folder, dict(result, **changes))
             with self.assertRaisesRegex(records.RunModeError, 'receipt'):
                 review.inspect(folder)
+
+    def test_reject_non_object_journal_records_even_with_valid_crc(self):
+        folder, ep = self.episode(False)
+        with self.assertRaisesRegex(TypeError, 'JSON object'):
+            ep.log.log.append(['not a record'])
+        for raw in (b'[]', b'1', b'"value"'):
+            line = b'{"crc":"%08x","rec":%s}' % (zlib.crc32(raw), raw)
+            self.assertIsNone(records._parse_line(line))
+
+    def test_malformed_receipt_or_inventory(self):
+        folder, ep = self.episode(False)
+        self.finish(folder, ep)
+        original = records.read_result(folder)
+        for value in ([], dict(original, files=list(original['files']))):
+            (folder / records.RESULT).write_text(json.dumps(value))
+            with self.assertRaises(records.RunModeError):
+                review.inspect(folder)
+
+    def test_invalid_sound_cannot_be_verified_for_playback(self):
+        folder, ep = self.episode(False)
+        ep.b.drain_events = Mock(return_value=[dict(type='sound', kind=1, t=0.)])
+        archive = self.finish(folder, ep)
+        with self.assertRaisesRegex(records.RunModeError, 'sound'):
+            review.inspect(archive)
