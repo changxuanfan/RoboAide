@@ -268,3 +268,41 @@ class RecoveryModes(unittest.TestCase):
             step(b)
             step(replay)
             self.assertEqual(b.state_hash(), replay.state_hash())
+
+
+class TerminalRecovery(unittest.TestCase):
+    def test_interruption_after_last_call_before_receipt(self):
+        for terminal in ('done', 'agent_crash'):
+            with self.subTest(terminal=terminal), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                manifest = dict(scene=dict(id='s02'), debug=False, review='video', retention='minimal',
+                                task=dict(id=task().id), randomization=dict(episode=0))
+                (folder / records.MANIFEST).write_text(json.dumps(manifest))
+                log = records.EpisodeRecords(folder)
+                try:
+                    ep = Episode(task(), World(), log)
+                    ep.begin()
+                    ep.robot_call('robot', {})
+                    with patch.object(records, 'write_result', side_effect=OSError('interrupted')):
+                        with self.assertRaisesRegex(OSError, 'interrupted'):
+                            if terminal == 'done':
+                                ep.robot_call('done', {})
+                            else:
+                                ep.external_end(terminal)
+                finally:
+                    log.close()
+                expected = (folder / records.MOTION).read_bytes()
+                self.assertFalse((folder / records.RESULT).exists())
+                records.EpisodeRecords.rewind(folder)
+                log = records.EpisodeRecords(folder)
+                try:
+                    resumed = server.start_episode(Episode(task(), World(), log), manifest, True)
+                    self.assertEqual(resumed.s['over'], terminal)
+                finally:
+                    log.close()
+                self.assertEqual((folder / records.MOTION).read_bytes(), expected)
+                self.assertTrue((folder / records.RESULT).exists())
+                records.finish(folder)
+                from roboaide.harness import review
+                self.assertEqual(review.inspect(folder)['terminated'], terminal)
+                self.assertEqual(len(list(records.records(folder, 'call'))), 2)

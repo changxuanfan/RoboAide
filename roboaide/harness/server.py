@@ -55,6 +55,10 @@ def start_episode(ep, manifest, resume):
     log.resumed(tail["visual"])
     log.note("resume", checkpoint=cp["which"], checkpoint_calls=at, done_again=len(tail["rows"]), calls=ep.s["calls"],
              sim_time=round(ep.sim_time(), 3), pid=os.getpid(), keep=True)
+    # The final call may have reached disk just before the writer died. Replay
+    # verified its state while muted. Only the completion receipt is missing.
+    if ep.s.get("over") is not None:
+        ep._finish_recording()
     return ep
 
 
@@ -77,10 +81,11 @@ def main(argv=None):
         log = ep.log
         ep = start_episode(ep, manifest, a.resume)
         log.commit()
-        if robot is not None:
-            serve(ep, robot, ep.C)
-        else:
-            serve_listening(ep, a.listen, test_die=not a.resume)
+        if ep.s["over"] is None:
+            if robot is not None:
+                serve(ep, robot, ep.C)
+            else:
+                serve_listening(ep, a.listen, test_die=not a.resume)
         log.close()
         return 0
     except records.RunModeError as exc:

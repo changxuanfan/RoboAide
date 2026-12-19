@@ -15,6 +15,7 @@ import hashlib
 import math
 import os
 import time
+from typing import Any, NotRequired, TypedDict
 
 from . import rules
 from .agent.schema import check_json_schema, suggest
@@ -121,6 +122,23 @@ def _depth_receipt(folder, backend, args, response):
     return None
 
 
+class _EpisodeState(TypedDict):
+    """Mutable episode fields shared by live calls, replay and recovery."""
+    calls: int
+    over: str | None
+    done: bool
+    next_input: float
+    steps: int
+    t0: float
+    reports: list[dict]
+    last_key: str | int | None
+    last_resp: dict | None
+    model_s: float
+    sound_seq: NotRequired[int]
+    previous_sounds: NotRequired[tuple[int, list[float], float, list[dict]]]
+    robot_leaks: NotRequired[list[dict]]
+
+
 class Episode:
     depth_archive = None  # Set only by the development batch runner for a selected archive.
     _replaying = False
@@ -131,7 +149,7 @@ class Episode:
         if type(debug) is not bool:
             raise TypeError("debug must be a boolean")
         self.debug = debug
-        self.recording = None
+        self.recording: dict[str, Any] | None = None
         self.task, self.b, self.log = task, backend, log or EpisodeRecords()
         if debug and self.log.dir:
             from functools import partial
@@ -198,7 +216,7 @@ class Episode:
         c = self.C.get
         self._dt_input = .010
         self._think = c("think_latency_s")
-        self.s = dict(calls=0, over=None, done=False, next_input=0.0, steps=0, t0=0.0, reports=[], last_key=None, last_resp=None, model_s=0.0)
+        self.s = _EpisodeState(calls=0, over=None, done=False, next_input=0.0, steps=0, t0=0.0, reports=[], last_key=None, last_resp=None, model_s=0.0)
         self._checkpoints = bool(self.log.dir)
         self._cp_every = float(c("checkpoint_every_s"))
         self._cp_at = None
@@ -471,7 +489,7 @@ class Episode:
             if bad:                                              # an official robot layer let ground truth out: reported in the recording receipt
                 s.setdefault("robot_leaks", []).append(dict(call=self.cur_call, tool=tool, why=bad))
                 self.event("harness", "robot_truth_leak", tool=tool, why=bad)
-        resp = dict(result=to_plain(result) if result is not None else dict(finished=True), sim_time=round(self.sim_time(), 2),
+        resp: dict[str, Any] = dict(result=to_plain(result) if result is not None else dict(finished=True), sim_time=round(self.sim_time(), 2),
                     budget=dict(left_s=round(max(self.budget["time_s"] - self.used(), 0.0), 1)))
         heard = []
         if hasattr(b, "sound_events"):                          # sounds heard since the previous response (the sound field keeps keep_s seconds)
@@ -571,10 +589,11 @@ class Episode:
             extra = {"model_s": self.s["model_s"]}
             # Free text supplied to bye() may quote sensor output and is not needed for replay.
             args = dict(reason=reason, detail=detail)
+            # The call commits the motion offset, including the last partial interval.
+            self._end(reason)
             self._log_call(dict(call=self.cur_call, counted=False, tool="<external>", args=args, response=None,
                                 t0=round(self.b.t, 4), t1=round(self.b.t, 4), wall_s=0.0, calls=self.s["calls"],
                                 steps=self.s["steps"], over=reason, state_hash=self.last_hash, **extra))
-            self._end(reason)
             self._finish_recording()
 
     def _finish_recording(self):
@@ -601,7 +620,7 @@ class Episode:
     def _performance(self):
         s = self.s
         steps = max(s["steps"], 1)
-        perf = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
+        perf: dict[str, Any] = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
                     step_ms=round(1000 * self.wall["step"] / steps, 4), harness_overhead_ms_per_step=round(1000 * (self.wall["loop"] - self.wall["step"]) / steps, 4),
                     steps_per_s=round(steps / max(self.wall["loop"], 1e-9), 1), realtime_factor=round(self.sim_time() / max(self.wall["loop"], 1e-9), 3))
         iw = self.cameras.wall
@@ -705,7 +724,7 @@ class Episode:
         return bad
 
     def catch_up(self, rows):
-        """Silently replay the committed calls since the opening or Debug snapshot."""
+        """Silently replay committed calls since the opening or latest snapshot."""
         if rows and self.depth_archive == "quantized" and self.log.dir:
             self._check_depth_tail = True
             try:
