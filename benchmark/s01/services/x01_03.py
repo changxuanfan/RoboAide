@@ -1,13 +1,8 @@
 from benchmark.home.service import configure
 
-from .apartment_x import DISH
+from .apartment import DISH, DOOR, DRAWERS, PASTE
 
-SCENE_STATE = 'x01'
 TISSUE = 'on_shoe_bench_seat_01_tissue_pocket_pack_body'
-SETUP = {'settle_s': .6}
-DRAWERS = ('s04/vanity_drawer_top', 's04/vanity_drawer_bottom')
-DOOR = 's04/mirror_cabinet_door'
-PASTE = 's04/wash_toothpaste_body'
 
 
 def prepare(b, setup):

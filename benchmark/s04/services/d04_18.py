@@ -1,5 +1,3 @@
-SCENE_STATE = "wheelchair"
-SETUP = {"settle_s": 1.65}
 TOWEL = "f_ledge_s_1_body"
 PACK = "f_lc_band2_4_body"
 

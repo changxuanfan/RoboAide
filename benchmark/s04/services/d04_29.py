@@ -1,7 +1,5 @@
 from .storage import CUP, lay
 
-SCENE_STATE = "wheelchair"
-SETUP = {"settle_s": .8}
 DRAIN = "f_mc_floor_w_1_basket"
 POUCH = "f_lc_drawer_a_6_body"
 

@@ -2,9 +2,20 @@
 import importlib
 import math
 import re
+from collections.abc import Callable
 from copy import deepcopy
+from dataclasses import dataclass
 
 KEY = re.compile(r"([DX])(0[1-6])-(0[1-9]|[12][0-9]|30)")
+
+
+@dataclass(frozen=True, slots=True)
+class Opening:
+    """Only actions that need code. The task YAML owns all initial settings."""
+
+    prepare: Callable | None = None
+    begin_capture: Callable | None = None
+    calibrate_hand: bool = False
 
 
 def scene_for(key):
@@ -20,15 +31,19 @@ def resolve(scene, key):
         raise ValueError(f"{key} cannot be used in scene {scene}")
     origin = "s" + key[1:3]
     package = SCENES[origin].rsplit(".", 1)[0]
-    return importlib.import_module(f"{package}.services.{key.lower().replace('-', '_')}")
+    openings = importlib.import_module(f"{package}.services").OPENINGS
+    try:
+        return openings[key]
+    except KeyError as exc:
+        raise ValueError(f"unregistered opening {key!r}") from exc
 
 
 def prepare(backend, init, realized):
     key = init["service"]
-    mod = resolve(backend.scene_id, key)
+    opening = resolve(backend.scene_id, key)
     setup = dict(deepcopy(init.get("setup", {})), service=key, episode=int(realized.get("episode", 0)))
-    if hasattr(mod, "prepare"):
-        mod.prepare(backend, setup)
+    if opening.prepare is not None:
+        opening.prepare(backend, setup)
     if "settle_s" in setup:
         t = float(setup["settle_s"])
         if not math.isfinite(t) or t < 0:
@@ -50,10 +65,11 @@ def begin(backend, init, setup):
     key = init["service"]
     if setup.get("service") != key:
         raise ValueError("Opening does not match the registered service")
-    if key in {"D01-20", "D01-30", "D03-16", "D03-19", "D03-23"}:
+    opening = resolve(backend.scene_id, key)
+    if opening.calibrate_hand:
         warm_g1(backend)
-    if key in {"D02-01", "X01-02", "X02-09", "X03-06"}:
-        resolve(backend.scene_id, key).begin_capture(backend, setup)
+    if opening.begin_capture is not None:
+        opening.begin_capture(backend, setup)
 
 
 def capture_tick(backend):

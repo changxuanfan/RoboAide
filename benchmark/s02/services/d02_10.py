@@ -3,12 +3,6 @@ import mujoco
 from ._d02_access import MAT, OTHER, SPOON, keep_active
 from .kitchen import place
 
-SCENE_STATE = "old_person_table_rx"
-OPTIONS = {}
-SETUP = {"settle_s": 0.72}
-INITIAL = {}
-EPISODES = 1
-
 
 def prepare(backend, setup):
     mujoco.mj_forward(backend.model, backend.data)

@@ -2,9 +2,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = 'x02'
-OPTIONS = {}
-SETUP = dict(settle_s=.6)
 DOORS = ('s02/north_sink_door_l', 's02/north_sink_door_r')
 GLASS = 'shell_balcony_slider_door'
 TAPS = ('s02/tap_lever', 's03/utility_basin_lever')

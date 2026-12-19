@@ -2,12 +2,6 @@ import mujoco
 
 from ._d02_hand import TARGET, arrange
 
-SCENE_STATE = "old_person_table_rx"
-OPTIONS = {}
-SETUP = {"settle_s": 0.72}
-INITIAL = {}
-EPISODES = 1
-
 
 def prepare(backend, setup):
     arrange(22, backend, setup)

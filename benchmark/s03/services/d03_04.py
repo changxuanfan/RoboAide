@@ -1,8 +1,3 @@
-from . import reading as r
-
-SCENE_STATE = 'empty'
-OPTIONS = dict(resident=r.SOFA, robot_pose='living_centre')
-SETUP = dict(settle_s=0.8)
 
 
 def prepare(b, setup):

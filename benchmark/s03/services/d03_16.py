@@ -1,8 +1,4 @@
-from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.SOFA)
-SETUP = dict(settle_s=0.78)
 UP = ("garden_seed_jar_body", "garden_plant_food_vial")
 LOW = ("garden_sponge_body", "garden_sponge_2_body", "bal_sprinkler_sprinkler")
 

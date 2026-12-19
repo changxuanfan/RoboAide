@@ -10,10 +10,3 @@ def prepare(b, setup):
         import mujoco
         pacifier.stage(b.model, b.data, 'nursing_pillow_body', (2.08, 2.71, .002))
         mujoco.mj_forward(b.model, b.data)
-
-
-SCENE_STATE = "nursery_standing"
-OPTIONS = {'robot': 'g1', 'setup': 'nursery_standing', 'nursery_service': 'D06-26', 'robot_pose': 'door'}
-SETUP = {'clear_chair': True, 'place': {}}
-INITIAL = {"time_of_day": "10:00"}
-EPISODES = 1

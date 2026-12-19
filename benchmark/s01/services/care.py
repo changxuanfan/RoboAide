@@ -20,3 +20,18 @@ def offer(b, pose):
     resident.body = resident_in_home.old_person_body(model, data, resident.h)
     resident.body.update_shape(force=True)
     mujoco.mj_forward(model, data)
+
+
+DRAWERS = ('desk_PrismaticJoint_left', 'desk_PrismaticJoint_right')
+
+
+def open_desk(b):
+    for k in DRAWERS:
+        q = b.data.joint(k).qpos
+        side = k.split('_')[-1]
+        offset = -.213 - float(q[0])
+        for key, info in b.objects.items():
+            if f'desk_drawer_{side}_' in key:
+                b.data.qpos[info['qadr']] += offset
+        q[0] = -.213
+    mujoco.mj_forward(b.model, b.data)

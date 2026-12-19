@@ -4,9 +4,6 @@ from benchmark.home.service import configure
 
 from .cross import OPENING
 
-SCENE_STATE = 'x05'
-PERSONA = 'child'
-SETUP = {'settle_s': .7}
 BUTTON = 's05/aquarium_light_button'
 CEILING = 's05/shell_sw_entry_rocker0'
 EAST = 's03/shell_switch_panel_living_1_rocker1'

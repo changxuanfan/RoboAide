@@ -4,9 +4,6 @@ from benchmark.home.service import configure
 
 from . import apartment as r
 
-SCENE_STATE = 'x02'
-OPTIONS = {}
-SETUP = dict(settle_s=0.6)
 LOUNGE = r.LOUNGE
 KITCHEN = r.KITCHEN
 REFERENCE = (1.60, 1.12)

@@ -3,8 +3,6 @@ from roboaide.behaviors.devices import PressFitPlug
 
 from .visits import LIDS, TALL, visit
 
-SCENE_STATE = 'x02'
-SETUP = {'settle_s': .6}
 _dining = visit(8)
 
 

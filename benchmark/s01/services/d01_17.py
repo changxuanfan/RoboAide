@@ -3,11 +3,6 @@ import numpy as np
 
 from benchmark.s01.setups import move_opening_objects, penetration
 
-from .trolley import OPTIONS as OPTIONS
-from .trolley import SETUP as SETUP
-
-SCENE_STATE = 'wheelchair'
-
 
 def prepare(b, setup):
     # The incidental candy previously sat on top of the only notebook.
@@ -29,6 +24,3 @@ def prepare(b, setup):
                 return
             move_opening_objects(b, (name,), -offset)
     raise ValueError('A clear, supported desk patch for the loose candy is required')
-
-
-OPTIONS = dict(OPTIONS, robot_pose='door')

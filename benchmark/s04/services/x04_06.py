@@ -1,9 +1,7 @@
 from benchmark.home.service import configure
 
-from .x04_10 import bedside_cluster
+from .apartment import bedside_cluster
 
-SCENE_STATE = 'x04'
-SETUP = {'settle_s': .7}
 POCKET = 'on_shoe_bench_seat_01_tissue_pocket_pack_body'
 CLOCK = 'alarm_clock_wshelf_body'
 PHOTO = 'photo_frame_wshelf_body_01_obj_00'

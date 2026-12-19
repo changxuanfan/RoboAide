@@ -3,12 +3,6 @@ import numpy as np
 
 from .handling import prepare as prepare_base
 
-SCENE_STATE = "nursery_changing_rx"
-OPTIONS = {'robot': 'rby1a', 'setup': 'nursery_changing_rx', 'nursery_service': 'D06-29', 'robot_pose': 'door'}
-SETUP = {'clear_chair': True}
-INITIAL = {"time_of_day": "10:00"}
-EPISODES = 1
-
 
 def prepare(b, setup):
     """A fixed side landing. Re-stage existing objects before settling only."""

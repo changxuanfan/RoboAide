@@ -1,7 +1,5 @@
 from benchmark.home.service import configure
 
-SCENE_STATE = 'x04'
-SETUP = {'settle_s': .7}
 STOOL = 's04/shower_stool_stool'
 SHOES = ['cloth_shoe_' + side + '_body' for side in ('left', 'right')]
 SLIP = ['slipper_' + side + '_body' for side in ('left', 'right')]

@@ -2,11 +2,6 @@ from benchmark.home.service import configure
 
 from .foyer import foyer_opening
 
-SCENE_STATE = 'x06'
-OPTIONS = {}
-SETUP = {'settle_s': .7}
-INITIAL = {}
-EPISODES = 1
 NURSERY = 's06/shell_sw_entry_rocker0'
 FOYER = 's03/shell_switch_foyer_rocker0'
 

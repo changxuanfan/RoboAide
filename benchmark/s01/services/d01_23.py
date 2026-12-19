@@ -1,10 +1,6 @@
 from .care import offer, place
 from .offered_start import seat
 
-OPTIONS = {'lite': False}
-SCENE_STATE = 'wheelchair'
-SETUP = {'settle_s': 1.25}
-
 
 def prepare(b, setup):
     from benchmark.s01.setups import OverbedTable

@@ -1,8 +1,5 @@
 from .storage import PACK, lay
 
-SCENE_STATE = "wheelchair"
-OPTIONS = {"robot_pose": [3.05, 2.2, 180.]}
-SETUP = {"settle_s": .8}
 KIT = tuple("f_lc_band0_" + n + "_body" for n in ("5", "8", "9", "11"))
 
 

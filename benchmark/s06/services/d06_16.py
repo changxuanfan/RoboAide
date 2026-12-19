@@ -7,10 +7,3 @@ def prepare(b, setup):
         arm = b.data.joint('changing_sconce_arm')
         arm.qpos[0] = .74
         arm.qvel[0] = 0.
-
-
-SCENE_STATE = "nursery_glider"
-OPTIONS = {'robot': 'rby1a', 'setup': 'nursery_glider', 'nursery_service': 'D06-16', 'robot_pose': 'door'}
-SETUP = {}
-INITIAL = {"time_of_day": "10:00", "switches": {"changing_sconce_rocker": "off"}}
-EPISODES = 1

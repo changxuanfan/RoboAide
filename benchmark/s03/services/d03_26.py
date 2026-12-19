@@ -1,8 +1,5 @@
 from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.COFFEE)
-SETUP = dict(settle_s=1.75)
 RUB = "rug_eraser_body"
 PAD = "ct_shelf_notebook_body"
 PEN = "ct_shelf_pen_body_01_obj_00"

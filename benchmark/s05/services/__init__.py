@@ -1,1 +1,46 @@
-"""S05 opening definitions for single rooms and HOME."""
+"""S05 opening hooks. An empty Opening uses only the task YAML."""
+from roboaide.harness.service import Opening
+
+from . import cross, house, local, x05_06
+
+OPENINGS = {
+    "D05-01": Opening(local.prepare),
+    "D05-02": Opening(local.prepare),
+    "D05-03": Opening(local.prepare),
+    "D05-04": Opening(local.prepare),
+    "D05-05": Opening(local.prepare),
+    "D05-06": Opening(local.prepare),
+    "D05-07": Opening(local.prepare),
+    "D05-08": Opening(local.prepare),
+    "D05-09": Opening(local.prepare),
+    "D05-10": Opening(local.prepare),
+    "D05-11": Opening(local.prepare),
+    "D05-12": Opening(local.prepare),
+    "D05-13": Opening(local.prepare),
+    "D05-14": Opening(local.prepare),
+    "D05-15": Opening(local.prepare),
+    "D05-17": Opening(local.prepare),
+    "D05-18": Opening(local.prepare),
+    "D05-19": Opening(local.prepare),
+    "D05-20": Opening(local.prepare),
+    "D05-21": Opening(local.prepare),
+    "D05-22": Opening(local.prepare),
+    "D05-23": Opening(local.prepare),
+    "D05-24": Opening(local.prepare),
+    "D05-25": Opening(local.prepare),
+    "D05-26": Opening(local.prepare),
+    "D05-27": Opening(local.prepare),
+    "D05-28": Opening(local.prepare),
+    "D05-29": Opening(local.prepare),
+    "D05-30": Opening(local.prepare),
+    "X05-01": Opening(house.prepare),
+    "X05-02": Opening(cross.prepare),
+    "X05-03": Opening(house.prepare),
+    "X05-04": Opening(house.prepare),
+    "X05-05": Opening(house.prepare),
+    "X05-06": Opening(x05_06.prepare),
+    "X05-07": Opening(house.prepare),
+    "X05-08": Opening(house.prepare),
+    "X05-09": Opening(house.prepare),
+    "X05-10": Opening(house.prepare),
+}

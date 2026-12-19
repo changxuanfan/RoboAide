@@ -1,8 +1,5 @@
 from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.COFFEE)
-SETUP = dict(settle_s=1.75)
 PIECES = ("bs_chess_piece_body", "f_chess_0_body", "f_chess_0x_body")
 
 

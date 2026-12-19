@@ -1,8 +1,6 @@
 from .handcare import ROLLS
 from .return_item import position
 
-SCENE_STATE = "toilet_rx"
-SETUP = {"settle_s": 0.8}
 ITEM = ROLLS[0]
 
 

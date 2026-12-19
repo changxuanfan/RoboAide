@@ -4,9 +4,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = "x02"
-OPTIONS = {}
-SETUP = {"settle_s": .6}
 BOOK = 's03/reading_book_body'
 RADIO = 's03/bs_pocket_radio_body'
 BASE = 's03/coffee_table_table'

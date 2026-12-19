@@ -1,4 +1,5 @@
 """Openings, live device outputs and mechanical constraints in video runs."""
+import importlib
 import sys
 import unittest
 from contextlib import nullcontext
@@ -23,7 +24,7 @@ from roboaide.harness.rules import Constants
 
 class SceneHooks(unittest.TestCase):
     def test_registered_openings(self):
-        custom, devices = set(), set()
+        custom, devices, hand, registered = set(), set(), set(), set()
         for row in catalog.requests():
             key = row["id"]
             path = (catalog.ROOT / row["file"]).with_name("private.yaml")
@@ -32,11 +33,20 @@ class SceneHooks(unittest.TestCase):
                 custom.add(key)
                 continue
             self.assertEqual(init["service"], key)
-            module = service.resolve(row["scene"], key)
-            self.assertEqual(getattr(module, "SETUP", {}), init.get("setup", {}), key)
-            self.assertFalse(hasattr(module, "begin"), key)
-            if hasattr(module, "begin_capture"):
+            opening = service.resolve(row["scene"], key)
+            self.assertIsInstance(opening, service.Opening)
+            if opening.prepare is not None:
+                self.assertTrue(callable(opening.prepare), key)
+            if opening.begin_capture is not None:
+                self.assertTrue(callable(opening.begin_capture), key)
                 devices.add(key)
+            if opening.calibrate_hand:
+                hand.add(key)
+            registered.add(key)
+        for room in range(1, 7):
+            registry = importlib.import_module(f"benchmark.s{room:02}.services").OPENINGS
+            self.assertEqual(set(registry), {k for k in registered if k[1:3] == f"{room:02}"})
+        self.assertEqual(hand, {"D01-20", "D01-30", "D03-16", "D03-19", "D03-23"})
         self.assertEqual(custom, {"D03-20", "D05-16", "D06-22", "X03-01"})
         self.assertEqual(devices, {"D02-01", "X01-02", "X02-09", "X03-06"})
 

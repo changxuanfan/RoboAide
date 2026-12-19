@@ -1,10 +1,7 @@
 from benchmark.home.service import configure
 
-from .x01_03 import DOOR
-from .x01_05 import PHONE
+from .apartment import DOOR, PHONE
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': .6}
 CUP = 's04/f_v_deck_e2_0_body'
 
 

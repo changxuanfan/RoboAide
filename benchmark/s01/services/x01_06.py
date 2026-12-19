@@ -1,9 +1,7 @@
 from benchmark.home.service import configure
 
-from .x01_03 import DOOR, DRAWERS
+from .apartment import DOOR, DRAWERS
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': .6}
 TOWEL = 'dish_towel_body'
 CONTENTS = ('shoe_bench_E_drawer_2', 'pack_soap_pack', 'in_shoe_bench_drawer_01_sponge_3_body',
             'in_shoe_bench_drawer_06_sponge_2_body')

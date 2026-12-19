@@ -52,7 +52,7 @@ DEVELOPMENT = _development()
 
 
 def current_services(scene, known):
-    """Pick a single installed revision per design, preferring the latest observer."""
+    """Pick one installed directory per design ID in the scene registry."""
     installed = set(known)
     chosen = {}
     for name, key in DEVELOPMENT.get(scene, {}).items():

@@ -3,8 +3,6 @@ from benchmark.home.service import configure
 from .kitchen import place
 from .visits import APPLES, DISHES, LOUNGE, MAT, ORANGE, PERSIMMON, PLATES, SET, TABLE
 
-SCENE_STATE = 'x02'
-SETUP = {'settle_s': .6}
 FRUIT = (PERSIMMON, ORANGE)
 PAIR = PLATES[:2]
 

@@ -2,9 +2,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = "x02"
-OPTIONS = {}
-SETUP = {"settle_s": .6}
 BOX = 's02/display_cab_carcass'
 LEDGE = 's02/north_carcass'
 BRUSH = 's02/brush_sink_body'

@@ -2,9 +2,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = "x02"
-OPTIONS = {}
-SETUP = {"settle_s": .6}
 TRAY = "s03/ct_tray_wood_body"
 POT = "s03/teapot_body"
 LID = "s03/teapot_lid"

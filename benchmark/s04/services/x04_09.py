@@ -2,8 +2,6 @@ from benchmark.home.service import configure
 
 from .storage import lay
 
-SCENE_STATE = 'x04'
-SETUP = {'settle_s': .7}
 STOOL = 's04/shower_stool_stool'
 PAPER = 'newspaper1_paper'
 HAT = 'beanie_body'

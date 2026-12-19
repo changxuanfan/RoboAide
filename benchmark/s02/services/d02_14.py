@@ -5,11 +5,6 @@ from . import meals as a
 from ._d02_table import GUEST_SPOONS
 from .kitchen import place
 
-SCENE_STATE = "old_person_table"
-OPTIONS = {}
-SETUP = {"settle_s": 0.72}
-INITIAL = {}
-EPISODES = 1
 LEFT, RIGHT = "fridge_door_l", "fridge_door_r"
 BUN, PAN = "filled_bun_om_001_body", "scallion_pancake_om_001_body"
 

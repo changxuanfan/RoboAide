@@ -1,8 +1,5 @@
 from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.SOFA)
-SETUP = dict(settle_s=1.3)
 CARRIER = "crank_rack_carrier"
 CRANK = "crank_rack_winch_crank"
 

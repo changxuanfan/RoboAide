@@ -2,9 +2,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = "x02"
-OPTIONS = {}
-SETUP = {"settle_s": .6}
 D = "s02/dishwasher_door"
 R = "s02/dishwasher_rack_up"
 DRY = "s02/bowl_drying_1_body"

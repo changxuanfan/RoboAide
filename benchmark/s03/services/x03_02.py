@@ -2,9 +2,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = 'x02'
-OPTIONS = {}
-SETUP = {'settle_s': .6}
 CUPS = ('s02/teacup_sb_1_body', 's02/teacup_sb_2_body')
 DISHES = ('s03/f_dish_1_body', 's03/f_dish_1x_body')
 BREAKFAST = ('s02/bowl_old_person_body', 's02/glass_old_person_body', 's02/spoon_old_person_body')

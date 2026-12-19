@@ -2,8 +2,6 @@ import mujoco
 
 from .geometry import bounds, collider_bounds
 
-SCENE_STATE = "wheelchair"
-SETUP = {"settle_s": 1.5}
 TEAL = "wash_brush_teal_body"
 PASTE = "wash_toothpaste_body"
 TRAY = "daily_rinse_dish_body"

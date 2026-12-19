@@ -21,3 +21,7 @@ def dryer(b):
         name = b.model.joint(j).name
         if name.startswith("laundry_") and name.endswith("hanger_free"):
             b.data.joint(j).qpos[2] -= 1.1
+
+
+def open_balcony(b, setup):
+    b.data.joint("shell_balcony_slider_door").qpos[0] = 1.51

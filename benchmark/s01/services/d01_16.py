@@ -1,11 +1,7 @@
 from benchmark.s01.setups import OverbedTable
 
 from .care import place
-from .comfort import INITIAL as INITIAL
-from .comfort import OPTIONS as OPTIONS
 
-SCENE_STATE = 'wheelchair'
-SETUP = {'settle_s': .9}
 REELS = ('in_wardrobe_basket_04_thread_spool_1', 'in_wardrobe_basket_01_thread_spool_2',
          'in_wardrobe_basket_00_thread_spool_3')
 
@@ -18,6 +14,3 @@ def prepare(b, setup):
         place(b, key, [x, y, z + .08, 1., 0., 0., 0.])
         lo, _ = b.aabb(key)
         place(b, key, [x, y, 2 * z + .0806 - float(lo[2])])
-
-
-OPTIONS = dict(OPTIONS, robot_pose='aisle_north')

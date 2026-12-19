@@ -8,11 +8,6 @@ from ._d02_lcd import ScaleLCD, panel
 from .kitchen import BOWL, LEMON, SCALE, place
 from .kitchen import prepare as setup_room
 
-SCENE_STATE = "old_person_table"
-OPTIONS = {}
-SETUP = {"settle_s": 0.72}
-INITIAL = {}
-EPISODES = 1
 PREFIX = "kitchen_scale_dial_"
 
 

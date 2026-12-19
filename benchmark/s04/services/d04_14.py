@@ -2,9 +2,6 @@ import mujoco
 
 from .storage import CLEAN, JAR, PACK, SPONGE, USED, lay
 
-SCENE_STATE = "wheelchair"
-SETUP = {"settle_s": .8}
-
 
 def prepare(b, setup):
     # Only the two clean supports need uninterrupted reaction measurements

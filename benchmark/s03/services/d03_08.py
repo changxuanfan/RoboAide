@@ -2,9 +2,6 @@ import math
 
 from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.SOFA)
-SETUP = dict(settle_s=1.0)
 FRAME = "bs_family_photo_frame"
 GLASS = "f_magnifier_1_body"
 DISH = ("f_dish_1_body", "f_dish_1x_body")

@@ -1,9 +1,7 @@
 from benchmark.home.service import configure
 
-from .x01_03 import DRAWERS
+from .apartment import DRAWERS
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': 1.2}
 BAR = 's04/wc_bar_fold_fold'
 SPARE = 'on_shoe_bench_seat_01_tissue_pocket_pack_body'
 STOOL = 's04/shower_stool_stool'

@@ -1,16 +1,17 @@
 import mujoco as mj
 import numpy as np
 
-HAT = "p3_straw_hat_body"
 from .openings import START
 
-STARTS = {25: {HAT: (3.193, 1.826, 0.595)}, 28: {"craft_abacus_frame": (3.20, 1.885, 0.558)}}
+HAT = "p3_straw_hat_body"
+STARTS = {25: {HAT: (3.193, 1.826, 0.595)}, 28: {"craft_abacus_frame": (3.20, 1.885, 0.558)}, **START}
 
 
-def prepare_case(b, k):
+def prepare(b, setup):
     """Pre-settle placement in the real room. Position arguments refer to inertial centres."""
+    k = int(setup["service"][-2:])
     m, d = b.model, b.data
-    for name, xyz in (STARTS | START).get(k, {}).items():
+    for name, xyz in STARTS.get(k, {}).items():
         i = m.body(name).id
         j = int(m.body_jntadr[i])
         if j < 0 or m.jnt_type[j] != mj.mjtJoint.mjJNT_FREE:

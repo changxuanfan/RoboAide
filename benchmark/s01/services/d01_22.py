@@ -1,8 +1,4 @@
 from .care import offer, place
-from .trolley import SETUP as SETUP
-
-OPTIONS = {'lite': False}
-SCENE_STATE = 'wheelchair'
 
 
 def prepare(b, setup):
@@ -14,6 +10,3 @@ def prepare(b, setup):
     place(b, 'milk_box', [.096, -2.39, .742, 1., 0., 0., 0.])
     place(b, 'bread_roll', [.439, -2.395, .742, .7071067811865476, 0., 0., .7071067811865476])
     place(b, 'newspaper1', [1.11, -1.23, .002, 1., 0., 0., 0.])
-
-
-OPTIONS = dict(OPTIONS, robot_pose='aisle_north')

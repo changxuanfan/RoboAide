@@ -1,7 +1,5 @@
 from benchmark.home.service import configure
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': .6}
 OCCUPIED = (1, 0)
 EPISODES = len(OCCUPIED)
 CUP = 'lidded_cup_cup'

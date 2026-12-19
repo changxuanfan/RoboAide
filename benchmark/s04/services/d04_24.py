@@ -1,8 +1,6 @@
 import mujoco
 import numpy as np
 
-SCENE_STATE = "wheelchair"
-SETUP = {"settle_s": .8}
 FRAME = "reading_glasses_frame_01_obj_00"
 HANDLE = "f_floor_15_handle"
 

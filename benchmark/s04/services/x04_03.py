@@ -1,7 +1,5 @@
 from benchmark.home.service import configure
 
-SCENE_STATE = "x04"
-SETUP = {"settle_s": .7}
 BLANKET = "blanket_fold_blanket"
 SHIRT = "s04/clean_clothes_body"
 STOOL = "s04/shower_stool_stool"

@@ -1,11 +1,5 @@
 from .handling import prepare as _prepare
 
-SCENE_STATE = "nursery_glider"
-OPTIONS = {'robot': 'g1', 'setup': 'nursery_glider', 'nursery_service': 'D06-06', 'robot_pose': 'door'}
-SETUP = {'place': {'side_table_cup_lid': [3.221, 0.1, 0.5194]}}
-INITIAL = {"time_of_day": "10:00"}
-EPISODES = 1
-
 
 def prepare(b, setup):
     _prepare(b, setup)

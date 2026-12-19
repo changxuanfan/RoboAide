@@ -3,11 +3,6 @@ import mujoco
 from .kitchen import place
 from .meals import MILK, STAGE, move_contents
 
-SCENE_STATE = "old_person_table"
-OPTIONS = {}
-SETUP = {"settle_s": 0.72}
-INITIAL = {}
-EPISODES = 1
 OPENING = {"fridge_door_l": .81, "fridge_door_r": 1.23,
            "fridge_drawer_1": .404, "fridge_drawer_3": .41}
 

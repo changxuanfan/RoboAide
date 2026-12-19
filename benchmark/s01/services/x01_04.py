@@ -1,9 +1,7 @@
 from benchmark.home.service import configure
 
-from .x01_03 import PASTE
+from .apartment import PASTE
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': .6}
 HAND = 's04/shower_hand_hand'
 HOLDER = 's04/shower_column_holder'
 SOAP = 'pack_soap_pack'

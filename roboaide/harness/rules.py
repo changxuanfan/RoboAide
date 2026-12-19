@@ -18,8 +18,8 @@ CONSTANTS = {
     "jitter_max_mass_kg": (3.0, "kg", 'Objects heavier than this (furniture) are not perturbed'),
 }
 
-# Resident personas: each task may add at most one modifier where the persona supports it. In an episode the resident is a passive body, so a persona decides
-# only two things: the label shown to the robot, and which hands count as "usable hands" (within_reach / side_of_resident judge by the usable hands).
+# A passive resident's persona supplies the role description and usable hands.
+# A task may add one supported modifier.
 # In a task: role card persona: P1, modifier: hemiplegia (optional); in randomization persona_variants write "P1" or "P1+hemiplegia".
 PERSONAS = {
     "P1": dict(label="bedridden", resident="bedridden", hands=("L", "R")),

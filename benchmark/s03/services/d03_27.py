@@ -1,8 +1,5 @@
 from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.COFFEE, robot_pose="s01_door")
-SETUP = dict(settle_s=1.2)
 BASE = "mahjong_case_leather_base"
 TRAY = "mahjong_tray_tray"
 

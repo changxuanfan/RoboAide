@@ -117,8 +117,7 @@ def make(model, data):
     if _has(m, O.mjOBJ_BODY, "wheelchair_frame_r"):              # full-function wheelchair (prefix wheelchair): brakes, armrests, footrests, folding, safe-transfer state
         for b in types.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion"):
             add(b, [j for k, j in b["bind"].items() if k not in ("frame", "cushion")], bodies=[b["bind"]["frame"]] if "frame" in b["bind"] else [])
-    # ---- room door, bathroom door, window: latch bolts, crescent locks and stays are real parts that work by contact; here only the
-    #      open state is read for scoring
+    # The latch bolts, locks and stays work by contact. Monitor the joint travel separately.
     for name, j in (("door_room", "door_door"), ("door_bath", "bath_door_door")):
         add(dict(name=name, type="Latch", bind=dict(door=j)), [j])
     # the bathroom door's privacy lock (S04's hinged door door_bath_hinged_af2, also in S01's layout): the thumb-turn

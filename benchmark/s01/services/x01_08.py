@@ -1,9 +1,7 @@
 from benchmark.home.service import configure
 
-from .x01_03 import DRAWERS
+from .apartment import DRAWERS
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': 1.2}
 TOWEL = 's04/f_ledge_s_7_body'
 
 

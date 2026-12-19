@@ -4,12 +4,6 @@ from ._d02_access import keep_active
 from .kitchen import place
 from .meals import BOWL, DUMPLING, SPARE
 
-SCENE_STATE = "old_person_table_rx"
-OPTIONS = {}
-SETUP = {"settle_s": 0.72}
-INITIAL = {}
-EPISODES = 1
-
 
 def prepare(backend, setup):
     mujoco.mj_forward(backend.model, backend.data)

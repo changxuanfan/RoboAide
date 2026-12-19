@@ -1,8 +1,5 @@
 from . import reading as r
 
-SCENE_STATE = "empty"
-OPTIONS = dict(resident=r.SOFA)
-SETUP = dict(settle_s=0.91)
 REAR = "rollator_four_wheel_rear"
 TOYS = ("f_toy_bus_0_body", "f_toy_bus_0x_body", "f_toy_car_0_body", "f_toy_car_0x_body", "f_toy_boat_0_body")
 

@@ -28,6 +28,12 @@ Choose a task to read its original request. `D` identifies a single-room task an
 
 The development set contains 240 distinct requests. Two tasks have a second opening, giving 242 declared starts. The main assignment uses one opening per task.
 
+## How openings are defined
+
+A task's `private.yaml` supplies its starting pose, scene options, initial state and randomization. Each room has one `services/__init__.py` registry for its own tasks and the full-home tasks that start there. For example, the [care room registry](../benchmark/s01/services/__init__.py) covers D01 and X01. Four openings use the adapter directly and have no service key.
+
+An empty `Opening()` needs only the YAML settings. A `prepare` hook can place objects or configure a physical mechanism before settling. A `begin_capture` hook connects live devices after settling. The [shared dispatcher](../roboaide/harness/service.py) sets up those hooks. Keep common placement routines in the room's shared modules so one task never imports another task's setup.
+
 ## Compare two requests
 
 ```bash

@@ -1,9 +1,7 @@
 from benchmark.home.service import configure
 
-from .x04_guard import LAUNDRY, ORIGINAL
+from .apartment import LAUNDRY, ORIGINAL
 
-SCENE_STATE = 'x04'
-SETUP = {'settle_s': .7}
 DRYER = 'hair_dryer_body'
 STOOL = 's04/shower_stool_stool'
 TOWEL = 's04/f_ledge_s_7_body'

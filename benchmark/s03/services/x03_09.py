@@ -2,9 +2,6 @@ from benchmark.home.service import configure
 
 from .apartment import CHAIR
 
-SCENE_STATE = "x02"
-OPTIONS = {}
-SETUP = {"settle_s": .6}
 K = "s02/sideboard_drawer_1"
 H = "s03/console_drawer"
 SPARE = "s03/key_tagged_door_spare_key"

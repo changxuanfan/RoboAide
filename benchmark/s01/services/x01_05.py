@@ -1,8 +1,7 @@
 from benchmark.home.service import configure
 
-SCENE_STATE = 'x01'
-SETUP = {'settle_s': 1.2}
-PHONE = 'keypad_phone_phone'
+from .apartment import PHONE
+
 CASE = 's03/f_glasses_case_0_body'
 
 

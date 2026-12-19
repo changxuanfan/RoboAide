@@ -1,1 +1,46 @@
-"""S06 opening definitions for single rooms and HOME."""
+"""S06 opening hooks. An empty Opening uses only the task YAML."""
+from roboaide.harness.service import Opening
+
+from . import apartment, d06_06, d06_16, d06_26, d06_29, handling, nursery, routine, x06_05
+
+OPENINGS = {
+    "D06-01": Opening(nursery.prepare),
+    "D06-02": Opening(nursery.prepare),
+    "D06-03": Opening(routine.prepare),
+    "D06-04": Opening(handling.prepare),
+    "D06-05": Opening(routine.prepare),
+    "D06-06": Opening(d06_06.prepare),
+    "D06-07": Opening(handling.prepare),
+    "D06-08": Opening(nursery.prepare),
+    "D06-09": Opening(routine.prepare),
+    "D06-10": Opening(handling.prepare),
+    "D06-11": Opening(routine.prepare),
+    "D06-12": Opening(handling.prepare),
+    "D06-13": Opening(nursery.prepare),
+    "D06-14": Opening(handling.prepare),
+    "D06-15": Opening(handling.prepare),
+    "D06-16": Opening(d06_16.prepare),
+    "D06-17": Opening(routine.prepare),
+    "D06-18": Opening(handling.prepare),
+    "D06-19": Opening(handling.prepare),
+    "D06-20": Opening(handling.prepare),
+    "D06-21": Opening(handling.prepare),
+    "D06-23": Opening(nursery.prepare),
+    "D06-24": Opening(routine.prepare),
+    "D06-25": Opening(handling.prepare),
+    "D06-26": Opening(d06_26.prepare),
+    "D06-27": Opening(handling.prepare),
+    "D06-28": Opening(handling.prepare),
+    "D06-29": Opening(d06_29.prepare),
+    "D06-30": Opening(handling.prepare),
+    "X06-01": Opening(apartment.prepare),
+    "X06-02": Opening(apartment.prepare),
+    "X06-03": Opening(apartment.prepare),
+    "X06-04": Opening(apartment.prepare),
+    "X06-05": Opening(x06_05.prepare),
+    "X06-06": Opening(apartment.prepare),
+    "X06-07": Opening(apartment.prepare),
+    "X06-08": Opening(apartment.prepare),
+    "X06-09": Opening(apartment.prepare),
+    "X06-10": Opening(apartment.prepare),
+}

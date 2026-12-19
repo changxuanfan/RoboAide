@@ -1,8 +1,5 @@
 from benchmark.home.service import configure
 
-SCENE_STATE = "x02"
-OPTIONS = {}
-SETUP = {"settle_s": 0.6}
 LENS = "s03/f_magnifier_1_body"
 BELL = "s03/f_call_bell_1_body"
 BOWL = "s02/bowl_rice_body"

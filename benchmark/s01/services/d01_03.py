@@ -1,4 +1,0 @@
-from .comfort import INITIAL as INITIAL
-from .comfort import OPTIONS as OPTIONS
-
-SCENE_STATE = 'lying'

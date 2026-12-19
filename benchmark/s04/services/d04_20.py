@@ -1,5 +1,3 @@
-SCENE_STATE = "shower_seat_rx"
-SETUP = {"settle_s": .8}
 ITEM = "f_shower_sh0_3_body"
 
 
