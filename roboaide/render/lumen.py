@@ -167,6 +167,10 @@ class Editor:
         local.mkdir()
         for sub in ("Binaries", "Config", "Source"):
             shutil.copytree(project.parent / sub, local / sub)
+        # An editor import can cross the autosave interval during warmup.
+        # Saving thousands of disposable assets blocks subsequent observations.
+        prefs = local / "Config" / "DefaultEditorPerProjectUserSettings.ini"
+        prefs.write_text("[/Script/UnrealEd.EditorLoadingSavingSettings]\nbAutoSaveEnable=False\n")
         shutil.copyfile(project, local / project.name)
         (local / "Content").mkdir()
         gpu = os.getenv("CUDA_VISIBLE_DEVICES", "0").split(",")[0]
