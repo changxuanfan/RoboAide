@@ -619,7 +619,9 @@ def run_model_tool(run_dir, resume=False, max_resumes=3, resume_wait_s=(30, 120,
     run_usage = dict(usage)                                     # the run that is going on
     seen = set()
     try:
-        tool.prepare(binary, cwd)
+        # Recovery may have completed a terminal call without opening a socket.
+        if not os.path.exists(os.path.join(run_dir, records.RESULT)):
+            tool.prepare(binary, cwd)
     except Exception as e:                                      # the tool cannot be set up: nothing is started, the episode stays resumable
         records.append_note(run_dir, "model_tool_setup_failed", error=f"{type(e).__name__}: {e}"[:500])
         control = None

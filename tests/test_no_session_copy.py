@@ -66,3 +66,24 @@ class SessionRetentionTest(unittest.TestCase):
             self.assertEqual(result, {"state": "interrupted", "terminated": "sim_crash"})
             self.assertFalse((root / records.RESULT).exists())
             self.assertTrue((root / runner.WORKSPACE / 'agent.json').exists())
+
+    def test_terminal_recovery_skips_model_setup_and_launch(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / records.MANIFEST).write_text('{"scene":{"id":"s02"}}')
+        (root / runner.WORKSPACE).mkdir()
+        (root / runner.WORKSPACE / 'agent.json').write_text('{"kind":"codex"}')
+        records.append_note(str(root), "start")
+        tool, server = Mock(), Mock()
+        tool.name = 'codex'
+        server.poll.return_value = 0
+
+        def recovered(*args):
+            (root / records.RESULT).write_text('{"recording":{"review":"video"}}')
+
+        with (patch.object(model_tools, 'make', return_value=tool), patch.object(model_tools, 'version', return_value='stub'),
+              patch.object(records.EpisodeRecords, 'rewind'), patch.object(runner, '_start_server', return_value=server),
+              patch.object(runner, '_connect', side_effect=recovered), patch.object(runner.subprocess, 'Popen') as launch):
+            self.assertEqual(runner.run_model_tool(str(root), resume=True)['review'], 'video')
+        tool.prepare.assert_not_called()
+        tool.command.assert_not_called()
+        launch.assert_not_called()

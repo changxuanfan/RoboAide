@@ -306,3 +306,33 @@ class TerminalRecovery(unittest.TestCase):
                 from roboaide.harness import review
                 self.assertEqual(review.inspect(folder)['terminated'], terminal)
                 self.assertEqual(len(list(records.records(folder, 'call'))), 2)
+
+    def test_snapshot_carries_timing_totals_across_processes(self):
+        b = World()
+        ep = Episode(task(), b)
+        ep.begin()
+        self.assertEqual(ep._performance()['steps_per_s'], 0.)
+        ep.robot_call('robot', {})
+        ep.wall.update(step=.18, loop=.25)
+        ep.cameras.wall.extend([1.5, .7])
+        expected = ep._performance()
+        snapshot = ep.capture()
+        ep.cameras.wall.append(.8)
+        target = World()
+        target.restore = Mock()
+        target.t = b.t
+        replay = Episode(task(), target)
+        replay.begin()
+        started = replay.wall['start']
+        replay.restore(snapshot)
+        self.assertEqual(replay.wall['start'], started)
+        self.assertEqual(replay._performance(), expected)
+        replay.wall['loop'] += .1
+        replay.wall['step'] += .08
+        replay.s['steps'] += 50
+        replay.cameras.wall.append(.9)
+        perf = replay._performance()
+        self.assertEqual(perf['images']['n'], 3)
+        self.assertEqual(perf['images']['rest_mean_s'], .8)
+        self.assertEqual(perf['wall_loop_s'], .35)
+        self.assertEqual(perf['step_ms'], round(260 / perf['steps'], 4))

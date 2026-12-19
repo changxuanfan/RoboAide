@@ -622,7 +622,8 @@ class Episode:
         steps = max(s["steps"], 1)
         perf: dict[str, Any] = dict(steps=s["steps"], wall_step_s=round(self.wall["step"], 3), wall_loop_s=round(self.wall["loop"], 3),
                     step_ms=round(1000 * self.wall["step"] / steps, 4), harness_overhead_ms_per_step=round(1000 * (self.wall["loop"] - self.wall["step"]) / steps, 4),
-                    steps_per_s=round(steps / max(self.wall["loop"], 1e-9), 1), realtime_factor=round(self.sim_time() / max(self.wall["loop"], 1e-9), 3))
+                    steps_per_s=round(s["steps"] / self.wall["loop"], 1) if self.wall["loop"] else 0.,
+                    realtime_factor=round(self.sim_time() / self.wall["loop"], 3) if self.wall["loop"] else 0.)
         iw = self.cameras.wall
         perf["images"] = dict(n=len(iw), backend=type(self.cameras.images).__name__, first_s=iw[0] if iw else None, rest_mean_s=round(sum(iw[1:]) / len(iw[1:]), 3) if len(iw) > 1 else None,
                               total_s=round(sum(iw), 2))
@@ -633,7 +634,8 @@ class Episode:
         """Collect a fresh state only at a committed online call boundary."""
         return dict(backend=self.b.capture(), scene=self._recovery_scene(), episode=copy.deepcopy(self.s), cur_call=self.cur_call,
                     warm_hand=getattr(self, "_warm_hand", False),
-                    n_img=self.cameras.n)
+                    wall_step=self.wall["step"], wall_loop=self.wall["loop"],
+                    n_img=self.cameras.n, image_times=tuple(self.cameras.wall))
 
     def _recovery_scene(self):
         return {k: getattr(self, "start_info", {}).get(k) for k in ("model_fingerprint", "assets_digest")}
@@ -645,7 +647,11 @@ class Episode:
         self.s = copy.deepcopy(snap["episode"])
         self.cur_call = snap["cur_call"]
         self._warm_hand = snap["warm_hand"]
+        # Keep the timing numerator and step count on the same prefix. The new
+        # process has its own wall-clock deadline and must keep its start time.
+        self.wall.update(step=snap["wall_step"], loop=snap["wall_loop"])
         self.cameras.n = snap.get("n_img", 0)
+        self.cameras.wall[:] = snap["image_times"]
         self._cp_steps = self.s["steps"]
         self.last_hash = self.b.state_hash()
 
