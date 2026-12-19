@@ -716,6 +716,13 @@ def finish(folder):
                 from . import media
                 media.archive(folder, manifest)
             compact(folder)
+            # An explicit development library may be needed during recovery.
+            # Retire its path before hashing the final manifest.
+            options = (manifest.get("scene") or {}).get("options") or {}
+            if options.get("render_cache"):
+                from .agent.util import write_json
+                options["render_cache"] = None
+                write_json(os.path.join(folder, MANIFEST), manifest)
     else:
         fold_process_log(folder)
     files = {}
@@ -976,6 +983,19 @@ def seal(folder, out=None, *, depth_archive="raw"):
 
 
 def _write_tar(folder, tmp, depth=None):
+    def portable(info):
+        # Replay uses recorded simulation time. Keep host ownership, file
+        # timestamps and local link targets out of the transport metadata.
+        info.uid = info.gid = info.mtime = 0
+        info.uname = info.gname = ""
+        if info.issym():
+            source = os.path.join(folder, info.name)
+            target = os.path.realpath(source)
+            if not target.startswith(os.path.realpath(folder) + os.sep):
+                raise SealError("Cannot archive a link outside the episode")
+            info.linkname = os.path.relpath(target, os.path.realpath(os.path.dirname(source)))
+        return info
+
     with tarfile.open(tmp, "w", format=tarfile.PAX_FORMAT) as tar:
         for rel, p in _files(folder):
             if depth is not None and rel in depth:
@@ -989,11 +1009,11 @@ def _write_tar(folder, tmp, depth=None):
                     with open(p, "rb") as src, gzip.GzipFile(filename="", fileobj=buf, mode="wb", mtime=0) as gz:
                         shutil.copyfileobj(src, gz, length=1 << 20)
                     info = tarfile.TarInfo(rel + ".gz")
-                    info.size, info.mtime, info.mode = buf.tell(), int(os.path.getmtime(p)), 0o644
+                    info.size, info.mode = buf.tell(), 0o644
                     buf.seek(0)
                     tar.addfile(info, buf)
             else:
-                tar.add(p, arcname=rel, recursive=False)
+                tar.add(p, arcname=rel, recursive=False, filter=portable)
         if depth is not None:
             from . import depth_members
             depth_members.append(tar, folder, depth)

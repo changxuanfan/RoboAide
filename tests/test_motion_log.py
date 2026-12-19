@@ -1,6 +1,7 @@
 """A common recorder for both modes. Only Debug has a camera archive."""
 import io
 import json
+import os
 import struct
 import tarfile
 import tempfile
@@ -79,6 +80,29 @@ class MotionLogTests(TestCase):
             saved.append((visuals, (folder / records.MOTION).read_bytes()))
         self.assertEqual(*saved)
 
+    def test_archive_has_no_host_metadata(self):
+        for debug in (True, False):
+            folder, ep = self.episode(debug)
+            manifest = records.online_manifest(folder)
+            manifest['scene']['options'] = dict(render_cache=str(folder / 'local-library'), render_device='auto')
+            (folder / records.MANIFEST).write_text(json.dumps(manifest))
+            archive = Path(self.finish(folder, ep))
+            options = records.read_json_member(archive, records.MANIFEST)['scene']['options']
+            self.assertEqual(options, dict(render_cache=None, render_device='auto'))
+            self.assertTrue(records.check_sealed(folder, archive))
+            with tarfile.open(archive) as stream:
+                for member in stream:
+                    self.assertEqual((member.uid, member.gid, member.mtime), (0, 0, 0))
+                    self.assertEqual((member.uname, member.gname), ('', ''))
+                    self.assertNotIn('mtime', member.pax_headers)
+                    self.assertFalse(Path(member.name).is_absolute())
+            before = archive.read_bytes()
+            for file in folder.iterdir():
+                if file.is_file():
+                    os.utime(file, (100, 100))
+            records.seal(folder, archive)
+            self.assertEqual(before, archive.read_bytes())
+
     def test_only_requested_camera_bytes_survive(self):
         folder, ep = self.episode(True)
         original = np.array([[.1234, np.nan, 3.14]], dtype='<f4')
@@ -95,6 +119,7 @@ class MotionLogTests(TestCase):
         self.assertEqual(review.inspect(archive)['debug'], True)
         self.assertFalse(workspace.exists())
         with ZipFile(folder / media.ARCHIVE) as z:
+            self.assertTrue(all(item.date_time == (1980, 1, 1, 0, 0, 0) for item in z.infolist()))
             self.assertEqual(set(z.namelist()), {'depth_0001_head.npy', '0001_head.jpg', 'index.json'})
             self.assertEqual(z.read('0001_head.jpg'), b'original jpeg')
             arr = np.load(io.BytesIO(z.read('depth_0001_head.npy')), allow_pickle=False)

@@ -7,7 +7,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from . import records
 
@@ -78,9 +78,9 @@ def archive(folder, manifest):
                         data, member = pack(data, scale), name[:-4] + '.rad'
                     else:
                         method = ZIP_DEFLATED
-                out.writestr(member, data, compress_type=method, compresslevel=3 if method == ZIP_DEFLATED else None)
+                out.writestr(ZipInfo(member), data, compress_type=method, compresslevel=3 if method == ZIP_DEFLATED else None)
                 index.append(dict(name=member, t=row['t'], sha256=hashlib.sha256(data).hexdigest()))
-            out.writestr('index.json', json.dumps(index, allow_nan=False), compress_type=ZIP_DEFLATED)
+            out.writestr(ZipInfo('index.json'), json.dumps(index, allow_nan=False), compress_type=ZIP_DEFLATED)
         if not index:
             # Retrying after log compaction must leave the prior committed archive intact.
             return

@@ -14,6 +14,8 @@ Production and Debug both record a 20 Hz timeline for human review. The same phy
 
 A completed recording can also be [sealed in a tar](../roboaide/harness/records.py) for a batch. The log and motion are gzip-compressed inside it. Keep the matching source, native libraries, controllers and assets available for rendering. Rendered video is a separate output and can be regenerated.
 
+Finalization clears the local render cache directory from the manifest. Tar members use relative names, neutral ownership and zero modification times. Debug camera ZIP entries use a fixed timestamp. Episode creation time, durations and simulation timestamps remain available. Review agent source and custom task text before sharing, since their content is preserved.
+
 ## Motion and visible state
 
 The solver advances by 1 ms. Motion records the opening, then a sample every 50 steps and the final valid pose when it falls between samples. Timestamps are derived from the opening time and the integer step count. For older records, readers tolerate the accumulated clock rounding error within a quarter of one physics step. A divergent step can end the run before the next sample. The receipt records the reason. Video timing is independent of the number of images requested by the agent.
