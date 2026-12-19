@@ -19,7 +19,10 @@ from tests.test_record_episode import World, task
 
 class MotionLogTests(TestCase):
     def episode(self, debug, *, unstable=False):
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Sealing stages and publishes the tar beside the run. Keep both
+        # inside this test's directory, even with concurrent engine suites.
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'run'
+        folder.mkdir()
         (folder / 'manifest.json').write_text(json.dumps(dict(scene={'id': 's02'}, task={'id': task().id},
              randomization={'episode': 0}, retention='minimal', review='video', debug=debug)))
         b = World()
@@ -157,12 +160,11 @@ class MotionLogTests(TestCase):
         with patch.object(records, 'SPOOL_BYTES', 1):
             records.seal(folder)
         self.assertEqual(archive.read_bytes(), original)
-        leftovers = set(archive.parent.glob('.seal-*'))
         with patch.object(tarfile.TarFile, 'addfile', side_effect=OSError('disk full')):
             with self.assertRaisesRegex(OSError, 'disk full'):
                 records.seal(folder)
         self.assertEqual(archive.read_bytes(), original)
-        self.assertEqual(set(archive.parent.glob('.seal-*')), leftovers)
+        self.assertEqual(list(archive.parent.glob('.seal-*')), [])
         with self.assertRaises(records.SealError):
             records.seal(folder, folder / records.MOTION)
         self.assertTrue(records.check_sealed(folder, archive))
