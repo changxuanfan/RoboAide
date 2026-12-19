@@ -256,7 +256,16 @@ class Cameras:
             if self.expected_images == "blender":
                 require_blender()
         out, size = [], SIZES[self.observation]
-        for n in names:
+        frozen = None
+        orientation = {}
+        if names and ep.log.dir and not ep.log.mute and getattr(ep, "continuous", False):
+            impl = self.images._impl() if isinstance(self.images, BlenderImages) else self.images
+            if hasattr(impl, "freeze"):
+                requests = [(self.fixed.get(n) or self.robot[n], self.sizes.get(n, size)) for n in names]
+                stamp, frozen = impl.freeze(ep.b, requests)
+                if hasattr(ep.b.robot, "picture_orientation"):
+                    orientation = {n: ep.b.robot.picture_orientation(n) for n in names if n in self.robot}
+        for index, n in enumerate(names):
             self.n += 1
             rel = os.path.join("images", f"{self.n:04d}_{n}.jpg")
             size = self.sizes.get(n, SIZES[self.observation])
@@ -264,12 +273,18 @@ class Cameras:
             if ep.log.dir and not ep.log.mute:
                 w0 = time.time()
                 try:
-                    data = self.images.render(ep.b, self.fixed.get(n) or self.robot[n], size)
-                    observed = getattr(self.images, "observed_at", None)
-                    if observed is not None and observed != ep.b.t:
+                    if frozen:
+                        data = ep.during(lambda i=index: frozen(i), camera=True)
+                        if ep.s["over"] is not None:
+                            return [], "episode ended during capture"
+                        observed = stamp
+                    else:
+                        data = self.images.render(ep.b, self.fixed.get(n) or self.robot[n], size)
+                        observed = getattr(self.images, "observed_at", None)
+                    if observed is not None:
                         rec["t"] = round(ep.sim_time() - (ep.b.t - observed), 3)
                     if n in self.robot and hasattr(ep.b.robot, "picture_orientation"):      # the turn is the camera's at this moment (a hand camera's follows the hand)
-                        rec["turned_quarters"], rec["up_in_picture_deg"] = ep.b.robot.picture_orientation(n)
+                        rec["turned_quarters"], rec["up_in_picture_deg"] = orientation[n] if n in orientation else ep.b.robot.picture_orientation(n)
                         if rec["turned_quarters"]:
                             data, rec["width"], rec["height"] = _turned(data, rec["turned_quarters"])
                 except Exception as e:                        # a broken image back end ends the run as a harness failure; it is never replaced by another renderer
@@ -292,4 +307,7 @@ class Cameras:
                 ep.log.image(dict(rec, call=ep.cur_call, render_wall_s=self.wall[-1], backend=type(self.images).__name__,
                                   **({"render_device": device} if device else {}), **({"unresolved": missing} if missing else {})))
             out.append(rec)
+        if frozen:
+            for record in out:
+                record["age_s"] = round(max(0., ep.b.t - stamp), 3)
         return out, None

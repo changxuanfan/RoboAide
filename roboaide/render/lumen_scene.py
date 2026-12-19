@@ -112,6 +112,8 @@ class Scene:
     def __init__(self, folder, spec, model, opening):
         self.folder = folder
         self.base = json.loads((folder / "lumen.json").read_bytes())
+        if spec["look"].get("env_view"):
+            self.base["sky_only"] = True
         self.table = json.loads((folder / "bindings.json").read_bytes())
         self.opening = json.loads(json.dumps(opening))
         self.assets = spec["look"]["assets"]
@@ -153,6 +155,7 @@ class Scene:
         self.previous_skin = {}
         self.old_shapes = None
         self.files = set()
+        self.previous_pictures = set()
         self.picture_cache = {}
         self.pose_delta = {}
 
@@ -218,13 +221,17 @@ class Scene:
     def channels(self, state, lights, materials, local, hidden, hide_body):
         for key, v in state.items():
             kind, _, name = key.partition(":")
-            if kind == "emission" and v == self.opening.get(key):
+            if kind in ("liquid", "eyes", "temperature"):
                 continue
             entries = self.targets.get(name, ())
             for _ in range(4):
                 if not entries or entries[0]["kind"] != "alias":
                     break
                 entries = self.targets.get(entries[0]["ref"], ())
+            if not entries or entries[0]["kind"] == "alias":
+                raise ValueError(f"Unbound Lumen display channel {key!r}")
+            if kind == "emission" and v == self.opening.get(key):
+                continue
             for e in entries:
                 typ = e["kind"]
                 ref = e.get("ref")
@@ -359,10 +366,13 @@ class Scene:
                 packet.pop(name)
             else:
                 self.pose_delta[name] = packet[name]
+        pictures = {row[2] for row in materials.values()}
         if len(self.picture_cache) > 64:
-            active = {row[2] for row in materials.values()}
+            # The previous packet may still be in the editor socket.
+            active = pictures | self.previous_pictures
             for token in self.files - active:
                 (self.folder / (token + ".png")).unlink(missing_ok=True)
             self.files.intersection_update(active)
             self.picture_cache.clear()
+        self.previous_pictures = pictures
         return packet

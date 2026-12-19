@@ -107,6 +107,9 @@ def main(argv=None):
         log = ep.log
         ep = start_episode(ep, manifest, a.resume)
         prepare_camera(ep, manifest)
+        if ep.continuous:
+            ep.wall["start"] = time.time()
+            ep._cp_at = time.monotonic()
         log.commit()
         if ep.s["over"] is None:
             if robot is not None:
@@ -130,9 +133,19 @@ def serve(ep, robot, C):
     bad = 0
     timeout = C.get("agent_timeout_s")
     die_after = int(os.environ.get("ROBOAIDE_TEST_DIE_AFTER_CALL", "0"))
-    while True:
+    deadline = time.monotonic() + timeout if timeout is not None else float("inf")
+    while ep.s["over"] is None:
         try:
-            msg = robot.recv(timeout, rpc.ROBOT_REQ)
+            if ep.continuous and ep._handed is not None:
+                try:
+                    msg = robot.recv(0, rpc.ROBOT_REQ)
+                except rpc.Timeout:
+                    if time.monotonic() >= deadline:
+                        raise
+                    ep.idle_step()
+                    continue
+            else:
+                msg = robot.recv(timeout, rpc.ROBOT_REQ)
         except rpc.Timeout:
             ep.external_end("agent_timeout")
             return
@@ -171,6 +184,7 @@ def serve(ep, robot, C):
         except rpc.Closed:
             ep.external_end("agent_crash")
             return
+        deadline = time.monotonic() + timeout if timeout is not None else float("inf")
 
 
 def serve_listening(ep, path, test_die=False):
@@ -180,7 +194,6 @@ def serve_listening(ep, path, test_die=False):
     budget runs out while the model is thinking."""
     import selectors
     import socket
-    import time
 
     from .agent import rpc
     if os.path.exists(path):
@@ -196,10 +209,12 @@ def serve_listening(ep, path, test_die=False):
         while ep.s["over"] is None:
             left = None
             if ep._handed is not None:                          # the model is thinking: its time counts, and may use up the budget
-                left = max(0.0, ep.budget["time_s"] - ep.used() - (time.time() - ep._handed - ep._uncharged))
+                left = 0 if ep.continuous else ep.thinking_left()
             events = sel.select(left)
             if not events:
-                if ep.thinking_expired():
+                if ep.continuous:
+                    ep.idle_step()
+                elif ep.thinking_expired():
                     break
                 continue
             for key, _ in events:
@@ -209,8 +224,15 @@ def serve_listening(ep, path, test_die=False):
                     continue
                 chan = key.data
                 try:
-                    msg = chan.recv(30.0, rpc.ROBOT_REQ)
-                except (rpc.Closed, rpc.Timeout):
+                    msg = chan.recv(0 if ep.continuous else 30.0, rpc.ROBOT_REQ)
+                except rpc.Timeout:
+                    if ep.continuous:
+                        ep.idle_step()
+                        continue
+                    sel.unregister(chan.sock)
+                    chan.close()
+                    continue
+                except rpc.Closed:
                     sel.unregister(chan.sock)
                     chan.close()
                     continue
@@ -249,6 +271,10 @@ def serve_listening(ep, path, test_die=False):
                 if ep.s["over"] is not None:
                     break
     finally:
+        for key in list(sel.get_map().values()):
+            if key.data is not None:
+                key.data.close()
+        sel.close()
         srv.close()
         if os.path.exists(path):
             os.unlink(path)

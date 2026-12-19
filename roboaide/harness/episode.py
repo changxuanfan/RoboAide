@@ -1,11 +1,9 @@
 """One episode: time semantics, budget, motion, logs, checkpoints and termination. Used only in the sim server process (or
 in the in-process mode of tests and replay).
 
-Time semantics: while the robot thinks, the world stands still.
-  - The simulation advances only while something is happening in the world: a robot action is running or a wait is counting down. The
-    model's real reasoning time does not enter the simulation, and there is no fixed "thinking time".
-  - Observation calls (look, run_code, and tools the robot layer declares as not moving: get_state, check_motion...) do not advance the
-    simulation and count as calls as usual.
+New live Lumen and Cycles sessions advance the same physics loop between calls and during camera and Python work.
+Only the owner touches mutable physics. Recovery replays recorded step counts, independent of rendering and wall time.
+Scripted, legacy and stand-in controls advance on explicit actions and waits.
   - The resident is a passive body: he does not move by himself, speak or listen. The whole task is given at the start.
   - A tool runs in the physics loop until the robot layer says it is finished or the tool's time limit is exceeded.
   - done takes no budget; the episode ends right after the call. done returns only {"finished": true}.
@@ -143,6 +141,9 @@ class Episode:
     depth_archive = None  # Set only by the development batch runner for a selected archive.
     _replaying = False
     _check_depth_tail = False
+    continuous = False
+    _blocked_steps = 0
+    _repeat_blocked = 0
 
     def __init__(self, task, backend, log=None, realized=None, overrides=None, observation=None, tool_profile=None, budget=None,
                  *, debug=False):
@@ -160,7 +161,7 @@ class Episode:
         for k, v in (overrides or {}).items():                 # constant overrides recorded in the manifest
             self.C.table[k] = dict(self.C.table[k], value=v, source="manifest")
         self.realized = realized or {}
-        # The budget: time_s is simulated time plus the model's own time; wall_cap_s is the guard against a stuck run. Both come from the
+        # Continuous time limits the two clocks independently; wall_cap_s is the guard against a stuck run. Both come from the
         # manifest (the benchmark's constants unless a development run changed them). The number of calls is not limited.
         self.budget = dict(time_s=float(self.C.get("episode_budget_s")), wall_cap_s=float(self.C.get("wall_cap_s")))
         self.budget.update(budget or {})
@@ -265,23 +266,30 @@ class Episode:
             raise ValueError("Physics clock does not match the recorded 1 ms steps")
         self.log.frame(start + steps / 1000, b.motion_vector, self._visual_frame, self._layout, force)
 
-    def _checkpoint(self):
+    def _checkpoint(self, *, idle=False):
         """Zero saves every completed action with physics progress. Other intervals use wall time."""
         if (not self._checkpoints or self._replaying or self.log.mute or self.s["over"] is not None
                 or self._cp_at is None or self._cp_steps == self.s["steps"]
                 or time.monotonic() - self._cp_at < self._cp_every):
             return
         try:
+            if idle:
+                self.pause_clock(True)
+                self.last_hash = self.b.state_hash()
+                self.log.idle(self.cur_call, self.s["steps"], self.last_hash)
             self.log.checkpoint(self.capture(), self.last_hash)
             self._cp_steps = self.s["steps"]
         except Exception as exc:
             # A failed optional snapshot must not invalidate an already committed call.
             self.log.note("recovery_save_failed", call=self.cur_call, error=type(exc).__name__)
         self._cp_at = time.monotonic()
+        if idle:
+            self.pause_clock(False)
 
     def hello(self):
         """The opening message for the robot agent: the public task content, the tools, the budget. Nothing private."""
-        self._handed = time.time()                              # the model's own time runs from here to its first call
+        if self._handed is None:
+            self._handed = time.time()                          # the model's own time runs from here to its first call
         p = self.task.public_payload()
         p["manual"] = (p.get("manual") or "") + ("\n\n" if p.get("manual") else "") + self.manual
         p.update(tool_profile=self.profile, budget=dict(self.budget), profile_kind=self.profile_kind, cameras=self.cameras.public(), observation=self.observation)
@@ -292,8 +300,43 @@ class Episode:
         return self.b.t - self.s["t0"]
 
     def used(self):
-        """Budget used so far, seconds: simulated time plus the model's own time."""
+        """Continuous runs have independent limits on simulation and model time."""
+        if self.continuous:
+            return max(self.sim_time(), self.s["model_s"])
         return self.sim_time() + self.s["model_s"]
+
+    def thinking_left(self):
+        model = self.s["model_s"]
+        if self._handed is not None:
+            model += max(0., time.time() - self._handed - self._uncharged)
+        spent = max(self.sim_time(), model) if self.continuous else self.sim_time() + model
+        return max(0., self.budget["time_s"] - spent)
+
+    def idle_step(self):
+        """One owner for all mjData writes. Poll the command socket between steps."""
+        if self._handed is None or self.thinking_expired():
+            return
+        reason = self._advance(.001, background=True)
+        if reason or time.time() - self.wall["start"] >= self.budget["wall_cap_s"]:
+            self.pause_clock(True)
+            self.external_end(reason or "wall_cap")
+        elif self._cp_every > 0:
+            self._checkpoint(idle=True)
+
+    def during(self, work, *, camera=False):
+        """Run one isolated blocking operation while the owner keeps stepping."""
+        if not self.continuous or self._replaying or self.s["over"] is not None:
+            return work()
+        from concurrent.futures import ThreadPoolExecutor
+        start = self.s["steps"]
+        with ThreadPoolExecutor(1, thread_name_prefix="observation") as pool:
+            future = pool.submit(work)
+            reason = self._advance(float("inf"), until=future.done, background=True, camera=camera)
+            result = future.result()
+        self._blocked_steps += self.s["steps"] - start
+        if reason:
+            self._end(reason)
+        return result
 
     # ---------------- events ----------------
     def event(self, src, kind, **kw):
@@ -319,15 +362,16 @@ class Episode:
         return out
 
     # ---------------- physics loop ----------------
-    def _advance(self, seconds, until=None):
+    def _advance(self, seconds, until=None, *, background=False, camera=False):
         b, s = self.b, self.s
         t_end = b.t + seconds - 1e-9
-        t_max = s["t0"] + self.budget["time_s"] - s["model_s"]      # the model's time does not run during a call
+        t_max = s["t0"] + self.budget["time_s"] - (0 if self.continuous else s["model_s"])
+        reason = None
         pc = time.perf_counter
         w0 = pc()
         acc = 0.0
         step = b.step
-        submit = self._stream if not self._replaying and not self.log.mute else None
+        submit = self._stream if not camera and not self._replaying and not self.log.mute else None
         while s["over"] is None and b.t < t_end:
             if until is not None and until():
                 break
@@ -337,7 +381,7 @@ class Episode:
             s["steps"] += 1
             if b.unstable:                                    # the physics diverged (NaN / exploding velocities): end this episode now, and record the reason
                 self.event("harness", "sim_unstable", steps=s["steps"])
-                self._end("sim_unstable")
+                reason = "sim_unstable"
                 break
             t = b.t
             if t >= s["next_input"]:
@@ -347,11 +391,15 @@ class Episode:
             if s["steps"] % MOTION_STEPS == 0:
                 self._frame()
             if t >= t_max and s["over"] is None and not s["done"]:
-                self._end("budget_time")
-        if self._stream and not self._replaying and not self.log.mute and s["over"] is None:
+                reason = "budget_time"
+                break
+        if reason and not background:
+            self._end(reason)
+        if submit and not background and s["over"] is None:
             self._stream(b, endpoint=True)
         self.wall["step"] += acc
         self.wall["loop"] += pc() - w0
+        return reason
 
     def _record_sounds(self):
         for event in self.b.drain_events():
@@ -422,6 +470,8 @@ class Episode:
             s["calls"] += 1
         self.cur_call = s["calls"] if counted else s["calls"] + 1
         t0 = b.t
+        start_step = s["steps"]
+        self._blocked_steps = 0
         shots = None
         if err is None and not spec.get("harness") and "cameras" in args:
             args = dict(args)
@@ -453,10 +503,10 @@ class Episode:
                     from .run_code import EgressProxy, run_code_net
                     if getattr(self, "_egress", None) is None:
                         self._egress = EgressProxy(self.log.dir)
-                    result = run_code_net(args["code"], os.path.join(self.log.dir, WORKSPACE), self._egress, timeout_s=args.get("timeout_s"))
+                    result = self.during(lambda: run_code_net(args["code"], os.path.join(self.log.dir, WORKSPACE), self._egress, timeout_s=args.get("timeout_s")))
                     self.event("robot", "run_code_usage", **(result.get("usage") or {}))
                 else:
-                    result = run_code(args["code"], os.path.join(self.log.dir, WORKSPACE), self.C.get("run_code_wall_s"))
+                    result = self.during(lambda: run_code(args["code"], os.path.join(self.log.dir, WORKSPACE), self.C.get("run_code_wall_s")))
             elif tool == "wait":
                 self._advance(float(args["seconds"]))
                 result = dict(ok=True, waited_s=float(args["seconds"]))
@@ -466,7 +516,14 @@ class Episode:
                 self._done()
                 result = dict(finished=True)
             else:
-                ok, why = b.robot.start(tool, args)
+                if self.continuous and not self._replaying and tool == "robot" and args.get("op") == "depth":
+                    b._during_depth = self.during
+                    try:
+                        ok, why = b.robot.start(tool, args)
+                    finally:
+                        del b._during_depth
+                else:
+                    ok, why = b.robot.start(tool, args)
                 if ok:
                     limit = float(spec.get("timeout_s", self.C.get("tool_timeout_s")))
                     self._vmax, k0 = 0.0, s["steps"]
@@ -490,6 +547,12 @@ class Episode:
                             result["camera_error"] = e2
                 else:
                     result = dict(ok=False, error=why)
+        if self._replaying and self._repeat_blocked:
+            self._advance(self._repeat_blocked / 1000)
+        if self.continuous and tool == "robot" and isinstance(args, dict) and args.get("op") == "depth":
+            if result and result.get("ok") and "t" in result:
+                stamp = result["t"]
+                result.update(t=round(stamp-s["t0"], 3), age_s=round(max(0., b.t-stamp), 3))
         if not self._replaying and s["over"] is None and time.time() - self.wall["start"] > self.budget["wall_cap_s"]:
             self._end("wall_cap")                               # record an external time limit
         if self.guard and result is not None and not (spec or {}).get("harness"):
@@ -517,6 +580,7 @@ class Episode:
         self._log_call(dict(call=self.cur_call, counted=counted, tool=tool, key=key,
                             args=args if shots is None else dict(args, cameras=shots), response=resp,
                             t0=round(t0, 4), t1=round(b.t, 4), wall_s=round(time.time() - w0, 4),
+                            **(dict(control_step=start_step, blocked_steps=self._blocked_steps) if self.continuous else {}),
                             model_s=s["model_s"],
                             calls=s["calls"], steps=s["steps"], over=s["over"], state_hash=self.last_hash))
         s["last_key"], s["last_resp"] = key, (copy.deepcopy(resp) if key is not None else None)
@@ -525,16 +589,17 @@ class Episode:
             self._finish_recording()
         if counted and self._checkpoints:
             self._checkpoint()
-        self._handed = time.time()
+        self._handed = time.time() if s["over"] is None else None
         return resp
 
     def pause_clock(self, on):
         """Stop (on=True) or restart charging the model's own time. The runner stops it while the model tool is not running: a
         crashed tool being restarted, a model service that is down."""
         if on and self._handed is not None:
-            self.s["model_s"] += max(0.0, time.time() - self._handed)
+            self.s["model_s"] += max(0.0, time.time() - self._handed - self._uncharged)
+            self._uncharged = 0.0
             self._handed = None
-        elif not on and self.s["over"] is None:
+        elif not on and self.s["over"] is None and self._handed is None:
             self._handed = time.time()
 
     def uncharge(self, seconds):
@@ -547,7 +612,7 @@ class Episode:
         s, now = self.s, time.time()
         if s["over"] is not None or self._handed is None:
             return s["over"] is not None
-        if self.used() + (now - self._handed - self._uncharged) < self.budget["time_s"]:
+        if self.thinking_left() > 0:
             return False
         s["model_s"] += max(0.0, now - self._handed - self._uncharged)
         self._handed, self._uncharged = None, 0.0
@@ -641,7 +706,7 @@ class Episode:
 
     # ---------------- checkpoints ----------------
     def capture(self):
-        """Collect a fresh state only at a committed online call boundary."""
+        """Collect state at a committed call or idle boundary."""
         return dict(backend=self.b.capture(), scene=self._recovery_scene(), episode=copy.deepcopy(self.s), cur_call=self.cur_call,
                     warm_hand=getattr(self, "_warm_hand", False),
                     wall_step=self.wall["step"], wall_loop=self.wall["loop"],
@@ -674,6 +739,7 @@ class Episode:
         finally:
             self._replaying = False
             self._recorded_result = None
+            self._repeat_blocked = 0
 
     def _repeat_depth(self, row):
         """Recompute a retained depth call without overwriting what the agent saw."""
@@ -713,6 +779,14 @@ class Episode:
         self.log.mute, bad = mute, []
         for row in audit_rows:
             self.last_hash = None
+            target = row.get("control_step", row.get("steps", self.s["steps"]) if row["tool"] == "<external>" else self.s["steps"])
+            gap = target - self.s["steps"]
+            self._repeat_blocked = row.get("blocked_steps", 0)
+            if gap < 0 or self._repeat_blocked < 0 or target + self._repeat_blocked > row.get("steps", target):
+                raise ValueError("Invalid continuous clock boundary")
+            if gap:
+                self._handed = None
+                self._advance(gap / 1000, background=True)
             if row["tool"] == "<external>":
                 self.s["model_s"] = float(row.get("model_s", self.s["model_s"]))
                 self.external_end(row["over"], row["args"].get("detail", ""))
@@ -733,7 +807,8 @@ class Episode:
                 if row.get("over") == "wall_cap" and self.s["over"] is None:
                     self._end(row["over"])
             # A skipped call has no replayed hash, even if the current state happens to match.
-            if self.last_hash is None or self.last_hash != row.get("state_hash"):
+            if (self.last_hash is None or self.last_hash != row.get("state_hash")
+                    or self.s["steps"] != row.get("steps", self.s["steps"])):
                 bad.append((row["call"], row.get("state_hash"), self.last_hash))
         self.log.mute = False
         self.hash_mismatch = bad

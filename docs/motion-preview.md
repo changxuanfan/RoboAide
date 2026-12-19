@@ -11,6 +11,14 @@ Open `head-view/review.mp4`. A second file, `preview.json`, identifies the camer
 
 For batch export and resume, see [the suite launcher](codex.md#review). The low-level command also accepts `--samples 1` through `--samples 6` to override the recorded sample count, and `--cache DIR` to reuse a local library of prepared assets. Neither option changes the recording.
 
+## Resume long MP4 exports
+
+Repeat the same command with the same recording, destination and options. Each renderer streams one frame at a time. Lumen transfers RGB through shared memory and Cycles uses an uncompressed PNG intermediate for its display transform. FFmpeg encodes the composed frame once.
+
+The encoder closes a segment after about four minutes of render work at a frame boundary. A hidden sibling folder holds the committed parts and a hash-checked progress file. Allow space for the parts and the assembled movie during finalization. A failure can cost the current segment. The next run reads the timeline from the opening, renders the opening and up to eight preceding frames to warm camera history, and resumes at the first missing frame. Temporal lighting can differ slightly across a restart. FFmpeg joins the segments without transcoding and decodes the result to check the frame count before publication. Successful publication removes the parts. Numbered JPEG exports do not use this mechanism.
+
+For an indication of resource needs, two short D02-06 tests used the same 17-frame recording on Linux with an A100. Peak process-tree PSS was 5.58 GiB for prepared Lumen and 8.47 GiB for two-sample CUDA Cycles. Peak whole-card usage was 3.23 and 5.88 GiB respectively. Measurements were sampled about once a second. This trial included restarting Lumen after five committed frames. A larger world, a cold import or other camera settings can require much more memory.
+
 ## Reuse one recording with two renderers
 
 Cycles works without Unreal. To add Lumen, first [configure the local Unreal bridge](lumen.md). Prepare the recording's opening once and export both videos from the same archive.

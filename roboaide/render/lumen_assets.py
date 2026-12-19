@@ -12,7 +12,7 @@ from pathlib import Path
 
 from roboaide import paths
 
-from .blender import _screen_images, prepare_scene
+from .scene_inputs import prepare_scene, screen_images
 from .visual_channels import physical_look
 
 
@@ -111,9 +111,14 @@ def prepare(folder, backend, source, state, leases=None, *, allow_build=False):
     look = source.look if source.look is not None else source.look_fn(backend)
     look = physical_look(backend, look)
     look["machine"] = dict(look.get("machine") or {}, device="cpu")
+    # An infinite environment is a Blender world shader, absent from GLB.
+    # Give just that panorama a distant visual surface in the Lumen pack.
+    look = presets.daylight(look)
+    if look.get("env_view") and not look.get("backdrop"):
+        look = dict(look, backdrop=dict(look["env_view"], center=(0, 0, 1.5), ground_z=-200., radius=160.))
     exp, machine = prepare_scene(backend.model, str(folder), look)
     spec = json.loads((folder / "static.json").read_bytes())
-    state = _screen_images(state)
+    state = screen_images(state)
     cache = cache_root()
     cache.mkdir(parents=True, exist_ok=True)
     key = fingerprint(folder, spec, state)

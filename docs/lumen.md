@@ -1,8 +1,10 @@
 # Lumen for live observations and offline review
 
-The Lumen camera is an opt-in development backend for Linux. The default observation preset still uses Blender Cycles. Use a separate batch for Lumen because the images and timing can change an agent's decisions. The agent sees the usual mounted camera tools. No images are sent without a request.
+New live line-up robot sessions use Unreal Lumen by default on Linux. Select `--renderer cycles` for on-demand Cycles. The mounted camera tools are identical. Images are returned only on request.
 
 ## Local setup
+
+The frame transport changed with continuous sessions. Rebuild the bundled bridge when updating from the old file-based protocol. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
 
 1. Install the [simulator](install.md) and run `./ra verify`.
 2. Provide a local Unreal Engine 5.9 Linux editor, a working Vulkan SM6 driver, the engine's build tools and its runtime libraries. The project under `accelerators/lumen/RaFrame` contains only the observation bridge. Obtain the editor and its dependencies separately. RoboAide does not download or redistribute Unreal Engine. Use a GPU with enough free VRAM for the scene. The full house can take tens of minutes to import and requires much more memory than a single room. Startup allows up to an hour for a multi-chunk UE import. The normal 30 second response limit applies after the opening. Each process uses a temporary UE project with editor autosave disabled. This setting has no effect on benchmark recovery or the user's editor projects.
@@ -40,11 +42,11 @@ Packs default to `$XDG_CACHE_HOME/roboaide/lumen` or `~/.cache/roboaide/lumen`. 
 ## Timing and storage
 
 - Cycles preloads the world and primes the settled head camera before Codex connects. A repeated unchanged mounted view can reuse the latest JPEG and its exposure history. Moving a camera or changing a display invalidates the still.
-- A single Lumen consumer takes another snapshot as soon as it can use new physics state. One action endpoint may wait while the consumer is busy. The stream has no fixed sampling frequency. It never drops a physics step or Motion sample. A paused world does not produce duplicate frames.
+- A worker submits the most recent world snapshot whenever a slot is free. One pending endpoint can be replaced. The editor receives ordered messages over a private Unix socket and writes to two fixed shared RGB slots. No fixed FPS cap is imposed. Motion recording remains independent at 20 Hz.
 - One completed JPEG is retained. The caller owns its byte reference until the requested file is written. A head view up to one simulated second old can be returned when camera and body changes are below the motion thresholds and device channels still match. The tool reports its capture time. A stale observation, different resolution, changed display or different camera requests an exact frame and waits. Wrist cameras use exact views. A failed renderer raises an error.
 - The online consumer owns a private physics copy for visual queries and clothing. Detailed garment fitting runs when the resident is near the camera frustum. Reflections can use the bone-driven pose outside that margin. Offline rendering fits each sampled pose, including those outside the frustum.
-- The physics clock pauses during model inference. Sound is recorded in the timeline. Heat drives visible device changes. Human reviewers use the video. Only requested RGB and depth are kept in Debug archives. No history of unsolicited frames is archived.
-- Frame service time, agent waiting time and physics throughput are separate measurements. Stream metrics exclude the opening and count renders over one second as late. The average service rate does not guarantee a fresh frame in each wall-clock second.
+- Online physics continues during model inference, RGB and depth work and agent Python. The simulator owns all mutable world state. Cameras use frozen snapshots. Explicit model suspension, initialization and recovery are excluded. Scripts and deterministic renderer controls retain step-driven execution. Debug keeps requested RGB and depth images. Unrequested images are never archived.
+- For single-frame latency use the stream timings. Several frames can overlap, so use completed frames divided by elapsed wall time for throughput. Simulation time is independent of real time. The faster of the two episode clocks (model and simulated) sets the budget used.
 
 ## Memory during import
 
@@ -63,9 +65,9 @@ Keep one sealed `.tar` for the whole episode. For example, to render an individu
 ./ra render --recording recording.tar --video-renderer both
 ```
 
-The archive contains the complete 20 Hz pose track, the initial appearance, changes to lights, displays and liquids, and supporting metadata. The pose track and visual changes are stored separately inside this one file to avoid duplicating unchanged values. Both renderers read them together. The live 10 second camera history and the recovery file are independent of the archive. The latest snapshot is replaced at an eligible action boundary after five minutes of wall time. It is excluded from the sealed file.
+The archive contains the complete 20 Hz pose track, the initial appearance, changes to lights, displays and liquids, and supporting metadata. The pose track and visual changes are stored separately inside this one file to avoid duplicating unchanged values. Both renderers read them together. The single completed camera image and the rolling recovery file are independent of the archive. The next eligible idle step or call replaces the snapshot after five minutes of wall time. It is excluded from the sealed file.
 
-For a batch, use `--renderer` to identify the online batch. Independently select the video backend with `--video-renderer cycles` (default), `lumen` or `both`. Leave out `--renderer lumen` for a batch recorded with Blender. The two videos are stored under different settings directories.
+For a batch, use `--renderer` to identify the online batch. Independently select the video backend with `--video-renderer cycles` (default), `lumen` or `both`. Use `--renderer cycles` for a batch recorded with Blender. The two videos are stored under different settings directories.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 ./ra render --tasks pilot --renderer lumen --video-renderer both
@@ -97,7 +99,27 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
 
 The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks image age and the single-frame limit. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
 
-## Reference measurements
+## Reproducible comparisons
+
+Run `python tools/verify_lumen.py D02-06 --wait 2.1 --readback pipeline`. Repeat with `serial` and `async` on the same GPU. Divide `delivered` by `wall_s` for wall-clock throughput. The control deliberately advances the same number of steps in each run. The serial diagnostic uses one request. The default pipeline overlaps two requests with synchronous pixel readback. The async trial also stages the GPU copy on the render thread.
+
+To inspect matching camera views without a model, run `python tools/verify_views.py all out/angles` and repeat with `--renderer cycles`. Both runs turn the camera in four forward directions at three pitches around the settled head. Choose a new output path for a new comparison.
+
+## Frame delivery measurements
+
+The same Linux EPYC 7V12 host and A100 40 GB cards ran 4,060 steps per trial with a prepared opening. This test holds action timing fixed. It covers two movements and one 2.1 second simulated wait, followed by camera requests. Timing excludes startup. The last state and the Motion hash matched the control for every trial. These are short samples with different CPU affinities, not a minimum FPS guarantee.
+
+| Opening | Method | New frames | Wall s | Delivered FPS | Slowest frame ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| D02-06 | Serial | 97 | 9.84 | 9.86 | 179 |
+| D02-06 | Pipeline | 176 | 10.23 | 17.20 | 210 |
+| D02-06 | Async GPU copy | 156 | 10.68 | 14.61 | 164 |
+| X01-02 | Pipeline | 522 | 36.44 | 14.33 | 428 |
+| X01-02 | Async GPU copy | 345 | 35.76 | 9.65 | 472 |
+
+The product of FPS and individual frame latency may exceed one because work overlaps. For HOME the default produced more frames, while the async GPU copy completed the same amount of simulation slightly sooner. The simulation ran well below real time in both cases. The two shared RGB slots reserve 11.87 MiB total, including room for up to 1920 by 1080 pixels. The editor retains at most three mounted view histories. The rest of the working set depends on assets, camera activity, physics and GPU drivers.
+
+## Earlier baseline before pipelining
 
 One short run per opening on Linux x86-64, EPYC 7V12 and A100 40 GB, using UE 5.9 software Lumen with prepared assets. The camera observed the start and two base moves or waits. The median includes the simulator, offscreen editor and worker processes during motion, with shared RAM apportioned by Linux PSS. The VRAM column covers the entire card, including background usage. Samples can miss brief peaks. Varying cache warmth, CPU affinity and concurrent jobs affect these results.
 

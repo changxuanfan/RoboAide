@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,7 @@ from roboaide import acceleration
 OPENINGS = ("d01-20", "d02-06", "d03-20", "d04-08", "d05-16", "d06-22", "x01-02")
 
 
-def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64):
+def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64, readback="pipeline"):
     from roboaide.harness import records, runner, server
 
     images = "lumen" if online else "blender"
@@ -39,6 +40,7 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
     ep = runner.build_episode(folder, manifest, prewarm=online)
     try:
         ep = server.start_episode(ep, manifest, False)
+        ep.continuous = False  # Identical simulated step counts for paired renderer trials.
         ep.pause_clock(True)
         cam = ep.cameras
         backend = ep.b
@@ -51,6 +53,8 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
                 raise RuntimeError("Camera startup changed simulation state or counters")
             if prepare:
                 return dict(ready=True, assets=str(backend.images.pack))
+            backend.images.pipeline = readback != "serial"
+            backend.images.editor.asynchronous = readback == "async"
             head = next(n for n in cam.robot if "head" in n)
 
         def call(name, args):
@@ -61,6 +65,7 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
 
         if online:
             call("look", dict(cameras=[head]))
+        start = time.monotonic()
         for _ in range(2):
             if backend.info["robot"] == "tiago_dual":
                 call("robot", dict(op="base_velocity", data=dict(vx=0.08, vy=0.0, wz=0.08, duration=0.65)))
@@ -86,6 +91,8 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
                 raise RuntimeError("Stale or oversized frame history")
             report.update(
                 retained=len(history),
+                wall_s=time.monotonic()-start,
+                delivered=backend.images.stream.complete-1,
                 age=backend.t - backend.images.observed_at,
                 look_wall_s=list(cam.wall),
                 stream=dict(backend.images.metrics),
@@ -112,6 +119,7 @@ def main():
     parser.add_argument("--episode", type=int)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--cache-gib", type=int, default=64)
+    parser.add_argument("--readback", choices=["serial", "pipeline", "async"], default="pipeline")
     args = parser.parse_args()
     if not 0 <= args.wait <= 60:
         parser.error("Use a wait from 0 to 60 seconds")
@@ -131,7 +139,7 @@ def main():
         task, ordinal = offline._opening(key, args.episode)
         with tempfile.TemporaryDirectory(prefix="lumen-check-") as tmp:
             print("Testing", key, flush=True)
-            options = dict(robot=args.robot, threads=args.threads, cache_gib=args.cache_gib)
+            options = dict(robot=args.robot, threads=args.threads, cache_gib=args.cache_gib, readback=args.readback)
             if args.prepare:
                 print(exercise(task, ordinal, Path(tmp), True, 0, prepare=True, **options), flush=True)
                 continue

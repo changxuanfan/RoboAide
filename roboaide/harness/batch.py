@@ -110,7 +110,7 @@ def gpu_notes(cfg, table=None):
                 notes.append(f"GPU {g}: not listed by nvidia-smi (it lists {sorted(table)})")
             continue
         total, free = table[g]
-        per_worker = LUMEN_GPU_GB if dev.get("images") == "lumen" else RENDER_GPU_GB
+        per_worker = LUMEN_GPU_GB if dev.get("images", "lumen") == "lumen" else RENDER_GPU_GB
         need = k * per_worker
         notes.append(f"GPU {g}: {k} episode(s) at a time take about {need:.0f} GB for rendering; it has {total:.0f} GB, {free:.0f} GB free now"
                      + (f". NOT ENOUGH: about {int(free // per_worker)} fit" if need > free else ""))
@@ -405,10 +405,11 @@ def run(cfg, tasks_root, binaries=None, say=print, before_start=None):
         if before_start and len(done) < len(eps):
             # A real model probe may incur cost. Check the selected renderer first.
             from .observe import require_blender
-            if any(cfg["dev"].get("images", "blender" if e["robot"] != config.STAND_IN else None) == "blender"
+            if any(cfg["dev"].get("images", "lumen" if e["robot"] != config.STAND_IN else None) == "blender"
                    for e in eps if config.episode_name(e) not in done):
                 require_blender()
-            if cfg["dev"].get("images") == "lumen":
+            if any(cfg["dev"].get("images", "lumen" if e["robot"] != config.STAND_IN else None) == "lumen"
+                   for e in eps if config.episode_name(e) not in done):
                 from roboaide.render.lumen import installation
                 installation()
             before_start(cfg)

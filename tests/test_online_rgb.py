@@ -30,12 +30,12 @@ class OnlineRGB(unittest.TestCase):
             raw = runner.scene_options(task)
             self.assertEqual(raw['robot'], row['robot'])
             self.assertNotIn('images', raw)
-            self.assertEqual(runner._online_options(task), raw | {'images': 'blender'})
+            self.assertEqual(runner._online_options(task), raw | {'images': 'lumen'})
             self.assertNotIn('images', runner._online_options(task, {'robot': 'standin'}))
         for scene in ('s02', 's06', 'home', 's04'):
             task = NS(meta={}, scene=scene)
-            self.assertEqual(runner._online_options(task).get('images'), 'blender' if scene in ('s04', 's06') else None)
-            self.assertEqual(runner._online_options(task, {'robot': 'g1'}, formal=True)['images'], 'blender')
+            self.assertEqual(runner._online_options(task).get('images'), 'lumen' if scene in ('s04', 's06') else None)
+            self.assertEqual(runner._online_options(task, {'robot': 'g1'}, formal=True)['images'], 'lumen')
             for choice in ('mujoco', 'mujoco_proxy', None, '', 'other'):
                 override = dict(robot='g1', images=choice)
                 with self.assertRaises(ValueError):
@@ -74,7 +74,7 @@ class OnlineRGB(unittest.TestCase):
             check.assert_not_called()
 
     def test_resume_failures_before_rewind_and_model(self):
-        run, m = self.prepare(robot_agent={'kind': 'codex'})
+        run, m = self.prepare(robot_agent={'kind': 'codex'}, scene_options={'images':'blender'})
         path = Path(run) / records.MANIFEST
         options = m['scene']['options']
         with (patch.object(records.EpisodeRecords, 'rewind') as rewind, patch('importlib.util.find_spec', return_value=None),
@@ -127,7 +127,7 @@ class OnlineRGB(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'dev.images'):
                 cli.main(['run', 'pilot.yaml', '--images', choice])
         raw = dict(name='test', scene='s02', select={'tasks': ['d02-06']}, models={'pilot': dict(harness='codex', model='unused')},
-                   machine={'runs_dir': str(self.root)}, dev={'profile': 'standard'})
+                   machine={'runs_dir': str(self.root)}, dev={'profile': 'standard', 'images': 'blender'})
         for choice in ('', None, 'unknown'):
             with self.assertRaisesRegex(config.ConfigError, 'dev.images'):
                 config.validate(dict(raw, dev={'images': choice}), ['d02-06'], ['tiago_dual'])

@@ -532,7 +532,26 @@ class LineupLayer:
         ray = np.stack([u / f, -v / f, -np.ones_like(u)], -1).reshape(-1, 3)                        # camera frame: x right, y up, looking along -z
         along = 1.0 / np.linalg.norm(ray, axis=1)                                                    # cosine between each ray and the optical axis
         world = np.ascontiguousarray((ray * along[:, None]) @ d.cam_xmat[ci].reshape(3, 3).T)
-        dist = cast_rays(m, d, np.array(d.cam_xpos[ci], float), world, housing(m, ci), float(hi) / float(along.min()) + 0.01, getattr(self.b, "depth_threads", None))
+        turn = self.picture_orientation(cam)
+        intrinsics, transform = self._K(cam, w, h, fovy), self._cam_T(cam).tolist()
+        during = getattr(self.b, "_during_depth", None)
+        if during:
+            # Ray casting uses MuJoCo's mutable scratch stack. Never hand it the live world.
+            import copy
+            if not hasattr(self.b, "_depth_copy"):
+                model_copy = copy.copy(m)
+                self.b._depth_copy = model_copy, mujoco.MjData(model_copy)
+            model_copy, data_copy = self.b._depth_copy
+            for field in ("geom_rgba", "geom_size", "geom_aabb", "geom_rbound", "geom_contype", "geom_conaffinity"):
+                np.copyto(getattr(model_copy, field), getattr(m, field))
+            mujoco.mj_copyData(data_copy, model_copy, d)
+            m, d = model_copy, data_copy
+
+        def cast():
+            return cast_rays(m, d, np.array(d.cam_xpos[ci], float), world, housing(m, ci),
+                             float(hi) / float(along.min()) + 0.01, getattr(self.b, "depth_threads", None))
+
+        dist = during(cast) if during else cast()
         z = np.where(dist >= 0, dist * along, np.inf).astype(np.float32).reshape(h, w)
         gone = (z < lo) | ~np.isfinite(z)                           # too near to be matched, or nothing met by the ray
         k = CAM.depth_error(self.rob.name, cam) if DEPTH_ERROR else 0.0
@@ -544,7 +563,6 @@ class LineupLayer:
             gone |= q <= 0                                                                      # a disparity not above zero: no value (far beyond any room)
             z = (np.where(gone, 0.0, z) / np.where(gone, 1.0, q)).astype(np.float32)
         z[gone] = np.nan
-        turn = self.picture_orientation(cam)
         z = np.ascontiguousarray(np.rot90(z, turn[0]))
         self._nd = getattr(self, "_nd", 0) + 1
         import os
@@ -556,14 +574,14 @@ class LineupLayer:
             os.makedirs(os.path.join(ws, "images"), exist_ok=True)
             np.save(os.path.join(ws, rel), z)
             if getattr(self.b, "record_depth", None) is not None:
-                self.b.record_depth(rel, z, float(self.d.time))
+                self.b.record_depth(rel, z, float(d.time))
         valid = np.isfinite(z)
-        return _plain(dict(ok=True, call_id=cid, camera=cam, path=rel, t=round(float(self.d.time), 3), shape=list(z.shape), dtype="float32", unit="m (z along the optical axis)",
+        return _plain(dict(ok=True, call_id=cid, camera=cam, path=rel, t=round(float(d.time), 3), shape=list(z.shape), dtype="float32", unit="m (z along the optical axis)",
                            invalid="NaN (nearer than %.3g m, or nothing met within %g m)" % (lo, hi), valid_fraction=round(float(valid.mean()), 4), nearest_m=lo,
                            turned_quarters=turn[0], up_in_picture_deg=turn[1],
                            error=("reported = true / (1 + e x true), e drawn anew for every pixel with rms %.3g per m: an rms error of about %.3g m x (distance in m)^2, no farthest distance"
                                   % (CAM.depth_error(self.rob.name, cam), CAM.depth_error(self.rob.name, cam))) if DEPTH_ERROR else "none",
-                           intrinsics=self._K(cam, w, h, fovy), T_base_cam=self._cam_T(cam).tolist(), model=model))
+                           intrinsics=intrinsics, T_base_cam=transform, model=model))
 
     # ------------------------------------------------------------------ state (for the model)
     def model_state(self):

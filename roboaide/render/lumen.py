@@ -5,14 +5,17 @@ import hashlib
 import io
 import json
 import math
+import mmap
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 import zlib
 from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +25,7 @@ from PIL import Image
 
 from roboaide.paths import ROOT
 
-from .blender import _screen_images
+from .scene_inputs import screen_images
 from .visual_channels import recorded_state
 
 MAX_AGE = 1.0
@@ -48,7 +51,7 @@ class Capture:
 
 
 class ImageStream:
-    """One in-flight request and one replaceable pending request, with exact reads."""
+    """Up to two in-flight frames and one replaceable pending snapshot."""
 
     def __init__(self, draw):
         self.draw = draw
@@ -56,7 +59,8 @@ class ImageStream:
         self.last_capture = None
         self.can_submit = threading.Event()
         self.can_submit.set()
-        self.pending = self.active = self.error = None
+        self.pending = self.error = None
+        self.active = set()
         self.dropped = 0
         self.complete = 0
         self.stopping = False
@@ -87,7 +91,7 @@ class ImageStream:
             jpg = self._lookup(key)
             if jpg is not None:
                 return jpg
-            known = key == self.active or (self.pending and key == self.pending.key)
+            known = key in self.active or (self.pending and key == self.pending.key)
         if not known:
             request = snapshot()
             with self.cv:
@@ -109,18 +113,43 @@ class ImageStream:
                         return jpg
                     self.cv.wait()
 
+    def _publish(self, item, result):
+        with self.cv:
+            self.active.remove(item.key)
+            if self.stopping:
+                return
+            try:
+                jpg = result.result() if isinstance(result, Future) else result
+                if not jpg:
+                    raise ValueError("Empty Lumen image")
+                self.complete += 1
+                self.frames.append((item.key, jpg))
+                self.last_capture = item
+            except Exception as exc:
+                self.error = exc
+            if not self.pending:
+                self.can_submit.set()
+            self.cv.notify_all()
+
     def _run(self):
         while True:
             with self.cv:
-                self.cv.wait_for(lambda: self.pending is not None or self.stopping)
-                if self.stopping:
+                self.cv.wait_for(lambda: self.stopping or self.error or
+                                 (self.pending is not None and len(self.active) < 2))
+                if self.stopping or self.error:
                     return
                 item, self.pending = self.pending, None
-                self.active = item.key
+                self.active.add(item.key)
             try:
-                jpg = self.draw(item)
-                if not jpg:
-                    raise ValueError("Empty Lumen image")
+                result = self.draw(item)
+                if isinstance(result, Future):
+                    # The editor's one FIFO receiver finishes frames in submission order.
+                    result.add_done_callback(lambda f, capture=item: self._publish(capture, f))
+                    with self.cv:
+                        if not self.pending and len(self.active) < 2:
+                            self.can_submit.set()
+                else:
+                    self._publish(item, result)
             except Exception as exc:
                 with self.cv:
                     self.error = exc
@@ -128,16 +157,6 @@ class ImageStream:
                 return
             finally:
                 item.discard()
-            with self.cv:
-                self.active = None
-                if self.stopping:
-                    return
-                self.complete += 1
-                if not self.pending:
-                    self.can_submit.set()
-                self.frames.append((item.key, jpg))
-                self.last_capture = item
-                self.cv.notify_all()
 
     def close(self):
         with self.cv:
@@ -172,6 +191,9 @@ def lens(camera, size):
     )
     hfov = math.degrees(2 * math.atan(size[0] / size[1] * math.tan(math.radians(camera["fovy"]) / 2)))
     return dict(camera=[*(flip @ camera["pos"] * 100), *angles], hfov=hfov, size=list(size))
+
+
+SLOT_BYTES = 1920 * 1080 * 3
 
 
 class Editor:
@@ -282,39 +304,93 @@ class Editor:
             f"-abslog={folder}/engine.log",
             f"-ExecutePythonScript={script}",
         ]
-        with (folder / "console.log").open("wb") as log:
-            self.proc = subprocess.Popen(
-                args, cwd=editor.parents[3], env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
-            )
+        # Two fixed host slots. Each is owned until its reply has been consumed.
+        self.slots = threading.BoundedSemaphore(2)
+        self.readbacks = ThreadPoolExecutor(1, thread_name_prefix="RGB")
+        self.channel = self.reader = None
         self.seq = 0
+        self.asynchronous = False
+        self.timings = dict(frames=0, readback_ms=0., encode_ms=0., async_frames=0, transfer_ms=0.)
+        self.resources = ExitStack()
+        try:
+            # Containers often have a small /dev/shm. Reserve the entire mapping
+            # before UE sees it so an allocation failure cannot cause SIGBUS.
+            for place in ("/dev/shm", folder):
+                try:
+                    pixels = self.resources.enter_context(tempfile.NamedTemporaryFile(dir=place, delete_on_close=False))
+                    os.posix_fallocate(pixels.fileno(), 0, 2 * SLOT_BYTES)
+                    break
+                except OSError:
+                    if place == folder:
+                        raise
+            self.pixel_path = Path(pixels.name)
+            self.pixels = self.resources.enter_context(mmap.mmap(pixels.fileno(), 2*SLOT_BYTES, access=mmap.ACCESS_READ))
+            self.listener = self.resources.enter_context(socket.socket(socket.AF_UNIX))
+            env["RA_PIXELS"] = pixels.name
+            env["RA_SOCKET"] = "ra-" + os.urandom(24).hex()
+            self.listener.bind("\0" + env["RA_SOCKET"])
+            self.listener.listen(1)
+            with (folder / "console.log").open("wb") as log:
+                self.proc = subprocess.Popen(
+                    args, cwd=editor.parents[3], env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
+                )
+        except BaseException:
+            self.resources.close()
+            raise
 
-    def capture(self, packet):
-        self.seq += 1
-        if self.seq == 1 and self.assets is not None:
-            packet["save_assets"] = True
-        packet["seq"] = self.seq
+    def capture(self, packet, *, raw=False, pipeline=False):
+        self.slots.acquire()
+        try:
+            self.seq += 1
+            seq = self.seq
+            slot = seq % 2
+            root = self.folder
+            if self.channel is None:
+                self.listener.settimeout(1)
+                deadline = time.monotonic() + 600
+                while self.channel is None:
+                    try:
+                        self.channel = self.resources.enter_context(self.listener.accept()[0])
+                    except TimeoutError:
+                        if self.proc.poll() is not None or time.monotonic() > deadline:
+                            raise RuntimeError("UE failed to connect: " + (root / "console.log").read_text(errors="replace")[-1800:]) from None
+                self.reader = self.resources.enter_context(self.channel.makefile('rb'))
+                if self.assets is not None:
+                    packet["save_assets"] = True
+            if packet.get("layers"):
+                (root / "deform.bin").replace(root / f"deform{slot}.bin")
+            packet.update(seq=seq, asynchronous=self.asynchronous)
+            self.channel.settimeout(3600 if seq == 1 else 30)
+            self.channel.sendall(json.dumps(packet, allow_nan=False, separators=(",", ":")).encode() + b"\n")
+            future = self.readbacks.submit(self._receive, seq, tuple(packet["size"]), raw)
+        except BaseException:
+            self.slots.release()
+            raise
+        return future if pipeline else future.result()
+
+    def _receive(self, seq, size, raw):
+        try:
+            return self._read(seq, size, raw)
+        finally:
+            self.slots.release()
+
+    def _read(self, seq, size, raw):
         root = self.folder
-        path = root / "pending"
-        path.write_text(json.dumps(packet, allow_nan=False))
-        path.replace(root / "request.json")
-        reply = root / "reply.json"
-        # The connected house imports several large glTF files sequentially.
-        limit = 3600 if len(packet.get("chunks", ())) > 1 else 1500
-        deadline = time.monotonic() + (limit if self.seq == 1 else 30)
-        while not reply.exists():
-            if (root / "error.json").exists():
-                raise RuntimeError(json.loads((root / "error.json").read_text()))
-            if self.proc.poll() is not None or time.monotonic() > deadline:
-                with (root / "console.log").open("rb") as log:
-                    log.seek(max(0, os.fstat(log.fileno()).st_size - 6000))
-                    raise RuntimeError("UE exited or timed out: " + log.read().decode(errors="replace"))
-            time.sleep(0.002)
-        receipt = json.loads(reply.read_bytes())
-        reply.unlink()
-        if receipt["seq"] != self.seq:
+        message = self.reader.readline(65536)
+        if not message:
+            with (root / "console.log").open("rb") as log:
+                log.seek(max(0, os.fstat(log.fileno()).st_size - 2500))
+                raise RuntimeError("Unreal closed the frame channel: " + log.read().decode(errors="replace"))
+        receipt = json.loads(message)
+        if "error" in receipt:
+            raise RuntimeError(receipt["error"])
+        if seq == 1:
+            # Both processes hold the mapping. Drop its name even for a long run.
+            self.pixel_path.unlink(missing_ok=True)
+        if receipt["seq"] != seq:
             raise RuntimeError("Stale Lumen response")
         if (
-            self.seq == 1
+            seq == 1
             and self.assets is not None
             and not self.assets.exists()
             and (root / "meshes.json").is_file()
@@ -328,17 +404,33 @@ class Editor:
                 except OSError:
                     if not self.assets.exists():
                         raise
-        rgb = root / "frame0000.rgb"
-        raw = rgb.read_bytes()
-        rgb.unlink()
-        if zlib.crc32(raw) != int(receipt["crc"], 16) or len(raw) != 3 * math.prod(packet["size"]):
+        start = time.perf_counter()
+        offset = seq % 2 * SLOT_BYTES
+        rgb = self.pixels[offset:offset + 3 * math.prod(size)]
+        if zlib.crc32(rgb) != int(receipt["crc"], 16):
             raise RuntimeError("Incomplete Lumen readback")
-        image = Image.frombytes("RGB", tuple(packet["size"]), raw)
-        stream = io.BytesIO()
-        image.save(stream, "JPEG", quality=85)
-        return stream.getvalue()
+        image = Image.frombytes("RGB", size, rgb)
+        encoding = time.perf_counter()
+        if not raw:
+            stream = io.BytesIO()
+            image.save(stream, "JPEG", quality=85)
+            image = stream.getvalue()
+        if seq > 2:
+            self.timings["frames"] += 1
+            self.timings["readback_ms"] += receipt["readback_ms"]
+            self.timings["async_frames"] += int(receipt["async_copy"])
+            self.timings["transfer_ms"] += 1000 * (encoding - start)
+            self.timings["encode_ms"] += 1000 * (time.perf_counter() - encoding)
+        return image
 
     def close(self):
+        try:
+            self._shutdown()
+        finally:
+            self.readbacks.shutdown(wait=True)
+            self.resources.close()
+
+    def _shutdown(self):
         (self.folder / "stop").touch()
         try:
             self.proc.wait(timeout=10)
@@ -438,6 +530,7 @@ class LumenImages:
         self.look_fn = getattr(source, "look_fn", None)
         self.settings = getattr(source, "settings", None)
         self.allow_build = False
+        self.pipeline = True
         self.cache_gib = 64
         self.stream = self.editor = None
         self.serial = 0
@@ -468,14 +561,14 @@ class LumenImages:
         self.exp, spec, self.pack = prepare(
             self.path, backend, self, opening, self.leases, allow_build=self.allow_build
         )
-        self.scene = Scene(self.path, spec, backend.model, _screen_images(opening))
+        self.scene = Scene(self.path, spec, backend.model, screen_images(opening))
 
     def start(self, backend):
         if self.editor is None:
             self.bind_opening(backend)
             self.editor = Editor(self.path, self.pack)
 
-    def _draw(self, capture):
+    def _draw(self, capture, *, raw=False):
         begin = time.monotonic()
         frame = (
             self.poses.arrays(capture.pose, capture.lens, capture.size) if capture.pose is not None else capture.frame
@@ -488,6 +581,9 @@ class LumenImages:
         from .agent_view import _median_luminance
 
         camera = capture.camera
+        # Three mounted views can keep independent history. External review uses one.
+        if capture.pose is not None:
+            packet["view"] = camera
         # Reset temporal history *before* metering a different lens. Resetting
         # after warm-up loses Lumen's accumulated indirect lighting.
         if self.previous_camera is not None and camera != self.previous_camera:
@@ -504,18 +600,32 @@ class LumenImages:
             self.exposures[camera] = 6.72 + min(1.6, max(-1.6, adjustment))
         packet["ev"] = self.exposures[camera]
         self.previous_camera = camera
-        jpg = self.editor.capture(packet)
+        pipeline = (self.stream is not None and threading.current_thread() is self.stream.worker
+                    and self.metrics["rendered"] > 0 and self.pipeline)
+        if pipeline or raw:
+            jpg = self.editor.capture(packet, pipeline=pipeline, raw=raw)
+        else:
+            jpg = self.editor.capture(packet)
         if not self.metrics["rendered"] and hasattr(self, "pack"):
             from .lumen_assets import account
 
             account(self.pack, self.cache_gib)
-        if self.metrics["rendered"]:
+        def finished(_=None):
             elapsed = round(1000 * (time.monotonic() - begin), 2)
             self.metrics["total_ms"] += elapsed
             self.metrics["max_ms"] = max(self.metrics["max_ms"], elapsed)
             self.metrics["late"] += int(elapsed > 1000 * MAX_AGE)
             self.metrics["sync_ms"] = self.metrics.get("sync_ms", 0.0) + (sync - begin) * 1000
-        self.metrics["rendered"] += 1
+            if hasattr(self.editor, "timings"):
+                self.metrics.update(self.editor.timings)
+            self.metrics["rendered"] += 1
+
+        if isinstance(jpg, Future):
+            jpg.add_done_callback(finished)
+        elif self.metrics["rendered"]:
+            finished()
+        else:
+            self.metrics["rendered"] = 1
         return jpg
 
     def _get(self, backend, cam, size, wait):
@@ -527,7 +637,7 @@ class LumenImages:
 
             pose = self.poses.snapshot(backend)
             c = self.exp.camera(backend.data, key[1])
-            state = _screen_images(recorded_state(backend) or {})
+            state = screen_images(recorded_state(backend) or {})
             captured = Capture(*key, None, c, json.loads(json.dumps(state)), pose)
             elapsed = 1000 * (time.perf_counter() - t)
             if self.serial == 1:
@@ -549,10 +659,12 @@ class LumenImages:
     def submit(self, backend, *, endpoint=False):
         if self.stream is None or not hasattr(self, "head"):
             return
+        if self.stream.error:
+            self.stream._check()
         if endpoint or self.stream.can_submit.is_set():
             self._get(backend, *self.head, False)
 
-    def render(self, backend, cam, size):
+    def _reuse(self, backend, cam, size):
         if self.stream is None:
             self.prime(backend, cam, size)
         previous, jpg = self.stream.latest()
@@ -571,11 +683,33 @@ class LumenImages:
                     and np.max(np.abs(backend.data.xpos - previous.pose[0]), initial=0) < 0.002
                     and np.max(np.abs(backend.data.xmat - previous.pose[1]), initial=0) < 0.002
                     and np.array_equal(backend.model.geom_rgba, previous.pose[6])
-                    and json.loads(json.dumps(_screen_images(recorded_state(backend) or {}))) == previous.state
+                    and json.loads(json.dumps(screen_images(recorded_state(backend) or {}))) == previous.state
                 ):
                     self.observed_at = previous.stamp
                     return jpg
-        return self._get(backend, cam, size, True)
+        return None
+
+    def render(self, backend, cam, size):
+        return self._reuse(backend, cam, size) or self._get(backend, cam, size, True)
+
+    def freeze(self, backend, requests):
+        """Freeze one world for all views before returning control to the physics owner."""
+        if len(requests) == 1:
+            cached = self._reuse(backend, *requests[0])
+            if cached:
+                return self.observed_at, lambda _: cached
+        stamp = backend.t
+        pose = self.poses.snapshot(backend)
+        state = json.loads(json.dumps(screen_images(recorded_state(backend) or {})))
+        frames = [Capture(stamp, c["mj_camera"], tuple(size), None,
+                          self.exp.camera(backend.data, c["mj_camera"]), state, pose) for c, size in requests]
+        self.observed_at = stamp
+
+        def render(index):
+            item = frames[index]
+            return self.stream.get(item.key, lambda: item, wait=True)
+
+        return stamp, render
 
     def close(self):
         if self.stream:

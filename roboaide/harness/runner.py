@@ -146,15 +146,15 @@ def _check_live_images(scene, options, formal):
     if _lineup(scene, options):
         if "images" not in options:
             raise ValueError("No recorded image backend for this robot; start a new run instead of mixing RGB observations")
-        if formal and options["images"] != "blender":
-            raise ValueError("Formal robot observations require Blender Cycles; MuJoCo images are development diagnostics only")
+        if formal and options["images"] not in ("blender", "lumen"):
+            raise ValueError("Formal robot observations require Lumen or Cycles; MuJoCo images are development diagnostics only")
 
 
 def _online_options(task, extra=None, *, formal=False):
     """Freeze camera selection for new runs, not physics-only recordings or historical replays."""
     options = dict(scene_options(task, extra))
     if _lineup(task.scene, options):
-        options.setdefault("images", "blender")
+        options.setdefault("images", "blender" if options.get("render_device") == "cpu" else "lumen")
     _check_live_images(task.scene, options, formal)
     return options
 
@@ -177,7 +177,7 @@ def _check_recorded_images(manifest):
 
 
 def episode_budget(overrides=None, budget=None):
-    """The budget an episode runs with: the benchmark's constants (time_s: simulated plus model time; wall_cap_s: the guard), unless a
+    """The budget an episode runs with: the benchmark's constants (time_s: independent simulation and model limits for continuous runs; wall_cap_s: the guard), unless a
     development run overrides them (`budget`, or the constants in `overrides`)."""
     c = {k: (overrides or {}).get(k, rules.CONSTANTS[k][0]) for k in ("episode_budget_s", "wall_cap_s")}
     out = dict(time_s=float(c["episode_budget_s"]), wall_cap_s=float(c["wall_cap_s"]))
@@ -233,6 +233,8 @@ def prepare_run(task_dir, runs_root=None, episode=0, robot_agent=None, overrides
         config=dict(overrides=dict(overrides or {}), constants={k: v[0] for k, v in rules.CONSTANTS.items()}),
         isolation=dict(mode=isolation), records=dict(motion="compact"), formal=bool(formal), debug=debug_archive,
         host=dict(python=platform.python_version(), platform=platform.platform(), mujoco=_mujoco_version()))
+    if robot_agent["kind"] not in ("scripted", "inproc") and options.get("images") in ("lumen", "blender"):
+        manifest["clock"] = "continuous"
     manifest["review"] = "video"
     manifest["retention"] = "minimal-batch" if batch_run else "minimal"
     if depth_archive == "quantized":
@@ -411,6 +413,7 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
     log = log or records.EpisodeRecords(run_dir)
     ep = Episode(task, b, log, realized, overrides=manifest["config"]["overrides"], observation=manifest.get("observation"),
                  tool_profile=manifest.get("tool_profile"), budget=manifest.get("budget"), debug=debug)
+    ep.continuous = manifest.get("clock") == "continuous"
     if expected is not None:
         ep.cameras.expected_images = expected
     if depth_archive == "quantized":

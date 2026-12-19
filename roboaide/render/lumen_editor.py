@@ -2,13 +2,20 @@
 
 import json
 import os
+import select
+import socket
+import time
 import traceback
+from collections import deque
 from pathlib import Path
 
 import unreal as ue
 
 root = Path(os.environ["RA_TEST"])
-request = root / "request.json"
+channel = socket.socket(socket.AF_UNIX)
+channel.connect("\0" + os.environ["RA_SOCKET"])
+incoming = bytearray()
+pending = deque()
 callback = None
 
 
@@ -30,20 +37,9 @@ def spawn(cls):
 
 class Renderer:
     def __init__(self):
-        self.camera = spawn(ue.SceneCapture2D)
-        self.capture = self.camera.get_component_by_class(ue.SceneCaptureComponent2D)
-        for key, value in dict(
-            capture_every_frame=False,
-            capture_on_movement=False,
-            always_persist_rendering_state=True,
-            capture_source=ue.SceneCaptureSource.SCS_FINAL_COLOR_LDR,
-            post_process_blend_weight=1.0,
-        ).items():
-            self.capture.set_editor_property(key, value)
-        if not ue.RaStudy.set_temporal(self.capture, True):
-            raise RuntimeError("TAA unavailable")
-        self.resolution = None
-        self.exposure = None
+        self.views = {}
+        self.view = None
+        self.new_camera()
         self.actors = {}
         self.lights = {}
         self.last = {}
@@ -65,6 +61,37 @@ class Renderer:
             ("t.MaxFPS", 0),
         ]:
             ue.SystemLibrary.execute_console_command(world, f"{var} {value}")
+
+    def new_camera(self):
+        self.camera = spawn(ue.SceneCapture2D)
+        self.capture = self.camera.get_component_by_class(ue.SceneCaptureComponent2D)
+        for key, value in dict(
+            capture_every_frame=False,
+            capture_on_movement=False,
+            always_persist_rendering_state=True,
+            capture_source=ue.SceneCaptureSource.SCS_FINAL_COLOR_LDR,
+            post_process_blend_weight=1.0,
+        ).items():
+            self.capture.set_editor_property(key, value)
+        if not ue.RaStudy.set_temporal(self.capture, True):
+            raise RuntimeError("TAA unavailable")
+        self.resolution = None
+        self.exposure = None
+        self.rt = None
+
+    def select_camera(self, name):
+        if name == self.view:
+            return
+        if self.view is not None:
+            self.views[self.view] = self.camera, self.capture, self.resolution, self.exposure, self.rt
+            if name in self.views:
+                self.camera, self.capture, self.resolution, self.exposure, self.rt = self.views.pop(name)
+            elif len(self.views) < 3:
+                self.new_camera()
+            else:
+                # Reuse the oldest target with a camera cut. Never grow beyond three.
+                self.camera, self.capture, self.resolution, self.exposure, self.rt = self.views.pop(next(iter(self.views)))
+        self.view = name
 
     def setup(self, packet):
         params = ue.ImportAssetParameters()
@@ -128,6 +155,8 @@ class Renderer:
             mesh.set_mobility(ue.ComponentMobility.MOVABLE)
             if label in packet["translucent"]:
                 mesh.set_editor_property("disallow_nanite", True)
+            if label == self.backdrop and packet.get("sky_only"):
+                mesh.set_cast_shadow(False)
             self.actors[label] = actor
             for i in range(mesh.get_num_materials()):
                 mat = mesh.get_material(i)
@@ -193,7 +222,7 @@ class Renderer:
                 raise RuntimeError("Incomplete vertex buffer")
             return data
 
-        with (root / "deform.bin").open("rb") as stream:
+        with (root / f"deform{self.seq % 2}.bin").open("rb") as stream:
             for label, (count, size) in changes.items():
                 if not count and label not in self.layers:
                     continue
@@ -277,14 +306,17 @@ class Renderer:
         if "materials" in packet:
             self.displays(packet["materials"])
         self.deform(packet.get("layers", {}))
+        mounted = packet.get("view")
+        if mounted:
+            self.select_camera(mounted)
         cap = self.capture
         if packet.get("cut"):
             cap.set_editor_property("camera_cut_this_frame", True)
-            self.warm = max(self.warm, 24)
+            self.warm = max(self.warm, 6 if mounted else 24)
         transform(self.camera, packet["camera"])
         cap.set_editor_property("fov_angle", packet["hfov"])
         if packet.get("settle"):
-            self.warm = max(self.warm, 64)
+            self.warm = max(self.warm, 10 if mounted and self.views else 64)
         if self.resolution != packet["size"]:
             self.resolution = packet["size"]
             self.rt = ue.RenderingLibrary.create_render_target2d(
@@ -319,7 +351,13 @@ class Renderer:
 
 def finish():
     ue.unregister_slate_post_tick_callback(callback)
+    ue.RaStudy.release_rgb()
+    channel.close()
     ue.EditorPythonScripting.set_keep_python_script_alive(False)
+
+
+def reply(data):
+    channel.sendall(json.dumps(data).encode() + b"\n")
 
 
 def tick(delta):
@@ -327,26 +365,51 @@ def tick(delta):
         if (root / "stop").exists() or os.getppid() == 1:
             finish()
             return
+        while pending:
+            seq, code, start, async_copy = pending[0]
+            if code == "pending":
+                code = ue.RaStudy.poll_rgb(seq % 2)
+                if code == "pending":
+                    break
+            if len(code) != 8:
+                raise RuntimeError("Incomplete RGB")
+            reply(dict(seq=seq, crc=code, readback_ms=1000*(time.perf_counter()-start), async_copy=async_copy))
+            pending.popleft()
         if not renderer.warm:
-            if not request.exists():
-                return
-            packet = json.loads(request.read_bytes())
-            request.unlink()
+            while b"\n" not in incoming:
+                if not select.select([channel], [], [], 0)[0]:
+                    return
+                data = channel.recv(262144)
+                if not data:
+                    finish()
+                    return
+                incoming.extend(data)
+            end = incoming.index(10)
+            packet = json.loads(incoming[:end])
+            del incoming[:end+1]
             renderer.seq = packet["seq"]
+            renderer.asynchronous = packet["asynchronous"]
             renderer.update(packet)
         renderer.capture.capture_scene()
         if renderer.warm:
             renderer.warm -= 1
             if renderer.warm:
                 return
-        code = ue.RaStudy.read_rgb(renderer.rt, 0)
-        if len(code) != 8:
-            raise RuntimeError("Incomplete RGB")
-        publish("reply.json", dict(seq=renderer.seq, crc=code))
+        start = time.perf_counter()
+        code = ue.RaStudy.submit_rgb(renderer.rt, renderer.seq % 2, renderer.asynchronous)
+        pending.append((renderer.seq, code, start, code == "pending"))
     except Exception:
-        publish("error.json", traceback.format_exc())
-        finish()
+        error = dict(error=traceback.format_exc())
+        publish("error.json", error)
+        try:
+            reply(error)
+        finally:
+            finish()
 
+
+if not hasattr(ue.RaStudy, "submit_rgb"):
+    reply(dict(error="Loaded a stale RaFrame module. Rebuild the bridge and check for another RaFrame project in the UE tree."))
+    raise RuntimeError("Incompatible RaFrame module")
 
 editor = ue.get_editor_subsystem(ue.EditorActorSubsystem)
 world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()

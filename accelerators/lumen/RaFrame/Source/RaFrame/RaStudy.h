@@ -17,7 +17,13 @@ public:
     static bool SetTemporal(class USceneCaptureComponent2D* Camera, bool Enabled);
 
     UFUNCTION(BlueprintCallable, Category="RoboAide")
-    static FString ReadRgb(class UTextureRenderTarget2D* Target, int32 Index);
+    static FString SubmitRgb(class UTextureRenderTarget2D* Target, int32 Index, bool Asynchronous);
+
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static FString PollRgb(int32 Index);
+
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static void ReleaseRgb();
 
     UFUNCTION(BlueprintCallable, Category="RoboAide")
     static class UProceduralMeshComponent* StreamLayer(class UStaticMeshComponent* Source);

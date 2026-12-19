@@ -169,7 +169,9 @@ class AgentView:
         s = dict(self.lowres if size[0] * size[1] <= 400 * 300 else self.settings)
         s.update(settings or {})
         s.pop("res", None)
-        s["file_format"] = "JPEG"
+        s["file_format"] = "PNG" if s.pop("lossless_video", False) else "JPEG"
+        if s["file_format"] == "PNG":
+            s["png_compression"] = 0
         return s
 
     def size(self, size=None):
@@ -252,7 +254,7 @@ class AgentView:
         ae = s.pop("auto_exposure", None)
         views = []
         for k, c in enumerate(cams):
-            out = outs[k] if outs else os.path.join(self.dir, f"v{self.n}_{k}.jpg")
+            out = outs[k] if outs else os.path.join(self.dir, f"v{self.n}_{k}.{'png' if s['file_format'] == 'PNG' else 'jpg'}")
             views.append((self.camera(data, c), out))
         self.n += 1
         t0 = time.time()
@@ -453,6 +455,42 @@ class BlenderImages:
         if key is not None and image and not stats.get("unresolved") and not stats.get("headfx_fallback"):
             self.latest = key, image, (view.ae_dv.copy(), view.ae_last, view.last_ae)
         return image
+
+    def freeze(self, backend, requests):
+        """Keep one private MuJoCo model and data buffer for the resident renderer."""
+        import copy
+
+        import mujoco
+
+        from roboaide.resident.posed_garments import bind_camera_copy
+
+        view = self._view(backend)
+        state = copy.deepcopy(self._state(backend))
+        if len(requests) == 1 and self.latest is not None:
+            if self._key(backend, *requests[0], state) == self.latest[0]:
+                _, image, history = self.latest
+                view.ae_dv, view.ae_last, view.last_ae = history
+                return backend.t, lambda _: image
+        self.latest = None
+        if not hasattr(view, "snapshot"):
+            model = copy.copy(backend.model)
+            bind_camera_copy(backend.model, model)
+            view.snapshot = mujoco.MjData(model)
+            view.model = view.br.exp.model = model
+        data = view.snapshot
+        for field in ("xpos", "xmat", "xquat", "geom_xpos", "geom_xmat", "qpos",
+                      "cam_xpos", "cam_xmat", "mocap_pos", "mocap_quat", "bvh_aabb_dyn"):
+            if hasattr(data, field):
+                np.copyto(getattr(data, field), getattr(backend.data, field))
+        data.time = backend.data.time
+        for field in ("geom_rgba", "geom_contype", "geom_conaffinity", "geom_size", "geom_aabb", "geom_rbound"):
+            np.copyto(getattr(view.model, field), getattr(backend.model, field))
+
+        def render(index):
+            cam, size = requests[index]
+            return view.render_many(data, [cam], size, state=state)[0]
+
+        return backend.t, render
 
     def render_many(self, backend, cams, size):
         self.latest = None

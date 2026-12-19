@@ -400,7 +400,8 @@ def recovery_point(folder, manifest):
             f.seek(cp["call_start"])
             line = f.readline()
             row = _parse_line(line[:-1]) if line.endswith(b"\n") else None
-            if (not row or f.tell() != cp["log_bytes"] or row["k"] != "call"
+            if (not row or f.tell() != cp["log_bytes"] or not (
+                    row["k"] == "call" or (row["k"] == "note" and row.get("what") == "idle_boundary"))
                     or row["motion_bytes"] != cp["motion_bytes"] or row["state_hash"] != cp["state_hash"]
                     or row["call"] != cp["state"]["cur_call"] or row["steps"] != cp["state"]["episode"]["steps"]):
                 return opening
@@ -545,6 +546,12 @@ class EpisodeRecords:
             self.motion.commit()
         if self.log is not None:
             self.log.commit()
+
+    def idle(self, call, steps, state_hash):
+        """An idle checkpoint commits a journal prefix without inventing an agent call."""
+        self._call_start = self.log.size
+        self.note("idle_boundary", call=call, steps=steps, state_hash=state_hash, motion_bytes=self.motion.size)
+        self.commit()
 
     def checkpoint(self, state, state_hash):
         """The completed call and motion prefix have already been committed."""

@@ -251,7 +251,7 @@ def main(argv=None):
     p.add_argument("--images", choices=["mujoco", "blender", "mujoco_proxy", "lumen"],
                    help="lineup default: Blender Cycles; mujoco and mujoco_proxy (S02/S06/HOME only) are development diagnostics")
     p.add_argument("--render-device", choices=["cpu"], help="explicit CPU Cycles and denoising; requires --images blender")
-    p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (simulated plus model time) instead of the benchmark's 24 hours")
+    p.add_argument("--budget-s", type=float, help="development only: the episode budget in seconds (separate simulation and model limits in live runs) instead of the benchmark's 24 hours")
     p.add_argument("--cores", type=int, help="batch only: planning budget for depth rays (default up to 32); does not cap processes or MuJoCo threads")
     p.add_argument("--dry-run", action="store_true", help="with a batch file: only check it and print the plan"); p.set_defaults(fn=cmd_run)
     p = sub.add_parser("review", help="verify motion and summarize the saved video timeline")

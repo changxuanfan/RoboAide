@@ -16,6 +16,7 @@ if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from roboaide.harness import records, review
+from tools.video_segments import Segments, journal
 
 FPS = 20
 STRIP_HEIGHT = 32
@@ -196,8 +197,8 @@ def _apply_pose(b, pose, t):
 def _lumen_frame(impl, b, current, size, name, stamp):
     """One lossless-in-time request. Bypass the online producer."""
     from roboaide.render.agent_view import look_at_matrix
-    from roboaide.render.blender import _screen_images
     from roboaide.render.lumen import Capture
+    from roboaide.render.scene_inputs import screen_images
 
     if "mj_camera" in current:
         lens = impl.exp.camera(b.data, current["mj_camera"])
@@ -207,7 +208,7 @@ def _lumen_frame(impl, b, current, size, name, stamp):
     # The caller owns the pose until readback finishes. Use the full offline
     # garment fit, even when the resident is only visible in a reflection.
     arrays = impl.exp.frame_arrays(b.data)
-    return impl._draw(Capture(stamp, name, tuple(size), arrays, lens, _screen_images(b.sim.visual_state)))
+    return impl._draw(Capture(stamp, name, tuple(size), arrays, lens, screen_images(b.sim.visual_state)), raw=True)
 
 
 def _render(b, poses, output, camera, view, sounds, end, device, temperature, video, renderer="cycles"):
@@ -229,11 +230,15 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
     width, height = size
     font = ImageFont.load_default(size=15)
     start = b.t
-    count = 0
+    count = video.resume if video else 0
     speed.disable_sleep(b.model, b.data)
     visible = []
     pending = next(sounds, None)
     for i, pose in poses:
+        # Re-meter the opening and rebuild recent temporal history after a restart.
+        # Skip the rest of the committed prefix without submitting any render work.
+        if video and video.offset < i < video.offset + video.resume - 8:
+            continue
         t = min(start + i / FPS, end)
         _apply_pose(b, pose, t)
         if temperature and temperature not in b.sim.temperatures:
@@ -242,22 +247,28 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
         # would overwrite liquid, eye and device states with stale values.
         current = _follow(b, cam["mj_camera"]) if name == "follow" else cam
         if renderer == "lumen":
-            jpeg = _lumen_frame(impl, b, current, size, name, t)
+            pixels = _lumen_frame(impl, b, current, size, name, t)
             actual = "vulkan"
         else:
             av = impl._view(b)
-            jpeg = av.render_many(b.data, [current], size, state=b.sim.visual_state)[0]
+            # Use the Blender display transform, without a lossy JPEG intermediate.
+            png = av.render_many(b.data, [current], size, state=b.sim.visual_state, settings={"lossless_video": True})[0]
+            with Image.open(io.BytesIO(png)) as im:
+                if im.format != "PNG":
+                    raise ValueError("Expected lossless Cycles output")
+                pixels = im.convert("RGB")
             unresolved = (av.br.last_stat or {}).get('unresolved', ())
             actual = av.br.startup_stat['device'].lower()
             if actual != device and device != 'auto':
                 raise RuntimeError(f'Requested {device} but Cycles selected {actual}')
             if unresolved:
                 raise RuntimeError(f'Unresolved display channels {unresolved}')
-        with Image.open(io.BytesIO(jpeg)) as im:
-            if im.format != 'JPEG' or im.size != size:
-                raise ValueError('Unexpected renderer output')
-            frame = Image.new('RGB', (width, height + STRIP_HEIGHT), '#17232b')
-            frame.paste(im)
+        if pixels.size != size:
+            raise ValueError("Unexpected renderer output")
+        if video and i < video.offset + video.resume:
+            continue
+        frame = Image.new("RGB", (width, height + STRIP_HEIGHT), '#17232b')
+        frame.paste(pixels)
         while pending and pending['t'] <= t + records.CLOCK_TOLERANCE_S:
             if pending["t"] >= t - 1.:
                 visible.append(pending)
@@ -287,30 +298,6 @@ def _encoder():
         return binary
     from imageio_ffmpeg import get_ffmpeg_exe
     return get_ffmpeg_exe()
-
-
-@contextlib.contextmanager
-def _video(encoder, output, size):
-    """Stream RGB directly. Publish the movie only after FFmpeg has flushed successfully."""
-    if not encoder:
-        yield None
-        return
-    width, height = size
-    cmd = [encoder, '-nostdin', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-           '-s', f'{width}x{height + STRIP_HEIGHT}', '-framerate', str(FPS), '-i', 'pipe:0',
-           '-c:v', 'libx264', '-threads', '2', '-crf', '17', '-pix_fmt', 'yuv420p',
-           '-movflags', '+faststart', str(output / 'partial.mp4')]
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-        try:
-            with proc.stdin as pixels:
-                yield pixels
-            if proc.wait():
-                raise subprocess.CalledProcessError(proc.returncode, cmd)
-            (output / 'partial.mp4').rename(output / 'review.mp4')
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-            (output / 'partial.mp4').unlink(missing_ok=True)
 
 
 def _first_frame(seconds, motion):
@@ -366,7 +353,12 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
         from roboaide.harness import observe
         observe.require_blender()
     sounds = (r for r in records.records(folder, 'event') if r['type'] == 'sound')
-    with _staged_output(output) as staged:
+    identity = dict(files=records.read_result(folder)["files"], renderer=renderer, camera=camera,
+                    view=view, offset=offset, limit=limit, device=device, samples=samples,
+                    temperature=temperature, fps=FPS, schema=1)
+    with contextlib.ExitStack() as resources:
+        parts = resources.enter_context(journal(output, identity)) if encoder else None
+        staged = resources.enter_context(_staged_output(output))
         with tempfile.TemporaryDirectory(dir=staged.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
             b = _build(folder, inspected, device, cache, samples, renderer)
             with contextlib.closing(b.images):
@@ -376,10 +368,22 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
                     steps = round((m['last_s'] - m['first_s'])*1000)
                     poses = _poses(b.model, poses_iter, b.motion_vector(), b.t, steps, hz=header['fps'], terminal=True)
                     size = _camera(b, camera, view)[2]
-                    with _video(encoder, staged, size) as video:
-                        clip = itertools.islice(poses, offset, None if limit is None else offset + limit)
+                    expected = (steps + 49) // 50 + 1 - offset
+                    if limit is not None:
+                        expected = min(expected, limit)
+                    video = None
+                    if encoder:
+                        video = Segments(encoder, parts, (size[0], size[1] + STRIP_HEIGHT), FPS, seconds=240)
+                        video.offset = offset
+                        if video.resume > expected:
+                            raise ValueError("Unexpected video progress")
+                    with contextlib.closing(video) if video else contextlib.nullcontext():
+                        clip = itertools.islice(poses, offset, offset + expected)
                         result = _render(b, clip, staged, camera, view, sounds,
                                          m['last_s'], device, temperature, video, renderer)
+                        if video:
+                            video.finish(staged / 'review.mp4', expected)
+                            result.update(resumed_frames=video.resume, segments=len(video.parts))
         report = dict(task=timeline['task'], episode=timeline['episode'], original_rgb=False,
                       visual_timeline=True, renderer=renderer, device=device,
                       samples=None if renderer == 'lumen' else samples or inspected[0]['scene']['options'].get('rgb_samples', 6),
@@ -390,6 +394,8 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
                       recorded_sounds=timeline['sounds'], view=view, **result)
         with (staged / 'preview.json').open('x', encoding='utf-8') as f:
             json.dump(report, f, indent=2)
+    if video:
+        video.cleanup()
     return report
 
 

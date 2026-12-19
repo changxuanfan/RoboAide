@@ -764,9 +764,12 @@ class LiquidField(Field):
             r, h, top = cavity(n)
             if c["V"] > 1e-6:
                 lvl = level(n)
+                # A positive fill can round to zero in a wide sink. Keep the
+                # thin surface valid so the visual channel remains bound.
+                visible_height = round(lvl, 4) or float(lvl)
                 k = top + h - lvl / 2
                 beh = getattr(self.world, "behaviors", {}).get(n) if self.world is not None else None
-                out.append(dict(shape="body", name=n, kind=c["kind"], center=R([p[i] - a[i] * k for i in range(3)]), axis=R(a), radius=round(r, 4), height=round(lvl, 4),
+                out.append(dict(shape="body", name=n, kind=c["kind"], center=R([p[i] - a[i] * k for i in range(3)]), axis=R(a), radius=round(r, 4), height=visible_height,
                                 target=(getattr(beh, "_bind", {}).get("level") or f"{n}.level") if beh is not None else None))
             if c["pouring"]:
                 hn = math.hypot(a[0], a[1])

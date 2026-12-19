@@ -68,7 +68,7 @@ def plans(args):
     prefix = args.name or args.model.lower().replace(".", "-")
     if not config.NAME_RE.fullmatch(prefix):
         raise ValueError("Use --name with a short lowercase name.")
-    renderer = getattr(args, "renderer", "blender")
+    renderer = getattr(args, "renderer", "lumen")
     if renderer == "lumen" and not args.name:
         prefix += "-lumen"
     scenes = SCENES if selection == "all" else [single["scene"] if single else "s02" if selection == "pilot" else selection]
@@ -313,7 +313,7 @@ def main(argv=None):
     parser.add_argument("--threads", type=int, default=4, help="Physics setting per episode")
     parser.add_argument("--jobs", default="1", help="Parallel episodes or exports, 1 per GPU at most, or auto")
     online = parser.add_mutually_exclusive_group()
-    online.add_argument("--renderer", choices=["cycles", "blender", "lumen"], help="Online observations, defaults to Cycles")
+    online.add_argument("--renderer", choices=["cycles", "blender", "lumen"], help="Online observations, defaults to Lumen")
     online.add_argument("--realtime", action="store_true", help="Use the Lumen stream for observations")
     parser.add_argument("--recording", type=Path, help="Render one sealed Motion archive without selecting a batch")
     parser.add_argument("--video-renderer", choices=["cycles", "lumen", "both"], default="cycles",
@@ -342,7 +342,9 @@ def main(argv=None):
         parser.error("Select the offline renderer with --video-renderer")
     if args.realtime:
         args.renderer = "lumen"
-    if args.renderer in (None, "cycles"):
+    if args.renderer is None:
+        args.renderer = "lumen"
+    if args.renderer == "cycles":
         args.renderer = "blender"
     if args.renderer == "lumen" and args.action != "render" and (args.samples or args.device != "auto"):
         parser.error("Lumen uses Vulkan. Omit --samples and --device.")

@@ -1,11 +1,11 @@
 """Robot tool limits, timing, opening parameters and resident profiles."""
 
 CONSTANTS = {
-    "think_latency_s": (0.0, "s", 'Always 0 under the official conditions: the world stops while the model thinks, so thinking takes no simulated time. Kept only as a knob for control experiments (a fixed number of simulated seconds before every robot call that takes time); observation calls never get it'),
-    "episode_budget_s": (86400.0, "s", "The budget of one episode: simulated time plus the model's own time (from being handed a tool result to its next call). The number of tool calls is not limited. Time the machine spends computing, downtime and resumes do not count"),
+    "think_latency_s": (0.0, "s", "Extra artificial delay before an action for control experiments."),
+    "episode_budget_s": (86400.0, "s", "Continuous runs limit simulation time and model time independently. Legacy stepped runs add the two clocks."),
     "wall_cap_s": (864000.0, "s", 'Wall time limit for a stalled episode.'),
     "tool_timeout_s": (120.0, "s", 'The most simulated seconds one tool call may run (when the tool sets no limit of its own)'),
-    "run_code_sim_s": (0.0, "s", 'Always 0 under the official conditions: run_code is offline computation, part of thinking, and takes no simulated time (kept only as a knob for control experiments)'),
+    "run_code_sim_s": (0.0, "s", "Additional fixed simulation time for code tool experiments."),
     "run_code_wall_s": (30.0, "s", 'Wall-time limit of one run_code'),
     "checkpoint_every_s": (300.0, "s", 'Wall time between rolling recovery snapshots. Zero saves after every action with physics progress.'),
     "settle_s": (0.4, "s", 'Seconds of physics settling after the initial state is set up and the random perturbations are applied'),

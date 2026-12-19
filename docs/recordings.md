@@ -27,9 +27,11 @@ The reconstruction does not recover a per-step contact graph, force peaks or eve
 
 ## Interruption recovery
 
-During a run the workspace, full replies and live recovery data remain available. Every five minutes of wall time the next eligible completed call with physics progress can atomically replace `resume.bin`. The previous file stays in place until its replacement has been written and verified. This is separate from motion key frames.
+During a run the workspace, full replies and live recovery data remain available. After five minutes of wall time, the next idle step or completed call with simulation progress can atomically replace `resume.bin`. A long in-flight call can defer this boundary. The previous file stays in place until its replacement has been written and verified. This is separate from motion key frames.
 
 For shorter recovery gaps, use `--set checkpoint_every_s=0`. Each eligible call that advances physics then replaces the single snapshot, even if it advances many steps. Reading state alone does not trigger a save. The journal and 20 Hz motion keep their full history. This setting adds synchronous work to each such call. The default interval is 300 seconds in both modes.
+
+Continuous live recordings carry `clock=continuous`. The journal stores the exact control step and the number of physics steps during blocking operations. Replaying those gaps never executes agent Python again. Time since the last committed boundary can be lost. Re-observe the world after an interruption.
 
 Only resume trusted local runs using the matching executable environment. Recovery restores simulator, robot, device and episode state, then processes the committed calls after the snapshot. A missing or rejected snapshot can require going back to the opening. Normal video review never uses this path. Finishing the run removes recovery files and the live workspace.
 

@@ -86,7 +86,7 @@ class CameraReady(unittest.TestCase):
 class PublicSuite(unittest.TestCase):
     def plan(self, name, samples=None):
         args = NS(action="plan", tasks=name, name=None, model=suite.MODEL, isolated=False,
-                  debug=False, samples=samples, threads=4, device="cpu", jobs="1")
+                  debug=False, samples=samples, threads=4, device="cpu", jobs="1", renderer="blender")
         with patch.object(suite.batch, "gpu_table", return_value={}):
             return suite.plans(args)
 

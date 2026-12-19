@@ -121,8 +121,9 @@ def test_explicit_backend_and_no_fallback(monkeypatch, tmp_path):
     observe.check_renderer("lumen", lumen.LumenImages(None))
     with pytest.raises(RuntimeError, match="substitute"):
         observe.check_renderer("lumen", observe.MujocoImages())
+    runner._check_live_images("s02", dict(robot="tiago_dual", images="lumen"), True)
     with pytest.raises(ValueError, match="Formal"):
-        runner._check_live_images("s02", dict(robot="tiago_dual", images="lumen"), True)
+        runner._check_live_images("s02", dict(robot="tiago_dual", images="mujoco"), True)
 
 
 def test_display_generated_uv_uses_declared_axis_and_flip():

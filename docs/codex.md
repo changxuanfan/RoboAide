@@ -4,6 +4,8 @@ From the checkout root on Linux, install the [host prerequisites](install.md#ins
 
 ## Start without using a model
 
+New online batches use Lumen. Complete [the Unreal setup](lumen.md) first. On a machine without Unreal, add `--renderer cycles` to plan, check, run, status, resume, review and batch render. Skip both prepare-lumen commands in that case. Use `--device cpu` with Cycles to run without a supported GPU.
+
 ```bash
 ./ra verify
 ./ra login
@@ -18,17 +20,19 @@ Plan checks the catalog and writes the resolved batch inputs to `out/plans/`. Ch
 ## Run one trial first
 
 ```bash
-./ra run --tasks pilot --device cuda --live
+./ra prepare-lumen --tasks pilot
+./ra run --tasks pilot --live
 ./ra status --tasks pilot
 ./ra render --tasks pilot --device cuda --tail 2
 ./ra review --tasks pilot
 ```
 
-The trial uses D02-06 and TIAGo Dual in a separate batch. It limits simulation plus model time to 180 seconds. Loading, rendering and physics computation can take much longer in real time. Use CPU rendering if your machine lacks a supported GPU. Codex model usage requires `--live` and may incur charges.
+The trial uses D02-06 and TIAGo Dual in a separate batch. It limits simulated time and model time to 180 seconds each. The first clock to reach its limit ends the trial. Loading, rendering and physics computation can take much longer in real time. Use CPU rendering if your machine lacks a supported GPU. Codex model usage requires `--live` and may incur charges.
 
 ## Run all 240
 
 ```bash
+./ra prepare-lumen --tasks all
 ./ra run --model gpt-6.2-sol --tasks all --live
 ./ra status
 ./ra resume --live
@@ -39,13 +43,13 @@ The trial uses D02-06 and TIAGo Dual in a separate batch. It limits simulation p
 Resume is only needed after an interruption. Use the same selection, model, name, sample count, login and debug settings as the original run. One command processes the six rooms and HOME sequentially. Each model gets 80 requests on each of three robots. D06-22 and X01-01 use opening 01. A single room such as `--tasks s03`, a task ID such as `--tasks D06-22`, or `--tasks pilot` limits the selection. Single-task and pilot batches have separate names. Room selections share their corresponding full-suite batch. Pass the same selection when inspecting or exporting results.
 
 - The default model is `gpt-6.2-sol`. Use `--name experiment1` to separate different configurations of a model. Batches freeze their inputs. A new batch name is required to change the observations or simulation budget.
-- By default one episode runs at a time with four MuJoCo helpers where pooling is available. Set `--threads 1` to disable the pool. The default GPU selection prefers the most free memory, subject to a numeric CUDA device mask. Automatic mode chooses CPU if no visible card has 18 GiB free. This estimate cannot guarantee a particular scene fits.
+- By default one episode runs at a time with four physics helpers where available. Select `--threads 1` to disable the pool. Lumen needs Vulkan and a visible NVIDIA GPU. The current Linux bridge requires a matching UE editor and sufficient storage for the prepared scene packs.
 - `--jobs auto` requests at most one episode or video per available GPU with a CPU budget for each. You may choose a smaller count via `--jobs N`. Use `CUDA_VISIBLE_DEVICES=0,1` to limit placement. Concurrent episodes can consume more model credits. Check host RAM and other GPU users before increasing parallelism.
 - The default 6 Cycles samples preserve the observation preset. For faster experiments try `--samples 3` on a separate batch. Lower samples can hide fine detail. The choice is recorded. `--device cuda` and `--device optix` request different GPU backends. Benchmark them on your workload. Device choice for rendering is independent of the recorded physics.
-- The simulator queues exposure measurements during setup. Before allowing the robot session to start it waits for Blender and primes the actual head view at the settled or recovered pose. No image is handed to the agent until requested. A different pose, view, display state or lens requires its own work. A cold GPU kernel build can take minutes. A quiet journal during that time is expected.
+- The simulator warms the primary camera before model access. Once the session starts, the world advances while the model thinks, while tools run and during image requests. Compare image capture times with the response simulation time. In particular, a slow Cycles view may be several simulated seconds old when delivered.
 - Live tool output includes progress every 30 seconds. An interrupted batch can be resumed after fixing the cause. Sealed episodes are verified and skipped. Tasks that exhaust their budget can also be sealed. No automatic scoring runs.
 
-To use the optional asynchronous Lumen camera, follow [Lumen setup and limits](lumen.md), run `./ra prepare-lumen --tasks pilot`, then `./ra run --tasks pilot --realtime --live`. Use the same renderer on resume. Preparation does not start the model.
+For on-demand Cycles, run `./ra check --renderer cycles --tasks pilot`, then `./ra run --renderer cycles --tasks pilot --live`. Use the same backend on resume. Only Cycles accepts `--samples` or explicit compute devices for online observations.
 
 ## Review
 

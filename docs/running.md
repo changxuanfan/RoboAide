@@ -90,7 +90,7 @@ The renderer keeps up to eight JPEGs from the current scene, at most 4 MiB in to
 
 ## Choose a camera view
 
-**New online harness runs with G1, TIAGo Dual or RB-Y1 use Blender Cycles for RGB by default.** This covers `look` and images requested with an action. Install the [rendering dependencies](#cpu-cycles-for-development) before launching a model. If Cycles fails, the harness does not switch to MuJoCo. Scripted runs without RGB requests and [motion-only recordings](offline.md) do not start the renderer.
+**New live G1, TIAGo Dual and RB-Y1 episodes use Unreal Lumen for RGB by default.** [Install the matching bridge and prepare the opening](lumen.md). Select Cycles explicitly to run without UE. No automatic fallback occurs. Scripted runs without RGB requests and motion-only recordings do not launch a renderer.
 
 In [D02-06](../benchmark/s02/tasks/d02-06/public.yaml), the same TIAGo head camera showed a nearly empty kitchen in plain MuJoCo and two open drawers and a trolley in Cycles. The raw depth files matched: depth uses rays cast against physical geometry, not the RGB image. Plain MuJoCo also missed a nursery door and handle in [D06-04](../benchmark/s06/tasks/d06-04/public.yaml) and a sideboard and its contents in [X01-01](../benchmark/home/tasks/x01-01/public.yaml). These checks cover specific views, not every opening.
 
@@ -98,6 +98,7 @@ Choose the renderer when starting a development run, not inside `look`. Use `--i
 
 | Renderer | Use |
 | --- | --- |
+| `lumen` | Default continuous observations. Prepare the opening before model access. |
 | `blender` | Materials and lighting. Check the camera view for your task. |
 | `mujoco` | Development diagnostic. Furniture can be missing even when it affects contact and depth. |
 | `mujoco_proxy` | [Collision shapes](tiago-task.md#see-the-kitchen-through-the-head-camera) in artificial colors, only in S02, S06 and HOME. Not suitable for checking materials, water levels or reflections. |

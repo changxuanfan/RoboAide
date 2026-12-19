@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from roboaide.harness import batch, cli, config, observe, runner
-from roboaide.render import DEFAULT_RENDER_CACHE, blender, presets
+from roboaide.render import DEFAULT_RENDER_CACHE, blender, presets, scene_inputs
 from roboaide.resident.render_look import for_scene
 
 
@@ -108,8 +108,8 @@ class RenderDeviceTest(unittest.TestCase):
 
     def test_worker_receives_cpu_and_private_tmp(self):
         model = SimpleNamespace(njnt=0, nbody=1)
-        with (tempfile.TemporaryDirectory() as root, patch.object(blender, 'Exporter') as exporter,
-              patch.object(blender, '_daylight', side_effect=lambda look: look),
+        with (tempfile.TemporaryDirectory() as root, patch.object(scene_inputs, 'Exporter') as exporter,
+              patch.object(scene_inputs, 'daylight_scene', side_effect=lambda look: look),
               patch.object(blender.subprocess, 'Popen') as launch, patch.object(blender.threading, 'Thread')):
             view = blender.BlenderRenderer(model, {'machine': {'device': 'cpu'}}, workdir=root, wait=False)
             view.close()
