@@ -196,3 +196,41 @@ class DepthBatch(unittest.TestCase):
         self.assertEqual(self.execute(cfg)['sealed'], 1)
         self.assertFalse(self.original.exists())
         self.launch.assert_called_once()
+
+    def test_explicit_raw_missing_archive_stops_before_model_probe(self):
+        cfg = self.setting(depth_archive='raw')
+        self.assertEqual(self.execute(cfg)['sealed'], 1)
+        original = self.index.read_bytes()
+        self.tar.rename(self.root / 'held.tar')
+        probe = Mock()
+        with self.assertRaisesRegex(records.SealError, 'missing indexed'):
+            batch.run(cfg, str(self.root), before_start=probe, say=lambda _: None)
+        probe.assert_not_called()
+        self.launch.assert_called_once()
+        self.assertEqual(self.index.read_bytes(), original)
+
+    def test_conflicting_index_rows_cannot_hide_a_checksum_mismatch(self):
+        cfg = self.setting(profile='standard')
+        self.execute(cfg)
+        row = json.loads(self.index.read_bytes())
+        damaged = dict(row, sha256='0' * 64)
+        self.index.write_text(json.dumps(damaged) + '\n' + json.dumps(row) + '\n')
+        original = self.index.read_bytes()
+        with self.assertRaisesRegex(records.SealError, 'conflicting index'):
+            self.execute(cfg)
+        self.launch.assert_called_once()
+        self.assertEqual(self.index.read_bytes(), original)
+
+    def test_repair_only_incomplete_trailing_index_writes(self):
+        cfg = self.setting(depth_archive='raw')
+        self.execute(cfg)
+        row = self.index.read_bytes()
+        for corrupt in (b'[1]\n', b'{"name":\n', b'{}\n'):
+            self.index.write_bytes(corrupt + row)
+            with self.assertRaisesRegex(records.SealError, 'index line 1'):
+                self.execute(cfg)
+            self.assertEqual(self.index.read_bytes(), corrupt + row)
+        self.index.write_bytes(row + row + b'{"name":')
+        self.assertEqual(self.execute(cfg)['sealed'], 1)
+        self.assertEqual(self.index.read_bytes(), row)
+        self.launch.assert_called_once()

@@ -319,31 +319,36 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
 
 
 def _restore_index(cfg, tasks_root, folder, eps):
-    """Reconstruct one row per verified archive, ignoring missing files and a torn last line."""
+    """Reconstruct one row per verified archive. Only an incomplete trailing write may be ignored."""
     index = os.path.join(folder, INDEX)
-    mode = config.depth_archive(cfg)
     old, done = {}, {}
     pending_cleanup = []
     if os.path.exists(index):
         with open(index, "rb") as f:
-            for line in f:
+            for number, line in enumerate(f, 1):
                 try:
                     row = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(row, dict) and isinstance(row.get("name"), str):
-                    old[row["name"]] = row
+                except ValueError as exc:
+                    if not line.endswith(b"\n"):
+                        break
+                    raise records.SealError(f"Invalid batch index line {number}") from exc
+                if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+                    raise records.SealError(f"Invalid batch index line {number}")
+                name = row["name"]
+                if name in old and old[name] != row:
+                    raise records.SealError(f"{name}: conflicting index rows")
+                old[name] = row
     for ep in eps:
         name = config.episode_name(ep)
         tar = os.path.join(folder, name + ".tar")
-        if (mode == "quantized" or "depth_archive" not in cfg["dev"]) and not os.path.exists(tar):
+        if not os.path.exists(tar):
             # Do not silently rerun an indexed episode or probe a model for a legacy directory.
             if name in old:
-                raise records.SealError(f"{name}: missing indexed depth archive")
+                raise records.SealError(f"{name}: missing indexed archive")
             original = os.path.join(folder, name)
             if os.path.isdir(original):
                 _check_owner(cfg, ep, tasks_root, original)
-        if os.path.exists(tar):
+        else:
             try:
                 done[name] = _existing_archive(cfg, ep, tasks_root, tar, old.get(name))
                 original = os.path.join(folder, name)
