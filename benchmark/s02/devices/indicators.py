@@ -5,6 +5,7 @@ from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 @register
 class CircuitIndicator(Behavior):
     """Indicator connected across the switched circuit. No plug/load model is implied."""
+    watch = ("live",)
     inputs = dict(live=In("observable", "rocker closed"))
     outputs = dict(led=Out("emission", "live indicator"))
 

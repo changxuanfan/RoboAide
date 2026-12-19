@@ -4,7 +4,7 @@ Physical parts are real joints driven by shared behaviours: the door hinge held 
 spring-return buttons (SpringReturnButton), the timer dial (a hinge read as seconds). This behaviour is the electronics: what the
 oven does with those inputs (open interlock, metal fault, heating).
 """
-import numpy as np
+import math
 
 from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 
@@ -33,6 +33,13 @@ class MicrowaveOven(Behavior):
                        metal_fault=Obs("bool", "", "it was started or ran with metal inside (sparking); latched until the door opens"),
                        inside=Obs("list", "", "item bodies in the cavity"), temps_c=Obs("dict", "°C", "temperature of each food item"),
                        energy_j=Obs("float", "J", "energy delivered so far"))
+
+    watch = ("door_open", "start", "stop", "dial", "cavity", "items")
+
+    def _active(self):
+        # A running motor must write torque on every step. An interlock or a
+        # fault can also change mode on the turn after a button edge.
+        return self.s["running"] or self.s["_stop"] or self.s["mode"] in ("metal_fault", "open_interlock")
 
     def setup(self, info):
         lo = info["dial"]["range"][0]
@@ -95,7 +102,7 @@ class MicrowaveOven(Behavior):
                 s["seconds_remaining"] -= dt
                 if s["seconds_remaining"] <= 0:
                     s["mode"], s["running"], s["seconds_remaining"] = "done", False, 0.0
-        sec = int(np.ceil(s["seconds_remaining"] if s["seconds_remaining"] > 0 else s["set_s"]))
+        sec = int(math.ceil(s["seconds_remaining"] if s["seconds_remaining"] > 0 else s["set_s"]))
         text = {"done": "END", "metal_fault": "ERR", "open_interlock": "OPEN", "off": "00:00"}.get(
             s["mode"], f"{sec // 60:02d}:{sec % 60:02d}")
         return dict(lamp=float(s["running"] or door_open), display=text,

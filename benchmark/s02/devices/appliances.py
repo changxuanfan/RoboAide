@@ -36,6 +36,14 @@ class BuiltinOven(Behavior):
                        inside=Obs("list", "", "items in the cavity"), temps_c=Obs("dict", "°C", "temperature of each item inside"))
     MODES = ("off", "lamp", "fan", "conventional", "grill")
 
+    watch = ("func", "temp", "door", "cavity", "items")
+
+    def _active(self):
+        # Food continues to cool after the heater is switched off.
+        s = self.s
+        return (s["mode"] != "off" or s["cavity_c"] != AMBIENT_C
+                or any(s["temps_c"].get(n) != AMBIENT_C for n in s["inside"]))
+
     def setup(self, info):
         self.s.update(mode="off", set_c=50.0, cavity_c=AMBIENT_C, heating=False, ready=False, door_open=False, inside=[], temps_c={})
 
@@ -78,6 +86,11 @@ class Dishwasher(Behavior):
     observables = dict(state=Obs("str", "", "off / ready / running / paused / done"), remaining_s=Obs("float", "s", "programme time left"),
                        door_open=Obs("bool", "", "door open"), loaded=Obs("list", "", "items in the tub now"),
                        clean=Obs("list", "", "items washed by the last finished programme"))
+
+    watch = ("door", "power", "start", "tub", "items")
+
+    def _active(self):
+        return self.s["state"] == "running"
 
     def setup(self, info):
         self.s.update(state="off", remaining_s=0.0, door_open=False, loaded=[], clean=[], _p=False, _st=False, _batch=[])
@@ -124,6 +137,14 @@ class InductionHob(Behavior):
     observables = dict(levels=Obs("list", "", "set level of each zone 0-9"), active=Obs("list", "", "zone heating now (level > 0 and a pan detected)"),
                        pan=Obs("list", "", "pan body on each zone, empty when none"), no_pan=Obs("list", "", "zone shows the no-pan sign"),
                        glass_c=Obs("list", "°C", "glass temperature under each zone"), residual=Obs("list", "", "residual-heat H shown"))
+
+    watch = ("zones", "pans")
+
+    def _active(self):
+        s = self.s
+        # Keep one final turn after off to clear pan warnings and indicators.
+        return (any(s["levels"]) or any(s["active"]) or any(s["no_pan"])
+                or any(temp != AMBIENT_C for temp in s["glass_c"]))
 
     def setup(self, info):
         # The local origin of a long-handled pan is not its cooking surface centre.
@@ -196,6 +217,7 @@ class DoorContacts(Behavior):
     """Door contacts of a cabinet light (S02): the display cabinet's LED strip is on while any of its doors is open.
     Lamp combines several bound switches by XOR (two-way switching), which is wrong for two doors wired in parallel (both open would be
     off), so this behaviour reads the door hinges and gives one `on` for Lamp's switch input."""
+    watch = ("doors",)
     contract = "Door joints are hinges whose closed position is the limit nearest qpos0."
     inputs = dict(doors=In("joint_pos", "door hinges", many=True))
     params = dict(open_deg=(3.0, "°", "a door further open than this closes its contact"))

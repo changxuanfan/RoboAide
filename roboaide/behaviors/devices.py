@@ -141,7 +141,8 @@ def _signal_pending(beh, inp):
     # The standard field delivers only the previous tick's messages. A custom
     # field or custom receive method may deliver commands independently.
     signal = beh.f["signal"]
-    return type(signal) is not SignalField or "receive" in vars(signal) or bool(signal.s["prev"])
+    return (type(signal) is not SignalField or "receive" in vars(signal) or "_commands" in vars(beh)
+            or signal.pending(beh.p["channel"]))
 
 
 class _Receiver(Behavior):
@@ -1444,8 +1445,9 @@ class DetentIndex(Behavior):
     """Index reading: reads a rotary joint with detents as "which detent it is at now". The detent force is not its business (the asset
     has a real spring ball and cam); it only reads the angle."""
     contract = "The asset needs a rotary joint with evenly spaced detents: detent k is at offset + k·360/count degrees."
+    watch = ("joint", "vel")
     inputs = dict(joint=In("joint_pos", "indexing rotary joint"),
-                  vel=In("joint_vel", "the same joint (only when given is the speed condition of settled checked)", required=False), t=In("time"))
+                  vel=In("joint_vel", "the same joint (only when given is the speed condition of settled checked)", required=False))
     params = dict(count=(7, "detents", "detents per turn"), offset=(0.0, "°", "angle of detent 0"),
                   labels=([], "", "name of each detent (e.g. Mon…Sun); the index is used if not given"),
                   tol=(4.0, "°", "how close to a detent centre counts as \"in position\""),
@@ -2294,6 +2296,8 @@ class Lamp(Behavior):
                   dim_min=(0.1, "", "brightness at the dimmer's minimum (real dimmers do not go to zero)"))
     observables = dict(on=Obs("bool", "", "whether the switch is in the on state"), powered=Obs("bool", "", "always true: appliances are always powered"),
                        lit=Obs("bool", "", "whether it is lit"), brightness=Obs("float", "", "current brightness 0–1"))
+
+    watch = ("switch", "button", "dim")
 
     def setup(self, info):
         p = self.p
@@ -3253,7 +3257,12 @@ class RemoteControl(Behavior):
     observables = dict(last_command=Obs("str", "", "latest command sent"), command_count=Obs("int", "times", "total commands sent"),
                        log=Obs("list", "", "send log: [time s, command]"))
 
+    watch = ("buttons",)
     _demand_frames = {"emitter": ("buttons", lambda keys: any(keys.values()))}
+
+    def _active(self):
+        # Held repeat keys still advance their timer and recheck range.
+        return any(self.s["_prev"].values())
 
     def setup(self, info):
         if not isinstance(self._bind["buttons"], dict):
@@ -3951,6 +3960,12 @@ class Television(_ReceiverTV):
     def setup(self, info):
         super().setup(info)
         self.s.update(guide="", cursor=self.s["channel"], notice="")
+
+    watch = ()
+
+    def _active(self):
+        return (self.s["_dirty"] or not self.s["powered"] or self._inp.get("receiver") is not None
+                or _signal_pending(self, None))
 
     def _select(self, c, n):
         s = self.s

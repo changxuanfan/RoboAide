@@ -18,6 +18,7 @@ class S04VanityBasin(Behavior):
     Visual outputs: the bowl's water body (value: level as a fraction of the bowl depth; visible: water in the bowl) and the
     running jet for water_fx (render-only record, as Faucet fx)."""
 
+    watch = ("swivel", "lift", "plug", "mouth", "outlet")
     every_s = 0.01
     fields = ("liquid",)
     contract = ("The vanity asset publishes cavity (heights_m, liters, mark_h_m, floor_z, rim_z, drain) and the frame opening; the tap "
@@ -63,6 +64,8 @@ class S04VanityBasin(Behavior):
     def _external_active(self):
         """A pour or thermal change can affect a stationary basin. Also run once after it empties."""
         return self.s["tap_open"] or self.s["volume_l"] > 0 or self.f["liquid"].volume(self.name) > 0
+
+    _active = _external_active
 
     def step(self, inp, dt):
         p, s, lq = self.p, self.s, self.f["liquid"]

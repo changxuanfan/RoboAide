@@ -72,6 +72,16 @@ class S04RailDamper(Behavior):
     params = dict(torque=(0.040, "N·m", "rocker snap torque"), on_side=("lo", "", "selected end when on"))
     contract = "Bistable rocker with soft stops and a known on side."
 
+    watch = ("joint", "on")
+
+    def _active(self):
+        # Another spring can reset this joint even at the same position.
+        slot = getattr(self._writers.get("damping"), "_damping_slot", None)
+        if slot is None:
+            return True
+        previous, writer, array, i = slot
+        return previous.get(writer) != array.item(i)
+
     def setup(self, info):
         self.low, self.high = info["joint"]["range"]
         # Match the rail's 60 ms snap. Scale resistance with the spring torque

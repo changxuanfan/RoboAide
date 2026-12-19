@@ -6,7 +6,7 @@ class BindingError(Exception):
 
 
 class Obs:
-    """A public state quantity: type, unit, one-line description. Graders read only these."""
+    """A public state quantity: type, unit, one-line description."""
 
     __slots__ = ("type", "unit", "doc")
 

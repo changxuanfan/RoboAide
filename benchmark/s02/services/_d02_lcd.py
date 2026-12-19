@@ -28,6 +28,8 @@ def digits(grams, overload):
 
 class ScaleLCD:
     def __init__(self, world):
+        self.last = None
+        self.world = world
         self.device = world.behaviors["kitchen_scale"]
         self.write = world.writer("text", LCD, "scale_lcd")
 
@@ -35,4 +37,9 @@ class ScaleLCD:
         # DialScale samples (pointer - p0) minus (dial - d0) every 10 ms.
         # No knowledge of the item, load mass, history, settling or acceptance limits.
         signal = self.device.s
-        self.write(digits(signal["grams"], signal["overload"]))
+        value = signal["grams"], signal["overload"]
+        if value == self.last and self.world.visual_state.get("text:" + LCD) == self.text:
+            return
+        self.last = value
+        self.text = digits(*value)
+        self.write(self.text)

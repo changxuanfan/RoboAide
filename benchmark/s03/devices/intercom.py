@@ -38,6 +38,8 @@ class Intercom(Behavior):
                        visitor=Obs("str", "", "the visitor at the door ('' if nobody)"), unlock_count=Obs("int", "times", "door releases"),
                        last_unlock_time=Obs("float", "s", "time of the latest release, -1 if none"), ring_count=Obs("int", "times", "rings"))
 
+    watch = ("talk", "unlock", "monitor", "bell")
+
     def setup(self, info):
         p = self.p
         self.s.update(state=p["start"], ringing=p["start"] == "ringing", talking=False, unlocked=False, visitor=p["visitor"], unlock_count=0,
@@ -90,12 +92,18 @@ class Intercom(Behavior):
             s.update(state="idle", ringing=False)
         if s["unlocked"] and t > s["_unlock_until"]:
             s.update(unlocked=False)
+        deadlines = []
+        if s["ringing"]:
+            deadlines.append(s["_ring_until"])
+        if s["unlocked"]:
+            deadlines.append(s["_unlock_until"])
+        s["_wake_at"] = min(deadlines, default=None)
         return self._outputs()
 
     def command(self, verb, inp, **kw):
         if verb == "ring":                         # a visitor rings (task openings, resident scripts)
             t = inp.get("t", 0.0)
-            self.s.update(state="ringing", ringing=True, ring_count=self.s["ring_count"] + 1, _ring_until=t + self.p["ring_s"],
+            self.s.update(_wake_at=t, state="ringing", ringing=True, ring_count=self.s["ring_count"] + 1, _ring_until=t + self.p["ring_s"],
                           visitor=str(kw.get("visitor", self.s["visitor"])))
             return dict(ok=True)
         return super().command(verb, inp, **kw)

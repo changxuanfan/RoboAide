@@ -25,6 +25,7 @@ class S03Television(Television):
                        menu_item=Obs("str", "", "menu item under the cursor"), subtitles=Obs("bool", "", "subtitles on"),
                        key_presses=Obs("int", "times", "presses of the power key"))
 
+    watch = ("key",)
     _read_if = Television._read_if
 
     def setup(self, info):

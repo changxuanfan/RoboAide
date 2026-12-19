@@ -14,7 +14,9 @@ from roboaide.behaviors.core import Behavior, In, Obs, Out, register
 
 @register
 class FridgeFreezer(Behavior):
+    watch = ("doors", "drawers")
     fields = ("sound",)
+    thermal_period = 0.1
     contract = ("Door joints are hinges whose closed position is the limit nearest qpos0; drawer joints are slides closed at the limit "
                 "nearest qpos0. The first `fridge_doors` bound doors belong to the fridge cabinet, every drawer to the freezer.")
     inputs = dict(doors=In("joint_pos", "fridge door hinges", many=True), drawers=In("joint_pos", "freezer drawer slides", many=True), t=In("time"))
@@ -48,6 +50,14 @@ class FridgeFreezer(Behavior):
     def _text(fc, zc, alarm):
         return "DOOR" if alarm else f"{fc:.0f}°  {zc:.0f}°"
 
+    def _temperature(self, temp, target, sealed, dt, ticks):
+        # Group identical first-order steps without applying a new door
+        # position to the preceding interval.
+        p = self.p
+        target = target if sealed else p["room_c"]
+        tau = p["cool_tau_s"] if sealed else p["warm_tau_s"]
+        return target + (temp - target) * (1.0 - dt / tau) ** ticks
+
     def step(self, inp, dt):
         s, p = self.s, self.p
         dg = [math.degrees((q - c) * sg) for q, (c, sg) in zip(inp["doors"], self.dref)]
@@ -56,14 +66,35 @@ class FridgeFreezer(Behavior):
         z_ok = all(x <= p["seal_m"] for x in dm)
         sealed = f_ok and z_ok
         ajar = (not sealed) and all(a < 10.0 for a in dg) and all(x < 0.03 for x in dm)
-        s["unsealed_s"] = 0.0 if sealed else s["unsealed_s"] + dt
-        alarm = s["unsealed_s"] >= p["alarm_s"]
+        now = inp["t"]
+        elapsed = max(1, round((now - s.get("_sampled", now)) / dt))
+        s["_sampled"] = now
+        if sealed:
+            s.pop("_alarm_at", None)
+            s["unsealed_s"] = 0.0
+        else:
+            deadline = s.setdefault("_alarm_at", now - dt + p["alarm_s"])
+            s["unsealed_s"] = max(0.0, now - deadline + p["alarm_s"])
+        alarm = not sealed and now + 1e-9 >= s["_alarm_at"]
         if alarm and not s["alarm"]:
             s["alarm_count"] += 1
-            self.f["sound"].emit(self.name, "door_alarm", time=inp["t"])
-        fc, zc = s["fridge_c"], s["freezer_c"]
-        fc += (dt / p["warm_tau_s"]) * (p["room_c"] - fc) if not f_ok else (dt / p["cool_tau_s"]) * (p["fridge_set_c"] - fc)
-        zc += (dt / p["warm_tau_s"]) * (p["room_c"] - zc) if not z_ok else (dt / p["cool_tau_s"]) * (p["freezer_set_c"] - zc)
+            self.f["sound"].emit(self.name, "door_alarm", time=now)
+
+        def advance(value, target, previous, current):
+            if previous != current and elapsed > 1:
+                value = self._temperature(value, target, previous, dt, elapsed - 1)
+            ticks = elapsed if previous == current else 1
+            return self._temperature(value, target, current, dt, ticks)
+
+        fc = advance(s["fridge_c"], p["fridge_set_c"], s["fridge_sealed"], f_ok)
+        zc = advance(s["freezer_c"], p["freezer_set_c"], s["freezer_sealed"], z_ok)
+        # Stable closed cabinets need only a door event. A pending alarm has
+        # priority over the slower thermal refresh.
+        cooling = fc != p["fridge_set_c"] or zc != p["freezer_set_c"]
+        due = now + self.thermal_period if not sealed or cooling else None
+        if not sealed and not alarm:
+            due = min(due, s["_alarm_at"])
+        s["_wake_at"] = due
         light = any(a > p["seal_deg"] for a in dg)
         s.update(doors_open_deg=dg, drawers_out_m=dm, sealed=sealed, fridge_sealed=f_ok, freezer_sealed=z_ok, ajar=ajar, alarm=alarm,
                  fridge_c=fc, freezer_c=zc, light=light, display=self._text(fc, zc, alarm))

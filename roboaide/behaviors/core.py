@@ -24,6 +24,7 @@ from roboaide import acceleration
 from roboaide.names import UnknownName, resolve
 from roboaide.physics import contacts, speed
 
+from . import events
 from . import fields as F
 from .contracts import BindingError, Obs
 
@@ -209,6 +210,7 @@ class Behavior:
     """
     inputs, outputs, observables, params, fields = {}, {}, {}, {}, ()
     every_s = 0.0        # simulated seconds between computations (0: every physics step); see steps_of
+    _ready = None  # optional local input subscription, bound once per World
     bind_defaults = {}   # optional role -> role whose binding value it takes when it is not bound itself (same joint, other kind)
     contract = ""        # requirements on the asset (which joints and frames), written into the generated documentation
     feedback = ()        # joint_force outputs computed by a feedback law (a torque from the joint's own speed or position): for each one
@@ -331,6 +333,7 @@ class World:
         self.model, self.data = model, data
         self.frames = dict(frames or {})
         self.k = 0
+        self._event_epoch = object()
         self._clock = lambda: data.time
         self._wake, self._wlast, self.wake_count = False, {}, 0      # sleep handling: see _waking
         self._qheld = {}                                              # behaviour name -> its joint_qpos outputs written last time: see _hold_ended
@@ -473,6 +476,10 @@ class World:
             if r in writers:
                 writers[r](v)
 
+        # Explicit opt-in on the concrete class only. A subclass may add
+        # additional timers or writers which must run on every turn.
+        if "watch" in local and not beh._qtrees:
+            beh._ready = events.subscribe(self, beh, local["watch"])
         if "force" in bind or "forces" in bind:
             self._bind_weld_sleep(beh, info)
 
@@ -528,7 +535,7 @@ class World:
         single = ids[0] if len(ids) == 1 else None
         active = d.eq_active
         cs = contacts.Contacts.of(m, d)
-        geometry = tuple(a.tobytes for a in geometry)
+        moved = events.watch_poses(geometry)
         saved = previous = None
         attached = {Hanging: "hanging", DetachableLid: "attached"}.get(type(beh))
         clock = dict(beh._readers).get("t")
@@ -548,11 +555,11 @@ class World:
                 forces = bool(active[single]), cs._eq.get(single)
             else:
                 forces = tuple((bool(active[e]), cs._eq.get(e)) for e in ids)
-            poses = () if attached and beh.s[attached] else tuple(read() for read in geometry)
-            current = beh.s, beh.p, forces, poses
+            pose_changed = not (attached and beh.s[attached]) and moved()
+            current = beh.s, beh.p, forces
             was = previous
             previous = self.k
-            if was != self.k - beh._every or saved != current:
+            if pose_changed or was != self.k - beh._every or saved != current:
                 saved = copy.deepcopy(current)
                 return True
             # SheetDispenser uses its clock when logging a pull or a command.
@@ -1332,7 +1339,7 @@ class World:
                 plan.run(self, None, cs)
             else:
                 for beh, every, readers, writers, inp in self._order:
-                    if k % every:
+                    if k % every or ((ready := getattr(beh, "_ready", None)) is not None and not ready()):
                         continue
                     for r, f in readers:
                         inp[r] = f()
@@ -1434,7 +1441,7 @@ class World:
 
     # ---------------- public state ----------------
     def observables(self):
-        """{'behaviour.key': value, '@field.key': value}. Graders read only this."""
+        """{'behaviour.key': value, '@field.key': value}."""
         out = {k: s[key] for k, s, key in self._obs_keys}
         for fn, f in self.fields.items():
             for k, v in f.observables().items():
@@ -1491,6 +1498,7 @@ class World:
         for n, f in self.fields.items():
             f.restore_state(st["fields"][n])
         self.k = st["k"]
+        self._event_epoch = object()
         self._wlast.clear()
         self._wlast.update(st.get("wlast", {}))
         self._qheld = dict(st.get("qheld", {}))

@@ -461,6 +461,10 @@ def _resolve_trees(w, beh):
     """The kinematic trees a behaviour reads and writes, or None when it must step every time (a time or observable input, an input
     target that cannot be told). Visual outputs are look names, not bodies, and do not count."""
     from roboaide.behaviors.core import OUT_VIS
+    # A local subscription already handles inactivity. Tree sleep must not
+    # veto an explicit wake (for example, a stationary oven still heating).
+    if getattr(beh, "_ready", None) is not None:
+        return None
     m, J = w.model, mujoco.mjtObj
     # Remote signals are outside the kinematic tree. A command can arrive
     # between two timer deadlines even while the receiver is stationary.
@@ -577,7 +581,7 @@ def step(worlds):
                 plan.run(w, _gates(w), cs)
             else:
                 for (beh, every, readers, writers, inp), (trees, st) in zip(w._order, _gates(w)):
-                    if k % every:
+                    if k % every or ((ready := getattr(beh, "_ready", None)) is not None and not ready()):
                         continue
                     cand = False
                     if trees is not None:

@@ -3,6 +3,7 @@ from copy import deepcopy
 from functools import partial
 from math import lcm
 from libc.math cimport signbit
+from libc.string cimport memcmp, memcpy
 
 # A joint slot replaces only a stock scalar reader. Custom clocks, locks,
 # handles and forces run at their original point in the loop.
@@ -14,11 +15,41 @@ def _joint(read, qpos):
     return -1
 
 
+cdef class _PoseSlice:
+    cdef const unsigned char[::1] live
+    cdef unsigned char[::1] last
+
+    def __init__(self, array):
+        self.live = memoryview(array).cast("B")
+        self.last = bytearray(self.live.shape[0])
+
+
+cdef class PoseWatch:
+    """Compare live pose slices in place. Do not allocate bytes on idle ticks."""
+    cdef list slices
+    cdef bint seen
+
+    def __init__(self, arrays):
+        self.slices = [_PoseSlice(a) for a in arrays]
+
+    def __call__(self):
+        cdef _PoseSlice part
+        cdef Py_ssize_t n
+        cdef bint changed = not self.seen
+        for part in self.slices:
+            n = part.live.shape[0]
+            if n and (not self.seen or memcmp(&part.live[0], &part.last[0], n) != 0):
+                memcpy(&part.last[0], &part.live[0], n)
+                changed = True
+        self.seen = True
+        return changed
+
+
 cdef class Row:
     cdef object beh, readers, writers, trees, gate, damping_writer, damping_slot
     cdef dict inp
     cdef int policy
-    cdef object previous, params, values, park, external
+    cdef object previous, params, values, park, external, ready
     cdef Py_ssize_t pa, va
     cdef readonly int period, kind, joint
 
@@ -34,6 +65,7 @@ cdef class Row:
         b = self.beh
         if 'step' in vars(b):
             return
+        self.ready = getattr(b, "_ready", None)
         if (type(b) is AirConditioner and type(b.f.get("signal")) is SignalField
                 and "_commands" not in vars(b) and "receive" not in vars(b.f["signal"])):
             self.policy = 1
@@ -239,6 +271,8 @@ cdef class Plan:
             raise RuntimeError("HOME bindings changed, rebuild the dispatch plan")
         for row in self.phases[k % self.period if self.period else 0]:
             if not self.period and k % row.period:
+                continue
+            if row.ready is not None and not row.ready():
                 continue
             candidate = False
             if row.trees is not None:

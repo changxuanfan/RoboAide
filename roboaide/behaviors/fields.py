@@ -91,6 +91,11 @@ class SignalField(Field):
     def emit(self, channel, code, pos=None, sender=""):
         self.s["now"].append([channel, code, None if pos is None else [float(x) for x in pos], sender])
 
+    def pending(self, channel):
+        """Only a matching pulse needs a pose and a range check."""
+        messages = self.s["prev"]
+        return bool(messages) and any(row[0] == channel for row in messages)
+
     def receive(self, channel, pos=None, max_range=8.0):
         """Return the codes delivered this step on the matching channel whose emitter is within max_range of pos. If the emitter or
         the receiver has no pose, the range is not checked."""
