@@ -123,10 +123,10 @@ def _seat_old_person(model, data, h, spec, state=None, snapshot=True):
     the opening's settled people snapshot when there is one (as HOME's people.py does), his dynamic body; returns the resident port."""
     import mujoco
 
-    from benchmark.s01 import room as s01
+    from benchmark.shared import care
     from roboaide.resident import resident_in_home
     h.bind(model, data)
-    s01.set_wheelchair(model, data, "parked")             # before the opening: it moves the brake levers' reference
+    care.set_wheelchair(model, data, "parked")             # before the opening: it moves the brake levers' reference
     rec = dict(resident_in_home.load_openings()[spec["opening"]])
     rec["support_qpos"] = {k: v for k, v in rec["support_qpos"].items() if not k.startswith(CHAIR_STALE)}
     resident_in_home.apply_old_person_opening(h, spec["opening"], rec=rec)

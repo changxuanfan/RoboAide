@@ -393,7 +393,7 @@ def _s03_after_rows(m, S):
             if inst.startswith("laundry_") and f'<body name="{inst}_hanger"' in S.world:
                 S.contact += f'<exclude body1="crank_rack_carrier" body2="{inst}_hanger"/>'
     if "wheelchair_cushion" in S.used:
-        from benchmark.s01.devices import soft
+        from benchmark.shared import soft
         soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
 
 

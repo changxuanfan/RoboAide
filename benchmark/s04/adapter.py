@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from benchmark.s01.adapter import ResidentPort
+from benchmark.shared.care import ResidentPort
 from roboaide.behaviors import World
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot

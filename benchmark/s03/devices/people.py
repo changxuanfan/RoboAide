@@ -171,8 +171,8 @@ def place_people(model, data, humans, settled=None, prefix=""):
         h.bind(model, data)
     has_wc = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, f"{prefix}wheelchair_frame_r") >= 0
     if has_wc:
-        from benchmark.s01 import room as s01
-        s01.set_wheelchair(model, data, "parked")          # brakes on; must come before the opening (it moves the levers' reference)
+        from benchmark.shared import care
+        care.set_wheelchair(model, data, "parked")          # brakes on; must come before the opening (it moves the levers' reference)
                                                             # (S01's helper looks up unprefixed names: with a prefix it is a no-op)
     mujoco.mj_forward(model, data)
     wcj = _chair_joints(model, prefix) if (has_wc or mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "wheelchair_frame_r") >= 0) else {}
@@ -210,7 +210,7 @@ def place_people(model, data, humans, settled=None, prefix=""):
     if g_human is not None:
         h = g_human
         b = resident_in_home.old_person_body(model, data, h)
-        from benchmark.s01.adapter import ResidentPort
+        from benchmark.shared.care import ResidentPort
         resident = ResidentPort(Resident(model, data, h, b, (h._opening or {}).get("state") or "wheelchair"))
     for slot, (s, h, posture) in enumerate(m_humans):
         b = household.member_body(model, data, h, posture, slot=slot)

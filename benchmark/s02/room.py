@@ -170,7 +170,7 @@ class Scene:
             self.equality += eq.replace("{P}", name + "_")
         self.looks.extend(a.look_assets())
         if a.name in S01_ASSETS:                   # the old person's wheelchair cushion -> S01's spring columns (benchmark/s01/devices/soft.py), unchanged
-            from benchmark.s01.devices import soft
+            from benchmark.shared import soft
             soft.after_put(self, a, name)
         if fixed:
             self.fixtures.append(name)

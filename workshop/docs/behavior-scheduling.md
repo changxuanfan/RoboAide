@@ -12,7 +12,7 @@ Batch adjacent reads only while their inputs stay unchanged. For example, neighb
 
 ## Measure the round trip
 
-One CPU microbenchmark used 203 button and 131 latch [callbacks](../../roboaide/behaviors/devices.py) with synthetic positions. These are **mean microseconds per tick, not simulation timings**. Seven persistent processes received current positions and time through pipes. Timing included packing, synchronization, returning changed state rows, updating the parent's dictionaries and logging writes in order. No physics engine applied the writes.
+One CPU microbenchmark used 203 button and 131 latch [callbacks](../../roboaide/behaviors/devices/) with synthetic positions. These are **mean microseconds per tick, not simulation timings**. Seven persistent processes received current positions and time through pipes. Timing included packing, synchronization, returning changed state rows, updating the parent's dictionaries and logging writes in order. No physics engine applied the writes.
 
 | Input | Serial | Processes, full vector | Processes, sparse vector |
 | --- | ---: | ---: | ---: |

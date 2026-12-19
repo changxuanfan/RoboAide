@@ -15,6 +15,7 @@ import os
 import mujoco
 import numpy as np
 
+from benchmark.shared.care import ResidentPort as ResidentPort
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
 from roboaide.physics import speed as sim_speed
@@ -164,50 +165,6 @@ class S01Backend(MujocoBackend):
                 if np.all(q >= np.array(R["lo"])) and np.all(q <= np.array(R["hi"])):
                     inside.add(name)
         return [name for name in candidates if name in floor_items and name not in supporting and name not in inside]
-
-
-class ResidentPort:
-    """Resident state, pose anchors and physical opening adjustments."""
-    def __init__(self, res):
-        self.R = res
-
-    def after_physics(self):
-        self.R.after_physics()
-
-    def capture_state(self):
-        return dict(self.R.body._w)
-
-    def restore_state(self, state):
-        self.R.body.update_shape(force=True, saved=state)
-
-    def state(self):
-        return self.R.state()
-
-    @property
-    def human(self):
-        return self.R.h
-
-    @property
-    def eyes_closed(self):
-        """Asleep at the opening: rendered with closed eyes (appearance only; render/hair_strands.with_eyes)."""
-        return self.R.asleep
-
-    def frame(self, name):
-        """Anchors that follow his body: resident/head, resident/chest, bed/side (bed surface at his left)."""
-        from benchmark.s01 import room
-        st = self.R.state()
-        if name == "resident/head":
-            return np.asarray(st["head"], float), np.eye(3)
-        if name == "resident/chest":
-            return (np.asarray(st["shoulders"]["L"], float) + np.asarray(st["shoulders"]["R"], float)) / 2, np.eye(3)
-        if name == "bed/side":
-            p = np.asarray(st["pos"], float)
-            return np.array([p[0] + 0.12, float(np.clip(p[1] + 0.30, room.BED_Y - 0.36, room.BED_Y + 0.36)), room.BED_TOP + 0.05]), np.eye(3)
-        return None
-
-    def wear_hat_now(self, obj):
-        from roboaide.resident import person
-        person.place_hat(self.R, obj)
 
 
 def registry(model, data):

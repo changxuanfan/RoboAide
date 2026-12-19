@@ -14,8 +14,7 @@ import mujoco
 import numpy as np
 
 from benchmark.common import wheel_rolling
-from benchmark.s01 import room
-from benchmark.shared import pump
+from benchmark.shared import care, pump
 from roboaide.physics import selfcollide, table_rules
 from roboaide.resident.person import Resident
 
@@ -176,7 +175,7 @@ def lighting(assets, mode, preset=None):
     return look
 
 
-class Scene(room.Scene):
+class Scene(care.CareScene):
     """S01's scene builder plus the S04 row kinds (step rows with arguments, light rows read by lighting())."""
 
     def add(self, row):
@@ -424,7 +423,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
         x, y, _ = spec["approach"][0]
         from roboaide.harness.stand_in import mocap_xml
         scene["world"] += mocap_xml(x, y)
-    human = room.make_resident("wheelchair", asleep=asleep)
+    human = care.make_resident("wheelchair", asleep=asleep)
     driver = None
     if robot is None:
         model, data = build_model(scene, [human])
@@ -435,7 +434,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
     if spec.get("flex_towel"):
         from .devices import towel
         towel.air_damping(model, towel.definition(spec["flex_towel"].get("definition", "towel_hand_flex")))
-    room.set_wheelchair(model, data, "lying")          # S01's published locked-brake configuration
+    care.set_wheelchair(model, data, "lying")          # S01's published locked-brake configuration
     if spec.get("wheelchair_move"):
         _move_wheelchair(model, data, *spec["wheelchair_move"])
     if spec.get("door_open", True):
@@ -457,7 +456,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
     posture = spec.get("resident", "wheelchair")
     if posture == "wheelchair":
         human._state = "wheelchair"
-        room.pose_wheelchair(human)
+        care.pose_wheelchair(human)
     else:
         # seated on a fixture: the fixture's joints first (seat down and pinned, lid up), then the published opening placed
         # relative to its anchor body; the record names its tone posture ("edge": seated, no backrest, feet on the floor)
@@ -469,7 +468,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
         human.freeze()
         human._state = human._opening["state"]
     mujoco.mj_forward(model, data)
-    body = room.resident_stepper(model, data, human).body
+    body = care.resident_stepper(model, data, human).body
     if use_settled:
         apply_settled(model, data, opening)
     seat_pool_sheets(model, data)

@@ -287,7 +287,7 @@ def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
         from .devices import flexcloth
         S.world += flexcloth.xml()
     if "wheelchair_cushion" in S.used:                   # the old person's S01 wheelchair cushion: S01's spring columns (benchmark/s01/devices/soft.py, read only)
-        from benchmark.s01.devices import soft
+        from benchmark.shared import soft
         soft.after_put(S, S.used["wheelchair_cushion"], "wheelchair_cushion")
     lamps_preset = lights
     lights = [L for L in (lamp(l, time, lamps_preset) for l in S.lights) if L]

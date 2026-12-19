@@ -15,8 +15,8 @@ def beside_stool():
     # Keep the loaded floor arrangement from the real bedroom wheelchair
     # opening. The default HOME unload puts this group at the vacated seat,
     # inside the very turn the resident is asking us to reopen.
-    from benchmark.s01 import room
-    floor = room.settled('wheelchair')
+    from benchmark.shared import care
+    floor = care.settled('wheelchair')
     return {n: list(floor[n + '_free'][1]) for n in GROCERIES}
 
 
