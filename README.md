@@ -93,7 +93,18 @@ Both production and Debug use **human video review**. The simulator records move
 
 ## Run the public version
 
-From the repository root, use Python 3.11 or newer. These first three commands use the standard library. No GPU, model account or scene download is needed.
+**Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With uv, Clang and the system libraries installed, run the following from a fresh checkout.
+
+```bash
+bash tools/setup.sh
+source .venv/bin/activate
+python -m roboaide.harness.offline record D02-01 --script examples/turn.json --runs runs --run-id kitchen --threads 4
+python -m roboaide.harness review runs/kitchen
+```
+
+Setup builds RM, installs stock MuJoCo, downloads and verifies the scene and robot files, and prepares the agent Python environment. [Export an MP4](docs/motion-preview.md) or run `bash tools/verify.sh` to test both engines. The example runs locally without a GPU or a model account.
+
+**Read just the requests.** These three commands use the standard library on Python 3.11 or newer. No simulator setup or scene download is needed.
 
 ```bash
 python3 -m roboaide.catalog --check

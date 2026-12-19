@@ -10,6 +10,46 @@ Use the **240-task checkout** for the request catalog, kitchen physics check and
 | [Build the scene pack](assets.md) | Linux with glibc, Python 3.11+, `zstandard` and 12 GiB free | Whether all 11,026 payloads can be reconstructed and verified |
 | Build an earlier room | Earlier checkout, Python 3.13, simulator dependencies and matching assets | Whether that earlier room builds on your machine |
 
+## Install the full simulator
+
+Start from a fresh Git checkout in a path without whitespace. Use a regular user account on Linux x86-64 with AVX, glibc, Landlock, seccomp and [uv](https://docs.astral.sh/uv/). For an Ubuntu 24.04 host, install the system prerequisites once.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential clang curl git patch ca-certificates python3 libseccomp2 libgl1 libegl1 libx11-6 libxrender1 libxi6 libxkbcommon0 libsm6 libxfixes3 libxxf86vm1 libxrandr2
+uv --version
+```
+
+Allow about 45 GiB of free space during installation, including package caches and space on the filesystem containing `/var/tmp`. Use a host with enough RAM for C++ compilation and the furnished home. Reduce the number of compiler jobs with `JOBS=1` if necessary. Read [NOTICE](../NOTICE) before downloading. Some scene content is restricted to noncommercial use. The robot files have separate terms.
+
+```bash
+git clone https://github.com/changxuanfan/RoboAide.git
+cd RoboAide
+bash tools/setup.sh
+source .venv/bin/activate
+python -m roboaide.harness.offline record D02-01 --script examples/turn.json --runs runs --run-id kitchen --threads 4
+python -m roboaide.harness review runs/kitchen
+python tools/motion_preview.py runs/kitchen head-view --mp4 --limit 3
+```
+
+The example turns TIAGo's head, waits and finishes. Use a new run ID and output path if repeating it. Expect `terminated` to be `done`, 20 Hz motion and a short `head-view/review.mp4`. Omit `--limit 3` in a fresh output directory for the full video. The first occupied scene builds an Anny cache (about 1 GiB) under `~/.cache/anny`. CPU rendering may take a while. This exercise needs no GPU, model login or API key. To run a live model, see [batch configuration and CLI authorization](running.md#plan-one-episode-per-request).
+
+### What setup does
+
+| Location | Contents |
+| --- | --- |
+| `.python/`, `.venv/` | Checkout-local CPython 3.13.18, locked simulator, rendering, MP4 and test packages |
+| `.rm/`, `roboaide/physics/_accelerated*.so` | RM core built from pinned and verified sources, its wheel and the native device scheduler |
+| `assets/`, `third_party/` | Verified [scene pack and robot inputs](assets.md) from Hugging Face and upstream Git repositories |
+| `/var/tmp/pyenv-<lock hash>/` | Separate read-only Python environment for agent code, pinned by the [agent lock](../roboaide/harness/run_code/requirements.lock) |
+
+Setup never launches a model. Run it once per fresh checkout, from the project root. The agent environment must be owned by your account. The final check runs a fixed arithmetic expression in the offline Python worker. It uses the checkout directly. No editable installation or global Python package is needed. Use `--engine official` on the recording command to select stock MuJoCo. Start a new process to switch engines.
+
+- To resume an interrupted download, repeat `bash tools/setup.sh`. Verified archives are reused. Investigate checksum failures before replacing a file. Existing scenes are checked in place.
+- Run `bash tools/setup.sh --check` to check the installation without fetching data. Run `bash tools/verify.sh` for the test suites, collision comparisons and two local recordings with matching motion. No GPU or model calls are needed.
+- After verification, the downloaded archives under `.cache/assets/` and `.cache/rm/` and compiler output under `build/` are optional. Retain the exact source, assets, robot inputs and compiled binaries for [playback and recovery](recordings.md). Do not move an installed virtual environment. Use a fresh checkout for an engine update.
+- For manual setup or a mirror, see [scene installation](assets.md), [building RM](../accelerators/README.md) and [development checks](running.md).
+
 ## Read a request
 
 No installation is needed for this step. Run the commands in the directory containing `roboaide/` and `benchmark/`.

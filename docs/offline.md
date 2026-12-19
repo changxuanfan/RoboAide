@@ -1,17 +1,9 @@
 # Try a local run
 
-Use a matching [scene pack and robot inputs](assets.md) and [install the engine](../accelerators/README.md). This example needs the TIAGo Dual and resident dependencies. The local script turns the robot's head, waits, and ends the run. It makes no model calls and requests no camera images.
+After [full setup](install.md#install-the-full-simulator), activate the environment with `source .venv/bin/activate`. Use a matching [scene pack and robot inputs](assets.md) and [install the engine](../accelerators/README.md). This example needs the TIAGo Dual and resident dependencies. The local script turns the robot's head, waits, and ends the run. It makes no model calls and requests no camera images.
 
 ```bash
-mkdir -p runs
-cat > runs/turn.json <<'JSON'
-[
-  {"tool":"robot","args":{"op":"joints","data":{"group":"head","positions":[0.21,-0.14],"duration":0.5}}},
-  {"tool":"wait","args":{"seconds":0.25}},
-  {"tool":"done"}
-]
-JSON
-python -m roboaide.harness.offline record D02-01 --script runs/turn.json --runs runs --run-id kitchen --threads 4
+python -m roboaide.harness.offline record D02-01 --script examples/turn.json --runs runs --run-id kitchen --threads 4
 python -m roboaide.harness review runs/kitchen
 ```
 

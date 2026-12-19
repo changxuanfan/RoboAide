@@ -1,5 +1,7 @@
 # What to keep after a run
 
+[中文记录与恢复说明](recording-inventory-zh.md)
+
 Production and Debug both record a 20 Hz timeline for human review. The same physical scene, tool responses, time limits and recovery policy apply to both. Use `--debug` when the reviewer also needs the camera files returned to the agent. Camera requests can be seconds apart, even though the motion record has 20 samples per second.
 
 | Finished file | Production | Debug | Contents |

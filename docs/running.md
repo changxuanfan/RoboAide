@@ -1,6 +1,6 @@
 # Run the development checks
 
-Start with the [installation guide](install.md). For day-to-day work on a request, use the following commands from the checkout root. The catalog needs only Python. The remaining source checks use the PyYAML version in [requirements-public.txt](../requirements-public.txt).
+For a full simulator checkout use [the setup script](install.md#install-the-full-simulator) and run `bash tools/verify.sh`. For day-to-day work on a request, use the following commands from the checkout root. The catalog needs only Python. The remaining source checks use the PyYAML version in [requirements-public.txt](../requirements-public.txt).
 
 ```bash
 python3 -m roboaide.catalog --show D02-10
@@ -122,9 +122,9 @@ To keep libraries between development batches, set `machine.render_cache` to a d
 
 ## Before simulating a room
 
-If you only want to run MuJoCo, try the [unfurnished kitchen](shell-smoke.md) first. That check advances the physics engine without a renderer or scene download. It does not exercise the robot, furniture, resident or task grader. In two runs with MuJoCo 4.1.0, the 60 mm test sphere first contacted the floor at step 256 of 1,000. Its centre settled about 30 mm above the floor. The maximum overlap was about 4.04 mm, so a successful drop does not mean the surfaces never overlapped.
+If you only want to run MuJoCo, try the [unfurnished kitchen](shell-smoke.md) first. That check advances the physics engine without a renderer or scene download. It does not exercise the robot, furniture, resident or task opening. In two runs with MuJoCo 4.1.0, the 60 mm test sphere first contacted the floor at step 256 of 1,000. Its centre settled about 30 mm above the floor. The maximum overlap was about 4.04 mm, so a successful drop does not mean the surfaces never overlapped.
 
-The main project is distinct from the [standalone catalog](quickstart.md). It targets Linux and Python 3.13. Its [lock file](../requirements-lock.txt) includes large runtime, rendering and development dependencies. Building a wheel or installing these packages alone does not provide a compatible house. For an isolated developer installation with a prepared local wheelhouse, use a fresh checkout and virtual environment, without a model login:
+For the automated path, follow [the full setup](install.md#install-the-full-simulator). The main project is distinct from the [standalone catalog](quickstart.md). It targets Linux and Python 3.13. Its [lock file](../requirements-lock.txt) includes large runtime, rendering and development dependencies. Building a wheel or installing these packages alone does not provide a compatible house. For an isolated developer installation with a prepared local wheelhouse, use a fresh checkout and virtual environment, without a model login:
 
 ```bash
 : "${WHEELHOUSE:?Set WHEELHOUSE to a trusted local directory of compatible packages}"

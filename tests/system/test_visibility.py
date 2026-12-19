@@ -11,6 +11,7 @@ FAIL lines break the rule.
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 from roboaide.harness.agent import jail
@@ -30,7 +31,13 @@ def visibility_checks():
 
     # 1. What the agent process may read inside the repository
     roots, files, _system = jail.read_roots()
-    inside = [os.path.realpath(p) for p in list(roots) + list(files) if os.sep + ".venv" not in p]
+    # Only exempt the active interpreter and its packages. A lookalike directory
+    # such as ".venv-backup" must still fail this check.
+    runtimes = [Path(p).resolve() for p in (sys.prefix, sys.base_prefix)]
+    local = [p for p in runtimes if p.is_relative_to(ROOT) and
+             (p.relative_to(ROOT).parts[:1] == (".python",) or p.name == ".venv" or p.name.startswith(".venv-"))]
+    inside = [os.path.realpath(p) for p in roots + files
+              if not any(Path(p).resolve().is_relative_to(env) for env in local)]
     inside = [p for p in inside if p.startswith(ROOT + os.sep)]
     agent_dir = os.path.join(ROOT, "roboaide", "harness", "agent") + os.sep
     markers = {os.path.join(ROOT, "roboaide", "__init__.py"), os.path.join(ROOT, "roboaide", "harness", "__init__.py")}
