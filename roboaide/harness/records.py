@@ -25,6 +25,7 @@ import tarfile
 import tempfile
 import zlib
 from contextlib import contextmanager
+from typing import Any
 
 import numpy as np
 
@@ -36,7 +37,7 @@ from roboaide.paths import ROOT
 _LINE = re.compile(rb'^\{"crc":"([0-9a-f]{8})","rec":(.*)\}$', re.S)
 
 
-def _parse_line(line):
+def _parse_line(line: bytes) -> dict[str, Any] | None:
     """The record of one line (without its newline), or None when the line is torn or damaged."""
     m = _LINE.match(line)
     if not m or f"{zlib.crc32(m.group(2)) & 0xffffffff:08x}".encode() != m.group(1):

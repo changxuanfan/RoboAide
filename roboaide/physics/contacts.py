@@ -49,6 +49,20 @@ class Table:
     made in: its arrays are reused for the next step's table, so take a new one (table()) after every step instead of keeping one.
     force(i): the 6-vector of mj_contactForce for row i (normal first, in the contact frame)."""
 
+    # Columns installed from the shared buffers below. The arrays are views.
+    geom: np.ndarray
+    flex: np.ndarray
+    vert: np.ndarray
+    elem: np.ndarray
+    body: np.ndarray
+    tree: np.ndarray
+    dist: np.ndarray
+    pos: np.ndarray
+    frame: np.ndarray
+    active: np.ndarray
+    live: np.ndarray
+    efc: np.ndarray
+
     def __init__(self, model, data, cols, nrec, rf):
         """cols: the row arrays (recorded rows first, then the live ones); nrec: number of recorded rows; rf: their forces."""
         self._m, self._dref, self._buf = model, weakref.ref(data), np.zeros(6)      # weak: the record keeps its last table

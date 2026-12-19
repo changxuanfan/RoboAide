@@ -61,7 +61,8 @@ def _receipts(stream, manifest):
     items = {}
     while line := stream.readline(64 << 20):
         row = records._parse_line(line[:-1]) if line.endswith(b'\n') else None
-        _require(isinstance(row, dict), 'Torn depth log')
+        if row is None:
+            raise SealError('Torn depth log')
         args = row.get('args')
         depth = (row.get('k') == 'call' and row.get('tool') == 'robot'
                  and isinstance(args, dict) and args.get('op') == 'depth')

@@ -57,6 +57,7 @@ def test_parallel_lookups_keep_global_ids_and_share_the_original_arrays(model):
         view = views[key]
         assert names.resolve(view, "body", "cabinet") == model.body(key + "/cabinet").id
         assert names.resolve(model, "body", "cabinet") == model.body("cabinet").id
+        assert view.mesh_ids
         assert room_view.id2name(view, mujoco.mjtObj.mjOBJ_GEOM, view.mesh_ids[0]) == "panel"
         with pytest.raises(KeyError):
             view.joint("s04/door")

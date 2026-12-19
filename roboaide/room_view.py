@@ -4,6 +4,8 @@ A view translates names, keeping the original IDs, arrays and model ownership.
 Binding code can use the same functions with a standalone model. Native MuJoCo
 entry points see only the real model and data.
 """
+from typing import Any
+
 import mujoco
 
 O = mujoco.mjtObj
@@ -21,13 +23,18 @@ class _Named:
     def __init__(self, acc, name):
         self._acc, self.name = acc, name
 
-    def __getattr__(self, k):
+    def __getattr__(self, k: str) -> Any:
         return getattr(self._acc, k)
 
 
 class RoomView:
     """The home model as one room sees it: names without the room's prefix, other rooms' elements hidden. Arrays and sizes are the home
     model's (ids are the home ids, so the bindings' ids and data match)."""
+    _p: str
+    _s: tuple[str, ...]
+    binding_names: set[str]
+    mesh_ids: list[int] | None
+
     def __init__(self, model, prefix, shared=()):
         object.__setattr__(self, "binding_names", set())
         object.__setattr__(self, "mesh_ids", None)
@@ -35,7 +42,7 @@ class RoomView:
         object.__setattr__(self, "_p", prefix)
         object.__setattr__(self, "_s", tuple(shared))
 
-    def __getattr__(self, k):
+    def __getattr__(self, k: str) -> Any:
         v = getattr(self._m, k)
         if k in ACCESSORS:
             return self._accessor(v, ACCESSORS[k])
@@ -76,7 +83,7 @@ class DataView:
         object.__setattr__(self, "_p", prefix)
         object.__setattr__(self, "_s", tuple(shared))
 
-    def __getattr__(self, k):
+    def __getattr__(self, k: str) -> Any:
         v = getattr(self._d, k)
         if k in ACCESSORS:
             obj, p, sh = ACCESSORS[k], self._p, self._s
@@ -145,8 +152,7 @@ def index_rooms(model, rooms):
     views = {room: RoomView(model, room + "/", shared) for room, shared in rooms.items()}
     if not views:
         return views
-    for view in views.values():
-        object.__setattr__(view, "mesh_ids", [])
+    by_room: dict[str, list[int]] = {room: [] for room in views}
     meshes = (model.geom_dataid >= 0) & (model.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH))
     sizes = {O.mjOBJ_BODY: model.nbody, O.mjOBJ_JOINT: model.njnt, O.mjOBJ_GEOM: model.ngeom, O.mjOBJ_SITE: model.nsite,
              O.mjOBJ_CAMERA: model.ncam, O.mjOBJ_LIGHT: model.nlight, O.mjOBJ_ACTUATOR: model.nu, O.mjOBJ_EQUALITY: model.neq,
@@ -164,9 +170,11 @@ def index_rooms(model, rooms):
                 if view is not None:
                     view.binding_names.add(local)
                     if obj == O.mjOBJ_GEOM and meshes[i]:
-                        view.mesh_ids.append(i)
+                        by_room[room].append(i)
             elif obj == O.mjOBJ_GEOM and meshes[i]:
-                for view in views.values():
+                for room, view in views.items():
                     if _is_shared(name, view._s):
-                        view.mesh_ids.append(i)
+                        by_room[room].append(i)
+    for room, ids in by_room.items():
+        object.__setattr__(views[room], "mesh_ids", ids)
     return views

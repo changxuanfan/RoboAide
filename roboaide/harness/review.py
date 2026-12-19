@@ -6,6 +6,7 @@ import os
 import re
 import struct
 import tarfile
+from typing import Any
 
 import numpy as np
 
@@ -25,7 +26,8 @@ def _motion(source, receipt, byte_count):
     with records._open_member(source, records.MOTION) as stream:
         frames = records._frames(stream)
         header = next(frames, None)
-        _require(header and header[0] == 0, 'Missing motion header')
+        if header is None or header[0] != 0:
+            raise records.RunModeError('Missing motion header')
         meta = json.loads(header[1])
         layout = re.fullmatch(r'qpos:(\d+),mocap_pos:(\d+),mocap_quat:(\d+)', meta['layout'])
         _require(layout is not None and meta['dtype'] == records.MOTION_DTYPE, 'Unexpected motion layout')
@@ -60,12 +62,13 @@ def _motion(source, receipt, byte_count):
                 values = np.frombuffer(payload, meta['dtype'], c, 12 + c*4)
             _require(np.isfinite(values).all(), 'Nonfinite recorded pose')
             last, count = t, count + 1
-        _require(count and end == byte_count, 'Incomplete motion frames')
+        if opening is None or end != byte_count:
+            raise records.RunModeError('Incomplete motion frames')
         _require(total == tick or (unstable and 0 < total - tick <= step), 'Missing terminal frame')
         return dict(hz=hz, frames=count, first_s=opening, last_s=opening + tick / 1000, coordinates=n)
 
 
-def inspect(source):
+def inspect(source) -> dict[str, Any]:
     """Check a trusted local episode directory or sealed tar. The result contains no performance verdict."""
     result = records.read_result(source)
     manifest = records.read_json_member(source, records.MANIFEST)
@@ -94,7 +97,8 @@ def inspect(source):
     with records._open_member(source, records.LOG) as stream:
         for line in stream:
             row = records._parse_line(line[:-1]) if line.endswith(b'\n') else None
-            _require(row is not None, 'Incomplete journal')
+            if row is None:
+                raise records.RunModeError('Incomplete journal')
             if row['k'] == 'call':
                 calls += 1
                 _require(final is None and row['call'] == calls, 'Out-of-order call')
@@ -112,7 +116,8 @@ def inspect(source):
                     _require(abs(row['t'] - motion['first_s']) < .0001, 'Missing opening display state')
                 last = row['t']
                 update = row.get('state', row.get('change'))
-                _require(isinstance(update, dict), 'Invalid visual sample')
+                if not isinstance(update, dict):
+                    raise records.RunModeError('Invalid visual sample')
                 for key, value in update.items():
                     if key.startswith('temperature:'):
                         _require(isinstance(value, (int, float)) and math.isfinite(value), 'Invalid temperature')

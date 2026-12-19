@@ -563,7 +563,7 @@ def _server_wait(run_dir, manifest, resume):
     if not resume:
         return 1800.0
     from .agent.rpc import TOOL_TIMEOUT_S
-    elapsed = sum(row.get("wall_s", 0.) for row in records.records(run_dir, "call"))
+    elapsed = sum(float(row.get("wall_s", 0.)) for row in records.records(run_dir, "call"))
     return min(TOOL_TIMEOUT_S, 1800.0 + 2 * elapsed)
 
 

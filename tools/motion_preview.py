@@ -32,7 +32,7 @@ def _poses(model, samples, opening, start, steps, *, hz=10, terminal=False):
     period = 1000 // int(hz)
     samples = iter(samples)
     first, left = next(samples, (None, None))
-    if (first is None or not records.matches_tick(first, start, 0) or steps < 0
+    if (first is None or left is None or not records.matches_tick(first, start, 0) or steps < 0
             or not np.array_equal(left, opening.astype('<f4'))):
         raise ValueError('Missing or mismatched compact opening pose')
     mujoco.mj_normalizeQuat(model, left[:model.nq])

@@ -189,6 +189,7 @@ class MotionLogTests(TestCase):
 
     def test_reject_non_object_journal_records_even_with_valid_crc(self):
         folder, ep = self.episode(False)
+        assert ep.log.log is not None
         with self.assertRaisesRegex(TypeError, 'JSON object'):
             ep.log.log.append(['not a record'])
         for raw in (b'[]', b'1', b'"value"'):
