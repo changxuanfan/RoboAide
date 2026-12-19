@@ -3,7 +3,7 @@
 import hashlib
 import json
 import math
-from collections import defaultdict
+from collections import defaultdict, deque
 from copy import deepcopy
 from pathlib import Path
 
@@ -155,7 +155,7 @@ class Scene:
         self.previous_skin = {}
         self.old_shapes = None
         self.files = set()
-        self.previous_pictures = set()
+        self.previous_pictures = deque(maxlen=3)
         self.picture_cache = {}
         self.pose_delta = {}
 
@@ -368,11 +368,11 @@ class Scene:
                 self.pose_delta[name] = packet[name]
         pictures = {row[2] for row in materials.values()}
         if len(self.picture_cache) > 64:
-            # The previous packet may still be in the editor socket.
-            active = pictures | self.previous_pictures
+            # Up to three earlier packets may still be in the editor socket.
+            active = pictures.union(*self.previous_pictures)
             for token in self.files - active:
                 (self.folder / (token + ".png")).unlink(missing_ok=True)
             self.files.intersection_update(active)
             self.picture_cache.clear()
-        self.previous_pictures = pictures
+        self.previous_pictures.append(pictures)
         return packet

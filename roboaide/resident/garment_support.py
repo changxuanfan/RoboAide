@@ -240,6 +240,15 @@ class Support:
         reach = 0.020
         tree = cKDTree(mid)
         radii = np.linalg.norm(box[:, 3:], axis=1) + radius.max() + reach
+        if hasattr(self, "mesh_clearance"):
+            # A moving mesh still has an empty query if its centre moves
+            # less than the unused radius from this exact fit. The radius
+            # bounds every rotation. Keep only the scalar margin per mesh.
+            clearance = tree.query(center)[0] - radii
+            self.mesh_clearance.update(
+                (int(ids[i]), (center[i].copy(), box[i, :3].copy(), clearance[i]))
+                for i in np.flatnonzero(clearance > 0)
+            )
         pressure = np.zeros(len(x))
         tread = np.zeros(len(x))
         for t, g in enumerate(ids):

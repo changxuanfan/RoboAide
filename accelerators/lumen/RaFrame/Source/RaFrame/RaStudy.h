@@ -26,5 +26,11 @@ public:
     static void ReleaseRgb();
 
     UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static void ArmDepth(class USceneCaptureComponent2D* Camera);
+
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static bool SaveDepth();
+
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
     static class UProceduralMeshComponent* StreamLayer(class UStaticMeshComponent* Source);
 };

@@ -222,7 +222,7 @@ class Renderer:
                 raise RuntimeError("Incomplete vertex buffer")
             return data
 
-        with (root / f"deform{self.seq % 2}.bin").open("rb") as stream:
+        with (root / f"deform{self.slot}.bin").open("rb") as stream:
             for label, (count, size) in changes.items():
                 if not count and label not in self.layers:
                     continue
@@ -366,9 +366,9 @@ def tick(delta):
             finish()
             return
         while pending:
-            seq, code, start, async_copy = pending[0]
+            seq, slot, code, start, async_copy = pending[0]
             if code == "pending":
-                code = ue.RaStudy.poll_rgb(seq % 2)
+                code = ue.RaStudy.poll_rgb(slot)
                 if code == "pending":
                     break
             if len(code) != 8:
@@ -388,16 +388,23 @@ def tick(delta):
             packet = json.loads(incoming[:end])
             del incoming[:end+1]
             renderer.seq = packet["seq"]
+            renderer.slot = packet["slot"]
+            renderer.probe_depth = packet.get("probe_depth", False)
             renderer.asynchronous = packet["asynchronous"]
             renderer.update(packet)
+        probe = renderer.probe_depth and renderer.warm <= 1
+        if probe:
+            ue.RaStudy.arm_depth(renderer.capture)
         renderer.capture.capture_scene()
         if renderer.warm:
             renderer.warm -= 1
             if renderer.warm:
                 return
         start = time.perf_counter()
-        code = ue.RaStudy.submit_rgb(renderer.rt, renderer.seq % 2, renderer.asynchronous)
-        pending.append((renderer.seq, code, start, code == "pending"))
+        code = ue.RaStudy.submit_rgb(renderer.rt, renderer.slot, renderer.asynchronous)
+        if probe and not ue.RaStudy.save_depth():
+            raise RuntimeError("No scene depth for this RGB view")
+        pending.append((renderer.seq, renderer.slot, code, start, code == "pending"))
     except Exception:
         error = dict(error=traceback.format_exc())
         publish("error.json", error)
@@ -407,7 +414,7 @@ def tick(delta):
             finish()
 
 
-if not hasattr(ue.RaStudy, "submit_rgb"):
+if not hasattr(ue.RaStudy, "arm_depth"):
     reply(dict(error="Loaded a stale RaFrame module. Rebuild the bridge and check for another RaFrame project in the UE tree."))
     raise RuntimeError("Incompatible RaFrame module")
 

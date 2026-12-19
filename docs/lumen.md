@@ -4,7 +4,7 @@ New live line-up robot sessions use Unreal Lumen by default on Linux. Select `--
 
 ## Local setup
 
-The frame transport changed with continuous sessions. Rebuild the bundled bridge when updating from the old file-based protocol. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
+Rebuild the bundled bridge when updating from the single-camera release. The shared RGB slot protocol and depth diagnostic require matching Python and native code. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
 
 1. Install the [simulator](install.md) and run `./ra verify`.
 2. Provide a local Unreal Engine 5.9 Linux editor, a working Vulkan SM6 driver, the engine's build tools and its runtime libraries. The project under `accelerators/lumen/RaFrame` contains only the observation bridge. Obtain the editor and its dependencies separately. RoboAide does not download or redistribute Unreal Engine. Use a GPU with enough free VRAM for the scene. The full house can take tens of minutes to import and requires much more memory than a single room. Startup allows up to an hour for a multi-chunk UE import. The normal 30 second response limit applies after the opening. Each process uses a temporary UE project with editor autosave disabled. This setting has no effect on benchmark recovery or the user's editor projects.
@@ -42,11 +42,13 @@ Packs default to `$XDG_CACHE_HOME/roboaide/lumen` or `~/.cache/roboaide/lumen`. 
 ## Timing and storage
 
 - Cycles preloads the world and primes the settled head camera before Codex connects. A repeated unchanged mounted view can reuse the latest JPEG and its exposure history. Moving a camera or changing a display invalidates the still.
-- A worker submits the most recent world snapshot whenever a slot is free. One pending endpoint can be replaced. The editor receives ordered messages over a private Unix socket and writes to two fixed shared RGB slots. No fixed FPS cap is imposed. Motion recording remains independent at 20 Hz.
-- One completed JPEG is retained. The caller owns its byte reference until the requested file is written. A head view up to one simulated second old can be returned when camera and body changes are below the motion thresholds and device channels still match. The tool reports its capture time. A stale observation, different resolution, changed display or different camera requests an exact frame and waits. Wrist cameras use exact views. A failed renderer raises an error.
-- The online consumer owns a private physics copy for visual queries and clothing. Detailed garment fitting runs when the resident is near the camera frustum. Reflections can use the bone-driven pose outside that margin. Offline rendering fits each sampled pose, including those outside the frustum.
+- Lumen warms the head and both wrists before the agent connects. The simulator copies one pose and visual state for all three views. A worker prepares the world once, then submits three camera transforms with separate exposure and temporal histories. Each view still needs a GPU render. Motion recording remains independent at 20 Hz.
+- At most two groups can overlap. One pending snapshot is replaceable. The editor receives ordered messages over a private Unix socket and writes RGB to two reusable shared slots (11.87 MiB for both). The worker streams as quickly as the world and renderer allow. No fixed FPS cap is imposed.
+- The latest complete set of three JPEGs replaces the last set atomically. A caller keeps references to its requested images until written. A set up to one simulated second old can be used when camera and body drift are below the motion thresholds and device channels still match. Otherwise the tool waits for a new set from a frozen snapshot. The images share one capture timestamp. A failed renderer raises an error.
+- Depth is computed with MuJoCo rays on demand. The RGB pass exposes opaque scene depth only in the diagnostic. A different sensor origin, field of view, near plane, housing exclusions and differences between drawn and physical surfaces all affect correspondence.
+- The online consumer owns a private physics copy for visual queries and clothing. Detailed garment fitting runs when the resident is near any mounted camera frustum. Reflections can use the bone-driven pose outside that margin. Offline rendering fits each sampled pose, including those outside the frustum.
 - Online physics continues during model inference, RGB and depth work and agent Python. The simulator owns all mutable world state. Cameras use frozen snapshots. Explicit model suspension, initialization and recovery are excluded. Scripts and deterministic renderer controls retain step-driven execution. Debug keeps requested RGB and depth images. Unrequested images are never archived.
-- For single-frame latency use the stream timings. Several frames can overlap, so use completed frames divided by elapsed wall time for throughput. Simulation time is independent of real time. The faster of the two episode clocks (model and simulated) sets the budget used.
+- For single-frame latency use the stream timings. Several frames can overlap, so divide completed groups by wall seconds for per-camera FPS. Simulation time is independent of real time. The faster of the two episode clocks (model and simulated) sets the budget used.
 
 ## Memory during import
 
@@ -97,15 +99,55 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py D06-22 --wait 10.2
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
 ```
 
-The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks image age and the single-frame limit. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
+The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks image age and the single-set limit and three JPEGs. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
 
 ## Reproducible comparisons
 
-Run `python tools/verify_lumen.py D02-06 --wait 2.1 --readback pipeline`. Repeat with `serial` and `async` on the same GPU. Divide `delivered` by `wall_s` for wall-clock throughput. The control deliberately advances the same number of steps in each run. The serial diagnostic uses one request. The default pipeline overlaps two requests with synchronous pixel readback. The async trial also stages the GPU copy on the render thread.
+Run `python tools/verify_lumen.py D02-06 --wait 2.1 --readback pipeline`. Repeat with `serial` and `async` on the same GPU. Divide `delivered` by `wall_s` for wall-clock throughput. The control deliberately advances the same number of steps in each run. The serial diagnostic uses one request. The default pipeline overlaps requests with synchronous pixel readback. The async trial also stages the GPU copy on the render thread.
 
 To inspect matching camera views without a model, run `python tools/verify_views.py all out/angles` and repeat with `--renderer cycles`. Both runs turn the camera in four forward directions at three pitches around the settled head. Choose a new output path for a new comparison.
 
-## Frame delivery measurements
+## Five camera configurations
+
+Run `CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/benchmark_cameras.py D02-06 out/camera-study` on a prepared opening. Use a fresh output directory for another run of the same opening. Add `--prepare` to allow an initial asset build. This diagnostic does not start a model. It saves trial Motion files, logs, final camera JPEGs, RGB and depth probes, and a result.json file. These files are local diagnostics outside normal episode archives.
+
+The test reserves four slots and limits the number in use for each trial. A and B use only the head with two or three slots. C, D and E render all three views with two, three or four slots. Each slot holds one RGB image. A matched control advances without submitting frames. Trials compare exact final state hashes, step counts and Motion bytes. FPS includes draining the last in-flight group. Loop time excludes that drain. Memory reports sample the simulator and editor PSS and the selected card at the end of each trial. They include warmed resources and do not measure peak allocations.
+
+The depth probe reads a copy of the existing GPU depth buffer, converts device Z to optical metres and reprojects sampled, noiseless physical hits into the RGB camera. The comparison uses every fifth pixel along each axis. The fraction of valid physical hits within 2 cm includes out-of-view hits in the denominator. This test uses known physical points for reprojection, so it cannot establish that depth could be reconstructed from RGB depth alone.
+
+### Three-camera results
+
+Each of the 21 openings ran one control and all five profiles on Linux with RM, four physics helpers and an A100 40 GB. The runs shared a CPU host. Measurements below used one actively rendering episode per card. The wait after the base command was 1.4 simulated seconds for HOME, 4.5 for D02-06 and D06-04, and 3.4 elsewhere. The short clips exercise rendering and physics, with no agent or task scoring. All 105 profiles matched their controls on step count, final state digest and Motion bytes.
+
+Per-camera FPS is the mean of the individual opening rates. Latency is the median of opening P95 times, measured from the start of rendering until the complete group is available. It excludes tool delivery. The slowest opening column reports the lowest average rate.
+
+| Profile | Views | Slots | FPS per camera | Slowest opening | P95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 1 | 2 | 18.30 | 13.08 | 117 |
+| B | 1 | 3 | 18.45 | 13.13 | 179 |
+| C | 3 | 2 | 6.31 | 4.37 | 276 |
+| D | 3 | 3 | 6.36 | 4.42 | 314 |
+| E | 3 | 4 | 6.31 | 4.39 | 329 |
+
+The default is C. It delivers similar throughput to D and E with lower group latency. Its two RGB slots use 11.87 MiB total. The median ratio of C's simulation loop time to A's was 0.90, and to the idle-renderer control it was 0.97. In HOME, C took 2.2–3.6% longer than the control and 12–15% less time than A. Host contention affects short timings. The single-view profiles use the same warmed editor as the three-view profiles. These trials do not measure the extra memory over starting a head-only editor.
+
+| Scene | TIAGo Dual (FPS) | G1 (FPS) | RB-Y1A (FPS) |
+| --- | --- | --- | --- |
+| Care room | D01-01 (8.04) | D01-20 (7.44) | D01-02 (7.77) |
+| Kitchen | D02-06 (6.12) | D02-03 (5.02) | D02-04 (6.17) |
+| Living room | D03-04 (6.26) | D03-01 (6.79) | D03-20 (6.81) |
+| Bathroom | D04-08 (5.77) | D04-05 (5.31) | D04-01 (5.22) |
+| Child room | D05-02 (7.08) | D05-16 (6.66) | D05-09 (6.70) |
+| Nursery | D06-04 (7.48) | D06-22 (6.89) | D06-02 (7.05) |
+| HOME | X01-02 (4.52) | X01-03 (4.37) | X01-04 (4.96) |
+
+For image checks we compared C with the other profiles at the same final pose, using all common views. Median luminance correlation across 168 pairs was 0.998. Exposure and indirect light can vary even with similar image structure.
+
+Across 63 final views, 149,193 of 245,223 valid sampled physical hits (60.8%) agreed with GPU depth within 2 cm. The normal depth tool therefore retains the physical sensor model.
+
+Use one active Lumen process per GPU when latency matters. Two concurrent tests on the same card dropped to 1.60 and 1.79 FPS per camera for C. Those runs are excluded above. The table uses the dedicated reruns of both openings.
+
+## Earlier single-camera measurements
 
 The same Linux EPYC 7V12 host and A100 40 GB cards ran 4,060 steps per trial with a prepared opening. This test holds action timing fixed. It covers two movements and one 2.1 second simulated wait, followed by camera requests. Timing excludes startup. The last state and the Motion hash matched the control for every trial. These are short samples with different CPU affinities, not a minimum FPS guarantee.
 

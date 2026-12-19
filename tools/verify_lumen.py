@@ -86,11 +86,14 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
                 not history
                 or not 0 <= backend.t - history[-1][0][0] <= MAX_AGE
                 or len(history) != 1
+                or not isinstance(history[-1][1], tuple)
+                or len(history[-1][1]) != len(cam.robot)
+                or not all(image.startswith(b"\xff\xd8") for image in history[-1][1])
                 or not 0 <= backend.t - backend.images.observed_at <= MAX_AGE
             ):
                 raise RuntimeError("Stale or oversized frame history")
             report.update(
-                retained=len(history),
+                retained=len(history), cameras=len(history[-1][1]),
                 wall_s=time.monotonic()-start,
                 delivered=backend.images.stream.complete-1,
                 age=backend.t - backend.images.observed_at,
@@ -113,7 +116,7 @@ def main():
     parser.add_argument(
         "--wait", type=float, default=0.0, help="Additional simulated seconds for testing history eviction"
     )
-    parser.add_argument("--prepare", action="store_true", help="Only prebuild and warm the primary camera")
+    parser.add_argument("--prepare", action="store_true", help="Only prebuild and warm the mounted cameras")
     parser.add_argument("--recording", type=Path)
     parser.add_argument("--robot")
     parser.add_argument("--episode", type=int)

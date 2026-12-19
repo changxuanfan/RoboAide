@@ -7,6 +7,10 @@
 #include "GameFramework/Actor.h"
 #include "Misc/Crc.h"
 #include "RHIGPUReadback.h"
+#include "SceneViewExtension.h"
+#include "ScreenPass.h"
+#include "RenderGraphUtils.h"
+#include "Misc/FileHelper.h"
 #include "RenderCommandFence.h"
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -44,7 +48,8 @@ namespace
         bool Pending = false;
         FString Result;
     };
-    FReadSlot Slots[2];
+    FReadSlot Slots[4];
+    int32 Capacity = 0;
     uint8* Output = nullptr;
 
     bool OpenOutput()
@@ -53,11 +58,15 @@ namespace
         const FString Path = FPlatformMisc::GetEnvironmentVariable(TEXT("RA_PIXELS"));
         int Fd = open(TCHAR_TO_UTF8(*Path), O_RDWR | O_NOFOLLOW);
         if (Fd < 0) return false;
-        constexpr size_t Length = 2 * SlotBytes;
+
         struct stat Info;
         void* Address = MAP_FAILED;
-        if (fstat(Fd, &Info) == 0 && Info.st_size == Length && S_ISREG(Info.st_mode))
-            Address = mmap(nullptr, Length, PROT_WRITE | PROT_READ, MAP_SHARED, Fd, 0);
+        if (fstat(Fd, &Info) == 0 && S_ISREG(Info.st_mode) &&
+            Info.st_size >= 2 * SlotBytes && Info.st_size <= 4 * SlotBytes && Info.st_size % SlotBytes == 0)
+        {
+            Capacity = Info.st_size / SlotBytes;
+            Address = mmap(nullptr, Info.st_size, PROT_WRITE | PROT_READ, MAP_SHARED, Fd, 0);
+        }
         close(Fd);
         if (Address == MAP_FAILED) return false;
         Output = static_cast<uint8*>(Address);
@@ -86,8 +95,8 @@ namespace
 
 FString URaStudy::SubmitRgb(UTextureRenderTarget2D* Target, int32 Index, bool Asynchronous)
 {
-    if (!IsInGameThread() || !Target || Index < 0 || Index >= 2 ||
-        Target->SizeX > 1920 || Target->SizeY > 1080 || !OpenOutput()) return TEXT("error");
+    if (!IsInGameThread() || !Target || Index < 0 || Index >= 4 ||
+        Target->SizeX > 1920 || Target->SizeY > 1080 || !OpenOutput() || Index >= Capacity) return TEXT("error");
     auto* Resource = Target->GameThread_GetRenderTargetResource();
     auto& Slot = Slots[Index];
     if (!Resource || Slot.Pending) return TEXT("error");
@@ -112,7 +121,7 @@ FString URaStudy::SubmitRgb(UTextureRenderTarget2D* Target, int32 Index, bool As
 
 FString URaStudy::PollRgb(int32 Index)
 {
-    if (!IsInGameThread() || Index < 0 || Index >= 2 || !Slots[Index].Pending) return TEXT("error");
+    if (!IsInGameThread() || Index < 0 || Index >= Capacity || !Slots[Index].Pending) return TEXT("error");
     auto& Slot = Slots[Index];
     if (!Slot.Fence.IsFenceComplete()) return TEXT("pending");
     if (Slot.Result.IsEmpty())
@@ -137,11 +146,92 @@ FString URaStudy::PollRgb(int32 Index)
     return Result;
 }
 
+// Optional measurement of the opaque depth actually used for a colour frame.
+// No second scene capture. Disabled on the observation path.
+namespace
+{
+    class FDepthProbe : public FSceneViewExtensionBase
+    {
+    public:
+        explicit FDepthProbe(const FAutoRegister& Auto, FRenderTarget* InTarget)
+            : FSceneViewExtensionBase(Auto), Target(InTarget), Copy(TEXT("RoboAideDepth")) {}
+
+        virtual void PostRenderBasePassDeferred_RenderThread(
+            FRDGBuilder& Graph, FSceneView& View, const FRenderTargetBindingSlots& Bindings,
+            TRDGUniformBufferRef<FSceneTextureUniformParameters>) override
+        {
+            if (Captured || View.Family->RenderTarget != Target) return;
+            FRDGTextureRef Depth = Bindings.DepthStencil.GetTexture();
+            if (!Depth) return;
+            Size = View.UnscaledViewRect.Size();
+            if (Size.X > Depth->Desc.Extent.X || Size.Y > Depth->Desc.Extent.Y) return;
+            auto Desc = FRDGTextureDesc::Create2D(Size, PF_R32_FLOAT, FClearValueBinding::None,
+                TexCreate_RenderTargetable | TexCreate_ShaderResource);
+            auto Linear = Graph.CreateTexture(Desc, TEXT("RaDeviceZ"));
+            AddDrawTexturePass(Graph, FScreenPassViewInfo(View), Depth, Linear,
+                               View.UnscaledViewRect.Min, FIntPoint::ZeroValue, Size);
+            AddEnqueueCopyPass(Graph, &Copy, Linear);
+            const auto& Projection = View.ViewMatrices.GetViewToClip();
+            Scale = Projection.M[3][2] / 100.0;
+            Bias = Projection.M[2][2];
+            Captured = true;
+        }
+
+        FRenderTarget* Target;
+        FRHIGPUTextureReadback Copy;
+        FIntPoint Size;
+        bool Captured = false;
+        double Scale = 0, Bias = 0;
+    };
+    TSharedPtr<FDepthProbe, ESPMode::ThreadSafe> Probe;
+}
+
+void URaStudy::ArmDepth(USceneCaptureComponent2D* Camera)
+{
+    if (!Camera || !Camera->TextureTarget || Probe) return;
+    Probe = FSceneViewExtensions::NewExtension<FDepthProbe>(Camera->TextureTarget->GameThread_GetRenderTargetResource());
+    Camera->SceneViewExtensions.Add(Probe);
+}
+
+bool URaStudy::SaveDepth()
+{
+    if (!Probe) return false;
+    TArray<float> Metres;
+    ENQUEUE_RENDER_COMMAND(RaReadDepth)(
+        [&Metres](FRHICommandListImmediate& Commands)
+        {
+            if (!Probe->Captured || !Probe->Copy.IsReady()) return;
+            int32 Pitch = 0;
+            const float* Src = static_cast<const float*>(Probe->Copy.Lock(Pitch));
+            if (!Src) return;
+            const auto Size = Probe->Size;
+            if (Pitch >= Size.X)
+            {
+                Metres.Reserve(Size.X * Size.Y);
+                for (int32 Y = 0; Y < Size.Y; ++Y)
+                    for (int32 X = 0; X < Size.X; ++X)
+                    {
+                        double Z = Src[Y * Pitch + X] - Probe->Bias;
+                        Metres.Add(Z > 0 ? float(Probe->Scale / Z) : 0.f);
+                    }
+            }
+            Probe->Copy.Unlock();
+        });
+    FlushRenderingCommands();
+    Probe.Reset();
+    const FString Dir = FPlatformMisc::GetEnvironmentVariable(TEXT("RA_TEST"));
+    return !Metres.IsEmpty() && FFileHelper::SaveArrayToFile(
+        TArrayView<const uint8>(reinterpret_cast<const uint8*>(Metres.GetData()), Metres.Num()*sizeof(float)),
+        *(Dir / TEXT("depth.bin")));
+}
+
+
 void URaStudy::ReleaseRgb()
 {
     FlushRenderingCommands();
+    Probe.Reset();
     for (auto& Slot : Slots) Slot.Copy.Reset();
-    if (Output) munmap(Output, 2 * SlotBytes);
+    if (Output) munmap(Output, Capacity * SlotBytes);
     Output = nullptr;
 }
 

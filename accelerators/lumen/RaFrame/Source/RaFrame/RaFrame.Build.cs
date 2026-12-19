@@ -6,7 +6,7 @@ public class RaFrame : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "ProceduralMeshComponent", "RHI", "RenderCore"
+            "Core", "CoreUObject", "Engine", "ProceduralMeshComponent", "RHI", "RenderCore", "Renderer"
         });
     }
 }

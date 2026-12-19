@@ -40,6 +40,11 @@ class Capture:
     lens: dict
     state: dict
     pose: tuple | None = None
+    extra: tuple = ()
+
+    @property
+    def views(self):
+        return ((self.camera, self.size, self.lens), *self.extra)
 
     def discard(self):
         if isinstance(self.frame, Path):
@@ -47,13 +52,32 @@ class Capture:
 
     @property
     def key(self):
-        return (self.stamp, self.camera, self.size)
+        return (self.stamp, self.camera, self.size, *((n, size) for n, size, _ in self.extra))
+
+
+def _bundle(results):
+    """Publish all images together. The editor receiver completes in FIFO order."""
+    if len(results) == 1:
+        return results[0]
+    if not isinstance(results[-1], Future):
+        return tuple(results)
+    bundle = Future()
+
+    def complete(_):
+        try:
+            bundle.set_result(tuple(f.result() for f in results))
+        except Exception as exc:
+            bundle.set_exception(exc)
+
+    results[-1].add_done_callback(complete)
+    return bundle
 
 
 class ImageStream:
-    """Up to two in-flight frames and one replaceable pending snapshot."""
+    """Bounded in-flight snapshots and one replaceable pending snapshot."""
 
-    def __init__(self, draw):
+    def __init__(self, draw, capacity=2):
+        self.capacity = capacity
         self.draw = draw
         self.frames = deque(maxlen=1)
         self.last_capture = None
@@ -135,7 +159,7 @@ class ImageStream:
         while True:
             with self.cv:
                 self.cv.wait_for(lambda: self.stopping or self.error or
-                                 (self.pending is not None and len(self.active) < 2))
+                                 (self.pending is not None and len(self.active) < self.capacity))
                 if self.stopping or self.error:
                     return
                 item, self.pending = self.pending, None
@@ -146,7 +170,7 @@ class ImageStream:
                     # The editor's one FIFO receiver finishes frames in submission order.
                     result.add_done_callback(lambda f, capture=item: self._publish(capture, f))
                     with self.cv:
-                        if not self.pending and len(self.active) < 2:
+                        if not self.pending and len(self.active) < self.capacity:
                             self.can_submit.set()
                 else:
                     self._publish(item, result)
@@ -157,6 +181,11 @@ class ImageStream:
                 return
             finally:
                 item.discard()
+
+    def drain(self):
+        with self.cv:
+            self.cv.wait_for(lambda: self.error or self.stopping or (not self.pending and not self.active))
+            self._check()
 
     def close(self):
         with self.cv:
@@ -197,7 +226,11 @@ SLOT_BYTES = 1920 * 1080 * 3
 
 
 class Editor:
-    def __init__(self, folder, pack=None):
+    def __init__(self, folder, pack=None, *, buffers=2):
+        if buffers not in (2, 3, 4):
+            raise ValueError("Expected two, three or four RGB slots")
+        self.capacity = buffers
+        self.buffers = buffers
         self.folder = folder
         editor, project = installation()
         for name in ("user", "tmp", "home", "xdg", "gl", "ddc"):
@@ -212,7 +245,7 @@ class Editor:
         prefs = local / "Config" / "DefaultEditorPerProjectUserSettings.ini"
         prefs.write_text("[/Script/UnrealEd.EditorLoadingSavingSettings]\nbAutoSaveEnable=False\n")
         shutil.copyfile(project, local / project.name)
-        # Scope the pools to this one offscreen camera. Configure them
+        # Scope the pools to this offscreen renderer. Configure them
         # before the first viewport allocates the default editor pools.
         with (local / "Config" / "DefaultEngine.ini").open("a") as cfg:
             cfg.write(
@@ -304,8 +337,8 @@ class Editor:
             f"-abslog={folder}/engine.log",
             f"-ExecutePythonScript={script}",
         ]
-        # Two fixed host slots. Each is owned until its reply has been consumed.
-        self.slots = threading.BoundedSemaphore(2)
+        # Fixed host slots. Each is owned until its reply has been consumed.
+        self.slots = threading.BoundedSemaphore(buffers)
         self.readbacks = ThreadPoolExecutor(1, thread_name_prefix="RGB")
         self.channel = self.reader = None
         self.seq = 0
@@ -318,13 +351,13 @@ class Editor:
             for place in ("/dev/shm", folder):
                 try:
                     pixels = self.resources.enter_context(tempfile.NamedTemporaryFile(dir=place, delete_on_close=False))
-                    os.posix_fallocate(pixels.fileno(), 0, 2 * SLOT_BYTES)
+                    os.posix_fallocate(pixels.fileno(), 0, buffers * SLOT_BYTES)
                     break
                 except OSError:
                     if place == folder:
                         raise
             self.pixel_path = Path(pixels.name)
-            self.pixels = self.resources.enter_context(mmap.mmap(pixels.fileno(), 2*SLOT_BYTES, access=mmap.ACCESS_READ))
+            self.pixels = self.resources.enter_context(mmap.mmap(pixels.fileno(), buffers * SLOT_BYTES, access=mmap.ACCESS_READ))
             self.listener = self.resources.enter_context(socket.socket(socket.AF_UNIX))
             env["RA_PIXELS"] = pixels.name
             env["RA_SOCKET"] = "ra-" + os.urandom(24).hex()
@@ -338,12 +371,20 @@ class Editor:
             self.resources.close()
             raise
 
+    def set_buffers(self, count):
+        """Diagnostic sweep only. Drain the stream before changing the working set."""
+        if count not in (2, 3, 4) or count > self.capacity:
+            raise ValueError("Unsupported RGB slot count")
+        self.readbacks.submit(lambda: None).result()
+        self.buffers = count
+        self.slots = threading.BoundedSemaphore(count)
+
     def capture(self, packet, *, raw=False, pipeline=False):
         self.slots.acquire()
         try:
             self.seq += 1
             seq = self.seq
-            slot = seq % 2
+            slot = seq % self.buffers
             root = self.folder
             if self.channel is None:
                 self.listener.settimeout(1)
@@ -359,7 +400,7 @@ class Editor:
                     packet["save_assets"] = True
             if packet.get("layers"):
                 (root / "deform.bin").replace(root / f"deform{slot}.bin")
-            packet.update(seq=seq, asynchronous=self.asynchronous)
+            packet.update(seq=seq, slot=slot, asynchronous=self.asynchronous)
             self.channel.settimeout(3600 if seq == 1 else 30)
             self.channel.sendall(json.dumps(packet, allow_nan=False, separators=(",", ":")).encode() + b"\n")
             future = self.readbacks.submit(self._receive, seq, tuple(packet["size"]), raw)
@@ -405,7 +446,7 @@ class Editor:
                     if not self.assets.exists():
                         raise
         start = time.perf_counter()
-        offset = seq % 2 * SLOT_BYTES
+        offset = seq % self.buffers * SLOT_BYTES
         rgb = self.pixels[offset:offset + 3 * math.prod(size)]
         if zlib.crc32(rgb) != int(receipt["crc"], 16):
             raise RuntimeError("Incomplete Lumen readback")
@@ -509,14 +550,15 @@ class PoseExporter:
     def snapshot(cls, backend):
         return tuple(a.copy() for a in cls.inputs(backend.model, backend.data))
 
-    def arrays(self, pose, camera=None, size=None):
+    def arrays(self, pose, camera=None, size=None, extra=()):
         for dst, src in zip(self.inputs(self.model, self.data), pose, strict=True):
             np.copyto(dst, src)
 
         # Outside the view keep the current bone-driven mesh for reflections
         # and shadows. Visible people get the same detailed fit as offline.
         def visible(points):
-            return camera is None or near_view(points, camera, size)
+            return (camera is None or near_view(points, camera, size)
+                    or any(near_view(points, other, resolution) for _, resolution, other in extra))
 
         return self.exporter.frame_arrays(self.data, fit_clothing_if=visible, filter_skin=self.stable_skin)
 
@@ -531,6 +573,9 @@ class LumenImages:
         self.settings = getattr(source, "settings", None)
         self.allow_build = False
         self.pipeline = True
+        self.buffers = 2
+        self.all_views = True
+        self.mounted = ()
         self.cache_gib = 64
         self.stream = self.editor = None
         self.serial = 0
@@ -566,50 +611,55 @@ class LumenImages:
     def start(self, backend):
         if self.editor is None:
             self.bind_opening(backend)
-            self.editor = Editor(self.path, self.pack)
+            self.editor = Editor(self.path, self.pack, buffers=self.buffers)
 
-    def _draw(self, capture, *, raw=False):
-        begin = time.monotonic()
-        frame = (
-            self.poses.arrays(capture.pose, capture.lens, capture.size) if capture.pose is not None else capture.frame
-        )
-        packet = self.scene.packet(frame, capture.state)
-        sync = time.monotonic()
-        packet.update(lens(capture.lens, capture.size))
-        # Balance once per mounted camera, then lock exposure. A switch off must
-        # actually darken a room. Never adapt using future states or a hidden view.
+    def _view(self, packet, camera, size, optics, *, mounted, continuous, raw, pipeline):
         from .agent_view import _median_luminance
 
-        camera = capture.camera
-        # Three mounted views can keep independent history. External review uses one.
-        if capture.pose is not None:
+        packet.update(lens(optics, size))
+        if mounted:
             packet["view"] = camera
-        # Reset temporal history *before* metering a different lens. Resetting
-        # after warm-up loses Lumen's accumulated indirect lighting.
-        if self.previous_camera is not None and camera != self.previous_camera:
+        # Each mounted stream has its own temporal history. Only true cuts
+        # (offline review or sporadic views) need history reset and settling.
+        if not continuous and self.previous_camera is not None and camera != self.previous_camera:
             packet["cut"] = True
         if camera not in self.exposures:
             packet["ev"] = 6.72
             preview = self.editor.capture(packet)
-            packet["layers"] = {}
-            packet["objects"] = {}
-            packet.pop("cut", None)
-            packet["settle"] = True
+            packet = dict(lens(optics, size), objects={}, layers={}, settle=True)
+            if mounted:
+                packet["view"] = camera
             median = _median_luminance(preview, None)
             adjustment = 1.8 * math.log2(max(median, 0.02) / 0.46)
             self.exposures[camera] = 6.72 + min(1.6, max(-1.6, adjustment))
         packet["ev"] = self.exposures[camera]
         self.previous_camera = camera
+        if pipeline or raw:
+            return self.editor.capture(packet, pipeline=pipeline, raw=raw)
+        return self.editor.capture(packet)
+
+    def _draw(self, capture, *, raw=False):
+        begin = time.monotonic()
+        frame = (
+            self.poses.arrays(capture.pose, capture.lens, capture.size, capture.extra)
+            if capture.pose is not None else capture.frame
+        )
+        packet = self.scene.packet(frame, capture.state)
+        sync = time.monotonic()
         pipeline = (self.stream is not None and threading.current_thread() is self.stream.worker
                     and self.metrics["rendered"] > 0 and self.pipeline)
-        if pipeline or raw:
-            jpg = self.editor.capture(packet, pipeline=pipeline, raw=raw)
-        else:
-            jpg = self.editor.capture(packet)
+        # Scene packets are consumed in order. Only the first view changes the
+        # world, including its liquids, displays, skin and moving lights.
+        results = [self._view(packet if i == 0 else {"objects": {}, "layers": {}}, name, size, optics,
+                              mounted=capture.pose is not None, continuous=bool(capture.extra),
+                              raw=raw, pipeline=pipeline)
+                   for i, (name, size, optics) in enumerate(capture.views)]
+        jpg = _bundle(results)
         if not self.metrics["rendered"] and hasattr(self, "pack"):
             from .lumen_assets import account
 
             account(self.pack, self.cache_gib)
+
         def finished(_=None):
             elapsed = round(1000 * (time.monotonic() - begin), 2)
             self.metrics["total_ms"] += elapsed
@@ -618,43 +668,58 @@ class LumenImages:
             self.metrics["sync_ms"] = self.metrics.get("sync_ms", 0.0) + (sync - begin) * 1000
             if hasattr(self.editor, "timings"):
                 self.metrics.update(self.editor.timings)
-            self.metrics["rendered"] += 1
+            self.metrics["rendered"] += len(results)
+            self.metrics["sets"] = self.metrics.get("sets", 0) + 1
 
         if isinstance(jpg, Future):
             jpg.add_done_callback(finished)
         elif self.metrics["rendered"]:
             finished()
         else:
-            self.metrics["rendered"] = 1
+            self.metrics["rendered"] = len(results)
         return jpg
+
+    def _snapshot(self, backend, requests):
+        start = time.perf_counter()
+        self.serial += 1
+        pose = self.poses.snapshot(backend)
+        views = [(cam["mj_camera"], tuple(size), self.exp.camera(backend.data, cam["mj_camera"]))
+                 for cam, size in requests]
+        state = json.loads(json.dumps(screen_images(recorded_state(backend) or {})))
+        elapsed = 1000 * (time.perf_counter() - start)
+        if self.serial == 1:
+            self.metrics["startup_snapshot_ms"] = round(elapsed, 2)
+        else:
+            self.metrics["snapshot_ms"] += elapsed
+        return Capture(backend.t, views[0][0], views[0][1], None, views[0][2], state, pose, tuple(views[1:]))
 
     def _get(self, backend, cam, size, wait):
         key = (backend.t, cam["mj_camera"], tuple(size))
-
-        def snapshot():
-            t = time.perf_counter()
-            self.serial += 1
-
-            pose = self.poses.snapshot(backend)
-            c = self.exp.camera(backend.data, key[1])
-            state = screen_images(recorded_state(backend) or {})
-            captured = Capture(*key, None, c, json.loads(json.dumps(state)), pose)
-            elapsed = 1000 * (time.perf_counter() - t)
-            if self.serial == 1:
-                self.metrics["startup_snapshot_ms"] = round(elapsed, 2)
-            else:
-                self.metrics["snapshot_ms"] += elapsed
-            return captured
-
-        return self.stream.get(key, snapshot, wait=wait)
+        return self.stream.get(key, lambda: self._snapshot(backend, [(cam, size)]), wait=wait)
 
     def prime(self, backend, cam, size):
         self.head = cam, size
         self.start(backend)
-        if self.stream is None:
+        self.start_stream(backend)
+
+    def start_stream(self, backend):
+        if self.stream is not None:
+            self.stream.drain()
+            self.stream.close()
+        self.rig = self.mounted if self.all_views and len(self.mounted) == 3 else (self.head,)
+        self.extra_keys = tuple((c["mj_camera"], tuple(size)) for c, size in self.rig[1:])
+        if getattr(self, "poses", None) is None:
             self.poses = PoseExporter(self.exp)
-            self.stream = ImageStream(self._draw)
-        self._get(backend, cam, size, True)
+        # Slots count images. At most two adjacent multi-view snapshots can
+        # overlap, even with four transfer slots.
+        capacity = self.editor.buffers if len(self.rig) == 1 else 2
+        self.stream = ImageStream(self._draw, capacity)
+        self._push(backend, True)
+
+    def _push(self, backend, wait):
+        cam, size = self.rig[0]
+        key = (backend.t, cam["mj_camera"], tuple(size), *self.extra_keys)
+        return self.stream.get(key, lambda: self._snapshot(backend, self.rig), wait=wait)
 
     def submit(self, backend, *, endpoint=False):
         if self.stream is None or not hasattr(self, "head"):
@@ -662,7 +727,16 @@ class LumenImages:
         if self.stream.error:
             self.stream._check()
         if endpoint or self.stream.can_submit.is_set():
-            self._get(backend, *self.head, False)
+            self._push(backend, False)
+
+    @staticmethod
+    def _same_scene(backend, previous):
+        return (
+            np.max(np.abs(backend.data.xpos - previous.pose[0]), initial=0) < 0.002
+            and np.max(np.abs(backend.data.xmat - previous.pose[1]), initial=0) < 0.002
+            and np.array_equal(backend.model.geom_rgba, previous.pose[6])
+            and json.loads(json.dumps(screen_images(recorded_state(backend) or {}))) == previous.state
+        )
 
     def _reuse(self, backend, cam, size):
         if self.stream is None:
@@ -680,36 +754,84 @@ class LumenImages:
                 if (
                     np.max(np.abs(np.subtract(lens_now["mat"], previous.lens["mat"]))) < 0.002
                     and np.linalg.norm(np.subtract(lens_now["pos"], previous.lens["pos"])) < 0.002
-                    and np.max(np.abs(backend.data.xpos - previous.pose[0]), initial=0) < 0.002
-                    and np.max(np.abs(backend.data.xmat - previous.pose[1]), initial=0) < 0.002
-                    and np.array_equal(backend.model.geom_rgba, previous.pose[6])
-                    and json.loads(json.dumps(screen_images(recorded_state(backend) or {}))) == previous.state
+                    and self._same_scene(backend, previous)
                 ):
                     self.observed_at = previous.stamp
                     return jpg
         return None
 
+    def _indices(self, requests):
+        rig = getattr(self, "rig", ())
+        if len(rig) < 2:
+            return None
+        keys = [(cam["mj_camera"], tuple(size)) for cam, size in rig]
+        wanted = [(cam.get("mj_camera"), tuple(size)) for cam, size in requests]
+        if any(key not in keys for key in wanted):
+            return None
+        return [keys.index(key) for key in wanted]
+
+    def _cached_set(self, backend, indices):
+        prior, images = self.stream.latest()
+        if prior is None or not prior.extra:
+            return None
+        age = backend.t - prior.stamp
+        if not 0 <= age <= MAX_AGE:
+            return None
+        if age:
+            for idx in indices:
+                name, _, optics = prior.views[idx]
+                now = self.exp.camera(backend.data, name)
+                if (np.max(np.abs(np.subtract(now["mat"], optics["mat"]))) >= 0.002
+                        or np.linalg.norm(np.subtract(now["pos"], optics["pos"])) >= 0.002):
+                    return None
+            if not self._same_scene(backend, prior):
+                return None
+        self.observed_at = prior.stamp
+        return images
+
     def render(self, backend, cam, size):
+        if self.stream is None:
+            self.prime(backend, cam, size)
+        indices = self._indices([(cam, size)])
+        if indices is not None:
+            images = self._cached_set(backend, indices)
+            if images is None:
+                self.observed_at = backend.t
+                images = self._push(backend, True)
+            return images[indices[0]]
         return self._reuse(backend, cam, size) or self._get(backend, cam, size, True)
 
     def freeze(self, backend, requests):
         """Freeze one world for all views before returning control to the physics owner."""
+        indices = self._indices(requests)
+        if indices is not None:
+            images = self._cached_set(backend, indices)
+            if images is not None:
+                return self.observed_at, lambda i: images[indices[i]]
+            capture = self._snapshot(backend, self.rig)
+            self.observed_at = capture.stamp
+
+            def view(index):
+                nonlocal images
+                if images is None:
+                    images = self.stream.get(capture.key, lambda: capture, wait=True)
+                return images[indices[index]]
+
+            return capture.stamp, view
         if len(requests) == 1:
             cached = self._reuse(backend, *requests[0])
             if cached:
                 return self.observed_at, lambda _: cached
-        stamp = backend.t
-        pose = self.poses.snapshot(backend)
-        state = json.loads(json.dumps(screen_images(recorded_state(backend) or {})))
-        frames = [Capture(stamp, c["mj_camera"], tuple(size), None,
-                          self.exp.camera(backend.data, c["mj_camera"]), state, pose) for c, size in requests]
-        self.observed_at = stamp
+        capture = self._snapshot(backend, requests)
+        frames = [Capture(capture.stamp, name, size, None, optics, capture.state, capture.pose)
+                  for name, size, optics in capture.views]
+        self.observed_at = capture.stamp
 
         def render(index):
             item = frames[index]
             return self.stream.get(item.key, lambda: item, wait=True)
 
-        return stamp, render
+        return capture.stamp, render
 
     def close(self):
         if self.stream:

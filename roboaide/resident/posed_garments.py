@@ -18,6 +18,25 @@ _APRON = ("apron", "apron_strap", "apron_tie", "apron_bow")
 _bound = weakref.WeakKeyDictionary()
 
 
+def _outside_clothing(old, current, clearance):
+    """Reuse only if every changed mesh still misses the last triangle query."""
+    pose, (gaps, ids, pos, rot, sizes), others = current
+    last, (g0, ids0, p0, r0, sizes0), previous = old
+    if (pose, gaps, ids, sizes, others) != (last, g0, ids0, sizes0, previous):
+        return False
+    moved = (np.frombuffer(pos) != np.frombuffer(p0)).reshape(-1, 3).any(1)
+    moved |= (np.frombuffer(rot) != np.frombuffer(r0)).reshape(-1, 9).any(1)
+    for i in np.flatnonzero(moved):
+        info = clearance.get(np.frombuffer(ids, dtype=int)[i])
+        if info is None:
+            return False
+        center, offset, margin = info
+        now = np.frombuffer(pos).reshape(-1, 3)[i] + np.frombuffer(rot).reshape(-1, 3, 3)[i] @ offset
+        if not np.linalg.norm(now - center) + 1e-9 < margin:
+            return False
+    return True
+
+
 def _same_camera_fit(old, current):
     """Ignore small settling motions on the private camera copy only.
 
@@ -314,8 +333,11 @@ class _Clothing:
         old, cached = self.last
         if key == old:
             return cached
-        if old is not None and getattr(self, "camera_copy", False) and _same_camera_fit(old, key):
-            return cached
+        if getattr(self, "camera_copy", False):
+            if old is not None and (_same_camera_fit(old, key) or
+                                    _outside_clothing(old, key, self.support.mesh_clearance)):
+                return cached
+            self.support.mesh_clearance.clear()
         # A moving nearby prop invalidates pressure against furniture, but
         # the body fit only depends on the actors and loaded contact pads.
         # Keep one immutable intermediate result, never views into MjData.
@@ -735,6 +757,7 @@ def bind_camera_copy(model, camera_model):
             clone.camera_copy = True
             clone.support = copy.copy(cloth.support)
             clone.support.hulls = {}
+            clone.support.mesh_clearance = {}
             clone.support.lock = threading.Lock()
             clone.prepare_lock = threading.Lock()
             clone.last = clone.draw = clone.body_fit = (None, None)
