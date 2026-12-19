@@ -280,6 +280,23 @@ class Editor:
                 self.proc.wait()
 
 
+def near_view(points, camera, size):
+    """Keep full clothing fits if the skinned bounds touch the padded frustum."""
+    if not len(points):
+        return False
+    # Reject only when every vertex is beyond the same plane. A face
+    # crossing the view can have all its vertices outside different edges.
+    y = math.tan(math.radians(camera["fovy"]) / 2)
+    x = y * size[0] / size[1]
+    planes = np.array([[1, 0, x], [-1, 0, x], [0, 1, y], [0, -1, y], [0, 0, 1]])
+    planes = planes @ np.asarray(camera["mat"]).reshape(3, 3).T
+    thresholds = planes @ camera["pos"] + 0.25 * np.linalg.norm(planes, axis=1)
+    for plane, limit in zip(planes.astype(np.float32), thresholds):
+        if (points @ plane).min() > limit:
+            return False
+    return True
+
+
 class PoseExporter:
     """The consumer owns a private model for distance queries and clothing fits.
 
@@ -320,10 +337,15 @@ class PoseExporter:
     def snapshot(cls, backend):
         return tuple(a.copy() for a in cls.inputs(backend.model, backend.data))
 
-    def write(self, pose, path):
+    def write(self, pose, path, camera=None, size=None):
         for dst, src in zip(self.inputs(self.model, self.data), pose, strict=True):
             np.copyto(dst, src)
-        self.exporter.write_frame(self.data, str(path))
+        # Outside the view keep the current bone-driven mesh for reflections
+        # and shadows. Visible people get the same detailed fit as offline.
+        def visible(points):
+            return camera is None or near_view(points, camera, size)
+
+        self.exporter.write_frame(self.data, str(path), fit_clothing_if=visible)
 
 
 class LumenImages:
@@ -346,7 +368,7 @@ class LumenImages:
     def _draw(self, capture):
         begin = time.monotonic()
         if capture.pose is not None:
-            self.poses.write(capture.pose, capture.frame)
+            self.poses.write(capture.pose, capture.frame, capture.lens, capture.size)
         self.br._send(
             dict(
                 op="lumen",

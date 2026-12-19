@@ -217,3 +217,27 @@ def test_delayed_pose_uses_captured_positions_and_visibility(tmp_path):
     assert data.geom_xpos[0, 0] == 9
     assert model.geom_rgba[0, 3] == model.geom_contype[0] == 0
     assert worker.model.geom_contype[0] == 1
+
+
+def test_lumen_frustum_keeps_crossing_and_nearby_surfaces():
+    import numpy as np
+
+    camera = dict(pos=[1, 2, 3], mat=np.eye(3), fovy=90)
+    size = 640, 480
+
+    def keep(*points):
+        return lumen.near_view(np.asarray(points) + camera["pos"], camera, size)
+
+    assert keep((-3, 0, -1), (3, 0, -1))
+    # A diagonal strip outside the right plane can have a bounding box
+    # that crosses it. Both ends are still beyond the padded plane.
+    assert not keep((2, 0, -1), (8, 0, -5))
+    assert keep((0, 1.2, -1))
+    assert keep((1.6, 0, -1))
+    assert not keep((0, 1.6, -1))
+    assert not keep((1.8, 0, -1))
+    assert not keep((0, 0, 1))
+    camera["mat"] = [0, 0, -1, -1, 0, 0, 0, 1, 0]
+    assert keep((1, 0, 0))
+    assert not keep((-1, 0, 0))
+    assert not keep((1, 0, 3))

@@ -190,12 +190,13 @@ class Exporter:
         found.update(targets or {})
         return out, qadr, found
 
-    def write_frame(self, data, path):
+    def write_frame(self, data, path, *, fit_clothing_if=None):
         m = self.model
         from roboaide.resident.posed_garments import update_skin_scene
         # Geometry poses come directly from MjData. Only the skin buffers are needed here.
         mujoco.mjv_updateScene(m, data, self.opt, None, self.cam, 0, self.scn)
-        update_skin_scene(m, data, self.scn)
+        if fit_clothing_if is None or fit_clothing_if(self.scn.skinvert.reshape(-1, 3)):
+            update_skin_scene(m, data, self.scn)
         bpos, bmat = data.xpos[self.asset_bodies].copy(), data.xmat[self.asset_bodies].copy()
         if self.use_stretch:
             for i, qa, values, c, ax, L0 in self.stretch:
