@@ -30,7 +30,7 @@ class OnlineRGB(unittest.TestCase):
             raw = runner.scene_options(task)
             self.assertEqual(raw['robot'], row['robot'])
             self.assertNotIn('images', raw)
-            self.assertEqual(runner._online_options(task), raw | {'images': 'lumen'})
+            self.assertEqual(runner._online_options(task), raw | {'images': 'lumen', 'realtime': False})
             self.assertNotIn('images', runner._online_options(task, {'robot': 'standin'}))
         for scene in ('s02', 's06', 'home', 's04'):
             task = NS(meta={}, scene=scene)
@@ -49,6 +49,20 @@ class OnlineRGB(unittest.TestCase):
     def prepare(self, **kwargs):
         run = runner.prepare_run(self.kitchen, self.root, run_id='episode', **kwargs)
         return run, json.loads((Path(run) / records.MANIFEST).read_bytes())
+
+    def test_lumen_realtime_is_frozen_independently_of_physics_clock(self):
+        run, m = self.prepare(robot_agent={"kind": "codex"}, scene_options={"realtime": True})
+        self.assertIs(m["scene"]["options"]["realtime"], True)
+        self.assertEqual(m["clock"], "continuous")
+        m["scene"]["options"]["realtime"] = False
+        with self.assertRaises(records.RunModeError):
+            runner.build_episode(run, m, log=Mock())
+
+    def test_lumen_realtime_requires_lumen_and_boolean(self):
+        task = NS(meta={}, scene="s04")
+        for options in ({"images": "blender", "realtime": True}, {"realtime": "false"}):
+            with self.assertRaises(ValueError):
+                runner._online_options(task, options)
 
     def test_script_lazy_and_replay_keeps_missing_options(self):
         run, m = self.prepare(scene_options={'render_device': 'cpu'})

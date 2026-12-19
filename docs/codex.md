@@ -4,7 +4,7 @@ From the checkout root on Linux, install the [host prerequisites](install.md#ins
 
 ## Start without using a model
 
-New online batches use Lumen. Complete [the Unreal setup](lumen.md) first. On a machine without Unreal, add `--renderer cycles` to plan, check, run, status, resume, review and batch render. Skip both prepare-lumen commands in that case. Use `--device cpu` with Cycles to run without a supported GPU.
+New online batches use Lumen on demand. For continuous head and wrist RGB, use `--realtime` consistently on plan, check, run, resume, status, review and batch render. This selects a separate batch and leaves the offline video renderer unchanged. Complete [the Unreal setup](lumen.md) first. On a machine without Unreal, add `--renderer cycles` to plan, check, run, status, resume, review and batch render. Skip both prepare-lumen commands in that case. Use `--device cpu` with Cycles to run without a supported GPU.
 
 ```bash
 ./ra verify
@@ -46,7 +46,7 @@ Resume is only needed after an interruption. Use the same selection, model, name
 - By default one episode runs at a time with four physics helpers where available. Select `--threads 1` to disable the pool. Lumen needs Vulkan and a visible NVIDIA GPU. The current Linux bridge requires a matching UE editor and sufficient storage for the prepared scene packs.
 - `--jobs auto` requests at most one episode or video per available GPU with a CPU budget for each. You may choose a smaller count via `--jobs N`. Use `CUDA_VISIBLE_DEVICES=0,1` to limit placement. Concurrent episodes can consume more model credits. Check host RAM and other GPU users before increasing parallelism.
 - The default 6 Cycles samples preserve the observation preset. For faster experiments try `--samples 3` on a separate batch. Lower samples can hide fine detail. The choice is recorded. `--device cuda` and `--device optix` request different GPU backends. Benchmark them on your workload. Device choice for rendering is independent of the recorded physics.
-- Before model access, Lumen warms the head and both wrist cameras. Cycles warms the head camera. Depth is measured on request in both modes. Once the session starts, the world advances while the model thinks, while tools run and during image requests. Compare image capture times with the response simulation time. In particular, a slow Cycles view may be several simulated seconds old when delivered.
+- Before model access, Lumen warms the head and both wrist cameras. Cycles warms the head camera. Depth is always measured on request. With default Lumen each look uses a fresh snapshot and captures only the requested views. The warm editor waits between requests and keeps the scene resident in memory. Once the session starts, the world advances while the model thinks, while tools run and during image requests. Compare image capture times with the response simulation time. In particular, a slow Cycles view may be several simulated seconds old when delivered.
 - Live tool output includes progress every 30 seconds. An interrupted batch can be resumed after fixing the cause. Sealed episodes are verified and skipped. Tasks that exhaust their budget can also be sealed. No automatic scoring runs.
 
 For on-demand Cycles, run `./ra check --renderer cycles --tasks pilot`, then `./ra run --renderer cycles --tasks pilot --live`. Use the same backend on resume. Only Cycles accepts `--samples` or explicit compute devices for online observations.

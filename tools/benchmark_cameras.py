@@ -271,7 +271,7 @@ def main():
             tmp,
             episode=episode,
             robot_agent=dict(kind="codex", model="camera-test"),
-            scene_options=dict(images="lumen", threads=4),
+            scene_options=dict(images="lumen", realtime=True, threads=4),
             batch_run=True,
         )
         manifest = records.online_manifest(run)

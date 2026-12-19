@@ -83,7 +83,7 @@ def test_bad_middle_image_fails_set():
 
 
 def test_one_frozen_snapshot_for_any_order_of_requested_cameras():
-    r = lumen.LumenImages(None)
+    r = lumen.LumenImages(None, realtime=True)
     r.rig = rig()
     old = snapshot(10)
     client = NS(t=10.0)
@@ -146,3 +146,32 @@ def test_mesh_clearance_is_measured_from_the_last_solved_pose():
     assert not _outside_clothing(key(), key(angle=-1.0), clearance)
     assert not _outside_clothing(key(), key(second=0.001), clearance)
     assert not _outside_clothing(key(), key(gap=-0.001), clearance)
+
+
+@pytest.mark.parametrize("order", [(1,), (2, 0), (2, 0, 1)])
+def test_on_demand_pins_only_requested_views_without_background_work(order):
+    r = lumen.LumenImages(None)
+    assert not r.realtime
+    r.rig = rig()
+    r.head = r.rig[0]
+    r.stream = Mock()
+    r.stream.latest.side_effect = AssertionError("An older group cannot answer a new request")
+    client = NS(t=10.0)
+    r.submit(client, endpoint=True)
+    r.stream.get.assert_not_called()
+    requested = [r.rig[i] for i in order]
+    optics = snapshot(10).views
+    first, *others = (optics[i] for i in order)
+    frame = lumen.Capture(client.t, first[0], first[1], None, first[2], {}, (object(),), tuple(others))
+    r._snapshot = Mock(return_value=frame)
+    jpgs = [str(i).encode() for i in order]
+    r.stream.get.return_value = jpgs[0] if len(order) == 1 else tuple(jpgs)
+    stamp, read = r.freeze(client, requested)
+    r._snapshot.assert_called_once_with(client, requested)
+    r.stream.get.assert_not_called()
+    client.t += 2.0
+    assert stamp == 10.0
+    assert [read(i) for i in range(len(order))] == jpgs
+    r.stream.get.assert_called_once()
+    key, frozen = r.stream.get.call_args.args
+    assert key == frame.key and frozen() is frame

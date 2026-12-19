@@ -512,7 +512,7 @@ def test_fresh_frame_age_and_display_change(monkeypatch):
     state = {"text:screen": "10"}
     monkeypatch.setattr(lumen, "recorded_state", lambda _: dict(state))
     lens = dict(pos=[0.0, 0.0, 0.0], mat=np.eye(3).ravel().tolist())
-    img = lumen.LumenImages(None)
+    img = lumen.LumenImages(None, realtime=True)
     head = dict(mj_camera="head")
     size = (160, 120)
     img.head = head, size

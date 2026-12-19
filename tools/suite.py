@@ -70,7 +70,7 @@ def plans(args):
         raise ValueError("Use --name with a short lowercase name.")
     renderer = getattr(args, "renderer", "lumen")
     if renderer == "lumen" and not args.name:
-        prefix += "-lumen"
+        prefix += "-lumen-stream" if getattr(args, "realtime", False) else "-lumen"
     scenes = SCENES if selection == "all" else [single["scene"] if single else "s02" if selection == "pilot" else selection]
     counts = collections.Counter()
     result = []
@@ -82,6 +82,8 @@ def plans(args):
                    dev=dict(profile="standard", images=renderer, debug=args.debug),
                    machine=dict(model_home="own" if args.isolated else "user", parallel=jobs,
                                 threads=args.threads, gpu=cards, render_device=device))
+        if renderer == "lumen":
+            raw["dev"]["realtime"] = getattr(args, "realtime", False)
         if args.samples and args.action != "render":
             raw["dev"]["rgb_samples"] = args.samples
         if single:
@@ -313,7 +315,7 @@ def main(argv=None):
     parser.add_argument("--threads", type=int, default=4, help="Physics setting per episode")
     parser.add_argument("--jobs", default="1", help="Parallel episodes or exports, 1 per GPU at most, or auto")
     online = parser.add_mutually_exclusive_group()
-    online.add_argument("--renderer", choices=["cycles", "blender", "lumen"], help="Online observations, defaults to Lumen")
+    online.add_argument("--renderer", choices=["cycles", "blender", "lumen"], help="Online observations, defaults to Lumen on demand")
     online.add_argument("--realtime", action="store_true", help="Use the Lumen stream for observations")
     parser.add_argument("--recording", type=Path, help="Render one sealed Motion archive without selecting a batch")
     parser.add_argument("--video-renderer", choices=["cycles", "lumen", "both"], default="cycles",
@@ -338,7 +340,7 @@ def main(argv=None):
         args.renderer = "lumen"
         if args.cache_gib is None:
             args.cache_gib = 0 if args.tasks == "all" and not args.recording else 64
-    if args.realtime and args.action == "render":
+    if args.realtime and args.recording:
         parser.error("Select the offline renderer with --video-renderer")
     if args.realtime:
         args.renderer = "lumen"

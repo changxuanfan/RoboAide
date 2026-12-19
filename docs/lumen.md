@@ -1,6 +1,6 @@
 # Lumen for live observations and offline review
 
-New live line-up robot sessions use Unreal Lumen by default on Linux. Select `--renderer cycles` for on-demand Cycles. The mounted camera tools are identical. Images are returned only on request.
+New live line-up robot sessions use Unreal Lumen on demand by default on Linux. Add `--realtime` for the continuous three-camera Lumen stream. Select `--renderer cycles` for on-demand Cycles. The mounted camera tools are identical. Images are returned only on request.
 
 ## Local setup
 
@@ -14,7 +14,7 @@ Rebuild the bundled bridge when updating from the single-camera release. The sha
 ./ra setup-lumen /path/to/UE/Engine/Binaries/Linux/UnrealEditor
 ./ra prepare-lumen --tasks pilot
 ./ra login
-./ra check --realtime --tasks pilot
+./ra check --tasks pilot
 ```
 
 If you already compiled these sources against the same editor, pass `--prebuilt /path/to/RaFrame/RaFrame.uproject` to setup-lumen. It checks the source and module build IDs. For a private library installation, supply additional runtime paths with repeated `--lib` and a Vulkan data directory with `--share`. A machine may need the Mesa device selection layer to honor GPU placement. Verify the actual adapter on a multi-GPU host. Keep the local installation in place while using the checkout.
@@ -29,7 +29,7 @@ CUDA_VISIBLE_DEVICES=0 ./ra run --renderer lumen --tasks pilot --live
 ./ra render --renderer lumen --tasks pilot --tail 2
 ```
 
-Live runs consume model credits. Include `--debug` when comparing the original requested RGB and depth with the offline video. Use the same options on resume. The default batch name has a separate `-lumen` prefix before the scene or pilot suffix. Select a different room with `--tasks s01` through `--tasks s06`, the connected house with `--tasks home` or one public ID with `--tasks D02-06`. Use `dev.images: lumen` for custom batch YAML. Cycles sampling options apply only to Cycles.
+Live runs consume model credits. Include `--debug` when comparing the original requested RGB and depth with the offline video. Use the same options on resume. Automatic batch names use `-lumen` for on-demand runs and `-lumen-stream` for streaming. Use `--realtime` throughout the lifecycle of a streaming batch, including status, review and batch render. With a custom `--name`, choose separate names. To render a standalone archive select `--video-renderer` independently. Select a different room with `--tasks s01` through `--tasks s06`, the connected house with `--tasks home` or one public ID with `--tasks D02-06`. For custom batch YAML use `dev.images` set to `lumen` and optionally set `dev.realtime` to `true`. Cycles sampling options apply only to Cycles.
 
 ## Preparing assets
 
@@ -42,13 +42,26 @@ Packs default to `$XDG_CACHE_HOME/roboaide/lumen` or `~/.cache/roboaide/lumen`. 
 ## Timing and storage
 
 - Cycles preloads the world and primes the settled head camera before Codex connects. A repeated unchanged mounted view can reuse the latest JPEG and its exposure history. Moving a camera or changing a display invalidates the still.
-- Lumen warms the head and both wrists before the agent connects. The simulator copies one pose and visual state for all three views. A worker prepares the world once, then submits three camera transforms with separate exposure and temporal histories. Each view still needs a GPU render. Motion recording remains independent at 20 Hz.
-- At most two groups can overlap. One pending snapshot is replaceable. The editor receives ordered messages over a private Unix socket and writes RGB to two reusable shared slots (11.87 MiB for both). The worker streams as quickly as the world and renderer allow. No fixed FPS cap is imposed.
-- The latest complete set of three JPEGs replaces the last set atomically. A caller keeps references to its requested images until written. A set up to one simulated second old can be used when camera and body drift are below the motion thresholds and device channels still match. Otherwise the tool waits for a new set from a frozen snapshot. The images share one capture timestamp. A failed renderer raises an error.
+- Lumen warms the head and both wrists before the agent connects. In default mode no image producer runs on physics steps. A look freezes one pose and visual state, prepares the scene once and renders only the requested cameras in order. Each mount keeps its exposure and temporal history. When no readback is pending the editor waits on the socket for up to 150 ms. New requests wake it immediately. The loaded scene continues to occupy RAM and VRAM. Motion recording remains independent at 20 Hz.
+- With `--realtime` all three cameras stream together. At most two groups can overlap. One pending snapshot is replaceable. The editor receives ordered messages over a private Unix socket and writes RGB to two reusable shared slots (11.87 MiB for both). The worker streams as quickly as the world and renderer allow. No fixed FPS cap is imposed.
+- In streaming mode the latest complete set of three JPEGs replaces the last set atomically. A caller keeps references to its requested images until written. A set up to one simulated second old can be used when camera and body drift are below the motion thresholds and device channels still match. Otherwise the tool waits for a new set from a frozen snapshot. The images share one capture timestamp. A failed renderer raises an error.
 - Depth is computed with MuJoCo rays on demand. The RGB pass exposes opaque scene depth only in the diagnostic. A different sensor origin, field of view, near plane, housing exclusions and differences between drawn and physical surfaces all affect correspondence.
-- The online consumer owns a private physics copy for visual queries and clothing. Detailed garment fitting runs when the resident is near any mounted camera frustum. Reflections can use the bone-driven pose outside that margin. Offline rendering fits each sampled pose, including those outside the frustum.
+- The online consumer owns a private physics copy for visual queries and clothing. Detailed garment fitting runs when the resident is near any rendered camera frustum. Reflections can use the bone-driven pose outside that margin. Offline rendering fits each sampled pose, including those outside the frustum.
 - Online physics continues during model inference, RGB and depth work and agent Python. The simulator owns all mutable world state. Cameras use frozen snapshots. Explicit model suspension, initialization and recovery are excluded. Scripts and deterministic renderer controls retain step-driven execution. Debug keeps requested RGB and depth images. Unrequested images are never archived.
 - For single-frame latency use the stream timings. Several frames can overlap, so divide completed groups by wall seconds for per-camera FPS. Simulation time is independent of real time. The faster of the two episode clocks (model and simulated) sets the budget used.
+
+## On-demand timing and startup
+
+A short diagnostic on an A100 40 GB used the normal look tool with physics advancing, no model calls and a prepared asset pack. Each view selection was sampled 12 times. The power samples cover the whole card in separate six-second windows. They depend on GPU clocks and other activity. The worker never unloaded the scene.
+
+| Opening | Ready from process start | Median head look | Median three-view look | Idle power | Streaming power |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D02-06 | 66 s | 76 ms | 175 ms | 69 W | 122 W |
+| X01-02 | 186 s | 122 ms | 265 ms | 71 W | 132 W |
+
+In a second check, both modes covered the six rooms and HOME. Nine on-demand openings and seven streaming openings each ran a paired short control and 24 live look calls. All controls matched the final state, step count and Motion bytes. In X01-02 the same 1,580 simulated steps produced zero unrequested RGB images on demand and 180 in streaming mode. For the three HOME robots, median head-only requests took 112–169 ms on demand and simultaneous three-camera requests took 254–277 ms. The first head request after movement took 437–509 ms. A valid stream cache hit can be much faster, while stale frames may still require a wait.
+
+A separate instrumented X01-02 startup took 187 s. About 79 s went to building and settling the simulation. The renderer then spent about 27 s resolving the pack and starting the editor, 69 s loading meshes and setting up 5,008 actors, and 12 s completing camera initialization. These are wall intervals. Some CPU work overlaps editor startup. Prepared packs reuse assets, while each episode still creates its own scene and editor process. A first import of G1 and RB-Y1A HOME openings took about 21 minutes on the test host.
 
 ## Memory during import
 
@@ -99,15 +112,15 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py D06-22 --wait 10.2
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
 ```
 
-The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks image age and the single-set limit and three JPEGs. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
+The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the head camera at the start and after moves or waits. It checks image age and counts completed requests. With `--realtime` it checks the three JPEGs of the most recent complete group instead. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
 
 ## Reproducible comparisons
 
-Run `python tools/verify_lumen.py D02-06 --wait 2.1 --readback pipeline`. Repeat with `serial` and `async` on the same GPU. Divide `delivered` by `wall_s` for wall-clock throughput. The control deliberately advances the same number of steps in each run. The serial diagnostic uses one request. The default pipeline overlaps requests with synchronous pixel readback. The async trial also stages the GPU copy on the render thread.
+Run `python tools/verify_lumen.py D02-06 --realtime --wait 2.1 --readback pipeline`. Repeat with `serial` and `async` on the same GPU. Divide `delivered` by `wall_s` for wall-clock throughput. The control deliberately advances the same number of steps in each run. The serial diagnostic uses one request. The default pipeline overlaps requests with synchronous pixel readback. The async trial also stages the GPU copy on the render thread.
 
 To inspect matching camera views without a model, run `python tools/verify_views.py all out/angles` and repeat with `--renderer cycles`. Both runs turn the camera in four forward directions at three pitches around the settled head. Choose a new output path for a new comparison.
 
-## Five camera configurations
+## Five streaming configurations
 
 Run `CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/benchmark_cameras.py D02-06 out/camera-study` on a prepared opening. Use a fresh output directory for another run of the same opening. Add `--prepare` to allow an initial asset build. This diagnostic does not start a model. It saves trial Motion files, logs, final camera JPEGs, RGB and depth probes, and a result.json file. These files are local diagnostics outside normal episode archives.
 
@@ -129,7 +142,7 @@ Per-camera FPS is the mean of the individual opening rates. Latency is the media
 | D | 3 | 3 | 6.36 | 4.42 | 314 |
 | E | 3 | 4 | 6.31 | 4.39 | 329 |
 
-The default is C. It delivers similar throughput to D and E with lower group latency. Its two RGB slots use 11.87 MiB total. The median ratio of C's simulation loop time to A's was 0.90, and to the idle-renderer control it was 0.97. In HOME, C took 2.2–3.6% longer than the control and 12–15% less time than A. Host contention affects short timings. The single-view profiles use the same warmed editor as the three-view profiles. These trials do not measure the extra memory over starting a head-only editor.
+The optional stream uses C. It delivers similar throughput to D and E with lower group latency. Its two RGB slots use 11.87 MiB total. The median ratio of C's simulation loop time to A's was 0.90, and to the idle-renderer control it was 0.97. In HOME, C took 2.2–3.6% longer than the control and 12–15% less time than A. Host contention affects short timings. The single-view profiles use the same warmed editor as the three-view profiles. These trials do not measure the extra memory over starting a head-only editor.
 
 | Scene | TIAGo Dual (FPS) | G1 (FPS) | RB-Y1A (FPS) |
 | --- | --- | --- | --- |

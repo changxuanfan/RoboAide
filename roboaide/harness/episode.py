@@ -215,7 +215,8 @@ class Episode:
         # (observation_tools(); a robot layer that declares none has all its tools treated as actions)
         self.obs_tools = {"look", "run_code", "observe_truth", "report"} | set(getattr(backend.robot, "observation_tools", lambda: ())())
         c = self.C.get
-        self._stream = getattr(getattr(backend, "images", None), "submit", None)
+        images = getattr(backend, "images", None)
+        self._stream = getattr(images, "submit", None) if getattr(images, "realtime", True) else None
         self._dt_input = .010
         self._think = c("think_latency_s")
         self.s = _EpisodeState(calls=0, over=None, done=False, next_input=0.0, steps=0, t0=0.0, reports=[], last_key=None, last_resp=None, model_s=0.0)

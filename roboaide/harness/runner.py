@@ -137,6 +137,8 @@ def _lineup(scene, options):
 def _check_live_images(scene, options, formal):
     from .config import IMAGE_MODES
     _check_images(scene, options, formal)
+    if "realtime" in options and (options.get("images") != "lumen" or type(options["realtime"]) is not bool):
+        raise ValueError("realtime requires Lumen images and a boolean")
     if "rgb_samples" in options:
         n = options["rgb_samples"]
         if formal or options.get("images") != "blender" or type(n) is not int or not 1 <= n <= 6:
@@ -155,6 +157,8 @@ def _online_options(task, extra=None, *, formal=False):
     options = dict(scene_options(task, extra))
     if _lineup(task.scene, options):
         options.setdefault("images", "blender" if options.get("render_device") == "cpu" else "lumen")
+    if options.get("images") == "lumen":
+        options.setdefault("realtime", False)
     _check_live_images(task.scene, options, formal)
     return options
 
@@ -297,6 +301,7 @@ def build_backend(task, realized, options, before_settle=None):
     lumen = options.get("images") == "lumen"
     if lumen:
         options.update(images="blender", render_device="cpu")
+    realtime = options.pop("realtime", False)
     rgb_samples = options.pop("rgb_samples", None)
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
@@ -306,7 +311,7 @@ def build_backend(task, realized, options, before_settle=None):
 
         from .observe import BlenderImages
         source = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
-        b.images = LumenImages(source)
+        b.images = LumenImages(source, realtime=realtime)
         b.info["images"] = "lumen"
     if rgb_samples is not None:
         from roboaide.render import presets

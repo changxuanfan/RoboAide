@@ -566,13 +566,14 @@ class PoseExporter:
 class LumenImages:
     """Drive a prepared Lumen scene directly from the robot world."""
 
-    def __init__(self, source):
+    def __init__(self, source, *, realtime=False):
         # Keep the authored look, never a reference to a Cycles client.
         self.look = getattr(source, "look", None)
         self.look_fn = getattr(source, "look_fn", None)
         self.settings = getattr(source, "settings", None)
         self.allow_build = False
         self.pipeline = True
+        self.realtime = realtime
         self.buffers = 2
         self.all_views = True
         self.mounted = ()
@@ -650,8 +651,11 @@ class LumenImages:
                     and self.metrics["rendered"] > 0 and self.pipeline)
         # Scene packets are consumed in order. Only the first view changes the
         # world, including its liquids, displays, skin and moving lights.
+        # An on-demand wrist can follow the head without a cut. Each primed
+        # mount keeps its own view history even on a one-camera request.
+        keep_history = bool(capture.extra) or (capture.pose is not None and not self.realtime)
         results = [self._view(packet if i == 0 else {"objects": {}, "layers": {}}, name, size, optics,
-                              mounted=capture.pose is not None, continuous=bool(capture.extra),
+                              mounted=capture.pose is not None, continuous=keep_history,
                               raw=raw, pipeline=pipeline)
                    for i, (name, size, optics) in enumerate(capture.views)]
         jpg = _bundle(results)
@@ -722,7 +726,7 @@ class LumenImages:
         return self.stream.get(key, lambda: self._snapshot(backend, self.rig), wait=wait)
 
     def submit(self, backend, *, endpoint=False):
-        if self.stream is None or not hasattr(self, "head"):
+        if not self.realtime or self.stream is None or not hasattr(self, "head"):
             return
         if self.stream.error:
             self.stream._check()
@@ -792,6 +796,9 @@ class LumenImages:
     def render(self, backend, cam, size):
         if self.stream is None:
             self.prime(backend, cam, size)
+        if not self.realtime:
+            self.observed_at = backend.t
+            return self._get(backend, cam, size, True)
         indices = self._indices([(cam, size)])
         if indices is not None:
             images = self._cached_set(backend, indices)
@@ -803,19 +810,24 @@ class LumenImages:
 
     def freeze(self, backend, requests):
         """Freeze one world for all views before returning control to the physics owner."""
-        indices = self._indices(requests)
-        if indices is not None:
-            images = self._cached_set(backend, indices)
+        indices = self._indices(requests) if self.realtime else None
+        if not self.realtime or indices is not None:
+            # The on-demand worker has no background producer. Pin exactly the
+            # requested optics and one world before physics resumes, then let
+            # the observation worker wait for the complete result.
+            images = self._cached_set(backend, indices) if self.realtime else None
             if images is not None:
                 return self.observed_at, lambda i: images[indices[i]]
-            capture = self._snapshot(backend, self.rig)
+            capture = self._snapshot(backend, self.rig if self.realtime else requests)
             self.observed_at = capture.stamp
 
             def view(index):
                 nonlocal images
                 if images is None:
                     images = self.stream.get(capture.key, lambda: capture, wait=True)
-                return images[indices[index]]
+                if not capture.extra:
+                    return images
+                return images[indices[index] if self.realtime else index]
 
             return capture.stamp, view
         if len(requests) == 1:

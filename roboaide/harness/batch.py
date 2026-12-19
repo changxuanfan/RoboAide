@@ -214,9 +214,8 @@ def _check_owner(cfg, ep, tasks_root, source):
     if cfg["formal"] and manifest.get("asset_manifest_sha256") != paths.pack_release()["manifest_sha256"]:
         raise records.SealError(f"{source} does not identify the required asset pack")
     extra = {"robot": ep["robot"]}
-    if "images" in dev:
-        extra["images"] = dev["images"]
-    images = runner._online_options(task, extra, formal=cfg["formal"]).get("images")
+    extra.update({k: dev[k] for k in ("images", "realtime") if k in dev})
+    camera = runner._online_options(task, extra, formal=cfg["formal"])
     if (manifest["scene"]["options"].get("render_device") == "cpu") != (cfg["machine"].get("render_device") == "cpu"):
         raise records.SealError(f"{source} cannot switch between CPU and GPU rendering; start a new batch")
     if (manifest["run_id"] != config.episode_name(ep) or manifest["formal"] is not cfg["formal"]
@@ -227,7 +226,8 @@ def _check_owner(cfg, ep, tasks_root, source):
             or manifest["task"].get("calibration") != task.calibration
             or manifest["task"]["id"] != task.id or manifest["task"]["hashes"]["task"] != task.hashes()["task"]
             or manifest["scene"]["id"] != task.scene or manifest["scene"]["options"]["robot"] != ep["robot"]
-            or manifest["scene"]["options"].get("images") != images
+            or manifest["scene"]["options"].get("images") != camera.get("images")
+            or manifest["scene"]["options"].get("realtime") is not camera.get("realtime")
             or manifest["scene"]["options"].get("rgb_samples") != dev.get("rgb_samples")
             or manifest["randomization"] != runner.realize(task, ep["episode"])
             or (agent["kind"], agent["model"], agent.get("effort")) != (model["harness"], model["model"], model["effort"])):
@@ -296,7 +296,7 @@ def run_episode(cfg, ep, folder, tasks_root, binary=None, extra_env=None):
         so = dict(robot=ep["robot"], threads=mach["threads"], depth_threads=depth_threads(cfg), render_device=mach["render_device"],
                   render_cache=os.path.join(ROOT, mach["render_cache"]) if mach["render_cache"] and not cfg["formal"] else None,
                   render_cache_gb=mach["render_cache_gb"],
-                  **{k: dev[k] for k in ("images", "rgb_samples") if k in dev})
+                  **{k: dev[k] for k in ("images", "rgb_samples", "realtime") if k in dev})
         runner.prepare_run(os.path.join(tasks_root, ep["task"]), folder, episode=ep["episode"], run_id=name,
                            robot_agent=dict(kind=model["harness"], model=model["model"], **({"effort": model["effort"]} if model.get("effort") else {})),
                            scene_options=so, tool_profile=dev.get("profile"), overrides=dev.get("set"), budget=budget, formal=cfg["formal"], depth_archive=mode,

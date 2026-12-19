@@ -90,6 +90,21 @@ class PublicSuite(unittest.TestCase):
         with patch.object(suite.batch, "gpu_table", return_value={}):
             return suite.plans(args)
 
+    def test_lumen_batches_freeze_mode_and_select_correct_archive(self):
+        args = NS(action="status", tasks="pilot", name=None, model=suite.MODEL, isolated=False,
+                  debug=False, samples=None, threads=4, jobs="1", renderer="lumen")
+        default, _ = suite.plans(args)[0]
+        self.assertIs(default["dev"]["realtime"], False)
+        args.realtime = True
+        stream, _ = suite.plans(args)[0]
+        self.assertIs(stream["dev"]["realtime"], True)
+        self.assertNotEqual(default["name"], stream["name"])
+        args.action = "render"
+        with patch.object(suite, "resources", return_value=("auto", [0], 1)):
+            export, _ = suite.plans(args)[0]
+        self.assertEqual(stream["name"], export["name"])
+        self.assertEqual(stream["dev"], export["dev"])
+
     def test_catalog_complete(self):
         plan = self.plan("all")
         self.assertEqual([len(eps) for _, eps in plan], [30]*6 + [60])

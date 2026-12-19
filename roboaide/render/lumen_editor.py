@@ -377,7 +377,10 @@ def tick(delta):
             pending.popleft()
         if not renderer.warm:
             while b"\n" not in incoming:
-                if not select.select([channel], [], [], 0)[0]:
+                # With no readback in flight, sleep until the next request.
+                # The socket wakes immediately. The timeout keeps UE responsive
+                # to shutdown and background work while the agent is thinking.
+                if not select.select([channel], [], [], 0 if pending else 0.15)[0]:
                     return
                 data = channel.recv(262144)
                 if not data:

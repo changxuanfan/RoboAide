@@ -17,7 +17,7 @@ from roboaide import acceleration
 OPENINGS = ("d01-20", "d02-06", "d03-20", "d04-08", "d05-16", "d06-22", "x01-02")
 
 
-def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64, readback="pipeline"):
+def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64, readback="pipeline", realtime=False):
     from roboaide.harness import records, runner, server
 
     images = "lumen" if online else "blender"
@@ -29,6 +29,7 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
         robot_agent=dict(kind="codex", model="local-camera-check"),
         scene_options=dict(
             images=images,
+            **({"realtime": realtime} if online else {}),
             threads=threads,
             render_device="auto",
             render_cache=str(root / "libraries"),
@@ -56,6 +57,8 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
             backend.images.pipeline = readback != "serial"
             backend.images.editor.asynchronous = readback == "async"
             head = next(n for n in cam.robot if "head" in n)
+            if bool(ep._stream) != realtime:
+                raise RuntimeError("Unexpected background camera producer")
 
         def call(name, args):
             response = ep.robot_call(name, args)
@@ -66,6 +69,7 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
         if online:
             call("look", dict(cameras=[head]))
         start = time.monotonic()
+        initial = backend.images.stream.complete if online else 0
         for _ in range(2):
             if backend.info["robot"] == "tiago_dual":
                 call("robot", dict(op="base_velocity", data=dict(vx=0.08, vy=0.0, wz=0.08, duration=0.65)))
@@ -82,20 +86,24 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
             from roboaide.render.lumen import MAX_AGE
 
             history = backend.images.stream.frames
+            latest, payload = backend.images.stream.latest()
+            images = payload if isinstance(payload, tuple) else (payload,)
+            delivered = backend.images.stream.complete - initial
+            if not realtime and delivered != 2 + bool(seconds):
+                raise RuntimeError("Unexpected unrequested camera work")
             if (
                 not history
-                or not 0 <= backend.t - history[-1][0][0] <= MAX_AGE
+                or not 0 <= backend.t - latest.stamp <= MAX_AGE
                 or len(history) != 1
-                or not isinstance(history[-1][1], tuple)
-                or len(history[-1][1]) != len(cam.robot)
-                or not all(image.startswith(b"\xff\xd8") for image in history[-1][1])
+                or len(images) != (len(cam.robot) if realtime else 1)
+                or not all(image.startswith(b"\xff\xd8") for image in images)
                 or not 0 <= backend.t - backend.images.observed_at <= MAX_AGE
             ):
                 raise RuntimeError("Stale or oversized frame history")
             report.update(
-                retained=len(history), cameras=len(history[-1][1]),
+                retained=len(history), cameras=len(images), realtime=realtime,
                 wall_s=time.monotonic()-start,
-                delivered=backend.images.stream.complete-1,
+                delivered=delivered,
                 age=backend.t - backend.images.observed_at,
                 look_wall_s=list(cam.wall),
                 stream=dict(backend.images.metrics),
@@ -118,6 +126,7 @@ def main():
     )
     parser.add_argument("--prepare", action="store_true", help="Only prebuild and warm the mounted cameras")
     parser.add_argument("--recording", type=Path)
+    parser.add_argument("--realtime", action="store_true", help="Exercise the optional three-camera stream")
     parser.add_argument("--robot")
     parser.add_argument("--episode", type=int)
     parser.add_argument("--threads", type=int, default=4)
@@ -142,7 +151,7 @@ def main():
         task, ordinal = offline._opening(key, args.episode)
         with tempfile.TemporaryDirectory(prefix="lumen-check-") as tmp:
             print("Testing", key, flush=True)
-            options = dict(robot=args.robot, threads=args.threads, cache_gib=args.cache_gib, readback=args.readback)
+            options = dict(robot=args.robot, threads=args.threads, cache_gib=args.cache_gib, readback=args.readback, realtime=args.realtime)
             if args.prepare:
                 print(exercise(task, ordinal, Path(tmp), True, 0, prepare=True, **options), flush=True)
                 continue
