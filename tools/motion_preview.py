@@ -32,7 +32,7 @@ def _poses(model, samples, opening, start, steps, *, hz=10, terminal=False):
     period = 1000 // int(hz)
     samples = iter(samples)
     first, left = next(samples, (None, None))
-    if (first is None or abs(first - start) > 1e-6 or steps < 0
+    if (first is None or not records.matches_tick(first, start, 0) or steps < 0
             or not np.array_equal(left, opening.astype('<f4'))):
         raise ValueError('Missing or mismatched compact opening pose')
     mujoco.mj_normalizeQuat(model, left[:model.nq])
@@ -40,7 +40,7 @@ def _poses(model, samples, opening, start, steps, *, hz=10, terminal=False):
     frame = previous = 0
     for timestamp, right in samples:
         tick = min(previous + period, steps)
-        if previous >= steps or abs(timestamp - start - tick / 1000) > 1e-6:
+        if previous >= steps or not records.matches_tick(timestamp, start, tick):
             raise ValueError('Unexpected sample timestamp')
         mujoco.mj_normalizeQuat(model, right[:model.nq])
         yield frame, left.copy()
@@ -100,7 +100,7 @@ class _VisualPlayback:
         return getattr(self._sim, key)
 
     def advance(self, t):
-        while self._next is not None and self._next['t'] <= t + 1e-9:
+        while self._next is not None and self._next['t'] <= t + records.CLOCK_TOLERANCE_S:
             state = self._next['state']
             self.visual_state = {k: v for k, v in state.items() if not k.startswith('temperature:')}
             self.temperatures = {k.removeprefix('temperature:'): v for k, v in state.items() if k.startswith('temperature:')}

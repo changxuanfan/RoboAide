@@ -29,21 +29,23 @@ def _motion(source, receipt, byte_count):
         _require(layout is not None and meta['dtype'] == records.MOTION_DTYPE, 'Unexpected motion layout')
         q, p, r = map(int, layout.groups())
         n = meta['n']
-        _require(n == q + p + r and n > 0 and p*4 == r*3, 'Invalid position counts')
+        _require(type(n) is int and n == q + p + r and n > 0 and p*4 == r*3, 'Invalid position counts')
         hz = meta['fps']
         _require(hz in (10, 20), 'Unexpected motion rate')
-        step = 1000 // hz
+        step = 1000 // int(hz)
         size = np.dtype(meta['dtype']).itemsize
         count = end = 0
         opening = last = None
+        tick = -1
         for kind, payload, end in frames:
             _require(kind in (1, 2) and len(payload) >= 8, 'Invalid motion frame')
             t = struct.unpack_from('<d', payload)[0]
             if not count:
                 _require(kind == 1, 'Missing opening pose')
                 opening = t
+            _require(tick < total, 'Extra frame after the terminal pose')
             tick = min(count * step, total)
-            _require(abs(t - opening - tick * .001) < 1e-6 and (last is None or t > last), 'Unexpected frame timestamp')
+            _require(records.matches_tick(t, opening, tick) and (last is None or t > last), 'Unexpected frame timestamp')
             if kind == 1:
                 _require(len(payload) == 8 + size*n, 'Unexpected key size')
                 values = np.frombuffer(payload, meta['dtype'], n, 8)
@@ -57,9 +59,8 @@ def _motion(source, receipt, byte_count):
             _require(np.isfinite(values).all(), 'Nonfinite recorded pose')
             last, count = t, count + 1
         _require(count and end == byte_count, 'Incomplete motion frames')
-        span = (last - opening) * 1000
-        _require(abs(total - span) < 1e-3 or (unstable and 0 < total - span <= step + 1e-3), 'Missing terminal frame')
-        return dict(hz=hz, frames=count, first_s=opening, last_s=last, coordinates=n)
+        _require(total == tick or (unstable and 0 < total - tick <= step), 'Missing terminal frame')
+        return dict(hz=hz, frames=count, first_s=opening, last_s=opening + tick / 1000, coordinates=n)
 
 
 def inspect(source):
@@ -95,7 +96,7 @@ def inspect(source):
                 if final is not None:
                     _require(row['steps'] == receipt['perf']['steps'], 'Terminal step mismatch')
             elif row['k'] == 'visual':
-                _require(last <= row['t'] <= motion['last_s'] + .0001, 'Visual event outside the timeline')
+                _require(last <= row['t'] <= motion['last_s'] + records.CLOCK_TOLERANCE_S, 'Visual event outside the timeline')
                 if not changes:
                     _require(abs(row['t'] - motion['first_s']) < .0001, 'Missing opening display state')
                 last = row['t']

@@ -20,7 +20,7 @@ from . import rules
 from .agent.schema import check_json_schema, suggest
 from .agent.util import text as prompt
 from .agent.util import to_plain
-from .records import EpisodeRecords
+from .records import MOTION_STEPS, EpisodeRecords, matches_tick
 
 WORKSPACE = "workspace"            # the model's own folder inside the episode folder
 
@@ -232,14 +232,17 @@ class Episode:
             self._cp_at = time.monotonic()
 
     def _frame(self, force=False):
-        """Offer the present state to the motion record (it keeps a few frames per simulated second)."""
+        """Write on the integer step grid, including a partial interval at termination."""
         b = self.b
         if self._layout is None:
             d = b.data
             self._layout = f"qpos:{d.qpos.size},mocap_pos:{d.mocap_pos.size},mocap_quat:{d.mocap_quat.size}"
             from roboaide.render.visual_channels import frame_reader
             self._visual_frame = frame_reader(b)
-        self.log.frame(b.t, b.motion_vector, self._visual_frame, self._layout, force)
+        start, steps = self.s["t0"], self.s["steps"]
+        if self.log.dir and not matches_tick(b.t, start, steps):
+            raise ValueError("Physics clock does not match the recorded 1 ms steps")
+        self.log.frame(start + steps / 1000, b.motion_vector, self._visual_frame, self._layout, force)
 
     def _checkpoint(self):
         """Wall time selects a completed call, never a physics step or a model-only delay."""
@@ -317,7 +320,8 @@ class Episode:
             t = b.t
             if t >= s["next_input"]:
                 self._capture_tick(t)
-            self._frame()
+            if s["steps"] % MOTION_STEPS == 0:
+                self._frame()
             if t >= t_max and s["over"] is None and not s["done"]:
                 self._end("budget_time")
         self.wall["step"] += acc

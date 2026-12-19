@@ -16,6 +16,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import pickle
 import re
@@ -134,10 +135,23 @@ def read_log(source, name="log.jsonl"):
 MOTION_MAGIC = b"GRMF"
 # Fifty physics steps per sample. Always keep the exact terminal pose.
 MOTION_FPS = 20.0
+MOTION_STEPS = int(1000 / MOTION_FPS)
+CLOCK_TOLERANCE_S = .00025  # one quarter tick for older, accumulated timestamps
 MOTION_EPS = 1e-4
 MOTION_DTYPE = "<f4"
 KEY_EVERY_S = 600.0
 _HEAD = struct.Struct("<4sBI")
+
+
+def matches_tick(timestamp, opening, step):
+    """Older streams record a clock accumulated in binary64 at 1 ms per step.
+
+    One unit in the last place per addition bounds the accumulated roundoff.
+    Never allow even a quarter of a step, so a missing tick stays detectable.
+    """
+    expected = opening + step / 1000
+    tolerance = min(CLOCK_TOLERANCE_S, max(1e-6, step * math.ulp(expected)))
+    return abs(timestamp - expected) < tolerance
 
 
 def _frame(kind, payload):

@@ -14,7 +14,7 @@ A completed recording can also be [sealed in a tar](../roboaide/harness/records.
 
 ## Motion and visible state
 
-The solver advances by 1 ms. Motion records the opening, then a sample every 50 steps and the final valid pose when it falls between samples. A divergent step can end the run before the next sample. The receipt records the reason. Video timing is independent of the number of images requested by the agent.
+The solver advances by 1 ms. Motion records the opening, then a sample every 50 steps and the final valid pose when it falls between samples. Timestamps are derived from the opening time and the integer step count. For older records, readers tolerate the accumulated clock rounding error within a quarter of one physics step. A divergent step can end the run before the next sample. The receipt records the reason. Video timing is independent of the number of images requested by the agent.
 
 * A key frame stores all `qpos`, `mocap_pos` and `mocap_quat` components as little-endian float32. The next key is due after 600 simulated seconds.
 * Deltas store a uint32 index and a float32 value for each component that differs from its last saved value by more than 0.0001 in that component's units. The last saved value is the comparison point even across many skipped changes.

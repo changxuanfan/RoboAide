@@ -1,6 +1,7 @@
 """A common recorder for both modes. Only Debug has a camera archive."""
 import io
 import json
+import struct
 import tempfile
 from pathlib import Path
 from unittest import TestCase
@@ -116,3 +117,33 @@ class MotionLogTests(TestCase):
             f.write(b'torn')
         with self.assertRaises(records.RunModeError):
             review.inspect(folder)
+
+    def test_clock_grid_survives_a_day_of_simulated_time(self):
+        # Binary64 accumulation over 65.5 million additions of .001 s.
+        t0, steps = .72, 65_536_000
+        drifted = t0 + steps / 1000 - .0001063
+        self.assertTrue(records.matches_tick(drifted, t0, steps))
+        self.assertFalse(records.matches_tick(drifted, t0, steps - 1))
+        self.assertFalse(records.matches_tick(drifted, t0, steps + 1))
+        self.assertFalse(records.matches_tick(float('nan'), t0, steps))
+        folder, ep = self.episode(False)
+        ep.s.update(t0=t0, steps=steps)
+        ep.b.t = drifted
+        ep._frame()
+        ep.log.commit()
+        _, frames = records.read_motion(folder)
+        self.assertEqual(list(frames)[-1][0], t0 + steps / 1000)
+        ep.b.t += .001
+        with self.assertRaisesRegex(ValueError, 'Physics clock'):
+            ep._frame(force=True)
+
+    def test_reject_extra_frame_even_inside_roundoff_tolerance(self):
+        folder, ep = self.episode(False)
+        self.finish(folder, ep)
+        receipt = records.read_result(folder)['recording']
+        path = folder / records.MOTION
+        info = review._motion(folder, receipt, path.stat().st_size)
+        with path.open('ab') as stream:
+            stream.write(records._frame(2, struct.pack('<dI', info['last_s'] + 1e-8, 0)))
+        with self.assertRaisesRegex(records.RunModeError, 'Extra frame'):
+            review._motion(folder, receipt, path.stat().st_size)
