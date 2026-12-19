@@ -83,6 +83,35 @@ def coordinates(obj, texture, xyz, normals, uv):
         mapping = texture.inputs[0].links[0].from_node
         angle = mapping.inputs["Rotation"].default_value[2] if mapping.type == "MAPPING" else 0
         return np.column_stack(((0.5 - (a + angle) / (2 * np.pi)) % 1, 0.5 - b / np.pi))
+    # Appliance LCDs use generated coordinates in Blender, even when the
+    # underlying mesh has a different UV map. Follow the two generated axes,
+    # including flip_u / flip_v and swap_uv, before converting to glTF.
+    if texture.name.startswith("vt_image") and texture.inputs[0].is_linked:
+        source = texture.inputs[0].links[0].from_node
+        if source.type == "COMBXYZ":
+            axes = []
+            for socket in list(source.inputs)[:2]:
+                if not socket.is_linked:
+                    return uv
+                edge = socket.links[0]
+                reverse = edge.from_node.type == "MATH" and edge.from_node.operation == "SUBTRACT"
+                if reverse:
+                    node = edge.from_node
+                    if not node.inputs[1].is_linked or node.inputs[0].default_value != 1.0:
+                        return uv
+                    edge = node.inputs[1].links[0]
+                sep = edge.from_node
+                if (
+                    sep.type != "SEPXYZ"
+                    or not sep.inputs[0].is_linked
+                    or sep.inputs[0].links[0].from_socket.name != "Generated"
+                ):
+                    return uv
+                axis = "XYZ".index(edge.from_socket.name)
+                component = xyz[:, axis]
+                scaled = (component - component.min()) / max(float(np.ptp(component)), 1e-9)
+                axes.append(1 - scaled if reverse else scaled)
+            return np.column_stack((axes[0], 1 - axes[1]))
     if texture.projection != "BOX":
         return uv
     coords = xyz
@@ -161,6 +190,7 @@ class Stage:
         self.parents = {}
         self.liquid_meshes = {}
         self.pose_cache = {}
+        self.sent_poses = {}
         self.track_mats = {}
         self.pictures = {}
         self.objects = set()
@@ -506,8 +536,9 @@ class Stage:
         result = dict(chunks=self.chunks, objects={}, lights=[], translucent=[], materials={})
         for ob, ids, label in self.tracks:
             if isinstance(ob, str):
-                result["objects"][label] = None
-                result["translucent"].append(label)
+                if label not in self.sent_poses:
+                    result["objects"][label] = None
+                    result["translucent"].append(label)
                 continue
             matrix = ob.matrix_world
             if ob in self.parents:
@@ -519,9 +550,14 @@ class Stage:
             if old is None or old[0] != matrix:
                 old = matrix.copy(), pose(matrix)
                 self.pose_cache[label] = old
-            result["objects"][label] = None if ob.hide_render else old[1]
-            if self.translucent.intersection(ids):
-                result["translucent"].append(label)
+            current = None if ob.hide_render else old[1]
+            if label not in self.sent_poses or self.sent_poses[label] != current:
+                result["objects"][label] = current
+                if self.translucent.intersection(ids):
+                    result["translucent"].append(label)
+        # This process sees only captures the single consumer actually selected.
+        # Dropping a pending snapshot upstream can never discard a transform delta.
+        self.sent_poses.update(result["objects"])
         for ob in self.lights:
             light = ob.data
             if ob.name.startswith("sky_portal"):

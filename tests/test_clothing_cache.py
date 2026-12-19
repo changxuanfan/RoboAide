@@ -51,3 +51,46 @@ def test_fit_cache_tracks_body_support_and_other_actors_separately():
             target[0] += .001
             actor.posed(d)
             assert actor._body_fit.call_count == i
+
+
+def test_gap_filter_matches_individual_distances_with_rotations_and_live_masks():
+    import threading
+
+    import mujoco
+
+    from roboaide.resident.garment_support import REACH
+
+    # Moving pads with different collision bits, a plane, a rotated obstacle
+    # with a loose bounding sphere, and an initially disabled block.
+    model = mujoco.MjModel.from_xml_string("""
+    <mujoco>
+      <worldbody>
+        <geom type="plane" size="2 2 .1" contype="1" conaffinity="0"/>
+        <geom type="box" size=".01 .1 .25" pos="0 .02 .18" euler="30 0 30" contype="2" conaffinity="0"/>
+        <geom type="sphere" size=".04" pos="-.03 0 .08" contype="0" conaffinity="0"/>
+        <body>
+          <freejoint/>
+          <geom type="sphere" size=".04" contype="0" conaffinity="1"/>
+          <geom type="sphere" size=".03" pos=".08 0 0" contype="0" conaffinity="2"/>
+        </body>
+      </worldbody>
+    </mujoco>""")
+    data = mujoco.MjData(model)
+    s = Support.__new__(Support)
+    s.ids = np.array([3, 4])
+    s.other = np.arange(3)
+    s.lock = threading.Lock()
+    for step in range(45):
+        model.geom_contype[2] = step % 4
+        data.qpos[:3] = [-.16 + .006*step, 0., .04 + .002*(step % 15)]
+        mujoco.mj_forward(model, data)
+        for subset in (s.other, s.other[:2], s.other[:0]):
+            expected = np.full(len(s.ids), REACH)
+            for i, pad in enumerate(s.ids):
+                for j in subset:
+                    if model.geom_conaffinity[pad] & model.geom_contype[j]:
+                        gap = mujoco.mj_geomDistance(model, data, pad, j, REACH, None)
+                        expected[i] = min(expected[i], gap)
+            np.testing.assert_array_equal(s.gaps(data, subset), expected)
+            if len(subset) == 3:
+                np.testing.assert_array_equal(s.gaps(data), expected)

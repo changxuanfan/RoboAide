@@ -189,7 +189,7 @@ class Renderer:
             actor.set_actor_hidden_in_game(p is None)
             if p is not None:
                 transform(actor, p)
-        self.last = packet["objects"]
+        self.last.update(packet["objects"])
         self.illuminate(packet["lights"])
         self.displays(packet["materials"])
         self.deform(packet.get("layers", {}))
@@ -200,7 +200,7 @@ class Renderer:
         transform(self.camera, packet["camera"])
         cap.set_editor_property("fov_angle", packet["hfov"])
         if packet.get("settle"):
-            self.warm = max(self.warm, 12)
+            self.warm = max(self.warm, 64)
         if self.resolution != packet["size"]:
             self.resolution = packet["size"]
             self.rt = ue.RenderingLibrary.create_render_target2d(

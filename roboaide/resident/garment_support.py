@@ -27,6 +27,15 @@ def _outward(points, sizes, kind):
     return normal, -c / np.maximum(b + np.sqrt(np.maximum(0, b * b - a * c)), 1e-12)
 
 
+def _bounds_mask(centers, radii, lower, upper):
+    """Test one axis at a time to keep temporaries linear in the world size."""
+    inside = np.ones(len(centers), dtype=bool)
+    for j in range(3):
+        inside &= centers[:, j] + radii >= lower[j]
+        inside &= centers[:, j] - radii <= upper[j]
+    return inside
+
+
 class Support:
     """Keep indices only, never a reference back to the model."""
 
@@ -49,19 +58,29 @@ class Support:
         # Cull distant room geometry, then test each body sphere against the remaining world bounds.
         p = d.geom_xpos[self.ids]
         r = m.geom_rbound[self.ids, None] + REACH
-        active = (m.geom_contype | m.geom_conaffinity) != 0
-        other = self.other[active[self.other]] if external is None else external
-        c = d.geom_xpos[other]
-        radius = m.geom_rbound[other, None]
-        planes = m.geom_type[other] == mujoco.mjtGeom.mjGEOM_PLANE
-        nearby = ((c + radius >= (p - r).min(0)) & (c - radius <= (p + r).max(0))).all(1)
-        targets = other[planes | nearby]
+        typ = np.bitwise_or.reduce(m.geom_contype[self.ids])
+        affinity = np.bitwise_or.reduce(m.geom_conaffinity[self.ids])
+        enabled = (typ & m.geom_conaffinity) | (affinity & m.geom_contype)
+        lower, upper = (p - r).min(0), (p + r).max(0)
+        nearby = _bounds_mask(d.geom_xpos, m.geom_rbound, lower, upper)
+        nearby |= m.geom_type == mujoco.mjtGeom.mjGEOM_PLANE
+        nearby &= enabled != 0
+        other = self.other if external is None else external
+        targets = other[nearby[other]]
         box = m.geom_aabb[targets]
         rotations = d.geom_xmat[targets].reshape(-1, 3, 3)
         centers = d.geom_xpos[targets] + np.einsum("ijk,ik->ij", rotations, box[:, :3])
         half = np.einsum("ijk,ik->ij", np.abs(rotations), box[:, 3:])
-        overlap = (np.abs(p[:, None] - centers) <= half + r[:, None]).all(2)
-        overlap[:, m.geom_type[targets] == mujoco.mjtGeom.mjGEOM_PLANE] = True
+        # Reject whole columns before forming the pad by target matrix. Planes
+        # have no finite extent and must reach the exact distance calculation.
+        planes = m.geom_type[targets] == mujoco.mjtGeom.mjGEOM_PLANE
+        keep = ((centers + half >= lower - 1e-9) & (centers - half <= upper + 1e-9)).all(1)
+        keep |= planes
+        targets, centers, half = targets[keep], centers[keep], half[keep]
+        overlap = np.ones((len(p), len(targets)), bool)
+        for axis in range(3):
+            overlap &= np.abs(p[:, axis, None] - centers[:, axis]) <= half[:, axis] + r
+        overlap[:, planes[keep]] = True
         i, j = np.nonzero(overlap)
         a, b = self.ids[i], targets[j]
         possible = (m.geom_contype[a] & m.geom_conaffinity[b]) | (m.geom_contype[b] & m.geom_conaffinity[a])

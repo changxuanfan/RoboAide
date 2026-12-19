@@ -121,3 +121,66 @@ def test_explicit_backend_and_no_fallback(monkeypatch, tmp_path):
         observe.check_renderer("lumen", observe.MujocoImages())
     with pytest.raises(ValueError, match="Formal"):
         runner._check_live_images("s02", dict(robot="tiago_dual", images="lumen"), True)
+
+
+def test_display_generated_uv_uses_declared_axis_and_flip():
+    # Run the asset worker in a separate interpreter. Importing bpy into the
+    # simulation process can install its own signal handlers and thread pool.
+    import subprocess
+    import sys
+    import textwrap
+
+    code = """
+        import bpy
+        import numpy as np
+        from roboaide.render.lumen_stage import coordinates
+        m = bpy.data.materials.new('lcd')
+        m.use_nodes = True
+        nodes, links = m.node_tree.nodes, m.node_tree.links
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.name = 'vt_image'
+        tc = nodes.new('ShaderNodeTexCoord')
+        split = nodes.new('ShaderNodeSeparateXYZ')
+        merge = nodes.new('ShaderNodeCombineXYZ')
+        flip = nodes.new('ShaderNodeMath')
+        flip.operation = 'SUBTRACT'
+        flip.inputs[0].default_value = 1.
+        links.new(tc.outputs['Generated'], split.inputs[0])
+        links.new(split.outputs['X'], flip.inputs[1])
+        links.new(flip.outputs[0], merge.inputs['X'])
+        links.new(split.outputs['Z'], merge.inputs['Y'])
+        links.new(merge.outputs[0], tex.inputs[0])
+        xyz = np.array([[.15,.4061,.37],[.25,.4061,.37],[.15,.4064,.4],[.25,.4064,.4]])
+        uv = coordinates(None,tex,xyz,None,np.zeros((4,2)))
+        np.testing.assert_allclose(uv,[[1,1],[0,1],[1,0],[0,0]])
+    """
+    subprocess.run([sys.executable, "-c", textwrap.dedent(code)], check=True, timeout=60)
+
+
+def test_exposure_locked_after_warmup_and_camera_cuts(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from roboaide.render import agent_view
+
+    seen = []
+    impl = lumen.LumenImages(None)
+    impl.path = tmp_path
+    (tmp_path / "lumen.json").write_text(json.dumps(dict(objects={"a": 1}, layers={"a": 2})))
+    impl.br = SimpleNamespace(settings={}, _send=lambda *_: None)
+    impl.editor = SimpleNamespace(capture=lambda p: seen.append(dict(p)) or b"jpg")
+    monkeypatch.setattr(agent_view, "_median_luminance", lambda *args: 0.55)
+    for name in ("head", "head", "wrist", "head"):
+        cap = lumen.Capture(
+            0.0,
+            name,
+            (854, 640),
+            tmp_path / "frame",
+            dict(pos=[0, 0, 0], mat=[0, 0, -1, -1, 0, 0, 0, 1, 0], fovy=60),
+            {},
+        )
+        assert impl._draw(cap) == b"jpg"
+    assert len(seen) == 6
+    assert [bool(p.get("cut")) for p in seen] == [False, False, False, True, False, True]
+    assert seen[1]["settle"] and not seen[1]["layers"] and not seen[1]["objects"]
+    assert seen[1]["ev"] == seen[2]["ev"] == seen[5]["ev"]

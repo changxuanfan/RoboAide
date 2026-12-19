@@ -40,3 +40,15 @@ Live runs consume model credits. Include `--debug` when comparing the original r
 ## Limits
 
 Cycles shader networks are approximated by glTF surfaces, textures and dynamic material parameters. Projected textures, glass, glossy reflections, displays, hair, steam, liquids and indirect lighting can differ. Temporal accumulation can leave artifacts after movement. Compare task-critical views before relying on them. Startup, GPU memory, room coverage and frame deadlines must be validated on the target machine. A 5 Hz sampling schedule alone provides no guarantee of 5 Hz wall-clock delivery. The runner reports errors instead of silently substituting a different camera.
+
+## Local physics comparison without model calls
+
+After building the project, use the checkout's Python environment and select a visible GPU.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py D02-06
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py D06-22 --wait 10.2
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
+```
+
+The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks the newest image and history limits. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.

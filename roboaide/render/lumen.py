@@ -322,6 +322,7 @@ class LumenImages:
             packet["ev"] = 6.72
             preview = self.editor.capture(packet)
             packet["layers"] = {}
+            packet["objects"] = {}
             packet.pop("cut", None)
             packet["settle"] = True
             median = _median_luminance(preview, None)
@@ -349,7 +350,11 @@ class LumenImages:
             c = self.br.exp.camera(backend.data, key[1])
             state = _screen_images(self.source._state(backend))
             captured = Capture(*key, f, c, json.loads(json.dumps(state)))
-            self.metrics["snapshot_ms"] += 1000 * (time.perf_counter() - t)
+            elapsed = 1000 * (time.perf_counter() - t)
+            if self.serial == 1:
+                self.metrics["startup_snapshot_ms"] = round(elapsed, 2)
+            else:
+                self.metrics["snapshot_ms"] += elapsed
             return captured
 
         return self.stream.get(key, snapshot, wait=wait)
