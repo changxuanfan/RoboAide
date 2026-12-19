@@ -210,7 +210,7 @@ def _unpack(path, dest):
     return n
 
 
-def fetch_assets(source=None, dest=None, say=print):
+def fetch_assets(source=None, dest=None, say=print, *, lumen_only=False):
     """Stage the pack on the destination filesystem. Only a fully verified pack becomes visible at dest."""
     import zstandard
 
@@ -222,13 +222,13 @@ def fetch_assets(source=None, dest=None, say=print):
             if not os.path.isdir(dest):
                 return [(item, f"{dest} is not a directory")]
             if os.listdir(dest):
-                problems = check_manifest(dest, say)
+                problems = check_manifest(dest, say, lumen_only=lumen_only)
                 if not problems:
                     return []
                 return [(item, f"{dest} already holds files ({problems[0][0]}: {problems[0][1]}); move it aside or use --assets-dir")]
         if rel.get("composite"):
             from .asset_delta import install
-            install(rel, dest, source, say)
+            install(rel, dest, source, say, lumen_only=lumen_only)
             return []
         if not rel["shards"]:
             return [(item, "no archives listed for this build; see docs/install.md before preparing an offline pack")]
@@ -262,7 +262,7 @@ def fetch_assets(source=None, dest=None, say=print):
         return [(item, f"could not install the asset pack: {e}")]
 
 
-def check_manifest(dest=None, say=print):
+def check_manifest(dest=None, say=print, *, lumen_only=False):
     """Problems of the asset pack: no manifest, or files that are missing, differ, or are not in the manifest."""
     dest = dest or ASSETS
     man = os.path.join(dest, "manifest.json")
@@ -273,6 +273,10 @@ def check_manifest(dest=None, say=print):
     except RuntimeError as e:
         return [("assets/manifest.json", str(e))]
     files = {rel: e["sha256"] for rel, e in manifest["files"].items()}
+    if lumen_only:
+        # The signed-off inventory still covers every runtime input. A full
+        # installation must also pass verification for its present sources.
+        files = {k: v for k, v in files.items() if not k.endswith(".blend") or os.path.lexists(os.path.join(dest, k))}
     bad = check_files(dest, files)
     extra = sorted(os.path.relpath(os.path.join(r, f), dest) for r, _, fs in os.walk(dest) for f in fs)
     extra = [p for p in extra if p not in files and p != "manifest.json"]
@@ -280,7 +284,7 @@ def check_manifest(dest=None, say=print):
     return [("assets/" + rel, why) for rel, why in bad] + [("assets/" + p, "not in the manifest") for p in extra]
 
 
-def run(check_only=False, assets_from=None, assets_only=False, assets_dir=None, say=print):
+def run(check_only=False, assets_from=None, assets_only=False, assets_dir=None, say=print, *, lumen_only=False):
     """Fetch (unless check_only) and check everything; returns file and environment problems, not scene compatibility."""
     problems = []
     if not assets_only:
@@ -292,7 +296,10 @@ def run(check_only=False, assets_from=None, assets_only=False, assets_dir=None, 
                 problems += [(f"{name}/{rel}", why) for rel, why in bad]
             else:
                 problems += fetch_source(name, src, say=say)
-    problems += check_manifest(assets_dir, say) if check_only else fetch_assets(assets_from, assets_dir, say)
+    if check_only:
+        problems += check_manifest(assets_dir, say, lumen_only=lumen_only)
+    else:
+        problems += fetch_assets(assets_from, assets_dir, say, lumen_only=lumen_only)
     if not assets_only:
         from .run_code import CODE_ENV_NET, NOT_BUILT
         built = os.path.isfile(os.path.join(CODE_ENV_NET, "MANIFEST.json"))

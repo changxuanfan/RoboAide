@@ -26,6 +26,8 @@ SCENES = [f"s0{i}" for i in range(1, 7)] + ["home"]
 
 def resources(args):
     """Conservative automatic placement. Respect scheduler-visible device IDs."""
+    if getattr(args, "action", None) == "prepare-lumen" and getattr(args, "lumen_assets", None):
+        return "auto", [0], 1  # Exporting portable inputs only needs the CPU compiler.
     table = batch.gpu_table()
     mask = os.getenv("CUDA_VISIBLE_DEVICES")
     allowed = None if mask is None else set(mask.split(","))
@@ -160,6 +162,14 @@ def inventory(plan, verify=False):
         print(f"{raw['name']}  {len(seen)}/{len(episodes)} recorded")
 
 
+def lumen_args(args):
+    if directory := getattr(args, "lumen_assets", None):
+        return ["--lumen-assets", str(directory.resolve())]
+    if getattr(args, "no_lumen_cache", False):
+        return ["--no-lumen-cache"]
+    return []
+
+
 def launch(plan, args):
     configs = ROOT / "out" / "plans"
     configs.mkdir(exist_ok=True, parents=True)
@@ -176,7 +186,7 @@ def launch(plan, args):
         if target.read_text() != text:
             raise ValueError(f"Plan changed at {target}")
         print(target.relative_to(ROOT), len(eps))
-        commands.append([sys.executable, "-u", "-m", "roboaide.harness", "run", str(target)])
+        commands.append([sys.executable, "-u", "-m", "roboaide.harness", "run", str(target), *lumen_args(args)])
     if args.action == "plan":
         return
     if args.action == "resume" and not any((ROOT / "runs" / raw["name"] / "batch.json").exists() for raw, _ in plan):
@@ -248,6 +258,8 @@ def export(args, items, renderer="cycles"):
                     continue
                 cmd = [sys.executable, "tools/motion_preview.py", str(path), str(dest),
                        "--mp4", "--renderer", renderer, "--device", settings["device"], "--cache", cache]
+                if renderer == "lumen":
+                    cmd.extend(lumen_args(args))
                 if settings["samples"]:
                     cmd.extend(["--samples", str(args.samples)])
                 if args.camera:
@@ -330,6 +342,10 @@ def main(argv=None):
     group.add_argument("--view", type=float, nargs=6, help="Camera XYZ followed by target XYZ")
     parser.add_argument("--mark", help="Mark a task ID as manually reviewed")
     parser.add_argument("--live", action="store_true", help="Allow model usage in run/resume")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--lumen-assets", type=Path, help="Read portable Lumen inputs, or create them with prepare-lumen")
+    inputs.add_argument("--no-lumen-cache", action="store_true",
+                        help="Compile a temporary Lumen scene at startup without reading or saving a RoboAide scene pack")
     parser.add_argument("--cache-gib", type=int, help="Lumen preparation disk budget, 0 disables eviction")
     args = parser.parse_args(argv)
     if args.cache_gib is not None and (args.action != "prepare-lumen" or args.cache_gib < 0):
@@ -348,6 +364,16 @@ def main(argv=None):
         args.renderer = "lumen"
     if args.renderer == "cycles":
         args.renderer = "blender"
+    publishing = args.action == "prepare-lumen" and args.lumen_assets is not None
+    if publishing and args.recording:
+        parser.error("Export portable assets with --tasks")
+    if args.no_lumen_cache or (args.lumen_assets and not publishing):
+        online_lumen = args.action in ("run", "resume", "check") and args.renderer == "lumen"
+        offline_lumen = args.action == "render" and args.video_renderer in ("lumen", "both")
+        if not (online_lumen or offline_lumen):
+            parser.error("Choose a Lumen run, resume, check or video render for Lumen inputs")
+        if args.lumen_assets and not args.lumen_assets.is_dir():
+            parser.error("Missing published Lumen directory")
     if args.renderer == "lumen" and args.action != "render" and (args.samples or args.device != "auto"):
         parser.error("Lumen uses Vulkan. Omit --samples and --device.")
     if (args.action in {"run", "resume"}) != args.live:
@@ -360,7 +386,7 @@ def main(argv=None):
         parser.error("--video-renderer requires render")
     if args.video_renderer == "lumen" and (args.samples or args.device != "auto"):
         parser.error("Lumen video uses Vulkan. Omit --samples and --device.")
-    if (args.renderer == "lumen" and args.action in ("run", "resume", "check", "prepare-lumen")) or args.video_renderer != "cycles":
+    if not publishing and ((args.renderer == "lumen" and args.action in ("run", "resume", "check", "prepare-lumen")) or args.video_renderer != "cycles"):
         from roboaide.render.lumen import installation
         try:
             installation()
@@ -390,7 +416,8 @@ def main(argv=None):
                     # skin workspaces, just as the production batch does.
                     subprocess.run([sys.executable, "-u", str(ROOT / "tools/verify_lumen.py"), ep["task"],
                                     "--prepare", "--episode", str(ep["episode"]), "--robot", ep["robot"],
-                                    "--threads", str(args.threads), "--cache-gib", str(args.cache_gib)], check=True,
+                                    "--threads", str(args.threads), "--cache-gib", str(args.cache_gib),
+                                    *(["--lumen-assets", str(args.lumen_assets)] if publishing else [])], check=True,
                                    env=dict(os.environ, CUDA_VISIBLE_DEVICES=str(raw["machine"]["gpu"][0])))
         elif args.action in ("status", "review", "render"):
             report(args, plan)

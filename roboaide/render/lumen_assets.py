@@ -1,4 +1,4 @@
-"""Build reusable Lumen input packs before starting UE. No live Blender bridge."""
+"""Compile Lumen inputs for a single session or a reusable scene pack."""
 
 import ast
 import contextlib
@@ -20,7 +20,7 @@ def cache_root():
     return (Path(paths.USER_CACHE) / "lumen").resolve()
 
 
-def fingerprint(folder, spec, state):
+def fingerprint(folder, spec, state, *, portable=False):
     # The worker bakes the initial materials, graph and fixed look. A new
     # layout, object library, display binding or export format needs a new bake.
     look = {k: v for k, v in spec["look"].items() if k != "machine"}
@@ -31,6 +31,12 @@ def fingerprint(folder, spec, state):
     with (folder / "static.npz").open("rb") as file:
         digest.update(hashlib.file_digest(file, "sha256").digest())
 
+    if portable:
+        # Published openings travel with the pinned, verified data release.
+        # Local absolute paths and extraction timestamps vary between machines.
+        digest.update(b"portable-v1")
+        digest.update(paths.pack_release()["manifest_sha256"].encode())
+
     def stamp(x):
         if isinstance(x, dict):
             return {k: stamp(v) for k, v in x.items()}
@@ -40,7 +46,24 @@ def fingerprint(folder, spec, state):
         # The optional wrinkle map can be absent. Its temporary directory
         # must never enter a reusable scene key.
         if isinstance(x, str) and os.path.isabs(x) and "skin_uv" in Path(x).parts:
+            if portable:
+                # Generated filenames can include a hash of the checkout path.
+                if not os.path.isfile(x):
+                    return ["skin", None]
+                with open(x, "rb") as f:
+                    return ["skin", hashlib.file_digest(f, "sha256").hexdigest()]
             return ["skin", Path(x).name, os.path.isfile(x)]
+        if portable and isinstance(x, str) and x.startswith(paths.ASSETS + os.sep):
+            return ["asset", os.path.relpath(x, paths.ASSETS)]
+        if portable and isinstance(x, str) and os.path.isabs(x):
+            if x.startswith(paths.BENCHMARK + os.sep):
+                return ["benchmark", os.path.relpath(x, paths.BENCHMARK)]
+            if os.path.isfile(x):
+                with open(x, "rb") as f:
+                    return ["input", hashlib.file_digest(f, "sha256").hexdigest()]
+            if x.startswith(paths.ROOT + os.sep):
+                return ["project", os.path.relpath(x, paths.ROOT)]
+            raise ValueError("Cannot publish a machine-specific Lumen input")
         if isinstance(x, str) and os.path.isabs(x) and os.path.isfile(x):
             if x.startswith(paths.CACHE + os.sep):
                 with open(x, "rb") as f:
@@ -105,12 +128,35 @@ def account(pack, gib):
         pass
 
 
-def prepare(folder, backend, source, state, leases=None, *, allow_build=False):
+def _compile(folder, backend, source, exp, machine, state):
+    from . import presets
+    from .blender import BlenderRenderer
+
+    compiler = BlenderRenderer(backend.model, workdir=str(folder), prepared=(exp, machine))
+    try:
+        path = folder / "initial.npz"
+        exp.write_frame(backend.data, str(path))
+        compiler._send(
+            dict(
+                op="lumen",
+                frame=str(path),
+                state=state,
+                settings=source.settings or presets.AGENT,
+                out=str(folder / "unused"),
+            )
+        )
+    finally:
+        compiler.close()
+
+
+def prepare(folder, backend, source, state, leases=None, *, allow_build=False, transient=False):
     from . import presets
 
     look = source.look if source.look is not None else source.look_fn(backend)
     look = physical_look(backend, look)
     look["machine"] = dict(look.get("machine") or {}, device="cpu")
+    if transient:
+        look["machine"]["cache_dir"] = str(folder / "libraries")
     # An infinite environment is a Blender world shader, absent from GLB.
     # Give just that panorama a distant visual surface in the Lumen pack.
     look = presets.daylight(look)
@@ -119,6 +165,18 @@ def prepare(folder, backend, source, state, leases=None, *, allow_build=False):
     exp, machine = prepare_scene(backend.model, str(folder), look)
     spec = json.loads((folder / "static.json").read_bytes())
     state = screen_images(state)
+    if published := getattr(source, "published", None):
+        from .lumen_bundle import mount
+
+        mount(folder, published, fingerprint(folder, spec, state, portable=True))
+        return exp, spec, None
+    if transient:
+        _compile(folder, backend, source, exp, machine, state)
+        # All required mesh and texture bytes are embedded in the GLBs.
+        shutil.rmtree(folder / "libraries", ignore_errors=True)
+        for name in ("static.npz", "static.json", "initial.npz", "deform.bin"):
+            (folder / name).unlink(missing_ok=True)
+        return exp, spec, None
     cache = cache_root()
     cache.mkdir(parents=True, exist_ok=True)
     key = fingerprint(folder, spec, state)
@@ -132,24 +190,8 @@ def prepare(folder, backend, source, state, leases=None, *, allow_build=False):
                 raise RuntimeError(
                     f"Missing prepared Lumen scene {key}. Run ./ra prepare-lumen --tasks TASK or ./ra prepare-lumen --recording ARCHIVE."
                 )
-            from .blender import BlenderRenderer
-
             print("Building Lumen assets once", key, flush=True)
-            compiler = BlenderRenderer(backend.model, workdir=str(folder), prepared=(exp, machine))
-            try:
-                path = folder / "initial.npz"
-                exp.write_frame(backend.data, str(path))
-                compiler._send(
-                    dict(
-                        op="lumen",
-                        frame=str(path),
-                        state=state,
-                        settings=source.settings or presets.AGENT,
-                        out=str(folder / "unused"),
-                    )
-                )
-            finally:
-                compiler.close()
+            _compile(folder, backend, source, exp, machine, state)
             with tempfile.TemporaryDirectory(dir=cache) as tmp:
                 files = [
                     "bindings.json",
@@ -165,6 +207,11 @@ def prepare(folder, backend, source, state, leases=None, *, allow_build=False):
         for path in pack.iterdir():
             if path.is_file() and not path.name.startswith("."):
                 (folder / path.name).symlink_to(path)
+    if destination := getattr(source, "export_dir", None):
+        from .lumen_bundle import publish
+
+        key = fingerprint(folder, spec, state, portable=True)
+        print("Published", publish(pack, destination, key), flush=True)
     for name in ("static.npz", "static.json", "initial.npz", "deform.bin"):
         (folder / name).unlink(missing_ok=True)
     return exp, spec, pack

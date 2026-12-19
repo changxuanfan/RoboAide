@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from roboaide import paths
 from roboaide.paths import ROOT
 
 from .scene_inputs import screen_images
@@ -226,7 +227,7 @@ SLOT_BYTES = 1920 * 1080 * 3
 
 
 class Editor:
-    def __init__(self, folder, pack=None, *, buffers=2):
+    def __init__(self, folder, pack=None, *, buffers=2, transient=False):
         if buffers not in (2, 3, 4):
             raise ValueError("Expected two, three or four RGB slots")
         self.capacity = buffers
@@ -275,6 +276,8 @@ class Editor:
             ["nvidia-smi", "-i", gpu, "--query-gpu=pci.bus_id", "--format=csv,noheader"], text=True
         ).strip()
         pci = pci.lower()[-12:].replace(":", "_").replace(".", "_")
+        if transient:
+            (folder / "early-import").touch()
         env = dict(
             CUDA_VISIBLE_DEVICES=gpu,
             DRI_PRIME="pci-" + pci + "!",
@@ -572,6 +575,9 @@ class LumenImages:
         self.look_fn = getattr(source, "look_fn", None)
         self.settings = getattr(source, "settings", None)
         self.allow_build = False
+        self.published = paths.LUMEN_ASSETS
+        self.export_dir = None
+        self.transient = paths.NO_LUMEN_CACHE
         self.pipeline = True
         self.realtime = realtime
         self.buffers = 2
@@ -603,15 +609,17 @@ class LumenImages:
             return
         if not hasattr(self, "work"):
             self.prewarm(backend, [])
+        if self.transient:
+            self.editor = Editor(self.path, buffers=self.buffers, transient=True)
         opening = recorded_state(backend) or {}
         self.exp, spec, self.pack = prepare(
-            self.path, backend, self, opening, self.leases, allow_build=self.allow_build
+            self.path, backend, self, opening, self.leases, allow_build=self.allow_build, transient=self.transient
         )
         self.scene = Scene(self.path, spec, backend.model, screen_images(opening))
 
     def start(self, backend):
+        self.bind_opening(backend)
         if self.editor is None:
-            self.bind_opening(backend)
             self.editor = Editor(self.path, self.pack, buffers=self.buffers)
 
     def _view(self, packet, camera, size, optics, *, mounted, continuous, raw, pipeline):
@@ -659,10 +667,15 @@ class LumenImages:
                               raw=raw, pipeline=pipeline)
                    for i, (name, size, optics) in enumerate(capture.views)]
         jpg = _bundle(results)
-        if not self.metrics["rendered"] and hasattr(self, "pack"):
+        if not self.metrics["rendered"] and getattr(self, "pack", None) is not None:
             from .lumen_assets import account
 
             account(self.pack, self.cache_gib)
+        elif not self.metrics["rendered"] and self.transient:
+            # The first synchronous reply confirms the importer has consumed
+            # the last file. Retain only the live editor and display inputs.
+            for path in self.path.glob("lumen*.glb"):
+                path.unlink()
 
         def finished(_=None):
             elapsed = round(1000 * (time.monotonic() - begin), 2)

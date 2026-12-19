@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
 case ${1:-} in
-    -h|--help) echo "Usage: bash tools/setup.sh [--check]    See docs/install.md"; exit 0 ;;
-    ""|--check) ;;
+    -h|--help) echo "Usage: bash tools/setup.sh [--check|--lumen-only]    See docs/install.md"; exit 0 ;;
+    ""|--check|--lumen-only) ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
 esac
 (( $# <= 1 )) || exit 2
@@ -55,7 +55,11 @@ if [[ -f .rm/build.sha256 ]]; then
     sha256sum --quiet -c .rm/build.sha256 || fail "Native sources or scheduler changed. Rebuild in a fresh checkout."
 fi
 if [[ ${1:-} != --check ]]; then
-    uv pip install --python "$py" --only-binary :all: -r requirements-lock.txt
+    if [[ ${1:-} == --lumen-only ]]; then
+        grep -v '^bpy==' requirements-lock.txt | uv pip install --python "$py" --only-binary :all: -r -
+    else
+        uv pip install --python "$py" --only-binary :all: -r requirements-lock.txt
+    fi
     if [[ ! -d .rm ]]; then
         mkdir -p .cache
         work=$(mktemp -d "$root/.cache/build.XXXXXXXX")
@@ -67,21 +71,31 @@ if [[ ${1:-} != --check ]]; then
             roboaide/physics/_accelerated*.so > .rm/build.sha256
     fi
     UV_LINK_MODE=copy "$py" "$policy" build
-    "$py" -u -m roboaide.harness fetch
+    if [[ ${1:-} == --lumen-only ]]; then
+        "$py" -u -m roboaide.harness fetch --lumen-only
+        touch .venv/.lumen-only
+    else
+        "$py" -u -m roboaide.harness fetch
+        rm -f .venv/.lumen-only
+    fi
 else
     "$py" "$policy" check
 fi
 
 "$py" -m pip check
 "$py" -m roboaide.catalog --check
-"$py" -m roboaide.harness fetch --check
+fetch_args=(--check)
+if [[ -f .venv/.lumen-only ]]; then fetch_args+=(--lumen-only); fi
+"$py" -m roboaide.harness fetch "${fetch_args[@]}"
 for engine in rm official; do
     "$py" -c 'import sys
 from roboaide.acceleration import configure
 print(configure(sys.argv[1]))' "$engine"
 done
-"$py" -c 'import bpy, imageio_ffmpeg
-print("Blender", bpy.app.version_string, "FFmpeg", imageio_ffmpeg.get_ffmpeg_version())'
+"$py" -c 'import imageio_ffmpeg; print("FFmpeg", imageio_ffmpeg.get_ffmpeg_version())'
+if [[ ! -f .venv/.lumen-only ]]; then
+    "$py" -c 'import bpy; print("Blender", bpy.app.version_string)'
+fi
 "$py" - <<'PYTHON'
 import tempfile
 from roboaide.harness.run_code import run_code

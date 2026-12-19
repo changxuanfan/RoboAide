@@ -415,7 +415,10 @@ def main():
     group.add_argument('--camera', help='Robot camera name, or follow for a third-person view')
     group.add_argument('--view', nargs=6, type=float, metavar=('X', 'Y', 'Z', 'TX', 'TY', 'TZ'),
                        help='Camera and target positions in world coordinates, metres')
+    from roboaide import paths
+    paths.add_lumen_options(parser)
     args = parser.parse_args()
+    paths.configure_lumen_inputs(args.lumen_assets, args.no_lumen_cache)
     os.environ['MUJOCO_GL'] = 'disable'
     if args.device is None:
         args.device = 'auto' if args.renderer == 'lumen' else 'cpu'

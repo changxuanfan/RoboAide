@@ -207,7 +207,7 @@ def finish(temp, dest):
         raise OSError(err, os.strerror(err), dest.name)
 
 
-def build(root, folder, dest, say):
+def build(root, folder, dest, say, *, lumen_only=False):
     rows, records, shards, keep, delta = inputs(root)
     require(not os.path.lexists(dest) and dest.parent.is_dir(), "Create a parent and use a NEW destination")
     require(
@@ -226,6 +226,12 @@ def build(root, folder, dest, say):
         for key, spec in rows.items():
             checked(out / key, spec)
         (out / "manifest.json").write_bytes(raw(root / "manifest.json", TARGET))
+        if lumen_only:
+            # Omit authoring inputs only in our private, fully verified stage.
+            # Existing installations and the original archives stay untouched.
+            for key in rows:
+                if key.endswith(".blend"):
+                    (out / key).unlink()
         finish(out, dest)
     say(f"{len(rows):,} payloads verified. Manifest: {TARGET}")
 
@@ -251,7 +257,7 @@ def obtain(path, record, url, say):
         os.link(staged, path)
 
 
-def install(release, dest, source=None, say=print):
+def install(release, dest, source=None, say=print, *, lumen_only=False):
     """Use verified public downloads, an HTTPS mirror, or a fully offline directory."""
     dest = Path(dest).absolute()
     require(not os.path.lexists(dest), "Choose a NEW directory; the destination already exists")
@@ -290,7 +296,7 @@ def install(release, dest, source=None, say=print):
         key = name(record["file"])
         if base_url:
             obtain(folder / key, record, base_url + key, say)
-    build(root, folder, dest, say)
+    build(root, folder, dest, say, lumen_only=lumen_only)
 
 
 def main():

@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 
+from roboaide import paths
 from roboaide.paths import BENCHMARK, ROOT
 
 
@@ -140,6 +141,7 @@ def _check_tools(cfg):
 
 
 def cmd_run(a):
+    paths.configure_lumen_inputs(a.lumen_assets, a.no_lumen_cache)
     if a.task.endswith((".yaml", ".yml")):
         if getattr(a, "debug", False):
             raise SystemExit("For a batch, set dev.debug to true in the YAML")
@@ -223,7 +225,7 @@ def _fetch_summary(mobile_matches, *, assets_only, custom_destination):
 
 def cmd_fetch(a):
     from . import fetch
-    problems = fetch.run(check_only=a.check, assets_from=a.assets_from, assets_only=a.assets_only, assets_dir=a.assets_dir)
+    problems = fetch.run(check_only=a.check, assets_from=a.assets_from, assets_only=a.assets_only, assets_dir=a.assets_dir, lumen_only=a.lumen_only)
     for what, why in problems[:40]:
         print(f"PROBLEM  {what}: {why}")
     if problems:
@@ -241,6 +243,7 @@ def main(argv=None):
     p.add_argument("--public", action="store_true", help="check public requests only"); p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("describe"); p.add_argument("task"); p.set_defaults(fn=cmd_describe)
     p = sub.add_parser("run"); p.add_argument("task"); p.add_argument("--script"); p.add_argument("--episode", type=int, default=0); p.add_argument("--runs")
+    paths.add_lumen_options(p)
     p.add_argument("--robot-model"); p.add_argument("--robot-api", default="anthropic", choices=["anthropic", "chat"]); p.add_argument("--robot-key-env", default="ANTHROPIC_API_KEY")
     p.add_argument("--robot-url"); p.add_argument("--effort")
     p.add_argument("--engine", choices=("rm", "official"), help="default RM with native dispatch")
@@ -263,6 +266,7 @@ def main(argv=None):
     p = sub.add_parser("sandbox"); p.set_defaults(fn=cmd_sandbox)
     p = sub.add_parser("fetch"); p.add_argument("--check", action="store_true")
     p.add_argument("--assets-from", help="where the asset shards are: a URL base or a local folder (default: the dataset URL in roboaide/data/asset_release.json)")
+    p.add_argument("--lumen-only", action="store_true", help="Omit Blender project files from a new install or allow their absence on check")
     p.add_argument("--assets-only", action="store_true", help="only the asset pack")
     p.add_argument("--assets-dir", help="unpack or check here; the simulator still reads assets/"); p.set_defaults(fn=cmd_fetch)
     a = ap.parse_args(argv)

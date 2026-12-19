@@ -3,6 +3,8 @@ import hashlib
 import json
 import os
 import tempfile
+from functools import lru_cache
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))          # the repository
 ASSETS = os.path.join(ROOT, "assets")                 # the asset pack: one folder per object, the catalogue, shared pictures, and under
@@ -20,6 +22,36 @@ USER_CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.pa
 
 
 PACK_FOLDERS = ("library/", "prints/", "wear/", "resident/", "objects/")
+
+
+# Local input locations belong to a launcher or a single episode process, never to a recording.
+LUMEN_ASSETS = None
+NO_LUMEN_CACHE = False
+_LUMEN_ONLY = os.path.isfile(os.path.join(ROOT, ".venv", ".lumen-only"))
+
+
+def add_lumen_options(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--lumen-assets", type=Path)
+    group.add_argument("--no-lumen-cache", action="store_true")
+
+
+def configure_lumen_inputs(directory=None, transient=False):
+    global LUMEN_ASSETS, NO_LUMEN_CACHE
+    if directory and transient:
+        raise ValueError("Select published assets or a transient build")
+    LUMEN_ASSETS = Path(directory).resolve() if directory else None
+    NO_LUMEN_CACHE = transient
+
+
+def lumen_arguments():
+    if LUMEN_ASSETS:
+        return ["--lumen-assets", str(LUMEN_ASSETS)]
+    return ["--no-lumen-cache"] if NO_LUMEN_CACHE else []
+
+
+def published_looks():
+    return _LUMEN_ONLY or LUMEN_ASSETS is not None
 
 
 def local(value):
@@ -92,3 +124,10 @@ def object_dir(name):
     """The folder of a published object."""
     check_pack()
     return os.path.join(OBJECTS, name)
+
+
+@lru_cache(maxsize=1)
+def published_blend_names():
+    """Logical source names for published Lumen views, even without source files."""
+    manifest = read_pack_manifest(ASSETS, pack_release(), strict=True)
+    return frozenset(os.path.join(ASSETS, name) for name in manifest["files"] if name.endswith(".blend"))

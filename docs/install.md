@@ -33,6 +33,8 @@ python tools/motion_preview.py runs/kitchen head-view --mp4 --limit 3
 
 The example turns TIAGo's head, waits and finishes. Use a new run ID and output path if repeating it. Expect `terminated` to be `done`, 20 Hz motion and a short `head-view/review.mp4`. Omit `--limit 3` in a fresh output directory for the full video. The first occupied scene builds an Anny cache (about 1 GiB) under `~/.cache/anny`. CPU rendering may take a while. This exercise needs no GPU, model login or API key. To run a live model, see [the Codex quickstart](codex.md).
 
+For a runtime machine using [published Lumen inputs](lumen.md#run-without-blender-on-the-ue-machine), run `./ra setup --lumen-only` on the new checkout. This skips bpy and omits Blender source files from the new asset installation. The upstream archive download size is unchanged. The full setup remains the default for authoring, local asset conversion and Cycles.
+
 ### What setup does
 
 | Location | Contents |

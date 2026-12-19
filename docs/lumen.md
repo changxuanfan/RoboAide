@@ -4,7 +4,7 @@ New live line-up robot sessions use Unreal Lumen on demand by default on Linux. 
 
 ## Local setup
 
-Rebuild the bundled bridge when updating from the single-camera release. The shared RGB slot protocol and depth diagnostic require matching Python and native code. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
+Rebuild the bundled bridge with `./ra setup-lumen` when updating from earlier releases. The new native mesh placement API requires matching Python and RaFrame code. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
 
 1. Install the [simulator](install.md) and run `./ra verify`.
 2. Provide a local Unreal Engine 5.9 Linux editor, a working Vulkan SM6 driver, the engine's build tools and its runtime libraries. The project under `accelerators/lumen/RaFrame` contains only the observation bridge. Obtain the editor and its dependencies separately. RoboAide does not download or redistribute Unreal Engine. Use a GPU with enough free VRAM for the scene. The full house can take tens of minutes to import and requires much more memory than a single room. Startup allows up to an hour for a multi-chunk UE import. The normal 30 second response limit applies after the opening. Each process uses a temporary UE project with editor autosave disabled. This setting has no effect on benchmark recovery or the user's editor projects.
@@ -31,11 +31,55 @@ CUDA_VISIBLE_DEVICES=0 ./ra run --renderer lumen --tasks pilot --live
 
 Live runs consume model credits. Include `--debug` when comparing the original requested RGB and depth with the offline video. Use the same options on resume. Automatic batch names use `-lumen` for on-demand runs and `-lumen-stream` for streaming. Use `--realtime` throughout the lifecycle of a streaming batch, including status, review and batch render. With a custom `--name`, choose separate names. To render a standalone archive select `--video-renderer` independently. Select a different room with `--tasks s01` through `--tasks s06`, the connected house with `--tasks home` or one public ID with `--tasks D02-06`. For custom batch YAML use `dev.images` set to `lumen` and optionally set `dev.realtime` to `true`. Cycles sampling options apply only to Cycles.
 
-## Preparing assets
+## Choose how to load the scene
 
-Use `./ra prepare-lumen --tasks D02-06` to prepare one opening, or replace the ID with a room, `home` or `all`. Preparation runs without Codex. On a cache miss it uses a separate CPU Blender asset compiler for the authored material networks, rigid offsets, mesh instances and device bindings. That process exits before Unreal starts. The local Unreal editor imports the chunks and saves reusable static meshes. Actors, lights and camera exposure belong to the episode. Subsequent runs use a private offscreen UE project. The UE Python bridge still requires the editor.
+| Approach | Asset host | Machine running the episode | Cross-run Lumen storage |
+| --- | --- | --- | --- |
+| Local preparation (default) | Full setup and UE | Prepared local pack and UE | GLB and native UE assets |
+| Portable release | Full setup, CPU only | Lumen-only setup and UE | Read-only published inputs |
+| Disposable build | None | Full setup and UE | No RoboAide Lumen pack |
 
-Live Lumen and offline Lumen never launch Blender. A missing scene requires preparation. To prepare an existing archive, use `./ra prepare-lumen --recording recording.tar`. Cycles works without installing UE. Both paths need the original simulator assets. The standard installation also provides Blender for asset preparation and Cycles.
+### Run without Blender on the UE machine
+
+On the asset host, create a release for your selection. This command uses the authored Blender materials and mesh modifiers. It does not start Unreal or Codex. If you want a full release, substitute `all` for `pilot` and plan for substantial storage.
+
+```bash
+./ra setup
+./ra prepare-lumen --tasks pilot --lumen-assets out/lumen-release
+```
+
+Copy the whole release directory to a trusted location on the UE machine. The examples below use `out/house-inputs`. Directory names can differ between machines. Use the same source revision, data release and openings. The export contains a manifest per opening and a shared directory of content-addressed files. Identical files are stored once. The loader checks their hashes before use. The manifest itself must come from a trusted source. A missing or mismatched opening fails before connecting the model.
+
+On a fresh UE machine, follow the normal Linux host prerequisites and use the following commands.
+
+```bash
+./ra setup --lumen-only
+./ra setup-lumen /path/to/UE/Engine/Binaries/Linux/UnrealEditor
+./ra login
+./ra check --tasks pilot --lumen-assets out/house-inputs
+./ra run --tasks pilot --lumen-assets out/house-inputs --live
+./ra render --tasks pilot --video-renderer lumen --lumen-assets out/house-inputs
+```
+
+Pass the same input option on `resume`. Live runs use model credits. The Lumen-only installation skips bpy. The current upstream archives still contain authoring sources. A new installation verifies them during unpacking and omits the .blend files from the installed asset pack. An existing full installation is left intact. A .blend source tracked in the checkout is not needed by this rendering path. Assets such as physics data, fonts and device images are still required. Use the full setup to edit/export the original scene or run Cycles.
+
+The portable key uses release identity, relative asset names and content digests. File modification times and checkout locations only affect local cache management. Copy the published directory, never the private cache or an editor workspace.
+
+Published files contain no native UE packages. Each new editor imports their GLB geometry and creates the scene. This is useful for read-only hosts. For the shortest repeated startup use local preparation instead. The public data download does not include these optional exports.
+
+### Build once per process without retaining a scene pack
+
+```bash
+./ra check --tasks pilot --no-lumen-cache
+./ra run --tasks pilot --no-lumen-cache --live
+./ra render --tasks pilot --video-renderer lumen --no-lumen-cache
+```
+
+This option needs the full installation with bpy. The CPU asset compiler and UE start together. The editor imports closed files while the compiler builds later chunks. It waits for the complete file list before placing actors. Temporary Blender libraries are removed after export and GLBs are removed after the first successful image. The CPU compiler exits before the agent connects. Engine and driver caches, source downloads, simulation data and episode recordings have independent lifetimes.
+
+### Prepare a reusable local pack
+
+Use `./ra prepare-lumen --tasks D02-06` for one opening, or replace the ID with a room, `home` or `all`. On a cache miss a CPU Blender process produces the geometry, textures and visual bindings. UE imports static mesh assets before creating any level actors. RaFrame places the meshes and shared instances in one native call. Lighting, screens, liquid layers, individual poses and visibility remain live. To prepare an archive use `./ra prepare-lumen --recording recording.tar`. The default live and offline paths require a prepared scene and never start Blender for missing assets.
 
 Packs default to `$XDG_CACHE_HOME/roboaide/lumen` or `~/.cache/roboaide/lumen`. Set `XDG_CACHE_HOME` to move the user cache. Use the same path for preparation and rendering. Keep it on a trusted local filesystem with file locks. Preparing a single task or a room defaults to a 64 GiB disk budget. Cleanup skips active packs and the most recent build. Preparing many openings may evict older ones. Preparing all 240 tasks defaults to no eviction. Provision enough space first, use smaller batches or pass `--cache-gib N` to preparation. Zero disables eviction. A new scene layout, asset revision or exporter can require preparation again. Never put user files in the generated cache.
 
@@ -62,6 +106,12 @@ A short diagnostic on an A100 40 GB used the normal look tool with physics advan
 In a second check, both modes covered the six rooms and HOME. Nine on-demand openings and seven streaming openings each ran a paired short control and 24 live look calls. All controls matched the final state, step count and Motion bytes. In X01-02 the same 1,580 simulated steps produced zero unrequested RGB images on demand and 180 in streaming mode. For the three HOME robots, median head-only requests took 112–169 ms on demand and simultaneous three-camera requests took 254–277 ms. The first head request after movement took 437–509 ms. A valid stream cache hit can be much faster, while stale frames may still require a wait.
 
 A separate instrumented X01-02 startup took 187 s. About 79 s went to building and settling the simulation. The renderer then spent about 27 s resolving the pack and starting the editor, 69 s loading meshes and setting up 5,008 actors, and 12 s completing camera initialization. These are wall intervals. Some CPU work overlaps editor startup. Prepared packs reuse assets, while each episode still creates its own scene and editor process. A first import of G1 and RB-Y1A HOME openings took about 21 minutes on the test host.
+
+## Cold-start measurements
+
+On the same Linux host with A100 40 GB GPUs, one G1 HOME opening (X01-03) took 1,291 seconds including saving the original native cache. With saving disabled the earlier scene importer took 1,018 seconds. The asset-only importer and native actor placement took 556 seconds with the same existing Blender libraries. The disposable path, including building temporary Blender libraries, took 506 seconds. These timings include physics startup and three camera warmups. The disposable TIAGo and RB-Y1A HOME runs took 499 and 482 seconds. These are individual observations with concurrent CPU jobs and the engine's ordinary derived-data cache. A first installation with cold engine shaders may take longer.
+
+Asset-only import avoids creating and updating thousands of level actors during each successive import. In a separate prepared G1 test, startup with the original native meshes and batched placement took 123 seconds. A separate checkout without bpy or .blend files loaded the published G1 opening in 351 seconds, including the UE mesh import. This excludes the one-time export on the authoring host.
 
 ## Memory during import
 

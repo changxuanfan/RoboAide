@@ -533,7 +533,7 @@ def run(run_dir, resume=False, server_timeout=None):
     socks, procs = {}, {}
     for r in roles:
         socks[r] = socket.socketpair()
-    cmd = [sys.executable, "-m", "roboaide.harness.server", "--run-dir", run_dir, "--robot-fd", str(socks["robot"][0].fileno())]
+    cmd = [sys.executable, "-m", "roboaide.harness.server", *paths.lumen_arguments(), "--run-dir", run_dir, "--robot-fd", str(socks["robot"][0].fileno())]
     if resume:
         cmd += ["--resume"]
     env = dict(os.environ, MUJOCO_GL=os.environ.get("MUJOCO_GL", "egl"), PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
@@ -581,7 +581,7 @@ def neutral_dir(run_dir):
 
 def _start_server(run_dir, sock, resume, plog, extra_env=None):
     records.online_manifest(run_dir)
-    cmd = [sys.executable, "-m", "roboaide.harness.server", "--run-dir", run_dir, "--listen", sock] + (["--resume"] if resume else [])
+    cmd = [sys.executable, "-m", "roboaide.harness.server", *paths.lumen_arguments(), "--run-dir", run_dir, "--listen", sock] + (["--resume"] if resume else [])
     env = dict(os.environ, MUJOCO_GL=os.environ.get("MUJOCO_GL", "egl"), PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""), **(extra_env or {}))
     if BATCH_LIBRARIES not in (extra_env or {}):
         env.pop(BATCH_LIBRARIES, None)

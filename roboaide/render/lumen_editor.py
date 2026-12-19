@@ -37,6 +37,8 @@ def spawn(cls):
 
 class Renderer:
     def __init__(self):
+        self.assets = {}
+        self.chunks = []
         self.views = {}
         self.view = None
         self.new_camera()
@@ -93,51 +95,60 @@ class Renderer:
                 self.camera, self.capture, self.resolution, self.exposure, self.rt = self.views.pop(next(iter(self.views)))
         self.view = name
 
-    def setup(self, packet):
+    def import_chunk(self, filename):
+        # Import meshes as assets only. Creating level actors during import
+        # makes each subsequent material build visit the growing scene.
         params = ue.ImportAssetParameters()
         params.set_editor_property("is_automated", True)
         manager = ue.InterchangeManager.get_interchange_manager_scripted()
-        folder = "/Game/Online"
+        pipeline = ue.load_asset("/Interchange/Pipelines/DefaultGLTFAssetsPipeline")
+        settings = pipeline.get_editor_property("MeshPipeline")
+        collision = settings.get_editor_property("bCollision")
+        try:
+            settings.set_editor_property("bCollision", False)
+            source = manager.create_source_data(str(root / filename))
+            items = manager.import_asset("/Game/Online", source, params)
+        finally:
+            settings.set_editor_property("bCollision", collision)
+        if not items:
+            raise RuntimeError("Could not import glTF " + filename)
+        for asset in items:
+            if isinstance(asset, ue.StaticMesh):
+                label = asset.get_name()
+                if label in self.assets:
+                    raise RuntimeError(f"Duplicate Lumen mesh {label}")
+                self.assets[label] = asset
+        self.chunks.append(filename)
+        del items, source
+        ue.RaStudy.finish_assets()
+        ue.collect_garbage()
+
+    def setup(self, packet):
         registry = root / "meshes.json"
-        cached = registry.is_file()
-        spawned = {}
-        if cached:
+        if registry.is_file():
             for label, path in json.loads(registry.read_bytes()).items():
                 asset = ue.load_asset(path)
                 if not asset:
                     raise RuntimeError(f"Missing prepared Unreal mesh {path}")
-                actor = spawn(ue.StaticMeshActor)
-                spawned[label] = actor
-                mesh = actor.get_component_by_class(ue.StaticMeshComponent)
-                mesh.set_mobility(ue.ComponentMobility.MOVABLE)
-                mesh.set_static_mesh(asset)
-        for filename in [] if cached else packet["chunks"]:
-            source = manager.create_source_data(str(root / filename))
-            # MuJoCo owns collision. Only the disposable editor instance
-            # sees the modified import defaults, and nothing is saved.
-            pipeline = ue.load_asset("/Interchange/Pipelines/DefaultGLTFSceneAssetsPipeline")
-            settings = pipeline.get_editor_property("MeshPipeline")
-            collision = settings.get_editor_property("bCollision")
-            try:
-                settings.set_editor_property("bCollision", False)
-                if not manager.import_scene(folder, source, params):
-                    raise RuntimeError("Could not import glTF " + filename)
-            finally:
-                settings.set_editor_property("bCollision", collision)
-            del source, settings, pipeline
-            ue.RaStudy.finish_assets()
-            ue.collect_garbage()
-        if not cached and packet.get("save_assets"):
-            # Save the imported assets before creating transient dynamic
-            # materials. The map, actors and live state remain disposable.
-            paths = {}
-            for actor in editor.get_all_level_actors():
-                label = actor.get_actor_label()
-                mesh = actor.get_component_by_class(ue.StaticMeshComponent)
-                if label.startswith("Part") and mesh:
-                    paths[label] = mesh.get_editor_property("static_mesh").get_path_name()
-            if paths and ue.EditorAssetLibrary.save_directory(folder, False, True):
-                publish("meshes.json", paths)
+                self.assets[label] = asset
+        else:
+            chunks = packet["chunks"]
+            if self.chunks != chunks[:len(self.chunks)]:
+                raise RuntimeError("Lumen export changed during import")
+            for filename in chunks[len(self.chunks):]:
+                self.import_chunk(filename)
+            if packet.get("save_assets") and ue.EditorAssetLibrary.save_directory("/Game/Online", False, True):
+                publish("meshes.json", {name: asset.get_path_name() for name, asset in self.assets.items()})
+        placements = self.assets
+        for label, parent in packet.get("instances", {}).items():
+            placements[label] = placements[parent]
+        if placements.keys() != packet["objects"].keys():
+            missing = packet["objects"].keys() - placements.keys()
+            extra = placements.keys() - packet["objects"].keys()
+            raise RuntimeError(f"Imported scene mismatch: missing {len(missing)} {sorted(missing)[:5]}, extra {sorted(extra)[:5]}")
+        actors = ue.RaStudy.place_meshes(world, list(placements.values()))
+        if len(actors) != len(placements):
+            raise RuntimeError("Failed to place Lumen meshes")
         # Lumen's low-resolution reflection rays leave dark speckles on
         # the smooth metal finger links. Share one satin finish per source.
         meta = json.loads((root / "lumen-meta.json").read_bytes())
@@ -145,14 +156,8 @@ class Renderer:
         self.backdrop = next((key for key, name in meta["actors"] if name == "backdrop"), None)
         self.lawn = any(name.startswith("shell_ground_") for _, name in meta["actors"])
         brushed = {}
-        placed = spawned.items() if cached else ((a.get_actor_label(), a) for a in editor.get_all_level_actors())
-        for label, actor in placed:
-            if not label.startswith("Part"):
-                continue
+        for label, actor in zip(placements, actors):
             mesh = actor.get_component_by_class(ue.StaticMeshComponent)
-            if not mesh:
-                continue
-            mesh.set_mobility(ue.ComponentMobility.MOVABLE)
             if label in packet["translucent"]:
                 mesh.set_editor_property("disallow_nanite", True)
             if label == self.backdrop and packet.get("sky_only"):
@@ -177,27 +182,7 @@ class Renderer:
                     water.set_vector_parameter_value("BaseColorFactor", ue.LinearColor(0.15, 0.33, 0.45, 0.23))
                 elif mat and mat.get_name() in packet["materials"]:
                     self.surfaces.setdefault(mat.get_name(), []).append(mesh.create_dynamic_material_instance(i))
-        # Geometry is immutable here. Each placement still has independent
-        # transforms and visibility. Deformers and device materials are unique.
-        for label, parent in packet.get("instances", {}).items():
-            template = self.actors[parent].get_component_by_class(ue.StaticMeshComponent)
-            actor = spawn(ue.StaticMeshActor)
-            mesh = actor.get_component_by_class(ue.StaticMeshComponent)
-            mesh.set_mobility(ue.ComponentMobility.MOVABLE)
-            asset = template.get_editor_property("static_mesh")
-            mesh.set_static_mesh(asset)
-            for i in range(mesh.get_num_materials()):
-                mat = mesh.get_material(i)
-                if mat in brushed:
-                    mesh.set_material(i, brushed[mat])
-            if not asset or mesh.get_editor_property("static_mesh") != asset:
-                raise RuntimeError(f"Failed to assign shared mesh {parent} to {label}")
-            if label in packet["translucent"]:
-                mesh.set_editor_property("disallow_nanite", True)
-            self.actors[label] = actor
-        missing = set(packet["objects"]) - self.actors.keys()
-        if missing:
-            raise RuntimeError(f"Missing {len(missing)} actors, including {sorted(missing)[:6]}")
+        self.assets.clear()
         ue.RaStudy.finish_assets()
         report = {}
         for name, instances in self.surfaces.items():
@@ -365,6 +350,13 @@ def tick(delta):
         if (root / "stop").exists() or os.getppid() == 1:
             finish()
             return
+        if transient and not renderer.ready:
+            # Stage.write_chunk closes file N before opening N+1. Only import
+            # that closed prefix here. The first pose commits the full list.
+            i = len(renderer.chunks)
+            if (root / f"lumen{i+1:03d}.glb").is_file():
+                renderer.import_chunk(f"lumen{i:03d}.glb")
+                return
         while pending:
             seq, slot, code, start, async_copy = pending[0]
             if code == "pending":
@@ -417,7 +409,8 @@ def tick(delta):
             finish()
 
 
-if not hasattr(ue.RaStudy, "arm_depth"):
+transient = (root / "early-import").is_file()
+if not hasattr(ue.RaStudy, "place_meshes"):
     reply(dict(error="Loaded a stale RaFrame module. Rebuild the bridge and check for another RaFrame project in the UE tree."))
     raise RuntimeError("Incompatible RaFrame module")
 

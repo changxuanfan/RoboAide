@@ -127,7 +127,9 @@ class Asset:
         self.meta = description(name)
         self._fittings = _interior_contacts(name, self.meta) if name in _INTERIOR_FITTINGS else {}
         blend = os.path.join(self.dir, "look.blend")
-        self.blend = blend if os.path.isfile(blend) else None
+        published = paths.published_looks()
+        has_blend = blend in paths.published_blend_names() if published else os.path.isfile(blend)
+        self.blend = blend if has_blend else None
 
     # Vertex limit of the convex collision pieces. On pieces with many vertices (the hull of a rounded panel has hundreds of coplanar
     # vertices) MuJoCo 4's convex collision gives a single contact point and sinks in a few millimetres: things on a table or cabinet

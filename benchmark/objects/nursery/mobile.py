@@ -27,13 +27,16 @@ _CONTACT_FILES = {
 }
 
 
-def _check_contact_files(folder, files, row):
+def _check_contact_files(folder, files, row, *, published_look=False):
     """Reject the old hub-only pack or stale self-contact rules before emitting any geometry."""
     from roboaide.physics import selfcollide
 
     for name, expected in _CONTACT_FILES.items():
         entry = files.get(f"objects/{ASSET}/{name}", {})
-        if entry.get("sha256") != expected or hashlib.sha256((folder / name).read_bytes()).hexdigest() != expected:
+        # The published renderer verifies the exported mesh bytes separately.
+        # Always check the pinned source identity and both physics files.
+        need_bytes = name != "look.blend" or not published_look
+        if entry.get("sha256") != expected or (need_bytes and hashlib.sha256((folder / name).read_bytes()).hexdigest() != expected):
             raise RuntimeError(f"Unmatched crib mobile {name}; install the approved contact pack and matching source")
     meta = json.loads((folder / "object.json").read_bytes())
     if (row.get("signature") != selfcollide.signature(meta) or row.get("n_geoms") != len(selfcollide.geom_names(meta))
@@ -47,7 +50,8 @@ def parts(p="mobile", pos=(0, 0, 0), yaw=0.0, fixed=False):
 
     manifest = paths.read_pack_manifest(paths.ASSETS, paths.pack_release(), strict=True)
     row = selfcollide.table()["assets"].get(ASSET, {})
-    _check_contact_files(Path(paths.OBJECTS) / ASSET, manifest["files"], row)
+    _check_contact_files(Path(paths.OBJECTS) / ASSET, manifest["files"], row,
+                         published_look=paths.published_looks())
     return published(ASSET, p, pos, yaw, fixed)
 
 

@@ -17,7 +17,7 @@ from roboaide import acceleration
 OPENINGS = ("d01-20", "d02-06", "d03-20", "d04-08", "d05-16", "d06-22", "x01-02")
 
 
-def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64, readback="pipeline", realtime=False):
+def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64, readback="pipeline", realtime=False, export_dir=None):
     from roboaide.harness import records, runner, server
 
     images = "lumen" if online else "blender"
@@ -49,6 +49,10 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
             backend.images.allow_build = prepare
             backend.images.cache_gib = cache_gib
             before = backend.state_hash(), backend.t, ep.s["model_s"], cam.n
+            if export_dir:
+                backend.images.export_dir = export_dir
+                backend.images.bind_opening(backend)
+                return dict(exported=True, directory=str(export_dir))
             server.prepare_camera(ep, manifest)
             if before != (backend.state_hash(), backend.t, ep.s["model_s"], cam.n):
                 raise RuntimeError("Camera startup changed simulation state or counters")
@@ -124,6 +128,8 @@ def main():
     parser.add_argument(
         "--wait", type=float, default=0.0, help="Additional simulated seconds for testing history eviction"
     )
+    parser.add_argument("--lumen-assets", type=Path, help="Read a published directory or export to it with --prepare")
+    parser.add_argument("--no-lumen-cache", action="store_true", help="Build a disposable Lumen scene from source")
     parser.add_argument("--prepare", action="store_true", help="Only prebuild and warm the mounted cameras")
     parser.add_argument("--recording", type=Path)
     parser.add_argument("--realtime", action="store_true", help="Exercise the optional three-camera stream")
@@ -135,6 +141,13 @@ def main():
     args = parser.parse_args()
     if not 0 <= args.wait <= 60:
         parser.error("Use a wait from 0 to 60 seconds")
+    if args.no_lumen_cache and args.prepare:
+        parser.error("Choose --prepare or --no-lumen-cache")
+    if args.lumen_assets and (args.no_lumen_cache or args.recording):
+        parser.error("Use --lumen-assets with a task and omit --no-lumen-cache")
+    from roboaide import paths
+    export_dir = args.lumen_assets.resolve() if args.prepare and args.lumen_assets else None
+    paths.configure_lumen_inputs(None if args.prepare else args.lumen_assets, args.no_lumen_cache)
     os.chdir(ROOT)
     if args.recording is not None:
         if not args.prepare:
@@ -146,14 +159,15 @@ def main():
     from roboaide.harness import offline
     from roboaide.render.lumen import installation
 
-    installation()
+    if not export_dir:
+        installation()
     for key in OPENINGS if args.task == "all" else (args.task,):
         task, ordinal = offline._opening(key, args.episode)
         with tempfile.TemporaryDirectory(prefix="lumen-check-") as tmp:
             print("Testing", key, flush=True)
             options = dict(robot=args.robot, threads=args.threads, cache_gib=args.cache_gib, readback=args.readback, realtime=args.realtime)
             if args.prepare:
-                print(exercise(task, ordinal, Path(tmp), True, 0, prepare=True, **options), flush=True)
+                print(exercise(task, ordinal, Path(tmp), True, 0, prepare=True, export_dir=export_dir, **options), flush=True)
                 continue
             control = exercise(task, ordinal, Path(tmp), False, args.wait, **options)
             actual = exercise(task, ordinal, Path(tmp), True, args.wait, **options)

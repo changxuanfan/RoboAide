@@ -89,12 +89,15 @@ def prepare_camera(ep, manifest):
 
 
 def main(argv=None):
+    from roboaide import paths
     ap = argparse.ArgumentParser()
+    paths.add_lumen_options(ap)
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--robot-fd", type=int)
     ap.add_argument("--listen")
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args(argv)
+    paths.configure_lumen_inputs(a.lumen_assets, a.no_lumen_cache)
     from . import records
     run_dir = a.run_dir
     try:

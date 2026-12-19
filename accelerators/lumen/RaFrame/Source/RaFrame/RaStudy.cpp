@@ -4,6 +4,9 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Misc/Crc.h"
 #include "RHIGPUReadback.h"
@@ -26,6 +29,30 @@ void URaStudy::FinishAssets()
 {
     FAssetCompilingManager::Get().FinishAllCompilation();
     FlushRenderingCommands();
+}
+
+TArray<AStaticMeshActor*> URaStudy::PlaceMeshes(UWorld* World, const TArray<UStaticMesh*>& Meshes)
+{
+    TArray<AStaticMeshActor*> Result;
+    if (!World || !IsInGameThread()) return Result;
+    Result.Reserve(Meshes.Num());
+    FActorSpawnParameters Params;
+    Params.ObjectFlags = RF_Transient;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    for (UStaticMesh* Asset : Meshes)
+    {
+        if (!Asset) break;
+        AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Params);
+        if (!Actor) break;
+        UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
+        Mesh->SetMobility(EComponentMobility::Movable);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetGenerateOverlapEvents(false);
+        if (!Mesh->SetStaticMesh(Asset)) break;
+        Result.Add(Actor);
+    }
+    // A short result means startup failed. The private editor is discarded.
+    return Result;
 }
 
 bool URaStudy::SetTemporal(USceneCaptureComponent2D* Camera, bool Enabled)

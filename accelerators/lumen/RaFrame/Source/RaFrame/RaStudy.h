@@ -13,6 +13,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="RoboAide")
     static void FinishAssets();
 
+    // Spawn transient placements without editor selection or undo transactions.
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static TArray<class AStaticMeshActor*> PlaceMeshes(class UWorld* World, const TArray<class UStaticMesh*>& Meshes);
+
     UFUNCTION(BlueprintCallable, Category="RoboAide")
     static bool SetTemporal(class USceneCaptureComponent2D* Camera, bool Enabled);
 
