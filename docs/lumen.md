@@ -39,7 +39,7 @@ Live runs consume model credits. Include `--debug` when comparing the original r
 
 ## Limits
 
-Cycles shader networks are approximated by glTF surfaces, textures and dynamic material parameters. Projected textures, glass, glossy reflections, displays, hair, steam, liquids and indirect lighting can differ. Temporal accumulation can leave artifacts after movement. Compare task-critical views before relying on them. Startup, GPU memory, room coverage and frame deadlines must be validated on the target machine. A 5 Hz sampling schedule alone provides no guarantee of 5 Hz wall-clock delivery. The runner reports errors instead of silently substituting a different camera.
+Cycles shader networks are approximated by glTF surfaces, textures and dynamic material parameters. Projected textures, glass, glossy reflections, displays, hair, steam, liquids and indirect lighting can differ. Narrow pilot lights use a geometry cut at the midpoint of each Blender mask ramp and a fixed brightness conversion for indoor exposure. Their edges and brightness can differ. Temporal accumulation can leave artifacts after movement. Compare task-critical views before relying on them. Startup, GPU memory, room coverage and frame deadlines must be validated on the target machine. A 5 Hz sampling schedule alone provides no guarantee of 5 Hz wall-clock delivery. The runner reports errors instead of silently substituting a different camera.
 
 ## Local physics comparison without model calls
 

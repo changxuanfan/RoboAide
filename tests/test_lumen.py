@@ -133,16 +133,35 @@ def test_display_generated_uv_uses_declared_axis_and_flip():
     code = """
         import bpy
         import numpy as np
-        from roboaide.render.lumen_stage import compact_materials, coordinates
+        from roboaide.render.lumen_stage import compact_materials, coordinates, split_indicator, surface
         mats = [dict(name=f"Surface{i}", color=[1, 0, 0]) for i in range(5)]
         mats[3]["texture"] = 5
         mats[4]["name"] = "Tea"
         kept, mapped = compact_materials(mats, range(5), {1})
         assert kept == [0, 1, 3, 4]
         assert mapped == {0: 0, 1: 1, 2: 0, 3: 2, 4: 3}
+        # The indicator crosses both triangles, but no original vertex is inside.
+        quad = np.array([[0.,0.,0.],[1.,0.,0.],[1.,1.,0.],[0.,1.,0.]])
+        uv = quad[:, :2]
+        faces = np.array([[0,1,2],[2,3,0]])
+        normal = np.tile([0.,0.,1.], (4,1))
+        for mask, width in [(dict(axis="y",min=.018,max=.022),.004), (dict(min=.1,axis='x'),.9)]:
+            parts = dict(split_indicator(quad,quad,normal,uv,faces,mask))
+            for lit in (False, True):
+                pos, n, coords, triangles = parts[lit]
+                np.testing.assert_allclose(coords,pos[:,:2])
+                a,b,c = pos[triangles].transpose(1,0,2)
+                winding = np.cross(b-a,c-a)[:,2]
+                assert (winding>0).all()
+                np.testing.assert_allclose(winding.sum()/2, width if lit else 1-width)
         m = bpy.data.materials.new('lcd')
         m.use_nodes = True
         nodes, links = m.node_tree.nodes, m.node_tree.links
+        control = nodes.new('ShaderNodeValue')
+        control.name = 'emit_value'
+        control.outputs[0].default_value = .3
+        nodes.get('Principled BSDF').inputs['Emission Color'].default_value = (1, .3, .1, 1)
+        np.testing.assert_allclose(surface(m)[-1], [.3,.09,.03],atol=1e-7)
         tex = nodes.new('ShaderNodeTexImage')
         tex.name = 'vt_image'
         tc = nodes.new('ShaderNodeTexCoord')

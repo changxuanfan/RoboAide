@@ -145,7 +145,9 @@ def surface(mat):
             color = list(val("Base Color")[:3])
             rough, metal = val("Roughness"), val("Metallic")
             alpha = min(val("Alpha"), 1.0 - 0.82 * val("Transmission Weight"))
-            glow = [min(1.0, v * val("Emission Strength")) for v in val("Emission Color")[:3]]
+            control = nodes.get("emit_value")
+            strength = control.outputs[0].default_value if control else val("Emission Strength")
+            glow = [min(1.0, v * strength) for v in val("Emission Color")[:3]]
             for key in ("Base Color", "Emission Color"):
                 socket = bs.inputs[key]
                 if socket.is_linked:
@@ -174,6 +176,53 @@ def surface(mat):
                 if rgba:
                     color = list(rgba[0].default_value[:3])
     return [max(0.0, min(1.0, c)) for c in color], alpha, rough, metal, image, glow
+
+
+def split_indicator(xyz, positions, normals, uv, faces, mask):
+    """Cut the emissive region in object space, keeping the original texture UVs.
+
+    glTF has no Blender object-space Map Range node. Use a sharp boundary at
+    the midpoint of each ramp. A narrow switch stripe may cross both edges
+    of a face without containing any of its vertices.
+    """
+    axis = "xyz".index(mask.get("axis", "z").lower())
+    points = np.column_stack((positions, normals, uv, xyz[:, axis]))[faces]
+    outside = []
+    for key, direction in (("min", 1), ("max", -1)):
+        if mask.get(key) is None or not len(points):
+            continue
+        distances = direction * (points[:, :, -1] - mask[key])
+        inside = distances >= 0
+        counts = inside.sum(axis=1)
+        outside.append(points[counts == 0])
+        pieces = [points[counts == 3]]
+        for number in (1, 2):
+            rows = np.flatnonzero(counts == number)
+            if not len(rows):
+                continue
+            # Rotate without changing winding so A is the single vertex
+            # on one side and BC is the edge entirely on the other side.
+            index = (inside[rows] == (number == 1)).argmax(axis=1)
+            cols = (index[:, None] + np.arange(3)) % 3
+            a, b, c = points[rows[:, None], cols].transpose(1, 0, 2)
+            da, db, dc = distances[rows[:, None], cols].T
+            ab = a + (da / (da - db))[:, None] * (b - a)
+            ac = a + (da / (da - dc))[:, None] * (c - a)
+            triangle, quad = (pieces, outside) if number == 1 else (outside, pieces)
+            triangle.append(np.stack([a, ab, ac], axis=1))
+            quad.extend([np.stack([ab, b, c], axis=1), np.stack([ab, c, ac], axis=1)])
+        points = np.concatenate(pieces)
+
+    for lit, tris in ((True, points), (False, np.concatenate(outside) if outside else [])):
+        if not len(tris):
+            continue
+        a, b, c = tris[:, :, :3].transpose(1, 0, 2)
+        valid = np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-14
+        if valid.any():
+            data, indices = np.unique(tris[valid].reshape(-1, 9)[:, :8], axis=0, return_inverse=True)
+            normal = data[:, 3:6]
+            normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+            yield lit, (data[:, :3], normal, data[:, 6:8], indices.reshape(-1, 3))
 
 
 def compact_materials(materials, ids, dynamic):
@@ -208,6 +257,7 @@ class Stage:
         self.pose_cache = {}
         self.sent_poses = {}
         self.track_mats = {}
+        self.masks, self.unlit = {}, {}
         self.pictures = {}
         self.objects = set()
         self.translucent = set()
@@ -221,8 +271,12 @@ class Stage:
                         for slot in obj.material_slots:
                             if slot.material:
                                 self.track_mats[slot.material] = None
+                                if e.get("mask"):
+                                    self.masks[slot.material] = e["mask"]
                 if e["kind"] == "material":
                     self.track_mats[obj] = None
+                    if e.get("mask"):
+                        self.masks[obj] = e["mask"]
 
     def add(self, k, v):
         self.g[k].append(v)
@@ -273,12 +327,17 @@ class Stage:
                     self.textures[key] = self.add("textures", dict(source=source))
             if key in self.textures:
                 p["baseColorTexture"] = dict(index=self.textures[key])
-        name = f"Surface{len(self.materials):05}"
+        name = f"Surface{len(self.g['materials']):05}"
         item = dict(name=name, pbrMetallicRoughness=p, doubleSided=True, emissiveFactor=glow)
         if alpha < 0.995:
             item.update(alphaMode="BLEND")
-            self.translucent.add(len(self.materials))
-        if im and ("baseColorTexture" in p) and (mat in self.track_mats or mat.name == "backdrop"):
+            self.translucent.add(len(self.g["materials"]))
+        if (
+            im
+            and "baseColorTexture" in p
+            and mat not in self.masks
+            and (mat in self.track_mats or mat.name == "backdrop")
+        ):
             item["emissiveTexture"] = dict(p["baseColorTexture"])
         self.materials[mat] = self.add("materials", item)
         return self.materials[mat]
@@ -470,7 +529,17 @@ class Stage:
                 mat = mat.original
             coords = coordinates(obj, sampler(mat), xyz, normals, uv)
             face = f[ids == i]
-            if len(face) != len(f):
+            if mat in self.masks:
+                mid = self.material(mat)
+                for lit, chunk in split_indicator(xyz, v, n, coords, face, self.masks[mat]):
+                    if not lit and mid not in self.unlit:
+                        base = dict(self.g["materials"][mid], name=f"Unlit{mid:05}", emissiveFactor=[0.0] * 3)
+                        base.pop("emissiveTexture", None)
+                        self.unlit[mid] = self.add("materials", base)
+                        if mid in self.translucent:
+                            self.translucent.add(self.unlit[mid])
+                    parts[mid if lit else self.unlit[mid]].append(chunk)
+            elif len(face) != len(f):
                 sub, index = np.unique(face, return_inverse=True)
                 parts[self.material(mat)].append((v[sub], n[sub], coords[sub], index.reshape(-1, 3)))
             else:
@@ -597,7 +666,11 @@ class Stage:
                 rgb, alpha, rough, metal, im, glow = surface(mat)
                 name = f"Surface{self.materials[mat]:05}"
                 image_id = None
-                if im:
+                if mat in self.masks:
+                    # A pilot emits independently of the dark plastic albedo.
+                    # Scale the Blender mask for the locked indoor exposure.
+                    glow = [value * 120.0 for value in glow]
+                elif im:
                     token = (im.name, im.as_pointer())
                     if token not in self.pictures:
                         pic = pixels(im)
