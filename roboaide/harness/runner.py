@@ -582,11 +582,13 @@ def _start_server(run_dir, sock, resume, plog, extra_env=None):
 
 def _server_wait(run_dir, manifest, resume):
     """Allow scene startup plus replay of the completed prefix on a slower machine."""
+    options = manifest.get("scene", {}).get("options") or {}
+    startup = 4200.0 if options.get("images") == "lumen" else 1800.0
     if not resume:
-        return 1800.0
+        return startup
     from .agent.rpc import TOOL_TIMEOUT_S
     elapsed = sum(float(row.get("wall_s", 0.)) for row in records.records(run_dir, "call"))
-    return min(TOOL_TIMEOUT_S, 1800.0 + 2 * elapsed)
+    return min(TOOL_TIMEOUT_S, startup + 2 * elapsed)
 
 
 def _connect(sock, server, wait_s=1800.0):

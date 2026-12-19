@@ -176,6 +176,22 @@ def surface(mat):
     return [max(0.0, min(1.0, c)) for c in color], alpha, rough, metal, image, glow
 
 
+def compact_materials(materials, ids, dynamic):
+    """Reuse identical static glTF definitions within one import only."""
+    kept, remap, shared = [], {}, {}
+    for mid in ids:
+        mat = materials[mid]
+        if mid not in dynamic and mat["name"].startswith("Surface"):
+            key = json.dumps({k: v for k, v in mat.items() if k != "name"}, sort_keys=True)
+            if key in shared:
+                remap[mid] = shared[key]
+                continue
+            shared[key] = len(kept)
+        remap[mid] = len(kept)
+        kept.append(mid)
+    return kept, remap
+
+
 class Stage:
     def __init__(self, path, targets):
         self.path = path
@@ -367,7 +383,10 @@ class Stage:
         # Keep each imported GLB well below the editor's signed 32-bit buffer limit.
         g = self.g
         material_ids = sorted({part["material"] for mesh in g["meshes"] for part in mesh["primitives"]})
-        remap = {mid: k for k, mid in enumerate(material_ids)}
+        # An LCD may initially look like a second LCD or an unlit panel.
+        # Keep a unique parameter target for each of them.
+        dynamic = {i for m, i in self.materials.items() if m in self.track_mats or (m and m.name == "backdrop")}
+        material_ids, remap = compact_materials(g["materials"], material_ids, dynamic)
         for mesh in g["meshes"]:
             for part in mesh["primitives"]:
                 part["material"] = remap[part["material"]]

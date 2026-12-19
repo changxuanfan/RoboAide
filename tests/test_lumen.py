@@ -133,7 +133,13 @@ def test_display_generated_uv_uses_declared_axis_and_flip():
     code = """
         import bpy
         import numpy as np
-        from roboaide.render.lumen_stage import coordinates
+        from roboaide.render.lumen_stage import compact_materials, coordinates
+        mats = [dict(name=f"Surface{i}", color=[1, 0, 0]) for i in range(5)]
+        mats[3]["texture"] = 5
+        mats[4]["name"] = "Tea"
+        kept, mapped = compact_materials(mats, range(5), {1})
+        assert kept == [0, 1, 3, 4]
+        assert mapped == {0: 0, 1: 1, 2: 0, 3: 2, 4: 3}
         m = bpy.data.materials.new('lcd')
         m.use_nodes = True
         nodes, links = m.node_tree.nodes, m.node_tree.links

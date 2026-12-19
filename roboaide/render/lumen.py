@@ -244,7 +244,9 @@ class Editor:
         path.write_text(json.dumps(packet, allow_nan=False))
         path.replace(root / "request.json")
         reply = root / "reply.json"
-        deadline = time.monotonic() + (1500 if self.seq == 1 else 30)
+        # The connected house imports several large glTF files sequentially.
+        limit = 3600 if len(packet.get("chunks", ())) > 1 else 1500
+        deadline = time.monotonic() + (limit if self.seq == 1 else 30)
         while not reply.exists():
             if (root / "error.json").exists():
                 raise RuntimeError(json.loads((root / "error.json").read_text()))
