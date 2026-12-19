@@ -96,3 +96,21 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
 ```
 
 The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks image age and the single-frame limit. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
+
+## Reference measurements
+
+One short run per opening on Linux x86-64, EPYC 7V12 and A100 40 GB, using UE 5.9 software Lumen with prepared assets. The camera observed the start and two base moves or waits. The median includes the simulator, offscreen editor and worker processes during motion, with shared RAM apportioned by Linux PSS. The VRAM column covers the entire card, including background usage. Samples can miss brief peaks. Varying cache warmth, CPU affinity and concurrent jobs affect these results.
+
+| Opening | Ready (s) | Median RAM (GiB) | Peak card VRAM (GiB) | Delivered FPS | Service FPS | P95 render (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| D01-20 | 71.8 | 6.14 | 3.38 | 9.51 | 10.05 | 122 |
+| D02-06 | 66.8 | 5.20 | 3.20 | 9.11 | 9.48 | 124 |
+| D03-20 | 71.9 | 5.56 | 3.62 | 10.58 | 11.29 | 101 |
+| D04-08 | 67.6 | 5.04 | 3.25 | 7.50 | 7.74 | 153 |
+| D05-16 | 60.6 | 5.13 | 3.19 | 11.00 | 11.50 | 98 |
+| D06-22 | 61.4 | 4.94 | 3.01 | 11.62 | 12.05 | 79 |
+| X01-02 | 187.8 | 16.53 | 4.96 | 5.42 | 5.90 | 321 |
+
+Ready time includes physics initialization. Delivered FPS counts new frames completed from camera readiness through the third observation divided by that wall time. Service FPS uses only active rendering time for those frames. In the HOME trial 1.96 simulated seconds took 15.19 wall seconds in the physics loop. Thinking remained paused. First use of the two kitchen wrist cameras in a separate trial took 3.03 and 2.75 seconds including exposure and lighting warmup.
+
+On the same host, a separate cold HOME run starting from converted GLBs took 1,173 seconds to reach the first camera and peaked at 43.51 GiB PSS while importing and saving UE assets. Building those GLBs from the original scene took another 266 seconds in a separate test. Loading prepared assets peaked at 17.36 GiB. Plan memory for preparation separately. These measurements apply to the tested openings and cannot establish minimum hardware for all 240 tasks.

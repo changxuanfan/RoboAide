@@ -113,7 +113,10 @@ class Renderer:
                 publish("meshes.json", paths)
         # Lumen's low-resolution reflection rays leave dark speckles on
         # the smooth metal finger links. Share one satin finish per source.
-        names = json.loads((root / "lumen-meta.json").read_bytes())["materials"]
+        meta = json.loads((root / "lumen-meta.json").read_bytes())
+        names = meta["materials"]
+        self.backdrop = next((key for key, name in meta["actors"] if name == "backdrop"), None)
+        self.lawn = any(name.startswith("shell_ground_") for _, name in meta["actors"])
         brushed = {}
         placed = spawned.items() if cached else ((a.get_actor_label(), a) for a in editor.get_all_level_actors())
         for label, actor in placed:
@@ -135,6 +138,10 @@ class Renderer:
                         brushed[mat].set_scalar_parameter_value("MetallicFactor", 0.85)
                     else:
                         mesh.set_material(i, brushed[mat])
+                elif mat and names.get(mat.get_name()) == "win_glass":
+                    # A double pane contributes four blended surfaces.
+                    glass = mesh.create_dynamic_material_instance(i)
+                    glass.set_vector_parameter_value("BaseColorFactor", ue.LinearColor(0.81, 0.9, 0.96, 0.022))
                 elif mat and mat.get_name() == "Water":
                     # The two visible sides of a stream stack their opacity.
                     water = mesh.create_dynamic_material_instance(i)
@@ -258,6 +265,11 @@ class Renderer:
             actor = self.actors[name]
             actor.set_actor_hidden_in_game(p is None)
             if p is not None:
+                if name == self.backdrop and self.lawn:
+                    # The projected ground and physical lawn are coplanar.
+                    # Move only the visual backdrop below the lawn (UE cm).
+                    p = list(p)
+                    p[2] -= 5.0
                 transform(actor, p)
         self.last.update(packet["objects"])
         if "lights" in packet:
