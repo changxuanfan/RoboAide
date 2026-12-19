@@ -51,7 +51,7 @@ For the optional 5 Hz development camera, see [Lumen setup and limits](lumen.md)
 
 Each batch under `runs/` contains a manifest, an index and a tar per recorded episode. Use `--debug` on run to retain requested RGB and depth files. The public catalog requires a nonempty dev section even when using minimal recording.
 
-`./ra render` exports completed recordings to `out/videos/` at 20 fps. The exporter checks archive hashes, shares temporary Blender libraries per worker and skips matching complete exports. It reconstructs the scene from Motion and display changes. No new model calls are made. Use these options independently of the online observation settings.
+`./ra render` exports completed recordings to `out/videos/` at 20 fps. The exporter checks archive hashes, shares temporary Blender libraries per worker and skips matching complete exports. A single Motion archive covers the full episode, including display changes. Recovery snapshots are temporary. No new model calls are made. Use these options independently of the online observation settings.
 
 ```bash
 ./ra render --tail 2 --samples 2
@@ -59,5 +59,7 @@ Each batch under `runs/` contains a manifest, an index and a tar per recorded ep
 ./ra render --tasks s02 --view 1.6 3.4 2.1 3.2 2.1 1.0
 ./ra review --mark D02-06
 ```
+
+Cycles is the default video renderer. For a single archive use `./ra render --recording path/to/episode.tar`. With [Lumen installed](lumen.md), add `--video-renderer both` to reconstruct the same recordings with Cycles and Unreal. Use `--renderer lumen` to select a batch collected with the experimental online camera.
 
 The default view follows the head camera. A third-person follow view can pass behind walls or equipment. Choose a fixed external view or inspect the full video when a clip is ambiguous. Marking a recording as reviewed writes a local marker keyed by archive digest. It never changes the sealed recording. A `done` call only means the agent stopped. Review also lists rejected tool calls, including rejected reports.

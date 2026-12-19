@@ -213,3 +213,26 @@ class MotionLogTests(TestCase):
         archive = self.finish(folder, ep)
         with self.assertRaisesRegex(records.RunModeError, 'sound'):
             review.inspect(archive)
+
+
+def test_two_rolling_snapshot_writes_keep_full_motion_and_device_history(tmp_path):
+    """Ten simulated minutes fit in one timeline, independent of wall-clock recovery."""
+    (tmp_path / "manifest.json").write_text(json.dumps(dict(scene={"id": "s02"}, retention="minimal", review="video")))
+    writer = records.EpisodeRecords(tmp_path)
+    try:
+        for i in range(12001):
+            writer.frame(i / 20, lambda: np.array([i], dtype=float),
+                         lambda: {"lamp": 5999 <= i < 6001, "screen": str(i // 6000)})
+            if i in (6000, 12000):
+                writer.commit()
+                records.write_checkpoint(tmp_path, str(i).encode())
+    finally:
+        writer.close()
+    assert records.read_checkpoint(tmp_path) == b"12000"
+    (tmp_path / records.RESUME).unlink()
+    header, rows = records.read_motion(tmp_path)
+    assert header["fps"] == 20
+    assert [v[0] for t, v in rows] == list(range(12001))
+    states = [(r["t"], r["state"]["lamp"], r["state"]["screen"]) for r in records.records(tmp_path, "visual")]
+    assert states == [(0., False, "0"), (299.95, True, "0"), (300., True, "1"),
+                      (300.05, False, "1"), (600., False, "2")]

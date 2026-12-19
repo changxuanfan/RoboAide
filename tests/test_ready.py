@@ -127,3 +127,33 @@ class PublicSuite(unittest.TestCase):
                 patch.object(suite.batch, "gpu_table", return_value={0: (40, 40), 1: (40, 20), 2: (40, 32)}), \
                 patch.object(suite.batch.cores_, "cores", return_value=16):
             self.assertEqual(suite.resources(NS(device="auto", jobs="auto", threads=4)), ("auto", [2, 1], 2))
+
+    def test_video_renderer_is_independent_of_online_camera(self):
+        items = [(Path("runs/kitchen/a.tar"), {"sha256": "a" * 64, "terminated": "done"})]
+        args = NS(action="render", renderer="blender", video_renderer="both", samples=2,
+                  camera="follow", view=None, tail=None)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(suite, "ROOT", Path(tmp)), \
+                patch.object(suite, "inventory", return_value=items), \
+                patch.object(suite, "resources", return_value=("cuda", [3], 1)), \
+                patch.object(suite.subprocess, "run") as run:
+            suite.report(args, [])
+        self.assertEqual(run.call_count, 2)
+        cycles, lumen = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(cycles[2], lumen[2])
+        self.assertNotEqual(cycles[3], lumen[3])
+        self.assertEqual(cycles[cycles.index("--renderer")+1], "cycles")
+        self.assertEqual(lumen[lumen.index("--renderer")+1], "lumen")
+        self.assertEqual(lumen[lumen.index("--device")+1], "auto")
+        self.assertNotIn("--samples", lumen)
+        self.assertIn("--samples", cycles)
+        self.assertIn("follow", lumen)
+
+    def test_render_single_archive_needs_no_batch_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(suite, "plans", side_effect=AssertionError), \
+                patch.object(suite.review, "inspect", return_value={"terminated": "done"}), \
+                patch.object(suite, "export") as render:
+            source = Path(tmp) / "one.tar"
+            source.write_bytes(b"example")
+            suite.main(["render", "--recording", str(source)])
+            self.assertEqual(render.call_args.args[1][0][0], source)
+            self.assertEqual(render.call_args.args[2], "cycles")

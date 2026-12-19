@@ -1,4 +1,4 @@
-"""Render recorded poses, displays and sound captions with Cycles at 20 fps."""
+"""Render recorded poses, displays and sound captions with Cycles or Lumen at 20 fps."""
 import argparse
 import contextlib
 import io
@@ -107,13 +107,15 @@ class _VisualPlayback:
             self._next = next(self._events, None)
 
 
-def _build(source, inspected, device, cache=None, samples=None):
+def _build(source, inspected, device, cache=None, samples=None, renderer="cycles"):
     from roboaide.harness import runner
 
     m, note, timeline, task = inspected
     if runner.assets_digest() != note['assets_digest']:
         raise ValueError('Scene assets differ from the recording')
     options = dict(m['scene']['options'], images='blender', render_device=device, render_cache=cache)
+    if renderer == "lumen":
+        options["images"] = "lumen"
     if samples is not None:
         options["rgb_samples"] = samples
     runner.fetch.require_robot_sources([options['robot']])
@@ -178,7 +180,29 @@ def _apply_pose(b, pose, t):
     b.sim.advance(t)
 
 
-def _render(b, poses, output, camera, view, sounds, end, device, temperature, video):
+def _lumen_frame(impl, b, current, size, name, stamp):
+    """One lossless-in-time request. Leave the online producer and its 5 Hz schedule idle."""
+    from roboaide.render.agent_view import look_at_matrix
+    from roboaide.render.blender import _screen_images
+    from roboaide.render.lumen import Capture
+
+    if "mj_camera" in current:
+        lens = impl.br.exp.camera(b.data, current["mj_camera"])
+    else:
+        axes = look_at_matrix(current["pos"], current["look_at"])
+        lens = dict(pos=list(current["pos"]), mat=axes.ravel().tolist(), fovy=current["fovy"])
+    # The caller owns the pose until readback finishes. Use the full offline
+    # garment fit, even when the resident is only visible in a reflection.
+    path = impl.path / "review.npz"
+    try:
+        impl.br.exp.write_frame(b.data, str(path))
+        frame = Capture(stamp, name, tuple(size), path, lens, _screen_images(b.sim.visual_state))
+        return impl._draw(frame)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _render(b, poses, output, camera, view, sounds, end, device, temperature, video, renderer="cycles"):
     from PIL import Image, ImageDraw, ImageFont
 
     from roboaide.harness.observe import BlenderImages
@@ -186,7 +210,13 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
     from roboaide.render.agent_view import BlenderImages as Direct
 
     impl = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
-    if not isinstance(impl, Direct):
+    if renderer == "lumen":
+        from roboaide.render.lumen import LumenImages
+        if not isinstance(impl, LumenImages):
+            raise ValueError("Expected a Lumen renderer")
+        impl.prewarm(b, [])
+        impl.br.wait_idle()
+    elif not isinstance(impl, Direct):
         raise ValueError('Expected a Cycles renderer')
     name, cam, size = _camera(b, camera, view)
     width, height = size
@@ -203,15 +233,19 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
             raise ValueError(f'Choose a temperature node from {sorted(b.sim.temperatures)}')
         # Already projected at capture time. Recomputing from the opening
         # would overwrite liquid, eye and device states with stale values.
-        av = impl._view(b)
         current = _follow(b, cam["mj_camera"]) if name == "follow" else cam
-        jpeg = av.render_many(b.data, [current], size, state=b.sim.visual_state)[0]
-        unresolved = (av.br.last_stat or {}).get('unresolved', ())
-        actual = av.br.startup_stat['device'].lower()
-        if actual != device and device != 'auto':
-            raise RuntimeError(f'Requested {device} but Cycles selected {actual}')
-        if unresolved:
-            raise RuntimeError(f'Unresolved display channels {unresolved}')
+        if renderer == "lumen":
+            jpeg = _lumen_frame(impl, b, current, size, name, t)
+            actual = "vulkan"
+        else:
+            av = impl._view(b)
+            jpeg = av.render_many(b.data, [current], size, state=b.sim.visual_state)[0]
+            unresolved = (av.br.last_stat or {}).get('unresolved', ())
+            actual = av.br.startup_stat['device'].lower()
+            if actual != device and device != 'auto':
+                raise RuntimeError(f'Requested {device} but Cycles selected {actual}')
+            if unresolved:
+                raise RuntimeError(f'Unresolved display channels {unresolved}')
         with Image.open(io.BytesIO(jpeg)) as im:
             if im.format != 'JPEG' or im.size != size:
                 raise ValueError('Unexpected renderer output')
@@ -291,8 +325,14 @@ def _staged_output(destination):
         staged.rename(destination)
 
 
-def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, device='cpu',
-            temperature=None, start=0., samples=None, cache=None):
+def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, device=None,
+            temperature=None, start=0., samples=None, cache=None, renderer="cycles"):
+    if device is None:
+        device = "auto" if renderer == "lumen" else "cpu"
+    if renderer not in ("lumen", "cycles"):
+        raise ValueError("Expected cycles or lumen")
+    if renderer == "lumen" and (samples is not None or device != "auto"):
+        raise ValueError("Lumen uses Vulkan. Omit Cycles samples and use --device auto.")
     if samples is not None and (type(samples) is not int or not 1 <= samples <= 6):
         raise ValueError("Use 1 to 6 Cycles samples")
     if cache:
@@ -311,13 +351,16 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
     offset = _first_frame(start, timeline["motion"])
     if temperature and temperature not in timeline.get('temperatures', ()):
         raise ValueError(f"Choose a temperature node from {timeline.get('temperatures', [])}")
+    if renderer == "lumen":
+        from roboaide.render.lumen import installation
+        installation()
     encoder = _encoder() if mp4 else None
     from roboaide.harness import observe
     observe.require_blender()
     sounds = (r for r in records.records(folder, 'event') if r['type'] == 'sound')
     with _staged_output(output) as staged:
         with tempfile.TemporaryDirectory(dir=staged.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
-            b = _build(folder, inspected, device, cache, samples)
+            b = _build(folder, inspected, device, cache, samples, renderer)
             with contextlib.closing(b.images):
                 header, poses_iter = records.read_motion(folder)
                 with contextlib.closing(poses_iter):
@@ -328,10 +371,11 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
                     with _video(encoder, staged, size) as video:
                         clip = itertools.islice(poses, offset, None if limit is None else offset + limit)
                         result = _render(b, clip, staged, camera, view, sounds,
-                                         m['last_s'], device, temperature, video)
+                                         m['last_s'], device, temperature, video, renderer)
         report = dict(task=timeline['task'], episode=timeline['episode'], original_rgb=False,
-                      visual_timeline=True, renderer='cycles', device=device,
-                      samples=samples or inspected[0]['scene']['options'].get('rgb_samples', 6), sample_hz=header['fps'],
+                      visual_timeline=True, renderer=renderer, device=device,
+                      samples=None if renderer == 'lumen' else samples or inspected[0]['scene']['options'].get('rgb_samples', 6),
+                      sample_hz=header['fps'],
                       fps=FPS, format='mp4' if encoder else 'jpeg', temperature=temperature,
                       jpeg_quality=None if encoder else QUALITY, video='review.mp4' if encoder else None,
                       recording_s=steps/1000, first_frame=offset, start_s=min(steps/1000, offset/FPS),
@@ -345,8 +389,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('recording', type=Path)
     parser.add_argument('output', type=Path, help='New directory outside the recording')
-    parser.add_argument('--renderer', choices=['cycles'], default='cycles')
-    parser.add_argument('--device', choices=('auto', 'cpu', 'optix', 'cuda'), default='cpu')
+    parser.add_argument('--renderer', choices=['cycles', 'lumen'], default='cycles')
+    parser.add_argument('--device', choices=('auto', 'cpu', 'optix', 'cuda'), default=None)
     parser.add_argument('--start', type=float, default=0., help='Skip rendering before this many seconds into the recording')
     parser.add_argument('--limit', type=int, help='Render at most N frames')
     parser.add_argument('--samples', type=int, choices=range(1, 7), help='Override Cycles samples for video only')
@@ -359,12 +403,14 @@ def main():
                        help='Camera and target positions in world coordinates, metres')
     args = parser.parse_args()
     os.environ['MUJOCO_GL'] = 'disable'
+    if args.device is None:
+        args.device = 'auto' if args.renderer == 'lumen' else 'cpu'
     if args.device == 'cpu':
         os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:
         print(json.dumps(preview(args.recording, args.output, limit=args.limit, camera=args.camera,
                                  view=args.view, mp4=args.mp4, device=args.device, temperature=args.temperature, start=args.start,
-                                 samples=args.samples, cache=args.cache)))
+                                 samples=args.samples, cache=args.cache, renderer=args.renderer)))
     except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
 

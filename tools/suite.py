@@ -32,6 +32,9 @@ def resources(args):
     usable = [i for i in table if allowed is None or str(i) in allowed]
     usable.sort(key=lambda i: -table[i][1])
     device = args.device
+    need_vulkan = getattr(args, "video_renderer", "cycles") in ("both", "lumen")
+    if need_vulkan and (device == "cpu" or not usable):
+        raise ValueError("Lumen video needs a visible NVIDIA GPU on this platform.")
     if device == "auto" and not usable:
         device = "cpu"
     if device != "cpu" and not usable:
@@ -39,7 +42,7 @@ def resources(args):
     if device == "cpu":
         return device, [0], 1
     available = [i for i in usable if table[i][1] >= batch.RENDER_GPU_GB]
-    if not available and args.device == "auto":
+    if not available and args.device == "auto" and not need_vulkan:
         print("Limited free GPU memory, selecting CPU.")
         return "cpu", [0], 1
     cards = available or usable
@@ -217,12 +220,14 @@ def tail_start(motion, seconds):
     return max(0, frames / 20 - seconds)
 
 
-def export(args, items):
+def export(args, items, renderer="cycles"):
     """One process per device at a time, sharing prepared libraries within each worker."""
     import tempfile
 
     device, cards, jobs = resources(args)
     settings = dict(device=device, samples=args.samples, camera=args.camera, view=args.view, tail=args.tail)
+    if renderer == "lumen":
+        settings.update(renderer=renderer, device="auto", samples=None)
     key = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:10]
     folder = ROOT / "out" / "videos" / key
     folder.mkdir(exist_ok=True, parents=True)
@@ -237,8 +242,8 @@ def export(args, items):
                     print("Existing video", dest)
                     continue
                 cmd = [sys.executable, "tools/motion_preview.py", str(path), str(dest),
-                       "--mp4", "--device", device, "--cache", cache]
-                if args.samples:
+                       "--mp4", "--renderer", renderer, "--device", settings["device"], "--cache", cache]
+                if settings["samples"]:
                     cmd.extend(["--samples", str(args.samples)])
                 if args.camera:
                     cmd.extend(["--camera", args.camera])
@@ -256,13 +261,24 @@ def export(args, items):
 
 
 def report(args, plan):
-    items = list(inventory(plan, verify=args.action != "status"))
+    if getattr(args, "recording", None) is not None:
+        src = args.recording
+        if src.is_symlink() or not src.is_file():
+            raise ValueError("Choose a sealed Motion archive file")
+        src = src.resolve()
+        info = review.inspect(str(src))
+        with src.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        items = [(src, dict(sha256=digest, terminated=info["terminated"]))]
+    else:
+        items = list(inventory(plan, verify=args.action != "status"))
     counts = collections.Counter(row["terminated"] for _, row in items)
     print("Termination reasons", dict(counts))
     if args.action == "render":
         if not items:
             sys.exit("No sealed recordings to render.")
-        export(args, items)
+        for renderer in (("cycles", "lumen") if args.video_renderer == "both" else (args.video_renderer,)):
+            export(args, items, renderer)
         return
     reviewed = 0
     for path, row in items:
@@ -294,6 +310,9 @@ def main(argv=None):
     parser.add_argument("--threads", type=int, default=4, help="Physics setting per episode")
     parser.add_argument("--jobs", default="1", help="Parallel episodes or exports, 1 per GPU at most, or auto")
     parser.add_argument("--renderer", choices=["blender", "lumen"], default="blender", help="Online observation backend")
+    parser.add_argument("--recording", type=Path, help="Render one sealed Motion archive without selecting a batch")
+    parser.add_argument("--video-renderer", choices=["cycles", "lumen", "both"], default="cycles",
+                        help="Offline video backend for render, independent of the recording's --renderer")
     parser.add_argument("--device", choices=["auto", "cuda", "optix", "cpu"], default="auto")
     parser.add_argument("--samples", type=int, choices=range(1, 7), help="Online for run, offline for render")
     parser.add_argument("--isolated", action="store_true", help="Use a separate checkout-local Codex login")
@@ -309,7 +328,13 @@ def main(argv=None):
         parser.error("run and resume require --live and can consume model credits")
     if args.threads < 1 or (args.jobs != "auto" and (not args.jobs.isdigit() or int(args.jobs) < 1)):
         parser.error("Use positive worker and thread counts")
-    if args.renderer == "lumen" and args.action in ("run", "resume", "check"):
+    if args.recording is not None and (args.action != "render" or args.tasks != "all" or args.name):
+        parser.error("Use --recording with render and omit --tasks and --name")
+    if args.action != "render" and args.video_renderer != "cycles":
+        parser.error("--video-renderer requires render")
+    if args.video_renderer == "lumen" and (args.samples or args.device != "auto"):
+        parser.error("Lumen video uses Vulkan. Omit --samples and --device.")
+    if (args.renderer == "lumen" and args.action in ("run", "resume", "check")) or args.video_renderer != "cycles":
         from roboaide.render.lumen import installation
         try:
             installation()
@@ -324,7 +349,7 @@ def main(argv=None):
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     try:
-        plan = plans(args)
+        plan = [] if args.recording is not None else plans(args)
         if args.action in ("status", "review", "render"):
             report(args, plan)
         else:

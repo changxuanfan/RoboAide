@@ -96,7 +96,7 @@ class PreviewPaths(unittest.TestCase):
         stdout = self.enterContext(patch.object(sys, 'stdout', io.StringIO()))
         with patch.object(preview, 'preview', return_value={'frames': 7}) as render:
             preview.main()
-        render.assert_called_once_with(Path('input'), Path('frames'), limit=7, camera=None, view=None, mp4=False, device="cpu", temperature=None, start=0., samples=None, cache=None)
+        render.assert_called_once_with(Path('input'), Path('frames'), limit=7, camera=None, view=None, mp4=False, device="cpu", temperature=None, start=0., samples=None, cache=None, renderer="cycles")
         self.assertEqual(json.loads(stdout.getvalue()), {'frames': 7})
 
 
@@ -176,3 +176,30 @@ class Preview(unittest.TestCase):
             preview._apply_pose(backend, self.right, .74)
         self.assertAlmostEqual(self.data.body('base').xpos[0], .1)
         backend.sim.advance.assert_called_once_with(.74)
+
+
+class LumenPlayback(unittest.TestCase):
+    def test_each_recorded_state_is_drawn_once_even_at_identical_pose(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        exp = Mock()
+        exp.camera.return_value = dict(pos=[1, 2, 3])
+        exp.write_frame.side_effect = lambda data, path: Path(path).write_bytes(b"poses")
+        impl = NS(path=root, br=NS(exp=exp), _draw=Mock(return_value=b"jpeg"))
+        b = NS(data=object(), sim=NS(visual_state={}))
+        for t, value in ((.1, 1), (.15, 0), (.156, 1)):
+            b.sim.visual_state = {"emission:lamp": value}
+            result = preview._lumen_frame(impl, b, {"mj_camera": "head"}, (854, 480), "head", t)
+            self.assertEqual(result, b"jpeg")
+        captures = [call.args[0] for call in impl._draw.call_args_list]
+        self.assertEqual([row.stamp for row in captures], [.1, .15, .156])
+        self.assertEqual([row.state["emission:lamp"] for row in captures], [1, 0, 1])
+        self.assertFalse(list(root.iterdir()))
+        impl._draw.side_effect = RuntimeError("readback")
+        with self.assertRaisesRegex(RuntimeError, "readback"):
+            preview._lumen_frame(impl, b, {"pos": [1, 2, 3], "look_at": [0, 0, 0], "fovy": 60}, (960, 540), "follow", 1.)
+        self.assertFalse(list(root.iterdir()))
+
+    def test_lumen_rejects_cycles_settings(self):
+        for options in (dict(device="cpu"), dict(samples=3)):
+            with self.assertRaisesRegex(ValueError, "Vulkan"):
+                preview.preview(Path("missing"), Path("output"), renderer="lumen", **options)

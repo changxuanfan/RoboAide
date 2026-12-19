@@ -34,8 +34,33 @@ Live runs consume model credits. Include `--debug` when comparing the original r
 - Every 200 simulated milliseconds the producer copies a pose and its visual state. It also requests the final pose of each action. A background worker renders one frame at a time and replaces obsolete pending work. MuJoCo advances on the simulation thread. The consumer uses a private model and data buffers for geometry queries and clothing fits. This adds memory overhead. Lumen uses bone-driven clothing for indirect light and shadows when all skin vertices lie at least 25 cm outside a common view plane. Within that margin, detailed clothing fits resume, and a changing human pose can delay rendering by seconds. Offline review retains detailed fits everywhere. Preparing the snapshot still costs CPU time. The perceived rate depends on both physics and rendering throughput.
 - The head stream retains at most 50 JPEGs from the last 10 **simulation** seconds, including action endpoints and any other requested views. Extra views can shorten that history. There is no history tool. A look uses a cached image only for the same simulation step, camera and resolution. It waits for the exact frame if necessary. A slow renderer never causes a physics step or a Motion sample to be skipped.
 - Thinking does not advance the benchmark clock for physics. Sound remains in the simulation and event log. Heat drives observable device changes. Internal temperatures remain outside the RGB interface. No automatic scoring is enabled.
-- Raw RGB exchange, geometry and pending pose files are transient. The batch retains the normal 20 Hz Motion and device timeline. Only Debug retains requested sensor frames. The existing offline exporter reconstructs a Cycles video even if the online camera used Lumen. It can differ from the original appearance.
+- Raw RGB exchange, geometry and pending pose files are transient. The batch retains the normal 20 Hz Motion and device timeline. Only Debug retains requested sensor frames. The offline exporter can use either Cycles or Lumen on the same sealed recording. Each reconstruction can differ from the original appearance.
 - The episode's image performance summary reports observed tool delays separately from stream work. The stream counts completed renders including the opening, plus discarded pending requests. Its total and maximum render times and late count exclude opening setup. Snapshot cost is measured separately. Those times do not include model inference.
+
+## Render one recording in both engines
+
+Keep one sealed `.tar` for the whole episode. For example, to render an individual Motion archive twice, run
+
+```bash
+./ra render --recording recording.tar --video-renderer both
+```
+
+The archive contains the complete 20 Hz pose track, the initial appearance, changes to lights, displays and liquids, and supporting metadata. The pose track and visual changes are stored separately inside this one file to avoid duplicating unchanged values. Both renderers read them together. The live 10 second camera history and the recovery file are independent of the archive. The latest snapshot is replaced at an eligible action boundary after five minutes of wall time. It is excluded from the sealed file.
+
+For a batch, use `--renderer` to identify the online batch. Independently select the video backend with `--video-renderer cycles` (default), `lumen` or `both`. Leave out `--renderer lumen` for a batch recorded with Blender. The two videos are stored under different settings directories.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 ./ra render --tasks pilot --renderer lumen --video-renderer both
+```
+
+You can also render one sealed archive directly. Supply a new output directory each time.
+
+```bash
+.venv/bin/python tools/motion_preview.py recording.tar out/cycles --renderer cycles --device cuda --mp4
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/motion_preview.py recording.tar out/lumen-review --renderer lumen --mp4
+```
+
+Both paths verify the recording, scene and runtime. Use the source and assets matching the recording. Both renderers apply the same samples and terminal pose at 20 fps, use the same captions, and support external, mounted and follow cameras. No robot actions are replayed. Offline Lumen renders every requested frame in order with full garment fitting and waits for readback. Its rate is independent of the online 5 Hz sampling interval. Lumen needs a configured Vulkan editor. Cycles sample and compute settings only apply to Cycles.
 
 ## Limits
 
