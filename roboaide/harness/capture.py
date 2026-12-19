@@ -57,6 +57,9 @@ def _left_out(o, own):
     if isinstance(o, np.ndarray):
         return None if isinstance(_array_root(o), np.ndarray) else "engine_view"
     mod = type(o).__module__ or ""
+    if mod == "roboaide.physics._accelerated" and type(o).__name__ == "Plan":
+        # A zero-settle opening has no plan yet. Rebind native pointers lazily.
+        return "dispatch_plan"
     if mod.startswith(_NEVER):
         return mod.split(".")[0]
     if hasattr(o, "__dict__") and not isinstance(o, type) and not mod.startswith(_PLAIN_MODULES) and not mod.startswith(tuple(own)):
@@ -77,9 +80,11 @@ class _Saver(pickle.Pickler):
         super().__init__(f, protocol=5)
         self.own, self.left_out, self.base, self.collect = own, {}, base or {}, collect
 
-    def persistent_id(self, o):
-        if type(o) in _ALWAYS_SAVED:                             # most of what a state holds; _left_out would say None as well
-            return None
+    def reducer_override(self, o):
+        # Pickle invokes this after memoization and handles the many ordinary
+        # scalar values in C. Each shared array needs at most one fingerprint.
+        if type(o) in _ALWAYS_SAVED:
+            return NotImplemented
         why = _left_out(o, self.own)
         if why is None and isinstance(o, np.ndarray) and o.nbytes >= LARGE and o.dtype != object:
             if self.collect is not None:
@@ -91,12 +96,17 @@ class _Saver(pickle.Pickler):
                     why = "unchanged"
         if why:
             self.left_out[why] = self.left_out.get(why, 0) + 1
-        return why
+            return _restore_placeholder, (why,)
+        return NotImplemented
+
+
+def _restore_placeholder(kind):
+    return None if kind == "dispatch_plan" else Placeholder(kind)
 
 
 class _Loader(pickle.Unpickler):
     def persistent_load(self, kind):
-        return Placeholder(kind)
+        return _restore_placeholder(kind)
 
 
 def baseline(obj, own):

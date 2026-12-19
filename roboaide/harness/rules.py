@@ -7,7 +7,7 @@ CONSTANTS = {
     "tool_timeout_s": (120.0, "s", 'The most simulated seconds one tool call may run (when the tool sets no limit of its own)'),
     "run_code_sim_s": (0.0, "s", 'Always 0 under the official conditions: run_code is offline computation, part of thinking, and takes no simulated time (kept only as a knob for control experiments)'),
     "run_code_wall_s": (30.0, "s", 'Wall-time limit of one run_code'),
-    "checkpoint_every_s": (300.0, "s", 'Wall time between rolling recovery snapshots.'),
+    "checkpoint_every_s": (300.0, "s", 'Wall time between rolling recovery snapshots. Zero saves after every action with physics progress.'),
     "settle_s": (0.4, "s", 'Seconds of physics settling after the initial state is set up and the random perturbations are applied'),
     "agent_timeout_s": (600.0, "s", 'Maximum time between Agent requests.'),
     "max_protocol_errors": (20, "count", 'Number of invalid messages from the agent after which the episode is ended'),

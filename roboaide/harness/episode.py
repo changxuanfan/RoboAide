@@ -219,6 +219,8 @@ class Episode:
         self.s = _EpisodeState(calls=0, over=None, done=False, next_input=0.0, steps=0, t0=0.0, reports=[], last_key=None, last_resp=None, model_s=0.0)
         self._checkpoints = bool(self.log.dir)
         self._cp_every = float(c("checkpoint_every_s"))
+        if not math.isfinite(self._cp_every) or self._cp_every < 0:
+            raise ValueError("checkpoint_every_s must be finite and nonnegative")
         self._cp_at = None
         self._cp_steps = 0
         self._layout = None
@@ -263,7 +265,7 @@ class Episode:
         self.log.frame(start + steps / 1000, b.motion_vector, self._visual_frame, self._layout, force)
 
     def _checkpoint(self):
-        """Wall time selects a completed call, never a physics step or a model-only delay."""
+        """Zero saves every completed action with physics progress. Other intervals use wall time."""
         if (not self._checkpoints or self._replaying or self.log.mute or self.s["over"] is not None
                 or self._cp_at is None or self._cp_steps == self.s["steps"]
                 or time.monotonic() - self._cp_at < self._cp_every):

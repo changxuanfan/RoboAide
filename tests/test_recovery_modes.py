@@ -114,14 +114,14 @@ class RecoveryModes(unittest.TestCase):
         self.assertGreater(runner._server_wait(self.root, self.m, True), 3600.)
         self.assertGreater(runner._server_wait(self.root, dict(debug=True, formal=False), True), 3600.)
 
-    def writer(self, debug=False):
+    def writer(self, debug=False, overrides=None):
         self.m.update(formal=not debug, debug=debug)
         self.manifest.write_text(json.dumps(self.m))
         log = records.EpisodeRecords(self.root)
         self.addCleanup(log.close)
         log.note("start")
         log.frame(0., lambda: [0.], force=True)
-        ep = Episode(task(), World(), log, debug=debug)
+        ep = Episode(task(), World(), log, debug=debug, overrides=overrides)
         ep.capture = Mock(side_effect=lambda: dict(cur_call=ep.cur_call, episode=dict(steps=ep.s["steps"])))
         ep._cp_at = 10.
         return ep
@@ -136,6 +136,28 @@ class RecoveryModes(unittest.TestCase):
         ep.log.commit()
         with patch('roboaide.harness.episode.time.monotonic', return_value=now):
             ep._checkpoint()
+
+    def test_action_snapshots_only_replace_the_recovery_file(self):
+        ep = self.writer(overrides={'checkpoint_every_s': 0})
+        self.boundary(ep, 1, 50, 10.)
+        cp = self.root / records.RESUME
+        first = cp.read_bytes()
+        prefix = [(self.root / name, (self.root / name).read_bytes()) for name in (records.MOTION, records.LOG)]
+        self.boundary(ep, 2, 50, 10.)
+        self.assertEqual(first, cp.read_bytes())
+        self.boundary(ep, 3, 100, 10.)
+        self.assertNotEqual(first, cp.read_bytes())
+        self.assertEqual(records.recovery_point(self.root, self.m)['state']['cur_call'], 3)
+        for path, data in prefix:
+            self.assertTrue(path.read_bytes().startswith(data))
+            self.assertGreater(path.stat().st_size, len(data))
+        self.assertEqual(ep.capture.call_count, 2)
+        self.assertEqual({p.name for p in self.root.iterdir()} & set(records.RECOVERY_FILES), {records.RESUME})
+
+    def test_invalid_snapshot_intervals(self):
+        for interval in (-1, float('nan'), float('inf')):
+            with self.assertRaisesRegex(ValueError, 'checkpoint_every_s'):
+                Episode(task(), World(), overrides={'checkpoint_every_s': interval})
 
     def test_production_wall_time(self):
         self.run_schedule(False)
@@ -252,7 +274,9 @@ class RecoveryModes(unittest.TestCase):
             mujoco.mj_step(b.model, b.data)
             contacts.Contacts.of(b.model, b.data).update()
 
+        # The source may have stepped while the restore target has no native plan yet.
         b = build()
+        b.sim.step()
         for _ in range(500):
             step(b)
         self.assertTrue(np.any(b.data.tree_asleep >= 0))
