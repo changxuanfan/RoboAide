@@ -1,5 +1,6 @@
 """Asynchronous offscreen Lumen transport. Physics exclusively owns mjData."""
 
+import copy
 import io
 import json
 import math
@@ -34,6 +35,7 @@ class Capture:
     frame: Path
     lens: dict
     state: dict
+    pose: tuple | None = None
 
     @property
     def key(self):
@@ -278,6 +280,52 @@ class Editor:
                 self.proc.wait()
 
 
+class PoseExporter:
+    """The consumer owns a private model for distance queries and clothing fits.
+
+    No views of live physics buffers cross the queue. Capture both geometry
+    transforms and the mutable masks of devices that can park or reveal parts.
+    All input rows retain the ordering of the static stage.
+    """
+
+    def __init__(self, exporter):
+        import mujoco
+
+        from roboaide.resident.posed_garments import bind_camera_copy
+
+        self.exporter = copy.copy(exporter)
+        self.model = copy.copy(exporter.model)
+        self.exporter.model = self.model
+        self.data = mujoco.MjData(self.model)
+        bind_camera_copy(exporter.model, self.model)
+
+    @staticmethod
+    def inputs(model, data):
+        return (
+            data.xpos,
+            data.xmat,
+            data.xquat,
+            data.geom_xpos,
+            data.geom_xmat,
+            data.qpos,
+            model.geom_rgba,
+            model.geom_contype,
+            model.geom_conaffinity,
+            model.geom_size,
+            model.geom_aabb,
+            model.geom_rbound,
+        )
+
+    @classmethod
+    def snapshot(cls, backend):
+        return tuple(a.copy() for a in cls.inputs(backend.model, backend.data))
+
+    def write(self, pose, path):
+        for dst, src in zip(self.inputs(self.model, self.data), pose, strict=True):
+            np.copyto(dst, src)
+        self.exporter.write_frame(self.data, str(path))
+
+
 class LumenImages:
     """Adapt the same Blender asset and visual channel definitions to an offscreen UE view."""
 
@@ -297,6 +345,8 @@ class LumenImages:
 
     def _draw(self, capture):
         begin = time.monotonic()
+        if capture.pose is not None:
+            self.poses.write(capture.pose, capture.frame)
         self.br._send(
             dict(
                 op="lumen",
@@ -346,10 +396,10 @@ class LumenImages:
             t = time.perf_counter()
             self.serial += 1
             f = self.path / f"pose{self.serial}.npz"
-            self.br.exp.write_frame(backend.data, str(f))
+            pose = self.poses.snapshot(backend)
             c = self.br.exp.camera(backend.data, key[1])
             state = _screen_images(self.source._state(backend))
-            captured = Capture(*key, f, c, json.loads(json.dumps(state)))
+            captured = Capture(*key, f, c, json.loads(json.dumps(state)), pose)
             elapsed = 1000 * (time.perf_counter() - t)
             if self.serial == 1:
                 self.metrics["startup_snapshot_ms"] = round(elapsed, 2)
@@ -362,6 +412,7 @@ class LumenImages:
     def prime(self, backend, cam, size):
         self.head = cam, size
         self.br.wait_idle()
+        self.poses = PoseExporter(self.br.exp)
         self._get(backend, cam, size, True)
 
     def submit(self, backend):
@@ -385,4 +436,5 @@ class LumenImages:
         if self.stream:
             self.stream.worker.join(timeout=5)
             self.stream = None
+        self.poses = None
         self.source.close()

@@ -184,3 +184,36 @@ def test_exposure_locked_after_warmup_and_camera_cuts(tmp_path, monkeypatch):
     assert [bool(p.get("cut")) for p in seen] == [False, False, False, True, False, True]
     assert seen[1]["settle"] and not seen[1]["layers"] and not seen[1]["objects"]
     assert seen[1]["ev"] == seen[2]["ev"] == seen[5]["ev"]
+
+
+def test_delayed_pose_uses_captured_positions_and_visibility(tmp_path):
+    from types import SimpleNamespace
+
+    import mujoco
+    import numpy as np
+
+    from roboaide.render.export import Exporter
+
+    model = mujoco.MjModel.from_xml_string(
+        '<mujoco><worldbody><body><freejoint/><geom type="box" size="1 1 1"/></body></worldbody></mujoco>'
+    )
+    data = mujoco.MjData(model)
+    data.qpos[0] = 2
+    mujoco.mj_forward(model, data)
+    exporter = Exporter(model)
+    exporter.write_static(tmp_path, {})
+    exporter.write_frame(data, tmp_path / "live.npz")
+    worker = lumen.PoseExporter(exporter)
+    pose = worker.snapshot(SimpleNamespace(model=model, data=data))
+    data.qpos[0] = 9
+    model.geom_rgba[0, 3] = 0
+    model.geom_contype[0] = 0
+    mujoco.mj_forward(model, data)
+    worker.write(pose, tmp_path / "delayed.npz")
+    with np.load(tmp_path / "live.npz") as live, np.load(tmp_path / "delayed.npz") as delayed:
+        assert live.files == delayed.files
+        for name in live.files:
+            np.testing.assert_array_equal(live[name], delayed[name])
+    assert data.geom_xpos[0, 0] == 9
+    assert model.geom_rgba[0, 3] == model.geom_contype[0] == 0
+    assert worker.model.geom_contype[0] == 1

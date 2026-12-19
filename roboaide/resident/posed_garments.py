@@ -698,6 +698,23 @@ def posed_garments(human):
     return {} if clothing is None else {n: v.copy() for n, v in clothing.posed(human.data).items()}
 
 
+def bind_camera_copy(model, camera_model):
+    """Share rest bindings but keep the camera's pose caches private."""
+    import copy
+
+    if model in _bound:
+        copies = {}
+        for prefix, cloth in _bound[model].items():
+            clone = copy.copy(cloth)
+            clone.support = copy.copy(cloth.support)
+            clone.support.hulls = {}
+            clone.support.lock = threading.Lock()
+            clone.prepare_lock = threading.Lock()
+            clone.last = clone.draw = clone.body_fit = (None, None)
+            copies[prefix] = clone
+        _bound[camera_model] = copies
+
+
 def update_skin_scene(model, data, scene):
     """Apply the prepared world geometry to a camera. Nothing is written to the model or its simulation data."""
     bindings = _bound.get(model)
