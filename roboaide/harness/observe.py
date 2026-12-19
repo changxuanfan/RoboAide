@@ -51,7 +51,7 @@ class MujocoImages:
         if self._devices is None:
             from roboaide.render.gl_devices import prepare
             look = getattr(backend, "scene_look", None) or {}
-            self._devices = prepare(m, getattr(backend, "scene_id", None), {"images": look.get("images", {})})
+            self._devices = prepare(m, getattr(backend, "scene_id", None), {"images": look.get("images", {}), "object_displays": look.get("object_displays", {})})
         if size not in self.r:
             m.vis.global_.offwidth, m.vis.global_.offheight = max(m.vis.global_.offwidth, w), max(m.vis.global_.offheight, h)
             # Do not truncate a whole-apartment view at the renderer's default capacity.

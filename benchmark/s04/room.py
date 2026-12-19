@@ -14,11 +14,10 @@ import mujoco
 import numpy as np
 
 from benchmark.common import wheel_rolling
+from benchmark.objects.bathroom import column, shower
 from benchmark.shared import care, pump
 from roboaide.physics import selfcollide, table_rules
 from roboaide.resident.person import Resident
-
-from .devices import column, shower
 
 DATA = Path(__file__).resolve().parent / "data"
 LAYOUT = DATA / "layout.json"
@@ -245,7 +244,7 @@ def place_shower(scene, row):
 
 def place_shell(scene, row):
     """The interim enclosure from shell.json (single-room mode; the whole home uses the home shell): kit-a finishes by id."""
-    from .devices import shell_standin as shell_standin
+    from . import shell_standin
     world, assets, finishes = shell_standin.build()
     scene.world += world
     scene.mesh += assets
@@ -255,7 +254,7 @@ def place_shell(scene, row):
 def place_context(scene, row):
     """S01 beyond the slider (render-only context box) for the room's own views through the door. Room mode only: the layout row is
     marked room_only, and the home build (S01 itself stands there) leaves it out."""
-    from .devices import shell_standin as shell_standin
+    from . import shell_standin
     have = list(getattr(scene, "shell_finishes", None) or [])
     world, assets, finishes = shell_standin.build_context(have=have)
     scene.world += world
@@ -356,7 +355,7 @@ def build(lighting_time="day", omit=(), lights=None):
     scene.contact += _pair(params, *SOAP_PAIR)
     look = lighting(scene.looks, lighting_time, lights)
     if getattr(scene, "shell_finishes", None):
-        from .devices import shell_standin as shell_standin
+        from . import shell_standin
         look.setdefault("textures", {}).update(shell_standin.textures(scene.shell_finishes))
     look["targets"]["bath_soap_fresh_stream"] = [dict(body="wash_soap_head", object="Soap falling at outlet")]
     look["state0"]["visible:bath_soap_fresh_stream"] = False
@@ -408,7 +407,7 @@ def _move_wheelchair(model, data, dx, dy, dyaw_deg=0.0):
 
 
 def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False, use_settled=True, standin=False,
-                     lighting_time="day", opening="wheelchair", lights=None):
+                     lighting_time="day", opening="wheelchair", lights=None, objects=()):
     """Compile the bathroom with S01's published passive resident in his braked wheelchair. lights: the opening's light preset
     (all_on | one_on:<light>; default: the opening's `lights`, else the time-of-day presets)."""
     from roboaide.physics.model import build as build_model
@@ -416,8 +415,11 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
 
     spec = openings()[opening]
     scene = build(lighting_time=lighting_time, omit=tuple(spec.get("omit", ())), lights=lights or spec.get("lights"))
+    from benchmark.objects import place
+    place(scene, objects)
     if spec.get("flex_towel"):                  # the cloth task's flex towel: only in the openings that name it (towel.py)
-        from .devices import towel
+        from benchmark.objects.bathroom import towel
+        scene["hooks"] = {r["name"]: r for r in layout()["rows"] if "name" in r}
         towel.install(scene, spec["flex_towel"])
     if standin:
         x, y, _ = spec["approach"][0]
@@ -432,7 +434,7 @@ def compile_occupied(*, robot=None, robot_pose=None, hands=("R",), asleep=False,
         model, data, driver = tool_layer.build(scene, [human], robot, pose)
     wheel_rolling(model, ("floor", "floor_west", "floor_slot_south", "floor_slot_north"))
     if spec.get("flex_towel"):
-        from .devices import towel
+        from benchmark.objects.bathroom import towel
         towel.air_damping(model, towel.definition(spec["flex_towel"].get("definition", "towel_hand_flex")))
     care.set_wheelchair(model, data, "lying")          # S01's published locked-brake configuration
     if spec.get("wheelchair_move"):

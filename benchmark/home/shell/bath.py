@@ -1,7 +1,7 @@
 """The S04 bath in home mode: one rule for where S04's own enclosure ends and S01's published room_shell begins.
 
 The bath's walls are part of S01's room_shell (the fixed rooms). S04 builds its own interior surfaces from its shell.json in its own code
-(benchmark/s04/devices/shell_standin.py: finishes, panels, niches and recesses, the cistern furring with its niche, fixed glass, the floor
+(benchmark/objects/bathroom/shell_standin.py: finishes, panels, niches and recesses, the cistern furring with its niche, fixed glass, the floor
 with the drain slot and its anti-slip friction, the ceiling with its light slot). Home mode keeps S04's surfaces, so the home always shows
 what S04's room shows, and nothing is copied into home code by hand:
 

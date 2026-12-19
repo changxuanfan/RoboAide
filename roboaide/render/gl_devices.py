@@ -56,6 +56,7 @@ def prepare(m, scene_root=None, meta=None):
                     body = prefix + part["body"]
                     if _available(m, body):
                         table.setdefault(f"{kind}:{prefix}{name}", []).append(dict(part, body=body))
+        table.update(meta.get("object_displays", {}))
     return Registry(m, table, meta.get("images", {}))
 
 

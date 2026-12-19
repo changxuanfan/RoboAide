@@ -233,3 +233,14 @@ class DoorContacts(Behavior):
     def step(self, inp, dt):
         op = [math.degrees((q - c) * sg) > self.p["open_deg"] for q, (c, sg) in zip(inp["doors"], self.ref)]
         self.s.update(on=any(op), open=op)
+
+
+def oven_rows(p, cavity, items=()):
+    """Built-in oven: BuiltinOven electronics on the two knobs and the door."""
+    B = [dict(name=p, type="BuiltinOven", bind=dict(func=f"{p}_knob_function", temp=f"{p}_knob_temperature", door=f"{p}_door", cavity=cavity,
+                                                   lamp=f"{p}_cavity_lamp", display=f"{p}_display")),
+         dict(name=f"{p}_knob_hold", type="JointFriction", bind=dict(frictionloss=[f"{p}_knob_function", f"{p}_knob_temperature"]),
+              params=dict(value=0.1))]          # knobs hold 0.05-0.3 N m (without it they turned at <= 0.025 N m)
+    if items:
+        B[0]["bind"]["items"] = list(items)
+    return B

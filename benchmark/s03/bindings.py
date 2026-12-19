@@ -16,12 +16,11 @@ import mujoco
 
 from benchmark.common import asset_rows, device_rows
 from benchmark.objects import tv  # noqa: F401  (register the Intercom and S03Television behaviour types)
+from benchmark.objects.lounge import indicators, intercom  # noqa: F401
+from benchmark.objects.lounge.tea import tea_set
 from benchmark.shared.keypad import feedback
 from benchmark.shared.table_radio import radio_bindings
 from roboaide.names import has
-
-from .devices import indicators, intercom  # noqa: F401
-from .devices.tea import tea_set
 
 INTERCOM = "shell_intercom"                 # instance names given by the shell (shell.json devices)
 FRONT_DOOR = "shell_front_door"             # the kit-b entry door placed by the shell
@@ -32,7 +31,7 @@ DOORS = {"shell_front_door": "door", "shell_door_s05": "door", "shell_door_s06":
 LAMP_ZONES = {"night_lights": {"room": 1.0}, "night_lights_foyer": {"room": 1.0}}
 # battery lamps with a button on the lamp: instance -> (button joint, emitter target)
 
-def make(model, data, lights=None, wiring=None):
+def make(model, data, lights=None, wiring=None, *, exclude=()):
     """(behaviours, frames, fields) for roboaide.behaviors.World. lights: names of the room's light rows; wiring: the shell's switch map
     (shell meta["wiring"]: {switch id: [(instance, rocker joint or 'push', [light names])]})."""
     m = model
@@ -232,7 +231,7 @@ def make(model, data, lights=None, wiring=None):
     # cabinet), except the rows the room binds itself (benchmark.common.asset_rows). {AC} is the tower AC's prefix (the AC remote's
     # channel and its LCD source); without the tower the remote's rows are left out (nothing to drive)
     tower = any(m.body(i).name.startswith(AC + "_") for i in range(m.nbody))
-    rows, fr, _ = asset_rows(m, B, subs={"{AC}": AC + "_"} if tower else None)
+    rows, fr, _ = asset_rows(m, B, exclude=exclude, subs={"{AC}": AC + "_"} if tower else None)
     B += rows
     feedback(B, "mu_bay_old_phone")
     frames.update({k: v for k, v in fr.items() if k not in frames})
@@ -270,4 +269,4 @@ def _frame(m, inst, asset, fname):
 
 
 def bind(m, d, loc, ctx):
-    return make(m, d, lights=ctx.get("light_names"), wiring=ctx.get("wiring"))
+    return make(m, d, exclude=loc.get("instances", ()), lights=ctx.get("light_names"), wiring=ctx.get("wiring"))

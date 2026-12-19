@@ -24,7 +24,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation
 from scipy.spatial.transform import Rotation as R
 
-from benchmark.s01.devices import specs
+from benchmark.s01 import specs
 from benchmark.shared.care import BED_DECK0 as BED_DECK0
 from benchmark.shared.care import BED_HEIGHT as BED_HEIGHT
 from benchmark.shared.care import BED_TOP as BED_TOP
@@ -492,7 +492,7 @@ def place_stains(S):
 
 
 def place_walker_lock_pairs(S):
-    """The contact pairs between the folding walker's lock pins and their sectors (benchmark.s01.devices.specs.contact_pairs)."""
+    """The contact pairs between the folding walker's lock pins and their sectors (benchmark.s01.specs.contact_pairs)."""
     S.contact += specs.contact_pairs("walker")
 
 

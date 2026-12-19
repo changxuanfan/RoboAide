@@ -38,8 +38,7 @@ def hook_point(scene, hook):
     """World position of the hang point of the hook instance `hook` (its layout row: bounding-box placement, yaw)."""
     from scipy.spatial.transform import Rotation
 
-    from benchmark.s04 import room
-    row = next(r for r in room.layout()["rows"] if r.get("name") == hook)
+    row = scene["hooks"][hook]
     a = scene["used"][row["object"]] if row["object"] in scene["used"] else None
     from roboaide.physics.asset import Asset
     a = a or Asset(row["object"])

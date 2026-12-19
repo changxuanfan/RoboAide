@@ -11,7 +11,7 @@ Home default cast: old_person s01/lying, mother s06/glider, baby s06/crib, child
 
 A placement is "<room>/<opening>[@<place>]":
   old_person  s01/<S01 state>                 (lying | semi | edge | armchair | wheelchair; S01's make_resident + apply_state)
-              s03/<opening>@<place>           (a published wheelchair or sofa opening at an S03 place: benchmark/s03/devices/people.py
+              s03/<opening>@<place>           (a published wheelchair or sofa opening at an S03 place: benchmark/s03/people.py
                                                PLACES / CLEAR / place_people(prefix="s03/") / people_snapshot; his one wheelchair,
                                                S01's, is moved to the S03 place, brakes locked)
               s02/<S02 opening>                (old_person_* / breakfast, old names accepted through the alias map: S02's opening rows, its
@@ -49,7 +49,7 @@ ROOM_BUILDERS = {   # what each room spawns in its own builds, and how it maps o
     "s01": "benchmark.s01.room.make_resident(state) + apply_state: the resident = old_person (wired)",
     "s02": "benchmark.s02.adapter.build: make_old_person('p_') + _seat_old_person for its old_person_* openings and breakfast = old_person "
            "(wired: the opening's rows without S02's chair copy, S01's chair moved to S02's row pose, data/room_state.json (people))",
-    "s03": "benchmark.s03.devices.people: old-person specs (wired: make_humans, cleared, place_people prefix s03/, people_snapshot; S01's chair moved "
+    "s03": "benchmark.s03.people: old-person specs (wired: make_humans, cleared, place_people prefix s03/, people_snapshot; S01's chair moved "
            "to the place), 'mother/..' (the mother), 'child/..' (not S03 people under the cast rules)",
     "s04": "benchmark.s04.room.compile_occupied: reference.make_resident('wheelchair') = old_person (wired: S04's resident_only chair "
            "rows left out, S01's one chair and him from data/room_state.json (people.placement), the opening's fixture joints and posture record)",
@@ -132,12 +132,12 @@ def s03_spec(plan):
 
 def room_openings(plan):
     """Opening keyword arguments the cast adds to the rooms' adapters: S03 leaves out the loose things where the old person goes
-    (benchmark/s03/devices/people.cleared)."""
+    (benchmark/s03/people.cleared)."""
     out = {}
     if plan.get("old_person", (None,))[0] == "s02":
         out["s02"] = dict(opening=plan["old_person"][1], drop_objects=S01_CHAIR)
     if plan.get("old_person", (None,))[0] == "s03":
-        from benchmark.s03.devices import people as P3
+        from benchmark.s03 import people as P3
         out["s03"] = dict(drop=tuple(sorted(P3.cleared([s03_spec(plan)]))))
     if plan.get("old_person", (None,))[0] == "s04":
         out["s04"] = dict(opening=plan["old_person"][1])     # S04's settled record of that opening (fixtures, things moved)
@@ -216,7 +216,7 @@ def humans(plan):
             from roboaide.resident import resident_in_home
             out.append(("old_person", resident_in_home.make_old_person("p_")))
         elif room == "s03":
-            from benchmark.s03.devices import people as P3
+            from benchmark.s03 import people as P3
             out.append(("old_person", P3.make_humans([s03_spec(plan)])[0][1]))      # make_old_person("p_"): S01's body, cloth shoes
         elif room == "s04":
             from benchmark.s01 import room as s01room
@@ -265,11 +265,11 @@ def _apply_room_snapshot(model, data, snap, prefix, origin):
 def _place_s03(model, data, plan, h, home, meta):
     """The old person in S03 with S03's own builder: S01's chair moved to the S03 place (wheelchair openings), brakes locked (S01's
     set_wheelchair, unprefixed: it is S01's chair), S03's settled people snapshot (free joints moved into the home frame), then
-    benchmark.s03.devices.people.place_people(prefix="s03/") and his Body."""
+    benchmark.s03.people.place_people(prefix="s03/") and his Body."""
     import mujoco
 
     from benchmark.s01 import room as s01room
-    from benchmark.s03.devices import people as P3
+    from benchmark.s03 import people as P3
     _, op, place = plan["old_person"]
     spec = s03_spec(plan)
     ox, oy = home["rooms"]["s03"]["origin"]
@@ -297,7 +297,7 @@ def _place_s03(model, data, plan, h, home, meta):
     resident, _ = P3.place_people(model, data, [(spec, h)], settled=snap, prefix="s03/")
     return dict(room="s03", opening=op, place=place, prefix="p_", spec=spec, snapshot=key if snap else None, chair_bodies_moved=moved,
                 room_snapshot_joints=room_joints,
-                builder="benchmark.s03.devices.people.place_people(prefix='s03/') + S01's chair moved", body=resident.R.body,
+                builder="benchmark.s03.people.place_people(prefix='s03/') + S01's chair moved", body=resident.R.body,
                 posture=resident.R.posture)
 
 

@@ -130,3 +130,30 @@ class FilterJug(Behavior):
             s["left_frac"], s["indicator"] = 0.0, "off"
         col = {"green": [1.0, 0.2, 1.0, 0.35], "amber": [1.0, 1.0, 0.65, 0.1], "red": [1.0, 1.0, 0.15, 0.1]}.get(s["indicator"])
         return dict(indicator=col or 0.0)
+
+
+
+def chambers(name, rows, frames):
+    """The spout is an outlet. The 135 mm chamber starts 3 mm above the base."""
+    for row in rows:
+        if row["type"] != "LiquidContainer":
+            continue
+        if row["name"] == name + "_res":
+            row["type"] = "FilterReservoir"
+        elif row["name"] == name + "_water":
+            frames[name+"_chamber"] = dict(body=name+"_jug", pos=[0., 0., .138])
+            row.update(type="FilteredWater", bind=dict(opening=name+"_chamber", spout=name+"_spout"))
+            row["params"]["spout_q_max"] = row["params"]["q_max"]
+
+
+def bindings(j, carts, used_l=None, primed=None):
+    """Filter jug instance j (s02_filter_jug: bodies j_jug, j_lid) with its cartridge instances (s02_filter_cartridge, body c_body), each
+    seated by a press-fit weld named c_weld (room step "weld" / the bench's equality). Values as the bench (bench_filter_jug)."""
+    B = []          # the jug's own rows (reservoir, jug, lid hold) are in filter_jug's object.json
+    for c in carts:
+        B.append(dict(name=f"{c}_fit", type="PressFitPlug", bind=dict(force=f"{c}_weld", lid=f"{c}_top", seat=f"{j}_socket", weld=f"{c}_weld",
+                                                                       capture=f"{c}_weld"), params=dict(release_force=8.0, tol=0.006)))
+    B.append(dict(name=j, type="FilterJug", bind=dict(seated=[f"{c}_fit.attached" for c in carts], indicator=f"{j}_indicator"),
+                  params=dict(reservoir=f"{j}_res", jug=f"{j}_water", cartridges=[f"{c}_body" for c in carts], used_l=used_l or {},
+                              primed=primed or {}, fill_l=0.5)))
+    return B

@@ -74,7 +74,7 @@ def seated_record(spec):
     import json
     import os
 
-    from .. import room
+    from . import room
     p = os.path.join(room.DATA, SEATED)
     if not os.path.exists(p):
         return None
@@ -222,5 +222,5 @@ def people_snapshot(key):
     """The settled people snapshot of an opening key ('<state>|<dry|wet>|<spec>[+<spec>]', room_state.json, written by the room's
     people settle): only the people's and the wheelchair's joints, names unprefixed ({joint: qpos}). For the home build, which
     passes it to place_people(..., settled=..., prefix="s03/")."""
-    from .. import room
+    from . import room
     return {j: q for j, q in (room.settled(key) or {}).items() if j.startswith(PEOPLE_JOINTS)}

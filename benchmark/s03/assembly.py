@@ -3,7 +3,7 @@ from benchmark.composition import ENCLOSURE_STEPS, _add, _force_on, _scene, _she
 
 
 def compose(time="day", state="empty", raining=False, lights=None, drop=()):
-    """drop: layout row names left out (benchmark/s03/devices/people.cleared: the loose things where an opening's person goes)."""
+    """drop: layout row names left out (benchmark/s03/people.cleared: the loose things where an opening's person goes)."""
     from . import room as m
     S = m.make_scene()
     S.meta_equality = True                               # room.build: objects' meta equalities, the opening state
@@ -17,7 +17,7 @@ def compose(time="day", state="empty", raining=False, lights=None, drop=()):
             skipped.append(f"object {row['name']} ({row['object']}): the shell places the kit fixture of this opening")
             continue
         if row.get("name") in drop:
-            skipped.append(f"object {row['name']}: cleared for the old person (benchmark/s03/devices/people.CLEAR)")
+            skipped.append(f"object {row['name']}: cleared for the old person (benchmark/s03/people.CLEAR)")
             continue
         _add(S, row, skipped)
     _s03_after_rows(m, S)

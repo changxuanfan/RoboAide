@@ -64,7 +64,7 @@ def entry_door_stop(model):
         model.jnt_range[j][1] = np.radians(ENTRY_DOOR_STOP_DEG)
 
 
-def make(model, data):
+def make(model, data, *, exclude=()):
     m, d, O = model, data, mujoco.mjtObj
     entry_door_stop(m)
     B, frames, skipped = [], {}, []
@@ -317,7 +317,7 @@ def make(model, data):
     _fx_s01(m, d, B, frames, skipped)
     # ---- every placed object's own behaviours, from its object.json (screw and snap caps, zipped bags, ...): the rows the room
     #      does not bind itself (benchmark.common.asset_rows; an instance placed fixed keeps its frames, its cap rows are skipped)
-    rows, fr, left = asset_rows(m, B)
+    rows, fr, left = asset_rows(m, B, exclude=exclude)
     B += rows
     feedback(B, "keypad_phone")
     placed = {row["name"] for row in B}
@@ -468,5 +468,5 @@ def _fx_s01(m, d, B, frames, skipped):
 
 
 def bind(m, d, loc, ctx):
-    B, FR, FL, _ = make(m, d)
+    B, FR, FL, _ = make(m, d, exclude=loc.get("instances", ()))
     return B, FR, FL

@@ -417,17 +417,9 @@ def make_look(S, time="day", preset=None):
         raise ValueError(f"S02 lights preset must be all_on or one_on:<light of lights.json>, got {preset!r}")
     lights, targets, state0 = [], {}, {}
     presets.kettle_pilot(targets, (a["body"] for a in S.looks), "kettle.led")
-    # Only the actual digit faces. The built-in column faces local +Y,
-    # so text generated along X needs reversing for a viewer at the front.
-    for key, body, face, width, flip in (
-            ("oven_display", "oven_housing", "display", 256, True),
-            ("microwave_display", "microwave_housing", "display", 320, True),
-            ("fridge_display", "fridge_housing", "display_face", 420, True),
-            ("rice_bin_counter", "rice_bin_body", "counter_digits", 224, False)):
-        if any(asset["body"] == body for asset in S.looks):
-            fg = [1.0, 0.50, 0.10, 1.0] if key.startswith(("oven", "microwave")) else [0.78, 0.92, 1.0, 1.0]
-            targets[key] = [dict(body=body, object=face, flip_u=flip, emit=1.0,
-                                 text=dict(size=[width, 96], fg=fg, bg=[0.01, 0.01, 0.01, 1.0]))]
+    from benchmark.objects.surfaces import display_targets
+    for name, asset in S.used.items():
+        display_targets(targets, asset.name, name)
     from benchmark.composition import lamp_on
     for L in S.lights:
         on = lamp_on(L, time)                          # by day on; S02's default otherwise: a light without a preset is on

@@ -12,15 +12,17 @@ import numpy as np
 
 import roboaide.behaviors.library  # noqa: F401  fx behaviour types
 from benchmark.common import asset_rows
-from benchmark.objects import appliances, filter_jug, fridge, microwave, rice_cooker  # noqa: F401  registers the S02 device types
+from benchmark.objects import (  # noqa: F401  registers the S02 device types
+    appliances,
+    filter_jug,
+    fridge,
+    indicators,
+    microwave,
+    rice_cooker,
+)
 from roboaide import paths, room_view
 from roboaide.behaviors.library import jar_and_egg_tools, kitchen_aids, lidded_vessels
 from roboaide.names import has
-
-from .devices import indicators  # noqa: F401
-
-DRAWER_GASKET_N = 25.0                               # fridge: the freezer drawer's gasket holds 25 N
-
 
 # Drop-down doors (oven, dishwasher) need no Latch: they close over-centre on a front-edge hinge with balancing hinge springs and hinge
 # friction (the assets' joints). A Latch magnet would take over the joint spring and drop the balance (measured on the bench).
@@ -31,30 +33,6 @@ NON_MAGNETIC = ("pot_nv_d01",)                       # aluminium / ceramic bases
 
 
 JAR_CAP_NM = 0.25      # N m: screw caps a robot opens (G1 capability x 0.7 at a 40 mm grip)
-
-def oven_rows(p, cavity, items=()):
-    """Built-in oven: BuiltinOven electronics on the two knobs and the door."""
-    B = [dict(name=p, type="BuiltinOven", bind=dict(func=f"{p}_knob_function", temp=f"{p}_knob_temperature", door=f"{p}_door", cavity=cavity,
-                                                   lamp=f"{p}_cavity_lamp", display=f"{p}_display")),
-         dict(name=f"{p}_knob_hold", type="JointFriction", bind=dict(frictionloss=[f"{p}_knob_function", f"{p}_knob_temperature"]),
-              params=dict(value=0.1))]          # knobs hold 0.05-0.3 N m (without it they turned at <= 0.025 N m)
-    if items:
-        B[0]["bind"]["items"] = list(items)
-    return B
-
-
-def filter_jug_rows(j, carts, used_l=None, primed=None):
-    """Filter jug instance j (s02_filter_jug: bodies j_jug, j_lid) with its cartridge instances (s02_filter_cartridge, body c_body), each
-    seated by a press-fit weld named c_weld (room step "weld" / the bench's equality). Values as the bench (bench_filter_jug)."""
-    B = []          # the jug's own rows (reservoir, jug, lid hold) are in filter_jug's object.json
-    for c in carts:
-        B.append(dict(name=f"{c}_fit", type="PressFitPlug", bind=dict(force=f"{c}_weld", lid=f"{c}_top", seat=f"{j}_socket", weld=f"{c}_weld",
-                                                                       capture=f"{c}_weld"), params=dict(release_force=8.0, tol=0.006)))
-    B.append(dict(name=j, type="FilterJug", bind=dict(seated=[f"{c}_fit.attached" for c in carts], indicator=f"{j}_indicator"),
-                  params=dict(reservoir=f"{j}_res", jug=f"{j}_water", cartridges=[f"{c}_body" for c in carts], used_l=used_l or {},
-                              primed=primed or {}, fill_l=0.5)))
-    return B
-
 
 # The pan origins include the handles. Centres of the contact rings in local metres,
 # measured from the underside of each mesh, not the entire body's bounding box.
@@ -71,18 +49,6 @@ def hob_rows(zones, pans):
     bases = [PAN_BASE_XY.get(b.removesuffix("_body"), (0., 0.)) for b in pans]
     return [dict(name="hob", type="InductionHob", bind=dict(zones=list(zones), pans=pans),
                  params=dict(base_xy=bases, magnetic=[b for b in pans if b.removesuffix("_body") not in NON_MAGNETIC]))]
-
-
-def rice_cooker_rows(p="rice_cooker", pot="rc_pot"):
-    """Rice cooker (the bench's binding on the placed cooker): release paddle, Cook and Off keys (spring-return), the lid
-    Latch released by the paddle, the inner pot as a LiquidContainer (water and rice volumes, heated through the heat field), and the
-    RiceCooker programme (pot sensor, lid interlock, dry-pot cut-out, heat / simmer / keep warm)."""
-    B = []          # the paddle / Cook / Off key rows are in rice_cooker_cream's object.json
-    B.append(dict(name=p, type="RiceCooker", bind=dict(lid_closed=f"{p}_lid_latch.latched", sensor=f"{p}_sensor", cook=f"{p}_cook_btn.pressed",
-                                                       off=f"{p}_off_btn.pressed", water_l=f"{pot}.volume_l", pot_temp=f"{pot}.temp_c",
-                                                       led_cook=f"{p}_led_cook", led_warm=f"{p}_led_off"),
-                  params=dict(pot=pot)))
-    return B
 
 
 def top_frame(m, d, body, walls=None):
@@ -103,25 +69,13 @@ def top_frame(m, d, body, walls=None):
     return dict(body=body, pos=(R.T @ (top - d.xpos[b])).tolist(), quat=q.tolist())
 
 
-def make(model=None, data=None, lights=None, wiring=None):
+def make(model=None, data=None, lights=None, wiring=None, *, exclude=()):
     """Returns (bindings, frames, fields) for roboaide.behaviors.World. Only devices present in the model are bound.
     lights: names of the room's light rows; wiring: the shell's switch map ({switch id: [(plate instance, rocker joint suffix or
     'push', [circuit names])]}, room.provisional_shell), each circuit expanded to its lights through data/lights.json `switch`."""
     B = []
     if model is not None and has(model, "joint", "fridge_door_l"):
-        for side in ("l", "r"):
-            j = f"fridge_door_{side}"
-        for i in (1, 2, 3):
-            j = f"fridge_drawer_{i}"
-            B.append(dict(name=f"freezer_gasket_{i}", type="Latch", bind=dict(door=j, door_spring=j),
-                          params=dict(magnet_torque=DRAWER_GASKET_N, magnet_range=0.004)))
-    if model is not None and has(model, "joint", "peninsula_drawer_a1"):
-        for c in "ab":
-            for r in (1, 2, 3):
-                j = f"peninsula_drawer_{c}{r}"
-    if model is not None and has(model, "joint", "station_door"):
-        for i in (1, 2):
-            j = f"station_drawer_{i}"
+        B.extend(fridge.drawers("fridge", stem="freezer"))
     F = {}
 
     def frame(inst, asset, name, alias=None):
@@ -144,7 +98,7 @@ def make(model=None, data=None, lights=None, wiring=None):
              if model is not None and has_body(f"spoon_nv_{s}_body")]
     # appliances
     if model is not None and has(model, "joint", "oven_knob_function"):
-        B += oven_rows("oven", frame("oven", "oven_builtin", "cavity"), bread)
+        B += appliances.oven_rows("oven", frame("oven", "oven_builtin", "cavity"), bread)
     if model is not None and has(model, "joint", "microwave_door"):
         frame("microwave", "microwave_builtin", "cavity")
     if model is not None and has(model, "joint", "dishwasher_door"):
@@ -162,7 +116,7 @@ def make(model=None, data=None, lights=None, wiring=None):
         carts = [c for c in ("fcart", "fcart_new") if has_body(f"{c}_body")]
         for c in carts:
             frame(c, "filter_cartridge", "top")
-        B += filter_jug_rows("fjug", carts, used_l={"fcart_body": 150.5}, primed={"fcart_body": 2})   # red: S02-13
+        B += filter_jug.bindings("fjug", carts, used_l={"fcart_body": 150.5}, primed={"fcart_body": 2})   # red: S02-13
     if model is not None and has_body("peninsula_carcass"):
         zones = [frame("peninsula", "peninsula_walnut", f"hob_zone_{k}") for k in range(4)]
         pans = [f"{n}_body" for n in HOB_PANS if has_body(f"{n}_body")]
@@ -248,7 +202,7 @@ def make(model=None, data=None, lights=None, wiring=None):
             frame("rc_pot", "rice_cooker_pot", "mouth")
             for k in ("paddle_face", "cook_face", "off_face", "pot_seat"):
                 frame("rice_cooker", "rice_cooker_cream", k)
-            B += rice_cooker_rows("rice_cooker", "rc_pot")
+            B += rice_cooker.rice_cooker_rows("rice_cooker", "rc_pot")
         # cookie tin and tea caddy (SeatedLid each), weekly pill organizer (Inventory of 7 lids)
         for P, L, a, al in (("cookie_tin", "cookie_tin_lid", "cookie_tin_round", "tin_lid_cookie_round"),
                             ("tea_caddy", "tea_caddy_lid", "tea_caddy_tin", "tin_lid_tea_caddy")):
@@ -285,29 +239,17 @@ def make(model=None, data=None, lights=None, wiring=None):
     if model is not None:
         # every placed object's own behaviours, from its object.json (the soy bottles' and thermos' screw caps: unbound, the twin
         # cap sits on the neck with collision on), except the rows the room binds itself (benchmark.common.asset_rows)
-        rows, fr, _ = asset_rows(model, B)
-        # Bind the filter jug chambers and match appliance lamps to their named emissive meshes.
+        rows, fr, _ = asset_rows(model, B, exclude=exclude)
+        from benchmark.objects.surfaces import instruments
+        filter_jug.chambers("fjug", rows, F)
         for row in rows:
-            if row["name"] == "fjug_res" and row["type"] == "LiquidContainer":
-                row["type"] = "FilterReservoir"
-            elif row["name"] == "fjug_water" and row["type"] == "LiquidContainer":
-                # The 135 mm equivalent cylinder starts at the 3 mm base, below the insert at 140 mm.
-                # The spout (74 mm off axis) is an outlet, not the centre of this volume.
-                F["fjug_chamber"] = dict(body="fjug_jug", pos=[0., 0., .138])
-                row.update(type="FilteredWater", bind=dict(opening="fjug_chamber", spout="fjug_spout"))
-                row["params"]["spout_q_max"] = row["params"]["q_max"]
-            elif row["type"] == "FridgeFreezer":
-                row["bind"].setdefault("light", row["name"] + "_interior_light")
-                row["bind"].setdefault("display", row["name"] + "_display")
-            elif row["type"] == "Dishwasher":
-                row["bind"].setdefault("led", row["name"] + "_program_led")
+            instruments(row)
+            if row["type"] == "Dishwasher":
                 dishes = [n + "_body" for n in ("dw_bowl_1", "dw_bowl_2", "blue_bowl", "blue_bowl_2",
                           "bowl_drying_1", "bowl_drying_2") if has_body(n + "_body")]
                 if dishes:
                     row["bind"].setdefault("items", dishes)
             elif row["type"] == "MicrowaveOven":
-                row["bind"].setdefault("lamp", row["name"] + "_cavity_lamp")
-                row["bind"].setdefault("display", row["name"] + "_display")
                 if bread or steel:
                     row["bind"].setdefault("items", bread + steel)
                     # Nominal bread heat capacity 2.5 kJ/(kg K). This is a lumped proxy only.
@@ -373,8 +315,8 @@ def _electrical(model, lights, wiring):
 
 
 def bind(m, d, loc, ctx):
-    from benchmark.s02.devices import breakfast
+    from benchmark.s02 import breakfast
     # as the S02 adapter calls it: the room's light rows and the shell's switch map (lamps, wall rockers, niche key, display LED)
-    B, FR, FL = make(m, d, lights=ctx.get("light_names") or [], wiring=ctx.get("wiring"))
+    B, FR, FL = make(m, d, exclude=loc.get("instances", ()), lights=ctx.get("light_names") or [], wiring=ctx.get("wiring"))
     bf, bff = breakfast.rows(m)
     return B + bf, {**FR, **bff}, FL

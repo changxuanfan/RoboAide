@@ -1,0 +1,637 @@
+{
+  "airpot_pump": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}airpot", "bind": {"opening": "{P}opening", "lid": "{P}lid"}, "params": {"capacity_l": 3.0, "radius": 0.07, "height": 0.2, "volume_l": 2.4, "temp_c": 92.0, "c_dry": 600.0, "loss_w_per_k": 0.8, "closed_loss_w_per_k": 0.06, "q_max": 0.15}},
+      {"type": "BistableRocker", "name": "{P}airpot_lock", "bind": {"joint": "{P}lock", "spring": "{P}lock", "damping": "{P}lock"}, "params": {"torque": 0.06, "on_side": "hi", "initial": "auto", "role": "lever"}},
+      {"type": "Latch", "name": "{P}airpot_latch", "bind": {"door": "{P}lid", "handles": ["{P}lid_release"], "door_range": "{P}lid"}, "params": {"release_angle": 0.0025, "tol": 0.03, "play": 0.004, "open_tol": 0.15}},
+      {"type": "FollowValue", "name": "{P}airpot_float", "bind": {"value": "{P}airpot.fill_frac", "joint": "{P}level_float", "spring": "{P}level_float"}, "params": {"stiffness": 200.0}}
+    ]
+  },
+  "aquarium_cabinet": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_l", "bind": {"door": "{P}door_l_hinge", "door_spring": "{P}door_l_hinge"}, "params": {"magnet_torque": 0.6, "magnet_range": 0.05, "open_tol": 0.05}},
+      {"type": "Latch", "name": "{P}door_r", "bind": {"door": "{P}door_r_hinge", "door_spring": "{P}door_r_hinge"}, "params": {"magnet_torque": 0.6, "magnet_range": 0.05, "open_tol": 0.05}}
+    ]
+  },
+  "aquarium_tank": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening", "lid": "{P}lid_hinge", "level": "{P}water", "steam": "{P}steam"}, "params": {"capacity_l": 66.6792, "radius": 0.24281136118180655, "height": 0.36, "volume_l": 47.04588, "temp_c": 24.0, "q_max": 0.5, "lid_tol": 0.05}},
+      {"type": "SpringReturnButton", "name": "{P}light_button", "bind": {"joint": "{P}light_button", "spring": "{P}light_button", "damping": "{P}light_button", "frictionloss": "{P}light_button"}, "params": {"force": 4.5}},
+      {"type": "Lamp", "name": "{P}light", "bind": {"button": "{P}light_button.press_count", "light": "{P}light"}, "params": {"zones": {}}}
+    ],
+    "targets": {"light": [{"body": "lid", "object": "led_bar", "emit": 0.4, "look_only": true}]}
+  },
+  "bar_grab_fold": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}catch_wc_bar_fold_fold", "bind": {"door": "{P}fold", "door_spring": "{P}fold"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.05, "closed": "lo"}}
+    ]
+  },
+  "basin_utility_tap": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}utility_drain", "bind": {"opening": "{P}drain"}, "params": {"capacity_l": 12.0, "radius": 0.15, "height": 0.175, "drain": true}}
+    ]
+  },
+  "bathroom_scale_dial": {
+    "bindings": [
+      {"type": "JointFriction", "name": "{P}zero_ring_hold", "bind": {"frictionloss": ["{P}zero_ring"]}, "params": {"value": 0.08}}
+    ]
+  },
+  "bean_sorter_drawers": {
+    "bindings": [
+      {"type": "Ratchet", "name": "{P}sorter_crank", "bind": {"joint": "{P}drum", "limit": "{P}drum"}, "params": {"teeth": 12, "backlash": 1.0}}
+    ]
+  },
+  "bed_head_unit": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}head_unit_button_1", "bind": {"joint": "{P}joint_button_01_joint_00", "spring": "{P}joint_button_01_joint_00", "damping": "{P}joint_button_01_joint_00", "frictionloss": "{P}joint_button_01_joint_00"}, "params": {"force": 0.075}},
+      {"type": "SpringReturnButton", "name": "{P}head_unit_button_2", "bind": {"joint": "{P}joint_button_02_joint_00", "spring": "{P}joint_button_02_joint_00", "damping": "{P}joint_button_02_joint_00", "frictionloss": "{P}joint_button_02_joint_00"}, "params": {"force": 0.075}}
+    ]
+  },
+  "bed_single": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}drawer_0", "bind": {"door": "{P}drawer_0_slide", "door_spring": "{P}drawer_0_slide"}, "params": {"magnet_torque": 3.0, "magnet_range": 0.01, "open_tol": 0.02}},
+      {"type": "Latch", "name": "{P}drawer_1", "bind": {"door": "{P}drawer_1_slide", "door_spring": "{P}drawer_1_slide"}, "params": {"magnet_torque": 3.0, "magnet_range": 0.01, "open_tol": 0.02}}
+    ]
+  },
+  "bedside": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}drawer", "bind": {"door": "{P}drawer_slide", "door_spring": "{P}drawer_slide"}, "params": {"magnet_torque": 1.0, "magnet_range": 0.008, "open_tol": 0.02}}
+    ]
+  },
+  "bookshelf_oak": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_l", "bind": {"door": "{P}door_l", "door_spring": "{P}door_l"}, "params": {"magnet_torque": 2.5, "magnet_range": 0.035}},
+      {"type": "Latch", "name": "{P}door_r", "bind": {"door": "{P}door_r", "door_spring": "{P}door_r"}, "params": {"magnet_torque": 2.5, "magnet_range": 0.035}}
+    ]
+  },
+  "bowl_rice_decor": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening"}, "params": {"capacity_l": 0.3, "height": 0.0483, "radius": 0.0445}}
+    ]
+  },
+  "bowl_side_decor": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening"}, "params": {"capacity_l": 0.15, "height": 0.0329, "radius": 0.0381}}
+    ]
+  },
+  "cabinet_curio_oak": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_l", "bind": {"door": "{P}door_l", "door_spring": "{P}door_l"}, "params": {"magnet_torque": 1.5, "magnet_range": 0.035}},
+      {"type": "Latch", "name": "{P}door_r", "bind": {"door": "{P}door_r", "door_spring": "{P}door_r"}, "params": {"magnet_torque": 1.5, "magnet_range": 0.035}},
+      {"type": "Latch", "name": "{P}glass_l", "bind": {"door": "{P}glass_l", "door_spring": "{P}glass_l"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.035}},
+      {"type": "Latch", "name": "{P}glass_r", "bind": {"door": "{P}glass_r", "door_spring": "{P}glass_r"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.035}}
+    ]
+  },
+  "cabinet_linen_builtin_w110": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_door_le", "bind": {"door": "{P}door_le", "door_spring": "{P}door_le"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_door_lw", "bind": {"door": "{P}door_lw", "door_spring": "{P}door_lw"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_door_ue", "bind": {"door": "{P}door_ue", "door_spring": "{P}door_ue"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_door_uw", "bind": {"door": "{P}door_uw", "door_spring": "{P}door_uw"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_door_te", "bind": {"door": "{P}door_te", "door_spring": "{P}door_te"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_door_tw", "bind": {"door": "{P}door_tw", "door_spring": "{P}door_tw"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_drawer_a", "bind": {"door": "{P}drawer_a", "door_spring": "{P}drawer_a"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.006, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_linen_cabinet_drawer_b", "bind": {"door": "{P}drawer_b", "door_spring": "{P}drawer_b"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.006, "closed": "lo"}}
+    ]
+  },
+  "cabinet_side_tall_oak": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}catch_side_cabinet_door_l", "bind": {"door": "{P}door_l", "door_spring": "{P}door_l"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_side_cabinet_door_u", "bind": {"door": "{P}door_u", "door_spring": "{P}door_u"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}}
+    ]
+  },
+  "call_button": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{N}", "bind": {"joint": "{P}call_press", "spring": "{P}call_press", "damping": "{P}call_press", "frictionloss": "{P}call_press"}, "params": {"force": 4.5}}
+    ]
+  },
+  "call_panel": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}call", "bind": {"joint": "{P}panel_call", "spring": "{P}panel_call", "damping": "{P}panel_call", "frictionloss": "{P}panel_call"}, "params": {"force": 4.5}},
+      {"type": "SpringReturnButton", "name": "{P}cancel", "bind": {"joint": "{P}panel_cancel", "spring": "{P}panel_cancel", "damping": "{P}panel_cancel", "frictionloss": "{P}panel_cancel"}, "params": {"force": 4.5}},
+      {"type": "SpringReturnButton", "name": "{P}pull", "bind": {"joint": "{P}pull_cord"}}
+    ]
+  },
+  "commode_pail": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening"}, "params": {"capacity_l": 8.0, "radius": 0.117, "height": 0.196, "volume_l": 0.0, "temp_c": 22.0, "c_dry": 900.0, "q_max": 0.6}},
+      {"type": "FollowValue", "name": "{P}surface", "bind": {"value": "{N}.volume_l", "joint": "{P}level", "spring": "{P}level"}, "params": {"lo": 0.0, "hi": 8.171, "stiffness": 200.0}}
+    ]
+  },
+  "craft_cabinet": {
+    "bindings": [
+      {"type": "JointFriction", "name": "{P}lock_bolt_hold", "bind": {"frictionloss": ["{P}bolt_slide"]}, "params": {"value": 3.0}}
+    ]
+  },
+  "cube_cabinet": {
+    "bindings": [
+      {"type": "PushLatch", "name": "{P}eket_door", "bind": {"door": "{P}RevoluteJoint_middle", "door_range": "{P}RevoluteJoint_middle", "door_spring": "{P}RevoluteJoint_middle"}}
+    ]
+  },
+  "cup_tea_small": {
+    "frames": {"mouth": {"body": "body", "pos": [0.0, -0.01302, 0.06735]}},
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}mouth", "level": "{N}.level"}, "params": {"radius": 0.037, "height": 0.053, "capacity_l": 0.22}}
+    ]
+  },
+  "curtains_blackout_1": {
+    "bindings": [
+      {"type": "Curtain", "name": "{P}curtain_a", "bind": {"joint": "{P}a_seg4_slide"}, "params": {"closed": "lo"}},
+      {"type": "Curtain", "name": "{P}curtain_b", "bind": {"joint": "{P}b_seg4_slide"}, "params": {"closed": "lo"}}
+    ]
+  },
+  "curtains_blackout_2": {
+    "bindings": [
+      {"type": "Curtain", "name": "{P}curtain_a", "bind": {"joint": "{P}a_seg4_slide"}, "params": {"closed": "lo"}},
+      {"type": "Curtain", "name": "{P}curtain_b", "bind": {"joint": "{P}b_seg4_slide"}, "params": {"closed": "lo"}}
+    ]
+  },
+  "curtains_linen": {
+    "bindings": [
+      {"type": "Curtain", "name": "{P}curtain_a", "bind": {"joint": "{P}a_seg4_slide"}, "params": {"closed": "lo"}},
+      {"type": "Curtain", "name": "{P}curtain_b", "bind": {"joint": "{P}b_seg4_slide"}, "params": {"closed": "lo"}}
+    ]
+  },
+  "curtains_linen_sheer_1": {
+    "bindings": [
+      {"type": "Curtain", "name": "{P}curtain_drape_l", "bind": {"joint": "{P}a_seg4_slide"}, "params": {"closed": "lo"}},
+      {"type": "Curtain", "name": "{P}curtain_drape_r", "bind": {"joint": "{P}b_seg4_slide"}, "params": {"closed": "lo"}}
+    ]
+  },
+  "desk_child": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}drawer_left", "bind": {"door": "{P}drawer_left_slide", "door_spring": "{P}drawer_left_slide"}, "params": {"magnet_torque": 1.5, "magnet_range": 0.008, "open_tol": 0.02}},
+      {"type": "Latch", "name": "{P}drawer_right", "bind": {"door": "{P}drawer_right_slide", "door_spring": "{P}drawer_right_slide"}, "params": {"magnet_torque": 1.5, "magnet_range": 0.008, "open_tol": 0.02}}
+    ]
+  },
+  "desk_lamp": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}button", "bind": {"joint": "{P}button_press", "spring": "{P}button_press", "damping": "{P}button_press"}, "params": {"force": 4.5}},
+      {"type": "Lamp", "name": "{N}", "bind": {"button": "{P}button.press_count", "light": "{P}bulb"}, "params": {"zones": {"room": 300.0}}}
+    ],
+    "targets": {"bulb": [{"body": "head", "object": "bulb", "emit": 0.4}]}
+  },
+  "door_bath_hinged_af2": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_control", "bind": {"door": "{P}door"}},
+      {"type": "StopDetent", "name": "{P}privacy_control", "bind": {"joint": "{P}privacy", "spring": "{P}privacy", "damping": "{P}privacy"}, "params": {"stops": [0.0, 1.5707963], "labels": ["vacant", "occupied"], "torque": 0.15}}
+    ]
+  },
+  "door_entry": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_control", "bind": {"door": "{P}door"}},
+      {"type": "StopDetent", "name": "{P}deadbolt_control", "bind": {"joint": "{P}deadbolt", "spring": "{P}deadbolt", "damping": "{P}deadbolt"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["open", "locked"], "torque": 0.15}}
+    ]
+  },
+  "door_glass_balcony": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_control", "bind": {"door": "{P}door"}}
+    ]
+  },
+  "door_glass_kitchen": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}leaf0_control", "bind": {"door": "{P}leaf0"}}
+    ]
+  },
+  "door_interior_left": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_control", "bind": {"door": "{P}door"}}
+    ]
+  },
+  "door_interior_right": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_control", "bind": {"door": "{P}door"}}
+    ]
+  },
+  "door_room": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_control", "bind": {"door": "{P}door"}}
+    ]
+  },
+  "dosing_cap_laundry_liquid": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}detergent_cup", "bind": {"opening": "{P}cup"}, "params": {"capacity_l": 0.095, "radius": 0.0255, "height": 0.049, "q_max": 0.05, "c_dry": 20.0}}
+    ]
+  },
+  "drip_tray_dispenser": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening"}, "params": {"capacity_l": 0.3, "radius": 0.0637, "height": 0.024, "volume_l": 0.0, "c_dry": 300.0, "loss_w_per_k": 0.6, "q_max": 0.15}},
+      {"type": "FollowValue", "name": "{P}dispenser_float", "bind": {"value": "{N}.volume_l", "joint": "{P}float", "spring": "{P}float"}, "params": {"lo": 0.0, "hi": 0.3, "stiffness": 200.0}}
+    ]
+  },
+  "exhaust_fan": {
+    "bindings": [
+      {"type": "OnOffAppliance", "name": "{N}", "bind": {"switch": ["{P}switch.on"], "spin_force": "{P}blades", "spin_vel": "{P}blades", "at": "{P}body"}, "params": {"rpm": 1500.0, "watts": 8.0, "gain": 0.005, "torque_max": 0.05, "sound_on": "", "sound_off": "", "sound_running": "fan", "sound_period_s": 5.0, "running_db": 40.0, "running_db_min": 40.0}}
+    ]
+  },
+  "fan_heater": {
+    "bindings": [
+      {"type": "StopDetent", "name": "{P}heater_mode", "bind": {"joint": "{P}mode", "spring": "{P}mode"}, "params": {"stops": [0.0, 0.8726646259971648, 1.7453292519943295, 2.6179938779914944], "labels": ["off", "fan", "low", "high"], "torque": 0.045}},
+      {"type": "JointFriction", "name": "{P}heater_thermo_hold", "bind": {"frictionloss": ["{P}thermo"]}, "params": {"value": 0.08}},
+      {"type": "FanHeater", "name": "{P}heater", "bind": {"mode": "{P}heater_mode.index", "thermo": "{P}thermo", "tip": "{P}tip", "outlet": "{P}outlet", "filter": "{P}filter", "glow": "{P}glow", "lamp": "{P}lamp"}, "params": {"scan_idle": false}}
+    ]
+  },
+  "fan_heater_2": {
+    "bindings": [
+      {"type": "StopDetent", "name": "{P}fan_heater_mode", "bind": {"joint": "{P}mode", "spring": "{P}mode"}, "params": {"stops": [0.0, 0.8726646259971648, 1.7453292519943295, 2.6179938779914944], "labels": ["off", "fan", "low", "high"], "torque": 0.045}},
+      {"type": "JointFriction", "name": "{P}fan_heater_thermo_hold", "bind": {"frictionloss": ["{P}thermo"]}, "params": {"value": 0.08}},
+      {"type": "FanHeater", "name": "{P}fan_heater", "bind": {"mode": "{P}fan_heater_mode.index", "thermo": "{P}thermo", "tip": "{P}tip", "outlet": "{P}outlet", "filter": "{P}filter", "glow": "{P}glow", "lamp": "{P}lamp"}, "params": {"scan_idle": false}}
+    ]
+  },
+  "feeding_cabinet": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_l_catch", "bind": {"door": "{P}door_l", "door_spring": "{P}door_l"}, "params": {"magnet_torque": 2.4, "magnet_range": 0.02}},
+      {"type": "Latch", "name": "{P}door_r_catch", "bind": {"door": "{P}door_r", "door_spring": "{P}door_r"}, "params": {"magnet_torque": 2.4, "magnet_range": 0.02}},
+      {"type": "Latch", "name": "{P}drawer_low_catch", "bind": {"door": "{P}drawer_low", "door_spring": "{P}drawer_low"}, "params": {"magnet_torque": 10.0, "magnet_range": 0.006}},
+      {"type": "Latch", "name": "{P}drawer_high_catch", "bind": {"door": "{P}drawer_high", "door_spring": "{P}drawer_high"}, "params": {"magnet_torque": 10.0, "magnet_range": 0.006}}
+    ]
+  },
+  "forehead_thermometer": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}thermo_mode", "bind": {"joint": "{P}mode", "spring": "{P}mode", "damping": "{P}mode"}, "params": {"torque": 2.5, "on_side": "hi", "snap_s": 0.04}},
+      {"type": "AimThermometer", "name": "{P}thermo", "bind": {"trigger": "{P}trigger", "probe": "{P}probe", "targets": {}, "mode": "{P}mode", "screen": "{P}screen_text", "backlight": "{P}backlight", "screen_image": "{P}screen"}, "params": {"values": {}, "kinds": {}}}
+    ]
+  },
+  "grip_dynamometer_dial": {
+    "bindings": [
+      {"type": "GripDyno", "name": "{P}grip", "bind": {"pointer": "{P}pointer", "peak": "{P}peak", "squeeze": "{P}squeeze", "span": "{P}span", "release": "{P}release", "grip": "{P}hand", "force": "{P}squeeze"}, "params": {"full_kg": 100.0, "arc_deg": 300.0, "stops": [-0.0075, 0.0, 0.0075, 0.015, 0.0225], "span0": 0.0425, "values": {}}}
+    ]
+  },
+  "hearing_aid_case": {
+    "bindings": [
+      {"type": "JointFriction", "name": "{P}hearing_case_lid_hold", "bind": {"frictionloss": ["{P}lid"]}, "params": {"value": 0.14}}
+    ]
+  },
+  "intercom_monitor": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}intercom_key_talk", "bind": {"joint": "{P}key_talk", "spring": "{P}key_talk", "damping": "{P}key_talk", "frictionloss": "{P}key_talk"}, "params": {"force": 4.5}},
+      {"type": "SpringReturnButton", "name": "{P}intercom_key_unlock", "bind": {"joint": "{P}key_unlock", "spring": "{P}key_unlock", "damping": "{P}key_unlock", "frictionloss": "{P}key_unlock"}, "params": {"force": 4.5}},
+      {"type": "SpringReturnButton", "name": "{P}intercom_key_monitor", "bind": {"joint": "{P}key_monitor", "spring": "{P}key_monitor", "damping": "{P}key_monitor", "frictionloss": "{P}key_monitor"}, "params": {"force": 4.5}}
+    ]
+  },
+  "kettle": {
+    "targets": {"led": [{"body": "sm_kitchenware_kettle_n01_switch_obj_00", "material": "m_opaque__plastic__kettle_n01*", "mask": {"axis": "y", "min": 0.018, "max": 0.022, "soft": 0.0002}, "look_only": true, "color": [1.0, 0.3, 0.1], "emit": 0.3}]}
+  },
+  "kettle_2": {
+    "frames": {"opening": {"body": "sm_kitchenware_kettle_n01_body_obj_01", "pos": [0.007043307263309608, 0.011905782695937273, 0.2533377112090741], "quat": [0.17364699115019416, -3.0899998425201703e-05, -0.00015329999218716573, 0.9848079498099042]}},
+    "bindings": [
+      {"type": "ElectricKettle", "name": "{N}", "bind": {"opening": "{P}opening", "lid": "{P}joint_sm_kitchenware_kettle_n01_lid_joint_00", "lever": "{P}joint_sm_kitchenware_kettle_n01_switch_joint_00", "lever_spring": "{P}joint_sm_kitchenware_kettle_n01_switch_joint_00", "lever_damping": "{P}joint_sm_kitchenware_kettle_n01_switch_joint_00"}, "params": {"capacity_l": 1.5, "radius": 0.065, "height": 0.17, "volume_l": 0.6, "temp_c": 22.0, "lever_torque": 0.02}},
+      {"type": "Latch", "name": "{P}lid_latch", "bind": {"door": "{P}joint_sm_kitchenware_kettle_n01_lid_joint_00", "handles": ["{P}joint_sm_kitchenware_kettle_n01_button_joint_00"], "door_range": "{P}joint_sm_kitchenware_kettle_n01_lid_joint_00"}, "params": {"release_angle": 0.0012, "tol": 0.03, "play": 0.004}}
+    ]
+  },
+  "lamp_bedside": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}button", "bind": {"joint": "{P}joint_powerButton_01_joint_00", "spring": "{P}joint_powerButton_01_joint_00", "damping": "{P}joint_powerButton_01_joint_00", "frictionloss": "{P}joint_powerButton_01_joint_00"}, "params": {"force": 6.0}},
+      {"type": "Lamp", "name": "{N}", "bind": {"button": "{P}button.press_count", "light": "{P}bulb"}, "params": {"zones": {"room": 5.0}}}
+    ],
+    "targets": {"bulb": [{"body": "base_01_obj_00", "material": "*emissive*", "look_only": true, "emit": 0.4, "color": [1.0, 0.72, 0.4]}]}
+  },
+  "lamp_floor": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}foot_button", "bind": {"joint": "{P}foot_button", "spring": "{P}foot_button", "damping": "{P}foot_button"}, "params": {"force": 6.0}},
+      {"type": "Lamp", "name": "{P}lamp", "bind": {"button": "{P}foot_button.press_count", "light": "{P}glow"}, "params": {"color": [1.0, 0.82, 0.62], "initial_on": true, "zones": {"room": 3.96}}}
+    ],
+    "targets": {"glow": [{"body": "lamp", "object": "shade", "emit": 0.069}]}
+  },
+  "lamp_night": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}bath_path_switch", "bind": {"joint": "{P}rocker0", "spring": "{P}rocker0", "frictionloss": "{P}rocker0"}, "params": {"initial": "on", "torque": 0.014, "on_side": "hi"}},
+      {"type": "S04RailDamper", "name": "{P}bath_path_switch_damper", "bind": {"joint": "{P}rocker0", "damping": "{P}rocker0", "on": "{P}bath_path_switch.on"}, "params": {"torque": 0.014, "on_side": "hi"}}
+    ],
+    "targets": {"glow": [{"body": "plate", "object": "lens", "emit": 0.4}]}
+  },
+  "lamp_wall": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}rocker0", "bind": {"joint": "{P}rocker0", "spring": "{P}rocker0", "damping": "{P}rocker0", "frictionloss": "{P}rocker0"}, "params": {"initial": "off", "torque": 0.02}}
+    ],
+    "targets": {"bulb": [{"body": "arm", "object": "bulb", "emit": 0.4}], "glow": [{"body": "arm", "object": "shade", "emit": 0.24}]}
+  },
+  "lidded_cup": {
+    "frames": {"opening": {"body": "cup", "pos": [0.010714631370608347, -0.005592296566243841, 0.12132243738956035], "quat": [0.5734468406876014, -1.699999527713846e-05, 2.199999388806154e-05, -0.819242772401691]}},
+    "bindings": [
+      {"type": "Latch", "name": "{P}lid", "bind": {"door": "{P}cup_lid", "door_spring": "{P}cup_lid"}, "params": {"magnet_torque": 0.4, "magnet_range": 0.05}},
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening", "lid": "{P}cup_lid", "level": "{P}water", "steam": "{P}steam"}, "params": {"capacity_l": 0.2, "radius": 0.03, "height": 0.08, "volume_l": 0.15, "temp_c": 45.0}}
+    ]
+  },
+  "mask_box": {
+    "bindings": [
+      {"type": "Inventory", "name": "{N}", "bind": {"access": {"box": "{P}opening"}}, "params": {"compartments": {"box": {"mask": 50}}}}
+    ]
+  },
+  "media_unit_walnut": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_l", "bind": {"door": "{P}door_l", "door_spring": "{P}door_l"}, "params": {"magnet_torque": 1.5, "magnet_range": 0.035}},
+      {"type": "Latch", "name": "{P}door_r", "bind": {"door": "{P}door_r", "door_spring": "{P}door_r"}, "params": {"magnet_torque": 1.5, "magnet_range": 0.035}},
+      {"type": "Latch", "name": "{P}drawer", "bind": {"door": "{P}drawer", "door_spring": "{P}drawer"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.006}}
+    ]
+  },
+  "mirror_cabinet_round_af2": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}catch_mirror_cabinet_door", "bind": {"door": "{P}door", "door_spring": "{P}door"}, "params": {"magnet_torque": 2.8, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_mirror_cabinet_pill_drawer", "bind": {"door": "{P}pill_drawer", "door_spring": "{P}pill_drawer"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.006, "closed": "lo"}}
+    ]
+  },
+  "mirror_magnifier_arm": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}bath_magnifier_switch", "bind": {"joint": "{P}rocker", "spring": "{P}rocker", "frictionloss": "{P}rocker"}, "params": {"initial": "on", "torque": 0.025, "on_side": "lo"}},
+      {"type": "S04RailDamper", "name": "{P}bath_magnifier_switch_damper", "bind": {"joint": "{P}rocker", "damping": "{P}rocker", "on": "{P}bath_magnifier_switch.on"}, "params": {"torque": 0.025, "on_side": "lo"}}
+    ]
+  },
+  "night_light": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}switch", "bind": {"joint": "{P}rocker", "spring": "{P}rocker", "frictionloss": "{P}rocker"}, "params": {"initial": "off", "torque": 0.01, "on_side": "hi"}},
+      {"type": "S04RailDamper", "name": "{P}damper", "bind": {"joint": "{P}rocker", "damping": "{P}rocker", "on": "{P}switch.on"}, "params": {"torque": 0.01, "on_side": "hi"}}
+    ],
+    "targets": {"glow": [{"body": "light", "object": "dome", "emit": 0.25, "color": [1.0, 0.5, 0.12]}]}
+  },
+  "night_light_moon": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}button", "bind": {"joint": "{P}button", "spring": "{P}button", "damping": "{P}button"}, "params": {"force": 4.5}},
+      {"type": "Lamp", "name": "{P}lamp", "bind": {"button": "{P}button.press_count", "light": "{P}glow"}, "params": {"levels": [0.35, 1.0], "color": [1.0, 0.5, 0.12], "initial_on": true, "zones": {"room": 1.5}}}
+    ],
+    "targets": {"glow": [{"body": "body", "object": "nl_moon", "look_only": true, "emit": 0.25, "color": [1.0, 0.5, 0.12]}]}
+  },
+  "oxygen_concentrator": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}oxy_switch", "bind": {"joint": "{P}rocker", "spring": "{P}rocker", "damping": "{P}rocker"}, "params": {"torque": 0.018, "on_side": "hi", "initial": "off"}}
+    ]
+  },
+  "paper_towel_dispenser": {
+    "bindings": [
+      {"type": "S04PaperTowel", "name": "{P}paper_towel", "bind": {"access": {"box": "{P}access"}, "lids": {"box": "{P}cover"}, "sheet": "{P}sheet"}, "params": {"compartments": {"box": {"paper towel": 200}}}}
+    ]
+  },
+  "pedal_bin": {
+    "bindings": [
+      {"type": "SoftClose", "name": "{P}bin_soft", "bind": {"joint": "{P}lid_hinge", "vel": "{P}lid_hinge", "damping": "{P}lid_hinge"}, "params": {"close_damping": 0.35, "open_damping": 0.12}}
+    ]
+  },
+  "pillbox_rotary": {
+    "bindings": [
+      {"type": "DetentIndex", "name": "{P}pillbox_day", "bind": {"joint": "{P}carousel", "vel": "{P}carousel"}, "params": {"count": 7, "sign": -1, "labels": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}},
+      {"type": "Latch", "name": "{P}pillbox_lock", "bind": {"door": "{P}lid", "handles": ["{P}lock"], "door_range": "{P}lid"}, "params": {"release_angle": 0.006}}
+    ]
+  },
+  "plant_saucer_terracotta_small": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}pothos_saucer", "bind": {"opening": "{P}opening"}, "params": {"capacity_l": 0.476, "radius": 0.09, "height": 0.0197, "volume_l": 0.0, "q_max": 0.1, "c_dry": 30.0}}
+    ]
+  },
+  "plate_flush_dual": {
+    "frames": {"tank_opening": {"body": "plate", "pos": [-0.08, 0.0, 0.1], "quat": [1, 0, 0, 0]}},
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}wc_tank", "bind": {"opening": "{P}tank_opening"}, "params": {"capacity_l": 7.0, "radius": 0.12, "height": 0.16, "volume_l": 6.0, "temp_c": 15.0, "c_dry": 6000.0, "loss_w_per_k": 1.0, "q_max": 0.5}}
+    ]
+  },
+  "pocket_radio": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}power", "bind": {"joint": "{P}power", "spring": "{P}power", "damping": "{P}power", "frictionloss": "{P}power"}, "params": {"force": 4.5}},
+      {"type": "DetentIndex", "name": "{P}volume", "bind": {"joint": "{P}volume", "vel": "{P}volume"}, "params": {"count": 12}},
+      {"type": "JointFriction", "name": "{P}volume_hold", "bind": {"frictionloss": ["{P}volume"]}, "params": {"value": 0.08}},
+      {"type": "OnOffAppliance", "name": "{P}radio", "bind": {"button": "{P}power.press_count", "at": "{P}body", "volume": "{P}volume.angle_deg"}, "params": {"watts": 3.0, "sound_on": "", "sound_off": "", "sound_running": "radio", "sound_period_s": 5.0, "running_db": 65.0, "running_db_min": 35.0, "volume_max": 270.0}}
+    ]
+  },
+  "pump_bottle_counter": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}lock", "bind": {"joint": "{P}twist", "spring": "{P}twist"}, "params": {"torque": 0.08, "over": 0.3, "on_side": "hi", "initial": "auto", "snap_s": 0.06, "role": "knob"}},
+      {"type": "S04RailDamper", "name": "{P}lock_damper", "bind": {"joint": "{P}twist", "damping": "{P}twist", "on": "{P}lock.on"}, "params": {"torque": 0.08, "on_side": "hi"}},
+      {"type": "DosePump", "name": "{N}", "bind": {"pump": "{P}pump", "outlet": "{P}outlet", "twist": "{P}twist", "wheel": "{P}counter", "wheel_spring": "{P}counter", "stream": "{P}stream"}, "params": {"dose_l": 0.005, "volume_l": 0.3}}
+    ]
+  },
+  "rail_towel_heated": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}rail_heat_switch", "bind": {"joint": "{P}rocker", "spring": "{P}rocker", "frictionloss": "{P}rocker"}, "params": {"initial": "on", "torque": 0.04, "on_side": "lo"}},
+      {"type": "S04RailDamper", "name": "{P}rail_heat_switch_damper", "bind": {"joint": "{P}rocker", "damping": "{P}rocker", "on": "{P}rail_heat_switch.on"}, "params": {"torque": 0.04, "on_side": "lo"}}
+    ],
+    "targets": {"led": [{"body": "rail", "object": "led", "look_only": true, "emit": 20.128, "color": [1.0, 0.5, 0.12]}]}
+  },
+  "railway_loop": {
+    "bindings": [
+      {"type": "StopDetent", "name": "{P}railway_points_e", "bind": {"joint": "{P}lever_e_rot", "spring": "{P}lever_e_rot", "damping": "{P}lever_e_rot"}, "params": {"stops": [-0.4276056667386107, 0.4276056667386107], "labels": ["main", "station"], "torque": 0.05}},
+      {"type": "StopDetent", "name": "{P}railway_points_w", "bind": {"joint": "{P}lever_w_rot", "spring": "{P}lever_w_rot", "damping": "{P}lever_w_rot"}, "params": {"stops": [-0.4276056667386107, 0.4276056667386107], "labels": ["main", "station"], "torque": 0.05}}
+    ]
+  },
+  "reacher_folding": {
+    "bindings": [
+      {"type": "PinLock", "name": "{P}reacher_fold_lock", "bind": {"part": "{P}fold", "pin": "{P}sleeve", "part_range": "{P}fold"}, "params": {"release_frac": 0.08888888888888889, "lock_hi": false, "engage_deg": 3.0}}
+    ]
+  },
+  "rollator_four_wheel": {
+    "bindings": [
+      {"type": "PinLatch", "name": "{P}rollator_handle_l", "bind": {"slide": "{P}handle_l", "pin": "{P}pin_l"}, "params": {"pitch": 0.025, "n_holes": 5, "grip_height0": 0.8}},
+      {"type": "PinLatch", "name": "{P}rollator_handle_r", "bind": {"slide": "{P}handle_r", "pin": "{P}pin_r"}, "params": {"pitch": 0.025, "n_holes": 5, "grip_height0": 0.8}}
+    ]
+  },
+  "screen_insect_leaf": {
+    "bindings": [
+      {"type": "Latch", "name": "{N}", "bind": {"door": "{P}slide"}}
+    ]
+  },
+  "sesame_oil_bottle": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}oil", "bind": {"opening": "{P}mouth"}, "params": {"capacity_l": 0.2, "radius": 0.023, "height": 0.125, "volume_l": 0.18, "q_max": 0.02}}
+    ]
+  },
+  "socket_plate_switched": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}rocker0", "bind": {"joint": "{P}rocker0", "spring": "{P}rocker0", "damping": "{P}rocker0", "frictionloss": "{P}rocker0"}, "params": {"initial": "off", "torque": "band"}}
+    ]
+  },
+  "sorting_bin_pedal": {
+    "bindings": [
+      {"type": "SoftClose", "name": "{P}sortbin_soft_l", "bind": {"joint": "{P}lid_l", "vel": "{P}lid_l", "damping": "{P}lid_l"}, "params": {"close_damping": 0.35, "open_damping": 0.12}},
+      {"type": "SoftClose", "name": "{P}sortbin_soft_r", "bind": {"joint": "{P}lid_r", "vel": "{P}lid_r", "damping": "{P}lid_r"}, "params": {"close_damping": 0.35, "open_damping": 0.12}}
+    ]
+  },
+  "spittoon": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening", "level": "{P}water"}, "params": {"capacity_l": 3.5, "radius": 0.09, "height": 0.13999999999999999, "volume_l": 0.2, "temp_c": 22.0, "c_dry": 350.0, "loss_w_per_k": 1.8, "closed_loss_w_per_k": 0.9, "q_max": 0.5}}
+    ]
+  },
+  "star_projector": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}button", "bind": {"joint": "{P}button_press", "spring": "{P}button_press", "damping": "{P}button_press"}, "params": {"force": 4.5}},
+      {"type": "Lamp", "name": "{N}", "bind": {"button": "{P}button.press_count", "light": "{P}led"}, "params": {"zones": {"room": 5.0}}}
+    ],
+    "targets": {"led": [{"body": "base", "object": "led"}]}
+  },
+  "switch_plate_double": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}bath_sconce_switch", "bind": {"joint": "{P}rocker1", "spring": "{P}rocker1", "frictionloss": "{P}rocker1"}, "params": {"initial": "on", "torque": 0.06, "on_side": "hi"}},
+      {"type": "S04RailDamper", "name": "{P}bath_sconce_switch_damper", "bind": {"joint": "{P}rocker1", "damping": "{P}rocker1", "on": "{P}bath_sconce_switch.on"}, "params": {"torque": 0.06, "on_side": "hi"}},
+      {"type": "BistableRocker", "name": "{P}bath_mirror_switch", "bind": {"joint": "{P}rocker0", "spring": "{P}rocker0", "frictionloss": "{P}rocker0"}, "params": {"initial": "on", "torque": 0.06, "on_side": "hi"}},
+      {"type": "S04RailDamper", "name": "{P}bath_mirror_switch_damper", "bind": {"joint": "{P}rocker0", "damping": "{P}rocker0", "on": "{P}bath_mirror_switch.on"}, "params": {"torque": 0.06, "on_side": "hi"}}
+    ]
+  },
+  "switch_plate_single": {
+    "bindings": [
+      {"type": "BistableRocker", "name": "{P}bath_main_switch", "bind": {"joint": "{P}rocker0", "spring": "{P}rocker0", "frictionloss": "{P}rocker0"}, "params": {"initial": "on", "torque": 0.06, "on_side": "hi"}},
+      {"type": "S04RailDamper", "name": "{P}bath_main_switch_damper", "bind": {"joint": "{P}rocker0", "damping": "{P}rocker0", "on": "{P}bath_main_switch.on"}, "params": {"torque": 0.06, "on_side": "hi"}}
+    ]
+  },
+  "table_lamp_globe": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}button", "bind": {"joint": "{P}button", "spring": "{P}button", "damping": "{P}button"}, "params": {"force": 4.5}},
+      {"type": "Lamp", "name": "{P}lamp", "bind": {"button": "{P}button.press_count", "light": "{P}glow"}, "params": {"color": [1.0, 0.82, 0.62], "initial_on": true, "zones": {"room": 2.88}}}
+    ],
+    "targets": {"glow": [{"body": "body", "object": "table_lamp_globe*", "material": "*", "mask": {"axis": "z", "min": 0.112}, "emit": 0.4, "look_only": true}]}
+  },
+  "tea_press_jug": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}tea_press_lower", "bind": {"opening": "{P}opening", "level": "{P}tea"}, "params": {"capacity_l": 0.38, "radius": 0.044, "height": 0.145, "volume_l": 0.0, "temp_c": 22.0, "c_dry": 300.0, "loss_w_per_k": 0.7, "q_max": 0.06}}
+    ]
+  },
+  "teacup_old_2": {
+    "frames": {"mouth": {"body": "body", "pos": [0.0, 0.0, 0.07169889658689499]}},
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}mouth", "level": "{N}.level"}, "params": {"radius": 0.0415, "height": 0.0638, "capacity_l": 0.3}}
+    ]
+  },
+  "thermos_flask_cap": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}thermos_cup", "bind": {"opening": "{P}opening"}, "params": {"capacity_l": 0.17, "radius": 0.031, "height": 0.0577, "c_dry": 40.0, "loss_w_per_k": 0.5, "q_max": 0.15, "volume_l": 0.0}}
+    ]
+  },
+  "toy_chest_oak": {
+    "bindings": [
+      {"type": "JointFriction", "name": "{P}lid_stay", "bind": {"frictionloss": ["{P}lid"]}, "params": {"value": 1.951}},
+      {"type": "Latch", "name": "{P}lid", "bind": {"door": "{P}lid"}}
+    ]
+  },
+  "vanity_terrazzo_accessible": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}catch_vanity_drawer_top", "bind": {"door": "{P}drawer_top", "door_spring": "{P}drawer_top"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.006, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_vanity_drawer_bottom", "bind": {"door": "{P}drawer_bottom", "door_spring": "{P}drawer_bottom"}, "params": {"magnet_torque": 4.0, "magnet_range": 0.006, "closed": "lo"}},
+      {"type": "PushLatch", "name": "{P}stopper_latch", "bind": {"door": "{P}stopper", "door_range": "{P}stopper", "door_spring": "{P}stopper"}, "params": {"over": 0.002, "eject": 0.01, "push_torque": 4.0, "hold_torque": 8.0, "eject_torque": 3.0, "tol": 0.001, "open_tol": 0.004}}
+    ]
+  },
+  "walking_cane_quad": {
+    "bindings": [
+      {"type": "PinLatch", "name": "{P}quad_cane", "bind": {"slide": "{P}telescope", "pin": "{P}pin", "collar": "{P}collar", "slide_friction": "{P}telescope", "body": "{P}lower"}, "params": {"pitch": 0.0254, "n_holes": 10, "grip_height0": 0.7165}}
+    ]
+  },
+  "wardrobe_oak": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_l_catch", "bind": {"door": "{P}door_l", "door_spring": "{P}door_l"}, "params": {"magnet_torque": 2.4, "magnet_range": 0.02}},
+      {"type": "Latch", "name": "{P}door_r_catch", "bind": {"door": "{P}door_r", "door_spring": "{P}door_r"}, "params": {"magnet_torque": 2.4, "magnet_range": 0.02}},
+      {"type": "Latch", "name": "{P}drawer_l_catch", "bind": {"door": "{P}drawer_l", "door_spring": "{P}drawer_l"}, "params": {"magnet_torque": 10.0, "magnet_range": 0.006}},
+      {"type": "Latch", "name": "{P}drawer_r_catch", "bind": {"door": "{P}drawer_r", "door_spring": "{P}drawer_r"}, "params": {"magnet_torque": 10.0, "magnet_range": 0.006}}
+    ]
+  },
+  "wardrobe_sliding": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}door_a", "bind": {"door": "{P}door_a_slide"}, "params": {"open_tol": 0.02}},
+      {"type": "Latch", "name": "{P}door_b", "bind": {"door": "{P}door_b_slide"}, "params": {"open_tol": 0.02}},
+      {"type": "Latch", "name": "{P}drawer", "bind": {"door": "{P}drawer_slide", "door_spring": "{P}drawer_slide"}, "params": {"magnet_torque": 1.0, "magnet_range": 0.008, "open_tol": 0.02}}
+    ]
+  },
+  "wardrobe_white": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}wardrobe_door_r", "bind": {"door": "{P}RevoluteJoint_right", "door_spring": "{P}RevoluteJoint_right"}, "params": {"magnet_torque": 0.4, "magnet_range": 0.02}},
+      {"type": "Latch", "name": "{P}wardrobe_door_l", "bind": {"door": "{P}RevoluteJoint_left", "door_spring": "{P}RevoluteJoint_left"}, "params": {"magnet_torque": 0.4, "magnet_range": 0.02}}
+    ]
+  },
+  "water_tank_dispenser": {
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{N}", "bind": {"opening": "{P}opening", "lid": "{P}lid"}, "params": {"capacity_l": 3.0, "radius": 0.0891, "height": 0.215, "volume_l": 2.5, "temp_c": 22.0, "c_dry": 600.0, "loss_w_per_k": 0.8, "closed_loss_w_per_k": 0.6, "q_max": 0.2}},
+      {"type": "JointFriction", "name": "{P}lid_hold", "bind": {"frictionloss": ["{P}lid"]}, "params": {"value": 0.13}}
+    ]
+  },
+  "watering_can_plastic_3l": {
+    "bindings": [
+      {"type": "SpoutVessel", "name": "{P}watering_can", "bind": {"opening": "{P}opening", "spout": "{P}spout_tip", "root": "{P}spout_root", "stream": "{P}stream"}, "params": {"capacity_l": 3.0, "radius": 0.07, "height": 0.198, "volume_l": 0.0, "temp_c": 15.0, "c_dry": 200.0, "q_max": 0.15, "spout_bore": 0.0055, "spout_q_max": 0.06}}
+    ]
+  },
+  "wc_unit_walnut_af2": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}catch_wc_unit_door_w", "bind": {"door": "{P}door_w", "door_spring": "{P}door_w"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}},
+      {"type": "Latch", "name": "{P}catch_wc_unit_door_e", "bind": {"door": "{P}door_e", "door_spring": "{P}door_e"}, "params": {"magnet_torque": 1.2, "magnet_range": 0.02, "closed": "lo"}}
+    ],
+    "targets": {"led_open": [{"body": "carcass", "object": "led_open", "look_only": true, "emit": 4.321, "color": [1.0, 0.63, 0.25]}], "led_under": [{"body": "carcass", "object": "led_under", "look_only": true, "emit": 3.961, "color": [1.0, 0.63, 0.25]}]}
+  },
+  "wc_wallhung_smart": {
+    "frames": {"bowl_opening": {"body": "pan", "pos": [0.0, -0.412, 0.42], "quat": [1, 0, 0, 0]}},
+    "bindings": [
+      {"type": "LiquidContainer", "name": "{P}wc_bowl", "bind": {"opening": "{P}bowl_opening", "lid": "{P}lid"}, "params": {"capacity_l": 6.5, "radius": 0.14, "height": 0.107, "volume_l": 1.6, "temp_c": 18.0, "c_dry": 8000.0, "loss_w_per_k": 1.0, "q_max": 0.5, "lid_tol": 0.08}},
+      {"type": "SoftClose", "name": "{P}wc_seat", "bind": {"joint": "{P}seat", "vel": "{P}seat", "damping": "{P}seat"}, "params": {"close_damping": 2.6, "open_damping": 0.05}},
+      {"type": "SoftClose", "name": "{P}wc_lid", "bind": {"joint": "{P}lid", "vel": "{P}lid", "damping": "{P}lid"}, "params": {"close_damping": 2.2, "open_damping": 0.05}}
+    ]
+  },
+  "wheelchair": {
+    "bindings": [
+      {"type": "WheelchairState", "name": "{N}", "bind": {"brake_l": "{P}brake_l", "brake_r": "{P}brake_r", "arm_l": "{P}arm_l", "arm_r": "{P}arm_r", "hanger_l": "{P}hanger_l", "hanger_r": "{P}hanger_r", "plate_l": "{P}plate_l", "plate_r": "{P}plate_r", "antitip_l": "{P}antitip_l", "antitip_r": "{P}antitip_r", "fold": "{P}fold", "wheel_l": "{P}wheel_l", "wheel_r": "{P}wheel_r", "frame": "{P}frame_r"}, "params": {"transfer_side": "either"}},
+      {"type": "PinLock", "name": "{P}antitip_l_lock", "bind": {"part": "{P}antitip_l", "pin": "{P}latch_antitip_l", "part_range": "{P}antitip_l"}},
+      {"type": "PinLock", "name": "{P}antitip_r_lock", "bind": {"part": "{P}antitip_r", "pin": "{P}latch_antitip_r", "part_range": "{P}antitip_r"}}
+    ]
+  },
+  "white_noise_machine": {
+    "bindings": [
+      {"type": "SpringReturnButton", "name": "{P}power", "bind": {"joint": "{P}power", "spring": "{P}power", "damping": "{P}power"}, "params": {"force": 4.5}},
+      {"type": "OnOffAppliance", "name": "{P}white_noise", "bind": {"button": "{P}power.press_count", "at": "{P}body", "light": "{P}led"}, "params": {"watts": 2.0, "color": [0.16, 0.78, 0.58], "sound_on": "", "sound_off": "", "sound_running": "white_noise", "sound_period_s": 5.0, "running_db": 50.0, "running_db_min": 50.0}}
+    ],
+    "targets": {"led": [{"body": "power", "object": "power_cap", "mask": {"axis": "z", "min": 0.0305, "max": 0.0325, "soft": 0.0002}, "emit": 0.2, "look_only": true}]}
+  },
+  "window_casement_s02w": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}sash0_control", "bind": {"door": "{P}sash0"}},
+      {"type": "Latch", "name": "{P}sash2_control", "bind": {"door": "{P}sash2"}},
+      {"type": "StopDetent", "name": "{P}handle0_control", "bind": {"joint": "{P}handle0", "spring": "{P}handle0", "damping": "{P}handle0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}handle2_control", "bind": {"joint": "{P}handle2", "spring": "{P}handle2", "damping": "{P}handle2"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}restrictor0_control", "bind": {"joint": "{P}restrictor0", "spring": "{P}restrictor0", "damping": "{P}restrictor0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}},
+      {"type": "StopDetent", "name": "{P}restrictor2_control", "bind": {"joint": "{P}restrictor2", "spring": "{P}restrictor2", "damping": "{P}restrictor2"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}}
+    ]
+  },
+  "window_casement_s03f": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}sash0_control", "bind": {"door": "{P}sash0"}},
+      {"type": "StopDetent", "name": "{P}handle0_control", "bind": {"joint": "{P}handle0", "spring": "{P}handle0", "damping": "{P}handle0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}restrictor0_control", "bind": {"joint": "{P}restrictor0", "spring": "{P}restrictor0", "damping": "{P}restrictor0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}}
+    ]
+  },
+  "window_casement_s04w": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}sash0_control", "bind": {"door": "{P}sash0"}},
+      {"type": "Latch", "name": "{P}sash1_control", "bind": {"door": "{P}sash1"}},
+      {"type": "StopDetent", "name": "{P}handle0_control", "bind": {"joint": "{P}handle0", "spring": "{P}handle0", "damping": "{P}handle0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}handle1_control", "bind": {"joint": "{P}handle1", "spring": "{P}handle1", "damping": "{P}handle1"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}restrictor0_control", "bind": {"joint": "{P}restrictor0", "spring": "{P}restrictor0", "damping": "{P}restrictor0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}},
+      {"type": "StopDetent", "name": "{P}restrictor1_control", "bind": {"joint": "{P}restrictor1", "spring": "{P}restrictor1", "damping": "{P}restrictor1"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}}
+    ]
+  },
+  "window_casement_s05s": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}sash0_control", "bind": {"door": "{P}sash0"}},
+      {"type": "Latch", "name": "{P}sash1_control", "bind": {"door": "{P}sash1"}},
+      {"type": "StopDetent", "name": "{P}handle0_control", "bind": {"joint": "{P}handle0", "spring": "{P}handle0", "damping": "{P}handle0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}handle1_control", "bind": {"joint": "{P}handle1", "spring": "{P}handle1", "damping": "{P}handle1"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}restrictor0_control", "bind": {"joint": "{P}restrictor0", "spring": "{P}restrictor0", "damping": "{P}restrictor0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}},
+      {"type": "StopDetent", "name": "{P}restrictor1_control", "bind": {"joint": "{P}restrictor1", "spring": "{P}restrictor1", "damping": "{P}restrictor1"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}}
+    ]
+  },
+  "window_casement_s06e": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}sash0_control", "bind": {"door": "{P}sash0"}},
+      {"type": "Latch", "name": "{P}sash1_control", "bind": {"door": "{P}sash1"}},
+      {"type": "StopDetent", "name": "{P}handle0_control", "bind": {"joint": "{P}handle0", "spring": "{P}handle0", "damping": "{P}handle0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}handle1_control", "bind": {"joint": "{P}handle1", "spring": "{P}handle1", "damping": "{P}handle1"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["unlocked", "locked"], "torque": 0.15}},
+      {"type": "StopDetent", "name": "{P}restrictor0_control", "bind": {"joint": "{P}restrictor0", "spring": "{P}restrictor0", "damping": "{P}restrictor0"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}},
+      {"type": "StopDetent", "name": "{P}restrictor1_control", "bind": {"joint": "{P}restrictor1", "spring": "{P}restrictor1", "damping": "{P}restrictor1"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}}
+    ]
+  },
+  "window_seat": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}bin_0_slide_control", "bind": {"door": "{P}bin_0_slide", "door_spring": "{P}bin_0_slide"}, "params": {"magnet_torque": 0.8, "magnet_range": 0.008, "open_tol": 0.02}},
+      {"type": "Latch", "name": "{P}bin_1_slide_control", "bind": {"door": "{P}bin_1_slide", "door_spring": "{P}bin_1_slide"}, "params": {"magnet_torque": 0.8, "magnet_range": 0.008, "open_tol": 0.02}},
+      {"type": "Latch", "name": "{P}bin_2_slide_control", "bind": {"door": "{P}bin_2_slide", "door_spring": "{P}bin_2_slide"}, "params": {"magnet_torque": 0.8, "magnet_range": 0.008, "open_tol": 0.02}}
+    ]
+  },
+  "window_slider_s02n": {
+    "bindings": [
+      {"type": "Latch", "name": "{P}sash_in_control", "bind": {"door": "{P}sash_in"}},
+      {"type": "Latch", "name": "{P}sash_out_control", "bind": {"door": "{P}sash_out"}},
+      {"type": "StopDetent", "name": "{P}lock_in_control", "bind": {"joint": "{P}lock_in", "spring": "{P}lock_in", "damping": "{P}lock_in"}, "params": {"stops": [0.0, 0.01], "labels": ["unlocked", "locked"], "torque": 2.0}},
+      {"type": "StopDetent", "name": "{P}lock_out_control", "bind": {"joint": "{P}lock_out", "spring": "{P}lock_out", "damping": "{P}lock_out"}, "params": {"stops": [0.0, 0.01], "labels": ["unlocked", "locked"], "torque": 2.0}},
+      {"type": "StopDetent", "name": "{P}stop_control", "bind": {"joint": "{P}stop", "spring": "{P}stop", "damping": "{P}stop"}, "params": {"stops": [0.0, 1.5707963267948966], "labels": ["engaged", "folded"], "torque": 0.05}}
+    ]
+  }
+}

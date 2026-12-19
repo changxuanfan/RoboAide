@@ -9,13 +9,15 @@ import json
 
 import mujoco
 
+from benchmark import objects
+from benchmark.objects.lounge import flexcloth, parcel
+from benchmark.scene import LINEUP_ROBOTS
 from roboaide.harness.backend import MujocoBackend, Registry, container_regions
 from roboaide.harness.stand_in import ScriptedRobot
 
 from . import room
-from .devices import flexcloth, parcel
 
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
+SCENE_ID = "s03"
 SCENE_STATES = list(room.OPTIONS["state"])
 POSTURES = ["floor"] + list(SCENE_STATES)      # "empty": openings without a person (e.g. tap-left-running)
 OBJECTS = []                          # filled from the layout's object rows at import (names the tasks may use)
@@ -129,8 +131,8 @@ def build(scene_state="empty", persona=None, options=None):
     opt.update(options or {})
     if opt["robot"] != "standin" and opt["robot"] not in LINEUP_ROBOTS:
         raise KeyError(f"no robot {opt['robot']!r}; available: standin, {', '.join(LINEUP_ROBOTS)}")
-    # the household (docs/household.md): resident = "none" or one spec / a list of specs "<who>/<opening>@<place>" (benchmark/s03/devices/people.py)
-    from .devices import people
+    # the household (docs/household.md): resident = "none" or one spec / a list of specs "<who>/<opening>@<place>" (benchmark/s03/people.py)
+    from . import people
     specs = [] if opt["resident"] in ("none", None) else ([opt["resident"]] if isinstance(opt["resident"], str) else list(opt["resident"]))
     if opt["sleep"] is None:
         opt["sleep"] = opt["robot"] != "standin"
@@ -139,6 +141,7 @@ def build(scene_state="empty", persona=None, options=None):
     scene = room.build(state=scene_state, raining=bool(opt["raining"]), time=opt["time"], materials_root=opt["materials_root"], hdri_file=opt["hdri_file"],
                        meta_equality=opt["meta_equality"], extra_rows=people.extra_rows(specs), drop=people.cleared(specs),
                        wet_garment=bool(opt["wet_garment"]), lights=opt["lights"])
+    objects.place(scene, opt.get("objects"))
     humans = people.make_humans(specs)
     hs = [h for _, h in humans]
     if hs:                                               # the people's (inactive) settle welds, as the household small scenes have them
@@ -193,10 +196,10 @@ def build(scene_state="empty", persona=None, options=None):
     from roboaide.behaviors import World as SimWorld
 
     from . import bindings
-    B_, FR_, FL_ = bindings.bind(model, data, scene, dict(
+    B_, FR_, FL_ = objects.connect(bindings, model, data, scene, dict(
         light_names=[light["name"] for light in scene["scene"].lights], wiring=(scene.get("shell") or {}).get("wiring")))
     sim = SimWorld(model, data, B_, frames=FR_, fields=FL_)
-    b = S03Backend("s03", model, data, sim, resident or NoResident(), registry(model, data), object_names=list(scene["info"]), members=members,
+    b = S03Backend(SCENE_ID, model, data, sim, resident or NoResident(), registry(model, data), object_names=list(scene["info"]), members=members,
                    fixed_names=FIXTURES + ["shell"])
     if rob is None:
         robot = ScriptedRobot(b)
@@ -227,7 +230,7 @@ def build(scene_state="empty", persona=None, options=None):
         from roboaide.physics import speed  # the shared play tolerance and passive-tree rule
         b.enable_sleep(speed.SLEEP_TOL, threads=int(opt["threads"]))
         speed.passive_trees_may_sleep(model)
-    b.info = dict(scene="s03", state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), robot=opt["robot"], robot_pose=(list(pose) if rob is not None else None),
+    b.info = dict(scene=SCENE_ID, state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), robot=opt["robot"], robot_pose=(list(pose) if rob is not None else None),
                   robot_clear=(None if robot_clear is None else [round(robot_clear[0], 4), *robot_clear[1:]]), sleep=bool(opt["sleep"]),
                   objects_used=len(scene.get("used", ())), images=opt["images"], resident=opt["resident"])
     return b

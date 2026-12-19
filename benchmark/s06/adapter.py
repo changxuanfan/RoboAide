@@ -7,11 +7,12 @@ roboaide/resident/household_poses.py onto S06's own furniture). `build` is the h
 """
 import numpy as np
 
+from benchmark import objects
+
 from . import room
 
 SCENE_ID = "s06"
 OPTIONS = room.OPTIONS
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 # Robot base places in the local frame (x, y, heading deg): just inside the door, the room centre, and one per work zone.
 ROBOT_PLACES = {"door": (0.95, 2.80, 90.0), "room_center": (2.25, 2.30, 180.0), "crib_side": (1.01, 2.81, 270.0),
                 "changing_front": (2.15, 2.45, 90.0), "nursing_corner": (3.25, 1.50, -45.0), "play_mat": (2.20, 1.95, -135.0),
@@ -279,7 +280,7 @@ def _compile(scene, humans, robot, robot_pose):
     return model, data, driver
 
 
-def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=None, mother_only=False, **opening):
+def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=None, mother_only=False, placements=(), **opening):
     """Compile the room of one opening: (model, data, scene). robot = (x, y, heading deg) adds the stand-in's two mocap blocks
     (roboaide.harness.stand_in); a robot name (tool layer)
     is placed at robot_pose (scene['driver']). people=True places the baby and the carer of the opening (passive physical bodies;
@@ -287,6 +288,7 @@ def build_room(robot=None, people=False, robot_pose=None, extra_rows=(), states=
     physics and the bodies). extra_rows / states: a task set-up's rows and device states (room.build)."""
     import mujoco
     scene = room.build(extra_rows=extra_rows, states=states, **opening)
+    objects.place(scene, placements)
     scene["opening_values"], scene["extra_rows"] = dict(opening), list(extra_rows)
     if robot is not None and not isinstance(robot, str):
         from roboaide.harness.stand_in import mocap_xml
@@ -429,7 +431,7 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
         raise ValueError(f"S06 has no robot {opt['robot']!r}")
     from roboaide.robots import clearance
     place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, None) if opt["robot_pose"] is not None else (None, tuple(su["robot_pose"]))
-    model, data, scene = build_room(robot=pose if standin else opt["robot"], robot_pose=pose, people=True, mother_only=(expected == {MOTHER}),
+    model, data, scene = build_room(placements=opt.get("objects"), robot=pose if standin else opt["robot"], robot_pose=pose, people=True, mother_only=(expected == {MOTHER}),
                                     extra_rows=su["rows"], states=su["states"], **su["opening"])
     if place_name is not None and not standin:            # a named place: the nearest clear pose within 0.30 m, or an error
         pose, _ = clearance.spawn_pose(scene["driver"], model, data, pose, name=place_name)
@@ -438,7 +440,7 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
         for body, xyz in pacifier.COMMON.items():
             pacifier.stage(model, data, body, xyz)
         mujoco.mj_forward(model, data)
-    specs, frames, fields = bindings.bind(model, data, scene, dict(time=su["opening"]["time"]))
+    specs, frames, fields = objects.connect(bindings, model, data, scene, dict(time=su["opening"]["time"]))
     sim = World(model, data, specs, frames, fields=fields)
     ports = []
     for (h, body, posture), who in zip(scene["members"], scene["people"]):

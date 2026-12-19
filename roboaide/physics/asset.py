@@ -205,7 +205,13 @@ class Asset:
             if b["parent"]:
                 children[b["parent"]].append(k)
 
-        def rec(k, top):
+        # A mounted bottle can still release its cap. Only explicitly
+        # designated roots are movable when the base is fixed.
+        free_roots = getattr(self, "free_roots", ())
+
+        def rec(k, top, fixed=fixed):
+            if top and k in free_roots:
+                fixed = False
             b = B[k]
             T = np.array(b["T_parent"])
             if top:

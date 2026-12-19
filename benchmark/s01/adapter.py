@@ -15,6 +15,8 @@ import os
 import mujoco
 import numpy as np
 
+from benchmark import objects
+from benchmark.scene import LINEUP_ROBOTS
 from benchmark.shared.care import ResidentPort as ResidentPort
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
@@ -23,6 +25,7 @@ from roboaide.resident.person import Resident
 
 from . import setups
 
+SCENE_ID = "s01"
 SCENE_STATES = ["lying", "semi", "edge", "armchair", "wheelchair"]
 POSTURES = ["floor"] + SCENE_STATES          # what resident.Resident.current_posture() can read from the body
 OBJECTS = ["bedside_table", "blanket_fold", "bowl", "call_button", "chopstick0", "chopstick1", "glasses_case_hard", "hanger_empty", "lidded_cup", "overbed_table",
@@ -168,8 +171,7 @@ class S01Backend(MujocoBackend):
 
 
 def registry(model, data):
-    from benchmark.s01 import room
-    from benchmark.s01.devices import specs
+    from benchmark.s01 import room, specs
     r = Registry()
     bed_y, bed_top = room.BED_Y, room.BED_TOP
     def near_bed(b):                                       # the corner of the bedside table top next to the bed and his upper body (7 cm margin)
@@ -305,6 +307,7 @@ def build(scene_state="lying", persona=None, options=None):
         extras += mop_extras()
 
     def prepare_scene(scene):
+        objects.place(scene, opt.get("objects"))
         for prepare in scene_preparers:
             prepare(scene)
 
@@ -327,7 +330,7 @@ def build(scene_state="lying", persona=None, options=None):
             clearance.spawn_pose(rob, model, data, pose, name=place_name)
     from benchmark.s01 import bindings
     from roboaide.behaviors import World
-    B_, FR_, FL_ = bindings.bind(model, data, scene, {})
+    B_, FR_, FL_ = objects.connect(bindings, model, data, scene, {})
     sim = World(model, data, B_, frames=FR_, fields=FL_)
     if opt["walker_docked"]:
         setups.Mobility.dock_walker(model, data, res.prefix)
@@ -344,7 +347,7 @@ def build(scene_state="lying", persona=None, options=None):
             mujoco.mj_kinematics(model, data)
             wearable.sync()
 
-    b = S01Backend("s01", model, data, sim, ResidentPort(res), registry(model, data), object_names=list(scene["info"]), hold=hold,
+    b = S01Backend(SCENE_ID, model, data, sim, ResidentPort(res), registry(model, data), object_names=list(scene["info"]), hold=hold,
                    fixed_names=FIXTURES + ["s01_room"])
     if scene_setup["worn_cannula"]:
         b.scene_parts = dict(worn_cannula=scene["worn_cannula"])     # it remembers the last pose it laid the hose for: part of a checkpoint
@@ -375,7 +378,7 @@ def build(scene_state="lying", persona=None, options=None):
     if opt["sleep"]:                                   # the setting for real episodes: sleeping of resting bodies, tolerance 5e-3; off for settling and acceptance scripts
         b.enable_sleep(sim_speed.SLEEP_TOL, threads=int(opt["threads"]))
         sim_speed.passive_trees_may_sleep(model)       # the shared rule (no sleep on tendon-tied trees)
-    b.info = dict(scene="s01", lite=bool(opt["lite"]), state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), standin_robot=rob is None,
+    b.info = dict(scene=SCENE_ID, lite=bool(opt["lite"]), state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), standin_robot=rob is None,
                   robot=opt["robot"], sleep=bool(opt["sleep"]), threads=int(opt["threads"]) if opt["sleep"] else 0, objects_used=len(scene.get("used", ())), images=opt["images"])
     if opt.get("mobility_stool_at"):
         setups.Mobility.stage_loaded_stool(b, opt["mobility_stool_at"])
@@ -388,7 +391,6 @@ def build(scene_state="lying", persona=None, options=None):
     return b
 
 
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")      # the four robots (roboaide/robots/tool_layer.py LAYER_ROBOTS)
 
 
 def _make_with_lineup(robot_name, base_pose, scene_state, *, prepare_scene, **kw):

@@ -66,7 +66,7 @@ def compose(time="day", state="lying", lights=None, plan_cut=None):
     if decor_textures:
         look.setdefault("textures", {}).update(decor_textures)
     if preset == "all_on":
-        from benchmark.s01.devices import lights as s01_lights
+        from benchmark.s01 import lights as s01_lights
         look.setdefault("state0", {}).update(s01_lights.visual_state("all_on"))
     return dict(scene=dict(assets=S.mesh, world=S.world, contact=S.contact, equality=S.equality, actuator=S.actuator),
                 look=look, qinit={}, gaps=[], skipped=skipped, cameras={}, build=dict(info=S.info, used=S.used), lights=lights_check("s01", look, preset))

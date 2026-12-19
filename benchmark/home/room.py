@@ -26,10 +26,11 @@ import time as _time
 import mujoco
 import numpy as np
 
-from benchmark import composition as RM
 from benchmark.common import ROLLING_BIT, enable_rolling_floor, load_home
 from roboaide import paths
 from roboaide.physics.model import compile_scene, scene_spec
+
+from . import assembly as RM
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CAMERAS = os.path.join(HERE, "data", "cameras.json")
@@ -113,7 +114,7 @@ def _require_complete_home(rooms, behaviours, meta, worlds):
 
 def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=False, ceilings=True, ground=None,
           extra_spec=None, lamps=None, s01_state="lying", humans=(), openings=None, lights=None, people=None, behaviours=True,
-          home_settled=True, plan_cut=None, settled=None, robot=None, practice=None, *, _prewarm_cast=False):
+          home_settled=True, plan_cut=None, settled=None, robot=None, practice=None, *, objects=(), _prewarm_cast=False):
     """ground: the garden's ground parameters (benchmark.home.shell.home.GROUND by default; randomized_ground(seed) for training).
     extra_spec: a function called with the home MjSpec just before compiling (e.g. roboaide.robots.interface.attach for a robot).
     lamps: None (the lamps of `time`, the rooms' own presets) or a time ("evening"): `time`'s daylight with every lamp that time's
@@ -154,7 +155,9 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
     # ---- base: S01 as published + the shell + the home's cameras
     if plan_cut:
         ceilings = False
-    s01 = RM.local("s01", time, state=s01_state, plan_cut=plan_cut, **({"lights": lights} if lights else {}))
+    from benchmark.objects import group
+    additions = group(objects, ("s01", *rooms))
+    s01 = RM.local("s01", time, state=s01_state, lights=lights, plan_cut=plan_cut, objects=additions.get("s01"))
     t1 = _time.time()
     sh = shell_build("home", near_field=near_field, ceilings=ceilings, ground=ground, plan_cut=plan_cut)
     S = RowScene(selfcollide=_room_selfcollide())
@@ -186,7 +189,10 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
         info = dict(prefix=f"{r}/", origin=[ox, oy], opening=dict((openings or {}).get(r) or {}))
         ta = _time.time()
         try:
-            loc = RM.local(r, time, **({"plan_cut": plan_cut} if r == "s04" else {}), **dict(((openings or {}).get(r) or {}), **({"lights": lights} if lights else {})))
+            settings = dict((openings or {}).get(r) or {})
+            if lights:
+                settings["lights"] = lights
+            loc = RM.local(r, time, plan_cut=plan_cut, objects=additions.get(r), **settings)
             if "error" in loc:
                 raise RuntimeError(loc["error"])
             child = scene_spec(loc["scene"])
@@ -245,7 +251,7 @@ def build(time="day", rooms=ORDER, near_field=True, check_rooms=True, verbose=Fa
     if behaviours:                                        # the rooms' behaviours on the home model, primed (benchmark/home/bindings.py)
         from benchmark.home import bindings as behaviors
         tb = _time.time()
-        worlds, meta["behaviours"] = behaviors.attach(model, data, locs, dict(time=time, lights=lights, openings=openings, practice=practice,
+        worlds, meta["behaviours"] = behaviors.attach(model, data, locs, dict(time=time, lights=lights, openings=openings, practice=practice, base=s01,
                                                                         wiring=(sh.get("meta") or {}).get("wiring")), rooms=("s01",) + tuple(rooms))
         meta["timing"]["behaviours_s"] = round(_time.time() - tb, 2)
     _require_complete_home(rooms, behaviours, meta, worlds)
@@ -518,6 +524,8 @@ def _look(model, s01, sh, locs, home, time, shell_looks=()):
         look["assets"] = list(look.get("assets", [])) + L["assets"]
         look["lights"] = list(look.get("lights", [])) + L["lights"]
         look.setdefault("targets", {}).update(L["targets"])
+        if "object_displays" in L:
+            look.setdefault("object_displays", {}).update(L["object_displays"])
         look.setdefault("state0", {}).update(L["state0"])
         look.setdefault("textures", {}).update(L["textures"])
         look.setdefault("images", {}).update(L["images"])

@@ -6,8 +6,8 @@ tank's floor area (level in metres = volume / floor area, as in the real tank).
 """
 import math
 
-from benchmark.s05.devices import room_behaviors  # noqa: F401  (registers the S05 behaviour types)
-from benchmark.s05.devices.mechanisms_spec import Proto, body, box, cyl, frame, free, joint, sphere
+from benchmark.objects.children import room_behaviors  # noqa: F401  (registers the S05 behaviour types)
+from benchmark.objects.children.mechanisms_spec import Proto, body, box, cyl, frame, free, joint, sphere
 from roboaide.physics import materials
 
 HX, HY, H = 0.315, 0.147, 0.36

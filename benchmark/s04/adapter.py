@@ -2,6 +2,10 @@
 
 import numpy as np
 
+from benchmark import objects
+from benchmark.objects.bathroom.shower import bind_shower
+from benchmark.objects.bathroom.towel import FlexTowel
+from benchmark.scene import LINEUP_ROBOTS
 from benchmark.shared.care import ResidentPort
 from roboaide.behaviors import World
 from roboaide.harness.backend import MujocoBackend, Registry
@@ -10,13 +14,13 @@ from roboaide.render.agent_view import BlenderImages
 from roboaide.robots import tool_layer
 
 from . import bindings, room, setups
-from .devices.shower import bind_shower
-from .devices.towel import FlexTowel
 
+SCENE_ID = "s04"
+SCENE_STATES = list(room.openings())
 FIXTURES = ("room_shell", "shower_seat", "shower_mount", "shower_column", "vanity")
 NAMES = dict(objects=["wheelchair", "shower_handle"], fixtures=list(FIXTURES),
              frames=[], regions=[], levels={}, places=[], postures=["floor", "wheelchair", "toilet", "shower_seat"],
-             scene_states=list(room.openings()), tool_profiles=["standard", ScriptedRobot.PROFILE],
+             scene_states=SCENE_STATES, tool_profiles=["standard", ScriptedRobot.PROFILE],
              obs_prefixes=["wheelchair.", "@liquid.", "door_bath."])
 NAMES["objects"].extend(setups.PROVISIONS)
 NAMES["frames"].append(setups.SEATED_REFERENCE_FRAME)
@@ -25,7 +29,7 @@ NAMES["frames"].append(setups.SEATED_REFERENCE_FRAME)
 class S04BlenderImages(BlenderImages):
     @staticmethod
     def _state(backend):
-        from .devices.vessels import fit_dipper_water
+        from benchmark.objects.bathroom.vessels import fit_dipper_water
 
         state = BlenderImages._state(backend)
         return fit_dipper_water(state, backend) if state else state
@@ -53,7 +57,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
     opt.update(options or {})
     if opt["setup"] != "prepare-shower":
         raise ValueError(f"S04 has no setup {opt['setup']!r}")
-    if opt["robot"] != "standin" and opt["robot"] not in tool_layer.LAYER_ROBOTS:
+    if opt["robot"] != "standin" and opt["robot"] not in LINEUP_ROBOTS:
         raise ValueError(f"S04 has no robot {opt['robot']!r}")
 
     standin = opt["robot"] == "standin"
@@ -61,8 +65,8 @@ def build(scene_state="wheelchair", persona=None, options=None):
     model, data, resident, scene, driver = room.compile_occupied(
         robot=None if standin else opt["robot"], robot_pose=opt["robot_pose"],
         asleep=bool(opt["resident_asleep"]), hands=hands, standin=standin, lighting_time=opt["lighting_time"],
-        opening=scene_state, lights=opt["lights"] if isinstance(opt.get("lights"), str) else None)
-    rows, frames, fields = bindings.bind(model, data, scene, dict(
+        opening=scene_state, objects=opt.get("objects"), lights=opt["lights"] if isinstance(opt.get("lights"), str) else None)
+    rows, frames, fields = objects.connect(bindings, model, data, scene, dict(
         time=opt["lighting_time"], opening=scene_state, lights=opt.get("lights")))
     sim = World(model, data, rows, frames, fields=fields)
 
@@ -70,7 +74,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
     reg = Registry(static=NAMES, frames={
         setups.SEATED_REFERENCE_FRAME: lambda _: (seated, np.eye(3)),
     })
-    backend = S04Backend("s04", model, data, sim, ResidentPort(resident), reg, object_names=scene["info"],
+    backend = S04Backend(SCENE_ID, model, data, sim, ResidentPort(resident), reg, object_names=scene["info"],
                          fixed_names=FIXTURES)
     backend.attach_robot(ScriptedRobot(backend) if standin else tool_layer.LineupLayer(driver, backend=backend))
     backend.shower = bind_shower(model, data)
@@ -100,7 +104,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
     if sleep:
         backend.enable_sleep(threads=int(opt["threads"]))
         room.allow_sleep(model)
-    backend.info = dict(scene="s04", state=scene_state, setup=opt["setup"], robot=opt["robot"], standin_robot=standin,
+    backend.info = dict(scene=SCENE_ID, state=scene_state, setup=opt["setup"], robot=opt["robot"], standin_robot=standin,
                         sleep=sleep, threads=int(opt["threads"]) if sleep else 0, images=images,
                         n_body=int(model.nbody), n_geom=int(model.ngeom))
     return backend

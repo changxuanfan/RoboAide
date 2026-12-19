@@ -2,8 +2,8 @@
 import unittest
 
 from benchmark.common import _READOUTS, device_rows
+from benchmark.objects.children import room_behaviors  # noqa: F401
 from benchmark.s05 import room
-from benchmark.s05.devices import room_behaviors  # noqa: F401
 from roboaide.behaviors import TYPES, Behavior
 from roboaide.behaviors.library.load_bearing_aids import bindings_suction_bar
 

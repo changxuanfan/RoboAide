@@ -101,3 +101,15 @@ class RiceCooker(Behavior):
         s["energy_j"] += w * dt
         return dict(led_cook=[1.0, 1.0, 0.35, 0.1] if s["mode"] in ("heating", "simmer") else 0.0,
                     led_warm=[1.0, 1.0, 0.7, 0.2] if s["mode"] == "keep_warm" else 0.0)
+
+
+def rice_cooker_rows(p="rice_cooker", pot="rc_pot"):
+    """Rice cooker (the bench's binding on the placed cooker): release paddle, Cook and Off keys (spring-return), the lid
+    Latch released by the paddle, the inner pot as a LiquidContainer (water and rice volumes, heated through the heat field), and the
+    RiceCooker programme (pot sensor, lid interlock, dry-pot cut-out, heat / simmer / keep warm)."""
+    B = []          # the paddle / Cook / Off key rows are in rice_cooker_cream's object.json
+    B.append(dict(name=p, type="RiceCooker", bind=dict(lid_closed=f"{p}_lid_latch.latched", sensor=f"{p}_sensor", cook=f"{p}_cook_btn.pressed",
+                                                       off=f"{p}_off_btn.pressed", water_l=f"{pot}.volume_l", pot_temp=f"{pot}.temp_c",
+                                                       led_cook=f"{p}_led_cook", led_warm=f"{p}_led_off"),
+                  params=dict(pot=pot)))
+    return B

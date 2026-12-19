@@ -101,7 +101,27 @@ def asset_instances(model):
     return {p: a for p, a in sorted(out.items())}
 
 
-def asset_rows(model, room_rows=(), subs=None):
+def templates(meta, name, subs=None):
+    """A fresh copy per instance, with identifiers expanded only in string values."""
+    prefix = name + "_"
+    def expand(value):
+        if isinstance(value, str):
+            value = value.replace("{P}", prefix).replace("{N}", name)
+            for token, target in (subs or {}).items():
+                value = value.replace(token, target)
+            return value
+        if isinstance(value, list):
+            return [expand(item) for item in value]
+        if isinstance(value, dict):
+            return {k: expand(v) for k, v in value.items()}
+        return value
+
+    frames = {prefix + k: dict(body=prefix+fr["body"], pos=list(fr["pos"]), quat=list(fr.get("quat", [1, 0, 0, 0])))
+              for k, fr in (meta.get("frames") or {}).items()}
+    return device_rows(expand(meta.get("bindings") or [])), frames
+
+
+def asset_rows(model, room_rows=(), subs=None, *, exclude=()):
     """The behaviour rows of every placed instance whose asset's object.json has `bindings` ({P} is the instance prefix + "_", {N}
     the instance prefix itself, for a row named after the whole object; subs
     gives the room's other placeholders, e.g. {"{AC}": "living_ac_tower_"}), and the asset's named frames as '<prefix>_<name>'.
@@ -115,15 +135,13 @@ def asset_rows(model, room_rows=(), subs=None):
     from roboaide.physics.asset import description
     rows, frames = [], {}
     for pre, a in asset_instances(model).items():
-        mt = description(a)
-        P = pre + "_"
-        for k, fr in (mt.get("frames") or {}).items():
-            if room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, P + fr["body"]) >= 0:
-                frames[P + k] = dict(body=P + fr["body"], pos=fr["pos"], quat=fr.get("quat", [1, 0, 0, 0]))
-        txt = json.dumps(mt.get("bindings") or []).replace("{P}", P).replace("{N}", pre)
-        for k, v in (subs or {}).items():
-            txt = txt.replace(k, v)
-        rows += [(P, r) for r in json.loads(txt)]
+        if pre in exclude:
+            continue
+        local, points = templates(description(a), pre, subs)
+        for k, fr in points.items():
+            if room_view.name2id(model, mujoco.mjtObj.mjOBJ_BODY, fr["body"]) >= 0:
+                frames[k] = fr
+        rows.extend((pre+"_", r) for r in local)
     bound = {r["name"] for r in room_rows}
     claimed = {t for r in room_rows for t in _outputs(r, TYPES)}
     names = {r["name"] for _, r in rows} | bound

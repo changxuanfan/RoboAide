@@ -7,8 +7,8 @@ import mujoco
 import numpy as np
 
 from benchmark.home import bindings as behaviors
-from benchmark.s04.devices.wash import S04VanityBasin
-from benchmark.s05.devices.room_behaviors import S05SlotIndex
+from benchmark.objects.bathroom.wash import S04VanityBasin
+from benchmark.objects.children.room_behaviors import S05SlotIndex
 from roboaide.behaviors.core import World
 from roboaide.behaviors.devices import AirConditioner, SealedCap, ThreadedCap
 from roboaide.behaviors.fields import SignalField

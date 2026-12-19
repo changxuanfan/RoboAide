@@ -90,7 +90,8 @@ def _room_bindings(room, model, data, loc, ctx):
     local = dict(home=True, time=ctx.get("time", "day"), lights=ctx.get("lights"),
                  light_names=loc.get("light_names"), wiring=(ctx.get("wiring") or {}).get(room),
                  opening=(ctx.get("openings") or {}).get(room, {}).get("opening", "wheelchair"))
-    return import_module(f"benchmark.{room}.bindings").bind(model, data, loc, local)
+    from benchmark.objects import connect
+    return connect(import_module(f"benchmark.{room}.bindings"), model, data, loc, local)
 
 
 _WHO = re.compile(r"behaviour (\S+?) \(")
@@ -307,7 +308,7 @@ def _attach(model, data, locs, ctx, rooms, batch):
         before = _snap(model, data)
         try:
             if r == "s01":
-                B, FR, FL = _room_bindings(r, model, data, locs.get(r, {}), ctx)
+                B, FR, FL = _room_bindings(r, model, data, ctx.get("base", {}), ctx)
             else:
                 view = views[r]
                 B, FR, FL = _room_bindings(r, view, view.data_view(data), locs[r], ctx)

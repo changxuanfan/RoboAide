@@ -112,12 +112,10 @@ class Scene:
     def bind_templates(self, row):
         name = row.get("name") or row["object"]
         a = self.used[name]
-        txt = json.dumps(a.meta.get("bindings", []))
-        for k, v in dict(row["bind"], P=name + "_").items():
-            txt = txt.replace("{" + k + "}", v)
-        self.bindings += json.loads(txt)
-        for fname, fr in (a.meta.get("frames") or {}).items():          # the asset's named frames, under the instance prefix
-            self.frames[name + "_" + fname] = dict(body=name + "_" + fr["body"], pos=list(fr["pos"]), quat=list(fr["quat"]))
+        from benchmark.common import templates
+        rows, frames = templates(a.meta, name, {"{" + k + "}": v for k, v in row["bind"].items()})
+        self.bindings.extend(rows)
+        self.frames.update(frames)
 
     def camera(self, row):
         name, pos, target = row["camera"], row["pos"], row["target"]
@@ -229,9 +227,9 @@ def standin_shell(S):
 
 
 def device(S, fn, name, xy, yaw=0.0, z=0.0, q=None, **kw):
-    """A finished device with its mechanism (benchmark/s05/devices/mechanisms.py): the published asset placed under the instance name, plus
+    """A finished device with its mechanism (benchmark/objects/children/mechanisms.py): the published asset placed under the instance name, plus
     what the description cannot carry (spring-column mattress, behaviour bindings, named frames)."""
-    from benchmark.s05.devices import mechanisms
+    from benchmark.objects.children import mechanisms
     p = getattr(mechanisms, fn)(name, pos=(xy[0], xy[1], z), yaw=yaw, **kw)
     a = Asset(p.info["asset"])
     if a.name not in S._seen:
@@ -418,9 +416,8 @@ def tune_bindings(rows):
     """In place on the room's binding rows; returns them. Keys own a 3.5 N return spring (AC remote keys 1-2 N before); the lamp buttons
     3.5 N; wall rockers 0.06 N m (24.1 mm press face) and the small rockers by press lever; radio and railway detents; the craft
     cabinet's crossbolt holds 3 N; and the bedside radio gets its S05Radio state (power by the volume knob, band, station, sound)."""
+    from benchmark.objects.children import room_behaviors  # noqa: F401  registers S05Radio
     from roboaide.behaviors.devices import tune_keys
-
-    from .devices import room_behaviors  # noqa: F401  registers S05Radio
     tune_keys(rows)
     names = {b.get("name") for b in rows}
     for b in rows:

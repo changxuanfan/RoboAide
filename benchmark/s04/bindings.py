@@ -9,16 +9,15 @@ import mujoco
 
 import roboaide.behaviors.library  # noqa: F401  (ToiletFlush, SoftClose, FloorDrain, SuctionCup, ...)
 from benchmark.common import asset_rows, device_rows
+from benchmark.objects import hardware  # noqa: F401
+from benchmark.objects.bathroom import (
+    column,  # noqa: F401  (registers S04ThermoShower)
+    wash,  # noqa: F401  (registers S04VanityBasin)
+)
+from benchmark.objects.bathroom import soap as _soap  # noqa: F401  (registers S04HandSoap)
 from roboaide import room_view
 from roboaide.behaviors import devices
 from roboaide.physics.asset import description
-
-from .devices import (
-    column,  # noqa: F401  (registers S04ThermoShower)
-    hardware,  # noqa: F401  (door, paper dispenser and towel rail)
-    wash,  # noqa: F401  (registers S04VanityBasin)
-)
-from .devices import soap as _soap  # noqa: F401  (registers S04HandSoap)
 
 # instance name -> published asset, for the frames the bindings read (vanity, tap, shower column and hand shower)
 FRAMED = {"shower_drain": "drain_linear_serviced", "vanity": "vanity_terrazzo_accessible", "tap": "tap_basin_lever", "shower_column": "shower_column_thermostatic",
@@ -73,7 +72,7 @@ def rail_switch(name, joint, on):
     return rocker_switch(name, joint, on, SMALL_ROCKER_TORQUE["rail_heat"], ROCKER_ON_SIDE["rail_heat"])
 
 
-def frames(model=None):
+def frames(model=None, *, exclude=()):
     """Named frames the bindings use, from the published assets' own frames (instance prefix added). With the model, also the frames
     of every placed instance whose object.json has bindings (benchmark.common.asset_rows, '<prefix>_<frame>')."""
     soap = description(SOAP_ASSET)["frames"]["outlet"]
@@ -97,7 +96,7 @@ def frames(model=None):
                 for key, f in description(obj)["frames"].items():
                     out[f"{inst}_{key}"] = dict(f, body=f"{inst}_{f['body']}")
     if model is not None:
-        out.update({k: v for k, v in asset_rows(model)[1].items() if k not in out})
+        out.update({k: v for k, v in asset_rows(model, exclude=exclude)[1].items() if k not in out})
     return out
 
 
@@ -235,7 +234,7 @@ CATCHES = ([(f"linen_cabinet_door_{d}", 1.2, 0.02) for d in ("le", "lw", "ue", "
                                         "vanity_drawer_top", "vanity_drawer_bottom")])
 
 
-def make(model, lighting_mode, preset=None):
+def make(model, lighting_mode, preset=None, *, exclude=()):
     """The binding list for the room as built."""
     out = devices.bindings_wheelchair("wheelchair", cushion="wheelchair_cushion")
     door = dict(name="door_bath", type="Latch", bind=dict(door="bath_door_door"))
@@ -384,7 +383,7 @@ def make(model, lighting_mode, preset=None):
     # the asset's cord spring), flip lids hold >= 2 N at the edge
     # every placed object's own behaviours, from its object.json (the lotion pump's screw cap: the head cannot be pressed with the
     # cap on), except the rows the room binds itself (benchmark.common.asset_rows; their frames come with frames(model))
-    out += asset_rows(model, out)[0]
+    out += asset_rows(model, out, exclude=exclude)[0]
     from roboaide.behaviors.devices import tune_keys
     tune_keys(out, keep=("pull", "cord"))
     for j, v in (("f_mc_shelf1_e_1_lid", 0.14),                                       # hearing case 70 mm
@@ -399,4 +398,5 @@ def bind(m, d, loc, ctx):
     opening = ctx.get("opening", "wheelchair")
     lights = ctx.get("lights") if isinstance(ctx.get("lights"), str) else room.openings().get(opening, {}).get("lights")
     mode = room.lighting_mode(ctx.get("time", "day"))
-    return make(m, mode, lights), frames(m), {"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}}
+    exclude = loc.get("instances", ())
+    return make(m, mode, lights, exclude=exclude), frames(m, exclude=exclude), {"clock": {"start": "06:50"}, "liquid": {}, "light": {"zones": ["bath"]}}

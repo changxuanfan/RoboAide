@@ -9,14 +9,15 @@ import copy
 import mujoco
 import numpy as np
 
+from benchmark import objects
 from benchmark.s05 import room
+from benchmark.scene import LINEUP_ROBOTS
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
 
 SCENE_ID = "s05"
 POSTURES = ["floor"] + [p for p in room.OPTIONS["posture"] if p != "absent"]
 SCENE_STATES = list(room.OPTIONS["posture"])
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 
 # Places a robot can go to (x, y, heading deg), local frame. Design targets of the zone plan.
 ROBOT_PLACES = {
@@ -124,6 +125,7 @@ def build(scene_state="absent", persona=None, options=None):
     if opt["images"] is None:
         opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
     sc = room.build(posture=scene_state, time=opt["time"], adult=bool(opt["adult"]))
+    objects.place(sc, opt.get("objects"))
     search = opt.get("helicopter_search", False)
     occupied = search or opt.get("s05_child", False)
     humans = []
@@ -165,7 +167,7 @@ def build(scene_state="absent", persona=None, options=None):
     if rob is not None and place_name is not None:
         pose, _ = clearance.spawn_pose(rob, model, data, pose, name=place_name)
     from . import bindings
-    rows, frames, fields = bindings.bind(model, data, sc, {})
+    rows, frames, fields = objects.connect(bindings, model, data, sc, {})
     sim = World(model, data, rows, frames, fields=fields)
     backend = SearchBackend if search else MujocoBackend
     b = backend(SCENE_ID, model, data, sim, res, registry(sc["cameras"]), object_names=sorted(sc["used"]),

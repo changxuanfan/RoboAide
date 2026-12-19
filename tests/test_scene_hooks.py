@@ -11,9 +11,9 @@ import numpy as np
 import yaml
 
 from benchmark.home import practice_guard
+from benchmark.objects.bathroom.towel import FlexTowel
 from benchmark.s03 import adapter as lounge
 from benchmark.s04 import adapter as bath
-from benchmark.s04.devices.towel import FlexTowel
 from benchmark.s05 import helicopter
 from benchmark.s06 import adapter as nursery
 from roboaide import catalog

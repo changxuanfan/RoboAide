@@ -259,7 +259,7 @@ def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
     S.meta_equality = meta_equality
     S.state = state
     for row in list(layout(state=state, raining=raining, time=time)) + list(extra_rows):     # extra_rows: an opening's people furniture
-        if row.get("name") in drop:                      # drop: rows an opening's person displaced (benchmark/s03/devices/people.CLEAR)
+        if row.get("name") in drop:                      # drop: rows an opening's person displaced (benchmark/s03/people.CLEAR)
             continue
         S.add(row)
     # library.entry_and_porch constraints (roboaide.behaviors.library.entry_and_porch): the phone cord pinned to the base socket, the mailbox key welds (inactive)
@@ -283,8 +283,8 @@ def build(state="empty", raining=False, time="day", exposure=0.8, sun=True,
         for inst in sorted(S.used):
             if inst.startswith("laundry_") and f'<body name="{inst}_hanger"' in S.world:
                 S.contact += f'<exclude body1="crank_rack_carrier" body2="{inst}_hanger"/>'
-    if wet_garment:                                      # the drying-pole task's flex garment (benchmark/s03/devices/flexcloth.py), that opening only
-        from .devices import flexcloth
+    if wet_garment:                                      # the drying-pole task's flex garment (benchmark/objects/lounge/flexcloth.py), that opening only
+        from benchmark.objects.lounge import flexcloth
         S.world += flexcloth.xml()
     if "wheelchair_cushion" in S.used:                   # the old person's S01 wheelchair cushion: S01's spring columns (benchmark/shared/soft.py, read only)
         from benchmark.shared import soft

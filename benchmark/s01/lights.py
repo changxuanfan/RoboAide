@@ -2,7 +2,7 @@
 exactly one light on 5-10 %, never all dark). The lights and the one_on choices are data/lights.json; this module turns a preset into
 the visual state the renderer reads (the same keys as roboaide.render.presets.NIGHT_CASES), to be put over an opening's state.
 
-    from benchmark.s01.devices import lights
+    from benchmark.s01 import lights
     lights.visual_state("all_on")                  # every light of the spec on
     lights.visual_state("one_on", "lamp_bedside")  # only the bedside lamp
 Glows (night light, screens, LEDs) are not lights of the spec and are left as the opening has them."""

@@ -69,7 +69,7 @@ class S05BoltLatch(Behavior):
     """Craft drawer crossbolt: the bolt is a real slide on the drawer; thrown, its tip slides behind a keeper bar on the carcass
     (outside the drawer's width), and a pull on the drawer is stopped by the bolt's contact with that bar. This only reads the
     state. latched: drawer shut and the bolt's tip in the keeper by at least `engaged`, which the binding sets from the asset's
-    keeper geometry (benchmark/s05/devices/mechanisms.py bolt_engaged); there is no default."""
+    keeper geometry (benchmark/objects/children/mechanisms.py bolt_engaged); there is no default."""
     inputs = dict(drawer=In("joint_pos", "drawer slide (0 shut, travel outwards)"), bolt=In("joint_pos", "bolt slide (0 retracted)"))
     outputs = {}
     observables = dict(closed=Obs("bool", "", "drawer shut"), latched=Obs("bool", "", "bolt pin in the keeper with the drawer shut"),

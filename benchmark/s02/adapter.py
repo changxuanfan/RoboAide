@@ -15,7 +15,10 @@ import os
 
 import mujoco
 
+from benchmark import objects
 from benchmark.common import wheel_rolling
+from benchmark.s02 import breakfast
+from benchmark.scene import LINEUP_ROBOTS
 from roboaide.behaviors import World
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
@@ -23,10 +26,8 @@ from roboaide.physics import model as physics
 from roboaide.resident.person import Resident
 
 from . import bindings, room
-from .devices import breakfast
 
 SCENE_ID = "s02"
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 SCENE_STATES = list(room.openings())
 DEFAULT_OPTIONS = dict(massing=False)
 
@@ -152,6 +153,7 @@ def build(scene_state="empty", persona=None, options=None):
         raise KeyError(f"no robot {opt['robot']!r}; available: standin, {', '.join(LINEUP_ROBOTS)}")
     scene = room.build(opening=scene_state, massing=bool(opt["massing"]), time=opt["time"], gate=bool(opt["gate"]),
                        lights=opt["lights"])
+    objects.place(scene, opt.get("objects"))
     from roboaide.robots import clearance
     place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, DEFAULT_PLACE.get(scene_state, "entry"))
     rob = None
@@ -188,7 +190,7 @@ def build(scene_state="empty", persona=None, options=None):
     robot_clear = None
     if rob is not None and place_name is not None:      # the default or a named place: the nearest clear pose within 0.30 m, or an error
         pose, robot_clear = clearance.spawn_pose(rob, model, data, pose, spawn_floors(model, data), place_name)
-    b_rows, frames, fields = bindings.bind(model, data, scene, dict(
+    b_rows, frames, fields = objects.connect(bindings, model, data, scene, dict(
         light_names=[light["name"] for light in scene["scene"].lights], wiring=(scene.get("shell") or {}).get("wiring")))
     sim = World(model, data, b_rows, frames=frames, fields=fields)
     b = KitchenBackend(SCENE_ID, model, data, sim, resident, registry(scene["cameras"]), object_names=list(scene["info"]),

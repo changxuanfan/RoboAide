@@ -99,3 +99,14 @@ class FridgeFreezer(Behavior):
         s.update(doors_open_deg=dg, drawers_out_m=dm, sealed=sealed, fridge_sealed=f_ok, freezer_sealed=z_ok, ajar=ajar, alarm=alarm,
                  fridge_c=fc, freezer_c=zc, light=light, display=self._text(fc, zc, alarm))
         return dict(light=[1.0, 0.97, 0.92, 1.0] if light else 0.0, display=s["display"])
+
+
+
+def drawers(name, stem=None):
+    """Magnetic gaskets hold the three freezer drawers shut at 25 N."""
+    rows = []
+    for i in (1, 2, 3):
+        joint = f"{name}_drawer_{i}"
+        rows.append(dict(name=f"{stem or name}_gasket_{i}", type="Latch", bind=dict(door=joint, door_spring=joint),
+                         params=dict(magnet_torque=25., magnet_range=.004)))
+    return rows

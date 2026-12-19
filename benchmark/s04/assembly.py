@@ -84,7 +84,7 @@ def compose(time="day", opening="wheelchair", lights=None, plan_cut=None):
     look = m.lighting(S.looks, time, lights) if lights else m.lighting(S.looks, time)
     look = dict(assets=look["assets"], lights=_sky_free(look["lights"]), targets=look.get("targets", {}), state0=look.get("state0", {}))
     if getattr(S, "shell_finishes", None):               # room.build: the standin's kit finishes (travertine, marble, limestone, glass)
-        from benchmark.s04.devices import shell_standin
+        from benchmark.s04 import shell_standin
         try:
             look["textures"] = shell_standin.textures(S.shell_finishes)
         except (OSError, KeyError) as e:

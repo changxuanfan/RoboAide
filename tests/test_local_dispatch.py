@@ -8,10 +8,10 @@ import pytest
 from benchmark.home import bindings as behaviors
 from benchmark.objects.appliances import Dishwasher
 from benchmark.objects.fridge import FridgeFreezer
+from benchmark.objects.hardware import S04RailDamper
+from benchmark.objects.indicators import CircuitIndicator
+from benchmark.objects.lounge.intercom import Intercom
 from benchmark.objects.microwave import MicrowaveOven
-from benchmark.s02.devices.indicators import CircuitIndicator
-from benchmark.s03.devices.intercom import Intercom
-from benchmark.s04.devices.hardware import S04RailDamper
 from roboaide.behaviors.core import World
 from roboaide.behaviors.devices import Lamp, Television
 from roboaide.behaviors.events import watch_poses

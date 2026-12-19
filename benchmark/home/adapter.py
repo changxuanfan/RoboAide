@@ -4,6 +4,7 @@ import math
 import mujoco
 from scipy.spatial.transform import Rotation
 
+from benchmark.scene import LINEUP_ROBOTS
 from roboaide.behaviors.core import Timeline
 from roboaide.behaviors.fields import SoundField
 from roboaide.harness.backend import MujocoBackend, Registry
@@ -19,7 +20,6 @@ from .openings import CASTS, awake
 from .passage import CART, LOAD
 
 SCENE_ID = "home"
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")
 SCENE_STATES = ["wheelchair", *CASTS]
 PLACES = {"passage": (-0.31, 5.025, -155.), "side_aisle": (-1.28, 4.10, -90.), "west_aisle": (-2.02, 4.055, 90.)}
 NAMES = dict(objects=["wheelchair", "wheelchair_cushion", "s02/trolley", "s02/bread_roll",
@@ -287,7 +287,7 @@ def build(scene_state="wheelchair", persona=None, options=None):
 
     built = home.build(time=opt["time"], lights=opt["lights"], people=CASTS.get(scene_state, CASTS["x02"]),
                        check_rooms=False, robot=robot, extra_spec=blocks if robot is None else None,
-                       practice=opt.get('practice'), _prewarm_cast=True)
+                       practice=opt.get('practice'), objects=opt.get('objects'), _prewarm_cast=True)
     b = _backend(built)
     if "depth_threads" in opt:
         b.depth_threads = int(opt["depth_threads"])

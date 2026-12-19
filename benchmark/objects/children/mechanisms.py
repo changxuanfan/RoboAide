@@ -8,8 +8,8 @@ geometry, masses and looks changed.
 import math
 import os
 
-from benchmark.s05.devices import room_behaviors  # noqa: F401
-from benchmark.s05.devices.mechanisms_spec import Proto, body, box, free
+from benchmark.objects.children import room_behaviors  # noqa: F401
+from benchmark.objects.children.mechanisms_spec import Proto, body, box, free
 from roboaide import paths  # noqa: F401
 from roboaide.physics import selfcollide, soft_surface
 from roboaide.physics.asset import Asset
@@ -29,10 +29,7 @@ def _place(name, prefix, pos=(0, 0, 0), yaw=0.0, fixed=True, mass=None):
 
 
 def _selfcollide():
-    if SELFCOLLIDE:
-        return SELFCOLLIDE
-    from benchmark.s05 import room
-    return room.SELFCOLLIDE_READ
+    return SELFCOLLIDE
 
 
 def _insert(xml, body_name, inner):
@@ -374,7 +371,7 @@ def aquarium(P="aquarium", pos=(0.0, 0.0, 0.644), yaw=0.0, feeder=True):
 
     import numpy as np
 
-    from benchmark.s05.devices import aquarium as AQ
+    from benchmark.objects.children import aquarium as AQ
     a, xml, contact, eq = _place("aquarium_tank", P, pos, yaw, fixed=True)
     vol = AQ.AREA * AQ.WATERLINE * 1e3
     b = [dict(name=f"{P}_lid", type="CaseLid", bind=dict(lid=f"{P}_lid_hinge"), params=dict(closed_deg=2.0, open_deg=30.0)),
