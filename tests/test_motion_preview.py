@@ -183,8 +183,8 @@ class LumenPlayback(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         exp = Mock()
         exp.camera.return_value = dict(pos=[1, 2, 3])
-        exp.write_frame.side_effect = lambda data, path: Path(path).write_bytes(b"poses")
-        impl = NS(path=root, br=NS(exp=exp), _draw=Mock(return_value=b"jpeg"))
+        exp.frame_arrays.return_value = {"pose": 1}
+        impl = NS(path=root, exp=exp, _draw=Mock(return_value=b"jpeg"))
         b = NS(data=object(), sim=NS(visual_state={}))
         for t, value in ((.1, 1), (.15, 0), (.156, 1)):
             b.sim.visual_state = {"emission:lamp": value}

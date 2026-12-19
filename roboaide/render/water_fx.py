@@ -116,14 +116,18 @@ def splash(center, r_jet, v_land, onto="water", phase=0.0, n_drops=16, rings=3):
         faces.append([a, b, b + fk, a + fk])
     foam_faces = list(range(foam_face0, len(faces)))
     # spreading rings on water, a radial sheet on a solid surface
-    for m in range(rings):
+    # A shallow, broken capillary wave fades with distance. A dry
+    # surface gets just the wet collar instead of concentric target rings.
+    for m in range(rings if onto == "water" else 0):
         rad = crown * (1.6 + 1.3 * m + 0.6 * ((phase * 0.37 + m * 0.31) % 1.0))
-        w = rad * 0.08
+        w = rad * 0.042 / (1 + .6 * m)
         hz = 0.0009 / (1 + m) if onto == "water" else 0.0004
         base = len(verts)
         for i in range(48):
             t = 2 * math.pi * i / 48
-            for rr, z in ((rad - w, 0.0), (rad, hz), (rad + w, 0.0)):
+            crest = rad * (1. + .04 * math.sin(5*t + phase) + .025 * math.cos(9*t + m))
+            width = w * (.6 + .4 * math.cos(4*t - phase + m))
+            for rr, z in ((crest - width, 0.0), (crest, hz), (crest + width, 0.0)):
                 verts.append([c[0] + rr * math.cos(t), c[1] + rr * math.sin(t), c[2] + z + 0.0002])
         for i in range(48):
             a, b = base + 3 * i, base + 3 * ((i + 1) % 48)

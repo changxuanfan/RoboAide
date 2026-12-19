@@ -191,6 +191,11 @@ class Exporter:
         return out, qadr, found
 
     def write_frame(self, data, path, *, fit_clothing_if=None, filter_skin=None):
+        arrays = self.frame_arrays(data, fit_clothing_if=fit_clothing_if, filter_skin=filter_skin)
+        np.savez(path, **arrays)
+
+    def frame_arrays(self, data, *, fit_clothing_if=None, filter_skin=None):
+        """Render inputs in the caller's address space, valid through the next skin update."""
         m = self.model
         from roboaide.resident.posed_garments import update_skin_scene
         # Geometry poses come directly from MjData. Only the skin buffers are needed here.
@@ -213,7 +218,7 @@ class Exporter:
         skin = np.asarray(self.scn.skinvert[:3 * int(m.skin_vertnum.sum())], np.float32)
         if filter_skin is not None:
             skin = filter_skin(skin)
-        np.savez(path, **extra, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
+        return dict(**extra, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
                  vis=vis,
                  bpos=bpos, bmat=bmat,
                  bhide=bhide,

@@ -171,7 +171,7 @@ def _check_recorded_images(manifest):
     options = scene.get("options") or {}
     _check_live_images(scene.get("id"), options, manifest.get("formal") is not False)
     kind = manifest.get("agents", {}).get("robot", {}).get("kind")
-    if options.get("images") in ("blender", "lumen") and kind in (*MODEL_TOOLS, "chat", "anthropic"):
+    if options.get("images") == "blender" and kind in (*MODEL_TOOLS, "chat", "anthropic"):
         from .observe import require_blender
         require_blender()
 

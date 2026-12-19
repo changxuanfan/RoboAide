@@ -215,9 +215,6 @@ class Episode:
         self.obs_tools = {"look", "run_code", "observe_truth", "report"} | set(getattr(backend.robot, "observation_tools", lambda: ())())
         c = self.C.get
         self._stream = getattr(getattr(backend, "images", None), "submit", None)
-        if self._stream:
-            from roboaide.render.lumen import PERIOD_STEPS
-            self._capture_period = PERIOD_STEPS
         self._dt_input = .010
         self._think = c("think_latency_s")
         self.s = _EpisodeState(calls=0, over=None, done=False, next_input=0.0, steps=0, t0=0.0, reports=[], last_key=None, last_resp=None, model_s=0.0)
@@ -267,8 +264,6 @@ class Episode:
         if self.log.dir and not matches_tick(b.t, start, steps):
             raise ValueError("Physics clock does not match the recorded 1 ms steps")
         self.log.frame(start + steps / 1000, b.motion_vector, self._visual_frame, self._layout, force)
-        if self._stream and steps and steps % self._capture_period == 0 and not self._replaying and not self.log.mute and not force:
-            self._stream(b)
 
     def _checkpoint(self):
         """Zero saves every completed action with physics progress. Other intervals use wall time."""
@@ -332,6 +327,7 @@ class Episode:
         w0 = pc()
         acc = 0.0
         step = b.step
+        submit = self._stream if not self._replaying and not self.log.mute else None
         while s["over"] is None and b.t < t_end:
             if until is not None and until():
                 break
@@ -346,12 +342,14 @@ class Episode:
             t = b.t
             if t >= s["next_input"]:
                 self._capture_tick(t)
+            if submit:
+                submit(b)
             if s["steps"] % MOTION_STEPS == 0:
                 self._frame()
             if t >= t_max and s["over"] is None and not s["done"]:
                 self._end("budget_time")
         if self._stream and not self._replaying and not self.log.mute and s["over"] is None:
-            self._stream(b)
+            self._stream(b, endpoint=True)
         self.wall["step"] += acc
         self.wall["loop"] += pc() - w0
 

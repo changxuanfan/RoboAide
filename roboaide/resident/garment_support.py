@@ -9,6 +9,11 @@ from scipy.spatial import cKDTree
 from .contact_body import geoms_of
 
 REACH = 0.008
+# NumPy falls back to per-element Python comparison for pybind enums.
+# Keep the large geometry masks numeric, including on the camera thread.
+_BOX = int(mujoco.mjtGeom.mjGEOM_BOX)
+_PLANE = int(mujoco.mjtGeom.mjGEOM_PLANE)
+_MESH = int(mujoco.mjtGeom.mjGEOM_MESH)
 _DIRECTIONS = np.concatenate([np.eye(3), -np.eye(3)])
 
 
@@ -63,7 +68,7 @@ class Support:
         enabled = (typ & m.geom_conaffinity) | (affinity & m.geom_contype)
         lower, upper = (p - r).min(0), (p + r).max(0)
         nearby = _bounds_mask(d.geom_xpos, m.geom_rbound, lower, upper)
-        nearby |= m.geom_type == mujoco.mjtGeom.mjGEOM_PLANE
+        nearby |= m.geom_type == _PLANE
         nearby &= enabled != 0
         other = self.other if external is None else external
         targets = other[nearby[other]]
@@ -73,7 +78,7 @@ class Support:
         half = np.einsum("ijk,ik->ij", np.abs(rotations), box[:, 3:])
         # Reject whole columns before forming the pad by target matrix. Planes
         # have no finite extent and must reach the exact distance calculation.
-        planes = m.geom_type[targets] == mujoco.mjtGeom.mjGEOM_PLANE
+        planes = m.geom_type[targets] == _PLANE
         keep = ((centers + half >= lower - 1e-9) & (centers - half <= upper + 1e-9)).all(1)
         keep |= planes
         targets, centers, half = targets[keep], centers[keep], half[keep]
@@ -96,22 +101,33 @@ class Support:
         if not len(self.ids):
             return self.ids
         m = data.model
-        walls = (m.geom_type == int(mujoco.mjtGeom.mjGEOM_BOX)) | (m.geom_type == int(mujoco.mjtGeom.mjGEOM_PLANE))
-        walls |= m.geom_type == int(mujoco.mjtGeom.mjGEOM_MESH)
+        walls = (m.geom_type == _BOX) | (m.geom_type == _PLANE)
+        walls |= m.geom_type == _MESH
         typ = np.bitwise_or.reduce(m.geom_contype[self.ids])
         affinity = np.bitwise_or.reduce(m.geom_conaffinity[self.ids])
         enabled = (typ & m.geom_conaffinity) | (affinity & m.geom_contype)
-        ids = self.other[(walls & (enabled != 0))[self.other]]
         p = data.geom_xpos[self.ids]
         r = m.geom_rbound[self.ids, None] + 0.08
+        lower, upper = (p - r).min(0), (p + r).max(0)
+        # Cull before gathering rotations. The sum of the local absolute
+        # offsets and half extents bounds every axis after rotation, even
+        # for an off-centre mesh. Boxes can be resized by a device.
+        box = m.geom_aabb
+        radius = np.zeros(len(box))
+        rigid = m.geom_type == _BOX
+        for axis in range(3):
+            radius += np.abs(box[:, axis]) + np.where(rigid, m.geom_size[:, axis], box[:, 3 + axis])
+        near = _bounds_mask(data.geom_xpos, radius + 1e-9, lower, upper)
+        near |= m.geom_type == _PLANE
+        ids = self.other[(near & walls & (enabled != 0))[self.other]]
         box = m.geom_aabb[ids]
         rotation = data.geom_xmat[ids].reshape(-1, 3, 3)
         c = data.geom_xpos[ids] + np.einsum("ijk,ik->ij", rotation, box[:, :3])
         half = np.einsum("ijk,ik->ij", np.abs(rotation), box[:, 3:])
-        rigid = m.geom_type[ids] == mujoco.mjtGeom.mjGEOM_BOX
+        rigid = m.geom_type[ids] == _BOX
         half[rigid] = np.einsum("ijk,ik->ij", np.abs(rotation[rigid]), m.geom_size[ids[rigid]])
-        overlap = ((c + half >= (p - r).min(0)) & (c - half <= (p + r).max(0))).all(1)
-        return ids[overlap | (m.geom_type[ids] == mujoco.mjtGeom.mjGEOM_PLANE)]
+        overlap = ((c + half >= lower) & (c - half <= upper)).all(1)
+        return ids[overlap | (m.geom_type[ids] == _PLANE)]
 
     def cache_key(self, data, gaps, obstacles):
         # A prop can press on the fabric before reaching a collision pad. Track obstacle
@@ -297,7 +313,7 @@ class Support:
         for g in obstacles:
             rot = data.geom_xmat[g].reshape(3, 3)
             center = data.geom_xpos[g]
-            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_PLANE:
+            if m.geom_type[g] == _PLANE:
                 distance = (x - center) @ rot[:, 2]
                 i = np.flatnonzero(distance < 0.0001)
                 x[i] += (0.0001 - distance[i, None]) * rot[:, 2]
@@ -382,9 +398,9 @@ class Support:
         m = data.model
         pieces = [clothing[name] for name in self.names]
         x = np.concatenate(pieces)
-        mesh = obstacles[m.geom_type[obstacles] == mujoco.mjtGeom.mjGEOM_MESH] if len(obstacles) else ()
+        mesh = obstacles[m.geom_type[obstacles] == _MESH] if len(obstacles) else ()
         if len(obstacles):
-            self.compress(data, obstacles[m.geom_type[obstacles] != mujoco.mjtGeom.mjGEOM_MESH], x, surface)
+            self.compress(data, obstacles[m.geom_type[obstacles] != _MESH], x, surface)
         self.bearing(data, ids, margin, surface, x)
         if len(mesh):
             rest = x.copy()

@@ -379,9 +379,11 @@ class BlenderImages:
         self.look, self.look_fn = look, look_fn
         self.settings, self.lowres_settings = settings, lowres_settings
         self.av, self.model = None, None
+        self.latest = None
 
     def _view(self, backend, wait=True):
         if self.av is None or self.model is not backend.model:
+            self.latest = None
             if self.av is not None:
                 self.av.close()
             look = self.look if self.look is not None else self.look_fn(backend)
@@ -402,6 +404,7 @@ class BlenderImages:
         """Fill the worker's exact-frame cache. Do not advance camera exposure history."""
         view = self._view(backend)
         view.br.wait_idle()
+        self.latest = None
         saved = view.ae_dv.copy(), view.ae_last, view.last_ae
         try:
             image = self.render(backend, cam, size)
@@ -422,13 +425,41 @@ class BlenderImages:
         from .visual_channels import recorded_state
         return recorded_state(backend)
 
+    @staticmethod
+    def _key(backend, cam, size, state):
+        # A restore or a display change can occur at an identical timestamp.
+        # No scene export or RPC is necessary for an unchanged mounted view.
+        if not cam.get("mj_camera") or set(cam) - {"mj_camera", "mount"}:
+            return None
+        import json
+        d = backend.data
+        return (id(backend.model), backend.t, tuple(size), cam["mj_camera"],
+                d.qpos.tobytes(), d.mocap_pos.tobytes(), d.mocap_quat.tobytes(),
+                d.cam_xpos.tobytes(), d.cam_xmat.tobytes(), backend.model.geom_rgba.tobytes(),
+                json.dumps(state, sort_keys=True))
+
     def render(self, backend, cam, size):
-        return self._view(backend).render_many(backend.data, [cam], size, state=self._state(backend))[0]
+        view = self._view(backend)
+        state = self._state(backend)
+        key = self._key(backend, cam, size, state)
+        if self.latest is not None and key == self.latest[0]:
+            # Priming defers the exposure history until the first real request.
+            _, image, history = self.latest
+            view.ae_dv, view.ae_last, view.last_ae = history
+            return image
+        self.latest = None
+        image = view.render_many(backend.data, [cam], size, state=state)[0]
+        stats = view.br.last_stat or {}
+        if key is not None and image and not stats.get("unresolved") and not stats.get("headfx_fallback"):
+            self.latest = key, image, (view.ae_dv.copy(), view.ae_last, view.last_ae)
+        return image
 
     def render_many(self, backend, cams, size):
+        self.latest = None
         return self._view(backend).render_many(backend.data, cams, size, state=self._state(backend))
 
     def close(self):
+        self.latest = None
         if self.av is not None:
             self.av.close()
             self.av = None

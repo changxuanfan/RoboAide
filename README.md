@@ -95,6 +95,8 @@ Both production and Debug use **human video review**. The simulator records move
 
 **[Codex quickstart](docs/codex.md)** · After installation, run `./ra login`, `./ra check` and `./ra run --tasks pilot --live` for a short trial. Use `./ra run --live` for all 240 assignments, `./ra status` to check progress and `./ra render` to export videos. Live runs use model credits.
 
+**Choose a camera backend.** Cycles prewarms before the model connects and renders on demand. For continuous Lumen observations, [set up Unreal](docs/lumen.md), run `./ra prepare-lumen --tasks pilot`, then `./ra run --tasks pilot --realtime --live`. Preparation converts assets separately. Only the selected renderer runs during the episode. Either backend can produce a video later from the same Motion archive.
+
 **Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With Clang 20, libc++ 20 and the system libraries installed, run the following from a fresh checkout.
 
 ```bash

@@ -45,7 +45,7 @@ Resume is only needed after an interruption. Use the same selection, model, name
 - The simulator queues exposure measurements during setup. Before allowing the robot session to start it waits for Blender and primes the actual head view at the settled or recovered pose. No image is handed to the agent until requested. A different pose, view, display state or lens requires its own work. A cold GPU kernel build can take minutes. A quiet journal during that time is expected.
 - Live tool output includes progress every 30 seconds. An interrupted batch can be resumed after fixing the cause. Sealed episodes are verified and skipped. Tasks that exhaust their budget can also be sealed. No automatic scoring runs.
 
-For the optional 5 Hz development camera, see [Lumen setup and limits](lumen.md).
+To use the optional asynchronous Lumen camera, follow [Lumen setup and limits](lumen.md), run `./ra prepare-lumen --tasks pilot`, then `./ra run --tasks pilot --realtime --live`. Use the same renderer on resume. Preparation does not start the model.
 
 ## Review
 
@@ -60,6 +60,6 @@ Each batch under `runs/` contains a manifest, an index and a tar per recorded ep
 ./ra review --mark D02-06
 ```
 
-Cycles is the default video renderer. For a single archive use `./ra render --recording path/to/episode.tar`. With [Lumen installed](lumen.md), add `--video-renderer both` to reconstruct the same recordings with Cycles and Unreal. Use `--renderer lumen` to select a batch collected with the experimental online camera.
+Cycles is the default video renderer. For a single archive use `./ra render --recording path/to/episode.tar`. With [Lumen installed](lumen.md), prepare the archive once using `./ra prepare-lumen --recording path/to/episode.tar`. Then add `--video-renderer both` to the render command to reconstruct the same recordings with Cycles and Unreal. Use `--renderer lumen` to select a batch collected with the experimental online camera.
 
 The default view follows the head camera. A third-person follow view can pass behind walls or equipment. Choose a fixed external view or inspect the full video when a clip is ambiguous. Marking a recording as reviewed writes a local marker keyed by archive digest. It never changes the sealed recording. A `done` call only means the agent stopped. Review also lists rejected tool calls, including rejected reports.

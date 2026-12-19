@@ -48,8 +48,31 @@ def _daylight(look):
     return look
 
 
+def prepare_scene(model, folder, look):
+    exp = Exporter(model)
+    look = _daylight(look)                            # daytime: the physical sun and sky of one site and time (presets.daylight)
+    try:                                              # bodies on a free joint (they can be carried): the render process gives their
+        import mujoco  # linked models shadow twins up front (blender_worker.force_instancing)
+        free = {int(model.jnt_bodyid[j]) for j in range(model.njnt) if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE}
+        moving = set()
+        for b in range(1, model.nbody):                # a free body and everything attached below it (parts that move with it)
+            p = b
+            while p > 0 and p not in free:
+                p = int(model.body_parentid[p])
+            if p > 0:
+                moving.add(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b) or "")
+        look = dict(look, free_bodies=sorted(moving))
+    except Exception:
+        pass
+    # Workers and their shard builders need the same library directory until this client exits.
+    machine = dict(look.get("machine") or {})
+    machine["cache_dir"] = machine.get("cache_dir") or str(DEFAULT_RENDER_CACHE)
+    exp.write_static(folder, dict(look, machine=machine))
+    return exp, machine
+
+
 class BlenderRenderer:
-    def __init__(self, model, look=None, workdir=None, verbose=False, settings=None, env=None, wait=True):
+    def __init__(self, model, look=None, workdir=None, verbose=False, settings=None, env=None, wait=True, prepared=None):
         """wait=False: return once the process is started; the scene loads in the background (ready says when it has) and the
         first request waits for it."""
         self._temporary = None
@@ -58,26 +81,8 @@ class BlenderRenderer:
             self._temporary = tempfile.TemporaryDirectory(prefix="roboaide_render_", dir=RENDER_WORK_DIR)
             workdir = self._temporary.name
         self.dir = workdir
-        self.exp = Exporter(model)
         t = time.time()
-        look = _daylight(look)                            # daytime: the physical sun and sky of one site and time (presets.daylight)
-        try:                                              # bodies on a free joint (they can be carried): the render process gives their
-            import mujoco  # linked models shadow twins up front (blender_worker.force_instancing)
-            free = {int(model.jnt_bodyid[j]) for j in range(model.njnt) if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE}
-            moving = set()
-            for b in range(1, model.nbody):                # a free body and everything attached below it (parts that move with it)
-                p = b
-                while p > 0 and p not in free:
-                    p = int(model.body_parentid[p])
-                if p > 0:
-                    moving.add(mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b) or "")
-            look = dict(look, free_bodies=sorted(moving))
-        except Exception:
-            pass
-        # Workers and their shard builders need the same library directory until this client exits.
-        machine = dict(look.get("machine") or {})
-        machine["cache_dir"] = machine.get("cache_dir") or str(DEFAULT_RENDER_CACHE)
-        self.exp.write_static(self.dir, dict(look, machine=machine))
+        self.exp, machine = prepared or prepare_scene(model, self.dir, look)
         self.verbose = verbose
         self.settings = dict(settings or {})
         self.n = 0

@@ -32,16 +32,19 @@ def resources(args):
     usable = [i for i in table if allowed is None or str(i) in allowed]
     usable.sort(key=lambda i: -table[i][1])
     device = args.device
-    need_vulkan = getattr(args, "video_renderer", "cycles") in ("both", "lumen")
+    need_vulkan = (getattr(args, "video_renderer", "cycles") in ("both", "lumen")
+                   or (getattr(args, "renderer", None) == "lumen" and getattr(args, "action", None) != "render"))
     if need_vulkan and (device == "cpu" or not usable):
-        raise ValueError("Lumen video needs a visible NVIDIA GPU on this platform.")
+        raise ValueError("Lumen needs a visible NVIDIA GPU on this platform.")
     if device == "auto" and not usable:
         device = "cpu"
     if device != "cpu" and not usable:
         raise ValueError("No visible NVIDIA GPU with a numeric ID. Check nvidia-smi or use --device cpu.")
     if device == "cpu":
         return device, [0], 1
-    available = [i for i in usable if table[i][1] >= batch.RENDER_GPU_GB]
+    lumen_only = need_vulkan and getattr(args, "video_renderer", "cycles") != "both"
+    per_worker = batch.LUMEN_GPU_GB if lumen_only else batch.RENDER_GPU_GB
+    available = [i for i in usable if table[i][1] >= per_worker]
     if not available and args.device == "auto" and not need_vulkan:
         print("Limited free GPU memory, selecting CPU.")
         return "cpu", [0], 1
@@ -303,13 +306,15 @@ def report(args, plan):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["plan", "check", "run", "resume", "status", "render", "review"])
+    parser.add_argument("action", choices=["plan", "check", "run", "resume", "status", "render", "review", "prepare-lumen"])
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--name", help="Batch prefix, default derived from the model")
     parser.add_argument("--tasks", default="all", help="all, pilot, a scene or primary task ID")
     parser.add_argument("--threads", type=int, default=4, help="Physics setting per episode")
     parser.add_argument("--jobs", default="1", help="Parallel episodes or exports, 1 per GPU at most, or auto")
-    parser.add_argument("--renderer", choices=["blender", "lumen"], default="blender", help="Online observation backend")
+    online = parser.add_mutually_exclusive_group()
+    online.add_argument("--renderer", choices=["cycles", "blender", "lumen"], help="Online observations, defaults to Cycles")
+    online.add_argument("--realtime", action="store_true", help="Use the Lumen stream for observations")
     parser.add_argument("--recording", type=Path, help="Render one sealed Motion archive without selecting a batch")
     parser.add_argument("--video-renderer", choices=["cycles", "lumen", "both"], default="cycles",
                         help="Offline video backend for render, independent of the recording's --renderer")
@@ -323,18 +328,35 @@ def main(argv=None):
     group.add_argument("--view", type=float, nargs=6, help="Camera XYZ followed by target XYZ")
     parser.add_argument("--mark", help="Mark a task ID as manually reviewed")
     parser.add_argument("--live", action="store_true", help="Allow model usage in run/resume")
+    parser.add_argument("--cache-gib", type=int, help="Lumen preparation disk budget, 0 disables eviction")
     args = parser.parse_args(argv)
+    if args.cache_gib is not None and (args.action != "prepare-lumen" or args.cache_gib < 0):
+        parser.error("--cache-gib requires prepare-lumen and a nonnegative size")
+    if args.action == "prepare-lumen":
+        if args.renderer in ("blender", "cycles"):
+            parser.error("prepare-lumen builds Unreal assets")
+        args.renderer = "lumen"
+        if args.cache_gib is None:
+            args.cache_gib = 0 if args.tasks == "all" and not args.recording else 64
+    if args.realtime and args.action == "render":
+        parser.error("Select the offline renderer with --video-renderer")
+    if args.realtime:
+        args.renderer = "lumen"
+    if args.renderer in (None, "cycles"):
+        args.renderer = "blender"
+    if args.renderer == "lumen" and args.action != "render" and (args.samples or args.device != "auto"):
+        parser.error("Lumen uses Vulkan. Omit --samples and --device.")
     if (args.action in {"run", "resume"}) != args.live:
         parser.error("run and resume require --live and can consume model credits")
     if args.threads < 1 or (args.jobs != "auto" and (not args.jobs.isdigit() or int(args.jobs) < 1)):
         parser.error("Use positive worker and thread counts")
-    if args.recording is not None and (args.action != "render" or args.tasks != "all" or args.name):
-        parser.error("Use --recording with render and omit --tasks and --name")
+    if args.recording is not None and (args.action not in ("render", "prepare-lumen") or args.tasks != "all" or args.name):
+        parser.error("Use --recording with render or prepare-lumen and omit --tasks and --name")
     if args.action != "render" and args.video_renderer != "cycles":
         parser.error("--video-renderer requires render")
     if args.video_renderer == "lumen" and (args.samples or args.device != "auto"):
         parser.error("Lumen video uses Vulkan. Omit --samples and --device.")
-    if (args.renderer == "lumen" and args.action in ("run", "resume", "check")) or args.video_renderer != "cycles":
+    if (args.renderer == "lumen" and args.action in ("run", "resume", "check", "prepare-lumen")) or args.video_renderer != "cycles":
         from roboaide.render.lumen import installation
         try:
             installation()
@@ -350,7 +372,23 @@ def main(argv=None):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     try:
         plan = [] if args.recording is not None else plans(args)
-        if args.action in ("status", "review", "render"):
+        if args.action == "prepare-lumen":
+            if args.recording is not None:
+                _, devices, _ = resources(args)
+                # The child selects the recording's physics engine before importing MuJoCo.
+                subprocess.run([sys.executable, "-u", str(ROOT / "tools/verify_lumen.py"),
+                                "--prepare", "--recording", str(args.recording), "--cache-gib", str(args.cache_gib)],
+                               check=True, env=dict(os.environ, CUDA_VISIBLE_DEVICES=str(devices[0])))
+                return
+            for raw, episodes in plan:
+                for ep in episodes:
+                    # A process per opening bounds the lifetime of model and
+                    # skin workspaces, just as the production batch does.
+                    subprocess.run([sys.executable, "-u", str(ROOT / "tools/verify_lumen.py"), ep["task"],
+                                    "--prepare", "--episode", str(ep["episode"]), "--robot", ep["robot"],
+                                    "--threads", str(args.threads), "--cache-gib", str(args.cache_gib)], check=True,
+                                   env=dict(os.environ, CUDA_VISIBLE_DEVICES=str(raw["machine"]["gpu"][0])))
+        elif args.action in ("status", "review", "render"):
             report(args, plan)
         else:
             launch(plan, args)

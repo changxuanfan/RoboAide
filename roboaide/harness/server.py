@@ -29,6 +29,10 @@ def start_episode(ep, manifest, resume):
         log.mute = True
         try:
             current.begin()
+            # Resolve the original asset pack before restoring a changed
+            # display or pose. Actual rendering waits until recovery finishes.
+            if getattr(getattr(current, "cameras", None), "expected_images", None) == "lumen":
+                current.b.images.bind_opening(current.b)
             if "state" in point:
                 current.restore(point["state"])
                 if current.last_hash != point["state_hash"]:

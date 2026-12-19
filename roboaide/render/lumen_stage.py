@@ -435,8 +435,8 @@ class Stage:
         groups.clear()
         # The invisible source meshes supply independently shaded procedural surfaces.
         for name, rgba, rough in [
-            ("Water", (0.61, 0.82, 0.94, 0.36), 0.13),
-            ("Foam", (0.92, 0.95, 0.97, 0.68), 0.4),
+            ("Water", (0.43, 0.64, 0.72, 0.14), 0.13),
+            ("Foam", (0.92, 0.95, 0.97, 0.31), 0.4),
             ("Steam", (0.92, 0.94, 0.96, 0.1), 0.6),
             ("Tea", (0.34, 0.12, 0.03, 0.59), 0.15),
         ]:
@@ -789,10 +789,130 @@ class Stage:
 stage = None
 
 
-def publish(path, geoms, holders, skins, targets, liquids, supports):
+def publish(path, geoms, holders, skins, targets, liquids, supports, *metadata):
     global stage
     if stage is None:
         stage = Stage(path, targets)
         stage.collect(geoms, holders, skins)
         stage.release_static(skins, supports)
     stage.update(liquids)
+    bindings(stage, geoms, holders, skins, targets, *metadata)
+
+
+def bindings(stage, geoms, holders, skins, targets, local, lights, slots, hidden, heads, look):
+    """Bake Blender's parent graph into one rigid offset per visual actor."""
+    anchors = {o: ("geom", i, Matrix.Identity(4)) for i, o in enumerate(geoms)}
+    anchors.update({o: ("body", i, local[i]) for i, o in enumerate(holders)})
+    labels = {o: key for o, _, key in stage.tracks}
+    joints = {(i, k): j for j, (i, k, _) in enumerate(slots)}
+    graph, channels = {}, {}
+    for obj, _, key in stage.tracks:
+        if isinstance(obj, str) or key in stage.skin_objects:
+            continue
+        root = obj
+        offset = Matrix.Identity(4)
+        while root.parent and root not in anchors:
+            basis = Matrix([list(v) for v in root["rest_basis"]]) if "rest_basis" in root else root.matrix_basis
+            offset = root.matrix_parent_inverse @ basis @ offset
+            root = root.parent
+        if root not in anchors:
+            continue
+        kind, i, pre = anchors[root]
+        slot = obj.get("state_slot")
+        select = None
+        if slot is not None:
+            k, j = map(int, slot.split(":"))
+            select = [joints[i, k], j]
+        graph[key] = [kind, i, np.asarray(pre @ offset).tolist(), select, bool(hidden.get(obj, False))]
+    for name, entries in targets.items():
+        links = []
+        for entry in entries:
+            e = dict(entry)
+            obj = e.pop("ref")
+            kind = e["kind"]
+            if kind in ("holder", "alias"):
+                e["ref"] = obj
+            elif kind == "light":
+                if obj not in lights:
+                    continue
+                lamp, power = lights[obj]
+                e.update(ref=lamp.name, watts=power)
+            elif kind in ("object", "material"):
+                mats = [obj] if kind == "material" else [s.material for s in obj.material_slots if s.material]
+                if kind == "object":
+                    e["ref"] = labels.get(obj)
+                    if obj.type == "LIGHT":
+                        e.update(kind="light", ref=obj.name, watts=obj.get("energy_rest", obj.data.energy))
+                    else:
+                        e.setdefault("value", obj.get("value_mode") or "rot_y")
+                        e.setdefault("rest", obj.get("rest_deg", 0.0))
+                        e.setdefault("sign", obj.get("sign", 1.0))
+                        pivot = e.get("pivot", obj.get("pivot"))
+                        if isinstance(pivot, str):
+                            import fnmatch
+
+                            from mathutils import Vector
+
+                            hub = next(
+                                (
+                                    o
+                                    for o in bpy.data.objects
+                                    if o.parent == obj.parent and fnmatch.fnmatch(o.name, pivot + "*")
+                                ),
+                                None,
+                            )
+                            pivot = None
+                            if hub:
+                                pivot = sum((Vector(c) for c in hub.bound_box), Vector()) / 8.0
+                                if e.get("pivot_world"):
+                                    pivot = obj.matrix_world.inverted() @ (hub.matrix_world @ pivot)
+                        e["pivot"] = list(pivot) if pivot is not None else [0, 0, 0]
+                e["surfaces"] = []
+                for mat in mats:
+                    if mat not in stage.materials:
+                        continue
+                    bs = (
+                        next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                        if mat.node_tree
+                        else None
+                    )
+                    rgb = list(bs.inputs["Emission Color"].default_value[:3]) if bs else [1, 1, 1]
+                    rest = mat.get("emit_rest", 0)
+                    strength = e.get("emit") or mat.get("emit_max") or (rest if rest > 0 else 5)
+                    e["surfaces"].append(
+                        [
+                            f"Surface{stage.materials[mat]:05}",
+                            rgb,
+                            strength,
+                            mat in stage.masks,
+                            mat.get("image_folder"),
+                        ]
+                    )
+            links.append(e)
+        if links:
+            channels[name] = links
+    skinmap = {key: int(ob["skin_index"]) for key, ob in stage.skin_objects.items() if not ob.hide_render}
+    arrays = {}
+    for i, head in heads.items():
+        for k in ("ai", "ar", "ei", "ed", "bi", "bd"):
+            arrays[f"{i}_{k}"] = getattr(head, k)
+    np.savez(stage.path / "heads.npz", **arrays)
+    light_parents = {}
+    for ob in stage.lights:
+        if ob.parent in anchors:
+            kind, i, pre = anchors[ob.parent]
+            rel = pre @ ob.matrix_parent_inverse @ ob.matrix_basis @ Matrix.Rotation(math.pi / 2, 4, "Y")
+            light_parents[ob.name] = [kind, i, np.asarray(rel).tolist()]
+    table = dict(
+        graph=graph,
+        channels=channels,
+        slots=[v.tolist() for _, _, v in slots],
+        skins=skinmap,
+        liquids=stage.liquid_meshes,
+        images=look.get("images", {}),
+        image_dirs=look.get("image_dirs", []),
+        light_parents=light_parents,
+    )
+    (stage.path / "bindings.json").write_text(
+        json.dumps(table, allow_nan=False, default=lambda a: np.asarray(a).tolist())
+    )

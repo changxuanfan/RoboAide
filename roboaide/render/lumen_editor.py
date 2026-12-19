@@ -62,7 +62,7 @@ class Renderer:
             ("r.Lumen.Reflections.DownsampleFactor", 2),
             ("r.TemporalAACurrentFrameWeight", 0.45),
             ("mi.MemoryResetDelay", 250),
-            ("t.MaxFPS", 120),
+            ("t.MaxFPS", 0),
         ]:
             ue.SystemLibrary.execute_console_command(world, f"{var} {value}")
 
@@ -70,8 +70,21 @@ class Renderer:
         params = ue.ImportAssetParameters()
         params.set_editor_property("is_automated", True)
         manager = ue.InterchangeManager.get_interchange_manager_scripted()
-        folder = "/Game/Online" + str(os.getpid())
-        for filename in packet["chunks"]:
+        folder = "/Game/Online"
+        registry = root / "meshes.json"
+        cached = registry.is_file()
+        spawned = {}
+        if cached:
+            for label, path in json.loads(registry.read_bytes()).items():
+                asset = ue.load_asset(path)
+                if not asset:
+                    raise RuntimeError(f"Missing prepared Unreal mesh {path}")
+                actor = spawn(ue.StaticMeshActor)
+                spawned[label] = actor
+                mesh = actor.get_component_by_class(ue.StaticMeshComponent)
+                mesh.set_mobility(ue.ComponentMobility.MOVABLE)
+                mesh.set_static_mesh(asset)
+        for filename in [] if cached else packet["chunks"]:
             source = manager.create_source_data(str(root / filename))
             # MuJoCo owns collision. Only the disposable editor instance
             # sees the modified import defaults, and nothing is saved.
@@ -87,8 +100,23 @@ class Renderer:
             del source, settings, pipeline
             ue.RaStudy.finish_assets()
             ue.collect_garbage()
-        for actor in editor.get_all_level_actors():
-            label = actor.get_actor_label()
+        if not cached and packet.get("save_assets"):
+            # Save the imported assets before creating transient dynamic
+            # materials. The map, actors and live state remain disposable.
+            paths = {}
+            for actor in editor.get_all_level_actors():
+                label = actor.get_actor_label()
+                mesh = actor.get_component_by_class(ue.StaticMeshComponent)
+                if label.startswith("Part") and mesh:
+                    paths[label] = mesh.get_editor_property("static_mesh").get_path_name()
+            if paths and ue.EditorAssetLibrary.save_directory(folder, False, True):
+                publish("meshes.json", paths)
+        # Lumen's low-resolution reflection rays leave dark speckles on
+        # the smooth metal finger links. Share one satin finish per source.
+        names = json.loads((root / "lumen-meta.json").read_bytes())["materials"]
+        brushed = {}
+        placed = spawned.items() if cached else ((a.get_actor_label(), a) for a in editor.get_all_level_actors())
+        for label, actor in placed:
             if not label.startswith("Part"):
                 continue
             mesh = actor.get_component_by_class(ue.StaticMeshComponent)
@@ -100,7 +128,18 @@ class Renderer:
             self.actors[label] = actor
             for i in range(mesh.get_num_materials()):
                 mat = mesh.get_material(i)
-                if mat and mat.get_name() in packet["materials"]:
+                if mat and names.get(mat.get_name()) == "robot/metal":
+                    if mat not in brushed:
+                        brushed[mat] = mesh.create_dynamic_material_instance(i)
+                        brushed[mat].set_scalar_parameter_value("RoughnessFactor", 0.43)
+                        brushed[mat].set_scalar_parameter_value("MetallicFactor", 0.85)
+                    else:
+                        mesh.set_material(i, brushed[mat])
+                elif mat and mat.get_name() == "Water":
+                    # The two visible sides of a stream stack their opacity.
+                    water = mesh.create_dynamic_material_instance(i)
+                    water.set_vector_parameter_value("BaseColorFactor", ue.LinearColor(0.15, 0.33, 0.45, 0.23))
+                elif mat and mat.get_name() in packet["materials"]:
                     self.surfaces.setdefault(mat.get_name(), []).append(mesh.create_dynamic_material_instance(i))
         # Geometry is immutable here. Each placement still has independent
         # transforms and visibility. Deformers and device materials are unique.
@@ -111,6 +150,10 @@ class Renderer:
             mesh.set_mobility(ue.ComponentMobility.MOVABLE)
             asset = template.get_editor_property("static_mesh")
             mesh.set_static_mesh(asset)
+            for i in range(mesh.get_num_materials()):
+                mat = mesh.get_material(i)
+                if mat in brushed:
+                    mesh.set_material(i, brushed[mat])
             if not asset or mesh.get_editor_property("static_mesh") != asset:
                 raise RuntimeError(f"Failed to assign shared mesh {parent} to {label}")
             if label in packet["translucent"]:
@@ -217,8 +260,10 @@ class Renderer:
             if p is not None:
                 transform(actor, p)
         self.last.update(packet["objects"])
-        self.illuminate(packet["lights"])
-        self.displays(packet["materials"])
+        if "lights" in packet:
+            self.illuminate(packet["lights"])
+        if "materials" in packet:
+            self.displays(packet["materials"])
         self.deform(packet.get("layers", {}))
         cap = self.capture
         if packet.get("cut"):

@@ -16,7 +16,7 @@ from roboaide import acceleration
 OPENINGS = ("d01-20", "d02-06", "d03-20", "d04-08", "d05-16", "d06-22", "x01-02")
 
 
-def exercise(path, ordinal, root, online, seconds):
+def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None, threads=4, cache_gib=64):
     from roboaide.harness import records, runner, server
 
     images = "lumen" if online else "blender"
@@ -26,7 +26,13 @@ def exercise(path, ordinal, root, online, seconds):
         run_id=images,
         episode=ordinal,
         robot_agent=dict(kind="codex", model="local-camera-check"),
-        scene_options=dict(images=images, threads=4, render_device="auto", render_cache=str(root / "libraries")),
+        scene_options=dict(
+            images=images,
+            threads=threads,
+            render_device="auto",
+            render_cache=str(root / "libraries"),
+            **({"robot": robot} if robot else {}),
+        ),
         batch_run=True,
     )
     manifest = records.online_manifest(folder)
@@ -37,10 +43,14 @@ def exercise(path, ordinal, root, online, seconds):
         cam = ep.cameras
         backend = ep.b
         if online:
+            backend.images.allow_build = prepare
+            backend.images.cache_gib = cache_gib
             before = backend.state_hash(), backend.t, ep.s["model_s"], cam.n
             server.prepare_camera(ep, manifest)
             if before != (backend.state_hash(), backend.t, ep.s["model_s"], cam.n):
                 raise RuntimeError("Camera startup changed simulation state or counters")
+            if prepare:
+                return dict(ready=True, assets=str(backend.images.pack))
             head = next(n for n in cam.robot if "head" in n)
 
         def call(name, args):
@@ -64,19 +74,19 @@ def exercise(path, ordinal, root, online, seconds):
                 call("look", dict(cameras=[head]))
         report = dict(state=backend.state_hash(), steps=ep.s["steps"], simulated=ep.sim_time())
         if online:
-            from roboaide.render.lumen import CAPACITY, WINDOW
+            from roboaide.render.lumen import MAX_AGE
 
             history = backend.images.stream.frames
             if (
                 not history
-                or history[-1][0][0] != backend.t
-                or len(history) > CAPACITY
-                or history[-1][0][0] - history[0][0][0] >= WINDOW
+                or not 0 <= backend.t - history[-1][0][0] <= MAX_AGE
+                or len(history) != 1
+                or not 0 <= backend.t - backend.images.observed_at <= MAX_AGE
             ):
                 raise RuntimeError("Stale or oversized frame history")
             report.update(
                 retained=len(history),
-                span=history[-1][0][0] - history[0][0][0],
+                age=backend.t - backend.images.observed_at,
                 look_wall_s=list(cam.wall),
                 stream=dict(backend.images.metrics),
                 skipped=backend.images.stream.dropped,
@@ -96,21 +106,37 @@ def main():
     parser.add_argument(
         "--wait", type=float, default=0.0, help="Additional simulated seconds for testing history eviction"
     )
+    parser.add_argument("--prepare", action="store_true", help="Only prebuild and warm the primary camera")
+    parser.add_argument("--recording", type=Path)
+    parser.add_argument("--robot")
+    parser.add_argument("--episode", type=int)
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--cache-gib", type=int, default=64)
     args = parser.parse_args()
     if not 0 <= args.wait <= 60:
         parser.error("Use a wait from 0 to 60 seconds")
     os.chdir(ROOT)
+    if args.recording is not None:
+        if not args.prepare:
+            parser.error("--recording requires --prepare")
+        from tools.motion_preview import prepare_lumen
+        prepare_lumen(args.recording, args.cache_gib)
+        return
     acceleration.configure("rm")
     from roboaide.harness import offline
     from roboaide.render.lumen import installation
 
     installation()
     for key in OPENINGS if args.task == "all" else (args.task,):
-        task, ordinal = offline._opening(key, None)
+        task, ordinal = offline._opening(key, args.episode)
         with tempfile.TemporaryDirectory(prefix="lumen-check-") as tmp:
             print("Testing", key, flush=True)
-            control = exercise(task, ordinal, Path(tmp), False, args.wait)
-            actual = exercise(task, ordinal, Path(tmp), True, args.wait)
+            options = dict(robot=args.robot, threads=args.threads, cache_gib=args.cache_gib)
+            if args.prepare:
+                print(exercise(task, ordinal, Path(tmp), True, 0, prepare=True, **options), flush=True)
+                continue
+            control = exercise(task, ordinal, Path(tmp), False, args.wait, **options)
+            actual = exercise(task, ordinal, Path(tmp), True, args.wait, **options)
             if any(actual[k] != control[k] for k in ("motion_sha256", "steps", "state")):
                 raise RuntimeError(f"Physics differs for {key}")
             print(json.dumps(dict(task=key, **actual)), flush=True)

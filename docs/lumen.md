@@ -1,4 +1,4 @@
-# Experimental online camera with Unreal Engine
+# Lumen for live observations and offline review
 
 The Lumen camera is an opt-in development backend for Linux. The default observation preset still uses Blender Cycles. Use a separate batch for Lumen because the images and timing can change an agent's decisions. The agent sees the usual mounted camera tools. No images are sent without a request.
 
@@ -10,8 +10,9 @@ The Lumen camera is an opt-in development backend for Linux. The default observa
 
 ```bash
 ./ra setup-lumen /path/to/UE/Engine/Binaries/Linux/UnrealEditor
+./ra prepare-lumen --tasks pilot
 ./ra login
-./ra check --renderer lumen --tasks pilot
+./ra check --realtime --tasks pilot
 ```
 
 If you already compiled these sources against the same editor, pass `--prebuilt /path/to/RaFrame/RaFrame.uproject` to setup-lumen. It checks the source and module build IDs. For a private library installation, supply additional runtime paths with repeated `--lib` and a Vulkan data directory with `--share`. A machine may need the Mesa device selection layer to honor GPU placement. Verify the actual adapter on a multi-GPU host. Keep the local installation in place while using the checkout.
@@ -28,20 +29,28 @@ CUDA_VISIBLE_DEVICES=0 ./ra run --renderer lumen --tasks pilot --live
 
 Live runs consume model credits. Include `--debug` when comparing the original requested RGB and depth with the offline video. Use the same options on resume. The default batch name has a separate `-lumen` prefix before the scene or pilot suffix. Select a different room with `--tasks s01` through `--tasks s06`, the connected house with `--tasks home` or one public ID with `--tasks D02-06`. Use `dev.images: lumen` for custom batch YAML. Cycles sampling options apply only to Cycles.
 
+## Preparing assets
+
+Use `./ra prepare-lumen --tasks D02-06` to prepare one opening, or replace the ID with a room, `home` or `all`. Preparation runs without Codex. On a cache miss it uses a separate CPU Blender asset compiler for the authored material networks, rigid offsets, mesh instances and device bindings. That process exits before Unreal starts. The local Unreal editor imports the chunks and saves reusable static meshes. Actors, lights and camera exposure belong to the episode. Subsequent runs use a private offscreen UE project. The UE Python bridge still requires the editor.
+
+Live Lumen and offline Lumen never launch Blender. A missing scene requires preparation. To prepare an existing archive, use `./ra prepare-lumen --recording recording.tar`. Cycles works without installing UE. Both paths need the original simulator assets. The standard installation also provides Blender for asset preparation and Cycles.
+
+Packs default to `$XDG_CACHE_HOME/roboaide/lumen` or `~/.cache/roboaide/lumen`. Set `XDG_CACHE_HOME` to move the user cache. Use the same path for preparation and rendering. Keep it on a trusted local filesystem with file locks. Preparing a single task or a room defaults to a 64 GiB disk budget. Cleanup skips active packs and the most recent build. Preparing many openings may evict older ones. Preparing all 240 tasks defaults to no eviction. Provision enough space first, use smaller batches or pass `--cache-gib N` to preparation. Zero disables eviction. A new scene layout, asset revision or exporter can require preparation again. Never put user files in the generated cache.
+
 ## Timing and storage
 
-- Before Codex connects, the scene is assembled from the same physics and appearance assets as the Cycles backend. The Blender worker converts them to temporary glTF chunks, reusing identical static materials within each chunk while keeping device channels separate, then synchronizes poses, device visuals and deforming surfaces. The UE worker imports those chunks, uses software Lumen, warms up the head view and locks exposure for each camera at its first use. Shader and editor startup can be expensive.
-- Every 200 simulated milliseconds the producer copies a pose and its visual state. It also requests the final pose of each action. A background worker renders one frame at a time and replaces obsolete pending work. MuJoCo advances on the simulation thread. The consumer uses a private model and data buffers for geometry queries and clothing fits. This adds memory overhead. Lumen uses bone-driven clothing for indirect light and shadows when all skin vertices lie at least 25 cm outside a common view plane. Within that margin, detailed clothing fits resume, and a changing human pose can delay rendering by seconds. For the private online copy, tiny settling motions can reuse a previous clothing fit. The check compares transforms, support gaps and contact membership with the last solved state. A skin upload can also be reused if every vertex coordinate is within 10 micrometres of the last upload. These thresholds apply only to appearance. Offline review retains detailed fits everywhere. Preparing the snapshot still costs CPU time. The perceived rate depends on both physics and rendering throughput.
-- The head stream retains at most 50 JPEGs from the last 10 **simulation** seconds, including action endpoints and any other requested views. Extra views can shorten that history. There is no history tool. A look uses a cached image only for the same simulation step, camera and resolution. It waits for the exact frame if necessary. A slow renderer never causes a physics step or a Motion sample to be skipped.
-- Thinking does not advance the benchmark clock for physics. Sound remains in the simulation and event log. Heat drives observable device changes. Internal temperatures remain outside the RGB interface. No automatic scoring is enabled.
-- Raw RGB exchange, geometry and pending pose files are transient. The batch retains the normal 20 Hz Motion and device timeline. Only Debug retains requested sensor frames. The offline exporter can use either Cycles or Lumen on the same sealed recording. Each reconstruction can differ from the original appearance.
-- The episode's image performance summary reports observed tool delays separately from stream work. The stream counts completed renders including the opening, plus discarded pending requests. Its total and maximum render times and late count exclude opening setup. Snapshot cost is measured separately. Those times do not include model inference.
+- Cycles preloads the world and primes the settled head camera before Codex connects. A repeated unchanged mounted view can reuse the latest JPEG and its exposure history. Moving a camera or changing a display invalidates the still.
+- A single Lumen consumer takes another snapshot as soon as it can use new physics state. One action endpoint may wait while the consumer is busy. The stream has no fixed sampling frequency. It never drops a physics step or Motion sample. A paused world does not produce duplicate frames.
+- One completed JPEG is retained. The caller owns its byte reference until the requested file is written. A head view up to one simulated second old can be returned when camera and body changes are below the motion thresholds and device channels still match. The tool reports its capture time. A stale observation, different resolution, changed display or different camera requests an exact frame and waits. Wrist cameras use exact views. A failed renderer raises an error.
+- The online consumer owns a private physics copy for visual queries and clothing. Detailed garment fitting runs when the resident is near the camera frustum. Reflections can use the bone-driven pose outside that margin. Offline rendering fits each sampled pose, including those outside the frustum.
+- The physics clock pauses during model inference. Sound is recorded in the timeline. Heat drives visible device changes. Human reviewers use the video. Only requested RGB and depth are kept in Debug archives. No history of unsolicited frames is archived.
+- Frame service time, agent waiting time and physics throughput are separate measurements. Stream metrics exclude the opening and count renders over one second as late. The average service rate does not guarantee a fresh frame in each wall-clock second.
 
 ## Memory during import
 
 The asset worker groups placements by actor and exports one actor at a time. A GLB chunk closes after roughly 96 MiB of geometry or 384 actors. A single actor can exceed this target, and the file also includes its textures. The worker can release linked static geometry after export. Device bindings, poses, deforming surfaces and the canonical asset files are preserved.
 
-Rigid placements with the same materials, texture coordinates and triangle indices can share a mesh. To account for float32 transforms the exporter accepts up to 10 micrometres per local position component and 0.00001 per normal component. The editor still updates each actor's transform and visibility independently. Skin, liquid and independently controlled materials stay separate. This affects the UE display only. Physics, Motion and Cycles use their original data.
+Rigid placements with the same materials, texture coordinates and triangle indices can share a mesh. To account for float32 transforms the exporter accepts up to 10 micrometres per local position component and 0.00001 per normal component. The editor still updates each actor's transform and visibility independently. Skin, liquid and independently controlled materials stay separate. This affects the UE display only. MuJoCo and Motion keep their original data. Both renderers simplify large decorative outdoor tree and shrub meshes in the derived asset libraries. The source assets are unchanged.
 
 The temporary UE project imports each chunk with collision generation disabled and waits for compilation before collecting garbage. MuJoCo owns contact physics. On Linux, compare peak summed PSS across the episode process tree with PSS during camera use. Count GPU memory separately. A cold asset build, the import peak and the steady scene can have different memory requirements.
 
@@ -50,6 +59,7 @@ The temporary UE project imports each chunk with collision generation disabled a
 Keep one sealed `.tar` for the whole episode. For example, to render an individual Motion archive twice, run
 
 ```bash
+./ra prepare-lumen --recording recording.tar
 ./ra render --recording recording.tar --video-renderer both
 ```
 
@@ -68,20 +78,21 @@ You can also render one sealed archive directly. Supply a new output directory e
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/motion_preview.py recording.tar out/lumen-review --renderer lumen --mp4
 ```
 
-Both paths verify the recording, scene and runtime. Use the source and assets matching the recording. Both renderers apply the same samples and terminal pose at 20 fps, use the same captions, and support external, mounted and follow cameras. No robot actions are replayed. Offline Lumen renders every requested frame in order with full garment fitting and waits for readback. Its rate is independent of the online 5 Hz sampling interval. Lumen needs a configured Vulkan editor. Cycles sample and compute settings only apply to Cycles.
+Both paths verify the recording, scene and runtime. Use the source and assets matching the recording. Both renderers apply the same samples and terminal pose at 20 fps, use the same captions, and support external, mounted and follow cameras. No robot actions are replayed. Offline Lumen renders every requested frame in order with full garment fitting and waits for readback. Its rate is independent of online frame delivery. Lumen needs a configured Vulkan editor. Cycles sample and compute settings only apply to Cycles.
 
 ## Limits
 
-Cycles shader networks are approximated by glTF surfaces, textures and dynamic material parameters. Projected textures, glass, glossy reflections, displays, hair, steam, liquids and indirect lighting can differ. Narrow pilot lights use a geometry cut at the midpoint of each Blender mask ramp and a fixed brightness conversion for indoor exposure. Their edges and brightness can differ. Temporal accumulation can leave artifacts after movement. Compare task-critical views before relying on them. Startup, GPU memory, room coverage and frame deadlines must be validated on the target machine. A 5 Hz sampling schedule alone provides no guarantee of 5 Hz wall-clock delivery. The runner reports errors instead of silently substituting a different camera.
+Cycles shader networks are approximated by glTF surfaces, textures and dynamic material parameters. Projected textures, glass, glossy reflections, displays, hair, steam, liquids and indirect lighting can differ. Narrow pilot lights use a geometry cut at the midpoint of each Blender mask ramp and a fixed brightness conversion for indoor exposure. Their edges and brightness can differ. Temporal accumulation can leave artifacts after movement. Compare task-critical views before relying on them. Startup, GPU memory, room coverage and frame deadlines must be validated on the target machine. Frame service time and the number of distinct simulated states delivered per wall-clock second can differ. The runner reports errors instead of silently substituting a different camera.
 
 ## Local physics comparison without model calls
 
-After building the project, use the checkout's Python environment and select a visible GPU.
+Prepare the selected opening first. Use the checkout's Python environment and select a visible GPU.
 
 ```bash
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all --prepare
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py D02-06
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py D06-22 --wait 10.2
 CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
 ```
 
-The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks the newest image and history limits. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
+The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the real head camera at the start and after moves or waits, then checks image age and the single-frame limit. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.

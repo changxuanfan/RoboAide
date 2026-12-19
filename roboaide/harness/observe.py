@@ -265,6 +265,9 @@ class Cameras:
                 w0 = time.time()
                 try:
                     data = self.images.render(ep.b, self.fixed.get(n) or self.robot[n], size)
+                    observed = getattr(self.images, "observed_at", None)
+                    if observed is not None and observed != ep.b.t:
+                        rec["t"] = round(ep.sim_time() - (ep.b.t - observed), 3)
                     if n in self.robot and hasattr(ep.b.robot, "picture_orientation"):      # the turn is the camera's at this moment (a hand camera's follows the hand)
                         rec["turned_quarters"], rec["up_in_picture_deg"] = ep.b.robot.picture_orientation(n)
                         if rec["turned_quarters"]:
@@ -279,7 +282,7 @@ class Cameras:
                     f.write(data)
                 if getattr(ep, "debug", False):
                     from .media import capture
-                    capture(ep.log, rel, data, float(ep.b.t))
+                    capture(ep.log, rel, data, float(ep.b.t if observed is None else observed))
                 rec["bytes"] = len(data)
                 missing = self.images.unresolved() if hasattr(self.images, "unresolved") else []
                 # The worker reports the actual device after startup. Keep this in the run log, not the robot reply.

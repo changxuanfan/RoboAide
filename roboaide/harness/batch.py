@@ -43,6 +43,7 @@ def tool_home(cfg, harness):
     return os.path.join(c if os.path.isabs(c) else os.path.join(ROOT, c), "model_tools", harness)
 
 
+LUMEN_GPU_GB = 8.0          # Per-worker Vulkan planning allowance, including readback and startup headroom.
 RENDER_GPU_GB = 18.0        # GPU memory one episode's render process holds from its prewarm on (S01, 1280 x 720, OptiX on an A100: 14 to 16.5 GB measured)
 
 
@@ -109,9 +110,10 @@ def gpu_notes(cfg, table=None):
                 notes.append(f"GPU {g}: not listed by nvidia-smi (it lists {sorted(table)})")
             continue
         total, free = table[g]
-        need = k * RENDER_GPU_GB
+        per_worker = LUMEN_GPU_GB if dev.get("images") == "lumen" else RENDER_GPU_GB
+        need = k * per_worker
         notes.append(f"GPU {g}: {k} episode(s) at a time take about {need:.0f} GB for rendering; it has {total:.0f} GB, {free:.0f} GB free now"
-                     + (f". NOT ENOUGH: about {int(free // RENDER_GPU_GB)} fit" if need > free else ""))
+                     + (f". NOT ENOUGH: about {int(free // per_worker)} fit" if need > free else ""))
     return notes
 
 
@@ -403,7 +405,7 @@ def run(cfg, tasks_root, binaries=None, say=print, before_start=None):
         if before_start and len(done) < len(eps):
             # A real model probe may incur cost. Check the selected renderer first.
             from .observe import require_blender
-            if any(cfg["dev"].get("images", "blender" if e["robot"] != config.STAND_IN else None) in ("blender", "lumen")
+            if any(cfg["dev"].get("images", "blender" if e["robot"] != config.STAND_IN else None) == "blender"
                    for e in eps if config.episode_name(e) not in done):
                 require_blender()
             if cfg["dev"].get("images") == "lumen":

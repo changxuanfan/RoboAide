@@ -11,6 +11,17 @@ Open `head-view/review.mp4`. A second file, `preview.json`, identifies the camer
 
 For batch export and resume, see [the suite launcher](codex.md#review). The low-level command also accepts `--samples 1` through `--samples 6` to override the recorded sample count, and `--cache DIR` to reuse a local library of prepared assets. Neither option changes the recording.
 
+## Reuse one recording with two renderers
+
+Cycles works without Unreal. To add Lumen, first [configure the local Unreal bridge](lumen.md). Prepare the recording's opening once and export both videos from the same archive.
+
+```bash
+./ra prepare-lumen --recording recording.tar
+./ra render --recording recording.tar --video-renderer both
+```
+
+Use `--video-renderer lumen` for Unreal alone. The original online camera choice does not constrain the output. The renderer reads the recorded poses and device timeline. It does not rerun the agent or integrate a second physics trajectory.
+
 ## Choose a view
 
 | Option | Effect |

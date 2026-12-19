@@ -1,16 +1,19 @@
 """Asynchronous offscreen Lumen transport. Physics exclusively owns mjData."""
 
 import copy
+import hashlib
 import io
 import json
 import math
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import zlib
 from collections import deque
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,11 +23,9 @@ from PIL import Image
 from roboaide.paths import ROOT
 
 from .blender import _screen_images
+from .visual_channels import recorded_state
 
-FPS = 5
-PERIOD_STEPS = 1000 // FPS
-WINDOW = 10
-CAPACITY = WINDOW * FPS
+MAX_AGE = 1.0
 
 
 @dataclass(frozen=True)
@@ -32,10 +33,14 @@ class Capture:
     stamp: float
     camera: str
     size: tuple
-    frame: Path
+    frame: Path | dict | None
     lens: dict
     state: dict
     pose: tuple | None = None
+
+    def discard(self):
+        if isinstance(self.frame, Path):
+            self.frame.unlink(missing_ok=True)
 
     @property
     def key(self):
@@ -47,7 +52,10 @@ class ImageStream:
 
     def __init__(self, draw):
         self.draw = draw
-        self.frames = deque(maxlen=CAPACITY)
+        self.frames = deque(maxlen=1)
+        self.last_capture = None
+        self.can_submit = threading.Event()
+        self.can_submit.set()
         self.pending = self.active = self.error = None
         self.dropped = 0
         self.complete = 0
@@ -65,6 +73,13 @@ class ImageStream:
     def _lookup(self, key):
         return next((jpg for k, jpg in reversed(self.frames) if k == key), None)
 
+    def latest(self):
+        # Both references remain alive after another publication, even if
+        # the caller takes seconds to write the requested JPEG.
+        with self.cv:
+            self._check()
+            return (self.last_capture, self.frames[-1][1]) if self.frames else (None, None)
+
     def get(self, key, snapshot, wait=False):
         # The only producer is the physics thread. Snapshot outside the lock.
         with self.cv:
@@ -77,11 +92,12 @@ class ImageStream:
             request = snapshot()
             with self.cv:
                 if self.stopping or self.error:
-                    request.frame.unlink(missing_ok=True)
+                    request.discard()
                     self._check()
                 if self.pending:
-                    self.pending.frame.unlink(missing_ok=True)
+                    self.pending.discard()
                     self.dropped += 1
+                self.can_submit.clear()
                 self.pending = request
                 self.cv.notify_all()
         if wait:
@@ -111,27 +127,29 @@ class ImageStream:
                     self.cv.notify_all()
                 return
             finally:
-                item.frame.unlink(missing_ok=True)
+                item.discard()
             with self.cv:
                 self.active = None
                 if self.stopping:
                     return
                 self.complete += 1
-                while self.frames and item.stamp - self.frames[0][0][0] >= WINDOW - 1e-8:
-                    self.frames.popleft()
+                if not self.pending:
+                    self.can_submit.set()
                 self.frames.append((item.key, jpg))
+                self.last_capture = item
                 self.cv.notify_all()
 
     def close(self):
         with self.cv:
             self.stopping = True
             if self.pending:
-                self.pending.frame.unlink(missing_ok=True)
+                self.pending.discard()
                 self.pending = None
             self.cv.notify_all()
         self.worker.join(timeout=15)
         with self.cv:
             self.frames.clear()
+            self.last_capture = None
 
 
 INSTALL = Path(ROOT) / ".cache" / "unreal"
@@ -157,7 +175,7 @@ def lens(camera, size):
 
 
 class Editor:
-    def __init__(self, folder):
+    def __init__(self, folder, pack=None):
         self.folder = folder
         editor, project = installation()
         for name in ("user", "tmp", "home", "xdg", "gl", "ddc"):
@@ -172,7 +190,29 @@ class Editor:
         prefs = local / "Config" / "DefaultEditorPerProjectUserSettings.ini"
         prefs.write_text("[/Script/UnrealEd.EditorLoadingSavingSettings]\nbAutoSaveEnable=False\n")
         shutil.copyfile(project, local / project.name)
-        (local / "Content").mkdir()
+        # Scope the pools to this one offscreen camera. Configure them
+        # before the first viewport allocates the default editor pools.
+        with (local / "Config" / "DefaultEngine.ini").open("a") as cfg:
+            cfg.write(
+                "\n[SystemSettings]\n"
+                "r.Nanite.Streaming.StreamingPoolSize=192\n"
+                "r.RenderTargetPoolMin=128\n"
+                "r.LumenScene.SurfaceCache.AtlasSize=3072\n"
+                "r.Shadow.Virtual.MaxPhysicalPages=2048\n"
+            )
+        self.content = local / "Content"
+        self.content.mkdir()
+        self.assets = None
+        if pack is not None:
+            identity = hashlib.sha256(b"RaFrame /Game/Online static meshes v1")
+            for path in (editor, project, *sorted((project.parent / "Binaries").rglob("*.so"))):
+                st = path.stat()
+                identity.update(f"{path}:{st.st_size}:{st.st_mtime_ns}".encode())
+            self.assets = pack / ("native-" + identity.hexdigest()[:16])
+            if self.assets.exists():
+                (self.content / "Online").symlink_to(self.assets / "Online")
+                shutil.copyfile(self.assets / "meshes.json", folder / "meshes.json")
+
         gpu = os.getenv("CUDA_VISIBLE_DEVICES", "0").split(",")[0]
         if not gpu.isdigit():
             raise RuntimeError("Select a numeric GPU for offscreen Vulkan")
@@ -196,7 +236,14 @@ class Editor:
             XDG_DATA_DIRS=str(INSTALL / "share") + ":/usr/local/share:/usr/share",
             LD_LIBRARY_PATH=":".join(str(p) for p in sorted(INSTALL.glob("lib*")) if p.is_dir()),
         )
-        env["UE-LocalDataCachePath"] = str(folder / "ddc")
+        if self.assets is not None:
+            from .lumen_assets import cache_root
+
+            ddc = cache_root() / "ddc"
+            ddc.mkdir(exist_ok=True)
+            env["UE-LocalDataCachePath"] = str(ddc)
+        else:
+            env["UE-LocalDataCachePath"] = str(folder / "ddc")
         if Path("/etc/vulkan/icd.d/nvidia_icd.json").exists():
             env["VK_ICD_FILENAMES"] = "/etc/vulkan/icd.d/nvidia_icd.json"
         script = Path(__file__).with_name("lumen_editor.py")
@@ -208,6 +255,7 @@ class Editor:
             "-RenderOffscreen",
             "-unattended",
             "-NoSplash",
+            "-vmapoolevict",
             "-nosound",
             "-NoP4",
             "-NoMessaging",
@@ -242,6 +290,8 @@ class Editor:
 
     def capture(self, packet):
         self.seq += 1
+        if self.seq == 1 and self.assets is not None:
+            packet["save_assets"] = True
         packet["seq"] = self.seq
         root = self.folder
         path = root / "pending"
@@ -263,6 +313,21 @@ class Editor:
         reply.unlink()
         if receipt["seq"] != self.seq:
             raise RuntimeError("Stale Lumen response")
+        if (
+            self.seq == 1
+            and self.assets is not None
+            and not self.assets.exists()
+            and (root / "meshes.json").is_file()
+            and not (self.content / "Online").is_symlink()
+        ):
+            with tempfile.TemporaryDirectory(dir=self.assets.parent) as stage:
+                shutil.copytree(self.content / "Online", Path(stage) / "Online")
+                shutil.copyfile(root / "meshes.json", Path(stage) / "meshes.json")
+                try:
+                    os.rename(stage, self.assets)
+                except OSError:
+                    if not self.assets.exists():
+                        raise
         rgb = root / "frame0000.rgb"
         raw = rgb.read_bytes()
         rgb.unlink()
@@ -352,22 +417,28 @@ class PoseExporter:
     def snapshot(cls, backend):
         return tuple(a.copy() for a in cls.inputs(backend.model, backend.data))
 
-    def write(self, pose, path, camera=None, size=None):
+    def arrays(self, pose, camera=None, size=None):
         for dst, src in zip(self.inputs(self.model, self.data), pose, strict=True):
             np.copyto(dst, src)
+
         # Outside the view keep the current bone-driven mesh for reflections
         # and shadows. Visible people get the same detailed fit as offline.
         def visible(points):
             return camera is None or near_view(points, camera, size)
 
-        self.exporter.write_frame(self.data, str(path), fit_clothing_if=visible, filter_skin=self.stable_skin)
+        return self.exporter.frame_arrays(self.data, fit_clothing_if=visible, filter_skin=self.stable_skin)
 
 
 class LumenImages:
-    """Adapt the same Blender asset and visual channel definitions to an offscreen UE view."""
+    """Drive a prepared Lumen scene directly from the robot world."""
 
     def __init__(self, source):
-        self.source = source
+        # Keep the authored look, never a reference to a Cycles client.
+        self.look = getattr(source, "look", None)
+        self.look_fn = getattr(source, "look_fn", None)
+        self.settings = getattr(source, "settings", None)
+        self.allow_build = False
+        self.cache_gib = 64
         self.stream = self.editor = None
         self.serial = 0
         self.exposures = {}
@@ -375,26 +446,42 @@ class LumenImages:
         self.metrics = dict(rendered=0, late=0, skipped=0, max_ms=0.0, total_ms=0.0, snapshot_ms=0.0)
 
     def prewarm(self, backend, cams):
-        self.br = self.source._view(backend, wait=False).br
-        self.path = Path(self.br.dir)
-        self.editor = Editor(self.path)
-        self.stream = ImageStream(self._draw)
+        from . import RENDER_WORK_DIR
+
+        if hasattr(self, "work"):
+            return
+        RENDER_WORK_DIR.mkdir(parents=True, exist_ok=True)
+        self.leases = ExitStack()
+        self.work = tempfile.TemporaryDirectory(prefix="lumen-", dir=RENDER_WORK_DIR)
+        self.path = Path(self.work.name)
+
+    def bind_opening(self, backend):
+        """Resolve the static pack against the opening, even on a later restore."""
+        from .lumen_assets import prepare
+        from .lumen_scene import Scene
+
+        if getattr(self, "scene", None) is not None:
+            return
+        if not hasattr(self, "work"):
+            self.prewarm(backend, [])
+        opening = recorded_state(backend) or {}
+        self.exp, spec, self.pack = prepare(
+            self.path, backend, self, opening, self.leases, allow_build=self.allow_build
+        )
+        self.scene = Scene(self.path, spec, backend.model, _screen_images(opening))
+
+    def start(self, backend):
+        if self.editor is None:
+            self.bind_opening(backend)
+            self.editor = Editor(self.path, self.pack)
 
     def _draw(self, capture):
         begin = time.monotonic()
-        if capture.pose is not None:
-            self.poses.write(capture.pose, capture.frame, capture.lens, capture.size)
-        self.br._send(
-            dict(
-                op="lumen",
-                frame=str(capture.frame),
-                state=capture.state,
-                settings=self.br.settings,
-                camera=capture.lens,
-                out=str(self.path / "unused"),
-            )
+        frame = (
+            self.poses.arrays(capture.pose, capture.lens, capture.size) if capture.pose is not None else capture.frame
         )
-        packet = json.loads((self.path / "lumen.json").read_bytes())
+        packet = self.scene.packet(frame, capture.state)
+        sync = time.monotonic()
         packet.update(lens(capture.lens, capture.size))
         # Balance once per mounted camera, then lock exposure. A switch off must
         # actually darken a room. Never adapt using future states or a hidden view.
@@ -418,11 +505,16 @@ class LumenImages:
         packet["ev"] = self.exposures[camera]
         self.previous_camera = camera
         jpg = self.editor.capture(packet)
+        if not self.metrics["rendered"] and hasattr(self, "pack"):
+            from .lumen_assets import account
+
+            account(self.pack, self.cache_gib)
         if self.metrics["rendered"]:
             elapsed = round(1000 * (time.monotonic() - begin), 2)
             self.metrics["total_ms"] += elapsed
             self.metrics["max_ms"] = max(self.metrics["max_ms"], elapsed)
-            self.metrics["late"] += int(elapsed > 1000 / FPS)
+            self.metrics["late"] += int(elapsed > 1000 * MAX_AGE)
+            self.metrics["sync_ms"] = self.metrics.get("sync_ms", 0.0) + (sync - begin) * 1000
         self.metrics["rendered"] += 1
         return jpg
 
@@ -432,11 +524,11 @@ class LumenImages:
         def snapshot():
             t = time.perf_counter()
             self.serial += 1
-            f = self.path / f"pose{self.serial}.npz"
+
             pose = self.poses.snapshot(backend)
-            c = self.br.exp.camera(backend.data, key[1])
-            state = _screen_images(self.source._state(backend))
-            captured = Capture(*key, f, c, json.loads(json.dumps(state)), pose)
+            c = self.exp.camera(backend.data, key[1])
+            state = _screen_images(recorded_state(backend) or {})
+            captured = Capture(*key, None, c, json.loads(json.dumps(state)), pose)
             elapsed = 1000 * (time.perf_counter() - t)
             if self.serial == 1:
                 self.metrics["startup_snapshot_ms"] = round(elapsed, 2)
@@ -448,19 +540,41 @@ class LumenImages:
 
     def prime(self, backend, cam, size):
         self.head = cam, size
-        self.br.wait_idle()
-        self.poses = PoseExporter(self.br.exp)
+        self.start(backend)
+        if self.stream is None:
+            self.poses = PoseExporter(self.exp)
+            self.stream = ImageStream(self._draw)
         self._get(backend, cam, size, True)
 
-    def submit(self, backend):
+    def submit(self, backend, *, endpoint=False):
         if self.stream is None or not hasattr(self, "head"):
             return
-        self._get(backend, *self.head, False)
+        if endpoint or self.stream.can_submit.is_set():
+            self._get(backend, *self.head, False)
 
     def render(self, backend, cam, size):
         if self.stream is None:
-            self.prewarm(backend, [cam])
             self.prime(backend, cam, size)
+        previous, jpg = self.stream.latest()
+        self.observed_at = backend.t
+        if previous and previous.key[1:] == (cam["mj_camera"], tuple(size)):
+            age = backend.t - previous.stamp
+            if age == 0:
+                return jpg
+            if 0 < age <= MAX_AGE and cam == self.head[0]:
+                # A stopped camera can still see an object moving. Bound both
+                # camera and scene drift, and require the same discrete state.
+                lens_now = self.exp.camera(backend.data, cam["mj_camera"])
+                if (
+                    np.max(np.abs(np.subtract(lens_now["mat"], previous.lens["mat"]))) < 0.002
+                    and np.linalg.norm(np.subtract(lens_now["pos"], previous.lens["pos"])) < 0.002
+                    and np.max(np.abs(backend.data.xpos - previous.pose[0]), initial=0) < 0.002
+                    and np.max(np.abs(backend.data.xmat - previous.pose[1]), initial=0) < 0.002
+                    and np.array_equal(backend.model.geom_rgba, previous.pose[6])
+                    and json.loads(json.dumps(_screen_images(recorded_state(backend) or {}))) == previous.state
+                ):
+                    self.observed_at = previous.stamp
+                    return jpg
         return self._get(backend, cam, size, True)
 
     def close(self):
@@ -474,4 +588,8 @@ class LumenImages:
             self.stream.worker.join(timeout=5)
             self.stream = None
         self.poses = None
-        self.source.close()
+        if hasattr(self, "work"):
+            self.work.cleanup()
+            del self.work
+            self.leases.close()
+        self.exp = self.scene = None

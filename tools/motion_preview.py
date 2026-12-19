@@ -133,6 +133,19 @@ def _build(source, inspected, device, cache=None, samples=None, renderer="cycles
         raise
 
 
+def prepare_lumen(recording, cache_gib=64):
+    """Compile the opening referenced by a sealed archive without replaying its actions."""
+    source = recording.resolve(strict=True)
+    inspected = _inspect(source)
+    backend = _build(source, inspected, "auto", renderer="lumen")
+    with contextlib.closing(backend.images) as renderer:
+        renderer.allow_build = True
+        renderer.cache_gib = cache_gib
+        _, camera, size = _camera(backend, None, None)
+        renderer.prime(backend, camera, size)
+        print("Prepared", renderer.pack)
+
+
 def _camera(b, camera, view):
     if view:
         pos, target = view[:3], view[3:]
@@ -181,25 +194,20 @@ def _apply_pose(b, pose, t):
 
 
 def _lumen_frame(impl, b, current, size, name, stamp):
-    """One lossless-in-time request. Leave the online producer and its 5 Hz schedule idle."""
+    """One lossless-in-time request. Bypass the online producer."""
     from roboaide.render.agent_view import look_at_matrix
     from roboaide.render.blender import _screen_images
     from roboaide.render.lumen import Capture
 
     if "mj_camera" in current:
-        lens = impl.br.exp.camera(b.data, current["mj_camera"])
+        lens = impl.exp.camera(b.data, current["mj_camera"])
     else:
         axes = look_at_matrix(current["pos"], current["look_at"])
         lens = dict(pos=list(current["pos"]), mat=axes.ravel().tolist(), fovy=current["fovy"])
     # The caller owns the pose until readback finishes. Use the full offline
     # garment fit, even when the resident is only visible in a reflection.
-    path = impl.path / "review.npz"
-    try:
-        impl.br.exp.write_frame(b.data, str(path))
-        frame = Capture(stamp, name, tuple(size), path, lens, _screen_images(b.sim.visual_state))
-        return impl._draw(frame)
-    finally:
-        path.unlink(missing_ok=True)
+    arrays = impl.exp.frame_arrays(b.data)
+    return impl._draw(Capture(stamp, name, tuple(size), arrays, lens, _screen_images(b.sim.visual_state)))
 
 
 def _render(b, poses, output, camera, view, sounds, end, device, temperature, video, renderer="cycles"):
@@ -214,8 +222,7 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
         from roboaide.render.lumen import LumenImages
         if not isinstance(impl, LumenImages):
             raise ValueError("Expected a Lumen renderer")
-        impl.prewarm(b, [])
-        impl.br.wait_idle()
+        impl.start(b)
     elif not isinstance(impl, Direct):
         raise ValueError('Expected a Cycles renderer')
     name, cam, size = _camera(b, camera, view)
@@ -355,8 +362,9 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
         from roboaide.render.lumen import installation
         installation()
     encoder = _encoder() if mp4 else None
-    from roboaide.harness import observe
-    observe.require_blender()
+    if renderer == "cycles":
+        from roboaide.harness import observe
+        observe.require_blender()
     sounds = (r for r in records.records(folder, 'event') if r['type'] == 'sound')
     with _staged_output(output) as staged:
         with tempfile.TemporaryDirectory(dir=staged.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
