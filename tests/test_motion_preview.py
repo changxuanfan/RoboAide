@@ -28,6 +28,31 @@ class PreviewPaths(unittest.TestCase):
         self.assertIs(playback.fields, sim.fields)
         self.assertEqual(sim.visual_state, {})
 
+    def test_failed_export_leaves_no_output_and_can_be_retried(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        out = root / 'review'
+        with self.assertRaisesRegex(RuntimeError, 'renderer stopped'):
+            with preview._staged_output(out) as stage:
+                (stage / '000000.jpg').write_bytes(b'partial')
+                self.assertFalse(out.exists())
+                raise RuntimeError('renderer stopped')
+        self.assertEqual(list(root.iterdir()), [])
+        with preview._staged_output(out) as stage:
+            (stage / 'preview.json').write_text('{}')
+            (stage / 'review.mp4').write_bytes(b'movie')
+            self.assertFalse(out.exists())
+        self.assertEqual({p.name for p in out.iterdir()}, {'preview.json', 'review.mp4'})
+
+    def test_another_writer_creates_destination_during_export(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        out = root / 'review'
+        with self.assertRaises(FileExistsError):
+            with preview._staged_output(out) as stage:
+                (stage / 'preview.json').write_text('{}')
+                out.mkdir()
+                (out / 'mine').write_bytes(b'preserved')
+        self.assertEqual(list(root.iterdir()), [out])
+        self.assertEqual((out / 'mine').read_bytes(), b'preserved')
 
     def test_no_overwrite_or_output_inside_recording(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))

@@ -195,7 +195,7 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
                 raise ValueError('Unexpected renderer output')
             frame = Image.new('RGB', (width, height + STRIP_HEIGHT), '#17232b')
             frame.paste(im)
-        while pending and pending['t'] <= t + 1e-8:
+        while pending and pending['t'] <= t + records.CLOCK_TOLERANCE_S:
             if pending["t"] >= t - 1.:
                 visible.append(pending)
             pending = next(sounds, None)
@@ -257,6 +257,18 @@ def _first_frame(seconds, motion):
     return max(0, math.ceil((seconds - 1e-9) * FPS))
 
 
+@contextlib.contextmanager
+def _staged_output(destination):
+    """Publish frames and their manifest together, leaving a failed export retryable."""
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        staged = Path(tmp) / 'frames'
+        staged.mkdir(mode=0o700)
+        yield staged
+        if os.path.lexists(destination):
+            raise FileExistsError('Choose a new output directory')
+        staged.rename(destination)
+
+
 def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, device='cpu',
             temperature=None, start=0.):
     if device not in ('cpu', 'optix', 'cuda'):
@@ -277,28 +289,28 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
     from roboaide.harness import observe
     observe.require_blender()
     sounds = (r for r in records.records(folder, 'event') if r['type'] == 'sound')
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
-        b = _build(folder, inspected, device)
-        with contextlib.closing(b.images):
-            header, samples = records.read_motion(folder)
-            with contextlib.closing(samples):
-                m = timeline['motion']
-                steps = round((m['last_s'] - m['first_s'])*1000)
-                poses = _poses(b.model, samples, b.motion_vector(), b.t, steps, hz=header['fps'], terminal=True)
-                output.mkdir(mode=0o700)
-                size = _camera(b, camera, view)[2]
-                with _video(encoder, output, size) as video:
-                    clip = itertools.islice(poses, offset, None if limit is None else offset + limit)
-                    result = _render(b, clip, output, camera, view, sounds,
-                                     m['last_s'], device, temperature, video)
-    report = dict(task=timeline['task'], episode=timeline['episode'], original_rgb=False,
-                  visual_timeline=True, renderer='cycles', device=device, sample_hz=header['fps'],
-                  fps=FPS, format='mp4' if encoder else 'jpeg', temperature=temperature,
-                  jpeg_quality=None if encoder else QUALITY, video='review.mp4' if encoder else None,
-                  recording_s=steps/1000, first_frame=offset, start_s=min(steps/1000, offset/FPS),
-                  recorded_sounds=timeline['sounds'], view=view, **result)
-    with (output / 'preview.json').open('x', encoding='utf-8') as f:
-        json.dump(report, f, indent=2)
+    with _staged_output(output) as staged:
+        with tempfile.TemporaryDirectory(dir=staged.parent) as tmp, contextlib.chdir(tmp), contextlib.closing(sounds):
+            b = _build(folder, inspected, device)
+            with contextlib.closing(b.images):
+                header, samples = records.read_motion(folder)
+                with contextlib.closing(samples):
+                    m = timeline['motion']
+                    steps = round((m['last_s'] - m['first_s'])*1000)
+                    poses = _poses(b.model, samples, b.motion_vector(), b.t, steps, hz=header['fps'], terminal=True)
+                    size = _camera(b, camera, view)[2]
+                    with _video(encoder, staged, size) as video:
+                        clip = itertools.islice(poses, offset, None if limit is None else offset + limit)
+                        result = _render(b, clip, staged, camera, view, sounds,
+                                         m['last_s'], device, temperature, video)
+        report = dict(task=timeline['task'], episode=timeline['episode'], original_rgb=False,
+                      visual_timeline=True, renderer='cycles', device=device, sample_hz=header['fps'],
+                      fps=FPS, format='mp4' if encoder else 'jpeg', temperature=temperature,
+                      jpeg_quality=None if encoder else QUALITY, video='review.mp4' if encoder else None,
+                      recording_s=steps/1000, first_frame=offset, start_s=min(steps/1000, offset/FPS),
+                      recorded_sounds=timeline['sounds'], view=view, **result)
+        with (staged / 'preview.json').open('x', encoding='utf-8') as f:
+            json.dump(report, f, indent=2)
     return report
 
 
