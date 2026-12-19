@@ -28,12 +28,12 @@ cd RoboAide
 source .venv/bin/activate
 python -m roboaide.harness.offline record D02-01 --script examples/turn.json --runs runs --run-id kitchen --threads 4
 python -m roboaide.harness review runs/kitchen
-python tools/motion_preview.py runs/kitchen head-view --mp4 --limit 3
+python tools/motion_preview.py runs/kitchen head-view --renderer cycles --mp4 --limit 3
 ```
 
 The example turns TIAGo's head, waits and finishes. Use a new run ID and output path if repeating it. Expect `terminated` to be `done`, 20 Hz motion and a short `head-view/review.mp4`. Omit `--limit 3` in a fresh output directory for the full video. The first occupied scene builds an Anny cache (about 1 GiB) under `~/.cache/anny`. CPU rendering may take a while. This exercise needs no GPU, model login or API key. To run a live model, see [the Codex quickstart](codex.md).
 
-For a runtime machine using [published Lumen inputs](lumen.md#run-without-blender-on-the-ue-machine), run `./ra setup --lumen-only` on the new checkout. This skips bpy and omits Blender source files from the new asset installation. The upstream archive download size is unchanged. The full setup remains the default for authoring, local asset conversion and Cycles.
+For a runtime machine using [published Lumen inputs](lumen.md#run-without-blender-on-the-ue-machine), run `./ra setup --lumen-only` on the new checkout. This skips bpy and omits Blender source files from the new asset installation. The upstream archive download size is unchanged. If a native library is already installed in `out/lumen-library`, setup selects Lumen-only automatically. Otherwise the full setup supports converting the public source pack. Use `./ra setup --with-blender` on a fresh checkout for authoring and legacy Cycles. Setup leaves existing installations intact.
 
 ### What setup does
 

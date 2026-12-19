@@ -13,6 +13,13 @@ public:
     UFUNCTION(BlueprintCallable, Category="RoboAide")
     static void FinishAssets();
 
+    // Offline only. A failed capability or sample check must abort the frame.
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static bool EnablePathTracing(class USceneCaptureComponent2D* Camera, int32 Samples);
+
+    UFUNCTION(BlueprintCallable, Category="RoboAide")
+    static int32 PathSamples(class USceneCaptureComponent2D* Camera);
+
     // Spawn transient placements without editor selection or undo transactions.
     UFUNCTION(BlueprintCallable, Category="RoboAide")
     static TArray<class AStaticMeshActor*> PlaceMeshes(class UWorld* World, const TArray<class UStaticMesh*>& Meshes);

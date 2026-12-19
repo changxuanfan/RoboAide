@@ -1,4 +1,4 @@
-"""Render recorded poses, displays and sound captions with Cycles or Lumen at 20 fps."""
+"""Render 20 fps Motion with Unreal, or explicitly select legacy Cycles."""
 import argparse
 import contextlib
 import io
@@ -108,21 +108,25 @@ class _VisualPlayback:
             self._next = next(self._events, None)
 
 
-def _build(source, inspected, device, cache=None, samples=None, renderer="cycles"):
+def _build(source, inspected, device, cache=None, samples=None, renderer="lumen"):
     from roboaide.harness import runner
 
     m, note, timeline, task = inspected
     if runner.assets_digest() != note['assets_digest']:
         raise ValueError('Scene assets differ from the recording')
-    options = dict(m['scene']['options'], images='blender', render_device=device, render_cache=cache)
-    if renderer == "lumen":
-        options["images"] = "lumen"
-    if samples is not None:
+    options = dict(m['scene']['options'], images='blender' if renderer == "cycles" else 'lumen',
+                   render_device=device, render_cache=cache if renderer == "cycles" else None)
+    options.pop("realtime", None)
+    if renderer != "cycles":
+        options.pop("rgb_samples", None)
+    if renderer == "cycles" and samples is not None:
         options["rgb_samples"] = samples
     runner.fetch.require_robot_sources([options['robot']])
     warm = runner.prewarm_images if renderer == "lumen" else None
     b, draw = runner.build_backend(task, m['randomization'], options, before_settle=warm)
     try:
+        if renderer == "path-tracing":
+            b.images.path_samples = samples
         if hasattr(b, 'play_opening'):
             b.play_opening()
         if (b.info.get('standin_robot') or draw != note['randomization']
@@ -212,21 +216,24 @@ def _lumen_frame(impl, b, current, size, name, stamp):
     return impl._draw(Capture(stamp, name, tuple(size), arrays, lens, screen_images(b.sim.visual_state)), raw=True)
 
 
-def _render(b, poses, output, camera, view, sounds, end, device, temperature, video, renderer="cycles"):
+def _render(b, poses, output, camera, view, sounds, end, device, temperature, video, renderer="lumen"):
     from PIL import Image, ImageDraw, ImageFont
 
-    from roboaide.harness.observe import BlenderImages
     from roboaide.physics import speed
-    from roboaide.render.agent_view import BlenderImages as Direct
 
-    impl = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
-    if renderer == "lumen":
+    impl = b.images
+    if renderer in ("lumen", "path-tracing"):
         from roboaide.render.lumen import LumenImages
         if not isinstance(impl, LumenImages):
             raise ValueError("Expected a Lumen renderer")
         impl.start(b)
-    elif not isinstance(impl, Direct):
-        raise ValueError('Expected a Cycles renderer')
+    else:
+        from roboaide.harness.observe import BlenderImages
+        from roboaide.render.agent_view import BlenderImages as Direct
+        if isinstance(impl, BlenderImages):
+            impl = impl._impl()
+        if not isinstance(impl, Direct):
+            raise ValueError('Expected a Cycles renderer')
     name, cam, size = _camera(b, camera, view)
     width, height = size
     font = ImageFont.load_default(size=15)
@@ -247,7 +254,7 @@ def _render(b, poses, output, camera, view, sounds, end, device, temperature, vi
         # Already projected at capture time. Recomputing from the opening
         # would overwrite liquid, eye and device states with stale values.
         current = _follow(b, cam["mj_camera"]) if name == "follow" else cam
-        if renderer == "lumen":
+        if renderer in ("lumen", "path-tracing"):
             pixels = _lumen_frame(impl, b, current, size, name, t)
             actual = "vulkan"
         else:
@@ -321,14 +328,18 @@ def _staged_output(destination):
 
 
 def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, device=None,
-            temperature=None, start=0., samples=None, cache=None, renderer="cycles"):
+            temperature=None, start=0., samples=None, cache=None, renderer="lumen"):
     if device is None:
-        device = "auto" if renderer == "lumen" else "cpu"
-    if renderer not in ("lumen", "cycles"):
-        raise ValueError("Expected cycles or lumen")
+        device = "cpu" if renderer == "cycles" else "auto"
+    if renderer not in ("lumen", "cycles", "path-tracing"):
+        raise ValueError("Expected lumen, path-tracing or cycles")
+    if renderer == "path-tracing":
+        samples = 32 if samples is None else samples
+        if device != "auto" or type(samples) is not int or not 2 <= samples <= 1024:
+            raise ValueError("Path tracing requires --device auto and 2 to 1024 samples")
     if renderer == "lumen" and (samples is not None or device != "auto"):
         raise ValueError("Lumen uses Vulkan. Omit Cycles samples and use --device auto.")
-    if samples is not None and (type(samples) is not int or not 1 <= samples <= 6):
+    if renderer == "cycles" and samples is not None and (type(samples) is not int or not 1 <= samples <= 6):
         raise ValueError("Use 1 to 6 Cycles samples")
     if cache:
         cache = str(Path(cache).resolve())
@@ -346,7 +357,7 @@ def preview(folder, output, *, limit=None, camera=None, view=None, mp4=False, de
     offset = _first_frame(start, timeline["motion"])
     if temperature and temperature not in timeline.get('temperatures', ()):
         raise ValueError(f"Choose a temperature node from {timeline.get('temperatures', [])}")
-    if renderer == "lumen":
+    if renderer in ("lumen", "path-tracing"):
         from roboaide.render.lumen import installation
         installation()
     encoder = _encoder() if mp4 else None
@@ -404,11 +415,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('recording', type=Path)
     parser.add_argument('output', type=Path, help='New directory outside the recording')
-    parser.add_argument('--renderer', choices=['cycles', 'lumen'], default='cycles')
+    parser.add_argument('--renderer', choices=['lumen', 'path-tracing', 'cycles'], default='lumen')
     parser.add_argument('--device', choices=('auto', 'cpu', 'optix', 'cuda'), default=None)
     parser.add_argument('--start', type=float, default=0., help='Skip rendering before this many seconds into the recording')
     parser.add_argument('--limit', type=int, help='Render at most N frames')
-    parser.add_argument('--samples', type=int, choices=range(1, 7), help='Override Cycles samples for video only')
+    parser.add_argument('--samples', type=int, help='Offline path tracing samples (2-1024) or legacy Cycles samples (1-6)')
     parser.add_argument('--cache', help='Local Blender asset library directory for repeated exports')
     parser.add_argument('--temperature', help='Include one recorded temperature in the caption strip')
     parser.add_argument('--mp4', action='store_true', help='Stream to review.mp4 with FFmpeg and skip JPEG files')
@@ -422,7 +433,7 @@ def main():
     paths.configure_lumen_inputs(args.lumen_assets, args.no_lumen_cache)
     os.environ['MUJOCO_GL'] = 'disable'
     if args.device is None:
-        args.device = 'auto' if args.renderer == 'lumen' else 'cpu'
+        args.device = 'cpu' if args.renderer == 'cycles' else 'auto'
     if args.device == 'cpu':
         os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:

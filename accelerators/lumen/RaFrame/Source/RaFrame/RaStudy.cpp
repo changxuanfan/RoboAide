@@ -11,6 +11,8 @@
 #include "Misc/Crc.h"
 #include "RHIGPUReadback.h"
 #include "SceneViewExtension.h"
+#include "SceneManagement.h"
+#include "RenderUtils.h"
 #include "ScreenPass.h"
 #include "RenderGraphUtils.h"
 #include "Misc/FileHelper.h"
@@ -53,6 +55,42 @@ TArray<AStaticMeshActor*> URaStudy::PlaceMeshes(UWorld* World, const TArray<USta
     }
     // A short result means startup failed. The private editor is discarded.
     return Result;
+}
+
+bool URaStudy::EnablePathTracing(USceneCaptureComponent2D* Camera, int32 Samples)
+{
+#if RHI_RAYTRACING
+    if (!Camera || Samples < 2 || !IsRayTracingEnabled() || !GRHISupportsRayTracingShaders) return false;
+    Camera->bUseRayTracingIfEnabled = true;
+    Camera->ShowFlags.SetPathTracing(true);
+    Camera->ShowFlags.SetMotionBlur(false);
+    Camera->ShowFlags.SetTemporalAA(false);
+    FPostProcessSettings& Settings = Camera->PostProcessSettings;
+    Settings.bOverride_PathTracingSamplesPerPixel = true;
+    Settings.PathTracingSamplesPerPixel = Samples;
+    Settings.bOverride_PathTracingMaxBounces = true;
+    Settings.PathTracingMaxBounces = 8;
+    Settings.bOverride_PathTracingEnableDenoiser = true;
+    Settings.PathTracingEnableDenoiser = true;
+    return Camera->ShowFlags.PathTracing;
+#else
+    return false;
+#endif
+}
+
+int32 URaStudy::PathSamples(USceneCaptureComponent2D* Camera)
+{
+#if RHI_RAYTRACING
+    if (Camera && IsInGameThread() && Camera->ShowFlags.PathTracing)
+    {
+        FlushRenderingCommands();
+        if (FSceneViewStateInterface* State = Camera->GetViewState(0))
+        {
+            return static_cast<int32>(State->GetPathTracingSampleIndex());
+        }
+    }
+#endif
+    return -1;
 }
 
 bool URaStudy::SetTemporal(USceneCaptureComponent2D* Camera, bool Enabled)

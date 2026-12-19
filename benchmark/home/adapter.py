@@ -313,11 +313,11 @@ def build(scene_state="wheelchair", persona=None, options=None):
                 placed, _ = clearance.spawn_pose(rob, b.model, b.data, pose, name=place)
                 b.info["robot_pose"] = list(placed)
             b.spawn = spawn
-    if opt["images"] == "blender":
-        from roboaide.harness.observe import BlenderImages
+    if opt["images"] in ("lumen", "blender"):
+        from roboaide.harness.observe import scene_images
         from roboaide.resident.render_look import for_scene
         b.scene_look = for_scene(b.scene_look, [p["human"] for p in built["people"].values()], opt)
-        b.images = BlenderImages(time=opt["time"])
+        b.images = scene_images(opt["images"], time=opt["time"])
     elif opt["images"] == "mujoco_proxy":
         from roboaide.harness.observe import MujocoProxyImages
         b.images = MujocoProxyImages()

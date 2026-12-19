@@ -2,11 +2,14 @@
 import argparse
 import collections
 import concurrent.futures
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -34,7 +37,7 @@ def resources(args):
     usable = [i for i in table if allowed is None or str(i) in allowed]
     usable.sort(key=lambda i: -table[i][1])
     device = args.device
-    need_vulkan = (getattr(args, "video_renderer", "cycles") in ("both", "lumen")
+    need_vulkan = (getattr(args, "video_renderer", "cycles") in ("both", "lumen", "path-tracing")
                    or (getattr(args, "renderer", None) == "lumen" and getattr(args, "action", None) != "render"))
     if need_vulkan and (device == "cpu" or not usable):
         raise ValueError("Lumen needs a visible NVIDIA GPU on this platform.")
@@ -235,21 +238,21 @@ def tail_start(motion, seconds):
     return max(0, frames / 20 - seconds)
 
 
-def export(args, items, renderer="cycles"):
+def export(args, items, renderer="lumen"):
     """One process per device at a time, sharing prepared libraries within each worker."""
-    import tempfile
-
     device, cards, jobs = resources(args)
     settings = dict(device=device, samples=args.samples, camera=args.camera, view=args.view, tail=args.tail)
-    if renderer == "lumen":
-        settings.update(renderer=renderer, device="auto", samples=None)
+    if renderer in ("lumen", "path-tracing"):
+        settings.update(renderer=renderer, device="auto", samples=None if renderer == "lumen" else args.samples or 32)
+        settings["quality_revision"] = 2
     key = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:10]
     folder = ROOT / "out" / "videos" / key
     folder.mkdir(exist_ok=True, parents=True)
 
     def worker(slot):
         env = dict(os.environ, CUDA_VISIBLE_DEVICES="" if device == "cpu" else str(cards[slot]))
-        with tempfile.TemporaryDirectory(prefix="libraries-", dir=folder) as cache:
+        libraries = tempfile.TemporaryDirectory(prefix="libraries-", dir=folder) if renderer == "cycles" else contextlib.nullcontext()
+        with libraries as cache:
             for path, row in items[slot::jobs]:
                 dest = folder / f"{path.parent.name}-{path.stem}-{row['sha256'][:12]}"
                 if ((dest / "preview.json").is_file() and (dest / "review.mp4").is_file()
@@ -257,11 +260,13 @@ def export(args, items, renderer="cycles"):
                     print("Existing video", dest)
                     continue
                 cmd = [sys.executable, "tools/motion_preview.py", str(path), str(dest),
-                       "--mp4", "--renderer", renderer, "--device", settings["device"], "--cache", cache]
-                if renderer == "lumen":
+                       "--mp4", "--renderer", renderer, "--device", settings["device"]]
+                if cache:
+                    cmd.extend(["--cache", cache])
+                if renderer in ("lumen", "path-tracing"):
                     cmd.extend(lumen_args(args))
                 if settings["samples"]:
-                    cmd.extend(["--samples", str(args.samples)])
+                    cmd.extend(["--samples", str(settings["samples"])])
                 if args.camera:
                     cmd.extend(["--camera", args.camera])
                 if args.view:
@@ -318,6 +323,41 @@ def report(args, plan):
     print(f"{len(items)} recorded, {reviewed} reviewed. Recording status does not indicate task success.")
 
 
+def prepare_openings(plan, args, destination):
+    # Bound the lifetime of model and skin workspaces to one opening.
+    for raw, episodes in plan:
+        for ep in episodes:
+            subprocess.run([sys.executable, "-u", str(ROOT / "tools/verify_lumen.py"), ep["task"],
+                            "--prepare", "--episode", str(ep["episode"]), "--robot", ep["robot"],
+                            "--threads", str(args.threads), "--cache-gib", str(args.cache_gib),
+                            *(["--lumen-assets", str(destination)] if destination else [])], check=True,
+                           env=dict(os.environ, CUDA_VISIBLE_DEVICES=str(raw["machine"]["gpu"][0])))
+
+
+def wait_for_library(folder):
+    """An authoring process may still be committing the first opening."""
+    lock = folder / ".build.lock"
+    if lock.is_file():
+        with lock.open("rb") as stream:
+            fcntl.flock(stream, fcntl.LOCK_SH)
+            if not any(folder.glob("?" * 64 + ".json")):
+                raise ValueError("Incomplete native library. Re-run prepare-lumen --native for this selection.")
+
+
+def check_sources(folder, *, publishing):
+    # Verify bytes once per launch, outside the physics and camera loops.
+    from roboaide.harness import fetch
+    from roboaide.render import lumen_bundle
+
+    lumen_bundle.check_revision(folder)
+    problems = fetch.check_manifest(lumen_only=not publishing)
+    if problems:
+        name, issue = problems[0]
+        raise ValueError(f"Asset source mismatch: {name} ({issue}). Restore matching assets or rebuild from the updated release.")
+    if publishing:
+        lumen_bundle.record_revision(folder)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["plan", "check", "run", "resume", "status", "render", "review", "prepare-lumen"])
@@ -330,10 +370,10 @@ def main(argv=None):
     online.add_argument("--renderer", choices=["cycles", "blender", "lumen"], help="Online observations, defaults to Lumen on demand")
     online.add_argument("--realtime", action="store_true", help="Use the Lumen stream for observations")
     parser.add_argument("--recording", type=Path, help="Render one sealed Motion archive without selecting a batch")
-    parser.add_argument("--video-renderer", choices=["cycles", "lumen", "both"], default="cycles",
-                        help="Offline video backend for render, independent of the recording's --renderer")
+    parser.add_argument("--video-renderer", choices=["lumen", "path-tracing", "cycles", "both"],
+                        help="Offline video under Unreal Lumen (default), experimental Unreal path tracing, legacy Cycles, or both Lumen and Cycles")
     parser.add_argument("--device", choices=["auto", "cuda", "optix", "cpu"], default="auto")
-    parser.add_argument("--samples", type=int, choices=range(1, 7), help="Online for run, offline for render")
+    parser.add_argument("--samples", type=int, help="Legacy Cycles samples (1-6) or offline path tracing samples (2-1024)")
     parser.add_argument("--isolated", action="store_true", help="Use a separate checkout-local Codex login")
     parser.add_argument("--debug", action="store_true", help="Keep requested RGB and depth")
     parser.add_argument("--tail", type=int, help="Render the final N seconds only")
@@ -343,11 +383,24 @@ def main(argv=None):
     parser.add_argument("--mark", help="Mark a task ID as manually reviewed")
     parser.add_argument("--live", action="store_true", help="Allow model usage in run/resume")
     inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--native", nargs="?", type=Path, const=ROOT / "out/lumen-library",
+                        help="prepare-lumen only: export and build an Unreal library in one command")
     inputs.add_argument("--lumen-assets", type=Path, help="Read native or portable inputs, or export portable inputs with prepare-lumen")
     inputs.add_argument("--no-lumen-cache", action="store_true",
                         help="Compile a temporary Lumen scene at startup without reading or saving a RoboAide scene pack")
     parser.add_argument("--cache-gib", type=int, help="Lumen preparation disk budget, 0 disables eviction")
     args = parser.parse_args(argv)
+    if args.native and (args.action != "prepare-lumen" or args.recording):
+        parser.error("--native requires prepare-lumen with a task selection")
+    if args.video_renderer is not None and args.action != "render":
+        parser.error("--video-renderer requires render")
+    if args.action == "render" and args.video_renderer is None:
+        args.video_renderer = "lumen"
+    if args.video_renderer == "path-tracing":
+        if args.device != "auto" or (args.samples is not None and not 2 <= args.samples <= 1024):
+            parser.error("Path tracing requires --device auto and 2 to 1024 samples")
+    elif args.samples is not None and not 1 <= args.samples <= 6:
+        parser.error("Use 1 to 6 Cycles samples")
     if args.cache_gib is not None and (args.action != "prepare-lumen" or args.cache_gib < 0):
         parser.error("--cache-gib requires prepare-lumen and a nonnegative size")
     if args.action == "prepare-lumen":
@@ -368,10 +421,10 @@ def main(argv=None):
     if publishing and args.recording:
         parser.error("Export portable assets with --tasks")
     online_lumen = args.action in ("run", "resume", "check") and args.renderer == "lumen"
-    offline_lumen = args.action == "render" and args.video_renderer in ("lumen", "both")
+    offline_lumen = args.action == "render" and args.video_renderer in ("lumen", "path-tracing", "both")
     if (online_lumen or offline_lumen) and not args.lumen_assets and not args.no_lumen_cache:
         library = ROOT / "out" / "lumen-library"
-        if (library / "library.json").is_file():
+        if (library / "library.json").is_file() or (library / ".build.lock").is_file():
             args.lumen_assets = library
     if args.no_lumen_cache or (args.lumen_assets and not publishing):
         if not (online_lumen or offline_lumen):
@@ -386,14 +439,14 @@ def main(argv=None):
         parser.error("Use positive worker and thread counts")
     if args.recording is not None and (args.action not in ("render", "prepare-lumen") or args.tasks != "all" or args.name):
         parser.error("Use --recording with render or prepare-lumen and omit --tasks and --name")
-    if args.action != "render" and args.video_renderer != "cycles":
-        parser.error("--video-renderer requires render")
     if args.video_renderer == "lumen" and (args.samples or args.device != "auto"):
         parser.error("Lumen video uses Vulkan. Omit --samples and --device.")
-    if not publishing and ((args.renderer == "lumen" and args.action in ("run", "resume", "check", "prepare-lumen")) or args.video_renderer != "cycles"):
+    if not publishing and ((args.renderer == "lumen" and args.action in ("run", "resume", "check", "prepare-lumen")) or offline_lumen):
         from roboaide.render.lumen import installation
         try:
             installation()
+            if args.lumen_assets:
+                wait_for_library(args.lumen_assets)
             if args.lumen_assets and (args.lumen_assets / "library.json").is_file():
                 from roboaide.render.lumen_bundle import check_native
                 check_native(args.lumen_assets)
@@ -408,6 +461,11 @@ def main(argv=None):
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     try:
+        if args.lumen_assets and args.action != "check":
+            check_sources(args.lumen_assets, publishing=publishing)
+        elif args.lumen_assets:
+            from roboaide.render.lumen_bundle import check_revision
+            check_revision(args.lumen_assets)
         plan = [] if args.recording is not None else plans(args)
         if args.action == "prepare-lumen":
             if args.recording is not None:
@@ -417,15 +475,15 @@ def main(argv=None):
                                 "--prepare", "--recording", str(args.recording), "--cache-gib", str(args.cache_gib)],
                                check=True, env=dict(os.environ, CUDA_VISIBLE_DEVICES=str(devices[0])))
                 return
-            for raw, episodes in plan:
-                for ep in episodes:
-                    # A process per opening bounds the lifetime of model and
-                    # skin workspaces, just as the production batch does.
-                    subprocess.run([sys.executable, "-u", str(ROOT / "tools/verify_lumen.py"), ep["task"],
-                                    "--prepare", "--episode", str(ep["episode"]), "--robot", ep["robot"],
-                                    "--threads", str(args.threads), "--cache-gib", str(args.cache_gib),
-                                    *(["--lumen-assets", str(args.lumen_assets)] if publishing else [])], check=True,
-                                   env=dict(os.environ, CUDA_VISIBLE_DEVICES=str(raw["machine"]["gpu"][0])))
+            if args.native:
+                from tools.lumen_library import build
+                with tempfile.TemporaryDirectory(prefix="ra-export-") as tmp:
+                    folder = Path(tmp)
+                    check_sources(folder, publishing=True)
+                    prepare_openings(plan, args, folder)
+                    build(folder, args.native.resolve())
+            else:
+                prepare_openings(plan, args, args.lumen_assets)
         elif args.action in ("status", "review", "render"):
             report(args, plan)
         else:

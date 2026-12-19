@@ -93,13 +93,13 @@ Both production and Debug use **human video review**. The simulator records move
 
 ## Run the public version
 
-**[Codex quickstart](docs/codex.md)** · Complete the [Unreal setup](docs/lumen.md), then run `./ra login`, `./ra prepare-lumen --tasks pilot`, `./ra check --tasks pilot` and `./ra run --tasks pilot --live`. Live trials use model credits.
+**[Codex quickstart](docs/codex.md)** · Complete the [Unreal setup](docs/lumen.md), then run `./ra login`, `./ra prepare-lumen --tasks pilot --native`, `./ra check --tasks pilot` and `./ra run --tasks pilot --live`. Live trials use model credits.
 
-For faster repeated startup, [build a shared native library](docs/lumen.md#shared-native-library) with `./ra build-lumen`. This lets rooms and robots reuse meshes while the simulation starts.
+**Unreal is the primary renderer.** Use one [native object library](docs/lumen.md#shared-native-library) for live Lumen images and offline Lumen video. The experimental offline path tracer requires compatible hardware. Cycles remains an explicit legacy option. The source pack still includes Blender-authored assets. Only an authoring host needs Blender to convert them.
 
 For [Unreal without Blender](docs/lumen.md#run-without-blender-on-the-ue-machine), use a portable scene release and `./ra setup --lumen-only`. With a full installation, `--no-lumen-cache` builds the selected scene each time without keeping a Lumen pack.
 
-**Choose a camera backend.** New live runs use Lumen on demand. After warmup, only cameras requested by the agent render. Add `--realtime` to stream all three RGB views continuously. Depth remains on demand. To run without Unreal, add `--renderer cycles` to the batch commands and omit Lumen preparation. Physics advances during inference and camera work in every live mode. Only the selected renderer runs in an episode. Both can produce offline video from the same recording.
+**Choose a camera backend.** New live runs use Lumen on demand. After warmup, only cameras requested by the agent render. Add `--realtime` to stream all three RGB views continuously. Depth remains on demand. To run without Unreal, select legacy `--renderer cycles` for live batches and `--video-renderer cycles` for review. Omit Lumen preparation. Physics advances during inference and camera work in every live mode. Only the selected renderer runs in an episode. Both can produce offline video from the same recording.
 
 **Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With Clang 20, libc++ 20 and the system libraries installed, run the following from a fresh checkout.
 

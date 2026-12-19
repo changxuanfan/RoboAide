@@ -112,11 +112,7 @@ class MujocoProxyImages(MujocoImages):
 
 
 class BlenderImages:
-    """Image backend: Blender (S01's appearance exists only in Blender; MuJoCo offscreen rendering shows the room black). Same interface as
-    MujocoImages. The rendering is in roboaide/render/agent_view.py: a resident Blender process that loads the scene once, at the first image
-    (cold start), and afterwards syncs only the poses and visual states that changed.
-    The backend must carry scene_look (the scene's appearance description, the look returned by the scene's build()). preset is a preset name
-    from render/presets.py."""
+    """Optional Cycles compatibility renderer. Only instantiated on explicit selection."""
 
     def __init__(self, preset="agent", time="day"):
         self.preset, self.time, self.impl = preset, time, None
@@ -153,6 +149,25 @@ class BlenderImages:
         if self.impl is not None:
             self.impl.close()
             self.impl = None
+
+
+def scene_images(kind, *, time="day", look_fn=None):
+    """Select the renderer after describing the room. No Cycles client on the Unreal path."""
+    from roboaide.render import presets
+
+    if kind == "blender":
+        images = BlenderImages(time=time)
+        if look_fn is not None:
+            from roboaide.render.agent_view import BlenderImages as Impl
+            images.impl = Impl(look_fn=look_fn)
+        return images
+    if kind == "lumen":
+        from roboaide.render.lumen import Appearance, LumenImages
+        if look_fn is None:
+            def look_fn(backend):
+                return presets.s01_look(backend.scene_look, "agent", time=time)
+        return LumenImages(Appearance(look_fn=look_fn))
+    raise ValueError(f"Unknown scene renderer {kind}")
 
 
 IMAGE_BACKENDS = {"mujoco": MujocoImages, "blender": BlenderImages}

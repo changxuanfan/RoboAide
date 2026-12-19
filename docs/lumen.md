@@ -1,10 +1,10 @@
 # Lumen for live observations and offline review
 
-New live line-up robot sessions use Unreal Lumen on demand by default on Linux. Add `--realtime` for the continuous three-camera Lumen stream. Select `--renderer cycles` for on-demand Cycles. The mounted camera tools are identical. Images are returned only on request.
+Live RGB observations and offline video both default to Unreal Lumen. The live camera renders on demand. Add `--realtime` for the continuous three-camera Lumen stream. Select `--renderer cycles` for legacy Cycles. The mounted camera tools are identical. Images are returned only on request.
 
 ## Local setup
 
-Rebuild the bundled bridge with `./ra setup-lumen` when updating from earlier releases. The new native mesh placement API requires matching Python and RaFrame code. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
+Rebuild the bundled bridge with `./ra setup-lumen` when updating from earlier releases. The path tracing controls and sample checks require matching Python and RaFrame code. Ensure the editor does not discover an older project named RaFrame in the engine tree. Prepare the selected openings again after replacing the bridge. Existing recordings require their original checkout.
 
 1. Install the [simulator](install.md) and run `./ra verify`.
 2. Provide a local Unreal Engine 5.9 Linux editor, a working Vulkan SM6 driver, the engine's build tools and its runtime libraries. The project under `accelerators/lumen/RaFrame` contains only the observation bridge. Obtain the editor and its dependencies separately. RoboAide does not download or redistribute Unreal Engine. Use a GPU with enough free VRAM for the scene. The full house can take tens of minutes to import and requires much more memory than a single room. Startup allows up to an hour for a multi-chunk UE import. The normal 30 second response limit applies after the opening. Each process uses a temporary UE project with editor autosave disabled. This setting has no effect on benchmark recovery or the user's editor projects.
@@ -41,6 +41,17 @@ Live runs consume model credits. Include `--debug` when comparing the original r
 | Disposable build | None | Full setup and UE | No RoboAide Lumen pack |
 
 ### Shared native library
+
+The shortest authoring workflow uses one command after the full setup and bridge installation.
+
+```bash
+./ra prepare-lumen --tasks pilot --native
+./ra check --tasks pilot
+./ra render --recording recording.tar
+```
+
+This builds a library for the requested openings under `out/lumen-library`. Supply a directory after `--native` to select another destination. Replace `pilot` with `all` before running the complete catalog. The portable transfer directory is temporary in this workflow. The underlying authoring tools can reuse local caches. If another machine already built a matching library, copy that library and skip conversion. See [asset ownership and updating](assets.md#visual-asset-ownership).
+
 
 For repeated launches, build native assets once from trusted portable exports. The physics process can then start alongside Unreal without building Blender inputs, importing GLBs, or loading a saved map. Each episode still has a private working directory, a fresh editor and a fresh world. The local UE installation and driver may have their own derived data.
 
@@ -152,6 +163,20 @@ Rigid placements with the same materials, texture coordinates and triangle indic
 
 The temporary UE project imports each chunk with collision generation disabled and waits for compilation before collecting garbage. MuJoCo owns contact physics. On Linux, compare peak summed PSS across the episode process tree with PSS during camera use. Count GPU memory separately. A cold asset build, the import peak and the steady scene can have different memory requirements.
 
+## Experimental offline path tracing
+
+```bash
+./ra render --recording recording.tar --video-renderer path-tracing --samples 32
+```
+
+This optional offline mode uses the same Unreal scene and Motion playback. It enables ray tracing only in its private project, requests eight bounces and denoising, and starts a new accumulation for each pose. The default is 32 samples per pixel, adjustable from 2 to 1024. The bridge checks the first and final path sample indices before publishing a frame. A failed capability or sample check aborts the export. Request Lumen explicitly to retry with raster lighting.
+
+The Linux Vulkan driver and UE build must support the engine's hardware ray tracing profile. On the A100 test host the driver lacked `VK_KHR_ray_query` and `VK_KHR_ray_tracing_position_fetch`. Only compilation and rejection were tested here. Validate the resulting images on a supported host before using this mode in a study. See Epic's [Path Tracer guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/path-tracer-in-unreal-engine).
+
+## Lighting settings
+
+The live renderer uses a screen probe downsample factor of 8 and a temporal AA current-frame weight of 0.45. Offline Lumen uses 4 and 0.2. Both disable motion blur for inspection. A Linux A100 sweep used fixed views and a 9-degree pan in D02-06, D03-20, D04-08 and X01-03 with a head and a wrist camera. Relative to repeated baseline passes at 16 and 0.45, median mean absolute RGB differences between adjacent stationary frames fell about 6.5% live and 12% offline. Median per-frame capture times rose about 1.6% and 7.2%. These measure temporal stability in eight views. Image detail and exposure can still vary.
+
 ## Render one recording in both engines
 
 Keep one sealed `.tar` for the whole episode. For example, to render an individual Motion archive twice, run
@@ -163,7 +188,7 @@ Keep one sealed `.tar` for the whole episode. For example, to render an individu
 
 The archive contains the complete 20 Hz pose track, the initial appearance, changes to lights, displays and liquids, and supporting metadata. The pose track and visual changes are stored separately inside this one file to avoid duplicating unchanged values. Both renderers read them together. The single completed camera image and the rolling recovery file are independent of the archive. The next eligible idle step or call replaces the snapshot after five minutes of wall time. It is excluded from the sealed file.
 
-For a batch, use `--renderer` to identify the online batch. Independently select the video backend with `--video-renderer cycles` (default), `lumen` or `both`. Use `--renderer cycles` for a batch recorded with Blender. The two videos are stored under different settings directories.
+For a batch, use `--renderer` to identify the online batch. Independently select the video backend with `--video-renderer lumen` (default), `path-tracing`, `cycles` or `both`. Use `--renderer cycles` for a batch recorded with Blender. The two videos are stored under different settings directories.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 ./ra render --tasks pilot --renderer lumen --video-renderer both

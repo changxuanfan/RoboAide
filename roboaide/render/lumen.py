@@ -227,12 +227,13 @@ SLOT_BYTES = 1920 * 1080 * 3
 
 
 class Editor:
-    def __init__(self, folder, pack=None, *, buffers=2, transient=False, build=None, library=None):
+    def __init__(self, folder, pack=None, *, buffers=2, transient=False, build=None, library=None, path_samples=0):
         if buffers not in (2, 3, 4):
             raise ValueError("Expected two, three or four RGB slots")
         self.capacity = buffers
         self.buffers = buffers
         self.folder = folder
+        self.path_samples = path_samples
         editor, project = installation()
         for name in ("user", "tmp", "home", "xdg", "gl", "ddc"):
             (folder / name).mkdir(mode=0o700)
@@ -248,7 +249,13 @@ class Editor:
         shutil.copyfile(project, local / project.name)
         # Scope the pools to this offscreen renderer. Configure them
         # before the first viewport allocates the default editor pools.
-        with (local / "Config" / "DefaultEngine.ini").open("a") as cfg:
+        config = local / "Config" / "DefaultEngine.ini"
+        if path_samples:
+            if not 2 <= path_samples <= 1024:
+                raise ValueError("Use 2 to 1024 offline path tracing samples")
+            config.write_text(config.read_text().replace("r.RayTracing=False", "r.RayTracing=True\nr.SkinCache.CompileShaders=True\nr.PathTracing=True"))
+            (folder / "path-samples").write_text(str(path_samples))
+        with config.open("a") as cfg:
             cfg.write(
                 "\n[SystemSettings]\n"
                 "r.Nanite.Streaming.StreamingPoolSize=192\n"
@@ -408,6 +415,15 @@ class Editor:
                     try:
                         self.channel = self.resources.enter_context(self.listener.accept()[0])
                     except TimeoutError:
+                        if self.path_samples:
+                            # A failed Vulkan profile is known before the editor
+                            # compiles shaders or opens the control socket.
+                            with (root / "console.log").open("rb") as log:
+                                startup = log.read(1 << 20)
+                            if (b"Vulkan RayTracing disabled because of failed profile check" in startup
+                                    or b"Ray tracing is disabled. Reason:" in startup):
+                                raise RuntimeError("Unreal path tracing unavailable: the engine disabled hardware ray tracing. "
+                                                   "Check the Vulkan RT profile and driver. No Lumen fallback.") from None
                         if self.proc.poll() is not None or time.monotonic() > deadline:
                             raise RuntimeError("UE failed to connect: " + (root / "console.log").read_text(errors="replace")[-1800:]) from None
                 self.reader = self.resources.enter_context(self.channel.makefile('rb'))
@@ -416,11 +432,13 @@ class Editor:
             if packet.get("layers"):
                 (root / "deform.bin").replace(root / f"deform{slot}.bin")
             packet.update(seq=seq, slot=slot, asynchronous=self.asynchronous)
-            self.channel.settimeout(3600 if seq == 1 else 30)
+            self.channel.settimeout(3600 if seq == 1 or self.path_samples else 30)
             self.channel.sendall(json.dumps(packet, allow_nan=False, separators=(",", ":")).encode() + b"\n")
             future = self.readbacks.submit(self._receive, seq, tuple(packet["size"]), raw)
         except BaseException:
             self.slots.release()
+            if (self.folder / "error.json").is_file():
+                raise RuntimeError(json.loads((self.folder / "error.json").read_text())["error"]) from None
             raise
         return future if pipeline else future.result()
 
@@ -443,6 +461,8 @@ class Editor:
         if seq == 1:
             # Both processes hold the mapping. Drop its name even for a long run.
             self.pixel_path.unlink(missing_ok=True)
+        if receipt.get("path_samples", 0) != self.path_samples:
+            raise RuntimeError("Unverified Unreal path tracing result")
         if receipt["seq"] != seq:
             raise RuntimeError("Stale Lumen response")
         if (
@@ -578,12 +598,21 @@ class PoseExporter:
         return self.exporter.frame_arrays(self.data, fit_clothing_if=visible, filter_skin=self.stable_skin)
 
 
+@dataclass(frozen=True)
+class Appearance:
+    """A room supplies either a resolved look or a function of the initialized world."""
+    look: dict | None = None
+    look_fn: object = None
+    settings: dict | None = None
+
+
 class LumenImages:
     """Drive a prepared Lumen scene directly from the robot world."""
 
     def __init__(self, source, *, realtime=False):
         self.set_source(source)
         self.allow_build = False
+        self.path_samples = 0
         self.published = paths.LUMEN_ASSETS
         self.library = self.published if self.published and (self.published / "library.json").is_file() else None
         self.export_dir = None
@@ -620,7 +649,7 @@ class LumenImages:
                 from .lumen_bundle import preload
 
                 preload(self.library, self.path, hint)
-            self.editor = Editor(self.path, buffers=self.buffers, library=self.library)
+            self.editor = Editor(self.path, buffers=self.buffers, library=self.library, path_samples=self.path_samples)
 
     def bind_opening(self, backend):
         """Resolve the static pack against the opening, even on a later restore."""
@@ -632,7 +661,7 @@ class LumenImages:
         if not hasattr(self, "work"):
             self.prewarm(backend, [])
         if self.transient:
-            self.editor = Editor(self.path, buffers=self.buffers, transient=True)
+            self.editor = Editor(self.path, buffers=self.buffers, transient=True, path_samples=self.path_samples)
         opening = recorded_state(backend) or {}
         self.exp, spec, self.pack = prepare(
             self.path, backend, self, opening, self.leases, allow_build=self.allow_build, transient=self.transient
@@ -642,7 +671,7 @@ class LumenImages:
     def start(self, backend):
         self.bind_opening(backend)
         if self.editor is None:
-            self.editor = Editor(self.path, self.pack, buffers=self.buffers)
+            self.editor = Editor(self.path, self.pack, buffers=self.buffers, path_samples=self.path_samples)
 
     def _view(self, packet, camera, size, optics, *, mounted, continuous, raw, pipeline):
         from .agent_view import _median_luminance
@@ -676,6 +705,8 @@ class LumenImages:
             if capture.pose is not None else capture.frame
         )
         packet = self.scene.packet(frame, capture.state)
+        if raw and not self.metrics["rendered"]:
+            packet["offline"] = True
         sync = time.monotonic()
         pipeline = (self.stream is not None and threading.current_thread() is self.stream.worker
                     and self.metrics["rendered"] > 0 and self.pipeline)

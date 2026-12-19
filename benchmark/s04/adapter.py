@@ -10,7 +10,6 @@ from benchmark.shared.care import ResidentPort
 from roboaide.behaviors import World
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
-from roboaide.render.agent_view import BlenderImages
 from roboaide.robots import tool_layer
 
 from . import bindings, room, setups
@@ -26,16 +25,21 @@ NAMES["objects"].extend(setups.PROVISIONS)
 NAMES["frames"].append(setups.SEATED_REFERENCE_FRAME)
 
 
-class S04BlenderImages(BlenderImages):
-    @staticmethod
-    def _state(backend):
-        from benchmark.objects.bathroom.vessels import fit_dipper_water
+def _legacy_images(look, settings):
+    from roboaide.render.agent_view import BlenderImages
 
-        state = BlenderImages._state(backend)
-        return fit_dipper_water(state, backend) if state else state
+    class S04BlenderImages(BlenderImages):
+        @staticmethod
+        def _state(backend):
+            from benchmark.objects.bathroom.vessels import fit_dipper_water
 
-    def unresolved(self):
-        return list((getattr(getattr(self.av, "br", None), "last_stat", None) or {}).get("unresolved", ()))
+            state = BlenderImages._state(backend)
+            return fit_dipper_water(state, backend) if state else state
+
+        def unresolved(self):
+            return list((getattr(getattr(self.av, "br", None), "last_stat", None) or {}).get("unresolved", ()))
+
+    return S04BlenderImages(look=look, settings=settings, lowres_settings=settings)
 
 
 class S04Backend(MujocoBackend):
@@ -86,8 +90,8 @@ def build(scene_state="wheelchair", persona=None, options=None):
     backend.scene_look = scene["look"]
     backend.light_time = opt["lighting_time"]
     backend.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
-    images = opt["images"] or ("mujoco" if standin else "blender")
-    if images == "blender":
+    images = opt["images"] or ("mujoco" if standin else "lumen")
+    if images in ("lumen", "blender"):
         from roboaide.render import presets
         from roboaide.resident.render_look import for_scene
 
@@ -95,7 +99,11 @@ def build(scene_state="wheelchair", persona=None, options=None):
         settings = presets.settings("agent", exposure=room.LIGHT_EXPOSURE, white_balance=None)     # auto exposure on (S01 limits)
         if opt["render_device"] == "cpu":
             settings["denoise_gpu"] = False
-        backend.images = S04BlenderImages(look=backend.scene_look, settings=settings, lowres_settings=settings)
+        if images == "lumen":
+            from roboaide.render.lumen import Appearance, LumenImages
+            backend.images = LumenImages(Appearance(look=backend.scene_look, settings=settings))
+        else:
+            backend.images = _legacy_images(backend.scene_look, settings)
     elif images != "mujoco":
         from roboaide.harness.observe import IMAGE_BACKENDS
 

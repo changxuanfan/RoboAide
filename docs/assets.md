@@ -6,6 +6,14 @@ The installer combines five [original archives](https://huggingface.co/datasets/
 
 The combined scene pack includes **noncommercial material**. Read [NOTICE](../NOTICE) and retain the file and object credits in `manifest.json` and `licences.json`. The code license does not cover the scene pack, robot weights or media.
 
+## Visual asset ownership
+
+Maintain one versioned source pack. Object geometry, textures and authored materials belong there. Blender source files in the current pack still need an authoring host for conversion. The deployed Unreal library is generated output. Editing a generated mesh in place will invalidate its receipt. Legacy Cycles uses the source look and does not read back Unreal edits.
+
+After publishing an updated source pack, use the matching checkout, run `./ra prepare-lumen --tasks all --native` into a fresh directory for the new release, and replace the installed library after validation. To update a layout within a release, rebuild the affected selection into the existing library. The builder reuses matching meshes. Keep the same library for Lumen and experimental path tracing.
+
+New exports carry `source.json` with the asset pack version and manifest SHA-256. The suite checks source bytes when exporting and before using published inputs for run, resume or render. A runtime-only install can omit Blender files. Older exports lack the marker and still require a matching opening fingerprint. The native loader also verifies engine identity and file receipts. Keep the original checkout and inputs for older recordings. Colors and shader behavior can differ across renderers even when source identity matches.
+
 ## Build from public downloads
 
 Use a fresh checkout on Linux with glibc and Python 3.11 or newer. Reserve **12 GiB of free space** for the downloads, staging and finished pack. The downloads total about 4.83 GB. The installer needs `zstandard`, but no GPU, model account, Blender or MuJoCo. Start at the repository root with **no `assets/` directory**, not even an empty one.

@@ -169,6 +169,9 @@ class PublicSuite(unittest.TestCase):
                 patch.object(suite, "export") as render:
             source = Path(tmp) / "one.tar"
             source.write_bytes(b"example")
-            suite.main(["render", "--recording", str(source)])
+            with patch("roboaide.render.lumen.installation", return_value=None):
+                suite.main(["render", "--recording", str(source)])
             self.assertEqual(render.call_args.args[1][0][0], source)
+            self.assertEqual(render.call_args.args[2], "lumen")
+            suite.main(["render", "--recording", str(source), "--video-renderer", "cycles"])
             self.assertEqual(render.call_args.args[2], "cycles")

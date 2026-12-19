@@ -465,15 +465,16 @@ def build(scene_state="sleeping_crib", persona=None, options=None):
     backend.light_time = su["opening"]["time"]
     backend.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
     images = opt["images"] or "mujoco"
-    if images == "blender":
+    if images in ("lumen", "blender"):
+        from roboaide.harness.observe import scene_images
         from roboaide.resident.render_look import for_scene
         backend.scene_look = for_scene(backend.scene_look, [h for h, _, _ in scene["members"]], opt)
-    if images == "mujoco_proxy":
+        backend.images = scene_images(images, time=su["opening"]["time"])
+    elif images == "mujoco_proxy":
         from roboaide.harness.observe import MujocoProxyImages
         backend.images = MujocoProxyImages()
     elif images != "mujoco":
-        from roboaide.harness.observe import IMAGE_BACKENDS
-        backend.images = IMAGE_BACKENDS[images](time=su["opening"]["time"]) if images == "blender" else IMAGE_BACKENDS[images]()   # the opening's time
+        raise ValueError(f"Unknown image backend {images!r}")
     sleep = not standin if opt["sleep"] is None else bool(opt["sleep"])
     if sleep:
         backend.enable_sleep(threads=int(opt["threads"]))

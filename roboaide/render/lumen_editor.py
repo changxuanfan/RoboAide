@@ -57,7 +57,7 @@ class Renderer:
         for var, value in [
             ("r.Shadow.Virtual.OnePassProjection.MaxLightsPerPixel", 32),
             ("r.AntiAliasingMethod", 2),
-            ("r.Lumen.ScreenProbeGather.DownsampleFactor", 16),
+            ("r.Lumen.ScreenProbeGather.DownsampleFactor", 8),
             ("r.Lumen.ScreenProbeGather.TracingOctahedronResolution", 8),
             ("r.Lumen.Reflections.DownsampleFactor", 2),
             ("r.TemporalAACurrentFrameWeight", 0.45),
@@ -295,6 +295,10 @@ class Renderer:
 
     def update(self, packet):
         if not self.ready:
+            if packet.get("offline") and not path_samples:
+                # Denser light probes and stronger temporal smoothing for review.
+                ue.SystemLibrary.execute_console_command(world, "r.Lumen.ScreenProbeGather.DownsampleFactor 4")
+                ue.SystemLibrary.execute_console_command(world, "r.TemporalAACurrentFrameWeight 0.2")
             self.setup(packet)
         for name, p in packet["objects"].items():
             if name in self.last and p == self.last[name]:
@@ -373,6 +377,11 @@ def tick(delta):
         if (root / "stop").exists() or os.getppid() == 1:
             finish()
             return
+        if path_samples and not renderer.ready:
+            if not hasattr(ue.RaStudy, "enable_path_tracing"):
+                raise RuntimeError("Rebuild RaFrame to enable offline path tracing")
+            if not ue.RaStudy.enable_path_tracing(renderer.capture, path_samples):
+                raise RuntimeError("Unreal path tracing unavailable. Check the Vulkan ray tracing profile, driver and Unreal build. No Lumen fallback.")
         if preload:
             # Stage one actor per mesh to overlap material compilation with
             # simulation initialization. Resolve instances from the actual packet.
@@ -417,7 +426,7 @@ def tick(delta):
                     break
             if len(code) != 8:
                 raise RuntimeError("Incomplete RGB")
-            reply(dict(seq=seq, crc=code, readback_ms=1000*(time.perf_counter()-start), async_copy=async_copy))
+            reply(dict(seq=seq, crc=code, path_samples=path_samples, readback_ms=1000*(time.perf_counter()-start), async_copy=async_copy))
             pending.popleft()
         if not renderer.warm:
             while b"\n" not in incoming:
@@ -439,10 +448,22 @@ def tick(delta):
             renderer.probe_depth = packet.get("probe_depth", False)
             renderer.asynchronous = packet["asynchronous"]
             renderer.update(packet)
+            if path_samples:
+                # A new Motion pose starts a new accumulation, even when
+                # only emissive surfaces or a skinned mesh changed.
+                if not ue.RaStudy.enable_path_tracing(renderer.capture, path_samples):
+                    raise RuntimeError("Unreal could not enable path tracing")
+                renderer.capture.set_editor_property("camera_cut_this_frame", True)
+                renderer.warm = path_samples
         probe = renderer.probe_depth and renderer.warm <= 1
         if probe:
             ue.RaStudy.arm_depth(renderer.capture)
         renderer.capture.capture_scene()
+        if path_samples and renderer.warm in (path_samples, 1):
+            actual = ue.RaStudy.path_samples(renderer.capture)
+            expected = path_samples + 1 - renderer.warm
+            if actual != expected:
+                raise RuntimeError(f"Unreal path tracer returned {actual} samples, expected {expected}")
         if renderer.warm:
             renderer.warm -= 1
             if renderer.warm:
@@ -461,6 +482,8 @@ def tick(delta):
             finish()
 
 
+sample_file = root / "path-samples"
+path_samples = int(sample_file.read_text()) if sample_file.exists() else 0
 preview = root / "preload.json"
 preload = deque(json.loads(preview.read_bytes()) if preview.is_file() else [])
 builds = deque(sorted(p.name for p in (root / "RaFrame/Content/Inputs").glob("*.glb")))

@@ -1,9 +1,9 @@
-"""The people's drawn look for the Blender image backend, merged into a scene's look the same way in every room.
+"""The people's drawn look for both RGB backends, merged into a scene's look the same way in every room.
 
     for_scene(scene_look, humans, options) combines the skin materials and the renderer settings.
 
 Without it the renderer draws a person's skins with the plain MuJoCo rgba (bald, flat grey, eyebrow cards). A room adapter calls it
-when its images are "blender", for the resident and every household member it built. The MuJoCo images need none of it.
+when its images are "lumen" or "blender", for the resident and every household member it built. The MuJoCo images need none of it.
 """
 import os
 

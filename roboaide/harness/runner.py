@@ -315,23 +315,19 @@ def _assemble_backend(task, realized, options, before_settle, early):
     from .task import scene_module
     options = dict(options or {})
     lumen = options.get("images") == "lumen"
-    if lumen:
-        options.update(images="blender", render_device="cpu")
     realtime = options.pop("realtime", False)
     rgb_samples = options.pop("rgb_samples", None)
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                            options=clock_time_options(task, resident_sleep_options(task, options)))
     if lumen:
-        from roboaide.render.lumen import LumenImages
+        from .observe import check_renderer
 
-        from .observe import BlenderImages
-        source = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
+        check_renderer("lumen", b.images)
         if early:
-            early.set_source(source)
+            early.set_source(b.images)
             b.images = early
-        else:
-            b.images = LumenImages(source, realtime=realtime)
+        b.images.realtime = realtime
         b.info["images"] = "lumen"
     if rgb_samples is not None:
         from roboaide.render import presets
@@ -353,7 +349,7 @@ def _assemble_backend(task, realized, options, before_settle, early):
 
 
 def prewarm_images(b):
-    """Start the Blender render process and load the scene while the initial state settles and the opening plays (images on the
+    """Prepare the chosen renderer while the initial state settles and the opening plays (images on the
     robot's colour cameras), so the first look does not wait for it. Called once the time of day, switches and placements are set
     (the warm-up frame measures the cameras' exposure under that lighting). Only reads the simulation state; image backends without prewarm (MuJoCo images) are skipped."""
     imgs = getattr(b, "images", None)

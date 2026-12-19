@@ -4,11 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
 case ${1:-} in
-    -h|--help) echo "Usage: bash tools/setup.sh [--check|--lumen-only]    See docs/install.md"; exit 0 ;;
-    ""|--check|--lumen-only) ;;
+    -h|--help) echo "Usage: bash tools/setup.sh [--check|--lumen-only|--with-blender]    See docs/install.md"; exit 0 ;;
+    ""|--check|--lumen-only|--with-blender) ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
 esac
 (( $# <= 1 )) || exit 2
+
+# A machine with an installed native library only needs the UE runtime inputs.
+# A fresh authoring checkout still needs bpy for conversion of the source assets.
+if [[ -z ${1:-} && -f out/lumen-library/library.json ]]; then
+    set -- --lumen-only
+fi
 
 fail() { echo "RoboAide: $*" >&2; exit 1; }
 [[ $(uname -sm) == "Linux x86_64" ]] || fail "Linux x86-64 is required."

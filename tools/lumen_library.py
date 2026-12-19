@@ -261,6 +261,7 @@ def publish(source, dest, stage, planned):
 def build(source, dest):
     if source.resolve() == dest.resolve():
         raise ValueError("Choose a separate native library directory")
+    bundle.check_revision(source)
     indexes = [f for f in source.glob("*.json") if re.fullmatch("[a-f0-9]{64}", f.stem)]
     if not indexes:
         raise ValueError("Expected a portable Lumen release directory")
@@ -272,6 +273,7 @@ def build(source, dest):
 
 
 def _update(source, indexes, dest, stage):
+    bundle.check_revision(dest)
     identity = bundle.native_version()
     version = dest / "library.json"
     if version.exists():
@@ -281,6 +283,8 @@ def _update(source, indexes, dest, stage):
         raise ValueError("Expected a new destination or a matching native library")
     else:
         version.write_text(json.dumps(identity))
+    if (source / "source.json").exists():
+        bundle.record_revision(dest)
     for sub in ("Online", "files"):
         (dest / sub).mkdir(exist_ok=True)
     # Larger openings generally contain most of the smaller rooms.

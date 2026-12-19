@@ -125,7 +125,7 @@ TIME_OPTION = "time"       # the scene option of the look's time of day (runner.
 
 def build(scene_state="empty", persona=None, options=None):
     """Build S03. options: robot ("standin" or one of LINEUP_ROBOTS), robot_pose (local x, y, heading deg), resident ("none"),
-    raining, time (day / evening / night), sleep, threads, images ("mujoco" / "blender"),
+    raining, time (day / evening / night), sleep, threads, images ("mujoco" / "lumen" / legacy "blender"),
     materials_root (folder of the design kit's library materials; default the pack's)."""
     opt = dict(robot="standin", robot_pose=None, resident="none", raining=False, time="day", sleep=None, threads=1, images=None, materials_root=None, hdri_file=None, meta_equality=True, wet_garment=False, lights=None)
     opt.update(options or {})
@@ -137,7 +137,7 @@ def build(scene_state="empty", persona=None, options=None):
     if opt["sleep"] is None:
         opt["sleep"] = opt["robot"] != "standin"
     if opt["images"] is None:
-        opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
+        opt["images"] = "mujoco" if opt["robot"] == "standin" else "lumen"
     scene = room.build(state=scene_state, raining=bool(opt["raining"]), time=opt["time"], materials_root=opt["materials_root"], hdri_file=opt["hdri_file"],
                        meta_equality=opt["meta_equality"], extra_rows=people.extra_rows(specs), drop=people.cleared(specs),
                        wet_garment=bool(opt["wet_garment"]), lights=opt["lights"])
@@ -214,18 +214,15 @@ def build(scene_state="empty", persona=None, options=None):
     b.shell_look = scene.get("shell_look")
     b.light_time = opt["time"]
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
-    if opt["images"] == "blender":
-        from roboaide.harness.observe import BlenderImages
+    if opt["images"] in ("lumen", "blender"):
+        from roboaide.harness.observe import scene_images
         from roboaide.resident.render_look import for_scene
         b.scene_look = for_scene(b.scene_look, hs, opt)
 
-        class RoomImages(BlenderImages):          # the agent preset, then the shell's portals and world environment again
-            def _impl(self):
-                if self.impl is None:
-                    from roboaide.render.agent_view import BlenderImages as Impl
-                    self.impl = Impl(look_fn=lambda bb: room.preset_look(bb.scene_look, scene.get("shell_look"), self.preset, self.time))
-                return self.impl
-        b.images = RoomImages(time=opt["time"])
+        def look(backend):
+            return room.preset_look(backend.scene_look, scene.get("shell_look"), "agent", opt["time"])
+
+        b.images = scene_images(opt["images"], time=opt["time"], look_fn=look)
     if opt["sleep"]:
         from roboaide.physics import speed  # the shared play tolerance and passive-tree rule
         b.enable_sleep(speed.SLEEP_TOL, threads=int(opt["threads"]))

@@ -57,7 +57,6 @@ import mujoco
 import numpy as np
 
 from . import RENDER_WORK_DIR, presets
-from .blender import BlenderRenderer
 
 
 def look_at_matrix(pos, look_at, up=None):
@@ -117,6 +116,7 @@ class AgentView:
         env = dict(env or {})
         if "CYCLES_CONCURRENT_STATES_FACTOR" not in os.environ:
             env.setdefault("CYCLES_CONCURRENT_STATES_FACTOR", "0.5")
+        from .blender import BlenderRenderer
         self.br = BlenderRenderer(model, look, verbose=verbose, settings=self.settings, env=env, wait=wait)
         self.n = 0
         self.last_seconds = 0.0

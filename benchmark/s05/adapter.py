@@ -111,7 +111,7 @@ TIME_OPTION = "time"       # the scene option of the look's time of day (runner.
 def build(scene_state="absent", persona=None, options=None):
     """Build S05 in single-room mode. options: robot ("standin" or one of LINEUP_ROBOTS), robot_pose (local x, y, heading deg; default
     the "door" place), time ("day" | "evening" | "night"), adult (bool), sleep (default on with a robot), threads, images
-    ("mujoco" | "blender"; default mujoco with the stand-in, blender with a robot)."""
+    ("mujoco" | "lumen" | legacy "blender", default mujoco with the stand-in, lumen with a robot)."""
     import math
 
     from roboaide.behaviors import World
@@ -123,7 +123,7 @@ def build(scene_state="absent", persona=None, options=None):
     if opt["sleep"] is None:
         opt["sleep"] = opt["robot"] != "standin"
     if opt["images"] is None:
-        opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
+        opt["images"] = "mujoco" if opt["robot"] == "standin" else "lumen"
     sc = room.build(posture=scene_state, time=opt["time"], adult=bool(opt["adult"]))
     objects.place(sc, opt.get("objects"))
     search = opt.get("helicopter_search", False)
@@ -182,11 +182,11 @@ def build(scene_state="absent", persona=None, options=None):
     b.scene_look = sc["look"]
     b.light_time = opt["time"]
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
-    if opt["images"] == "blender":
-        from roboaide.harness.observe import BlenderImages
+    if opt["images"] in ("lumen", "blender"):
+        from roboaide.harness.observe import scene_images
         from roboaide.resident.render_look import for_scene
         b.scene_look = for_scene(b.scene_look, humans if occupied else (), opt)
-        b.images = BlenderImages(time=opt["time"])
+        b.images = scene_images(opt["images"], time=opt["time"])
     if opt["sleep"]:
         b.enable_sleep(SLEEP_TOL, threads=int(opt["threads"]))
         passive_trees_may_sleep(model)

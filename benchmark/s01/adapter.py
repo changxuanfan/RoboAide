@@ -272,7 +272,7 @@ def build(scene_state="lying", persona=None, options=None):
       sleep           sleeping of resting bodies; default on for a real robot, off for the stand-in
       threads         thread pool size when sleeping is on (bit-identical to one thread), default 1
       depth_threads   threads that cast the rays of one depth picture (the picture does not depend on the number), default 4
-      images          images for the robot model: "blender" (default with a real robot) or "mujoco" (default with the stand-in; with a real robot only for tests that do not look at the images: the room is black)
+      images          images for the robot model: "lumen" (default with a real robot), legacy "blender" or "mujoco" (default with the stand-in; with a real robot only for tests that do not look at the images: the room is black)
       render_device   "auto" (OptiX when the GPU offers it, else CUDA), "optix" or "cuda": which one the render process tries first
       render_cache    folder where the render process stores the room's models; temporary by default
       render_cache_gb how much the shard libraries may take; beyond it the ones used longest ago go; default 80
@@ -298,8 +298,8 @@ def build(scene_state="lying", persona=None, options=None):
         raise KeyError(f"no robot {opt['robot']!r}; available: standin, {', '.join(LINEUP_ROBOTS)}")
     if opt["sleep"] is None:
         opt["sleep"] = opt["robot"] != "standin"
-    if opt["images"] is None:                          # the room's look exists only in Blender: MuJoCo images show the robot in an empty black room
-        opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
+    if opt["images"] is None:                          # the appearance uses external assets. MuJoCo images show the robot in an empty black room
+        opt["images"] = "mujoco" if opt["robot"] == "standin" else "lumen"
     scene_preparers = []
     extras = tuple(opt["extras"])
     if opt.get("spilled_tea"):
@@ -362,17 +362,17 @@ def build(scene_state="lying", persona=None, options=None):
     if opt.get("speculative"):
         from mujoco import mjtEnableBit
         model.opt.enableflags |= int(mjtEnableBit.mjENBL_SPECULATIVE)
-    b.scene_look = scene.get("look")                    # appearance description, needed by the Blender image backend
+    b.scene_look = scene.get("look")                    # appearance description, shared by the RGB renderers
     b.light_time = opt.get("lighting_time", "day")
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
-    if opt["images"] == "blender":
-        from roboaide.harness.observe import BlenderImages
-        b.images = BlenderImages(time=opt.get("lighting_time", "day"))
+    if opt["images"] in ("lumen", "blender"):
+        from roboaide.harness.observe import scene_images
+        b.images = scene_images(opt["images"], time=opt.get("lighting_time", "day"))
     elif opt["images"] != "mujoco":
         from roboaide.harness.observe import IMAGE_BACKENDS
         b.images = IMAGE_BACKENDS[opt["images"]]()
     b.depth_threads = int(opt["depth_threads"])
-    if opt["images"] == "blender":
+    if opt["images"] in ("lumen", "blender"):
         from roboaide.resident.render_look import for_scene
         b.scene_look = for_scene(b.scene_look, [res.h], opt)
     if opt["sleep"]:                                   # the setting for real episodes: sleeping of resting bodies, tolerance 5e-3; off for settling and acceptance scripts

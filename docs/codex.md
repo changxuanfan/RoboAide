@@ -6,7 +6,7 @@ An installed [native Unreal library](lumen.md#shared-native-library) under `out/
 
 ## Start without using a model
 
-New online batches use Lumen on demand. For continuous head and wrist RGB, use `--realtime` consistently on plan, check, run, resume, status, review and batch render. This selects a separate batch and leaves the offline video renderer unchanged. Complete [the Unreal setup](lumen.md) first. On a machine without Unreal, add `--renderer cycles` to plan, check, run, status, resume, review and batch render. Skip both prepare-lumen commands in that case. Use `--device cpu` with Cycles to run without a supported GPU.
+New online batches use Lumen on demand. For continuous head and wrist RGB, use `--realtime` consistently on plan, check, run, resume, status, review and batch render. This selects a separate batch and leaves the offline video renderer unchanged. Complete [the Unreal setup](lumen.md) first. On a machine without Unreal, add `--renderer cycles` to plan, check, run, status, resume, review and batch render. Skip both prepare-lumen commands in that case and add `--video-renderer cycles` to offline exports. Use `--device cpu` with Cycles to run without a supported GPU.
 
 ```bash
 ./ra verify
@@ -22,10 +22,10 @@ Plan checks the catalog and writes the resolved batch inputs to `out/plans/`. Ch
 ## Run one trial first
 
 ```bash
-./ra prepare-lumen --tasks pilot
+./ra prepare-lumen --tasks pilot --native
 ./ra run --tasks pilot --live
 ./ra status --tasks pilot
-./ra render --tasks pilot --device cuda --tail 2
+./ra render --tasks pilot --tail 2
 ./ra review --tasks pilot
 ```
 
@@ -34,7 +34,7 @@ The trial uses D02-06 and TIAGo Dual in a separate batch. It limits simulated ti
 ## Run all 240
 
 ```bash
-./ra prepare-lumen --tasks all
+./ra prepare-lumen --tasks all --native
 ./ra run --model gpt-6.2-sol --tasks all --live
 ./ra status
 ./ra resume --live
@@ -47,7 +47,7 @@ Resume is only needed after an interruption. Use the same selection, model, name
 - The default model is `gpt-6.2-sol`. Use `--name experiment1` to separate different configurations of a model. Batches freeze their inputs. A new batch name is required to change the observations or simulation budget.
 - By default one episode runs at a time with four physics helpers where available. Select `--threads 1` to disable the pool. Lumen needs Vulkan and a visible NVIDIA GPU. The current Linux bridge requires a matching UE editor and sufficient storage for the prepared scene packs.
 - `--jobs auto` requests at most one episode or video per available GPU with a CPU budget for each. You may choose a smaller count via `--jobs N`. Use `CUDA_VISIBLE_DEVICES=0,1` to limit placement. Concurrent episodes can consume more model credits. Check host RAM and other GPU users before increasing parallelism.
-- The default 6 Cycles samples preserve the observation preset. For faster experiments try `--samples 3` on a separate batch. Lower samples can hide fine detail. The choice is recorded. `--device cuda` and `--device optix` request different GPU backends. Benchmark them on your workload. Device choice for rendering is independent of the recorded physics.
+- For legacy Cycles, the default 6 samples preserve the observation preset. For faster experiments try `--samples 3` on a separate batch. Lower samples can hide fine detail. The choice is recorded. `--device cuda` and `--device optix` request different GPU backends. Benchmark them on your workload. Device choice for rendering is independent of the recorded physics.
 - Before model access, Lumen warms the head and both wrist cameras. Cycles warms the head camera. Depth is always measured on request. With default Lumen each look uses a fresh snapshot and captures only the requested views. The warm editor waits between requests and keeps the scene resident in memory. Once the session starts, the world advances while the model thinks, while tools run and during image requests. Compare image capture times with the response simulation time. In particular, a slow Cycles view may be several simulated seconds old when delivered.
 - Live tool output includes progress every 30 seconds. An interrupted batch can be resumed after fixing the cause. Sealed episodes are verified and skipped. Tasks that exhaust their budget can also be sealed. No automatic scoring runs.
 
@@ -57,15 +57,15 @@ For on-demand Cycles, run `./ra check --renderer cycles --tasks pilot`, then `./
 
 Each batch under `runs/` contains a manifest, an index and a tar per recorded episode. Use `--debug` on run to retain requested RGB and depth files. The public catalog requires a nonempty dev section even when using minimal recording.
 
-`./ra render` exports completed recordings to `out/videos/` at 20 fps. The exporter checks archive hashes, shares temporary Blender libraries per worker and skips matching complete exports. A single Motion archive covers the full episode, including display changes. Recovery snapshots are temporary. No new model calls are made. Use these options independently of the online observation settings.
+`./ra render` exports completed recordings to `out/videos/` at 20 fps. The exporter checks archive hashes, uses Unreal Lumen by default and skips matching complete exports. A single Motion archive covers the full episode, including display changes. Recovery snapshots are temporary. No new model calls are made. Use these options independently of the online observation settings.
 
 ```bash
-./ra render --tail 2 --samples 2
+./ra render --tail 2
 ./ra render --camera follow --jobs auto
 ./ra render --tasks s02 --view 1.6 3.4 2.1 3.2 2.1 1.0
 ./ra review --mark D02-06
 ```
 
-Cycles is the default video renderer. For a single archive use `./ra render --recording path/to/episode.tar`. With [Lumen installed](lumen.md), prepare the archive once using `./ra prepare-lumen --recording path/to/episode.tar`. Then add `--video-renderer both` to the render command to reconstruct the same recordings with Cycles and Unreal. Use `--renderer lumen` to select a batch collected with the experimental online camera.
+Use `./ra render --recording path/to/episode.tar` for one archive. Add `--video-renderer path-tracing --samples 32` to try the [experimental offline path tracer](lumen.md#experimental-offline-path-tracing). Choose `--video-renderer cycles` for legacy Cycles or `--video-renderer both` to compare Cycles and Lumen. Online batch identity is still selected separately with `--renderer`.
 
 The default view follows the head camera. A third-person follow view can pass behind walls or equipment. Choose a fixed external view or inspect the full video when a clip is ambiguous. Marking a recording as reviewed writes a local marker keyed by archive digest. It never changes the sealed recording. A `done` call only means the agent stopped. Review also lists rejected tool calls, including rejected reports.

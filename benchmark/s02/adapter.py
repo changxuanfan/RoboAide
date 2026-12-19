@@ -205,11 +205,11 @@ def build(scene_state="empty", persona=None, options=None):
     b.scene_look = scene["look"]
     b.light_time = opt["time"]
     b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
-    if opt["images"] == "blender":
-        from roboaide.harness.observe import BlenderImages
+    if opt["images"] in ("lumen", "blender"):
+        from roboaide.harness.observe import scene_images
         from roboaide.resident.render_look import for_scene
         b.scene_look = for_scene(b.scene_look, humans, opt)
-        b.images = BlenderImages(time=opt["time"])
+        b.images = scene_images(opt["images"], time=opt["time"])
     elif opt["images"] == "mujoco_proxy":
         from roboaide.harness.observe import MujocoProxyImages
         b.images = MujocoProxyImages()

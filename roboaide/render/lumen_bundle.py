@@ -93,6 +93,27 @@ def publish(pack, destination, key):
         return index.replace(destination / index.name)
 
 
+def source_revision():
+    """Portable inputs and UE packages share one approved asset release."""
+    release = paths.pack_release()
+    return dict(version=release["version"], manifest_sha256=release["manifest_sha256"])
+
+
+def check_revision(folder):
+    marker = folder / "source.json"
+    if marker.exists() and json.loads(marker.read_bytes()) != source_revision():
+        raise ValueError("Unreal assets and this checkout use different asset releases. Rebuild into a new directory.")
+
+
+def record_revision(folder):
+    check_revision(folder)
+    folder.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        marker = Path(tmp) / "source.json"
+        marker.write_text(json.dumps(source_revision(), sort_keys=True))
+        marker.replace(folder / marker.name)
+
+
 def native_version():
     from .lumen import installation
 
@@ -144,6 +165,7 @@ def _check_meshes(source, layout):
 
 def mount(folder, source, key):
     """Resolve trusted published assets without invoking Blender or writing to the release."""
+    check_revision(source)
     index = source / (key + ".json")
     if not index.is_file():
         raise FileNotFoundError(f"Missing published Lumen opening {index}. Export the same task and version on the asset host.")
