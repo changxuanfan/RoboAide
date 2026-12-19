@@ -2,10 +2,11 @@
 import io
 import json
 import struct
+import tarfile
 import tempfile
 from pathlib import Path
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 import numpy as np
@@ -147,3 +148,40 @@ class MotionLogTests(TestCase):
             stream.write(records._frame(2, struct.pack('<dI', info['last_s'] + 1e-8, 0)))
         with self.assertRaisesRegex(records.RunModeError, 'Extra frame'):
             review._motion(folder, receipt, path.stat().st_size)
+
+    def test_seal_spills_and_cleans_up_on_failure(self):
+        folder, ep = self.episode(False)
+        archive = Path(self.finish(folder, ep))
+        original = archive.read_bytes()
+        with patch.object(records, 'SPOOL_BYTES', 1):
+            records.seal(folder)
+        self.assertEqual(archive.read_bytes(), original)
+        leftovers = set(archive.parent.glob('.seal-*'))
+        with patch.object(tarfile.TarFile, 'addfile', side_effect=OSError('disk full')):
+            with self.assertRaisesRegex(OSError, 'disk full'):
+                records.seal(folder)
+        self.assertEqual(archive.read_bytes(), original)
+        self.assertEqual(set(archive.parent.glob('.seal-*')), leftovers)
+        with self.assertRaises(records.SealError):
+            records.seal(folder, folder / records.MOTION)
+        self.assertTrue(records.check_sealed(folder, archive))
+
+    def test_review_rejects_duplicate_member_even_if_bytes_match(self):
+        folder, ep = self.episode(False)
+        archive = self.finish(folder, ep)
+        with tarfile.open(archive, 'a') as duplicate:
+            duplicate.add(folder / records.RESULT, arcname=records.RESULT)
+        self.assertFalse(records.check_sealed(folder, archive))
+        with self.assertRaisesRegex(records.RunModeError, 'inventory'):
+            review.inspect(archive)
+        with self.assertRaisesRegex(records.SealError, 'inventory'):
+            records.check_depth_archive(archive, 'raw')
+
+    def test_receipt_must_match_counted_calls_and_termination(self):
+        folder, ep = self.episode(False)
+        self.finish(folder, ep)
+        result = records.read_result(folder)
+        for changes in (dict(calls=result['calls'] + 1), dict(reason='budget_time')):
+            records.write_result(folder, dict(result, **changes))
+            with self.assertRaisesRegex(records.RunModeError, 'receipt'):
+                review.inspect(folder)

@@ -187,8 +187,16 @@ def cmd_resume(a):
 
 
 def cmd_review(a):
+    import sys
+    import tarfile
+
     from .review import inspect
-    print(json.dumps(inspect(a.run_dir), ensure_ascii=False, indent=2))
+    try:
+        summary = inspect(a.run_dir)
+    except (OSError, EOFError, tarfile.TarError, KeyError, TypeError, ValueError) as exc:
+        print(f"Cannot verify recording {a.run_dir} ({exc})", file=sys.stderr)
+        return 2
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
 

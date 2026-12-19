@@ -14,7 +14,6 @@ when a tool call ends: what a finished call wrote survives a power cut.
 """
 import gzip
 import hashlib
-import io
 import json
 import math
 import os
@@ -23,6 +22,7 @@ import re
 import shutil
 import struct
 import tarfile
+import tempfile
 import zlib
 from contextlib import contextmanager
 
@@ -855,6 +855,7 @@ def fold_process_log(folder, limit=65536):
 
 
 # ---------------------------------------------------------------------------------------------------------------- sealing
+SPOOL_BYTES = 8 << 20
 GZIP_MEMBERS = ("log.jsonl", "motion.bin")                                     # compressed inside the tar; everything else as is
 LEFT_OUT = (*RECOVERY_FILES, PROCESS_LOG)     # only needed while the episode runs
 # Login material of the model tools must never be sealed: it stays in the user's own configuration folder. These are refused by name ...
@@ -946,9 +947,19 @@ def seal(folder, out=None, *, depth_archive="raw"):
     out = os.fspath(out or folder + ".tar")
     if depth_archive == "quantized" and manifest.get("review") != "video":
         return depth_members.seal(folder, out, manifest)
-    tmp = out + f".{os.getpid()}.tmp"
-    _write_tar(folder, tmp)
-    os.replace(tmp, out)
+    parent = os.path.realpath(os.path.dirname(out) or ".")
+    if os.path.commonpath((os.path.realpath(folder), parent)) == os.path.realpath(folder):
+        raise SealError("Archive must be outside the episode directory")
+    with tempfile.NamedTemporaryFile(dir=parent, prefix=".seal-", delete=False) as staging:
+        tmp = staging.name
+    try:
+        _write_tar(folder, tmp)
+        with open(tmp, "rb") as f:
+            os.fsync(f.fileno())
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
     return out
 
 
@@ -960,17 +971,15 @@ def _write_tar(folder, tmp, depth=None):
             if rel in LEFT_OUT or os.path.islink(p) and not os.path.exists(p):
                 continue
             if rel in GZIP_MEMBERS:
-                buf = io.BytesIO()
-                with open(p, "rb") as src, gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
-                    while True:
-                        chunk = src.read(1 << 20)
-                        if not chunk:
-                            break
-                        gz.write(chunk)
-                info = tarfile.TarInfo(rel + ".gz")
-                info.size, info.mtime, info.mode = buf.tell(), int(os.path.getmtime(p)), 0o644
-                buf.seek(0)
-                tar.addfile(info, buf)
+                # tar needs the final compressed size before writing a member.
+                # Spill only large members to disk, one at a time.
+                with tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES, dir=os.path.dirname(tmp)) as buf:
+                    with open(p, "rb") as src, gzip.GzipFile(filename="", fileobj=buf, mode="wb", mtime=0) as gz:
+                        shutil.copyfileobj(src, gz, length=1 << 20)
+                    info = tarfile.TarInfo(rel + ".gz")
+                    info.size, info.mtime, info.mode = buf.tell(), int(os.path.getmtime(p)), 0o644
+                    buf.seek(0)
+                    tar.addfile(info, buf)
             else:
                 tar.add(p, arcname=rel, recursive=False)
         if depth is not None:
@@ -978,6 +987,14 @@ def _write_tar(folder, tmp, depth=None):
             depth_members.append(tar, folder, depth)
     with open(tmp, "rb") as f:
         os.fsync(f.fileno())
+
+
+def _inventory_matches(archive, names):
+    """Require one regular member per expected file, including the receipt."""
+    expected = {name + ".gz" if name in GZIP_MEMBERS else name for name in names}
+    members = archive.getmembers()
+    return (len(members) == len(expected) and all(m.isfile() for m in members)
+            and {m.name for m in members} == expected)
 
 
 def check_depth_archive(tar_path, depth_archive):
@@ -988,8 +1005,9 @@ def check_depth_archive(tar_path, depth_archive):
         from .media import ARCHIVE
         receipt = read_result(tar_path)["files"].get(ARCHIVE)
         with tarfile.open(tar_path) as archive:
-            if archive.getnames().count(ARCHIVE) != int(receipt is not None):
-                raise SealError("Camera inventory mismatch")
+            expected = (*CORE_FILES, ARCHIVE) if receipt is not None else CORE_FILES
+            if not _inventory_matches(archive, expected):
+                raise SealError("Recording inventory mismatch")
             if receipt is not None:
                 if not debug_mode(manifest):
                     raise SealError("Unexpected camera archive")
@@ -1016,9 +1034,7 @@ def check_sealed(folder, tar_path, *, depth_archive="raw"):
     with tarfile.open(tar_path, "r") as tar:
         names = set(tar.getnames())
         if minimal(online_manifest(folder)):
-            expected = {name + ".gz" if name in GZIP_MEMBERS else name for name, _ in _files(folder)}
-            if (names != expected
-                    or len(names) != len(tar.getmembers()) or not all(m.isfile() for m in tar)):
+            if not _inventory_matches(tar, [name for name, _ in _files(folder)]):
                 return False
         if depth_archive == "raw" and "depth_archive/index.json" in names:
             return False

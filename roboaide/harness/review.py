@@ -2,8 +2,10 @@
 import hashlib
 import json
 import math
+import os
 import re
 import struct
+import tarfile
 
 import numpy as np
 
@@ -67,7 +69,7 @@ def inspect(source):
     """Check a trusted local episode directory or sealed tar. The result contains no performance verdict."""
     result = records.read_result(source)
     manifest = records.read_json_member(source, records.MANIFEST)
-    receipt = result.get('recording')
+    receipt = records.outcome(result)
     _require(result.get('state') == 'finished' and receipt and manifest.get('review') == 'video',
              'Expected a completed video recording')
     files = result['files']
@@ -75,13 +77,16 @@ def inspect(source):
     if 'cameras.zip' in files and records.debug_mode(manifest):
         expected.add('cameras.zip')
     _require(set(files) == expected, 'Unexpected recording members')
+    if os.path.isfile(source):
+        with tarfile.open(source) as archive:
+            _require(records._inventory_matches(archive, [*expected, records.RESULT]), 'Archive inventory mismatch')
     _require(manifest['task']['id'] == receipt['task_id'], 'Task and recording differ')
     for name in expected:
         with records._open_member(source, name) as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
             _require(files[name] == dict(bytes=stream.tell(), sha256=digest), f'Changed recording member {name}')
     motion = _motion(source, receipt, files[records.MOTION]['bytes'])
-    calls = sounds = changes = 0
+    calls = counted = sounds = changes = prior_steps = 0
     visual = final = None
     temperatures = set()
     last = -math.inf
@@ -92,6 +97,11 @@ def inspect(source):
             if row['k'] == 'call':
                 calls += 1
                 _require(final is None and row['call'] == calls, 'Out-of-order call')
+                _require(type(row.get('counted')) is bool, 'Invalid call accounting')
+                counted += row['counted']
+                _require(row['calls'] == counted and prior_steps <= row['steps'] <= receipt['perf']['steps'],
+                         'Inconsistent action progress')
+                prior_steps = row['steps']
                 final = row['over']
                 if final is not None:
                     _require(row['steps'] == receipt['perf']['steps'], 'Terminal step mismatch')
@@ -109,6 +119,8 @@ def inspect(source):
             elif row['k'] == 'event' and row['type'] == 'sound':
                 sounds += 1
     _require(final and final == receipt['terminated'] and changes, 'Missing terminal call or display state')
+    _require(final == result['reason'] and counted == result['calls'] == receipt['efficiency']['robot_calls'],
+             'Recording receipt disagrees with the journal')
     return dict(verified=True, task=manifest['task'].get('calibration', receipt['task_id']),
                 episode=manifest['randomization']['episode'], terminated=final, motion=motion,
                 visual_samples=changes, sounds=sounds, temperatures=sorted(temperatures),
