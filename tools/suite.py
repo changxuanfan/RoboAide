@@ -343,7 +343,7 @@ def main(argv=None):
     parser.add_argument("--mark", help="Mark a task ID as manually reviewed")
     parser.add_argument("--live", action="store_true", help="Allow model usage in run/resume")
     inputs = parser.add_mutually_exclusive_group()
-    inputs.add_argument("--lumen-assets", type=Path, help="Read portable Lumen inputs, or create them with prepare-lumen")
+    inputs.add_argument("--lumen-assets", type=Path, help="Read native or portable inputs, or export portable inputs with prepare-lumen")
     inputs.add_argument("--no-lumen-cache", action="store_true",
                         help="Compile a temporary Lumen scene at startup without reading or saving a RoboAide scene pack")
     parser.add_argument("--cache-gib", type=int, help="Lumen preparation disk budget, 0 disables eviction")
@@ -367,9 +367,13 @@ def main(argv=None):
     publishing = args.action == "prepare-lumen" and args.lumen_assets is not None
     if publishing and args.recording:
         parser.error("Export portable assets with --tasks")
+    online_lumen = args.action in ("run", "resume", "check") and args.renderer == "lumen"
+    offline_lumen = args.action == "render" and args.video_renderer in ("lumen", "both")
+    if (online_lumen or offline_lumen) and not args.lumen_assets and not args.no_lumen_cache:
+        library = ROOT / "out" / "lumen-library"
+        if (library / "library.json").is_file():
+            args.lumen_assets = library
     if args.no_lumen_cache or (args.lumen_assets and not publishing):
-        online_lumen = args.action in ("run", "resume", "check") and args.renderer == "lumen"
-        offline_lumen = args.action == "render" and args.video_renderer in ("lumen", "both")
         if not (online_lumen or offline_lumen):
             parser.error("Choose a Lumen run, resume, check or video render for Lumen inputs")
         if args.lumen_assets and not args.lumen_assets.is_dir():
@@ -390,7 +394,10 @@ def main(argv=None):
         from roboaide.render.lumen import installation
         try:
             installation()
-        except RuntimeError as exc:
+            if args.lumen_assets and (args.lumen_assets / "library.json").is_file():
+                from roboaide.render.lumen_bundle import check_native
+                check_native(args.lumen_assets)
+        except (OSError, ValueError, RuntimeError) as exc:
             parser.error(str(exc))
     if args.mark and args.action != "review":
         parser.error("--mark is for review")

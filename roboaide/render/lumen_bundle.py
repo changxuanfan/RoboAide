@@ -56,6 +56,11 @@ def _valid(name):
     return name in _REQUIRED or re.fullmatch(r"lumen[0-9]+\.glb|[a-f0-9]{64}\.png", name)
 
 
+def validate_entry(name, digest):
+    if not _valid(name) or not re.fullmatch("[a-f0-9]{64}", digest):
+        raise ValueError("Invalid Lumen asset entry")
+
+
 def publish(pack, destination, key):
     """Publish one opening atomically, without any native editor assets."""
     blobs = destination / "files"
@@ -88,17 +93,74 @@ def publish(pack, destination, key):
         return index.replace(destination / index.name)
 
 
+def native_version():
+    from .lumen import installation
+
+    editor, _ = installation()
+    modules = json.loads(editor.with_suffix(".modules").read_bytes())
+    return dict(format="roboaide-native-1", engine=modules["BuildId"])
+
+
+def check_native(source):
+    if json.loads((source / "library.json").read_bytes()) != native_version():
+        raise ValueError("This native library requires the matching Unreal build")
+
+
+def preload(source, folder, hint):
+    """An optional prediction for I/O overlap. Never select a layout by task name."""
+    hints = source / "preload.json"
+    key = json.loads(hints.read_bytes()).get(hint) if hints.is_file() else None
+    if key and re.fullmatch("[0-9a-f]{64}", key):
+        index = source / (key + ".json")
+        if index.is_file():
+            raw = index.read_bytes()
+            layout = json.loads(raw)
+            _check_meshes(source, layout)
+            (folder / "preload.json").write_text(json.dumps(sorted(set(layout["meshes"].values()))))
+            (folder / "verified").write_text(hashlib.sha256(raw).hexdigest())
+
+
+def _check_meshes(source, layout):
+    check_native(source)
+    allowed = set()
+    for group, digest in layout["groups"].items():
+        if not re.fullmatch("B[0-9a-f]{24}", group):
+            raise ValueError("Invalid native mesh group")
+        base = source / "Online" / group
+        receipt = base / "receipt.json"
+        if _digest(receipt) != digest:
+            raise ValueError("Damaged native mesh receipt")
+        metadata = json.loads(receipt.read_bytes())
+        allowed.update(metadata["meshes"].values())
+        for name, expected in metadata["files"].items():
+            if _absolute(name) or ".." in Path(name).parts or _digest(base / name) != expected:
+                raise ValueError(f"Damaged native mesh asset {name}")
+    if not layout["meshes"]:
+        raise ValueError("Missing native geometry")
+    for name in layout["meshes"].values():
+        if name not in allowed or not re.fullmatch(r"/Game/Online/B[0-9a-f]{24}/StaticMeshes/\w+\.\w+", name):
+            raise ValueError("Unregistered Unreal asset")
+
+
 def mount(folder, source, key):
     """Resolve trusted published assets without invoking Blender or writing to the release."""
     index = source / (key + ".json")
     if not index.is_file():
         raise FileNotFoundError(f"Missing published Lumen opening {index}. Export the same task and version on the asset host.")
-    files = json.loads(index.read_bytes())
+    raw = index.read_bytes()
+    files = json.loads(raw)
+    native = (source / "library.json").is_file()
+    if native:
+        verified = folder / "verified"
+        if not verified.exists() or verified.read_text() != hashlib.sha256(raw).hexdigest():
+            _check_meshes(source, files)
+        (folder / "aliases.json").write_text(json.dumps(files["aliases"]))
+        (folder / "meshes.json").write_text(json.dumps(files["meshes"]))
+        files = files["files"]
     if not _REQUIRED.issubset(files):
         raise ValueError("Incomplete published Lumen assets")
     for name, digest in files.items():
-        if not _valid(name) or not re.fullmatch("[a-f0-9]{64}", digest):
-            raise ValueError("Invalid Lumen asset entry")
+        validate_entry(name, digest)
         blob = source / "files" / digest
         if _digest(blob) != digest:
             raise ValueError(f"Damaged Lumen asset {name}")
@@ -108,5 +170,7 @@ def mount(folder, source, key):
         else:
             path.symlink_to(blob.resolve(strict=True))
     chunks = json.loads((folder / "lumen.json").read_bytes())["chunks"]
+    if native:
+        return
     if not chunks or any(name not in files or not name.endswith(".glb") for name in chunks):
         raise ValueError("Incomplete Lumen geometry")

@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$(readlink -f "$0")")"
 case ${1:-} in
     setup) shift; exec bash tools/setup.sh "$@" ;;
+    build-lumen) shift; exec .venv/bin/python tools/lumen_library.py "$@" ;;
     setup-lumen) shift; exec .venv/bin/python tools/setup_lumen.py "$@" ;;
     verify) shift; exec bash tools/verify.sh "$@" ;;
     login)
@@ -14,7 +15,7 @@ case ${1:-} in
         fi
         exec codex login "$@" ;;
     help|-h|--help)
-        echo "Also available: ./ra setup, ./ra setup-lumen, ./ra verify, ./ra login [--isolated] [--device-auth]"
+        echo "Also available: ./ra setup, ./ra setup-lumen, ./ra build-lumen, ./ra verify, ./ra login [--isolated] [--device-auth]"
         set -- --help ;;
 esac
 if [[ ! -x .venv/bin/python ]]; then

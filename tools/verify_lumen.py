@@ -52,6 +52,13 @@ def exercise(path, ordinal, root, online, seconds, *, prepare=False, robot=None,
             if export_dir:
                 backend.images.export_dir = export_dir
                 backend.images.bind_opening(backend)
+                # Optional prefetch hints live outside the immutable input index.
+                hint = dict(scene=manifest["scene"]["id"], robot=backend.info["robot"])
+                hints = export_dir / "hints"
+                hints.mkdir(exist_ok=True)
+                with tempfile.NamedTemporaryFile(dir=hints, mode="w", delete=False) as temp:
+                    json.dump(hint, temp)
+                Path(temp.name).replace(hints / (backend.images.export_key + ".json"))
                 return dict(exported=True, directory=str(export_dir))
             server.prepare_camera(ep, manifest)
             if before != (backend.state_hash(), backend.t, ep.s["model_s"], cam.n):

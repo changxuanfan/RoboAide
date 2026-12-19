@@ -212,6 +212,7 @@ def prepare(folder, backend, source, state, leases=None, *, allow_build=False, t
 
         key = fingerprint(folder, spec, state, portable=True)
         print("Published", publish(pack, destination, key), flush=True)
+        source.export_key = key
     for name in ("static.npz", "static.json", "initial.npz", "deform.bin"):
         (folder / name).unlink(missing_ok=True)
     return exp, spec, pack

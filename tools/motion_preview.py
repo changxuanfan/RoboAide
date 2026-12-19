@@ -120,7 +120,8 @@ def _build(source, inspected, device, cache=None, samples=None, renderer="cycles
     if samples is not None:
         options["rgb_samples"] = samples
     runner.fetch.require_robot_sources([options['robot']])
-    b, draw = runner.build_backend(task, m['randomization'], options)
+    warm = runner.prewarm_images if renderer == "lumen" else None
+    b, draw = runner.build_backend(task, m['randomization'], options, before_settle=warm)
     try:
         if hasattr(b, 'play_opening'):
             b.play_opening()

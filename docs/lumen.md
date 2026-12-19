@@ -35,9 +35,34 @@ Live runs consume model credits. Include `--debug` when comparing the original r
 
 | Approach | Asset host | Machine running the episode | Cross-run Lumen storage |
 | --- | --- | --- | --- |
-| Local preparation (default) | Full setup and UE | Prepared local pack and UE | GLB and native UE assets |
+| [Shared native library](#shared-native-library) | Export on CPU, then compile once with UE | Matching UE build and Lumen-only setup | Shared Unreal meshes and opening metadata |
+| Local preparation (without an installed library) | Full setup and UE | Prepared local pack and UE | GLB and native UE assets |
 | Portable release | Full setup, CPU only | Lumen-only setup and UE | Read-only published inputs |
 | Disposable build | None | Full setup and UE | No RoboAide Lumen pack |
+
+### Shared native library
+
+For repeated launches, build native assets once from trusted portable exports. The physics process can then start alongside Unreal without building Blender inputs, importing GLBs, or loading a saved map. Each episode still has a private working directory, a fresh editor and a fresh world. The local UE installation and driver may have their own derived data.
+
+On a full authoring machine with the matching Unreal installation, try the kitchen first.
+
+```bash
+./ra prepare-lumen --tasks pilot --lumen-assets out/portable
+./ra build-lumen out/portable out/kitchen-library
+./ra check --tasks pilot --lumen-assets out/kitchen-library
+./ra run --tasks pilot --lumen-assets out/kitchen-library --live
+./ra render --tasks pilot --video-renderer lumen --lumen-assets out/kitchen-library
+```
+
+Use `--tasks all` for the complete catalog. A separate CPU host can do the first step. The second step requires Unreal and a GPU and can run without bpy. The authoring cost is separate from episode startup. Keep the portable inputs for incremental builds and upgrades. The build command accepts a separate destination for each Unreal build.
+
+For automatic selection, omit the destination when building a complete library, or install it at `out/lumen-library`. The suite detects its `library.json` for Lumen check, run, resume and offline video. Explicit `--lumen-assets` and `--no-lumen-cache` take precedence. Keep partial libraries under distinct names. The suite checks engine compatibility before running. Opening identity and asset integrity are checked when the world is constructed. A failed check does not silently invoke Blender. A machine without a native library can still use the local preparation path.
+
+**Moving to another machine.** Copy the library's `Online/`, `files/`, `library.json`, `preload.json` and opening indexes (64 hexadecimal characters followed by `.json`). Keep the same engine build ID and platform. Use the installation steps below with `./ra setup --lumen-only`. The builder's hidden catalog and lock are unnecessary on a read-only runtime host. Each opening stores mesh references and material bindings. Paths such as `/Game/Online` are Unreal package names. The importer uses project-relative input names with fixed source timestamps. The library contains editor assets and requires a trusted source. It is not a packaged standalone game.
+
+**Updating assets.** Run the same two preparation commands on the changed selection. Keep previous portable blobs in place to allow comparisons with earlier revisions. Unchanged indexes skip native compilation. The builder compares topology, UVs, materials and texture bytes, and permits at most 10 micrometres of component-wise position roundoff and 1e-5 in normal components. New meshes are batched for import. A separate binding table maps reused material slots to the current device channels. Moving a rigid object in MuJoCo only updates its transform. A structural scene change or changed baked appearance can require a new portable export and binding table. The initial Blender export still works at opening granularity.
+
+The renderer preloads static meshes predicted by room and robot while physics starts. The actual opening fingerprint determines the final layout. Movable objects, skin, visibility, lighting, screens and liquids still follow the live packet or recorded timeline. The native library is append-only. Build into a fresh directory to retire obsolete objects.
 
 ### Run without Blender on the UE machine
 
@@ -65,7 +90,7 @@ Pass the same input option on `resume`. Live runs use model credits. The Lumen-o
 
 The portable key uses release identity, relative asset names and content digests. File modification times and checkout locations only affect local cache management. Copy the published directory, never the private cache or an editor workspace.
 
-Published files contain no native UE packages. Each new editor imports their GLB geometry and creates the scene. This is useful for read-only hosts. For the shortest repeated startup use local preparation instead. The public data download does not include these optional exports.
+The portable GLB export contains no native UE packages. Each new editor imports their GLB geometry and creates the scene. This is useful for read-only hosts. For repeated launches build the shared native library above. The public data download does not include these optional exports.
 
 ### Build once per process without retaining a scene pack
 
@@ -106,6 +131,12 @@ A short diagnostic on an A100 40 GB used the normal look tool with physics advan
 In a second check, both modes covered the six rooms and HOME. Nine on-demand openings and seven streaming openings each ran a paired short control and 24 live look calls. All controls matched the final state, step count and Motion bytes. In X01-02 the same 1,580 simulated steps produced zero unrequested RGB images on demand and 180 in streaming mode. For the three HOME robots, median head-only requests took 112–169 ms on demand and simultaneous three-camera requests took 254–277 ms. The first head request after movement took 437–509 ms. A valid stream cache hit can be much faster, while stale frames may still require a wait.
 
 A separate instrumented X01-02 startup took 187 s. About 79 s went to building and settling the simulation. The renderer then spent about 27 s resolving the pack and starting the editor, 69 s loading meshes and setting up 5,008 actors, and 12 s completing camera initialization. These are wall intervals. Some CPU work overlaps editor startup. Prepared packs reuse assets, while each episode still creates its own scene and editor process. A first import of G1 and RB-Y1A HOME openings took about 21 minutes on the test host.
+
+## Shared library measurements
+
+On a Linux host with A100 40 GB GPUs, the three HOME trials reached the first three views in 94.6 s (G1), 104.8 s (TIAGo Dual) and 96.2 s (RB-Y1A, streaming). The kitchen D02-06 trial took 47.9 s. These single observations include physics initialization and overlap with other CPU jobs. Each started with a new private UE working directory using the installed native library. The conversion and one-time library build are excluded. No editor was shared between episodes.
+
+A test library for 21 selected openings used about 2.4 GiB. In a separate kitchen copy, changing one mesh caused one new import batch. All other 589 mesh addresses stayed unchanged. A repeated build with unchanged inputs launched no editor. These trials do not establish coverage for other openings.
 
 ## Cold-start measurements
 

@@ -295,6 +295,22 @@ def build_backend(task, realized, options, before_settle=None):
     initial state. build_episode (server, in-process runs, replay, validate --deep) and the opening checks both come through here.
     before_settle(backend): called once the initial state is set, before it settles (build_episode passes prewarm_images there).
     Returns (backend, the randomisation with the jitter offsets filled in)."""
+    early = None
+    if (before_settle is not None and (options or {}).get("images") == "lumen"
+            and paths.LUMEN_ASSETS and (paths.LUMEN_ASSETS / "library.json").is_file()):
+        from roboaide.render.lumen import LumenImages
+        early = LumenImages(None, realtime=options.get("realtime", False))
+    try:
+        if early:
+            early.prewarm(None, (), hint=f"{task.scene}/{options.get('robot')}")
+        return _assemble_backend(task, realized, options, before_settle, early)
+    except BaseException:
+        if early:
+            early.close()
+        raise
+
+
+def _assemble_backend(task, realized, options, before_settle, early):
     from ..resident.body_model import anny_session
     from .task import scene_module
     options = dict(options or {})
@@ -311,7 +327,11 @@ def build_backend(task, realized, options, before_settle=None):
 
         from .observe import BlenderImages
         source = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
-        b.images = LumenImages(source, realtime=realtime)
+        if early:
+            early.set_source(source)
+            b.images = early
+        else:
+            b.images = LumenImages(source, realtime=realtime)
         b.info["images"] = "lumen"
     if rgb_samples is not None:
         from roboaide.render import presets

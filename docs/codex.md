@@ -2,6 +2,8 @@
 
 From the checkout root on Linux, install the [host prerequisites](install.md#install-the-full-simulator) and [Codex CLI](https://learn.chatgpt.com/docs/codex/cli). Run `./ra setup` to build both engines and install the simulator. After `source .venv/bin/activate`, `roboaide` is an alias for the checkout's `./ra`. Use a fresh checkout for a new simulator revision. Keep previous installations to render or resume older recordings.
 
+An installed [native Unreal library](lumen.md#shared-native-library) under `out/lumen-library` is selected automatically for Lumen. It replaces local preparation for covered openings. Use `--lumen-assets DIR` consistently on check, run, resume and Lumen video commands for a library stored elsewhere.
+
 ## Start without using a model
 
 New online batches use Lumen on demand. For continuous head and wrist RGB, use `--realtime` consistently on plan, check, run, resume, status, review and batch render. This selects a separate batch and leaves the offline video renderer unchanged. Complete [the Unreal setup](lumen.md) first. On a machine without Unreal, add `--renderer cycles` to plan, check, run, status, resume, review and batch render. Skip both prepare-lumen commands in that case. Use `--device cpu` with Cycles to run without a supported GPU.

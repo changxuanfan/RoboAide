@@ -227,7 +227,7 @@ SLOT_BYTES = 1920 * 1080 * 3
 
 
 class Editor:
-    def __init__(self, folder, pack=None, *, buffers=2, transient=False):
+    def __init__(self, folder, pack=None, *, buffers=2, transient=False, build=None, library=None):
         if buffers not in (2, 3, 4):
             raise ValueError("Expected two, three or four RGB slots")
         self.capacity = buffers
@@ -258,6 +258,18 @@ class Editor:
             )
         self.content = local / "Content"
         self.content.mkdir()
+        if library:
+            from .lumen_bundle import check_native
+
+            check_native(library)
+            (self.content / "Online").symlink_to((library / "Online").resolve(strict=True))
+        if build:
+            # Keep editor source records relative to the project content root.
+            (self.content / "Inputs").mkdir()
+            for file in build:
+                target = self.content / "Inputs" / file.name
+                shutil.copyfile(file, target)
+                os.utime(target, (1, 1))
         self.assets = None
         if pack is not None:
             identity = hashlib.sha256(b"RaFrame /Game/Online static meshes v1")
@@ -570,12 +582,10 @@ class LumenImages:
     """Drive a prepared Lumen scene directly from the robot world."""
 
     def __init__(self, source, *, realtime=False):
-        # Keep the authored look, never a reference to a Cycles client.
-        self.look = getattr(source, "look", None)
-        self.look_fn = getattr(source, "look_fn", None)
-        self.settings = getattr(source, "settings", None)
+        self.set_source(source)
         self.allow_build = False
         self.published = paths.LUMEN_ASSETS
+        self.library = self.published if self.published and (self.published / "library.json").is_file() else None
         self.export_dir = None
         self.transient = paths.NO_LUMEN_CACHE
         self.pipeline = True
@@ -590,7 +600,13 @@ class LumenImages:
         self.previous_camera = None
         self.metrics = dict(rendered=0, late=0, skipped=0, max_ms=0.0, total_ms=0.0, snapshot_ms=0.0)
 
-    def prewarm(self, backend, cams):
+    def set_source(self, source):
+        # Keep the authored look, never a reference to a Cycles client.
+        self.look = getattr(source, "look", None)
+        self.look_fn = getattr(source, "look_fn", None)
+        self.settings = getattr(source, "settings", None)
+
+    def prewarm(self, backend, cams, *, hint=None):
         from . import RENDER_WORK_DIR
 
         if hasattr(self, "work"):
@@ -599,6 +615,12 @@ class LumenImages:
         self.leases = ExitStack()
         self.work = tempfile.TemporaryDirectory(prefix="lumen-", dir=RENDER_WORK_DIR)
         self.path = Path(self.work.name)
+        if self.library:
+            if hint:
+                from .lumen_bundle import preload
+
+                preload(self.library, self.path, hint)
+            self.editor = Editor(self.path, buffers=self.buffers, library=self.library)
 
     def bind_opening(self, backend):
         """Resolve the static pack against the opening, even on a later restore."""

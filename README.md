@@ -95,6 +95,8 @@ Both production and Debug use **human video review**. The simulator records move
 
 **[Codex quickstart](docs/codex.md)** · Complete the [Unreal setup](docs/lumen.md), then run `./ra login`, `./ra prepare-lumen --tasks pilot`, `./ra check --tasks pilot` and `./ra run --tasks pilot --live`. Live trials use model credits.
 
+For faster repeated startup, [build a shared native library](docs/lumen.md#shared-native-library) with `./ra build-lumen`. This lets rooms and robots reuse meshes while the simulation starts.
+
 For [Unreal without Blender](docs/lumen.md#run-without-blender-on-the-ue-machine), use a portable scene release and `./ra setup --lumen-only`. With a full installation, `--no-lumen-cache` builds the selected scene each time without keeping a Lumen pack.
 
 **Choose a camera backend.** New live runs use Lumen on demand. After warmup, only cameras requested by the agent render. Add `--realtime` to stream all three RGB views continuously. Depth remains on demand. To run without Unreal, add `--renderer cycles` to the batch commands and omit Lumen preparation. Physics advances during inference and camera work in every live mode. Only the selected renderer runs in an episode. Both can produce offline video from the same recording.

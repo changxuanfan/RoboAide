@@ -38,6 +38,8 @@ def spawn(cls):
 class Renderer:
     def __init__(self):
         self.assets = {}
+        self.preloaded = {}
+        self.pool = {}
         self.chunks = []
         self.views = {}
         self.view = None
@@ -125,9 +127,11 @@ class Renderer:
 
     def setup(self, packet):
         registry = root / "meshes.json"
+        alias_file = root / "aliases.json"
+        aliases = json.loads(alias_file.read_bytes()) if alias_file.exists() else {}
         if registry.is_file():
             for label, path in json.loads(registry.read_bytes()).items():
-                asset = ue.load_asset(path)
+                asset = self.preloaded.get(path) or ue.load_asset(path)
                 if not asset:
                     raise RuntimeError(f"Missing prepared Unreal mesh {path}")
                 self.assets[label] = asset
@@ -139,16 +143,32 @@ class Renderer:
                 self.import_chunk(filename)
             if packet.get("save_assets") and ue.EditorAssetLibrary.save_directory("/Game/Online", False, True):
                 publish("meshes.json", {name: asset.get_path_name() for name, asset in self.assets.items()})
+        self.preloaded.clear()
         placements = self.assets
         for label, parent in packet.get("instances", {}).items():
             placements[label] = placements[parent]
+            if parent in aliases:
+                aliases[label] = aliases[parent]
         if placements.keys() != packet["objects"].keys():
             missing = packet["objects"].keys() - placements.keys()
             extra = placements.keys() - packet["objects"].keys()
             raise RuntimeError(f"Imported scene mismatch: missing {len(missing)} {sorted(missing)[:5]}, extra {sorted(extra)[:5]}")
-        actors = ue.RaStudy.place_meshes(world, list(placements.values()))
-        if len(actors) != len(placements):
-            raise RuntimeError("Failed to place Lumen meshes")
+        actors = []
+        missing = []
+        for mesh in placements.values():
+            actor = self.pool.pop(mesh.get_path_name(), None)
+            actors.append(actor)
+            if actor is None:
+                missing.append(mesh)
+        for actor in self.pool.values():
+            actor.destroy_actor()
+        self.pool.clear()
+        if missing:
+            created = ue.RaStudy.place_meshes(world, missing)
+            if len(created) != len(missing):
+                raise RuntimeError("Failed to place remaining Lumen meshes")
+            new = iter(created)
+            actors = [actor if actor is not None else next(new) for actor in actors]
         # Lumen's low-resolution reflection rays leave dark speckles on
         # the smooth metal finger links. Share one satin finish per source.
         meta = json.loads((root / "lumen-meta.json").read_bytes())
@@ -165,23 +185,26 @@ class Renderer:
             self.actors[label] = actor
             for i in range(mesh.get_num_materials()):
                 mat = mesh.get_material(i)
-                if mat and names.get(mat.get_name()) == "robot/metal":
+                if not mat:
+                    continue
+                name = aliases.get(label, {}).get(mat.get_name(), mat.get_name())
+                if names.get(name) == "robot/metal":
                     if mat not in brushed:
                         brushed[mat] = mesh.create_dynamic_material_instance(i)
                         brushed[mat].set_scalar_parameter_value("RoughnessFactor", 0.43)
                         brushed[mat].set_scalar_parameter_value("MetallicFactor", 0.85)
                     else:
                         mesh.set_material(i, brushed[mat])
-                elif mat and names.get(mat.get_name()) == "win_glass":
+                elif names.get(name) == "win_glass":
                     # A double pane contributes four blended surfaces.
                     glass = mesh.create_dynamic_material_instance(i)
                     glass.set_vector_parameter_value("BaseColorFactor", ue.LinearColor(0.81, 0.9, 0.96, 0.022))
-                elif mat and mat.get_name() == "Water":
+                elif name == "Water":
                     # The two visible sides of a stream stack their opacity.
                     water = mesh.create_dynamic_material_instance(i)
                     water.set_vector_parameter_value("BaseColorFactor", ue.LinearColor(0.15, 0.33, 0.45, 0.23))
-                elif mat and mat.get_name() in packet["materials"]:
-                    self.surfaces.setdefault(mat.get_name(), []).append(mesh.create_dynamic_material_instance(i))
+                elif name in packet["materials"]:
+                    self.surfaces.setdefault(name, []).append(mesh.create_dynamic_material_instance(i))
         self.assets.clear()
         ue.RaStudy.finish_assets()
         report = {}
@@ -350,6 +373,35 @@ def tick(delta):
         if (root / "stop").exists() or os.getppid() == 1:
             finish()
             return
+        if preload:
+            # Stage one actor per mesh to overlap material compilation with
+            # simulation initialization. Resolve instances from the actual packet.
+            for _ in range(min(128, len(preload))):
+                path = preload.popleft()
+                asset = ue.load_asset(path)
+                if not asset:
+                    raise RuntimeError(f"Missing prepared Unreal mesh {path}")
+                renderer.preloaded[path] = asset
+            if not preload:
+                ue.RaStudy.finish_assets()
+                precooked = ue.RaStudy.place_meshes(world, list(renderer.preloaded.values()))
+                renderer.pool = dict(zip(renderer.preloaded, precooked, strict=True))
+                ue.RaStudy.finish_assets()
+            return
+        if builds:
+            # Authoring only. Import one batch of new objects, save it before
+            # actor placement and release references before the next batch.
+            filename = builds.popleft()
+            renderer.import_chunk("RaFrame/Content/Inputs/" + filename)
+            if not ue.EditorAssetLibrary.save_directory("/Game/Online/" + Path(filename).stem, False, True):
+                raise RuntimeError("Cannot save native meshes: " + filename)
+            publish(filename + ".json", {name: obj.get_path_name() for name, obj in renderer.assets.items()})
+            renderer.assets.clear()
+            ue.collect_garbage()
+            if not builds:
+                publish("built.json", dict(version=ue.SystemLibrary.get_engine_version()))
+                finish()
+            return
         if transient and not renderer.ready:
             # Stage.write_chunk closes file N before opening N+1. Only import
             # that closed prefix here. The first pose commits the full list.
@@ -409,6 +461,9 @@ def tick(delta):
             finish()
 
 
+preview = root / "preload.json"
+preload = deque(json.loads(preview.read_bytes()) if preview.is_file() else [])
+builds = deque(sorted(p.name for p in (root / "RaFrame/Content/Inputs").glob("*.glb")))
 transient = (root / "early-import").is_file()
 if not hasattr(ue.RaStudy, "place_meshes"):
     reply(dict(error="Loaded a stale RaFrame module. Rebuild the bridge and check for another RaFrame project in the UE tree."))
