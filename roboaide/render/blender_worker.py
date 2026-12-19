@@ -3415,7 +3415,7 @@ for line in sys.stdin:
             h_dirty.clear()
         if req.get("op") == "lumen":
             import lumen_stage
-            lumen_stage.publish(Path(scene_dir), geoms, holders, skins, targets, _liquid_objs)
+            lumen_stage.publish(Path(scene_dir), geoms, holders, skins, targets, _liquid_objs, SUPPORTS)
             print("@@DONE lumen", flush=True)
             continue
         rx, ry = req.get("res", (1280, 720))

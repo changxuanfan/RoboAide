@@ -296,3 +296,85 @@ def test_camera_clothing_checks_support_and_accumulated_motion():
     assert first[0] == 0.
     coords[0] += 6e-6
     assert worker.stable_skin(coords) is not first
+
+
+def test_static_mesh_sharing_and_independent_device_materials(tmp_path):
+    """Compare both buffered and flushed geometry. No editor or GPU needed."""
+    import subprocess
+    import sys
+    import textwrap
+
+    code = """
+        import json
+        import struct
+        import sys
+        from pathlib import Path
+
+        import bpy
+        import numpy as np
+        from roboaide.render.lumen_stage import Stage
+
+        root = Path(sys.argv[1])
+        stage = Stage(root, {})
+        a = stage.material(bpy.data.materials.new("plain-a"))
+        b = stage.material(bpy.data.materials.new("plain-b"))
+        lcd = bpy.data.materials.new("display")
+        stage.track_mats[lcd] = None
+        live = stage.material(lcd)
+
+        def emit(mid, offset=0., uv=0., normal=0., reverse=False, skin=False):
+            pos = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]]) + offset
+            normals = np.tile([0., normal, 1.], (3, 1))
+            tex = np.zeros((3, 2)) + uv
+            indices = np.array([[0, 2, 1] if reverse else [0, 1, 2]])
+            ob = object()
+            stage.emit(ob, {mid: [(pos, normals, tex, indices)]}, {ob} if skin else set())
+
+        emit(a)
+        size = len(stage.data)
+        emit(b, offset=1e-7)
+        assert len(stage.data) == size
+        stage.write_chunk()
+        emit(b)
+        emit(a, offset=.001)
+        emit(a, normal=.001)
+        emit(a, uv=.01)
+        emit(a, reverse=True)
+        emit(live)
+        emit(live)
+        emit(a, skin=True)
+        stage.write_chunk()
+        assert stage.instances == {"Part00001":"Part00000", "Part00002":"Part00000"}
+        assert len(stage.tracks) == 10
+        for path in stage.chunks:
+            raw = (root / path).read_bytes()
+            length, json_size = struct.unpack_from("<II", raw, 8)
+            assert length == len(raw)
+            graph = json.loads(raw[20:20+json_size])
+            assert len(graph["accessors"]) == len(graph["meshes"]) * 4
+            for view in graph["bufferViews"]:
+                assert view["byteOffset"] + view["byteLength"] <= len(raw) - json_size - 28
+
+        # A masked lamp creates two material definitions with a common PBR
+        # block. Texture 1 is local texture 0 when texture 0 is absent.
+        stage = Stage(root, {})
+        for pixel in (b"unused", b"wanted"):
+            index = len(stage.image_bytes)
+            stage.image_bytes.append(pixel)
+            stage.add("images", dict(bufferView=index, mimeType="image/jpeg"))
+            stage.add("textures", dict(source=index))
+        pbr = dict(baseColorTexture=dict(index=1))
+        on = stage.add("materials", dict(name="Surface00000", pbrMetallicRoughness=pbr))
+        off = stage.add("materials", dict(name="Unlit00000", pbrMetallicRoughness=pbr))
+        emit(on)
+        emit(off, offset=.2)
+        stage.write_chunk()
+        raw = (root / stage.chunks[0]).read_bytes()
+        json_size = struct.unpack_from("<I", raw, 12)[0]
+        graph = json.loads(raw[20:20+json_size])
+        assert len(graph["images"]) == 1
+        assert raw[28+json_size:].startswith(b"wanted")
+        assert all(m["pbrMetallicRoughness"]["baseColorTexture"]["index"] == 0 for m in graph["materials"])
+        assert pbr["baseColorTexture"]["index"] == 1
+    """
+    subprocess.run([sys.executable, "-c", textwrap.dedent(code), str(tmp_path)], check=True, timeout=60)

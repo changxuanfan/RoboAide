@@ -37,6 +37,14 @@ Live runs consume model credits. Include `--debug` when comparing the original r
 - Raw RGB exchange, geometry and pending pose files are transient. The batch retains the normal 20 Hz Motion and device timeline. Only Debug retains requested sensor frames. The offline exporter can use either Cycles or Lumen on the same sealed recording. Each reconstruction can differ from the original appearance.
 - The episode's image performance summary reports observed tool delays separately from stream work. The stream counts completed renders including the opening, plus discarded pending requests. Its total and maximum render times and late count exclude opening setup. Snapshot cost is measured separately. Those times do not include model inference.
 
+## Memory during import
+
+The asset worker groups placements by actor and exports one actor at a time. A GLB chunk closes after roughly 96 MiB of geometry or 384 actors. A single actor can exceed this target, and the file also includes its textures. The worker can release linked static geometry after export. Device bindings, poses, deforming surfaces and the canonical asset files are preserved.
+
+Rigid placements with the same materials, texture coordinates and triangle indices can share a mesh. To account for float32 transforms the exporter accepts up to 10 micrometres per local position component and 0.00001 per normal component. The editor still updates each actor's transform and visibility independently. Skin, liquid and independently controlled materials stay separate. This affects the UE display only. Physics, Motion and Cycles use their original data.
+
+The temporary UE project imports each chunk with collision generation disabled and waits for compilation before collecting garbage. MuJoCo owns contact physics. On Linux, compare peak summed PSS across the episode process tree with PSS during camera use. Count GPU memory separately. A cold asset build, the import peak and the steady scene can have different memory requirements.
+
 ## Render one recording in both engines
 
 Keep one sealed `.tar` for the whole episode. For example, to render an individual Motion archive twice, run

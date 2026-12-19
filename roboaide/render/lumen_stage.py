@@ -241,10 +241,56 @@ def compact_materials(materials, ids, dynamic):
     return kept, remap
 
 
+class SharedMeshes:
+    """Find static meshes across files without retaining a second set of vertices."""
+
+    def __init__(self):
+        self.by_shape = defaultdict(list)
+        self.files = []
+
+    def _view(self, data, item):
+        chunk, offset, count = item
+        if chunk == len(self.files):
+            return np.frombuffer(data, dtype="<f4", count=count, offset=offset)
+        path, start = self.files[chunk]
+        return np.memmap(path, mode="r", dtype="<f4", shape=(count,), offset=start + offset)
+
+    def match(self, label, parts, g, data):
+        # The material key includes texture IDs. Compare UVs and indices
+        # verbatim. Only positions and normals can have small differences
+        # from undoing world transforms in Blender's float32 matrices.
+        signature = hashlib.blake2b(digest_size=32)
+        vectors = []
+        for part in parts:
+            material = g["materials"][part["material"]]
+            signature.update(json.dumps({k: v for k, v in material.items() if k != "name"}, sort_keys=True).encode())
+            for field, idx in [*part["attributes"].items(), ("indices", part["indices"])]:
+                view = g["bufferViews"][g["accessors"][idx]["bufferView"]]
+                offset, n = view["byteOffset"], view["byteLength"]
+                signature.update(struct.pack("<Q", n))
+                if field in ("POSITION", "NORMAL"):
+                    vectors.append((len(self.files), offset, n // 4))
+                else:
+                    signature.update(memoryview(data)[offset : offset + n])
+        candidates = self.by_shape[signature.digest()]
+        for other, refs in candidates:
+            if all(
+                np.max(np.abs(self._view(data, a) - self._view(data, b))) <= 1e-5
+                for a, b in zip(vectors, refs, strict=True)
+            ):
+                return other
+        candidates.append((label, vectors))
+        return None
+
+
 class Stage:
     def __init__(self, path, targets):
         self.path = path
         self.data = bytearray()
+        self.image_bytes = []
+        self.shared = SharedMeshes()
+        self.instances = {}
+        self.unique = set()
         self.g = {k: [] for k in ("nodes", "meshes", "materials", "bufferViews", "accessors", "textures", "images")}
         self.g.update(asset=dict(version="2.0"), scenes=[dict(nodes=[])], scene=0)
         self.materials, self.textures, self.tracks = {}, {}, []
@@ -320,10 +366,11 @@ class Stage:
                         "images",
                         dict(
                             name=f"Pic{len(self.textures):05}",
-                            bufferView=self.buffer(buf.getvalue()),
+                            bufferView=len(self.image_bytes),
                             mimeType="image/jpeg",
                         ),
                     )
+                    self.image_bytes.append(buf.getvalue())
                     self.textures[key] = self.add("textures", dict(source=source))
             if key in self.textures:
                 p["baseColorTexture"] = dict(index=self.textures[key])
@@ -340,6 +387,8 @@ class Stage:
         ):
             item["emissiveTexture"] = dict(p["baseColorTexture"])
         self.materials[mat] = self.add("materials", item)
+        if mat in self.track_mats or (mat and mat.name == "backdrop"):
+            self.unique.add(self.materials[mat])
         return self.materials[mat]
 
     def collect(self, geoms, holders, skins):
@@ -347,7 +396,9 @@ class Stage:
         roots = set(geoms + holders) | skin
         dg = bpy.context.evaluated_depsgraph_get()
         dg.update()
-        groups = defaultdict(lambda: defaultdict(list))
+        # Keep only references and transforms until each actor is written.
+        # The evaluated mesh is valid until the next dependency graph update.
+        groups = defaultdict(list)
         for inst in dg.object_instances:
             ob = inst.object
             orig = ob.original
@@ -374,7 +425,14 @@ class Stage:
                 if lineage:
                     self.parents[root] = node, lineage[::-1]
             rel = root.matrix_world.inverted_safe() @ inst.matrix_world
-            self.geometry(ob, rel, groups[root])
+            groups[root].append((orig, rel))
+        self.static_meshes = {orig.data for refs in groups.values() for orig, _ in refs if orig.data.library}
+        for root, refs in groups.items():
+            parts = defaultdict(list)
+            for original, rel in refs:
+                self.geometry(original.evaluated_get(dg), rel, parts)
+            self.emit(root, parts, skin)
+        groups.clear()
         # The invisible source meshes supply independently shaded procedural surfaces.
         for name, rgba, rough in [
             ("Water", (0.61, 0.82, 0.94, 0.36), 0.13),
@@ -392,43 +450,19 @@ class Stage:
                 ),
             )
             self.translucent.add(mid)
-            groups[name][mid].append(
-                (
-                    np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]]),
-                    np.array([[0.0, 0.0, 1.0]] * 3),
-                    np.array([[0, 0], [1, 0], [0, 1]]),
-                    np.array([[0, 1, 2]]),
-                )
+            source = (
+                np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]]),
+                np.array([[0.0, 0.0, 1.0]] * 3),
+                np.array([[0, 0], [1, 0], [0, 1]]),
+                np.array([[0, 1, 2]]),
             )
-        self.texture_bytes = len(self.data)
-        self.texture_views = len(self.g["bufferViews"])
-        for root, parts in groups.items():
-            if self.g["nodes"] and len(self.data) - self.texture_bytes > 480 * 1024**2:
-                self.write_chunk()
-            primitives = []
-            for mid, chunks in parts.items():
-                offset = 0
-                indices = []
-                for v, n, uv, f in chunks:
-                    indices.append(f.ravel() + offset)
-                    offset += len(v)
-                xyz, norms, uvs = [np.concatenate([chunk[i] for chunk in chunks]) for i in range(3)]
-                att = dict(POSITION=self.array(xyz, True), NORMAL=self.array(norms), TEXCOORD_0=self.array(uvs))
-                primitives.append(
-                    dict(attributes=att, indices=self.array(np.concatenate(indices)), material=mid, mode=4)
-                )
-            if primitives:
-                label = f"Part{len(self.tracks):05}"
-                self.tracks.append((root, list(parts), label))
-                if root in skin and len(parts) == 1:
-                    self.skin_objects[label] = root
-                elif isinstance(root, str):
-                    self.liquid_meshes[root] = label
-                mesh = self.add("meshes", dict(name=label, primitives=primitives))
-                self.g["scenes"][0]["nodes"].append(self.add("nodes", dict(name=label, mesh=mesh)))
+            self.emit(name, {mid: [source]}, skin)
         self.write_chunk()
         self.data.clear()
         self.g.clear()
+        self.shared = None
+        self.image_bytes.clear()
+        self.textures.clear()
         (self.path / "lumen-meta.json").write_text(
             json.dumps(
                 dict(
@@ -438,20 +472,55 @@ class Stage:
             )
         )
 
+    def emit(self, root, parts, skin):
+        # Bounded per-file import work for UE. Never split a single actor.
+        if self.g["nodes"] and (len(self.data) >= 96 * 1024**2 or len(self.g["nodes"]) >= 384):
+            self.write_chunk()
+        start = len(self.data)
+        first = len(self.g["accessors"])
+        primitives = []
+        for mid, chunks in parts.items():
+            offset = 0
+            indices = []
+            for v, n, uv, f in chunks:
+                indices.append(f.ravel() + offset)
+                offset += len(v)
+            xyz, norms, uvs = [np.concatenate([chunk[i] for chunk in chunks]) for i in range(3)]
+            att = dict(POSITION=self.array(xyz, True), NORMAL=self.array(norms), TEXCOORD_0=self.array(uvs))
+            primitives.append(dict(attributes=att, indices=self.array(np.concatenate(indices)), material=mid, mode=4))
+        if primitives:
+            label = f"Part{len(self.tracks):05}"
+            self.tracks.append((root, list(parts), label))
+            if root in skin and len(parts) == 1:
+                self.skin_objects[label] = root
+            elif isinstance(root, str):
+                self.liquid_meshes[root] = label
+            elif root not in skin and self.unique.isdisjoint(parts):
+                original = self.shared.match(label, primitives, self.g, self.data)
+                if original is not None:
+                    self.instances[label] = original
+                    del self.data[start:]
+                    del self.g["accessors"][first:]
+                    del self.g["bufferViews"][first:]
+                    return
+            mesh = self.add("meshes", dict(name=label, primitives=primitives))
+            self.g["scenes"][0]["nodes"].append(self.add("nodes", dict(name=label, mesh=mesh)))
+
     def write_chunk(self):
         # Keep each imported GLB well below the editor's signed 32-bit buffer limit.
         g = self.g
         material_ids = sorted({part["material"] for mesh in g["meshes"] for part in mesh["primitives"]})
         # An LCD may initially look like a second LCD or an unlit panel.
         # Keep a unique parameter target for each of them.
-        dynamic = {i for m, i in self.materials.items() if m in self.track_mats or (m and m.name == "backdrop")}
-        material_ids, remap = compact_materials(g["materials"], material_ids, dynamic)
+        material_ids, remap = compact_materials(g["materials"], material_ids, self.unique)
         for mesh in g["meshes"]:
             for part in mesh["primitives"]:
                 part["material"] = remap[part["material"]]
         from copy import deepcopy
 
-        materials = deepcopy([g["materials"][k] for k in material_ids])
+        # Masked lights can share a nested PBR dictionary with the housing.
+        # Copy independently so the chunk-local texture index is remapped once.
+        materials = [deepcopy(g["materials"][k]) for k in material_ids]
         images, tex, views, textures = [], [], [], {}
         blob = bytearray()
         for mat in materials:
@@ -461,22 +530,18 @@ class Stage:
                 index = slot["index"]
                 if index not in textures:
                     image = g["images"][g["textures"][index]["source"]]
-                    view = g["bufferViews"][image["bufferView"]]
-                    start = view["byteOffset"]
-                    views.append(dict(view, byteOffset=len(blob)))
-                    blob.extend(self.data[start : start + view["byteLength"]])
+                    raw = self.image_bytes[image["bufferView"]]
+                    views.append(dict(buffer=0, byteOffset=len(blob), byteLength=len(raw)))
+                    blob.extend(raw)
                     blob.extend(b"\0" * (-len(blob) % 4))
                     textures[index] = len(tex)
                     tex.append(dict(source=len(images)))
                     images.append(dict(image, bufferView=len(views) - 1))
                 slot["index"] = textures[index]
         for a in g["accessors"]:
-            a["bufferView"] += len(views) - self.texture_views
-        views.extend(
-            dict(v, byteOffset=v["byteOffset"] - self.texture_bytes + len(blob))
-            for v in g["bufferViews"][self.texture_views :]
-        )
-        total = len(blob) + len(self.data) - self.texture_bytes
+            a["bufferView"] += len(views)
+        views.extend(dict(v, byteOffset=v["byteOffset"] + len(blob)) for v in g["bufferViews"])
+        total = len(blob) + len(self.data)
         chunk = dict(
             g, materials=materials, images=images, textures=tex, bufferViews=views, buffers=[dict(byteLength=total)]
         )
@@ -488,10 +553,11 @@ class Stage:
             f.write(head)
             f.write(struct.pack("<I4s", total, b"BIN\0"))
             f.write(blob)
-            f.write(memoryview(self.data)[self.texture_bytes :])
+            f.write(self.data)
+        self.shared.files.append((self.path / name, 28 + len(head) + len(blob)))
         self.chunks.append(name)
-        del self.data[self.texture_bytes :]
-        del g["bufferViews"][self.texture_views :]
+        self.data.clear()
+        g["bufferViews"].clear()
         g["scenes"][0]["nodes"].clear()
         for name in ("nodes", "meshes", "accessors"):
             g[name].clear()
@@ -544,6 +610,32 @@ class Stage:
                 parts[self.material(mat)].append((v[sub], n[sub], coords[sub], index.reshape(-1, 3)))
             else:
                 parts[self.material(mat)].append((v, n, coords, f))
+
+    def release_static(self, skins, supports):
+        # Never touch the source files. This worker will only use UE after
+        # publishing its stage. Keep transforms, materials and dynamic meshes.
+        keep = {ob.data for ob, _ in skins}
+        keep.update(mesh for _, panels in supports for mesh, _, _ in panels)
+        keep.update(ob.data for ob in self.objects if ob.type == "MESH")
+        for obj in bpy.data.objects:
+            if obj.type != "MESH" or obj.data in keep:
+                continue
+            if any(slot.material in self.track_mats for slot in obj.material_slots):
+                keep.add(obj.data)
+        for mesh in self.static_meshes:
+            if mesh not in keep and not mesh.shape_keys and len(mesh.vertices):
+                mesh.clear_geometry()
+        self.static_meshes.clear()
+        bpy.context.view_layer.update()
+        # Cycles never runs in this worker. Return freed export allocations
+        # before the separate editor starts its import.
+        import ctypes
+        import gc
+
+        gc.collect()
+        trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+        if trim is not None:
+            trim(0)
 
     def deform(self, liquids):
         import vapour
@@ -622,6 +714,8 @@ class Stage:
 
     def update(self, liquids):
         result = dict(chunks=self.chunks, objects={}, lights=[], translucent=[], materials={})
+        if not self.sent_poses:
+            result["instances"] = self.instances
         for ob, ids, label in self.tracks:
             if isinstance(ob, str):
                 if label not in self.sent_poses:
@@ -695,9 +789,10 @@ class Stage:
 stage = None
 
 
-def publish(path, geoms, holders, skins, targets, liquids):
+def publish(path, geoms, holders, skins, targets, liquids, supports):
     global stage
     if stage is None:
         stage = Stage(path, targets)
         stage.collect(geoms, holders, skins)
+        stage.release_static(skins, supports)
     stage.update(liquids)

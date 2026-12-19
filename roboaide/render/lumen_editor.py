@@ -61,6 +61,7 @@ class Renderer:
             ("r.Lumen.ScreenProbeGather.TracingOctahedronResolution", 8),
             ("r.Lumen.Reflections.DownsampleFactor", 2),
             ("r.TemporalAACurrentFrameWeight", 0.45),
+            ("mi.MemoryResetDelay", 250),
             ("t.MaxFPS", 120),
         ]:
             ue.SystemLibrary.execute_console_command(world, f"{var} {value}")
@@ -72,8 +73,20 @@ class Renderer:
         folder = "/Game/Online" + str(os.getpid())
         for filename in packet["chunks"]:
             source = manager.create_source_data(str(root / filename))
-            if not manager.import_scene(folder, source, params):
-                raise RuntimeError("Could not import glTF " + filename)
+            # MuJoCo owns collision. Only the disposable editor instance
+            # sees the modified import defaults, and nothing is saved.
+            pipeline = ue.load_asset("/Interchange/Pipelines/DefaultGLTFSceneAssetsPipeline")
+            settings = pipeline.get_editor_property("MeshPipeline")
+            collision = settings.get_editor_property("bCollision")
+            try:
+                settings.set_editor_property("bCollision", False)
+                if not manager.import_scene(folder, source, params):
+                    raise RuntimeError("Could not import glTF " + filename)
+            finally:
+                settings.set_editor_property("bCollision", collision)
+            del source, settings, pipeline
+            ue.RaStudy.finish_assets()
+            ue.collect_garbage()
         for actor in editor.get_all_level_actors():
             label = actor.get_actor_label()
             if not label.startswith("Part"):
@@ -89,6 +102,20 @@ class Renderer:
                 mat = mesh.get_material(i)
                 if mat and mat.get_name() in packet["materials"]:
                     self.surfaces.setdefault(mat.get_name(), []).append(mesh.create_dynamic_material_instance(i))
+        # Geometry is immutable here. Each placement still has independent
+        # transforms and visibility. Deformers and device materials are unique.
+        for label, parent in packet.get("instances", {}).items():
+            template = self.actors[parent].get_component_by_class(ue.StaticMeshComponent)
+            actor = spawn(ue.StaticMeshActor)
+            mesh = actor.get_component_by_class(ue.StaticMeshComponent)
+            mesh.set_mobility(ue.ComponentMobility.MOVABLE)
+            asset = template.get_editor_property("static_mesh")
+            mesh.set_static_mesh(asset)
+            if not asset or mesh.get_editor_property("static_mesh") != asset:
+                raise RuntimeError(f"Failed to assign shared mesh {parent} to {label}")
+            if label in packet["translucent"]:
+                mesh.set_editor_property("disallow_nanite", True)
+            self.actors[label] = actor
         missing = set(packet["objects"]) - self.actors.keys()
         if missing:
             raise RuntimeError(f"Missing {len(missing)} actors, including {sorted(missing)[:6]}")
