@@ -1,5 +1,5 @@
 """Hand-over support for every person of the household (the S01 resident "old_person" and the household members): named hand sites,
-their world poses, checkable success predicates for task cards, and the helpers that pose and hold a receiving arm.
+their world poses and the helpers that pose and hold a receiving arm.
 
 Hand sites (per hand, side L or R; frames on the hand body wrist.<side>):
     palm.<side>      the palm centre on the palm surface (between the thenar and hypothenar eminences, halfway from the wrist
@@ -18,19 +18,6 @@ frames from the wrist body's pose.
     install_sites(h)                    MJCF sites on the hand bodies (call before building the model; members only)
     sites(h, data=None)                 -> {"palm.L": dict(pos (3,), mat (3, 3), size (3,))} in world coordinates
 
-Predicates (all read the current data; each returns a dict with "ok" and the measured values, for task-card checks and logs):
-    resting_in_hand(model, data, h, side, obj)     the object rests in the hand: centre of mass in the receive zone, the hand carries
-                                                    at least half its weight, it is still (< 5 cm/s)
-    in_grasp_zone(model, data, h, side, obj)       centre of mass inside the receive zone box
-    within_reach(model, data, h, side, obj, r)     centre of mass within r of the grasp site
-    within_arm_reach(model, data, h, obj, side)    centre of mass within the arm's reach envelope from the shoulder (upper arm +
-                                                    forearm + wrist to grasp site); side None: either arm
-    held(model, data, h, side, obj)                contact with the palm (wrist, metacarpals, palm pads) and with at least one finger
-    on_person(model, data, h, obj, parts)          the object rests on the person (contact force on the listed body parts)
-    covering(model, data, h, obj, parts)           the object covers these parts (a vertical ray up from each of their collision
-                                                    blocks meets the object before anything else); e.g. a blanket over the legs
-obj is a body name (or id); its whole subtree counts as the object.
-
 Receiving arm:
     palm_up(h, side)                    turn the forearm and wrist (within range) so the palm faces up, fingers level
     hold_arm(model, data, body, side, scale)   active tone on the receiving arm's joints (shoulder, elbow, forearm, wrist) of a
@@ -40,17 +27,12 @@ import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-from roboaide.names import resolve
-from roboaide.physics import contacts
-
 SIDES = ("L", "R")
 KINDS = ("palm", "grasp", "receive")
 ADULT_HAND_M = 0.19            # wrist crease to middle finger tip of an adult man (sizes scale by the body's own hand length)
 ZONE_BELOW_M, ZONE_ABOVE_M = 0.012, 0.090      # receive zone extent below / above the palm surface (adult; scaled)
 GRASP_RADIUS_FRAC = 0.30       # grasp site: this fraction of the palm width out of the palm (an adult's ~2 cm: a 4 cm cylinder)
 PALM_BONES = ("wrist", "metacarpal", "finger1-1")
-HAND_BONES = ("wrist", "metacarpal", "finger")
-G = 9.81
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
@@ -159,192 +141,17 @@ def sites(h, data=None):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------
-# objects and contacts
-def _body_id(model, obj):
-    if isinstance(obj, (int, np.integer)):
-        return int(obj)
-    return resolve(model, "body", obj)
-
-
-def object_bodies(model, obj):
-    """The object's body and every body below it."""
-    b0 = _body_id(model, obj)
-    out = []
-    for b in range(model.nbody):
-        x = b
-        while x > 0 and x != b0:
-            x = int(model.body_parentid[x])
-        if x == b0:
-            out.append(b)
-    return out
-
-
-def object_geoms(model, obj):
-    bs = set(object_bodies(model, obj))
-    return [g for g in range(model.ngeom) if int(model.geom_bodyid[g]) in bs]
-
-
-def object_com(model, data, obj):
-    bs = object_bodies(model, obj)
-    M = model.body_mass[bs]
-    return (M[:, None] * data.xipos[bs]).sum(0) / max(float(M.sum()), 1e-12), float(M.sum())
-
-
-def object_speed(model, data, obj):
-    """Speed of the object's centre of mass (m/s)."""
-    bs = object_bodies(model, obj)
-    M = model.body_mass[bs]
-    v = np.zeros(6)
-    lin = np.zeros(3)
-    for b, mb in zip(bs, M):
-        mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, b, v, 0)
-        lin += mb * v[3:]
-    return float(np.linalg.norm(lin / max(float(M.sum()), 1e-12)))
-
-
-def person_geoms(model, h, bones=None):
-    """{geom id: bone} of h's collision blocks (optionally only bones starting with one of `bones`)."""
-    from .contact_body import geoms_of
-    gs = geoms_of(model, h.prefix)
-    if bones:
-        gs = {g: b for g, b in gs.items() if b.startswith(tuple(bones))}
-    return gs
-
-
+# contact geometry for opening poses
 def hand_geoms(model, h, side):
     """(palm geoms, finger geoms) of one hand: palm = wrist, metacarpals and the thumb's carpometacarpal block (the palm pads hang
     on these); fingers = the phalanges."""
-    gs = person_geoms(model, h)
+    from .contact_body import geoms_of
+    gs = geoms_of(model, h.prefix)
     palm = {g for g, b in gs.items() if b.endswith("." + side) and b.startswith(PALM_BONES)}
     fing = {g for g, b in gs.items() if b.endswith("." + side) and b.startswith("finger") and not b.startswith("finger1-1")}
     return palm, fing
 
 
-def contact_force(model, data, ga, gb):
-    """Sum of the contact normal forces (N) between geom sets ga and gb, and the per-geom split of ga."""
-    ga, gb = set(ga), set(gb)
-    T = contacts.table(model, data)
-    total, per = 0.0, {}
-    for i in range(T.n):
-        if not T.active[i]:
-            continue
-        a, b = int(T.geom[i, 0]), int(T.geom[i, 1])
-        if (a in ga and b in gb) or (b in ga and a in gb):
-            f6 = T.force(i)
-            total += float(f6[0])
-            k = a if a in ga else b
-            per[k] = per.get(k, 0.0) + float(f6[0])
-    return total, per
-
-
-# ---------------------------------------------------------------------------------------------------------------------------------
-# predicates
-def in_grasp_zone(model, data, h, side, obj):
-    """The object's centre of mass lies inside the receive zone box of this hand. local: its coordinates in the zone frame (m)."""
-    s = sites(h, data)[f"receive.{side}"]
-    com, mass = object_com(model, data, obj)
-    loc = s["mat"].T @ (com - s["pos"])
-    inside = bool(np.all(np.abs(loc) <= s["size"]))
-    return dict(ok=inside, local_m=np.round(loc, 4).tolist(), half_m=np.round(s["size"], 4).tolist(), mass_kg=round(mass, 4))
-
-
-def resting_in_hand(model, data, h, side, obj, support_frac=0.5, speed_max=0.05):
-    """The object rests in the person's hand: centre of mass in the receive zone, the hand (palm + fingers) carries at least
-    support_frac of its weight (contact normal force), its speed below speed_max (m/s)."""
-    z = in_grasp_zone(model, data, h, side, obj)
-    palm, fing = hand_geoms(model, h, side)
-    og = object_geoms(model, obj)
-    f, _ = contact_force(model, data, palm | fing, og)
-    w = z["mass_kg"] * G
-    sp = object_speed(model, data, obj)
-    ok = z["ok"] and f >= support_frac * w and sp <= speed_max
-    return dict(ok=bool(ok), in_zone=z["ok"], local_m=z["local_m"], hand_force_n=round(f, 3), weight_n=round(w, 3),
-                support_frac=round(f / max(w, 1e-9), 3), speed_mps=round(sp, 4))
-
-
-def held(model, data, h, side, obj, min_n=0.5):
-    """The object is held: contact with the palm (wrist, metacarpals, palm pads) of at least min_n and with at least one finger
-    of at least min_n."""
-    palm, fing = hand_geoms(model, h, side)
-    og = object_geoms(model, obj)
-    fp, _ = contact_force(model, data, palm, og)
-    ff, per = contact_force(model, data, fing, og)
-    from .contact_body import geoms_of
-    names = geoms_of(model, h.prefix)
-    fingers = sorted({names[g] for g, v in per.items() if v >= min_n})
-    return dict(ok=bool(fp >= min_n and fingers), palm_n=round(fp, 3), finger_n=round(ff, 3), fingers=fingers)
-
-
-def within_reach(model, data, h, side, obj, r=0.4, point="grasp"):
-    """The object's centre of mass is within r (m) of this hand's site `point` (grasp, palm or receive)."""
-    s = sites(h, data)[f"{point}.{side}"]
-    com, _ = object_com(model, data, obj)
-    dist = float(np.linalg.norm(com - s["pos"]))
-    return dict(ok=dist <= r, dist_m=round(dist, 4), r_m=r)
-
-
-def arm_reach(h, side):
-    """Reach of one arm from the shoulder joint (m): upper arm + forearm + wrist to grasp site (rest anatomy)."""
-    up, fo = h.arm_length(side)
-    g = np.linalg.norm(site_defs(h)[f"grasp.{side}"]["pos"])
-    return float(up + fo + g)
-
-
-def within_arm_reach(model, data, h, obj, side=None, frac=1.0):
-    """The object's centre of mass lies within frac x the arm's reach of the shoulder joint (the reach envelope of a seated or
-    standing person who does not lean); side None: either arm. "Within the carer's reach" for the baby's things."""
-    com, _ = object_com(model, data, obj)
-    best = None
-    for s in ([side] if side else SIDES):
-        sh = data.xpos[h.bid(f"upperarm01.{s}")]
-        dist, reach = float(np.linalg.norm(com - sh)), frac * arm_reach(h, s)
-        if best is None or dist - reach < best["dist_m"] - best["reach_m"]:
-            best = dict(side=s, dist_m=round(dist, 4), reach_m=round(reach, 4))
-    best["ok"] = best["dist_m"] <= best["reach_m"]
-    return best
-
-
-def on_person(model, data, h, obj, parts=None, min_n=0.5):
-    """The object rests on the person: contact normal force between the object and the person's blocks (only bones starting with
-    one of `parts` when given) of at least min_n."""
-    pg = person_geoms(model, h, parts)
-    f, per = contact_force(model, data, pg.keys(), object_geoms(model, obj))
-    return dict(ok=f >= min_n, force_n=round(f, 3), parts=sorted({pg[g] for g in per}))
-
-
-def covering(model, data, h, obj, parts=("upperleg01", "lowerleg01"), frac=0.6, max_gap=0.30):
-    """The object covers these parts of the person: from the centre of each of their collision blocks a vertical ray up meets the
-    object (passing through the person's own blocks) within max_gap; ok when at least frac of the blocks are covered."""
-    pg = person_geoms(model, h, parts)
-    # mj_ray also sees the person's inert bone capsules (cap_*), which are not among the fitted blocks.
-    allp = set(person_geoms(model, h)).union(h.cap_ids)
-    og = set(object_geoms(model, obj))
-    up = np.array([0.0, 0.0, 1.0])
-    gid = np.array([-1], dtype=np.int32)
-    groups = np.array([1, 1, 1, 1, 1, 0], dtype=np.uint8)            # not group 5 (self-collision proxies)
-    hit = 0
-    for g in pg:
-        p = data.geom_xpos[g].copy()
-        excl = int(model.geom_bodyid[g])
-        travelled, covered = 0.0, False
-        for _ in range(12):
-            dist = mujoco.mj_ray(model, data, p, up, groups, 1, excl, gid)
-            if gid[0] < 0 or dist < 0 or travelled + dist > max_gap:
-                break
-            if int(gid[0]) in og:
-                covered = True
-                break
-            if int(gid[0]) not in allp:
-                break
-            travelled += dist + 1e-4
-            p = p + (dist + 1e-4) * up
-            excl = int(model.geom_bodyid[gid[0]])
-        hit += covered
-    f = hit / max(len(pg), 1)
-    return dict(ok=f >= frac, covered_frac=round(f, 3), blocks=len(pg))
-
-
-# ---------------------------------------------------------------------------------------------------------------------------------
 # the receiving arm
 def palm_normal(h, side, data=None):
     """World direction out of the palm (and towards the fingers) from the wrist body's pose."""

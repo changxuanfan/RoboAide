@@ -17,9 +17,8 @@ without a record (asleep from the start, or put to sleep by a state write) and a
 (a pose written without waking it) get theirs from one forward pass with sleep off on a scratch MjData: the world is never woken.
 
 Use: table(model, data) gives every current contact (live and recorded) as arrays; weld_force(model, data, e) the force of a weld.
-Observation, grading and recording code must not read data.contact, data.efc_* or mj_contactForce directly
-(tests/unit/physics/test_contacts.py enforces it; physics code that changes contacts, and build-time checks that run with sleep off,
-are listed there with their reason).
+Device and robot observations that need sleeping contacts must use this interface. Direct contact arrays
+only contain contacts that MuJoCo evaluated on the current step.
 Cost: one vectorized compare of the trees' sleep state per step (9 us in the 461-tree breakfast room, 0.37 % of a 2.4 ms step);
 40 us at a step in which trees fall asleep."""
 import hashlib

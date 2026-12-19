@@ -1,5 +1,5 @@
 """Watching a running simulation for penetration, tunnelling, bodies leaving the room and numerical blow-up (Monitor).
-Used by every episode (BenchMonitor below) and by the physics check tools."""
+These are opt-in physics diagnostics. The episode loop only watches for solver instability."""
 import collections
 import time
 

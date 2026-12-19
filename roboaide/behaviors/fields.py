@@ -1105,8 +1105,7 @@ class SoundField(Field):
     a kettle clicking off or a call bell ringing. Each event has its source (the emitting behaviour), its kind, the position it comes
     from (or none), the simulation time and its loudness in dB(A) at 1 m.
     Events are kept for keep_s seconds (at most max_events, oldest dropped first) and numbered by seq, which never repeats.
-    - Task checks use any_sound(kind=, since=, source=), the predicate any_sound, or the event log: the harness copies every event
-      there as type "sound".
+    - The recorder and the robot have separate cursors. Each event is available to the video caption stream.
     - The robot gets the events that are new since its previous tool call as sound_events, beside the call's result."""
     every_s = 0.05
     defaults = dict(keep_s=30.0, max_events=256)
@@ -1133,10 +1132,6 @@ class SoundField(Field):
         srcs = None if source is None else ({source} if isinstance(source, str) else set(source))
         return [dict(e) for e in self.s["ev"] if (since is None or e["t"] >= since - 1e-9) and (after_seq is None or e["seq"] > after_seq)
                 and (kinds is None or e["kind"] in kinds) and (srcs is None or e["source"] in srcs)]
-
-    def any_sound(self, kind=None, since=None, source=None):
-        """Whether a kept event matches (see events)."""
-        return bool(self.events(since=since, kind=kind, source=source))
 
     def step(self, t, dt):
         ev = self.s["ev"]

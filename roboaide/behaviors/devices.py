@@ -1096,8 +1096,7 @@ class CallSystem(Behavior):
     def reserve_test_line(self, sources, reset):
         """Opt in only for isolated practice simulations, before the scene settles.
 
-        An ambiguous input is never resettable by a test operator. Track this
-        at the receiver, not just in a scorer that runs after the device step.
+        The receiver prevents test operators from resetting an ambiguous input.
         State is part of the device checkpoint, never an extra observation.
         """
         if len(set(sources)) != 2 or not reset or '_test_line' in self.s:
@@ -1481,8 +1480,7 @@ class DetentIndex(Behavior):
 
 @register
 class Display(Behavior):
-    """Display (hygrometer, thermometer, blood pressure monitor, glucometer): shows a number as text; the text is a public state
-    quantity, so grading need not read the screen.
+    """Display (hygrometer, thermometer, blood pressure monitor, glucometer): renders the current reading as text.
     Continuous mode (measure_s = 0): refreshes every period_s. Triggered mode (measure_s > 0): when the trigger count changes a
     measurement starts, shows "---", and after measure_s freezes on the value of that moment.
     The number comes from source (a public state quantity of another behaviour or field); unbound, the parameter value is used, which
