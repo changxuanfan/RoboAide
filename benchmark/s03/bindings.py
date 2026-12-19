@@ -216,7 +216,7 @@ def make(model, data, lights=None, wiring=None, *, exclude=()):
     for b_, _j in bindings_window(m, "shell_win_s03_foyer", name="win_s03_foyer"):   # handles / bolts / restrictor detents + sash readers
         B.append(b_)
     if has(m, "joint", "s03_call_panel_panel_call") or has(m, "joint", "alarm_pendant_call_press"):
-        for b_, _j in bindings_call_system(m, name="call"):     # panel keys, the alarm pendant, LED s03_call_panel_led_call
+        for b_, _j in bindings_call_system(m, name="call", exclude=exclude):     # panel keys, the alarm pendant, LED s03_call_panel_led_call
             B.append(b_)
     if has(m, "joint", "bs_pocket_radio_power"):
         B.append(dict(name="bs_pocket_radio_power", type="SpringReturnButton", bind=dict(joint="bs_pocket_radio_power"), params=dict(force=2.0)))

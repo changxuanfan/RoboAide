@@ -284,9 +284,14 @@ def _attach(model, data, locs, ctx, rooms, batch):
     # a read-only sensor on the same key, as for the two bathroom pull cords.
     sos = "keypad_phone_key_sos"
     phone = "s01" in rooms and mujoco.mj_name2id(model, O.mjOBJ_JOINT, sos) >= 0
+    # New pendants own their local springs. Only authored call stations
+    # participate in the shared building circuit.
+    independent = set(ctx.get("base", {}).get("instances", ()))
+    for room, scene in locs.items():
+        independent.update(f"{room}/{name}" for name in scene.get("instances", ()))
     call_rows = devices.bindings_call_system(
         model, indicators=("head_unit_call_led", "corridor_door_light") if "s01" in rooms else (),
-        cords=("s04/cord_wc", "s04/cord_shower"),
+        cords=("s04/cord_wc", "s04/cord_shower"), exclude=independent,
         extra_calls={"phone_sos": f"{sos}.pressed"} if phone else None)
     if ctx.get('practice') is not None:
         # Replace, never parallel, the ordinary receiver in explicitly isolated scenes only.

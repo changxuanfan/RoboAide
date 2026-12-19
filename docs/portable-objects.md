@@ -74,6 +74,9 @@ python -m tools.check_objects
 python -m tools.check_objects --engine official
 python -m tools.check_objects --scene s04
 python -m tools.check_objects --scene home
+python -m tools.check_objects --scene s02 --catalogue
 ```
 
 The isolated check compiles each asset twice, once fixed and once movable, validates visual body references and advances 12 physical steps. For parallel runs, split the file list with `--shards N --shard I` for each zero-based index. The scene check adds a set of instruments and mechanisms away from the existing fixtures, moves the refrigerator door, checks paired receivers and verifies display mounts. These tests do not evaluate task success.
+
+The optional `--catalogue` stress test adds one fixed placement of every asset on a grid away from the original fixtures. HOME distributes this grid across the six local coordinate systems. It checks body names, visible parts, binding conflicts and finite motion. This grid is for testing and is not a household layout.

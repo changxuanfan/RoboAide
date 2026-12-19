@@ -226,7 +226,7 @@ def make(model=None, data=None, lights=None, wiring=None, *, exclude=()):
         B += _electrical(model, lights or [], wiring or {})
         # the call system (s02_call_panel by the dining table) and the window locks
         from roboaide.behaviors.devices import bindings_call_system, bindings_window
-        B += [b for b, _ in bindings_call_system(model, name="call")]
+        B += [b for b, _ in bindings_call_system(model, name="call", exclude=exclude)]
         for w in ("win_s02_n", "win_s02_w"):
             B += [b for b, _ in bindings_window(model, w)]
         # read-only knobs and hands without a behaviour hold with friction (clock hands, scale tare knob, the sideboard

@@ -96,19 +96,55 @@ def transfer(scene, engine):
     return dict(scene=scene, rooms=len(rooms), instances=len(objects))
 
 
+def catalogue(scene, engine):
+    """Stress name scoping with one instance of every asset in the same model."""
+    import numpy as np
+
+    from benchmark.scene import build
+    from roboaide import paths
+
+    files = sorted(Path(paths.OBJECTS).glob("*/object.json"))
+    if not files:
+        raise ValueError("Install the asset pack first")
+    # Large external test grid, deliberately separate from residents and fixtures.
+    placements = [dict(object=f.parent.name, name=f"check{i}", fixed=True, z=2.,
+                       xy=[40.+(i%45)*17., 40.+(i//45)*17.],
+                       room=ROOMS[i%len(ROOMS)] if scene == "home" else scene)
+                  for i, f in enumerate(files)]
+    backend = build(scene, engine=engine, objects=placements, options={"threads": 4, "images": "mujoco"})
+    visible = {part["body"] for part in backend.scene_look["assets"]}
+    for item, file in zip(placements, files, strict=True):
+        prefix = item["room"] + "/" if scene == "home" and item["room"] != "s01" else ""
+        for key, part in json.loads(file.read_bytes())["bodies"].items():
+            name = prefix + item["name"] + "_" + key
+            backend.model.body(name)
+            if part.get("visual") and name not in visible:
+                raise ValueError(f"Missing look for {name} in {file.parent.name}")
+    for _ in range(12):
+        backend.step()
+        if backend.unstable or not all(np.isfinite(a).all() for a in (backend.data.qpos, backend.data.qvel)):
+            raise ArithmeticError("Unstable scene")
+    return dict(scene=scene, instances=len(files), bodies=backend.model.nbody, geoms=backend.model.ngeom,
+                state_hash=backend.state_hash())
+
+
 def main():
     from roboaide import acceleration, paths
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", choices=acceleration.ENGINES, default="rm")
     parser.add_argument("--scene", choices=(*ROOMS, "home"), help="Run a transfer test instead of isolated models")
+    parser.add_argument("--catalogue", action="store_true", help="Add every installed asset to the specified scene")
     parser.add_argument("--shard", type=int, default=0)
     parser.add_argument("--shards", type=int, default=1)
     args = parser.parse_args()
     if not 0 <= args.shard < args.shards:
         parser.error("Shard index must be in [0, shards)")
     acceleration.configure(args.engine)
+    if args.catalogue and not args.scene:
+        parser.error("--catalogue requires --scene")
     if args.scene:
-        result = transfer(args.scene, args.engine)
+        check = catalogue if args.catalogue else transfer
+        result = check(args.scene, args.engine)
     else:
         files = sorted(Path(paths.OBJECTS).glob("*/object.json"))[args.shard::args.shards]
         if not files:
