@@ -25,7 +25,10 @@ python -m pytest --physics-engine official
 The source and patched file checksums are in [lock.json](rm/lock.json). Omit `--fetch`
 to use the verified input cache offline. Use `--arm A` in a separate directory to
 build the unmodified source control for development. Only install trusted local wheels.
-Save both the exact wheel and the compiled device extension for reproducing recordings.
+The scheduler build omits compiler debug sections that embed local paths.
+With the same compiler, dependencies and build settings you can rebuild it in another
+checkout. Keep the exact wheel and compiled extension for later playback. Runtime checks
+still require identical binary hashes, including for recordings from earlier builds.
 For an upstream update, repin the inputs, review the two modified source files, build
 the unmodified control and RM, and compare trajectories and recovery again.
 

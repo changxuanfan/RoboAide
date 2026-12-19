@@ -319,12 +319,13 @@ class TerminalRecovery(unittest.TestCase):
         snapshot = ep.capture()
         ep.cameras.wall.append(.8)
         target = World()
-        target.restore = Mock()
         target.t = b.t
         replay = Episode(task(), target)
         replay.begin()
         started = replay.wall['start']
-        replay.restore(snapshot)
+        with patch.object(target, 'restore', create=True) as restore:
+            replay.restore(snapshot)
+            restore.assert_called_once_with(snapshot['backend'])
         self.assertEqual(replay.wall['start'], started)
         self.assertEqual(replay._performance(), expected)
         replay.wall['loop'] += .1
