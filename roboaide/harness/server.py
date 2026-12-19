@@ -64,9 +64,9 @@ def start_episode(ep, manifest, resume):
 
 
 def prepare_camera(ep, manifest):
-    """Only expose the control socket after Blender has returned a real opening image."""
+    """Only expose the control socket after the renderer has returned a real opening image."""
     kind = manifest.get("agents", {}).get("robot", {}).get("kind")
-    if ep.s["over"] is not None or kind in ("scripted", "inproc") or ep.cameras.expected_images != "blender":
+    if ep.s["over"] is not None or kind in ("scripted", "inproc") or ep.cameras.expected_images not in ("blender", "lumen"):
         return
     # begin() and recovery may have set a handoff time. The real client hello
     # will start its clock after this barrier.

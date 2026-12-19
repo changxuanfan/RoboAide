@@ -3358,7 +3358,7 @@ for line in sys.stdin:
     if req.get("quit"):
         break
     try:
-        if req.get("op") not in (None, "look"):
+        if req.get("op") not in (None, "look", "lumen"):
             raise ValueError("unsupported renderer operation")
         if req.get("op") == "look":
             look.update(req["look"])
@@ -3413,6 +3413,11 @@ for line in sys.stdin:
             for i in list(h_dirty):
                 refresh_holder(i, last["bhide"][i] if last["bhide"] is not None else False)
             h_dirty.clear()
+        if req.get("op") == "lumen":
+            import lumen_stage
+            lumen_stage.publish(Path(scene_dir), geoms, holders, skins, targets, _liquid_objs)
+            print("@@DONE lumen", flush=True)
+            continue
         rx, ry = req.get("res", (1280, 720))
         _try(sc.render, "resolution_x", int(rx))
         _try(sc.render, "resolution_y", int(ry))

@@ -403,9 +403,12 @@ def run(cfg, tasks_root, binaries=None, say=print, before_start=None):
         if before_start and len(done) < len(eps):
             # A real model probe may incur cost. Check the selected renderer first.
             from .observe import require_blender
-            if any(cfg["dev"].get("images", "blender" if e["robot"] != config.STAND_IN else None) == "blender"
+            if any(cfg["dev"].get("images", "blender" if e["robot"] != config.STAND_IN else None) in ("blender", "lumen")
                    for e in eps if config.episode_name(e) not in done):
                 require_blender()
+            if cfg["dev"].get("images") == "lumen":
+                from roboaide.render.lumen import installation
+                installation()
             before_start(cfg)
         frozen = config.freeze(cfg, folder, release=release)
         _run_pending(frozen, tasks_root, folder, eps, done, binaries, say)
@@ -468,7 +471,7 @@ def _run_pending(cfg, tasks_root, folder, eps, done, binaries, say):
     # Keep prepared Blender assets across workers of this invocation only.
     # The pool must join before the temporary directory is removed.
     share = (len(todo) > 1 and not cfg["formal"] and not cfg["machine"]["render_cache"]
-             and cfg["dev"].get("images", "blender") == "blender")
+             and cfg["dev"].get("images", "blender") in ("blender", "lumen"))
     scratch = tempfile.TemporaryDirectory(prefix="roboaide-libraries-") if share else nullcontext()
     with scratch as libraries, ThreadPoolExecutor(workers) as pool:
         list(pool.map(worker, range(workers)))

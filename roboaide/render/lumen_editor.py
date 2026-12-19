@@ -1,0 +1,272 @@
+"""RaFrame offscreen worker. Runs in UE's Python interpreter, never the robot process."""
+
+import json
+import os
+import traceback
+from pathlib import Path
+
+import unreal as ue
+
+root = Path(os.environ["RA_TEST"])
+request = root / "request.json"
+callback = None
+
+
+def publish(name, data):
+    tmp = root / (name + ".part")
+    tmp.write_text(json.dumps(data))
+    tmp.replace(root / name)
+
+
+def transform(actor, p):
+    actor.set_actor_location_and_rotation(ue.Vector(*p[:3]), ue.Rotator(pitch=p[3], yaw=p[4], roll=p[5]), False, True)
+    if len(p) == 9:
+        actor.set_actor_scale3d(ue.Vector(*p[6:]))
+
+
+def spawn(cls):
+    return editor.spawn_actor_from_class(cls, ue.Vector(), ue.Rotator(), True)
+
+
+class Renderer:
+    def __init__(self):
+        self.camera = spawn(ue.SceneCapture2D)
+        self.capture = self.camera.get_component_by_class(ue.SceneCaptureComponent2D)
+        for key, value in dict(
+            capture_every_frame=False,
+            capture_on_movement=False,
+            always_persist_rendering_state=True,
+            capture_source=ue.SceneCaptureSource.SCS_FINAL_COLOR_LDR,
+            post_process_blend_weight=1.0,
+        ).items():
+            self.capture.set_editor_property(key, value)
+        if not ue.RaStudy.set_temporal(self.capture, True):
+            raise RuntimeError("TAA unavailable")
+        self.resolution = None
+        self.exposure = None
+        self.actors = {}
+        self.lights = {}
+        self.last = {}
+        self.surfaces = {}
+        self.layers = {}
+        self.previous_surface = {}
+        self.textures = {}
+        self.previous_lights = None
+        self.ready = False
+        self.warm = 0
+        for var, value in [
+            ("r.Shadow.Virtual.OnePassProjection.MaxLightsPerPixel", 32),
+            ("r.AntiAliasingMethod", 2),
+            ("r.Lumen.ScreenProbeGather.DownsampleFactor", 16),
+            ("r.Lumen.ScreenProbeGather.TracingOctahedronResolution", 8),
+            ("r.Lumen.Reflections.DownsampleFactor", 2),
+            ("r.TemporalAACurrentFrameWeight", 0.45),
+            ("t.MaxFPS", 120),
+        ]:
+            ue.SystemLibrary.execute_console_command(world, f"{var} {value}")
+
+    def setup(self, packet):
+        params = ue.ImportAssetParameters()
+        params.set_editor_property("is_automated", True)
+        manager = ue.InterchangeManager.get_interchange_manager_scripted()
+        folder = "/Game/Online" + str(os.getpid())
+        for filename in packet["chunks"]:
+            source = manager.create_source_data(str(root / filename))
+            if not manager.import_scene(folder, source, params):
+                raise RuntimeError("Could not import glTF " + filename)
+        for actor in editor.get_all_level_actors():
+            label = actor.get_actor_label()
+            if not label.startswith("Part"):
+                continue
+            mesh = actor.get_component_by_class(ue.StaticMeshComponent)
+            if not mesh:
+                continue
+            mesh.set_mobility(ue.ComponentMobility.MOVABLE)
+            if label in packet["translucent"]:
+                mesh.set_editor_property("disallow_nanite", True)
+            self.actors[label] = actor
+            for i in range(mesh.get_num_materials()):
+                mat = mesh.get_material(i)
+                if mat and mat.get_name() in packet["materials"]:
+                    self.surfaces.setdefault(mat.get_name(), []).append(mesh.create_dynamic_material_instance(i))
+        missing = set(packet["objects"]) - self.actors.keys()
+        if missing:
+            raise RuntimeError(f"Missing {len(missing)} actors, including {sorted(missing)[:6]}")
+        ue.RaStudy.finish_assets()
+        report = {}
+        for name, instances in self.surfaces.items():
+            mat = instances[0].get_editor_property("parent")
+            report[name] = dict(
+                textures=[str(k) for k in ue.MaterialEditingLibrary.get_texture_parameter_names(mat)],
+                vectors=[str(k) for k in ue.MaterialEditingLibrary.get_vector_parameter_names(mat)],
+            )
+        publish("parameters.json", report)
+        self.ready = True
+        self.warm = 60
+        publish("imported.json", dict(actors=len(self.actors), sample=next(iter(self.actors))))
+
+    def deform(self, changes):
+        if not changes:
+            return
+
+        def vector_array(kind, count):
+            data = ue.Array.cast(kind, [kind()] * count)
+            view = memoryview(data).cast("B")
+            if stream.readinto(view) != len(view):
+                raise RuntimeError("Incomplete vertex buffer")
+            return data
+
+        with (root / "deform.bin").open("rb") as stream:
+            for label, (count, size) in changes.items():
+                if not count and label not in self.layers:
+                    continue
+                if label not in self.layers:
+                    actor = self.actors[label]
+                    actor.set_actor_hidden_in_game(False)
+                    source = actor.get_component_by_class(ue.StaticMeshComponent)
+                    self.layers[label] = ue.RaStudy.stream_layer(source)
+                layer = self.layers[label]
+                if not count:
+                    layer.clear_all_mesh_sections()
+                    continue
+                xyz = vector_array(ue.Vector, count)
+                normals = vector_array(ue.Vector, count)
+                uv = vector_array(ue.Vector2D, count)
+                idx = vector_array(int, size)
+                layer.create_mesh_section_linear_color(0, xyz, idx, normals, uv, [], [], [], [], [], False)
+            if stream.read(1):
+                raise RuntimeError("Unexpected vertex data")
+
+    def displays(self, materials):
+        for name, values in materials.items():
+            if values == self.previous_surface.get(name):
+                continue
+            base, glow, picture = values
+            if picture and picture not in self.textures:
+                tex = ue.RenderingLibrary.import_file_as_texture2d(world, str(root / (picture + ".png")))
+                if not tex:
+                    raise RuntimeError(f"Cannot upload {name}")
+                if len(self.textures) >= 64:
+                    self.textures.pop(next(iter(self.textures)))
+                self.textures[picture] = tex
+            for instance in self.surfaces.get(name, []):
+                if picture:
+                    for key in ["BaseColorTexture", "EmissiveTexture"]:
+                        instance.set_texture_parameter_value(key, self.textures[picture])
+                instance.set_vector_parameter_value("BaseColorFactor", ue.LinearColor(*base, 1.0))
+                instance.set_vector_parameter_value("EmissiveFactor", ue.LinearColor(*glow, 1.0))
+        self.previous_surface = materials
+
+    def illuminate(self, lights):
+        if self.previous_lights == lights:
+            return
+        self.previous_lights = lights
+        for name, kind, position, rgb, power, size in lights:
+            if name not in self.lights:
+                cls = dict(SUN=ue.DirectionalLight, AREA=ue.RectLight).get(kind, ue.PointLight)
+                actor = spawn(cls)
+                light = actor.get_component_by_class(ue.LightComponent)
+                light.set_mobility(ue.ComponentMobility.MOVABLE)
+                if kind != "SUN":
+                    light.set_intensity_units(ue.LightUnits.LUMENS)
+                    light.set_attenuation_radius(335.0)
+                if kind == "AREA":
+                    light.set_source_width(max(2.0, size * 88.6))
+                    light.set_source_height(max(2.0, size * 88.6))
+                self.lights[name] = actor, light
+            actor, light = self.lights[name]
+            transform(actor, position[:6])
+            light.set_light_color(ue.LinearColor(*rgb, 1.0), False)
+            light.set_intensity(power * (80 if kind == "SUN" else 10))
+
+    def update(self, packet):
+        if not self.ready:
+            self.setup(packet)
+        for name, p in packet["objects"].items():
+            if name in self.last and p == self.last[name]:
+                continue
+            actor = self.actors[name]
+            actor.set_actor_hidden_in_game(p is None)
+            if p is not None:
+                transform(actor, p)
+        self.last = packet["objects"]
+        self.illuminate(packet["lights"])
+        self.displays(packet["materials"])
+        self.deform(packet.get("layers", {}))
+        cap = self.capture
+        if packet.get("cut"):
+            cap.set_editor_property("camera_cut_this_frame", True)
+            self.warm = max(self.warm, 24)
+        transform(self.camera, packet["camera"])
+        cap.set_editor_property("fov_angle", packet["hfov"])
+        if packet.get("settle"):
+            self.warm = max(self.warm, 12)
+        if self.resolution != packet["size"]:
+            self.resolution = packet["size"]
+            self.rt = ue.RenderingLibrary.create_render_target2d(
+                world, *self.resolution, ue.TextureRenderTargetFormat.RTF_RGBA8
+            )
+            cap.set_editor_property("texture_target", self.rt)
+            self.warm = max(self.warm, 3)
+        ev = packet.get("ev", 6.72)
+        if ev != self.exposure:
+            pp = cap.get_editor_property("post_process_settings")
+            for key in ["dynamic_global_illumination_method", "reflection_method"]:
+                pp.set_editor_property("override_" + key, True)
+                pp.set_editor_property(key, type(pp.get_editor_property(key)).LUMEN)
+            values = dict(
+                auto_exposure_min_brightness=ev,
+                auto_exposure_max_brightness=ev,
+                auto_exposure_bias=0.0,
+                motion_blur_amount=0.0,
+                bloom_intensity=0.05,
+                vignette_intensity=0.0,
+                lens_flare_intensity=0.0,
+                film_toe=0.35,
+                film_slope=0.82,
+                color_saturation=ue.Vector4(1.0, 1.0, 1.0, 0.78),
+            )
+            for key, v in values.items():
+                pp.set_editor_property("override_" + key, True)
+                pp.set_editor_property(key, v)
+            cap.set_editor_property("post_process_settings", pp)
+            self.exposure = ev
+
+
+def finish():
+    ue.unregister_slate_post_tick_callback(callback)
+    ue.EditorPythonScripting.set_keep_python_script_alive(False)
+
+
+def tick(delta):
+    try:
+        if (root / "stop").exists() or os.getppid() == 1:
+            finish()
+            return
+        if not renderer.warm:
+            if not request.exists():
+                return
+            packet = json.loads(request.read_bytes())
+            request.unlink()
+            renderer.seq = packet["seq"]
+            renderer.update(packet)
+        renderer.capture.capture_scene()
+        if renderer.warm:
+            renderer.warm -= 1
+            if renderer.warm:
+                return
+        code = ue.RaStudy.read_rgb(renderer.rt, 0)
+        if len(code) != 8:
+            raise RuntimeError("Incomplete RGB")
+        publish("reply.json", dict(seq=renderer.seq, crc=code))
+    except Exception:
+        publish("error.json", traceback.format_exc())
+        finish()
+
+
+editor = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+renderer = Renderer()
+ue.EditorPythonScripting.set_keep_python_script_alive(True)
+callback = ue.register_slate_post_tick_callback(tick)
+publish("ready.json", dict(engine=ue.SystemLibrary.get_engine_version()))

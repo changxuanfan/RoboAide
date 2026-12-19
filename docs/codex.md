@@ -45,6 +45,8 @@ Resume is only needed after an interruption. Use the same selection, model, name
 - The simulator queues exposure measurements during setup. Before allowing the robot session to start it waits for Blender and primes the actual head view at the settled or recovered pose. No image is handed to the agent until requested. A different pose, view, display state or lens requires its own work. A cold GPU kernel build can take minutes. A quiet journal during that time is expected.
 - Live tool output includes progress every 30 seconds. An interrupted batch can be resumed after fixing the cause. Sealed episodes are verified and skipped. Tasks that exhaust their budget can also be sealed. No automatic scoring runs.
 
+For the optional 5 Hz development camera, see [Lumen setup and limits](lumen.md).
+
 ## Review
 
 Each batch under `runs/` contains a manifest, an index and a tar per recorded episode. Use `--debug` on run to retain requested RGB and depth files. The public catalog requires a nonempty dev section even when using minimal recording.

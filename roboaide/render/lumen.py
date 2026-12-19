@@ -1,0 +1,383 @@
+"""Asynchronous offscreen Lumen transport. Physics exclusively owns mjData."""
+
+import io
+import json
+import math
+import os
+import shutil
+import subprocess
+import threading
+import time
+import zlib
+from collections import deque
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from roboaide.paths import ROOT
+
+from .blender import _screen_images
+
+FPS = 5
+PERIOD_STEPS = 1000 // FPS
+WINDOW = 10
+CAPACITY = WINDOW * FPS
+
+
+@dataclass(frozen=True)
+class Capture:
+    stamp: float
+    camera: str
+    size: tuple
+    frame: Path
+    lens: dict
+    state: dict
+
+    @property
+    def key(self):
+        return (self.stamp, self.camera, self.size)
+
+
+class ImageStream:
+    """One in-flight request and one replaceable pending request, with exact reads."""
+
+    def __init__(self, draw):
+        self.draw = draw
+        self.frames = deque(maxlen=CAPACITY)
+        self.pending = self.active = self.error = None
+        self.dropped = 0
+        self.complete = 0
+        self.stopping = False
+        self.cv = threading.Condition()
+        self.worker = threading.Thread(target=self._run, name="Lumen", daemon=True)
+        self.worker.start()
+
+    def _check(self):
+        if self.error is not None:
+            raise RuntimeError(f"Lumen stream failed: {self.error}") from self.error
+        if self.stopping:
+            raise RuntimeError("Lumen stream closed")
+
+    def _lookup(self, key):
+        return next((jpg for k, jpg in reversed(self.frames) if k == key), None)
+
+    def get(self, key, snapshot, wait=False):
+        # The only producer is the physics thread. Snapshot outside the lock.
+        with self.cv:
+            self._check()
+            jpg = self._lookup(key)
+            if jpg is not None:
+                return jpg
+            known = key == self.active or (self.pending and key == self.pending.key)
+        if not known:
+            request = snapshot()
+            with self.cv:
+                if self.stopping or self.error:
+                    request.frame.unlink(missing_ok=True)
+                    self._check()
+                if self.pending:
+                    self.pending.frame.unlink(missing_ok=True)
+                    self.dropped += 1
+                self.pending = request
+                self.cv.notify_all()
+        if wait:
+            with self.cv:
+                while True:
+                    self._check()
+                    jpg = self._lookup(key)
+                    if jpg is not None:
+                        return jpg
+                    self.cv.wait()
+
+    def _run(self):
+        while True:
+            with self.cv:
+                self.cv.wait_for(lambda: self.pending is not None or self.stopping)
+                if self.stopping:
+                    return
+                item, self.pending = self.pending, None
+                self.active = item.key
+            try:
+                jpg = self.draw(item)
+                if not jpg:
+                    raise ValueError("Empty Lumen image")
+            except Exception as exc:
+                with self.cv:
+                    self.error = exc
+                    self.cv.notify_all()
+                return
+            finally:
+                item.frame.unlink(missing_ok=True)
+            with self.cv:
+                self.active = None
+                if self.stopping:
+                    return
+                self.complete += 1
+                while self.frames and item.stamp - self.frames[0][0][0] >= WINDOW - 1e-8:
+                    self.frames.popleft()
+                self.frames.append((item.key, jpg))
+                self.cv.notify_all()
+
+    def close(self):
+        with self.cv:
+            self.stopping = True
+            if self.pending:
+                self.pending.frame.unlink(missing_ok=True)
+                self.pending = None
+            self.cv.notify_all()
+        self.worker.join(timeout=15)
+        with self.cv:
+            self.frames.clear()
+
+
+INSTALL = Path(ROOT) / ".cache" / "unreal"
+
+
+def installation():
+    paths = [INSTALL / "UnrealEditor", INSTALL / "RaFrame.uproject"]
+    if any(not path.is_file() for path in paths):
+        raise RuntimeError("Configure the local RaFrame build. See docs/lumen.md")
+    return [path.resolve() for path in paths]
+
+
+def lens(camera, size):
+    # MuJoCo camera local -Z is forward and Y up. UE is left-handed with X forward.
+    flip = np.diag([1.0, -1.0, 1.0])
+    m = flip @ np.asarray(camera["mat"]).reshape(3, 3)
+    r = np.stack([-m[:, 2], m[:, 0], m[:, 1]], axis=1)
+    angles = np.degrees(
+        [np.arcsin(np.clip(r[2, 0], -1, 1)), np.arctan2(r[1, 0], r[0, 0]), np.arctan2(-r[2, 1], r[2, 2])]
+    )
+    hfov = math.degrees(2 * math.atan(size[0] / size[1] * math.tan(math.radians(camera["fovy"]) / 2)))
+    return dict(camera=[*(flip @ camera["pos"] * 100), *angles], hfov=hfov, size=list(size))
+
+
+class Editor:
+    def __init__(self, folder):
+        self.folder = folder
+        editor, project = installation()
+        for name in ("user", "tmp", "home", "xdg", "gl", "ddc"):
+            (folder / name).mkdir(mode=0o700)
+        # Give each process its own writable project. No shared maps or asset transactions.
+        local = folder / project.stem
+        local.mkdir()
+        for sub in ("Binaries", "Config", "Source"):
+            shutil.copytree(project.parent / sub, local / sub)
+        shutil.copyfile(project, local / project.name)
+        (local / "Content").mkdir()
+        gpu = os.getenv("CUDA_VISIBLE_DEVICES", "0").split(",")[0]
+        if not gpu.isdigit():
+            raise RuntimeError("Select a numeric GPU for offscreen Vulkan")
+        pci = subprocess.check_output(
+            ["nvidia-smi", "-i", gpu, "--query-gpu=pci.bus_id", "--format=csv,noheader"], text=True
+        ).strip()
+        pci = pci.lower()[-12:].replace(":", "_").replace(".", "_")
+        env = dict(
+            CUDA_VISIBLE_DEVICES=gpu,
+            DRI_PRIME="pci-" + pci + "!",
+            MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE="1",
+            LANG="C.UTF-8",
+            PATH="/usr/bin:/bin",
+            RA_TEST=str(folder),
+            SDL_AUDIODRIVER="dummy",
+            TMPDIR=str(folder / "tmp"),
+            XDG_RUNTIME_DIR=str(folder / "xdg"),
+            HOME=str(folder / "home"),
+            XDG_CACHE_HOME=str(folder / "home/cache"),
+            __GL_SHADER_DISK_CACHE_PATH=str(folder / "gl"),
+            XDG_DATA_DIRS=str(INSTALL / "share") + ":/usr/local/share:/usr/share",
+            LD_LIBRARY_PATH=":".join(str(p) for p in sorted(INSTALL.glob("lib*")) if p.is_dir()),
+        )
+        env["UE-LocalDataCachePath"] = str(folder / "ddc")
+        if Path("/etc/vulkan/icd.d/nvidia_icd.json").exists():
+            env["VK_ICD_FILENAMES"] = "/etc/vulkan/icd.d/nvidia_icd.json"
+        script = Path(__file__).with_name("lumen_editor.py")
+        args = [
+            editor,
+            local / project.name,
+            "-vulkan",
+            "-sm6",
+            "-RenderOffscreen",
+            "-unattended",
+            "-NoSplash",
+            "-nosound",
+            "-NoP4",
+            "-NoMessaging",
+            "-DisablePlugins=UdpMessaging,TcpMessaging",
+            "-NoLiveCoding",
+            "-NoCrashDialog",
+            "-NoTraceServer",
+            "-NoSendAnalytics",
+            "-NoAnalytics",
+            "-NoWebBrowser",
+            "-NoZenAutoLaunch",
+            "-NoAssetRegistryCache",
+            "-DDC=(Local)",
+            "-DDC-NoDefaultGraph",
+            "-nopause",
+            "-stdout",
+            "-FullStdOutLogOutput",
+            "-NoLoadingScreen",
+            "-ResX=854",
+            "-ResY=480",
+            "-NumCores=6",
+            "-ini:Engine:[DevOptions.Shaders]:ShaderCompilerCoreCountThreshold=1,[DevOptions.Shaders]:PercentageUnusedShaderCompilingThreads=50,[HTTP]:bEnableHttp=False,[HTTP]:bUseNullHttp=True",
+            f"-UserDir={folder}/user",
+            f"-abslog={folder}/engine.log",
+            f"-ExecutePythonScript={script}",
+        ]
+        with (folder / "console.log").open("wb") as log:
+            self.proc = subprocess.Popen(
+                args, cwd=editor.parents[3], env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
+            )
+        self.seq = 0
+
+    def capture(self, packet):
+        self.seq += 1
+        packet["seq"] = self.seq
+        root = self.folder
+        path = root / "pending"
+        path.write_text(json.dumps(packet, allow_nan=False))
+        path.replace(root / "request.json")
+        reply = root / "reply.json"
+        deadline = time.monotonic() + (1500 if self.seq == 1 else 30)
+        while not reply.exists():
+            if (root / "error.json").exists():
+                raise RuntimeError(json.loads((root / "error.json").read_text()))
+            if self.proc.poll() is not None or time.monotonic() > deadline:
+                with (root / "console.log").open("rb") as log:
+                    log.seek(max(0, os.fstat(log.fileno()).st_size - 6000))
+                    raise RuntimeError("UE exited or timed out: " + log.read().decode(errors="replace"))
+            time.sleep(0.002)
+        receipt = json.loads(reply.read_bytes())
+        reply.unlink()
+        if receipt["seq"] != self.seq:
+            raise RuntimeError("Stale Lumen response")
+        rgb = root / "frame0000.rgb"
+        raw = rgb.read_bytes()
+        rgb.unlink()
+        if zlib.crc32(raw) != int(receipt["crc"], 16) or len(raw) != 3 * math.prod(packet["size"]):
+            raise RuntimeError("Incomplete Lumen readback")
+        image = Image.frombytes("RGB", tuple(packet["size"]), raw)
+        stream = io.BytesIO()
+        image.save(stream, "JPEG", quality=85)
+        return stream.getvalue()
+
+    def close(self):
+        (self.folder / "stop").touch()
+        try:
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+
+
+class LumenImages:
+    """Adapt the same Blender asset and visual channel definitions to an offscreen UE view."""
+
+    def __init__(self, source):
+        self.source = source
+        self.stream = self.editor = None
+        self.serial = 0
+        self.exposures = {}
+        self.previous_camera = None
+        self.metrics = dict(rendered=0, late=0, skipped=0, max_ms=0.0, total_ms=0.0, snapshot_ms=0.0)
+
+    def prewarm(self, backend, cams):
+        self.br = self.source._view(backend, wait=False).br
+        self.path = Path(self.br.dir)
+        self.editor = Editor(self.path)
+        self.stream = ImageStream(self._draw)
+
+    def _draw(self, capture):
+        begin = time.monotonic()
+        self.br._send(
+            dict(
+                op="lumen",
+                frame=str(capture.frame),
+                state=capture.state,
+                settings=self.br.settings,
+                camera=capture.lens,
+                out=str(self.path / "unused"),
+            )
+        )
+        packet = json.loads((self.path / "lumen.json").read_bytes())
+        packet.update(lens(capture.lens, capture.size))
+        # Balance once per mounted camera, then lock exposure. A switch off must
+        # actually darken a room. Never adapt using future states or a hidden view.
+        from .agent_view import _median_luminance
+
+        camera = capture.camera
+        # Reset temporal history *before* metering a different lens. Resetting
+        # after warm-up loses Lumen's accumulated indirect lighting.
+        if self.previous_camera is not None and camera != self.previous_camera:
+            packet["cut"] = True
+        if camera not in self.exposures:
+            packet["ev"] = 6.72
+            preview = self.editor.capture(packet)
+            packet["layers"] = {}
+            packet.pop("cut", None)
+            packet["settle"] = True
+            median = _median_luminance(preview, None)
+            adjustment = 1.8 * math.log2(max(median, 0.02) / 0.46)
+            self.exposures[camera] = 6.72 + min(1.6, max(-1.6, adjustment))
+        packet["ev"] = self.exposures[camera]
+        self.previous_camera = camera
+        jpg = self.editor.capture(packet)
+        if self.metrics["rendered"]:
+            elapsed = round(1000 * (time.monotonic() - begin), 2)
+            self.metrics["total_ms"] += elapsed
+            self.metrics["max_ms"] = max(self.metrics["max_ms"], elapsed)
+            self.metrics["late"] += int(elapsed > 1000 / FPS)
+        self.metrics["rendered"] += 1
+        return jpg
+
+    def _get(self, backend, cam, size, wait):
+        key = (backend.t, cam["mj_camera"], tuple(size))
+
+        def snapshot():
+            t = time.perf_counter()
+            self.serial += 1
+            f = self.path / f"pose{self.serial}.npz"
+            self.br.exp.write_frame(backend.data, str(f))
+            c = self.br.exp.camera(backend.data, key[1])
+            state = _screen_images(self.source._state(backend))
+            captured = Capture(*key, f, c, json.loads(json.dumps(state)))
+            self.metrics["snapshot_ms"] += 1000 * (time.perf_counter() - t)
+            return captured
+
+        return self.stream.get(key, snapshot, wait=wait)
+
+    def prime(self, backend, cam, size):
+        self.head = cam, size
+        self.br.wait_idle()
+        self._get(backend, cam, size, True)
+
+    def submit(self, backend):
+        if self.stream is None or not hasattr(self, "head"):
+            return
+        self._get(backend, *self.head, False)
+
+    def render(self, backend, cam, size):
+        if self.stream is None:
+            self.prewarm(backend, [cam])
+            self.prime(backend, cam, size)
+        return self._get(backend, cam, size, True)
+
+    def close(self):
+        if self.stream:
+            self.stream.close()
+            self.metrics["skipped"] = self.stream.dropped
+        if self.editor:
+            self.editor.close()
+            self.editor = None
+        if self.stream:
+            self.stream.worker.join(timeout=5)
+            self.stream = None
+        self.source.close()

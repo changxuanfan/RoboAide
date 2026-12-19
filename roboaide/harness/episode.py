@@ -214,6 +214,10 @@ class Episode:
         # (observation_tools(); a robot layer that declares none has all its tools treated as actions)
         self.obs_tools = {"look", "run_code", "observe_truth", "report"} | set(getattr(backend.robot, "observation_tools", lambda: ())())
         c = self.C.get
+        self._stream = getattr(getattr(backend, "images", None), "submit", None)
+        if self._stream:
+            from roboaide.render.lumen import PERIOD_STEPS
+            self._capture_period = PERIOD_STEPS
         self._dt_input = .010
         self._think = c("think_latency_s")
         self.s = _EpisodeState(calls=0, over=None, done=False, next_input=0.0, steps=0, t0=0.0, reports=[], last_key=None, last_resp=None, model_s=0.0)
@@ -263,6 +267,8 @@ class Episode:
         if self.log.dir and not matches_tick(b.t, start, steps):
             raise ValueError("Physics clock does not match the recorded 1 ms steps")
         self.log.frame(start + steps / 1000, b.motion_vector, self._visual_frame, self._layout, force)
+        if self._stream and steps and steps % self._capture_period == 0 and not self._replaying and not self.log.mute and not force:
+            self._stream(b)
 
     def _checkpoint(self):
         """Zero saves every completed action with physics progress. Other intervals use wall time."""
@@ -344,6 +350,8 @@ class Episode:
                 self._frame()
             if t >= t_max and s["over"] is None and not s["done"]:
                 self._end("budget_time")
+        if self._stream and not self._replaying and not self.log.mute and s["over"] is None:
+            self._stream(b)
         self.wall["step"] += acc
         self.wall["loop"] += pc() - w0
 
@@ -629,6 +637,8 @@ class Episode:
         iw = self.cameras.wall
         perf["images"] = dict(n=len(iw), backend=type(self.cameras.images).__name__, first_s=iw[0] if iw else None, rest_mean_s=round(sum(iw[1:]) / len(iw[1:]), 3) if len(iw) > 1 else None,
                               total_s=round(sum(iw), 2))
+        if self._stream:
+            perf["images"]["stream"] = dict(self.cameras.images.metrics)
         return perf
 
     # ---------------- checkpoints ----------------

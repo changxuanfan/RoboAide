@@ -171,7 +171,7 @@ def _check_recorded_images(manifest):
     options = scene.get("options") or {}
     _check_live_images(scene.get("id"), options, manifest.get("formal") is not False)
     kind = manifest.get("agents", {}).get("robot", {}).get("kind")
-    if options.get("images") == "blender" and kind in (*MODEL_TOOLS, "chat", "anthropic"):
+    if options.get("images") in ("blender", "lumen") and kind in (*MODEL_TOOLS, "chat", "anthropic"):
         from .observe import require_blender
         require_blender()
 
@@ -292,10 +292,20 @@ def build_backend(task, realized, options, before_settle=None):
     from ..resident.body_model import anny_session
     from .task import scene_module
     options = dict(options or {})
+    lumen = options.get("images") == "lumen"
+    if lumen:
+        options.update(images="blender", render_device="cpu")
     rgb_samples = options.pop("rgb_samples", None)
     with anny_session():                      # one Anny child process serves every resident of this build
         b = scene_module(task.scene, task.meta.get("adapter")).build(scene_state=task.role["posture"], persona=rules.persona(realized["persona"]),
                                            options=clock_time_options(task, resident_sleep_options(task, options)))
+    if lumen:
+        from roboaide.render.lumen import LumenImages
+
+        from .observe import BlenderImages
+        source = b.images._impl() if isinstance(b.images, BlenderImages) else b.images
+        b.images = LumenImages(source)
+        b.info["images"] = "lumen"
     if rgb_samples is not None:
         from roboaide.render import presets
 
@@ -337,7 +347,7 @@ def _render_options(manifest, live):
     if manifest.get("formal") is not False:
         # Old formal manifests may name a shared directory. Always start cold.
         return dict(options, render_cache=None) if "render_cache" in options else options
-    if (live and manifest.get("retention") == "minimal-batch" and options.get("images") == "blender"
+    if (live and manifest.get("retention") == "minimal-batch" and options.get("images") in ("blender", "lumen")
             and not options.get("render_cache") and (libraries := os.environ.get(BATCH_LIBRARIES))):
         return dict(options, render_cache=libraries)
     return options
@@ -393,7 +403,7 @@ def build_episode(run_dir, manifest, log=None, play_opening=True, prewarm=False)
     warm = live and prewarm and kind not in ("scripted", "inproc")
     b, realized = build_backend(task, manifest["randomization"], options, before_settle=prewarm_images if warm else None)
     expected = (options or {}).get("images") if live else None
-    if expected in ("blender", "mujoco_proxy"):
+    if expected in ("blender", "lumen", "mujoco_proxy"):
         from .observe import check_renderer
         check_renderer(expected, getattr(b, "images", None))
     if play_opening and hasattr(b, "play_opening"):

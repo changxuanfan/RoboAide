@@ -171,6 +171,10 @@ def check_renderer(expected, images):
         from roboaide.render.agent_view import BlenderImages as DirectBlenderImages
         if isinstance(images, (BlenderImages, DirectBlenderImages)):
             return
+    elif expected == "lumen":
+        from roboaide.render.lumen import LumenImages
+        if isinstance(images, LumenImages):
+            return
     elif isinstance(images, MujocoImages) and images.proxy is (expected == "mujoco_proxy"):
         return
     raise RuntimeError(f"Expected {expected} RGB, got {type(images).__name__}; refusing to substitute another renderer")

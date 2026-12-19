@@ -62,6 +62,9 @@ def plans(args):
     prefix = args.name or args.model.lower().replace(".", "-")
     if not config.NAME_RE.fullmatch(prefix):
         raise ValueError("Use --name with a short lowercase name.")
+    renderer = getattr(args, "renderer", "blender")
+    if renderer == "lumen" and not args.name:
+        prefix += "-lumen"
     scenes = SCENES if selection == "all" else [single["scene"] if single else "s02" if selection == "pilot" else selection]
     counts = collections.Counter()
     result = []
@@ -70,7 +73,7 @@ def plans(args):
         raw = dict(name=f"{prefix}-{selection if pilot or single else scene}", scene=scene, engine="rm",
                    select=dict(tasks="primary", models=["agent"]),
                    models=dict(agent=dict(harness="codex", model=args.model)),
-                   dev=dict(profile="standard", images="blender", debug=args.debug),
+                   dev=dict(profile="standard", images=renderer, debug=args.debug),
                    machine=dict(model_home="own" if args.isolated else "user", parallel=jobs,
                                 threads=args.threads, gpu=cards, render_device=device))
         if args.samples and args.action != "render":
@@ -290,6 +293,7 @@ def main(argv=None):
     parser.add_argument("--tasks", default="all", help="all, pilot, a scene or primary task ID")
     parser.add_argument("--threads", type=int, default=4, help="Physics setting per episode")
     parser.add_argument("--jobs", default="1", help="Parallel episodes or exports, 1 per GPU at most, or auto")
+    parser.add_argument("--renderer", choices=["blender", "lumen"], default="blender", help="Online observation backend")
     parser.add_argument("--device", choices=["auto", "cuda", "optix", "cpu"], default="auto")
     parser.add_argument("--samples", type=int, choices=range(1, 7), help="Online for run, offline for render")
     parser.add_argument("--isolated", action="store_true", help="Use a separate checkout-local Codex login")
@@ -305,6 +309,12 @@ def main(argv=None):
         parser.error("run and resume require --live and can consume model credits")
     if args.threads < 1 or (args.jobs != "auto" and (not args.jobs.isdigit() or int(args.jobs) < 1)):
         parser.error("Use positive worker and thread counts")
+    if args.renderer == "lumen" and args.action in ("run", "resume", "check"):
+        from roboaide.render.lumen import installation
+        try:
+            installation()
+        except RuntimeError as exc:
+            parser.error(str(exc))
     if args.mark and args.action != "review":
         parser.error("--mark is for review")
     if args.tail is not None and args.tail <= 0:

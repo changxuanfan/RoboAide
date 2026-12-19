@@ -35,7 +35,7 @@ from pathlib import Path
 HARNESSES = ("claude_code", "codex")
 RENDER_DEVICES = ("auto", "optix", "cuda", "cpu")  # auto prefers OptiX then CUDA; CPU is explicit
 STAND_IN = "standin"
-IMAGE_MODES = ("blender", "mujoco", "mujoco_proxy")
+IMAGE_MODES = ("blender", "lumen", "mujoco", "mujoco_proxy")
 PROXY_SCENES = ("s02", "s06", "home")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
