@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h04-03
+  title: Bring back my rinse cup
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h04-03
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4c66ad4a-01ff-4f72-9265-2819c96ce67a
+  persona: P2
+  posture: h04-03
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4c66ad4a-01ff-4f72-9265-2819c96ce67a
+  service: H04-03
+  scene_state: h04-03
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4c66ad4a-01ff-4f72-9265-2819c96ce67a
+  base_seed: 60403
+  episodes: 1

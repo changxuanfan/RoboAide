@@ -6,8 +6,7 @@ import math
 
 import numpy as np
 
-from roboaide.behaviors.devices import (WALKER_LOCK_SIDES as SIDES, WALKER_FOLDED_DEGREES as FOLDED_DEGREES, WALKER_LOCK_PIN_TRAVEL_M as PIN_TRAVEL_M,
-                                          WALKER_LOCK_PIN_SEATED_M as PIN_SEATED_M, WALKER_LOCK_OPEN_TOL_DEG as OPEN_TOL_DEG)      # noqa: F401  the lock behaviour owns these five
+from roboaide.behaviors.devices import WALKER_LOCK_SIDES
 
 OXYGEN_KNOB_DEG = 300.0                 # flow knob travel of the oxygen concentrator ...
 OXYGEN_FLOW_FULL_LPM = 5.5              # ... and the flow at the end of it
@@ -63,19 +62,38 @@ SIDE_COLLISION_PARTS = tuple(f"{part}_c0_{index}"
                              for index in range(count))
 
 
+def _walker_class(body):
+    """The contact class of a walker_fold_lock piece from its asset material (materials.contact_of: its "contact" attribute, hard when unset)."""
+    from roboaide.physics import materials
+    from roboaide.physics.asset import description
+    mat = description("walker_fold_lock")["bodies"][body].get("material") or materials.DEFAULT
+    return materials.contact_of(mat)
+
+
+def _mixed_attr(body_a, body_b):
+    """solref / solimp of the explicit pair, mixed from the two pieces' classes as the engine mixes two geoms (materials.mixed)."""
+    from roboaide.physics import materials
+    sref, simp = materials.mixed(_walker_class(body_a), _walker_class(body_b))
+    f = lambda v: " ".join(f"{x:.6g}" for x in v)
+    return f'solref="{f(sref)}" solimp="{f(simp)}"'
+
+
 def contact_pairs(prefix="walker"):
     """Explicitly restore pin-plate contact and collision between the left and right side frames; keep the exclusion of mating faces
-    on the same side."""
+    on the same side.
+    solref / solimp: each pair takes the mix of its two pieces' material classes (materials.mixed, the
+    same rule as selfcollide.mix and the engine), read from the walker_fold_lock asset: stainless pin on aluminium sector and aluminium
+    frame on aluminium frame are hard + hard = the hard class (was a hand-set 0.006 1 / 0.008 1 with no measurement). Only the friction
+    stays per pair (pin on its sector 0.23, frame on frame 0.32)."""
     pins = "".join(
         f'<pair geom1="{prefix}_{side}_lock_pin_prim0" geom2="{prefix}_{side}_lock_sector{i}" '
-        'condim="3" friction="0.23 0.23 0.001 0.0001 0.0001" solref="0.006 1" '
-        'solimp="0.97 0.995 0.001 0.5 2"/>'
-        for side in SIDES for i in range(len(STRIKE_PATCHES))
+        f'condim="3" friction="0.23 0.23 0.001 0.0001 0.0001" {_mixed_attr(f"{side}_lock_pin", f"{side}_lock_strike")}/>'
+        for side in WALKER_LOCK_SIDES for i in range(len(STRIKE_PATCHES))
     )
     cross_frame = "".join(
         f'<pair geom1="{prefix}_left_{left}" geom2="{prefix}_right_{right}" '
-        'condim="3" friction="0.32 0.32 0.001 0.0001 0.0001" solref="0.008 1" '
-        'solimp="0.96 0.995 0.001 0.5 2"/>'
+        f'condim="3" friction="0.32 0.32 0.001 0.0001 0.0001" '
+        f'{_mixed_attr("left_" + left.rsplit("_c0_", 1)[0], "right_" + right.rsplit("_c0_", 1)[0])}/>'
         for left in SIDE_COLLISION_PARTS for right in SIDE_COLLISION_PARTS
     )
     return pins + cross_frame
@@ -98,7 +116,9 @@ JUNCTION = (0.0, -0.089, -0.150)
 PRONG_TIP = (0.0108, -0.1150, -0.0083)
 BRIDGE_YZ = (-0.116, -0.016)
 
-_BARB_ROOT, _BARB_TIP = (0.072, -0.138, 0.488), (0.0405, -0.163, 0.4775)      # the concentrator's outlet barb
+# the concentrator's outlet barb, in the connector body's frame. qa set 8 moved the worn cannula's origin to the bottom centre
+# of its geometry (c = 0.0405, -0.1615, 0.463 in the old frame); the old values were (0.072, -0.138, 0.488), (0.0405, -0.163, 0.4775).
+_BARB_ROOT, _BARB_TIP = (0.0315, 0.0235, 0.025), (0.0, -0.0015, 0.0145)
 _OUTLET = np.asarray(_BARB_TIP)
 OUTWARD = (_OUTLET - np.asarray(_BARB_ROOT)) / math.dist(_BARB_TIP, _BARB_ROOT)
 TAIL = _OUTLET + OUTWARD * 0.012

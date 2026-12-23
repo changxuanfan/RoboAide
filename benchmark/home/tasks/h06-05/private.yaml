@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h06-05
+  title: Two bedtime stories
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h06-05
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c1bc0250-32b6-52c9-a35d-ba4316f02b0c
+  persona: mother
+  posture: h06-05
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c1bc0250-32b6-52c9-a35d-ba4316f02b0c
+  service: H06-05
+  scene_state: h06-05
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c1bc0250-32b6-52c9-a35d-ba4316f02b0c
+  base_seed: 60605
+  episodes: 1

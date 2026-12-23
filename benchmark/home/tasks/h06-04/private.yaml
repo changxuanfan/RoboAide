@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h06-04
+  title: After lunch
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h06-04
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-871ef3ed-4f78-56e7-a1ce-5780598ed14b
+  persona: mother
+  posture: h06-04
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-871ef3ed-4f78-56e7-a1ce-5780598ed14b
+  service: H06-04
+  scene_state: h06-04
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-871ef3ed-4f78-56e7-a1ce-5780598ed14b
+  base_seed: 60604
+  episodes: 1

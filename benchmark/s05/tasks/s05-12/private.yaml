@@ -1,0 +1,30 @@
+meta:
+  schema_version: 1
+  id: s05-s05-12
+  title: Ready to keep score
+  scene: s05
+  split: dev
+  scene_options:
+    robot: rby1a
+    s05_child: true
+    s05_child_place: bedfoot
+    robot_pose:
+    - 1.32
+    - 2.72
+    - -61
+    s05_open_hand: true
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4aadc7c2-5136-5348-9709-61a52c313f8a
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4aadc7c2-5136-5348-9709-61a52c313f8a
+  service: S05-12
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4aadc7c2-5136-5348-9709-61a52c313f8a
+  base_seed: 50512
+  episodes: 1

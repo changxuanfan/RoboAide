@@ -9,7 +9,6 @@ import re
 import mujoco
 import numpy as np
 
-
 # Keypoints: name -> (body name, capsule name). With a capsule the capsule centre is used (hand = palm to the middle finger root,
 # foot = heel to toe), otherwise the body origin.
 KEYPOINTS = {"head": ("head", "cap_head"), "pelvis": ("root", None), "hand_L": ("wrist.L", "cap_wrist.L"), "hand_R": ("wrist.R", "cap_wrist.R"),
@@ -223,7 +222,7 @@ def _lift_under_cover(Ns, need, Nc):
         r = minimize(f, np.zeros(3), jac=True, method="SLSQP", constraints=cons, bounds=[(-lim, lim)] * 3, options=dict(maxiter=200))
         if np.all(np.isfinite(r.x)) and (not len(Nc) or (Nc @ r.x).min() > -1e-5):
             return r.x
-    except Exception:                                   # noqa
+    except Exception:
         pass
     return np.zeros(3)
 
@@ -238,7 +237,7 @@ def _min_norm_cover(N, need, soft=False):
                      constraints=[dict(type="ineq", fun=lambda t: N @ t - need, jac=lambda t: N)], options=dict(maxiter=200))
         if r.success and (N @ r.x - need).min() > -1e-5:
             return r.x
-    except Exception:                                   # noqa
+    except Exception:
         pass
     if soft:
         eps = 1e-4

@@ -1,0 +1,6 @@
+instruction: My hands are giving me trouble. Press the lever on the rice bin just once and wait for it to come back up.
+  Then run a little water into the inner pot, just enough to cover the bottom. Put it back in the cooker and close the
+  lid. Leave it off. I'll decide when to start cooking.
+opening: I'm sitting at the kitchen table. The empty inner pot is in the sink and the cooker is open.
+tool_profile: standard
+observation: camera

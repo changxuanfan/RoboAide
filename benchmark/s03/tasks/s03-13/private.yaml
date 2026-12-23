@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-13
+  title: Leave the spare at home
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 6.35
+    - 0.87
+    - -20
+    resident: old_person/sofa@entry_bench
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d001804a-81dc-5fe7-902a-8f61108d5b2b
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-d001804a-81dc-5fe7-902a-8f61108d5b2b
+  scene_state: empty
+  service: S03-13
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-d001804a-81dc-5fe7-902a-8f61108d5b2b
+  base_seed: 50313
+  episodes: 1

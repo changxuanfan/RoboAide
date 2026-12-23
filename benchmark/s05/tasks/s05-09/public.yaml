@@ -1,0 +1,5 @@
+instruction: I want to watch the fish eat. Move the container out of the way and press the feeder just once. When the food
+  drops, stop. Don't press it again. Put the container away in the cabinet and close the door.
+opening: I'm watching the tank. The fish haven't eaten yet.
+tool_profile: standard
+observation: camera

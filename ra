@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$(readlink -f "$0")")"
+if [[ $# == 0 ]]; then set -- --help; fi
+case ${1:-} in
+    catalog)
+        shift
+        if [[ -x .venv/bin/python ]]; then exec .venv/bin/python -m roboaide.catalog "$@"; fi
+        exec python3 -m roboaide.catalog "$@" ;;
+    setup) shift; exec bash tools/setup.sh "$@" ;;
+    verify) shift; exec bash tools/verify.sh "$@" ;;
+    login)
+        shift
+        if [[ ${1:-} == --isolated ]]; then
+            shift
+            export CODEX_HOME="$PWD/.cache/model_tools/codex"
+            mkdir -p -m 700 "$CODEX_HOME"
+        fi
+        exec codex login "$@" ;;
+    help|-h|--help)
+        echo "Browse without installing the simulator with ./ra catalog --show S02-10"
+        echo "Install on Linux with ./ra setup and ./ra verify (docs/install.md)"
+        echo "Connect Unreal with ./ra setup-lumen /path/to/UnrealEditor (docs/lumen.md)"
+        echo "Use ./ra login [--isolated] [--device-auth] and ./ra check --tasks pilot before live runs (docs/codex.md)"
+        if [[ ! -x .venv/bin/python ]]; then exit 0; fi
+        set -- --help ;;
+esac
+if [[ ! -x .venv/bin/python ]]; then
+    echo 'Start with ./ra setup (see docs/install.md).' >&2
+    exit 1
+fi
+case $1 in
+    build-lumen) shift; exec .venv/bin/python tools/lumen_library.py "$@" ;;
+    setup-lumen) shift; exec .venv/bin/python tools/setup_lumen.py "$@" ;;
+esac
+exec .venv/bin/python -u tools/suite.py "$@"

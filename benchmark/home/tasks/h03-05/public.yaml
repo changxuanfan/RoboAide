@@ -1,0 +1,6 @@
+instruction: My family's coming for tea. Bring two saucers from the kitchen and the family photo from the bedroom.
+  Set each cup on a saucer with the photo between them. Then turn the blood pressure monitor toward me and
+  show me whether it has a reading in memory. Don't take a new one.
+opening: I'm on the living room sofa. There are two empty cups on the coffee table.
+tool_profile: standard
+observation: camera

@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h01-01
+  title: Make room beside the shower seat
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h01-01
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-1637eebe-6e14-5d58-b5a5-97b1308e2479
+  persona: P2
+  posture: h01-01
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-66d1a4ce-b341-58a5-8dad-d8a6c4024129
+  service: H01-01
+  scene_state: h01-01
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-33b8de3d-ae52-5011-9171-def1a5012d01
+  base_seed: 60101
+  episodes: 1

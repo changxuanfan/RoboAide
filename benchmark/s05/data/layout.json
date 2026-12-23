@@ -1,0 +1,9355 @@
+{
+ "about": "S05 child's room, layout v2 rows in the local frame. Written by the room's layout tool; do not edit.",
+ "rows": [
+  {
+   "camera": "review_entry",
+   "pos": [
+    1.6,
+    3.45,
+    1.4
+   ],
+   "target": [
+    1.95,
+    0.0,
+    1.4
+   ],
+   "fovy": 58,
+   "purpose": "review",
+   "desc": "in the doorway, level, looking south over the whole room to the window",
+   "shift_y": -0.12
+  },
+  {
+   "camera": "review_reverse",
+   "pos": [
+    2.0,
+    0.25,
+    1.4
+   ],
+   "target": [
+    1.8,
+    3.6,
+    1.4
+   ],
+   "fovy": 58,
+   "purpose": "review",
+   "desc": "in front of the window, level, looking north at door, nook, wardrobe",
+   "shift_y": -0.12
+  },
+  {
+   "camera": "review_diag_sw",
+   "pos": [
+    0.35,
+    0.3,
+    1.45
+   ],
+   "target": [
+    3.6,
+    3.3,
+    1.45
+   ],
+   "fovy": 58,
+   "purpose": "review",
+   "desc": "south-west corner above the desk, level, looking north-east over play area, bed, wardrobe",
+   "shift_y": -0.15
+  },
+  {
+   "camera": "review_diag_ne",
+   "pos": [
+    3.4,
+    2.62,
+    1.45
+   ],
+   "target": [
+    0.3,
+    0.45,
+    1.45
+   ],
+   "fovy": 58,
+   "purpose": "review",
+   "desc": "by the entry station north of the bed, level, looking south-west over desk, window seat, play area",
+   "shift_y": -0.15
+  },
+  {
+   "camera": "review_study",
+   "pos": [
+    2.1,
+    1.05,
+    1.2
+   ],
+   "target": [
+    0.0,
+    0.75,
+    1.2
+   ],
+   "fovy": 55,
+   "purpose": "review",
+   "desc": "study wall: desk, shelf, pegboard, lamp, chair (level)",
+   "shift_y": -0.18
+  },
+  {
+   "camera": "review_sleep",
+   "pos": [
+    1.45,
+    1.3,
+    1.2
+   ],
+   "target": [
+    3.85,
+    1.0,
+    1.2
+   ],
+   "fovy": 55,
+   "purpose": "review",
+   "desc": "the bed: rail, quilt, wall lamp, under-bed drawers (level)",
+   "shift_y": -0.2
+  },
+  {
+   "camera": "review_nook",
+   "pos": [
+    2.05,
+    1.75,
+    1.2
+   ],
+   "target": [
+    0.0,
+    3.2,
+    1.2
+   ],
+   "fovy": 55,
+   "purpose": "review",
+   "desc": "west wall north half: face-out book ledges, dollhouse, aquarium cabinet (level)",
+   "shift_y": -0.18
+  },
+  {
+   "camera": "review_robot_head",
+   "pos": [
+    1.6,
+    2.95,
+    1.35
+   ],
+   "target": [
+    1.7,
+    1.0,
+    0.6
+   ],
+   "fovy": 69,
+   "purpose": "review",
+   "desc": "robot head height just inside the door (robot optics, pitched)"
+  },
+  {
+   "camera": "review_ceiling",
+   "pos": [
+    3.7,
+    0.25,
+    1.5
+   ],
+   "target": [
+    1.795,
+    2.09,
+    2.908
+   ],
+   "fovy": 60,
+   "purpose": "review",
+   "desc": "south-east corner over the bed head at 1.5 m, tilted up 28 deg, looking north-west: the whole ceiling with ceiling_main and both downlights"
+  },
+  {
+   "camera": "showcase_stars",
+   "pos": [
+    1.45,
+    2.85,
+    1.25
+   ],
+   "target": [
+    2.95,
+    0.55,
+    2.3
+   ],
+   "fovy": 72,
+   "purpose": "showcase",
+   "desc": "night: the star projector's sky on the ceiling over the bed (tilted, not a review camera)"
+  },
+  {
+   "camera": "storage_wardrobe",
+   "pos": [
+    2.88,
+    2.05,
+    1.3
+   ],
+   "target": [
+    2.88,
+    3.6,
+    1.1
+   ],
+   "fovy": 70,
+   "purpose": "storage",
+   "desc": "sliding wardrobe (north wall) opened: rail, shelves, drawers, hamper"
+  },
+  {
+   "camera": "storage_underbed",
+   "pos": [
+    2.1,
+    1.2,
+    1.45
+   ],
+   "target": [
+    3.05,
+    1.2,
+    0.05
+   ],
+   "fovy": 75,
+   "purpose": "storage",
+   "desc": "under-bed drawers pulled out (steep: into the trays)"
+  },
+  {
+   "camera": "storage_desk",
+   "pos": [
+    1.25,
+    0.8,
+    1.35
+   ],
+   "target": [
+    0.35,
+    0.8,
+    0.5
+   ],
+   "fovy": 65,
+   "purpose": "storage",
+   "desc": "desk drawers open (steep: into the trays)"
+  },
+  {
+   "camera": "storage_wardrobe_low",
+   "pos": [
+    2.88,
+    2.3,
+    0.75
+   ],
+   "target": [
+    2.88,
+    3.55,
+    0.2
+   ],
+   "fovy": 75,
+   "purpose": "storage",
+   "desc": "wardrobe floor, drawer and low shelves, doors open"
+  },
+  {
+   "camera": "storage_craft",
+   "pos": [
+    1.75,
+    1.95,
+    1.25
+   ],
+   "target": [
+    0.25,
+    1.9,
+    0.45
+   ],
+   "fovy": 60,
+   "purpose": "storage",
+   "desc": "craft cabinet and latched drawer open"
+  },
+  {
+   "camera": "storage_toybench",
+   "pos": [
+    1.95,
+    1.35,
+    0.95
+   ],
+   "target": [
+    1.95,
+    0.15,
+    0.2
+   ],
+   "fovy": 70,
+   "purpose": "storage",
+   "desc": "toy bench bins under the window pulled out"
+  },
+  {
+   "light": "ceiling_main",
+   "kind": "area",
+   "pos": [
+    1.95,
+    1.8,
+    2.495
+   ],
+   "size": [
+    0.3,
+    0.3
+   ],
+   "lumens": 2500,
+   "kelvin": 3000,
+   "fixture": "ceiling_lamp_flush",
+   "switch": "sw_entry.1",
+   "presets": {
+    "day": 0.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "light": "ceiling_w",
+   "kind": "spot",
+   "pos": [
+    0.95,
+    1.0,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "spot_deg": 100.0,
+   "lumens": 1100,
+   "kelvin": 4000,
+   "fixture": "downlight",
+   "switch": "sw_entry.1",
+   "presets": {
+    "day": 0.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "light": "ceiling_e",
+   "kind": "spot",
+   "pos": [
+    2.95,
+    2.6,
+    2.585
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "size": [
+    0.07,
+    0.07
+   ],
+   "spot_deg": 100.0,
+   "lumens": 1100,
+   "kelvin": 4000,
+   "fixture": "downlight",
+   "switch": "sw_entry.1",
+   "presets": {
+    "day": 0.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "light": "bed_wall_light",
+   "kind": "spot",
+   "pos": [
+    3.57,
+    0.54,
+    1.12
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "lumens": 100,
+   "kelvin": 2700,
+   "spot_deg": 70.0,
+   "fixture": "lamp_wall",
+   "switch": "bed_wall_lamp_rocker0",
+   "presets": {
+    "day": 0.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "light": "desk_lamp",
+   "kind": "spot",
+   "pos": [
+    0.27,
+    0.0,
+    0.27
+   ],
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "lumens": 150,
+   "kelvin": 3000,
+   "spot_deg": 70.0,
+   "fixture": "desk_lamp_head",
+   "parent_relative": true,
+   "switch": "desk_lamp.button",
+   "presets": {
+    "day": 0.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "light": "star_projector",
+   "kind": "point",
+   "pos": [
+    2.12,
+    0.155,
+    0.575
+   ],
+   "radius": 0.002,
+   "lumens": 5,
+   "kelvin": 2200,
+   "fixture": "star_projector",
+   "switch": "star_projector.button",
+   "presets": {
+    "day": 0.0,
+    "evening": 0.0,
+    "night": 1.0
+   }
+  },
+  {
+   "light": "night_light_glow",
+   "kind": "area",
+   "pos": [
+    2.25,
+    3.592,
+    0.288
+   ],
+   "size": [
+    0.05,
+    0.05
+   ],
+   "dir": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "lumens": 6,
+   "kelvin": 2200,
+   "fixture": "lamp_night",
+   "switch": "night_light_rocker0",
+   "presets": {
+    "day": 0.0,
+    "evening": 0.0,
+    "night": 1.0
+   }
+  },
+  {
+   "light": "aquarium_light",
+   "kind": "area",
+   "pos": [
+    0.2,
+    2.53,
+    0.98
+   ],
+   "size": [
+    0.2,
+    0.55
+   ],
+   "lumens": 120,
+   "kelvin": 6500,
+   "fixture": "aquarium_s05",
+   "switch": "aquarium_s05.timer",
+   "presets": {
+    "day": 1.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "light": "lamp_bedside_bulb",
+   "kind": "point",
+   "pos": [
+    1.91,
+    0.18,
+    0.77
+   ],
+   "radius": 0.02,
+   "lumens": 120,
+   "kelvin": 2700,
+   "fixture": "lamp_bedside",
+   "switch": "lamp_bedside_button",
+   "presets": {
+    "day": 0.0,
+    "evening": 1.0,
+    "night": 0.0
+   }
+  },
+  {
+   "step": "device",
+   "fn": "desk",
+   "name": "desk",
+   "object": "desk_child",
+   "xy": [
+    0.612,
+    0.8
+   ],
+   "yaw": 90.0,
+   "zone": "study"
+  },
+  {
+   "step": "device",
+   "fn": "pegboard",
+   "name": "pegboard",
+   "object": "pegboard_wall",
+   "xy": [
+    0.0,
+    0.5
+   ],
+   "yaw": 90.0,
+   "z": 0.9,
+   "zone": "study"
+  },
+  {
+   "step": "device",
+   "fn": "desk_lamp",
+   "name": "desk_lamp",
+   "object": "desk_lamp",
+   "q": {
+    "elbow": -35.0,
+    "head_tilt": 30.0
+   },
+   "xy": [
+    0.4,
+    0.4
+   ],
+   "yaw": 90.0,
+   "z": 0.66,
+   "zone": "study"
+  },
+  {
+   "step": "device",
+   "fn": "chair",
+   "name": "chair",
+   "object": "study_chair_adjustable",
+   "xy": [
+    0.86,
+    0.74
+   ],
+   "yaw": -90.0,
+   "tilt": {
+    "deg": -1.5,
+    "pivot": [
+     0.78,
+     0.74,
+     0.0
+    ]
+   },
+   "seat": 8,
+   "footrest": 0,
+   "zone": "study"
+  },
+  {
+   "step": "device",
+   "fn": "bed",
+   "name": "bed",
+   "object": "bed_single",
+   "xy": [
+    2.918,
+    0.34
+   ],
+   "yaw": 0.0,
+   "loads": false,
+   "bedding": "by_posture",
+   "zone": "sleep"
+  },
+  {
+   "step": "device",
+   "fn": "bedside",
+   "name": "bedside",
+   "object": "bedside",
+   "xy": [
+    2.2,
+    0.38
+   ],
+   "yaw": 180.0,
+   "zone": "sleep"
+  },
+  {
+   "step": "device",
+   "fn": "wardrobe",
+   "name": "wardrobe",
+   "object": "wardrobe_sliding",
+   "xy": [
+    2.3,
+    3.041
+   ],
+   "yaw": 0.0,
+   "zone": "wardrobe"
+  },
+  {
+   "step": "device",
+   "fn": "craft_cabinet",
+   "name": "craft_cabinet",
+   "object": "craft_cabinet",
+   "xy": [
+    0.4,
+    1.47
+   ],
+   "yaw": 90.0,
+   "zone": "craft"
+  },
+  {
+   "step": "device",
+   "fn": "aquarium_cabinet",
+   "name": "aquarium_cabinet",
+   "object": "aquarium_cabinet",
+   "xy": [
+    0.4,
+    2.18
+   ],
+   "yaw": 90.0,
+   "zone": "aquarium"
+  },
+  {
+   "step": "device",
+   "fn": "window_seat",
+   "name": "window_seat",
+   "object": "window_seat",
+   "xy": [
+    1.79,
+    0.38
+   ],
+   "yaw": 180.0,
+   "zone": "window"
+  },
+  {
+   "step": "device",
+   "fn": "aquarium",
+   "name": "aquarium",
+   "object": "aquarium_tank",
+   "xy": [
+    0.2,
+    2.53
+   ],
+   "z": 0.644,
+   "yaw": 90.0,
+   "zone": "aquarium"
+  },
+  {
+   "step": "device",
+   "fn": "star_projector",
+   "name": "star_projector",
+   "object": "star_projector",
+   "xy": [
+    2.12,
+    0.155
+   ],
+   "z": 0.501,
+   "yaw": 90.0,
+   "zone": "sleep"
+  },
+  {
+   "object": "pencil_blue",
+   "name": "study_pencil_blue",
+   "xy": [
+    0.212,
+    0.68
+   ],
+   "z": 0.661,
+   "yaw": 70.0,
+   "fixed": false,
+   "zone": "study"
+  },
+  {
+   "object": "book_child_whale_stars",
+   "name": "desk_book_whale_stars",
+   "xy": [
+    0.192,
+    0.35
+   ],
+   "z": 0.661,
+   "yaw": 97.0,
+   "fixed": false,
+   "zone": "study"
+  },
+  {
+   "object": "window_casement_s05s",
+   "name": "win_s05_s",
+   "xy": [
+    1.99,
+    0.0
+   ],
+   "z": 0.9,
+   "yaw": 0.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "window"
+  },
+  {
+   "object": "ceiling_lamp_flush",
+   "name": "ceiling_lamp",
+   "xy": [
+    1.95,
+    1.8
+   ],
+   "z": 2.6,
+   "yaw": 0.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "play"
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_w",
+   "xy": [
+    0.95,
+    1.0
+   ],
+   "z": 2.6,
+   "yaw": 0.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "study"
+  },
+  {
+   "object": "downlight",
+   "name": "downlight_e",
+   "xy": [
+    2.95,
+    2.6
+   ],
+   "z": 2.6,
+   "yaw": 0.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "sleep"
+  },
+  {
+   "object": "lamp_wall",
+   "name": "bed_wall_lamp",
+   "xy": [
+    3.8999999999999995,
+    0.54
+   ],
+   "z": 1.2,
+   "yaw": 180.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "sleep"
+  },
+  {
+   "object": "lamp_night",
+   "name": "night_light",
+   "xy": [
+    2.25,
+    3.6
+   ],
+   "z": 0.3,
+   "yaw": -90.0,
+   "fixed": true,
+   "raw": true,
+   "zone": "entry"
+  },
+  {
+   "object": "art_frame_fox_drawing",
+   "name": "art_fox_drawing",
+   "xy": [
+    0.0125,
+    1.12
+   ],
+   "z": 1.5,
+   "yaw": 90.0,
+   "fixed": true,
+   "zone": "study"
+  },
+  {
+   "object": "pencil_cup_2",
+   "name": "study_pencil_cup",
+   "xy": [
+    0.442,
+    1.13
+   ],
+   "z": 0.661,
+   "yaw": 20.0,
+   "fixed": false,
+   "zone": "study"
+  },
+  {
+   "object": "curtains_linen",
+   "name": "curtains",
+   "xy": [
+    1.99,
+    0.0974
+   ],
+   "yaw": 180.0,
+   "z": 2.6,
+   "fixed": true,
+   "raw": true,
+   "zone": "window",
+   "q": {
+    "a_seg1_slide": 0.256875,
+    "a_seg2_slide": 0.51375,
+    "a_seg3_slide": 0.770625,
+    "a_seg4_slide": 1.0275,
+    "b_seg1_slide": 0.256875,
+    "b_seg2_slide": 0.51375,
+    "b_seg3_slide": 0.770625,
+    "b_seg4_slide": 1.0275
+   }
+  },
+  {
+   "object": "growth_chart",
+   "name": "growth_chart",
+   "xy": [
+    2.19,
+    3.6
+   ],
+   "yaw": 0.0,
+   "z": 0.5,
+   "fixed": true,
+   "raw": true,
+   "zone": "entry"
+  },
+  {
+   "object": "wall_clock",
+   "name": "wall_clock",
+   "xy": [
+    3.8999999999999995,
+    1.46
+   ],
+   "yaw": 180.0,
+   "z": 2.15,
+   "fixed": true,
+   "raw": true,
+   "zone": "sleep",
+   "reuse": "cross-room (S01)"
+  },
+  {
+   "object": "entry_bench",
+   "name": "entry_bench",
+   "xy": [
+    3.527,
+    3.01
+   ],
+   "yaw": -90.0,
+   "z": 0.0,
+   "fixed": false,
+   "raw": true,
+   "zone": "entry"
+  },
+  {
+   "object": "hook_rail",
+   "name": "hook_rail",
+   "xy": [
+    3.8999999999999995,
+    2.645
+   ],
+   "yaw": -90.0,
+   "z": 1.2,
+   "fixed": true,
+   "raw": true,
+   "zone": "entry"
+  },
+  {
+   "object": "craft_table",
+   "name": "craft_table",
+   "xy": [
+    1.32,
+    1.95
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "raw": true,
+   "zone": "craft"
+  },
+  {
+   "object": "stool_child",
+   "name": "craft_stool",
+   "xy": [
+    1.25,
+    1.48
+   ],
+   "yaw": 0.0,
+   "z": 0.0095,
+   "fixed": false,
+   "raw": true,
+   "zone": "craft"
+  },
+  {
+   "object": "rug_flatweave_navy",
+   "name": "rug",
+   "xy": [
+    1.97,
+    1.02
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "raw": true,
+   "zone": "play"
+  },
+  {
+   "object": "art_line",
+   "name": "art_line",
+   "xy": [
+    3.8999999999999995,
+    1.82
+   ],
+   "yaw": -90.0,
+   "z": 1.58,
+   "fixed": true,
+   "raw": true,
+   "zone": "sleep"
+  },
+  {
+   "object": "art_frame_world_map",
+   "name": "world_map",
+   "xy": [
+    3.8999999999999995,
+    1.05
+   ],
+   "yaw": -90.0,
+   "z": 1.4,
+   "fixed": true,
+   "raw": true,
+   "zone": "sleep"
+  },
+  {
+   "object": "art_frame_hare_print",
+   "name": "print_hare",
+   "xy": [
+    0.0,
+    3.235
+   ],
+   "yaw": 90.0,
+   "z": 1.38,
+   "fixed": true,
+   "raw": true,
+   "zone": "play"
+  },
+  {
+   "object": "pinboard_cork",
+   "name": "pinboard",
+   "xy": [
+    0.0,
+    2.53
+   ],
+   "yaw": 90.0,
+   "z": 1.3,
+   "fixed": true,
+   "raw": true,
+   "zone": "aquarium"
+  },
+  {
+   "object": "display_shelf",
+   "name": "display_shelf",
+   "xy": [
+    0.0,
+    1.795
+   ],
+   "yaw": 90.0,
+   "z": 1.785,
+   "fixed": true,
+   "raw": true,
+   "zone": "nook"
+  },
+  {
+   "object": "display_shelf",
+   "name": "nature_shelf",
+   "xy": [
+    0.0,
+    2.535
+   ],
+   "yaw": 90.0,
+   "z": 1.826,
+   "fixed": true,
+   "raw": true,
+   "zone": "aquarium"
+  },
+  {
+   "object": "ac_split_wall",
+   "name": "ac",
+   "xy": [
+    3.8999999999999995,
+    2.75
+   ],
+   "yaw": 180.0,
+   "z": 2.02,
+   "fixed": true,
+   "raw": true,
+   "zone": "entry",
+   "bind": {}
+  },
+  {
+   "object": "display_shelf_long",
+   "name": "study_shelf",
+   "xy": [
+    0.0,
+    0.8
+   ],
+   "yaw": 90.0,
+   "z": 1.926,
+   "fixed": true,
+   "raw": true,
+   "zone": "study"
+  },
+  {
+   "object": "display_shelf_long",
+   "name": "door_shelf",
+   "xy": [
+    1.6,
+    3.6
+   ],
+   "yaw": 0.0,
+   "z": 2.3,
+   "fixed": true,
+   "raw": true,
+   "zone": "entry"
+  },
+  {
+   "object": "wall_cubby",
+   "name": "wall_cubby",
+   "xy": [
+    0.455,
+    3.6
+   ],
+   "yaw": 0.0,
+   "z": 1.45,
+   "fixed": true,
+   "raw": true,
+   "zone": "play"
+  },
+  {
+   "object": "book_ledge_2",
+   "name": "book_ledge_0",
+   "xy": [
+    0.0,
+    1.795
+   ],
+   "yaw": 90.0,
+   "z": 0.92,
+   "fixed": true,
+   "raw": true,
+   "zone": "nook"
+  },
+  {
+   "object": "book_ledge_2",
+   "name": "book_ledge_1",
+   "xy": [
+    0.0,
+    1.795
+   ],
+   "yaw": 90.0,
+   "z": 1.19,
+   "fixed": true,
+   "raw": true,
+   "zone": "nook"
+  },
+  {
+   "object": "book_ledge_2",
+   "name": "book_ledge_2",
+   "xy": [
+    0.0,
+    1.795
+   ],
+   "yaw": 90.0,
+   "z": 1.46,
+   "fixed": true,
+   "raw": true,
+   "zone": "nook"
+  },
+  {
+   "object": "caddy_desk",
+   "name": "hutch_caddy",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.112,
+    0.55
+   ],
+   "z": 1.383,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.25,
+     0.5
+    ],
+    "tier": 1.38,
+    "yaw": 90.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "tumbler_night",
+   "name": "night_cup",
+   "zone": "sleep",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    2.035,
+    0.325
+   ],
+   "z": 0.501,
+   "on": "bedside",
+   "anchor": {
+    "host": "bedside",
+    "local": [
+     0.165,
+     0.055
+    ],
+    "tier": 0.5,
+    "yaw": -180.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "dinosaur_trex",
+   "name": "rug_trex",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.72,
+    1.29
+   ],
+   "z": 0.013,
+   "on": "rug",
+   "anchor": {
+    "host": "rug",
+    "local": [
+     -0.25,
+     0.27
+    ],
+    "tier": 0.01,
+    "yaw": 75.0
+   },
+   "yaw": 75.0,
+   "nudged": [
+    0.0,
+    0.0,
+    0.002
+   ]
+  },
+  {
+   "object": "toy_basket_woven",
+   "name": "toy_basket",
+   "xy": [
+    2.56,
+    2.4
+   ],
+   "z": 0.001,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "play",
+   "on": "floor"
+  },
+  {
+   "object": "plant_floor",
+   "name": "floor_plant",
+   "xy": [
+    0.13,
+    3.13
+   ],
+   "z": 0.001,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "window",
+   "on": "floor"
+  },
+  {
+   "object": "seat_cushion",
+   "name": "seat_cushion",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.22,
+    0.21
+   ],
+   "z": 0.421,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.57,
+     0.17
+    ],
+    "tier": 0.42,
+    "yaw": -180.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "dollhouse",
+   "name": "dollhouse",
+   "xy": [
+    0.1631,
+    3.278
+   ],
+   "yaw": 0.0,
+   "z": 0.0,
+   "fixed": false,
+   "raw": true,
+   "zone": "play",
+   "on": "floor",
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "dollhouse_dining_classic",
+   "name": "dh_dining",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.3331,
+    3.428
+   ],
+   "z": 0.044,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.17,
+     0.15
+    ],
+    "tier": 0.043,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "dollhouse_fridge",
+   "name": "dh_fridge",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.7831,
+    3.508
+   ],
+   "z": 0.044,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.62,
+     0.23
+    ],
+    "tier": 0.043,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "dollhouse_sofa",
+   "name": "dh_sofa",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.3331,
+    3.478
+   ],
+   "z": 0.354,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.17,
+     0.2
+    ],
+    "tier": 0.353,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "doll_family",
+   "name": "dh_family",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.6831,
+    3.448
+   ],
+   "z": 0.354,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.52,
+     0.17
+    ],
+    "tier": 0.353,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "railway_loop",
+   "name": "rug_railway",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.85,
+    1.24
+   ],
+   "z": 0.013,
+   "on": "rug",
+   "anchor": {
+    "host": "rug",
+    "local": [
+     -0.12,
+     0.22
+    ],
+    "tier": 0.01,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0,
+    0.0,
+    0.002
+   ]
+  },
+  {
+   "object": "gloves_winter",
+   "name": "shoe_gloves",
+   "zone": "entry",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.707,
+    2.82
+   ],
+   "z": 0.119,
+   "on": "entry_bench",
+   "anchor": {
+    "host": "entry_bench",
+    "local": [
+     0.19,
+     0.18
+    ],
+    "tier": 0.118,
+    "yaw": 0.0
+   },
+   "yaw": -90.0
+  },
+  {
+   "xml": "<weld name=\"decor_shoe_gloves\" body1=\"entry_bench_bench\" body2=\"shoe_gloves_body\"/>",
+   "into": "equality"
+  },
+  {
+   "object": "lunch_box",
+   "name": "bench_lunch_box",
+   "zone": "entry",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    3.707,
+    2.54
+   ],
+   "z": 0.46327,
+   "on": "entry_bench",
+   "anchor": {
+    "host": "entry_bench",
+    "local": [
+     0.47,
+     0.18
+    ],
+    "tier": 0.46,
+    "yaw": 0.0
+   },
+   "yaw": -90.0
+  },
+  {
+   "object": "hamper_woven",
+   "name": "entry_basket",
+   "xy": [
+    3.66,
+    3.36
+   ],
+   "z": 0.001,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "entry",
+   "on": "floor"
+  },
+  {
+   "object": "schoolbag",
+   "name": "schoolbag",
+   "xy": [
+    0.85,
+    1.25
+   ],
+   "z": 0.001,
+   "yaw": 90.0,
+   "fixed": false,
+   "zone": "study",
+   "on": "floor"
+  },
+  {
+   "object": "marker_highlighter",
+   "name": "drawer_l_highlighter",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.512,
+    0.68
+   ],
+   "z": 0.55204,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.12,
+     0.1
+    ],
+    "tier": 0.558,
+    "yaw": 80.0
+   },
+   "yaw": 170.0
+  },
+  {
+   "object": "pencil_mechanical",
+   "name": "drawer_l_pencil",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.332,
+    0.73
+   ],
+   "z": 0.55167,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.07,
+     0.28
+    ],
+    "tier": 0.558,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "tape_measure",
+   "name": "peg_tape",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.07,
+    0.625
+   ],
+   "z": 1.1128,
+   "on": "pegboard",
+   "anchor": {
+    "host": "pegboard",
+    "local": [
+     0.125,
+     -0.07
+    ],
+    "tier": 0.2118,
+    "yaw": 90.0
+   },
+   "pose": [
+    0.07,
+    0.625,
+    1.1128,
+    0.0,
+    0.053597,
+    -0.0031,
+    0.998558
+   ]
+  },
+  {
+   "object": "puzzle_shapes",
+   "name": "bed_dr0_shapes",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.518,
+    0.64
+   ],
+   "z": 0.03981,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.6,
+     0.3
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_zoo",
+   "name": "bed_dr1_zoo",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.138,
+    1.59
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.22,
+     1.25
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "maths_peg_board",
+   "name": "bed_dr1_pegs",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.138,
+    2.0
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.22,
+     1.66
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "puzzle_gears",
+   "name": "bed_dr1_gears",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.518,
+    2.0
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.6,
+     1.66
+    ],
+    "tier": 0.037,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "puzzle_tangram",
+   "name": "bin_tangram",
+   "zone": "window",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    1.59,
+    0.214
+   ],
+   "z": 0.13,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.2,
+     0.166
+    ],
+    "tier": 0.129,
+    "yaw": -90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "microscope_vintage",
+   "name": "show_microscope",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.09,
+    1.565
+   ],
+   "z": 1.81,
+   "on": "display_shelf",
+   "anchor": {
+    "host": "display_shelf",
+    "local": [
+     -0.23,
+     -0.09
+    ],
+    "tier": 0.024,
+    "yaw": 20.0
+   },
+   "yaw": 110.0
+  },
+  {
+   "object": "snow_globe",
+   "name": "show_snow_globe",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.09,
+    1.715
+   ],
+   "z": 1.81,
+   "on": "display_shelf",
+   "anchor": {
+    "host": "display_shelf",
+    "local": [
+     -0.08,
+     -0.09
+    ],
+    "tier": 0.024,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "crate_wooden",
+   "name": "toy_crate",
+   "xy": [
+    1.32,
+    1.95
+   ],
+   "z": 0.001,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "play",
+   "on": "floor"
+  },
+  {
+   "object": "book_open",
+   "name": "bed_open_book",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    3.338,
+    1.39
+   ],
+   "z": 0.536,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.42,
+     1.05
+    ],
+    "tier": 0.535,
+    "yaw": 95.0
+   },
+   "yaw": 95.0,
+   "when": {
+    "posture": [
+     "absent",
+     "desk",
+     "standing",
+     "floor"
+    ]
+   },
+   "pose": [
+    3.33810755,
+    1.38966236,
+    0.53002779,
+    0.67218329,
+    -0.03991267,
+    -0.04505038,
+    0.73793432
+   ]
+  },
+  {
+   "object": "book_boxset",
+   "name": "cubby_boxset",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.2081,
+    3.5
+   ],
+   "z": 1.469,
+   "on": "wall_cubby",
+   "anchor": {
+    "host": "wall_cubby",
+    "local": [
+     -0.2469,
+     -0.1
+    ],
+    "tier": 0.018,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "trophy_kids",
+   "name": "cubby_trophy",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.425,
+    3.5
+   ],
+   "z": 1.751,
+   "on": "wall_cubby",
+   "anchor": {
+    "host": "wall_cubby",
+    "local": [
+     -0.03,
+     -0.1
+    ],
+    "tier": 0.3,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "fish_food_tub",
+   "name": "aq_fish_food",
+   "zone": "aquarium",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.2,
+    2.32
+   ],
+   "z": 0.339,
+   "on": "aquarium_cabinet",
+   "anchor": {
+    "host": "aquarium_cabinet",
+    "local": [
+     0.14,
+     0.2
+    ],
+    "tier": 0.338,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "bug_jar",
+   "name": "aq_bug_jar",
+   "zone": "aquarium",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.2,
+    2.78
+   ],
+   "z": 0.34114,
+   "on": "aquarium_cabinet",
+   "anchor": {
+    "host": "aquarium_cabinet",
+    "local": [
+     0.6,
+     0.2
+    ],
+    "tier": 0.338,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "remote_ac_wall",
+   "name": "ac_remote",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "bind": {
+    "AC": "ac_"
+   },
+   "xy": [
+    0.312,
+    1.26
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.46,
+     0.3
+    ],
+    "tier": 0.66,
+    "yaw": 90.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "recorder_flute",
+   "name": "drawer_l_recorder",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.342,
+    0.36
+   ],
+   "z": 0.55331,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.44,
+     0.27
+    ],
+    "tier": 0.558,
+    "yaw": 90.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "ruler_set_square",
+   "name": "drawer_r_set_square",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.462,
+    1.12
+   ],
+   "z": 0.557,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.32,
+     0.15
+    ],
+    "tier": 0.566,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "basketball_kids",
+   "name": "wr_basketball",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.58,
+    3.461
+   ],
+   "z": 0.089,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.28,
+     0.42
+    ],
+    "tier": 0.088,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "frame_white_standing",
+   "name": "entry_frame",
+   "zone": "entry",
+   "stored": false,
+   "fixed": true,
+   "xy": [
+    3.8,
+    2.85
+   ],
+   "z": 1.589,
+   "on": "hook_rail",
+   "anchor": {
+    "host": "hook_rail",
+    "local": [
+     -0.205,
+     -0.1
+    ],
+    "tier": 0.388,
+    "yaw": 0.0
+   },
+   "yaw": -90.0
+  },
+  {
+   "object": "toy_excavator_mini",
+   "name": "basket_excavator",
+   "zone": "play",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.46,
+    2.337
+   ],
+   "z": 0.015,
+   "on": "toy_basket",
+   "anchor": {
+    "host": "toy_basket",
+    "local": [
+     -0.1,
+     -0.063
+    ],
+    "tier": 0.013,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_fire_engine_mini",
+   "name": "basket_fire_engine",
+   "zone": "play",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.66,
+    2.334
+   ],
+   "z": 0.015,
+   "on": "toy_basket",
+   "anchor": {
+    "host": "toy_basket",
+    "local": [
+     0.1,
+     -0.066
+    ],
+    "tier": 0.013,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "hourglass_sand_timer",
+   "name": "rail_hourglass",
+   "zone": "entry",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    3.8,
+    2.685
+   ],
+   "z": 1.589,
+   "on": "hook_rail",
+   "anchor": {
+    "host": "hook_rail",
+    "local": [
+     -0.04,
+     -0.1
+    ],
+    "tier": 0.388,
+    "yaw": 0.0
+   },
+   "yaw": -90.0
+  },
+  {
+   "object": "ambulance_toy",
+   "name": "floor_ambulance",
+   "xy": [
+    1.12,
+    2.24
+   ],
+   "z": 0.001,
+   "yaw": 10.0,
+   "fixed": false,
+   "zone": "play",
+   "pose": [
+    1.119966,
+    2.240465,
+    0.001255,
+    0.996171,
+    0.00677,
+    0.005198,
+    0.08701
+   ],
+   "on": "floor"
+  },
+  {
+   "object": "finger_puppets",
+   "name": "bed_puppets",
+   "zone": "sleep",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    3.538,
+    1.59
+   ],
+   "z": 0.5115,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.62,
+     1.25
+    ],
+    "tier": 0.535,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "when": {
+    "posture": [
+     "absent",
+     "desk",
+     "standing",
+     "floor"
+    ]
+   },
+   "nudged": [
+    0.0,
+    0.0,
+    -0.0245
+   ],
+   "pose": [
+    3.54530765,
+    1.59209095,
+    0.50812163,
+    0.97279886,
+    0.22253106,
+    -0.05380418,
+    -0.03531882
+   ]
+  },
+  {
+   "object": "book_child_dino_world",
+   "name": "ledge_book_dino_world",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.0542,
+    1.505
+   ],
+   "z": 0.938,
+   "on": "book_ledge_0",
+   "anchor": {
+    "host": "book_ledge_0",
+    "local": [
+     -0.29,
+     -0.0542
+    ],
+    "tier": 0.017,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.0542,
+    1.505,
+    0.938,
+    0.541675,
+    0.454519,
+    0.454519,
+    0.541675
+   ]
+  },
+  {
+   "object": "book_child_tea_house",
+   "name": "ledge_book_tea_house",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.0594,
+    1.8313
+   ],
+   "z": 0.938,
+   "on": "book_ledge_0",
+   "anchor": {
+    "host": "book_ledge_0",
+    "local": [
+     0.0363,
+     -0.0594
+    ],
+    "tier": 0.017,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.0594,
+    1.8313,
+    0.938,
+    0.541675,
+    0.454519,
+    0.454519,
+    0.541675
+   ]
+  },
+  {
+   "object": "book_child_lantern_festival",
+   "name": "ledge_book_lantern_festival",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.0577,
+    1.505
+   ],
+   "z": 1.208,
+   "on": "book_ledge_1",
+   "anchor": {
+    "host": "book_ledge_1",
+    "local": [
+     -0.29,
+     -0.0577
+    ],
+    "tier": 0.017,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.0577,
+    1.505,
+    1.208,
+    0.541675,
+    0.454519,
+    0.454519,
+    0.541675
+   ]
+  },
+  {
+   "object": "book_child_city_bus",
+   "name": "ledge_book_city_bus",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.0473,
+    1.7712
+   ],
+   "z": 1.208,
+   "on": "book_ledge_1",
+   "anchor": {
+    "host": "book_ledge_1",
+    "local": [
+     -0.0238,
+     -0.0473
+    ],
+    "tier": 0.017,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.0473,
+    1.7712,
+    1.208,
+    0.541675,
+    0.454519,
+    0.454519,
+    0.541675
+   ]
+  },
+  {
+   "object": "book_child_board_animals",
+   "name": "ledge_book_board_animals",
+   "zone": "nook",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.042,
+    1.505
+   ],
+   "z": 1.478,
+   "on": "book_ledge_2",
+   "anchor": {
+    "host": "book_ledge_2",
+    "local": [
+     -0.29,
+     -0.042
+    ],
+    "tier": 0.017,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.042,
+    1.505,
+    1.478,
+    0.541675,
+    0.454519,
+    0.454519,
+    0.541675
+   ]
+  },
+  {
+   "object": "book_child_math_shapes",
+   "name": "cubby_book_math_shapes",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.268,
+    1.125
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.325,
+     0.344
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    1.125,
+    0.661,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_science_lab",
+   "name": "cubby_book_science_lab",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.268,
+    1.1351
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.3351,
+     0.344
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    1.1351,
+    0.661,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_weather_book",
+   "name": "cubby_book_weather_book",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.268,
+    1.1451
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.3451,
+     0.344
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    1.1451,
+    0.661,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_music_notes",
+   "name": "cubby_book_music_notes",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.268,
+    1.1512
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.3512,
+     0.344
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    1.1512,
+    0.661,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_pirate_map",
+   "name": "cubby_book_pirate_map",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.268,
+    1.1643
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.3643,
+     0.344
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    1.1643,
+    0.661,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_origami_book",
+   "name": "cubby_book_origami_book",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.268,
+    1.1765
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.3765,
+     0.344
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    1.1765,
+    0.661,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_forest_secrets",
+   "name": "seat_book_forest_secrets",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.5983,
+    0.1198
+   ],
+   "z": 0.4885,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.1917,
+     0.2602
+    ],
+    "tier": 0.4905,
+    "yaw": -184.0
+   },
+   "yaw": -4.0
+  },
+  {
+   "object": "book_child_mountain_goat",
+   "name": "seat_book_mountain_goat",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.6064,
+    0.1139
+   ],
+   "z": 0.5056,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.1836,
+     0.2661
+    ],
+    "tier": 0.5076,
+    "yaw": -179.0
+   },
+   "yaw": 1.0
+  },
+  {
+   "object": "book_child_castle_knight",
+   "name": "seat_book_castle_knight",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.5978,
+    0.0817
+   ],
+   "z": 0.5197,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.1922,
+     0.2983
+    ],
+    "tier": 0.5246,
+    "yaw": -174.0
+   },
+   "yaw": 6.0,
+   "nudged": [
+    0.0,
+    0.0,
+    -0.0059
+   ]
+  },
+  {
+   "object": "book_child_rainy_day",
+   "name": "seat_book_rainy_day",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.5907,
+    0.0927
+   ],
+   "z": 0.5278,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.1993,
+     0.2873
+    ],
+    "tier": 0.5342,
+    "yaw": -169.0
+   },
+   "yaw": 11.0,
+   "nudged": [
+    0.0,
+    0.0,
+    -0.0074
+   ]
+  },
+  {
+   "object": "book_child_bird_atlas",
+   "name": "shelf_book_bird_atlas",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.0229,
+    2.2394
+   ],
+   "z": 1.8515,
+   "on": "nature_shelf",
+   "anchor": {
+    "host": "nature_shelf",
+    "local": [
+     -0.2956,
+     -0.0229
+    ],
+    "tier": 0.0245,
+    "yaw": -94.0
+   },
+   "yaw": -4.0
+  },
+  {
+   "object": "book_child_bug_book",
+   "name": "shelf_book_bug_book",
+   "zone": "books",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.0315,
+    2.234
+   ],
+   "z": 1.869,
+   "on": "nature_shelf",
+   "anchor": {
+    "host": "nature_shelf",
+    "local": [
+     -0.301,
+     -0.0315
+    ],
+    "tier": 0.042,
+    "yaw": -89.0
+   },
+   "yaw": 1.0
+  },
+  {
+   "object": "shirt_folded",
+   "name": "wr_shirts",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": true,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.16,
+    3.311
+   ],
+   "z": 1.019,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.86,
+     0.27
+    ],
+    "tier": 1.018,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "sweater_folded",
+   "name": "wr_sweater",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": true,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.16,
+    3.311
+   ],
+   "z": 1.074,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.86,
+     0.27
+    ],
+    "tier": 1.073,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "towel_folded",
+   "name": "wr_towel",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": true,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.16,
+    3.311
+   ],
+   "z": 1.399,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.86,
+     0.27
+    ],
+    "tier": 1.398,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "shoe_box",
+   "name": "wr_shoebox",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.16,
+    3.341
+   ],
+   "z": 0.64,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.86,
+     0.3
+    ],
+    "tier": 0.638,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "pose": [
+    3.15996,
+    3.34104,
+    0.638,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "object": "cardboard_box",
+   "name": "wr_box",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    2.9368,
+    3.321
+   ],
+   "z": 1.819,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.62,
+     0.28
+    ],
+    "tier": 1.818,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0168,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "object": "blanket_fold",
+   "name": "wr_blanket",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": true,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.22,
+    3.321
+   ],
+   "z": 1.819,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.92,
+     0.28
+    ],
+    "tier": 1.818,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "socks_grey",
+   "name": "wr_socks_grey",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.08,
+    3.291
+   ],
+   "z": 0.113,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.78,
+     0.25
+    ],
+    "tier": 0.112,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "xml": "<weld name=\"decor_wr_socks_grey\" body1=\"wardrobe_drawer\" body2=\"wr_socks_grey_body\"/>",
+   "into": "equality"
+  },
+  {
+   "object": "socks_brown",
+   "name": "wr_socks_brown",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.24,
+    3.291
+   ],
+   "z": 0.113,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.94,
+     0.25
+    ],
+    "tier": 0.112,
+    "yaw": 20.0
+   },
+   "yaw": 20.0
+  },
+  {
+   "xml": "<weld name=\"decor_wr_socks_brown\" body1=\"wardrobe_drawer\" body2=\"wr_socks_brown_body\"/>",
+   "into": "equality"
+  },
+  {
+   "object": "underwear_folded",
+   "name": "wr_underwear",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    3.16,
+    3.311
+   ],
+   "z": 0.76018,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.86,
+     0.27
+    ],
+    "tier": 0.756,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "xml": "<weld name=\"decor_wr_underwear\" body1=\"wr_shoebox_lid\" body2=\"wr_underwear_body\"/>",
+   "into": "equality"
+  },
+  {
+   "object": "calendar_block",
+   "name": "hutch_calendar",
+   "zone": "reuse",
+   "stored": false,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.112,
+    0.86
+   ],
+   "z": 1.38328,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.06,
+     0.5
+    ],
+    "tier": 1.38,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "thread_spool_1",
+   "name": "craft_spool",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.1,
+    2.06
+   ],
+   "z": 0.069,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.59,
+     0.3
+    ],
+    "tier": 0.068,
+    "yaw": -90.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "pack_chess_2",
+   "name": "bin_chess",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    1.59,
+    0.2122
+   ],
+   "z": 0.07708,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.2,
+     0.1678
+    ],
+    "tier": 0.077,
+    "yaw": -90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "pack_cards",
+   "name": "bin_cards",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    1.216,
+    0.21
+   ],
+   "z": 0.078,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.574,
+     0.17
+    ],
+    "tier": 0.077,
+    "yaw": -180.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "die_1",
+   "name": "bin_die",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    1.136,
+    0.25
+   ],
+   "z": 0.078,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.654,
+     0.13
+    ],
+    "tier": 0.077,
+    "yaw": -170.0
+   },
+   "yaw": 10.0
+  },
+  {
+   "object": "chess_piece",
+   "name": "bin_chess_piece",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.912,
+    0.25
+   ],
+   "z": 0.08262,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.878,
+     0.13
+    ],
+    "tier": 0.077,
+    "yaw": -180.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "wastebasket_2",
+   "name": "floor_wastebasket",
+   "xy": [
+    0.21,
+    1.21
+   ],
+   "z": 0.001,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "reuse",
+   "reuse": "cross-room (S01 pack object)",
+   "on": "floor"
+  },
+  {
+   "object": "pencil_sharpener",
+   "name": "desk_sharpener",
+   "zone": "reuse",
+   "stored": false,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.512,
+    1.3
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.5,
+     0.1
+    ],
+    "tier": 0.66,
+    "yaw": 15.0
+   },
+   "yaw": 105.0
+  },
+  {
+   "object": "drink_box_1",
+   "name": "desk_juice_box",
+   "zone": "reuse",
+   "stored": false,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.552,
+    0.5
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.3,
+     0.06
+    ],
+    "tier": 0.66,
+    "yaw": 20.0
+   },
+   "yaw": 110.0
+  },
+  {
+   "object": "tangerine",
+   "name": "desk_tangerine",
+   "zone": "reuse",
+   "stored": false,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.562,
+    0.38
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.42,
+     0.05
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "marker_blue",
+   "name": "drawer_l_marker",
+   "zone": "reuse",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    0.362,
+    0.55
+   ],
+   "z": 0.55111,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.25,
+     0.25
+    ],
+    "tier": 0.558,
+    "yaw": 80.0
+   },
+   "yaw": 170.0
+  },
+  {
+   "object": "padlock_1",
+   "name": "rail_padlock",
+   "zone": "reuse",
+   "stored": false,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object): the bike lock",
+   "xy": [
+    3.82,
+    2.525
+   ],
+   "z": 1.589,
+   "on": "hook_rail",
+   "anchor": {
+    "host": "hook_rail",
+    "local": [
+     0.12,
+     -0.08
+    ],
+    "tier": 0.388,
+    "yaw": 10.0
+   },
+   "yaw": -80.0
+  },
+  {
+   "object": "book_child_owl_moon",
+   "name": "hutch_book_owl_moon",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.86
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.06,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.86,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_valley_train",
+   "name": "hutch_book_valley_train",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.8725
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.0725,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.8725,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_fox_autumn",
+   "name": "hutch_book_fox_autumn",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.886
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.086,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.886,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_bear_berries",
+   "name": "hutch_book_bear_berries",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.8985
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.0985,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.8985,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_lighthouse",
+   "name": "hutch_book_lighthouse",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.91
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.11,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.91,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_oak_hill",
+   "name": "hutch_book_oak_hill",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.9295
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.1295,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.9295,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "book_child_paper_boat",
+   "name": "hutch_book_paper_boat",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.268,
+    0.947
+   ],
+   "z": 1.04,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.147,
+     0.344
+    ],
+    "tier": 1.039,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.268,
+    0.947,
+    1.04,
+    0.0,
+    0.0,
+    0.707107,
+    0.707107
+   ]
+  },
+  {
+   "object": "beanie_knit",
+   "name": "p3_wr_beanie2",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": true,
+   "xy": [
+    2.98,
+    3.115
+   ],
+   "z": 1.399,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.68,
+     0.074
+    ],
+    "tier": 1.398,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "card_game_tin",
+   "name": "p3_card_tin",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.655,
+    3.5
+   ],
+   "z": 1.75278,
+   "on": "wall_cubby",
+   "anchor": {
+    "host": "wall_cubby",
+    "local": [
+     0.2,
+     -0.1
+    ],
+    "tier": 0.3,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "robot_kit_cardboard",
+   "name": "p3_robot_kit",
+   "zone": "entry",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.3,
+    3.5
+   ],
+   "z": 2.325,
+   "on": "door_shelf",
+   "anchor": {
+    "host": "door_shelf",
+    "local": [
+     -0.3,
+     -0.1
+    ],
+    "tier": 0.024,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "pencil_case_zip",
+   "name": "p3_pencil_case",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.037,
+    0.28
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.52,
+     0.575
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "oil_pastels_box",
+   "name": "p3_pastels",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.197,
+    1.08
+   ],
+   "z": 1.039,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.28,
+     0.415
+    ],
+    "tier": 1.038,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "geode_halves",
+   "name": "p3_geode",
+   "zone": "aquarium",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.12,
+    2.51
+   ],
+   "z": 1.851,
+   "on": "nature_shelf",
+   "anchor": {
+    "host": "nature_shelf",
+    "local": [
+     -0.025,
+     -0.12
+    ],
+    "tier": 0.024,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "lantern_paper",
+   "name": "p3_lantern",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.04,
+    0.324
+   ],
+   "z": 0.491,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.75,
+     0.056
+    ],
+    "tier": 0.49,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "stopwatch",
+   "name": "p3_stopwatch",
+   "zone": "entry",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.687,
+    2.59
+   ],
+   "z": 0.119,
+   "on": "entry_bench",
+   "anchor": {
+    "host": "entry_bench",
+    "local": [
+     0.42,
+     0.16
+    ],
+    "tier": 0.118,
+    "yaw": 0.0
+   },
+   "yaw": -90.0
+  },
+  {
+   "object": "socks_rolled_2",
+   "name": "p3_socks_rolled",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.96,
+    3.135
+   ],
+   "z": 0.113,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.66,
+     0.094
+    ],
+    "tier": 0.112,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "xml": "<weld name=\"decor_p3_socks_rolled\" body1=\"wardrobe_drawer\" body2=\"p3_socks_rolled_body\"/>",
+   "into": "equality"
+  },
+  {
+   "object": "swim_goggles",
+   "name": "p3_goggles",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.98,
+    3.135
+   ],
+   "z": 0.639,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.68,
+     0.094
+    ],
+    "tier": 0.638,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "hat_straw",
+   "name": "p3_straw_hat",
+   "zone": "entry",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    3.627,
+    2.89
+   ],
+   "z": 0.461,
+   "on": "entry_bench",
+   "anchor": {
+    "host": "entry_bench",
+    "local": [
+     0.12,
+     0.1
+    ],
+    "tier": 0.46,
+    "yaw": 0.0
+   },
+   "yaw": -90.0
+  },
+  {
+   "object": "headphones_kids",
+   "name": "p3_headphones",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.197,
+    1.28
+   ],
+   "z": 1.039,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.48,
+     0.415
+    ],
+    "tier": 1.038,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "holder_letter_holder",
+   "name": "p3_letter_holder",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.217,
+    1.0
+   ],
+   "z": 1.38262,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.2,
+     0.395
+    ],
+    "tier": 1.38,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "journal_gingham",
+   "name": "p3_journal",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.217,
+    0.52
+   ],
+   "z": 0.55233,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.28,
+     0.395
+    ],
+    "tier": 0.558,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "notebook_green",
+   "name": "p3_notebook_green",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.217,
+    1.18
+   ],
+   "z": 1.381,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.38,
+     0.395
+    ],
+    "tier": 1.38,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "notebook_pink",
+   "name": "p3_notebook_pink",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.157,
+    0.96
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.16,
+     0.455
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "ruler_wooden",
+   "name": "p3_ruler",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.197,
+    1.0
+   ],
+   "z": 0.5511,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.2,
+     0.415
+    ],
+    "tier": 0.558,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "toy_cars",
+   "name": "p3_cars_set",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.96,
+    0.482
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.042,
+     0.142
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_helicopter",
+   "name": "p3_helicopter",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.96,
+    0.742
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.042,
+     0.402
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_road_set",
+   "name": "p3_road_set",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.175,
+    0.615
+   ],
+   "z": 0.013,
+   "on": "rug",
+   "anchor": {
+    "host": "rug",
+    "local": [
+     -0.795,
+     -0.405
+    ],
+    "tier": 0.01,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0,
+    0.0,
+    0.002
+   ]
+  },
+  {
+   "object": "police_car_toy",
+   "name": "p3_police_car2",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.96,
+    0.902
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.042,
+     0.562
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "toy_submarine",
+   "name": "p3_submarine",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.04,
+    1.042
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.122,
+     0.702
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "maraca_pineapple",
+   "name": "p3_maraca",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.96,
+    1.162
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.042,
+     0.822
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "microphone_toy",
+   "name": "p3_microphone",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.98,
+    1.422
+   ],
+   "z": 0.0373,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.062,
+     1.082
+    ],
+    "tier": 0.0363,
+    "yaw": 0.0
+   },
+   "pose": [
+    2.98,
+    1.422,
+    0.0373,
+    0.999902,
+    -0.001419,
+    0.013936,
+    -0.000456
+   ]
+  },
+  {
+   "object": "toy_food_pizza",
+   "name": "p3_pizza",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.16,
+    0.802
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.242,
+     0.462
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "rugby_ball_kids",
+   "name": "p3_rugby_ball",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.44,
+    3.157
+   ],
+   "z": 0.089,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.14,
+     0.116
+    ],
+    "tier": 0.088,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "fossil_dig_kit",
+   "name": "p3_fossil_kit",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.12,
+    1.462
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.202,
+     1.122
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "lamp_dollhouse",
+   "name": "p3_dh_lamp",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.2151,
+    3.312
+   ],
+   "z": 0.354,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.052,
+     0.034
+    ],
+    "tier": 0.353,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "mug_snowflake",
+   "name": "p3_mug",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.237,
+    0.84
+   ],
+   "z": 1.38321,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.04,
+     0.375
+    ],
+    "tier": 1.38,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "hair_brush_kids",
+   "name": "p3_hair_brush",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.92,
+    3.255
+   ],
+   "z": 0.65,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.62,
+     0.214
+    ],
+    "tier": 0.649,
+    "yaw": 0.0
+   },
+   "pose": [
+    2.92,
+    3.255,
+    0.65,
+    0.707107,
+    -0.707107,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "object": "plush_hippo",
+   "name": "p3_plush_hippo2",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.66,
+    3.17
+   ],
+   "z": 0.089,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.36,
+     0.129
+    ],
+    "tier": 0.088,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "book_child_desert_camel",
+   "name": "p3_book_desert_camel",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.12,
+    0.47
+   ],
+   "z": 1.951,
+   "on": "study_shelf",
+   "anchor": {
+    "host": "study_shelf",
+    "local": [
+     -0.33,
+     -0.12
+    ],
+    "tier": 0.024,
+    "yaw": 90.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "book_child_panda_bamboo",
+   "name": "p3_book_panda_bamboo",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.08,
+    0.71
+   ],
+   "z": 1.951,
+   "on": "study_shelf",
+   "anchor": {
+    "host": "study_shelf",
+    "local": [
+     -0.09,
+     -0.08
+    ],
+    "tier": 0.024,
+    "yaw": 90.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "dinosaur_crested",
+   "name": "p3_dino_crested",
+   "zone": "entry",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.62,
+    3.48
+   ],
+   "z": 2.325,
+   "on": "door_shelf",
+   "anchor": {
+    "host": "door_shelf",
+    "local": [
+     0.02,
+     -0.12
+    ],
+    "tier": 0.024,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "diecast_cars",
+   "name": "p3_diecast",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.0,
+    2.142
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.082,
+     1.802
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "mosaic_tiles",
+   "name": "p3_mosaic",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.18,
+    0.502
+   ],
+   "z": 0.038,
+   "on": "bed",
+   "anchor": {
+    "host": "bed",
+    "local": [
+     0.262,
+     0.162
+    ],
+    "tier": 0.037,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "book_child_seasons_tree",
+   "name": "p3_book_seasons_tree",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.377,
+    0.46
+   ],
+   "z": 0.5511,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.34,
+     0.235
+    ],
+    "tier": 0.558,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "cactus_balancing",
+   "name": "p3_cactus_game",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    2.78,
+    3.335
+   ],
+   "z": 0.089,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.48,
+     0.294
+    ],
+    "tier": 0.088,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "dollhouse_sink",
+   "name": "p3_dh_sink",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.4351,
+    3.492
+   ],
+   "z": 0.044,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.272,
+     0.214
+    ],
+    "tier": 0.043,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "dollhouse_table",
+   "name": "p3_dh_table",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.5751,
+    3.332
+   ],
+   "z": 0.044,
+   "on": "dollhouse",
+   "anchor": {
+    "host": "dollhouse",
+    "local": [
+     0.412,
+     0.054
+    ],
+    "tier": 0.043,
+    "yaw": 0.0
+   },
+   "yaw": 0.0,
+   "nudged": [
+    0.0231,
+    0.019,
+    0.0
+   ]
+  },
+  {
+   "object": "frame_standing_black",
+   "name": "p3_photo_frame",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.177,
+    1.3538
+   ],
+   "z": 1.3822,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.5538,
+     0.435
+    ],
+    "tier": 1.3812,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.177,
+    1.3538,
+    1.3822,
+    0.70971,
+    -0.00329,
+    0.00332,
+    0.70448
+   ]
+  },
+  {
+   "object": "eraser_1",
+   "name": "p3_eraser_r6",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.537,
+    0.34
+   ],
+   "z": 0.5511,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.46,
+     0.075
+    ],
+    "tier": 0.558,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "magnifier_kids",
+   "name": "p3_magnifier_r6",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.077,
+    1.0
+   ],
+   "z": 1.039,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.2,
+     0.535
+    ],
+    "tier": 1.038,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "book_child_kite_day",
+   "name": "p3_book_kite_day_r6",
+   "zone": "study",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.397,
+    0.92
+   ],
+   "z": 0.5516,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     0.12,
+     0.215
+    ],
+    "tier": 0.558,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "notebook",
+   "name": "p3_notebook_r6",
+   "zone": "wardrobe",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    3.2,
+    3.135
+   ],
+   "z": 0.639,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.9,
+     0.094
+    ],
+    "tier": 0.638,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bean_sorter_drawers",
+   "name": "craft_bean_sorter",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.2705,
+    1.6789
+   ],
+   "z": 0.651,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.17,
+     0.105
+    ],
+    "tier": 0.65,
+    "yaw": 0.0
+   },
+   "yaw": 90.0,
+   "raw": true
+  },
+  {
+   "object": "pegboard_training",
+   "name": "craft_pegboard",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    0.21,
+    1.96
+   ],
+   "z": 0.651,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.49,
+     0.19
+    ],
+    "tier": 0.65,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "training_peg_red",
+   "name": "craft_peg_red",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.295,
+    1.86
+   ],
+   "z": 0.6565,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.39,
+     0.105
+    ],
+    "tier": 0.6555,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "training_peg_yellow",
+   "name": "craft_peg_yellow",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.245,
+    1.91
+   ],
+   "z": 0.6565,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.44,
+     0.155
+    ],
+    "tier": 0.6555,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "training_peg_blue",
+   "name": "craft_peg_blue",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.195,
+    1.96
+   ],
+   "z": 0.6565,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.49,
+     0.205
+    ],
+    "tier": 0.6555,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "training_peg_green",
+   "name": "craft_peg_green",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.145,
+    2.01
+   ],
+   "z": 0.6565,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.54,
+     0.255
+    ],
+    "tier": 0.6555,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "training_peg_white",
+   "name": "craft_peg_white",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.37,
+    1.93
+   ],
+   "z": 0.6705,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.46,
+     0.03
+    ],
+    "tier": 0.6695,
+    "yaw": 0.0
+   },
+   "pose": [
+    0.37,
+    1.93,
+    0.6705,
+    0.5,
+    -0.5,
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "object": "abacus_hardwood",
+   "name": "craft_abacus",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.31,
+    1.66
+   ],
+   "z": 0.279,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.19,
+     0.09
+    ],
+    "tier": 0.278,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "bean_tin_mixed",
+   "name": "craft_bean_tin",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.325,
+    1.89
+   ],
+   "z": 0.279,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.42,
+     0.075
+    ],
+    "tier": 0.278,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "tin_lid_bean",
+   "name": "craft_bean_tin_lid",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.325,
+    1.89
+   ],
+   "z": 0.364,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.42,
+     0.075
+    ],
+    "tier": 0.363,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "bean_scoop_tin",
+   "name": "craft_bean_scoop",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.3125,
+    1.98
+   ],
+   "z": 0.279,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.51,
+     0.0875
+    ],
+    "tier": 0.278,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "toy_robot_wood",
+   "name": "craft_robot_r3",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.1,
+    1.64
+   ],
+   "z": 0.279,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.17,
+     0.3
+    ],
+    "tier": 0.278,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "sewing_tin_2",
+   "name": "craft_tin_r3",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object, capped copy made by S03)",
+   "xy": [
+    0.1,
+    1.855
+   ],
+   "z": 0.279,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.385,
+     0.3
+    ],
+    "tier": 0.278,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "watercolour_tin",
+   "name": "craft_watercolours_r3",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.12,
+    2.0
+   ],
+   "z": 0.279,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.53,
+     0.28
+    ],
+    "tier": 0.278,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "stationery_set",
+   "name": "craft_stationery_r3",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.345,
+    1.8
+   ],
+   "z": 0.069,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.33,
+     0.055
+    ],
+    "tier": 0.068,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "scissors_kids",
+   "name": "craft_scissors_r3",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.15,
+    1.54
+   ],
+   "z": 0.069,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.07,
+     0.25
+    ],
+    "tier": 0.068,
+    "yaw": 0.0
+   },
+   "yaw": 90.0,
+   "pose": [
+    0.14998507,
+    1.54005549,
+    0.06922776,
+    0.70677821,
+    -0.02376696,
+    0.00524117,
+    0.70701643
+   ]
+  },
+  {
+   "object": "magnet_horseshoe",
+   "name": "craft_magnet_r3",
+   "zone": "craft",
+   "stored": true,
+   "fixed": false,
+   "xy": [
+    0.2,
+    2.04
+   ],
+   "z": 0.069,
+   "on": "craft_cabinet",
+   "anchor": {
+    "host": "craft_cabinet",
+    "local": [
+     0.57,
+     0.2
+    ],
+    "tier": 0.068,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "bingo_cage_hand_crank",
+   "name": "bingo_cage",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "xy": [
+    1.32,
+    2.025
+   ],
+   "z": 0.501,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0,
+     0.075
+    ],
+    "tier": 0.5,
+    "yaw": 90.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "bingo_master_board",
+   "name": "bingo_board",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    1.32,
+    1.787
+   ],
+   "z": 0.501,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0,
+     -0.163
+    ],
+    "tier": 0.5,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_07",
+   "name": "bingo_b_07",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.302,
+    1.839
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.018,
+     -0.111
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_12",
+   "name": "bingo_b_12",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.432,
+    1.839
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.112,
+     -0.111
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_23",
+   "name": "bingo_b_23",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.328,
+    1.813
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.008,
+     -0.137
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_38",
+   "name": "bingo_b_38",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.328,
+    1.787
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.008,
+     -0.163
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_41",
+   "name": "bingo_b_41",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.406,
+    1.787
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.086,
+     -0.163
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_59",
+   "name": "bingo_b_59",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.484,
+    1.761
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.164,
+     -0.189
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_66",
+   "name": "bingo_b_66",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.276,
+    1.735
+   ],
+   "z": 0.5263,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.044,
+     -0.215
+    ],
+    "tier": 0.5253,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_01",
+   "name": "bingo_b_01",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2786,
+    1.9847
+   ],
+   "z": 0.5831,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0414,
+     0.0347
+    ],
+    "tier": 0.5821,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_02",
+   "name": "bingo_b_02",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2761,
+    2.0234
+   ],
+   "z": 0.6004,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0439,
+     0.0734
+    ],
+    "tier": 0.5994,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_03",
+   "name": "bingo_b_03",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2993,
+    2.0353
+   ],
+   "z": 0.5676,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0207,
+     0.0853
+    ],
+    "tier": 0.5666,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_04",
+   "name": "bingo_b_04",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3248,
+    1.9901
+   ],
+   "z": 0.5921,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0048,
+     0.0401
+    ],
+    "tier": 0.5911,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_05",
+   "name": "bingo_b_05",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3245,
+    2.0093
+   ],
+   "z": 0.5815,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0045,
+     0.0593
+    ],
+    "tier": 0.5805,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_06",
+   "name": "bingo_b_06",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3214,
+    2.0647
+   ],
+   "z": 0.597,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0014,
+     0.1147
+    ],
+    "tier": 0.596,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_08",
+   "name": "bingo_b_08",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3626,
+    2.0122
+   ],
+   "z": 0.5754,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0426,
+     0.0622
+    ],
+    "tier": 0.5744,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_09",
+   "name": "bingo_b_09",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3696,
+    2.0338
+   ],
+   "z": 0.6024,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0496,
+     0.0838
+    ],
+    "tier": 0.6014,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_10",
+   "name": "bingo_b_10",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.34,
+    2.0404
+   ],
+   "z": 0.5678,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.02,
+     0.0904
+    ],
+    "tier": 0.5668,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_11",
+   "name": "bingo_b_11",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.271,
+    2.0051
+   ],
+   "z": 0.5801,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.049,
+     0.0551
+    ],
+    "tier": 0.5791,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_13",
+   "name": "bingo_b_13",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2677,
+    2.0268
+   ],
+   "z": 0.5804,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0523,
+     0.0768
+    ],
+    "tier": 0.5794,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_14",
+   "name": "bingo_b_14",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2804,
+    2.0439
+   ],
+   "z": 0.5749,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0396,
+     0.0939
+    ],
+    "tier": 0.5739,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_15",
+   "name": "bingo_b_15",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3156,
+    1.9927
+   ],
+   "z": 0.5702,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0044,
+     0.0427
+    ],
+    "tier": 0.5692,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_16",
+   "name": "bingo_b_16",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3029,
+    1.9909
+   ],
+   "z": 0.5935,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0171,
+     0.0409
+    ],
+    "tier": 0.5925,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_17",
+   "name": "bingo_b_17",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3076,
+    2.0134
+   ],
+   "z": 0.5661,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0124,
+     0.0634
+    ],
+    "tier": 0.5651,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_18",
+   "name": "bingo_b_18",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3153,
+    2.0296
+   ],
+   "z": 0.5814,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0047,
+     0.0796
+    ],
+    "tier": 0.5804,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_19",
+   "name": "bingo_b_19",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3005,
+    2.0568
+   ],
+   "z": 0.572,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0195,
+     0.1068
+    ],
+    "tier": 0.571,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_20",
+   "name": "bingo_b_20",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3179,
+    1.9731
+   ],
+   "z": 0.5799,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0021,
+     0.0231
+    ],
+    "tier": 0.5789,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_21",
+   "name": "bingo_b_21",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3424,
+    2.0072
+   ],
+   "z": 0.5685,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0224,
+     0.0572
+    ],
+    "tier": 0.5675,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_22",
+   "name": "bingo_b_22",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3274,
+    2.0228
+   ],
+   "z": 0.5645,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0074,
+     0.0728
+    ],
+    "tier": 0.5635,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_24",
+   "name": "bingo_b_24",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3187,
+    2.0455
+   ],
+   "z": 0.5661,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0013,
+     0.0955
+    ],
+    "tier": 0.5651,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_25",
+   "name": "bingo_b_25",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3151,
+    2.0723
+   ],
+   "z": 0.5774,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0049,
+     0.1223
+    ],
+    "tier": 0.5764,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_26",
+   "name": "bingo_b_26",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3364,
+    1.9866
+   ],
+   "z": 0.5736,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0164,
+     0.0366
+    ],
+    "tier": 0.5726,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_27",
+   "name": "bingo_b_27",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.401,
+    2.027
+   ],
+   "z": 0.6099,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.081,
+     0.077
+    ],
+    "tier": 0.6089,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_28",
+   "name": "bingo_b_28",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3407,
+    2.0241
+   ],
+   "z": 0.5825,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0207,
+     0.0741
+    ],
+    "tier": 0.5815,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_29",
+   "name": "bingo_b_29",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3429,
+    2.061
+   ],
+   "z": 0.5946,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0229,
+     0.111
+    ],
+    "tier": 0.5936,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_30",
+   "name": "bingo_b_30",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3331,
+    2.0608
+   ],
+   "z": 0.5724,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0131,
+     0.1108
+    ],
+    "tier": 0.5714,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_31",
+   "name": "bingo_b_31",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3758,
+    1.9994
+   ],
+   "z": 0.5875,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0558,
+     0.0494
+    ],
+    "tier": 0.5865,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_32",
+   "name": "bingo_b_32",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3779,
+    2.0257
+   ],
+   "z": 0.5837,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0579,
+     0.0757
+    ],
+    "tier": 0.5827,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_33",
+   "name": "bingo_b_33",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3601,
+    2.034
+   ],
+   "z": 0.5739,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0401,
+     0.084
+    ],
+    "tier": 0.5729,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_34",
+   "name": "bingo_b_34",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2547,
+    2.0135
+   ],
+   "z": 0.5921,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0653,
+     0.0635
+    ],
+    "tier": 0.5911,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_35",
+   "name": "bingo_b_35",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2528,
+    2.0357
+   ],
+   "z": 0.5938,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0672,
+     0.0857
+    ],
+    "tier": 0.5928,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_36",
+   "name": "bingo_b_36",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2651,
+    2.0529
+   ],
+   "z": 0.5878,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0549,
+     0.1029
+    ],
+    "tier": 0.5868,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_37",
+   "name": "bingo_b_37",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2941,
+    1.9971
+   ],
+   "z": 0.5723,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0259,
+     0.0471
+    ],
+    "tier": 0.5713,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_39",
+   "name": "bingo_b_39",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2605,
+    1.9913
+   ],
+   "z": 0.5936,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0595,
+     0.0413
+    ],
+    "tier": 0.5926,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_40",
+   "name": "bingo_b_40",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.277,
+    2.0804
+   ],
+   "z": 0.5958,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.043,
+     0.1304
+    ],
+    "tier": 0.5948,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_42",
+   "name": "bingo_b_42",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2926,
+    2.031
+   ],
+   "z": 0.5881,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0274,
+     0.081
+    ],
+    "tier": 0.5871,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_43",
+   "name": "bingo_b_43",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2823,
+    2.0648
+   ],
+   "z": 0.5812,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0377,
+     0.1148
+    ],
+    "tier": 0.5802,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_44",
+   "name": "bingo_b_44",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2965,
+    1.972
+   ],
+   "z": 0.5844,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0235,
+     0.022
+    ],
+    "tier": 0.5834,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_45",
+   "name": "bingo_b_45",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2786,
+    1.9673
+   ],
+   "z": 0.5964,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0414,
+     0.0173
+    ],
+    "tier": 0.5954,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_46",
+   "name": "bingo_b_46",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2854,
+    2.0037
+   ],
+   "z": 0.5967,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0346,
+     0.0537
+    ],
+    "tier": 0.5957,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_47",
+   "name": "bingo_b_47",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2866,
+    2.0177
+   ],
+   "z": 0.5712,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0334,
+     0.0677
+    ],
+    "tier": 0.5702,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_48",
+   "name": "bingo_b_48",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3083,
+    2.0483
+   ],
+   "z": 0.5907,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0117,
+     0.0983
+    ],
+    "tier": 0.5897,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_49",
+   "name": "bingo_b_49",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2947,
+    2.0632
+   ],
+   "z": 0.5993,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0253,
+     0.1132
+    ],
+    "tier": 0.5983,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_50",
+   "name": "bingo_b_50",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2968,
+    2.0807
+   ],
+   "z": 0.5861,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0232,
+     0.1307
+    ],
+    "tier": 0.5851,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_51",
+   "name": "bingo_b_51",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.322,
+    1.9564
+   ],
+   "z": 0.5937,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.002,
+     0.0064
+    ],
+    "tier": 0.5927,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_52",
+   "name": "bingo_b_52",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3005,
+    1.9553
+   ],
+   "z": 0.5982,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0195,
+     0.0053
+    ],
+    "tier": 0.5972,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_53",
+   "name": "bingo_b_53",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3263,
+    2.0225
+   ],
+   "z": 0.5991,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0063,
+     0.0725
+    ],
+    "tier": 0.5981,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_54",
+   "name": "bingo_b_54",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3042,
+    2.0125
+   ],
+   "z": 0.5896,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0158,
+     0.0625
+    ],
+    "tier": 0.5886,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_55",
+   "name": "bingo_b_55",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3302,
+    2.0447
+   ],
+   "z": 0.5871,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0102,
+     0.0947
+    ],
+    "tier": 0.5861,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_56",
+   "name": "bingo_b_56",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3016,
+    2.0967
+   ],
+   "z": 0.6003,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0184,
+     0.1467
+    ],
+    "tier": 0.5993,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_57",
+   "name": "bingo_b_57",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3195,
+    2.0902
+   ],
+   "z": 0.5894,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0005,
+     0.1402
+    ],
+    "tier": 0.5884,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_58",
+   "name": "bingo_b_58",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3387,
+    1.9682
+   ],
+   "z": 0.5853,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0187,
+     0.0182
+    ],
+    "tier": 0.5843,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_60",
+   "name": "bingo_b_60",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3458,
+    1.9854
+   ],
+   "z": 0.5969,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0258,
+     0.0354
+    ],
+    "tier": 0.5959,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_61",
+   "name": "bingo_b_61",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.366,
+    1.9895
+   ],
+   "z": 0.6045,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.046,
+     0.0395
+    ],
+    "tier": 0.6035,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_62",
+   "name": "bingo_b_62",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3498,
+    2.0068
+   ],
+   "z": 0.5924,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0298,
+     0.0568
+    ],
+    "tier": 0.5914,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_63",
+   "name": "bingo_b_63",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3506,
+    2.0902
+   ],
+   "z": 0.5974,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0306,
+     0.1402
+    ],
+    "tier": 0.5964,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_64",
+   "name": "bingo_b_64",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3601,
+    2.0729
+   ],
+   "z": 0.5877,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0401,
+     0.1229
+    ],
+    "tier": 0.5867,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_65",
+   "name": "bingo_b_65",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3376,
+    2.0792
+   ],
+   "z": 0.5835,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0176,
+     0.1292
+    ],
+    "tier": 0.5825,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_67",
+   "name": "bingo_b_67",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3573,
+    1.991
+   ],
+   "z": 0.579,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0373,
+     0.041
+    ],
+    "tier": 0.578,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_68",
+   "name": "bingo_b_68",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3879,
+    1.9902
+   ],
+   "z": 0.6033,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0679,
+     0.0402
+    ],
+    "tier": 0.6023,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_69",
+   "name": "bingo_b_69",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.379,
+    2.0657
+   ],
+   "z": 0.5962,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.059,
+     0.1157
+    ],
+    "tier": 0.5952,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_70",
+   "name": "bingo_b_70",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.351,
+    2.0406
+   ],
+   "z": 0.5928,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.031,
+     0.0906
+    ],
+    "tier": 0.5918,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_71",
+   "name": "bingo_b_71",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.354,
+    2.0551
+   ],
+   "z": 0.5764,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.034,
+     0.1051
+    ],
+    "tier": 0.5754,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_72",
+   "name": "bingo_b_72",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3903,
+    2.013
+   ],
+   "z": 0.5967,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0703,
+     0.063
+    ],
+    "tier": 0.5957,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_73",
+   "name": "bingo_b_73",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3898,
+    2.0404
+   ],
+   "z": 0.5966,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0698,
+     0.0904
+    ],
+    "tier": 0.5956,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_74",
+   "name": "bingo_b_74",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.3732,
+    2.0481
+   ],
+   "z": 0.5845,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     0.0532,
+     0.0981
+    ],
+    "tier": 0.5835,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_ball_75",
+   "name": "bingo_b_75",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    1.2413,
+    2.0224
+   ],
+   "z": 0.6071,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.0787,
+     0.0724
+    ],
+    "tier": 0.6061,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_card_1",
+   "name": "bingo_card_1",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.1
+   ],
+   "z": 0.5015,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.15
+    ],
+    "tier": 0.5005,
+    "yaw": -3.0
+   },
+   "yaw": -3.0
+  },
+  {
+   "object": "bingo_card_2",
+   "name": "bingo_card_2",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.1
+   ],
+   "z": 0.5061,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.15
+    ],
+    "tier": 0.5051,
+    "yaw": 2.0
+   },
+   "yaw": 2.0
+  },
+  {
+   "object": "bingo_card_3",
+   "name": "bingo_card_3",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.1
+   ],
+   "z": 0.5107,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.15
+    ],
+    "tier": 0.5097,
+    "yaw": -1.0
+   },
+   "yaw": -1.0
+  },
+  {
+   "object": "bingo_card_4",
+   "name": "bingo_card_4",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.1
+   ],
+   "z": 0.5153,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.15
+    ],
+    "tier": 0.5143,
+    "yaw": 3.0
+   },
+   "yaw": 3.0
+  },
+  {
+   "object": "bingo_card_5",
+   "name": "bingo_card_5",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.1
+   ],
+   "z": 0.5199,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.15
+    ],
+    "tier": 0.5189,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_card_6",
+   "name": "bingo_card_6",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.1
+   ],
+   "z": 0.5245,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.15
+    ],
+    "tier": 0.5235,
+    "yaw": 1.5
+   },
+   "yaw": 1.5
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_card_0",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.052,
+    2.07
+   ],
+   "z": 0.52855,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.268,
+     0.12
+    ],
+    "tier": 0.52755,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_card_1",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1,
+    2.07
+   ],
+   "z": 0.52855,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     0.12
+    ],
+    "tier": 0.52755,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_card_2",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.124,
+    2.112
+   ],
+   "z": 0.52855,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.196,
+     0.162
+    ],
+    "tier": 0.52755,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_card_3",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.148,
+    2.154
+   ],
+   "z": 0.52855,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.172,
+     0.204
+    ],
+    "tier": 0.52755,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_chip_cup",
+   "name": "bingo_chip_cup",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    1.1,
+    1.945
+   ],
+   "z": 0.501,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.22,
+     -0.005
+    ],
+    "tier": 0.5,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_cup_0",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.122,
+    1.945
+   ],
+   "z": 0.506,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.198,
+     -0.005
+    ],
+    "tier": 0.505,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_cup_1",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1068,
+    1.9659
+   ],
+   "z": 0.506,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.2132,
+     0.0159
+    ],
+    "tier": 0.505,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_cup_2",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.0822,
+    1.9579
+   ],
+   "z": 0.506,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.2378,
+     0.0079
+    ],
+    "tier": 0.505,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_cup_3",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.0822,
+    1.9321
+   ],
+   "z": 0.506,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.2378,
+     -0.0179
+    ],
+    "tier": 0.505,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "bingo_marker_chip",
+   "name": "bingo_chip_cup_4",
+   "zone": "craft",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.1068,
+    1.9241
+   ],
+   "z": 0.506,
+   "on": "craft_table",
+   "anchor": {
+    "host": "craft_table",
+    "local": [
+     -0.2132,
+     -0.0259
+    ],
+    "tier": 0.505,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "plant_saucer_terracotta_small",
+   "name": "seat_saucer",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    1.435,
+    0.18
+   ],
+   "z": 0.491,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.355,
+     0.2
+    ],
+    "tier": 0.49,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "plant_pothos_potted",
+   "name": "seat_pothos",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "xy": [
+    1.435,
+    0.18
+   ],
+   "z": 0.4915,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.355,
+     0.2
+    ],
+    "tier": 0.4905,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "watering_can_plastic_3l",
+   "name": "seat_watering_can",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    1.0055,
+    0.12
+   ],
+   "z": 0.491,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.7845,
+     0.26
+    ],
+    "tier": 0.49,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "plant_aloe",
+   "name": "seat_aloe_r3",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.21,
+    0.28
+   ],
+   "z": 0.491,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.58,
+     0.1
+    ],
+    "tier": 0.49,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "book_large_print_poems",
+   "name": "seat_poems_book",
+   "zone": "window",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    1.68,
+    0.205
+   ],
+   "z": 0.5343,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.11,
+     0.175
+    ],
+    "tier": 0.5363,
+    "yaw": 180.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "cookie_tin_rect",
+   "name": "bin_cookie_tin",
+   "zone": "window",
+   "stored": true,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "xy": [
+    0.815,
+    0.17
+   ],
+   "z": 0.08256,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.975,
+     0.21
+    ],
+    "tier": 0.077,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "tin_lid_cookie_rect",
+   "name": "bin_cookie_tin_lid",
+   "zone": "window",
+   "stored": true,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "xy": [
+    0.815,
+    0.17
+   ],
+   "z": 0.22656,
+   "on": "window_seat",
+   "anchor": {
+    "host": "window_seat",
+    "local": [
+     0.975,
+     0.21
+    ],
+    "tier": 0.221,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "lamp_bedside",
+   "name": "lamp_bedside",
+   "zone": "sleep",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.91,
+    0.18
+   ],
+   "z": 0.501,
+   "on": "bedside",
+   "anchor": {
+    "host": "bedside",
+    "local": [
+     0.29,
+     0.2
+    ],
+    "tier": 0.5,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "forehead_thermometer_dock",
+   "name": "bedside_thermo_dock",
+   "zone": "sleep",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "xy": [
+    2.135,
+    0.314
+   ],
+   "z": 0.501,
+   "on": "bedside",
+   "anchor": {
+    "host": "bedside",
+    "local": [
+     0.065,
+     0.066
+    ],
+    "tier": 0.5,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "forehead_thermometer",
+   "name": "bedside_thermo",
+   "zone": "sleep",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "xy": [
+    2.135,
+    0.314
+   ],
+   "z": 0.501,
+   "on": "bedside",
+   "anchor": {
+    "host": "bedside",
+    "local": [
+     0.065,
+     0.066
+    ],
+    "tier": 0.5,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "radio",
+   "name": "bedside_radio",
+   "zone": "sleep",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    2.0,
+    0.325
+   ],
+   "z": 0.064,
+   "on": "bedside",
+   "anchor": {
+    "host": "bedside",
+    "local": [
+     0.2,
+     0.055
+    ],
+    "tier": 0.063,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "watch",
+   "name": "bedside_watch_r3",
+   "zone": "sleep",
+   "stored": true,
+   "fixed": false,
+   "reuse": "cross-room (S01 pack object)",
+   "xy": [
+    2.0,
+    0.22
+   ],
+   "z": 0.375,
+   "on": "bedside",
+   "anchor": {
+    "host": "bedside",
+    "local": [
+     0.2,
+     0.16
+    ],
+    "tier": 0.374,
+    "yaw": 0.0
+   },
+   "yaw": -180.0
+  },
+  {
+   "object": "board_game_box",
+   "name": "wr_board_game_r3",
+   "zone": "wardrobe",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    2.485,
+    3.251
+   ],
+   "z": 1.819,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.185,
+     0.21
+    ],
+    "tier": 1.818,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "plush_orca",
+   "name": "wr_orca_r3",
+   "zone": "wardrobe",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    2.75,
+    3.301
+   ],
+   "z": 1.82149,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.45,
+     0.26
+    ],
+    "tier": 1.818,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "plush_squirrel",
+   "name": "wr_squirrel_r3",
+   "zone": "wardrobe",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    2.485,
+    3.481
+   ],
+   "z": 1.819,
+   "on": "wardrobe",
+   "anchor": {
+    "host": "wardrobe",
+    "local": [
+     0.185,
+     0.44
+    ],
+    "tier": 1.818,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "moon_lamp_small",
+   "name": "cubby_moon_lamp_r3",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    0.205,
+    3.5
+   ],
+   "z": 1.751,
+   "on": "wall_cubby",
+   "anchor": {
+    "host": "wall_cubby",
+    "local": [
+     -0.25,
+     -0.1
+    ],
+    "tier": 0.3,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "alarm_clock_kids",
+   "name": "door_alarm_clock_r3",
+   "zone": "entry",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    1.9,
+    3.52
+   ],
+   "z": 2.325,
+   "on": "door_shelf",
+   "anchor": {
+    "host": "door_shelf",
+    "local": [
+     0.3,
+     -0.08
+    ],
+    "tier": 0.024,
+    "yaw": 0.0
+   },
+   "yaw": 0.0
+  },
+  {
+   "object": "xylophone_xylophone",
+   "name": "rug_xylophone_r3",
+   "zone": "play",
+   "stored": false,
+   "fixed": false,
+   "xy": [
+    2.42,
+    1.12
+   ],
+   "z": 0.013,
+   "on": "rug",
+   "anchor": {
+    "host": "rug",
+    "local": [
+     0.45,
+     0.1
+    ],
+    "tier": 0.01,
+    "yaw": 20.0
+   },
+   "yaw": 20.0,
+   "nudged": [
+    0.0,
+    0.0,
+    0.002
+   ]
+  },
+  {
+   "object": "book_stand_bamboo",
+   "name": "desk_book_stand",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "bind": {},
+   "xy": [
+    0.44,
+    0.75
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.05,
+     0.172
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "tissue_box",
+   "name": "tissue_box",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "bind": {},
+   "mass": 0.142,
+   "xy": [
+    0.082,
+    0.66
+   ],
+   "z": 0.661,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.14,
+     0.53
+    ],
+    "tier": 0.66,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "tissue_sheet",
+   "name": "tissue_box_s0",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.082,
+    0.66
+   ],
+   "z": 0.741,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.14,
+     0.53
+    ],
+    "tier": 0.74,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "tissue_sheet",
+   "name": "tissue_box_s1",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.082,
+    0.66
+   ],
+   "z": 0.741,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.14,
+     0.53
+    ],
+    "tier": 0.74,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "object": "tissue_sheet",
+   "name": "tissue_box_s2",
+   "zone": "study",
+   "stored": false,
+   "fixed": false,
+   "raw": true,
+   "xy": [
+    0.082,
+    0.66
+   ],
+   "z": 0.741,
+   "on": "desk",
+   "anchor": {
+    "host": "desk",
+    "local": [
+     -0.14,
+     0.53
+    ],
+    "tier": 0.74,
+    "yaw": 0.0
+   },
+   "yaw": 90.0
+  },
+  {
+   "step": "bindings",
+   "name": "bindings_curtain",
+   "items": [
+    {
+     "name": "curtains_curtain_a",
+     "type": "Curtain",
+     "bind": {
+      "joint": "curtains_a_seg4_slide"
+     },
+     "params": {
+      "closed": "lo",
+      "zones": {
+       "room": 1.0
+      }
+     }
+    },
+    {
+     "name": "curtains_curtain_b",
+     "type": "Curtain",
+     "bind": {
+      "joint": "curtains_b_seg4_slide"
+     },
+     "params": {
+      "closed": "lo",
+      "zones": {
+       "room": 1.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "census": "bed",
+   "object": "pillow_child"
+  },
+  {
+   "census": "bed",
+   "object": "quilt_child_made"
+  },
+  {
+   "xml": "<weld name=\"tissue_box_hold0\" body1=\"tissue_box_box\" body2=\"tissue_box_s0_sheet\" relpose=\"0 0 0.08000 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"tissue_box_hold1\" body1=\"tissue_box_box\" body2=\"tissue_box_s1_sheet\" relpose=\"0 0 0.08000 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/><weld name=\"tissue_box_hold2\" body1=\"tissue_box_box\" body2=\"tissue_box_s2_sheet\" relpose=\"0 0 0.08000 1 0 0 0\" solref=\"0.005 1\" solimp=\"0.99 0.999 0.001 0.5 2\"/>",
+   "into": "equality"
+  },
+  {
+   "object": "sorter_drawer_small",
+   "name": "bean_sorter_drawer_small",
+   "xy": [
+    0.3317,
+    1.6039
+   ],
+   "z": 0.659,
+   "yaw": 90.0,
+   "raw": true,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_sorter"
+  },
+  {
+   "object": "sorter_drawer_medium",
+   "name": "bean_sorter_drawer_medium",
+   "xy": [
+    0.3317,
+    1.6779
+   ],
+   "z": 0.659,
+   "yaw": 90.0,
+   "raw": true,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_sorter"
+  },
+  {
+   "object": "sorter_drawer_large",
+   "name": "bean_sorter_drawer_large",
+   "xy": [
+    0.3317,
+    1.7519
+   ],
+   "z": 0.659,
+   "yaw": 90.0,
+   "raw": true,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_sorter"
+  },
+  {
+   "object": "bean_small_a",
+   "name": "tin_bean_small_a",
+   "xy": [
+    0.312,
+    1.877
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_small_b",
+   "name": "tin_bean_small_b",
+   "xy": [
+    0.325,
+    1.877
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_small_c",
+   "name": "tin_bean_small_c",
+   "xy": [
+    0.338,
+    1.877
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_medium_a",
+   "name": "tin_bean_medium_a",
+   "xy": [
+    0.312,
+    1.89
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_medium_b",
+   "name": "tin_bean_medium_b",
+   "xy": [
+    0.325,
+    1.89
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_medium_c",
+   "name": "tin_bean_medium_c",
+   "xy": [
+    0.338,
+    1.89
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_large_a",
+   "name": "tin_bean_large_a",
+   "xy": [
+    0.312,
+    1.903
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_large_b",
+   "name": "tin_bean_large_b",
+   "xy": [
+    0.325,
+    1.903
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "object": "bean_large_c",
+   "name": "tin_bean_large_c",
+   "xy": [
+    0.338,
+    1.903
+   ],
+   "z": 0.286,
+   "yaw": 0.0,
+   "fixed": false,
+   "zone": "craft",
+   "stored": true,
+   "on": "craft_bean_tin"
+  },
+  {
+   "step": "bindings",
+   "items": [
+    {
+     "name": "abacus",
+     "type": "AbacusValue",
+     "bind": {
+      "beads": [
+       "craft_abacus_r00_l0",
+       "craft_abacus_r00_l1",
+       "craft_abacus_r00_l2",
+       "craft_abacus_r00_l3",
+       "craft_abacus_r00_l4",
+       "craft_abacus_r00_u0",
+       "craft_abacus_r00_u1",
+       "craft_abacus_r01_l0",
+       "craft_abacus_r01_l1",
+       "craft_abacus_r01_l2",
+       "craft_abacus_r01_l3",
+       "craft_abacus_r01_l4",
+       "craft_abacus_r01_u0",
+       "craft_abacus_r01_u1",
+       "craft_abacus_r02_l0",
+       "craft_abacus_r02_l1",
+       "craft_abacus_r02_l2",
+       "craft_abacus_r02_l3",
+       "craft_abacus_r02_l4",
+       "craft_abacus_r02_u0",
+       "craft_abacus_r02_u1",
+       "craft_abacus_r03_l0",
+       "craft_abacus_r03_l1",
+       "craft_abacus_r03_l2",
+       "craft_abacus_r03_l3",
+       "craft_abacus_r03_l4",
+       "craft_abacus_r03_u0",
+       "craft_abacus_r03_u1",
+       "craft_abacus_r04_l0",
+       "craft_abacus_r04_l1",
+       "craft_abacus_r04_l2",
+       "craft_abacus_r04_l3",
+       "craft_abacus_r04_l4",
+       "craft_abacus_r04_u0",
+       "craft_abacus_r04_u1",
+       "craft_abacus_r05_l0",
+       "craft_abacus_r05_l1",
+       "craft_abacus_r05_l2",
+       "craft_abacus_r05_l3",
+       "craft_abacus_r05_l4",
+       "craft_abacus_r05_u0",
+       "craft_abacus_r05_u1",
+       "craft_abacus_r06_l0",
+       "craft_abacus_r06_l1",
+       "craft_abacus_r06_l2",
+       "craft_abacus_r06_l3",
+       "craft_abacus_r06_l4",
+       "craft_abacus_r06_u0",
+       "craft_abacus_r06_u1",
+       "craft_abacus_r07_l0",
+       "craft_abacus_r07_l1",
+       "craft_abacus_r07_l2",
+       "craft_abacus_r07_l3",
+       "craft_abacus_r07_l4",
+       "craft_abacus_r07_u0",
+       "craft_abacus_r07_u1",
+       "craft_abacus_r08_l0",
+       "craft_abacus_r08_l1",
+       "craft_abacus_r08_l2",
+       "craft_abacus_r08_l3",
+       "craft_abacus_r08_l4",
+       "craft_abacus_r08_u0",
+       "craft_abacus_r08_u1",
+       "craft_abacus_r09_l0",
+       "craft_abacus_r09_l1",
+       "craft_abacus_r09_l2",
+       "craft_abacus_r09_l3",
+       "craft_abacus_r09_l4",
+       "craft_abacus_r09_u0",
+       "craft_abacus_r09_u1",
+       "craft_abacus_r10_l0",
+       "craft_abacus_r10_l1",
+       "craft_abacus_r10_l2",
+       "craft_abacus_r10_l3",
+       "craft_abacus_r10_l4",
+       "craft_abacus_r10_u0",
+       "craft_abacus_r10_u1",
+       "craft_abacus_r11_l0",
+       "craft_abacus_r11_l1",
+       "craft_abacus_r11_l2",
+       "craft_abacus_r11_l3",
+       "craft_abacus_r11_l4",
+       "craft_abacus_r11_u0",
+       "craft_abacus_r11_u1",
+       "craft_abacus_r12_l0",
+       "craft_abacus_r12_l1",
+       "craft_abacus_r12_l2",
+       "craft_abacus_r12_l3",
+       "craft_abacus_r12_l4",
+       "craft_abacus_r12_u0",
+       "craft_abacus_r12_u1"
+      ]
+     },
+     "params": {
+      "rods": 13,
+      "lower": 5,
+      "upper": 2
+     }
+    },
+    {
+     "name": "sorter_crank",
+     "type": "Ratchet",
+     "bind": {
+      "joint": "craft_bean_sorter_drum",
+      "limit": "craft_bean_sorter_drum"
+     },
+     "params": {
+      "teeth": 12,
+      "backlash": 1.0
+     }
+    },
+    {
+     "name": "sorter_bins",
+     "type": "RegionCount",
+     "every_s": 0.05,
+     "bind": {
+      "frames": {
+       "s": "bean_sorter_drawer_small_drawer",
+       "m": "bean_sorter_drawer_medium_drawer",
+       "l": "bean_sorter_drawer_large_drawer",
+       "body": "craft_bean_sorter_body"
+      },
+      "items": {
+       "tin_bean_small_a": "tin_bean_small_a_bean",
+       "tin_bean_small_b": "tin_bean_small_b_bean",
+       "tin_bean_small_c": "tin_bean_small_c_bean",
+       "tin_bean_medium_a": "tin_bean_medium_a_bean",
+       "tin_bean_medium_b": "tin_bean_medium_b_bean",
+       "tin_bean_medium_c": "tin_bean_medium_c_bean",
+       "tin_bean_large_a": "tin_bean_large_a_bean",
+       "tin_bean_large_b": "tin_bean_large_b_bean",
+       "tin_bean_large_c": "tin_bean_large_c_bean"
+      }
+     },
+     "params": {
+      "regions": {
+       "small": {
+        "frame": "s",
+        "box": [
+         [
+          -0.03,
+          -0.005,
+          0.003
+         ],
+         [
+          0.03,
+          0.114,
+          0.038
+         ]
+        ]
+       },
+       "medium": {
+        "frame": "m",
+        "box": [
+         [
+          -0.03,
+          -0.005,
+          0.003
+         ],
+         [
+          0.03,
+          0.114,
+          0.038
+         ]
+        ]
+       },
+       "large": {
+        "frame": "l",
+        "box": [
+         [
+          -0.03,
+          -0.005,
+          0.003
+         ],
+         [
+          0.03,
+          0.114,
+          0.038
+         ]
+        ]
+       }
+      },
+      "class_prefix": {
+       "small": "small",
+       "medium": "medium",
+       "large": "large"
+      }
+     }
+    }
+   ],
+   "zone": "craft"
+  },
+  {
+   "step": "bindings",
+   "name": "bindings_r3",
+   "items": [
+    {
+     "name": "bingo",
+     "type": "BingoDraw",
+     "bind": {
+      "balls": [
+       "bingo_b_01_ball",
+       "bingo_b_02_ball",
+       "bingo_b_03_ball",
+       "bingo_b_04_ball",
+       "bingo_b_05_ball",
+       "bingo_b_06_ball",
+       "bingo_b_07_ball",
+       "bingo_b_08_ball",
+       "bingo_b_09_ball",
+       "bingo_b_10_ball",
+       "bingo_b_11_ball",
+       "bingo_b_12_ball",
+       "bingo_b_13_ball",
+       "bingo_b_14_ball",
+       "bingo_b_15_ball",
+       "bingo_b_16_ball",
+       "bingo_b_17_ball",
+       "bingo_b_18_ball",
+       "bingo_b_19_ball",
+       "bingo_b_20_ball",
+       "bingo_b_21_ball",
+       "bingo_b_22_ball",
+       "bingo_b_23_ball",
+       "bingo_b_24_ball",
+       "bingo_b_25_ball",
+       "bingo_b_26_ball",
+       "bingo_b_27_ball",
+       "bingo_b_28_ball",
+       "bingo_b_29_ball",
+       "bingo_b_30_ball",
+       "bingo_b_31_ball",
+       "bingo_b_32_ball",
+       "bingo_b_33_ball",
+       "bingo_b_34_ball",
+       "bingo_b_35_ball",
+       "bingo_b_36_ball",
+       "bingo_b_37_ball",
+       "bingo_b_38_ball",
+       "bingo_b_39_ball",
+       "bingo_b_40_ball",
+       "bingo_b_41_ball",
+       "bingo_b_42_ball",
+       "bingo_b_43_ball",
+       "bingo_b_44_ball",
+       "bingo_b_45_ball",
+       "bingo_b_46_ball",
+       "bingo_b_47_ball",
+       "bingo_b_48_ball",
+       "bingo_b_49_ball",
+       "bingo_b_50_ball",
+       "bingo_b_51_ball",
+       "bingo_b_52_ball",
+       "bingo_b_53_ball",
+       "bingo_b_54_ball",
+       "bingo_b_55_ball",
+       "bingo_b_56_ball",
+       "bingo_b_57_ball",
+       "bingo_b_58_ball",
+       "bingo_b_59_ball",
+       "bingo_b_60_ball",
+       "bingo_b_61_ball",
+       "bingo_b_62_ball",
+       "bingo_b_63_ball",
+       "bingo_b_64_ball",
+       "bingo_b_65_ball",
+       "bingo_b_66_ball",
+       "bingo_b_67_ball",
+       "bingo_b_68_ball",
+       "bingo_b_69_ball",
+       "bingo_b_70_ball",
+       "bingo_b_71_ball",
+       "bingo_b_72_ball",
+       "bingo_b_73_ball",
+       "bingo_b_74_ball",
+       "bingo_b_75_ball"
+      ],
+      "center": "bingo_cage_cage_center",
+      "tray": "bingo_cage_tray",
+      "chute": "bingo_cage_chute_top",
+      "crank": "bingo_cage_cage"
+     },
+     "params": {
+      "cage_r": 0.109,
+      "track_r": 0.1309770782520313,
+      "chute_box": [
+       [
+        -0.02,
+        -0.12308979612494066,
+        -0.05718285234574372
+       ],
+       [
+        0.02,
+        0.02,
+        0.03
+       ]
+      ]
+     }
+    },
+    {
+     "name": "bingo_board",
+     "type": "BingoBoard",
+     "bind": {
+      "board": "bingo_board_board",
+      "balls": [
+       "bingo_b_01_ball",
+       "bingo_b_02_ball",
+       "bingo_b_03_ball",
+       "bingo_b_04_ball",
+       "bingo_b_05_ball",
+       "bingo_b_06_ball",
+       "bingo_b_07_ball",
+       "bingo_b_08_ball",
+       "bingo_b_09_ball",
+       "bingo_b_10_ball",
+       "bingo_b_11_ball",
+       "bingo_b_12_ball",
+       "bingo_b_13_ball",
+       "bingo_b_14_ball",
+       "bingo_b_15_ball",
+       "bingo_b_16_ball",
+       "bingo_b_17_ball",
+       "bingo_b_18_ball",
+       "bingo_b_19_ball",
+       "bingo_b_20_ball",
+       "bingo_b_21_ball",
+       "bingo_b_22_ball",
+       "bingo_b_23_ball",
+       "bingo_b_24_ball",
+       "bingo_b_25_ball",
+       "bingo_b_26_ball",
+       "bingo_b_27_ball",
+       "bingo_b_28_ball",
+       "bingo_b_29_ball",
+       "bingo_b_30_ball",
+       "bingo_b_31_ball",
+       "bingo_b_32_ball",
+       "bingo_b_33_ball",
+       "bingo_b_34_ball",
+       "bingo_b_35_ball",
+       "bingo_b_36_ball",
+       "bingo_b_37_ball",
+       "bingo_b_38_ball",
+       "bingo_b_39_ball",
+       "bingo_b_40_ball",
+       "bingo_b_41_ball",
+       "bingo_b_42_ball",
+       "bingo_b_43_ball",
+       "bingo_b_44_ball",
+       "bingo_b_45_ball",
+       "bingo_b_46_ball",
+       "bingo_b_47_ball",
+       "bingo_b_48_ball",
+       "bingo_b_49_ball",
+       "bingo_b_50_ball",
+       "bingo_b_51_ball",
+       "bingo_b_52_ball",
+       "bingo_b_53_ball",
+       "bingo_b_54_ball",
+       "bingo_b_55_ball",
+       "bingo_b_56_ball",
+       "bingo_b_57_ball",
+       "bingo_b_58_ball",
+       "bingo_b_59_ball",
+       "bingo_b_60_ball",
+       "bingo_b_61_ball",
+       "bingo_b_62_ball",
+       "bingo_b_63_ball",
+       "bingo_b_64_ball",
+       "bingo_b_65_ball",
+       "bingo_b_66_ball",
+       "bingo_b_67_ball",
+       "bingo_b_68_ball",
+       "bingo_b_69_ball",
+       "bingo_b_70_ball",
+       "bingo_b_71_ball",
+       "bingo_b_72_ball",
+       "bingo_b_73_ball",
+       "bingo_b_74_ball",
+       "bingo_b_75_ball"
+      ]
+     },
+     "params": {
+      "holes": {
+       "1": [
+        -0.174,
+        0.052
+       ],
+       "2": [
+        -0.148,
+        0.052
+       ],
+       "3": [
+        -0.122,
+        0.052
+       ],
+       "4": [
+        -0.09599999999999999,
+        0.052
+       ],
+       "5": [
+        -0.06999999999999999,
+        0.052
+       ],
+       "6": [
+        -0.043999999999999984,
+        0.052
+       ],
+       "7": [
+        -0.017999999999999988,
+        0.052
+       ],
+       "8": [
+        0.008000000000000007,
+        0.052
+       ],
+       "9": [
+        0.034,
+        0.052
+       ],
+       "10": [
+        0.06,
+        0.052
+       ],
+       "11": [
+        0.08600000000000002,
+        0.052
+       ],
+       "12": [
+        0.11199999999999999,
+        0.052
+       ],
+       "13": [
+        0.138,
+        0.052
+       ],
+       "14": [
+        0.16399999999999998,
+        0.052
+       ],
+       "15": [
+        0.19,
+        0.052
+       ],
+       "16": [
+        -0.174,
+        0.026
+       ],
+       "17": [
+        -0.148,
+        0.026
+       ],
+       "18": [
+        -0.122,
+        0.026
+       ],
+       "19": [
+        -0.09599999999999999,
+        0.026
+       ],
+       "20": [
+        -0.06999999999999999,
+        0.026
+       ],
+       "21": [
+        -0.043999999999999984,
+        0.026
+       ],
+       "22": [
+        -0.017999999999999988,
+        0.026
+       ],
+       "23": [
+        0.008000000000000007,
+        0.026
+       ],
+       "24": [
+        0.034,
+        0.026
+       ],
+       "25": [
+        0.06,
+        0.026
+       ],
+       "26": [
+        0.08600000000000002,
+        0.026
+       ],
+       "27": [
+        0.11199999999999999,
+        0.026
+       ],
+       "28": [
+        0.138,
+        0.026
+       ],
+       "29": [
+        0.16399999999999998,
+        0.026
+       ],
+       "30": [
+        0.19,
+        0.026
+       ],
+       "31": [
+        -0.174,
+        0.0
+       ],
+       "32": [
+        -0.148,
+        0.0
+       ],
+       "33": [
+        -0.122,
+        0.0
+       ],
+       "34": [
+        -0.09599999999999999,
+        0.0
+       ],
+       "35": [
+        -0.06999999999999999,
+        0.0
+       ],
+       "36": [
+        -0.043999999999999984,
+        0.0
+       ],
+       "37": [
+        -0.017999999999999988,
+        0.0
+       ],
+       "38": [
+        0.008000000000000007,
+        0.0
+       ],
+       "39": [
+        0.034,
+        0.0
+       ],
+       "40": [
+        0.06,
+        0.0
+       ],
+       "41": [
+        0.08600000000000002,
+        0.0
+       ],
+       "42": [
+        0.11199999999999999,
+        0.0
+       ],
+       "43": [
+        0.138,
+        0.0
+       ],
+       "44": [
+        0.16399999999999998,
+        0.0
+       ],
+       "45": [
+        0.19,
+        0.0
+       ],
+       "46": [
+        -0.174,
+        -0.026000000000000002
+       ],
+       "47": [
+        -0.148,
+        -0.026000000000000002
+       ],
+       "48": [
+        -0.122,
+        -0.026000000000000002
+       ],
+       "49": [
+        -0.09599999999999999,
+        -0.026000000000000002
+       ],
+       "50": [
+        -0.06999999999999999,
+        -0.026000000000000002
+       ],
+       "51": [
+        -0.043999999999999984,
+        -0.026000000000000002
+       ],
+       "52": [
+        -0.017999999999999988,
+        -0.026000000000000002
+       ],
+       "53": [
+        0.008000000000000007,
+        -0.026000000000000002
+       ],
+       "54": [
+        0.034,
+        -0.026000000000000002
+       ],
+       "55": [
+        0.06,
+        -0.026000000000000002
+       ],
+       "56": [
+        0.08600000000000002,
+        -0.026000000000000002
+       ],
+       "57": [
+        0.11199999999999999,
+        -0.026000000000000002
+       ],
+       "58": [
+        0.138,
+        -0.026000000000000002
+       ],
+       "59": [
+        0.16399999999999998,
+        -0.026000000000000002
+       ],
+       "60": [
+        0.19,
+        -0.026000000000000002
+       ],
+       "61": [
+        -0.174,
+        -0.052
+       ],
+       "62": [
+        -0.148,
+        -0.052
+       ],
+       "63": [
+        -0.122,
+        -0.052
+       ],
+       "64": [
+        -0.09599999999999999,
+        -0.052
+       ],
+       "65": [
+        -0.06999999999999999,
+        -0.052
+       ],
+       "66": [
+        -0.043999999999999984,
+        -0.052
+       ],
+       "67": [
+        -0.017999999999999988,
+        -0.052
+       ],
+       "68": [
+        0.008000000000000007,
+        -0.052
+       ],
+       "69": [
+        0.034,
+        -0.052
+       ],
+       "70": [
+        0.06,
+        -0.052
+       ],
+       "71": [
+        0.08600000000000002,
+        -0.052
+       ],
+       "72": [
+        0.11199999999999999,
+        -0.052
+       ],
+       "73": [
+        0.138,
+        -0.052
+       ],
+       "74": [
+        0.16399999999999998,
+        -0.052
+       ],
+       "75": [
+        0.19,
+        -0.052
+       ]
+      },
+      "z_ball": 0.0211
+     }
+    },
+    {
+     "name": "pegboard",
+     "type": "RegionCount",
+     "every_s": 0.02,
+     "bind": {
+      "frames": {
+       "board": "craft_pegboard_board"
+      },
+      "items": {
+       "peg_red": "craft_peg_red_peg",
+       "peg_yellow": "craft_peg_yellow_peg",
+       "peg_blue": "craft_peg_blue_peg",
+       "peg_green": "craft_peg_green_peg",
+       "peg_white": "craft_peg_white_peg"
+      }
+     },
+     "params": {
+      "regions": {
+       "h00": {
+        "frame": "board",
+        "box": [
+         [
+          -0.10800000000000001,
+          -0.093,
+          0.003000000000000001
+         ],
+         [
+          -0.092,
+          -0.07700000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h01": {
+        "frame": "board",
+        "box": [
+         [
+          -0.058,
+          -0.093,
+          0.003000000000000001
+         ],
+         [
+          -0.042,
+          -0.07700000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h02": {
+        "frame": "board",
+        "box": [
+         [
+          -0.008,
+          -0.093,
+          0.003000000000000001
+         ],
+         [
+          0.008,
+          -0.07700000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h03": {
+        "frame": "board",
+        "box": [
+         [
+          0.042,
+          -0.093,
+          0.003000000000000001
+         ],
+         [
+          0.058,
+          -0.07700000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h04": {
+        "frame": "board",
+        "box": [
+         [
+          0.092,
+          -0.093,
+          0.003000000000000001
+         ],
+         [
+          0.10800000000000001,
+          -0.07700000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h10": {
+        "frame": "board",
+        "box": [
+         [
+          -0.10800000000000001,
+          -0.043000000000000003,
+          0.003000000000000001
+         ],
+         [
+          -0.092,
+          -0.027000000000000003,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h11": {
+        "frame": "board",
+        "box": [
+         [
+          -0.058,
+          -0.043000000000000003,
+          0.003000000000000001
+         ],
+         [
+          -0.042,
+          -0.027000000000000003,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h12": {
+        "frame": "board",
+        "box": [
+         [
+          -0.008,
+          -0.043000000000000003,
+          0.003000000000000001
+         ],
+         [
+          0.008,
+          -0.027000000000000003,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h13": {
+        "frame": "board",
+        "box": [
+         [
+          0.042,
+          -0.043000000000000003,
+          0.003000000000000001
+         ],
+         [
+          0.058,
+          -0.027000000000000003,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h14": {
+        "frame": "board",
+        "box": [
+         [
+          0.092,
+          -0.043000000000000003,
+          0.003000000000000001
+         ],
+         [
+          0.10800000000000001,
+          -0.027000000000000003,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h20": {
+        "frame": "board",
+        "box": [
+         [
+          -0.10800000000000001,
+          0.006999999999999999,
+          0.003000000000000001
+         ],
+         [
+          -0.092,
+          0.023,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h21": {
+        "frame": "board",
+        "box": [
+         [
+          -0.058,
+          0.006999999999999999,
+          0.003000000000000001
+         ],
+         [
+          -0.042,
+          0.023,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h22": {
+        "frame": "board",
+        "box": [
+         [
+          -0.008,
+          0.006999999999999999,
+          0.003000000000000001
+         ],
+         [
+          0.008,
+          0.023,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h23": {
+        "frame": "board",
+        "box": [
+         [
+          0.042,
+          0.006999999999999999,
+          0.003000000000000001
+         ],
+         [
+          0.058,
+          0.023,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h24": {
+        "frame": "board",
+        "box": [
+         [
+          0.092,
+          0.006999999999999999,
+          0.003000000000000001
+         ],
+         [
+          0.10800000000000001,
+          0.023,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h30": {
+        "frame": "board",
+        "box": [
+         [
+          -0.10800000000000001,
+          0.057,
+          0.003000000000000001
+         ],
+         [
+          -0.092,
+          0.07300000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h31": {
+        "frame": "board",
+        "box": [
+         [
+          -0.058,
+          0.057,
+          0.003000000000000001
+         ],
+         [
+          -0.042,
+          0.07300000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h32": {
+        "frame": "board",
+        "box": [
+         [
+          -0.008,
+          0.057,
+          0.003000000000000001
+         ],
+         [
+          0.008,
+          0.07300000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h33": {
+        "frame": "board",
+        "box": [
+         [
+          0.042,
+          0.057,
+          0.003000000000000001
+         ],
+         [
+          0.058,
+          0.07300000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h34": {
+        "frame": "board",
+        "box": [
+         [
+          0.092,
+          0.057,
+          0.003000000000000001
+         ],
+         [
+          0.10800000000000001,
+          0.07300000000000001,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h40": {
+        "frame": "board",
+        "box": [
+         [
+          -0.10800000000000001,
+          0.10700000000000001,
+          0.003000000000000001
+         ],
+         [
+          -0.092,
+          0.123,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h41": {
+        "frame": "board",
+        "box": [
+         [
+          -0.058,
+          0.10700000000000001,
+          0.003000000000000001
+         ],
+         [
+          -0.042,
+          0.123,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h42": {
+        "frame": "board",
+        "box": [
+         [
+          -0.008,
+          0.10700000000000001,
+          0.003000000000000001
+         ],
+         [
+          0.008,
+          0.123,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h43": {
+        "frame": "board",
+        "box": [
+         [
+          0.042,
+          0.10700000000000001,
+          0.003000000000000001
+         ],
+         [
+          0.058,
+          0.123,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "h44": {
+        "frame": "board",
+        "box": [
+         [
+          0.092,
+          0.10700000000000001,
+          0.003000000000000001
+         ],
+         [
+          0.10800000000000001,
+          0.123,
+          0.05500000000000001
+         ]
+        ]
+       },
+       "tray": {
+        "frame": "board",
+        "box": [
+         [
+          -0.15,
+          -0.19,
+          0.011
+         ],
+         [
+          0.15,
+          -0.13,
+          0.053
+         ]
+        ]
+       },
+       "slat": {
+        "frame": "board",
+        "box": [
+         [
+          -0.15,
+          0.13399999999999998,
+          0.075
+         ],
+         [
+          0.15,
+          0.214,
+          0.165
+         ]
+        ]
+       }
+      },
+      "class_prefix": {
+       "peg_red": "peg_red",
+       "peg_yellow": "peg_yellow",
+       "peg_blue": "peg_blue",
+       "peg_green": "peg_green",
+       "peg_white": "peg_white",
+       "clip_yellow": "clip_yellow",
+       "clip_red": "clip_red",
+       "clip_green": "clip_green",
+       "clip_blue": "clip_blue",
+       "clip_black": "clip_black"
+      }
+     }
+    },
+    {
+     "name": "thermo_mode",
+     "type": "BistableRocker",
+     "bind": {
+      "joint": "bedside_thermo_mode",
+      "spring": "bedside_thermo_mode",
+      "damping": "bedside_thermo_mode"
+     },
+     "params": {
+      "torque": 1.2,
+      "on_side": "hi",
+      "snap_s": 0.04
+     }
+    },
+    {
+     "name": "thermo",
+     "type": "AimThermometer",
+     "bind": {
+      "trigger": "bedside_thermo_trigger",
+      "probe": "bedside_thermo_probe",
+      "targets": {"tank_glass": "aquarium_front_glass"},
+      "sources": {"tank_glass": "aquarium.temp_c"},
+      "mode": "bedside_thermo_mode",
+      "screen": "bedside_thermo_screen_text",
+      "backlight": "bedside_thermo_backlight",
+      "screen_image": "bedside_thermo_screen",
+      "seat": "bedside_thermo_seat",
+      "dock": "bedside_thermo_dock_seat"
+     },
+     "params": {
+      "values": {},
+      "kinds": {"tank_glass": "object"}
+     }
+    },
+    {
+     "name": "tissue_box",
+     "type": "SheetDispenser",
+     "bind": {
+      "forces": [
+       "tissue_box_hold0",
+       "tissue_box_hold1",
+       "tissue_box_hold2"
+      ],
+      "welds": [
+       "tissue_box_hold0",
+       "tissue_box_hold1",
+       "tissue_box_hold2"
+      ],
+      "collide": [
+       "tissue_box_s0_sheet",
+       "tissue_box_s1_sheet",
+       "tissue_box_s2_sheet"
+      ],
+      "sheets": [
+       "tissue_box_s0_sheet",
+       "tissue_box_s1_sheet",
+       "tissue_box_s2_sheet"
+      ],
+      "park": {
+       "0": "tissue_box_s0_sheet_free",
+       "1": "tissue_box_s1_sheet_free",
+       "2": "tissue_box_s2_sheet_free"
+      },
+      "slot": "tissue_box_slot",
+      "access": {
+       "pack": "tissue_box_slot"
+      }
+     },
+     "params": {
+      "compartments": {
+       "pack": {
+        "tissue": 60
+       }
+      },
+      "release_force": 0.8,
+      "release_force_full": 1.3,
+      "full_count": 130,
+      "open_frac": 0.2,
+      "rearm": 0.11
+     }
+    },
+    {
+     "name": "cookie_tin_lid",
+     "type": "SeatedLid",
+     "bind": {
+      "lid": "bin_cookie_tin_lid_lid",
+      "seat": "bin_cookie_tin_seat"
+     },
+     "params": {
+      "tol": 0.0025,
+      "tol_deg": 4.0,
+      "off": 0.004
+     }
+    },
+    {
+     "name": "book_stand",
+     "type": "ReadingStand",
+     "bind": {
+      "back": "desk_book_stand_back",
+      "prop_tip": "desk_book_stand_prop_tip",
+      "base": "desk_book_stand_base",
+      "clips": {
+       "l": "desk_book_stand_clip_l",
+       "r": "desk_book_stand_clip_r"
+      },
+      "ledge": "desk_book_stand_ledge",
+      "book_tail": "seat_poems_book_tail",
+      "book_spine": "seat_poems_book_spine_mid",
+      "front": "seat_poems_book_front",
+      "leaves": {
+       "leaf1": "seat_poems_book_leaf1",
+       "leaf2": "seat_poems_book_leaf2",
+       "leaf3": "seat_poems_book_leaf3",
+       "leaf4": "seat_poems_book_leaf4",
+       "leaf5": "seat_poems_book_leaf5",
+       "leaf6": "seat_poems_book_leaf6"
+      }
+     },
+     "params": {
+      "slots": [
+       0.09845311859419763,
+       0.08324551253298668,
+       0.0651447573075761,
+       0.04495937675245308,
+       0.02370780895603289,
+       0.0025968442486018345
+      ],
+      "angles": [
+       30.0,
+       39.0,
+       48.0,
+       57.0,
+       66.0,
+       75.0
+      ],
+      "slot_z": 0.0165,
+      "pages_per_leaf": 50,
+      "dog_leaf": 3
+     }
+    },
+    {
+     "name": "pothos_saucer",
+     "type": "LiquidContainer",
+     "bind": {
+      "opening": "seat_saucer_opening"
+     },
+     "params": {
+      "capacity_l": 0.476,
+      "radius": 0.09,
+      "height": 0.0197,
+      "volume_l": 0.0,
+      "q_max": 0.1,
+      "c_dry": 30.0
+     }
+    },
+    {
+     "name": "pothos",
+     "type": "PottedPlant",
+     "bind": {
+      "opening": "seat_pothos_soil",
+      "drain": "seat_pothos_drain",
+      "leaves_ok": "seat_pothos_leaves_ok",
+      "leaves_droop": "seat_pothos_leaves_droop",
+      "leaves_wilt": "seat_pothos_leaves_wilt",
+      "soil_wet": "seat_pothos_soil_wet",
+      "saucer_opening": "seat_saucer_opening"
+     },
+     "params": {
+      "capacity_l": 1.726,
+      "radius": 0.0894,
+      "height": 0.146,
+      "volume_l": 0.904,
+      "temp_c": 18.0,
+      "c_dry": 1500.0,
+      "q_max": 0.1,
+      "species": "golden pothos",
+      "fc_l": 1.13,
+      "et_l_day": 0.16,
+      "wilt": 0.3,
+      "needs": 0.45,
+      "droop_h": 6.0,
+      "recover_h": 1.5,
+      "rot_h": 0.0,
+      "saucer": "pothos_saucer",
+      "speed": 1.0,
+      "droop0": 0.0
+     }
+    },
+    {
+     "name": "watering_can",
+     "type": "SpoutVessel",
+     "bind": {
+      "opening": "seat_watering_can_opening",
+      "spout": "seat_watering_can_spout_tip",
+      "root": "seat_watering_can_spout_root",
+      "stream": "seat_watering_can_stream"
+     },
+     "params": {
+      "capacity_l": 3.0,
+      "radius": 0.07,
+      "height": 0.198,
+      "volume_l": 0.0,
+      "temp_c": 15.0,
+      "c_dry": 200.0,
+      "q_max": 0.15,
+      "spout_bore": 0.0055,
+      "spout_q_max": 0.06
+     }
+    },
+    {
+     "name": "lamp_bedside_button",
+     "type": "SpringReturnButton",
+     "bind": {
+      "joint": "lamp_bedside_joint_powerButton_01_joint_00",
+      "spring": "lamp_bedside_joint_powerButton_01_joint_00",
+      "damping": "lamp_bedside_joint_powerButton_01_joint_00",
+      "frictionloss": "lamp_bedside_joint_powerButton_01_joint_00"
+     },
+     "params": {
+      "force": 6.0
+     }
+    },
+    {
+     "name": "lamp_bedside",
+     "type": "Lamp",
+     "bind": {
+      "button": "lamp_bedside_button.press_count",
+      "light": "lamp_bedside_bulb"
+     },
+     "params": {
+      "zones": {
+       "room": 5.0
+      }
+     }
+    },
+    {
+     "name": "night_light_switch",
+     "type": "BistableRocker",
+     "bind": {
+      "joint": "night_light_rocker0",
+      "spring": "night_light_rocker0",
+      "damping": "night_light_rocker0",
+      "frictionloss": "night_light_rocker0"
+     },
+     "params": {
+      "initial": "off",
+      "torque": 0.008
+     }
+    },
+    {
+     "name": "night_light",
+     "type": "Lamp",
+     "bind": {
+      "switch": [
+       "night_light_switch.on"
+      ],
+      "light": "night_light_glow"
+     },
+     "params": {
+      "zones": {
+       "room": 0.5
+      }
+     }
+    },
+    {
+     "name": "radio_band",
+     "type": "StopDetent",
+     "bind": {
+      "joint": "bedside_radio_band",
+      "spring": "bedside_radio_band",
+      "damping": "bedside_radio_band"
+     },
+     "params": {
+      "stops": [
+       0.0,
+       0.008
+      ],
+      "labels": [
+       "FM",
+       "AM"
+      ],
+      "torque": 0.6
+     }
+    },
+    {
+     "name": "radio_volume",
+     "type": "StopDetent",
+     "bind": {
+      "joint": "bedside_radio_volume",
+      "spring": "bedside_radio_volume",
+      "damping": "bedside_radio_volume"
+     },
+     "params": {
+      "stops": [
+       0.0,
+       0.47123889803846897,
+       0.9424777960769379,
+       1.413716694115407,
+       1.8849555921538759,
+       2.356194490192345,
+       2.827433388230814,
+       3.2986722862692828,
+       3.7699111843077517,
+       4.241150082346221,
+       4.71238898038469
+      ],
+      "labels": [
+       "off",
+       "1",
+       "2",
+       "3",
+       "4",
+       "5",
+       "6",
+       "7",
+       "8",
+       "9",
+       "10"
+      ],
+      "torque": 0.01
+     }
+    },
+    {
+     "name": "radio_tuning",
+     "type": "StopDetent",
+     "bind": {
+      "joint": "bedside_radio_tuning",
+      "spring": "bedside_radio_tuning",
+      "damping": "bedside_radio_tuning"
+     },
+     "params": {
+      "stops": [
+       0.0,
+       0.17453292519943295,
+       0.3490658503988659,
+       0.5235987755982988,
+       0.6981317007977318,
+       0.8726646259971648,
+       1.0471975511965976,
+       1.2217304763960306,
+       1.3962634015954636,
+       1.5707963267948966,
+       1.7453292519943295,
+       1.9198621771937625,
+       2.0943951023931953,
+       2.2689280275926285,
+       2.443460952792061,
+       2.6179938779914944,
+       2.792526803190927,
+       2.9670597283903604,
+       3.141592653589793,
+       3.3161255787892263,
+       3.490658503988659,
+       3.6651914291880923,
+       3.839724354387525,
+       4.014257279586958,
+       4.1887902047863905,
+       4.363323129985824,
+       4.537856055185257,
+       4.71238898038469
+      ],
+      "labels": [
+       "87.5",
+       "88.3",
+       "89.0",
+       "89.8",
+       "90.5",
+       "91.3",
+       "92.1",
+       "92.8",
+       "93.6",
+       "94.3",
+       "95.1",
+       "95.9",
+       "96.6",
+       "97.4",
+       "98.1",
+       "98.9",
+       "99.7",
+       "100.4",
+       "101.2",
+       "101.9",
+       "102.7",
+       "103.5",
+       "104.2",
+       "105.0",
+       "105.7",
+       "106.5",
+       "107.3",
+       "108.0"
+      ],
+      "torque": 0.005
+     }
+    },
+    {
+     "name": "railway_points_e",
+     "type": "StopDetent",
+     "bind": {
+      "joint": "rug_railway_lever_e_rot",
+      "spring": "rug_railway_lever_e_rot",
+      "damping": "rug_railway_lever_e_rot"
+     },
+     "params": {
+      "stops": [
+       -0.4276056667386107,
+       0.4276056667386107
+      ],
+      "labels": [
+       "main",
+       "station"
+      ],
+      "torque": 0.004
+     }
+    },
+    {
+     "name": "railway_points_w",
+     "type": "StopDetent",
+     "bind": {
+      "joint": "rug_railway_lever_w_rot",
+      "spring": "rug_railway_lever_w_rot",
+      "damping": "rug_railway_lever_w_rot"
+     },
+     "params": {
+      "stops": [
+       -0.4276056667386107,
+       0.4276056667386107
+      ],
+      "labels": [
+       "main",
+       "station"
+      ],
+      "torque": 0.004
+     }
+    }
+   ],
+   "zone": "room"
+  }
+ ]
+}

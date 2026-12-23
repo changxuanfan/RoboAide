@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h05-03
+  title: Watch the fish from bed
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h05-03
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-368c924c-da8d-5aa6-943b-04ede58839a3
+  persona: child
+  posture: h05-03
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-368c924c-da8d-5aa6-943b-04ede58839a3
+  service: H05-03
+  scene_state: h05-03
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-368c924c-da8d-5aa6-943b-04ede58839a3
+  base_seed: 60503
+  episodes: 1

@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-01
+  title: Get the rice cooker ready for later
+  scene: s02
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.21
+    - 2.46
+    - -98
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-5d5a3d93-08f5-56dc-9737-173e78b6fe87
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5d5a3d93-08f5-56dc-9737-173e78b6fe87
+  service: S02-01
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-5d5a3d93-08f5-56dc-9737-173e78b6fe87
+  base_seed: 50201
+  episodes: 1

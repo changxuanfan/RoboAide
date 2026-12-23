@@ -1,0 +1,51 @@
+meta:
+  schema_version: 1
+  id: s06-s06-13
+  title: One cup to cover, one to hand over
+  scene: s06
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 2.23
+    - 2.13
+    - -90
+    setup: nursery_glider_rx
+    nursery_service: S06-13
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-87688603-6628-5b35-9a67-3205905b2b2a
+  persona: mother
+  posture: nursery_glider_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-87688603-6628-5b35-9a67-3205905b2b2a
+  service: S06-13
+  scene_state: nursery_glider_rx
+  setup:
+    settle_s: 0.7
+    items:
+      cup_bamboo_body:
+      - 2.52
+      - 0.66
+      - 0.435
+      - 1
+      - 0
+      - 0
+      - 0
+      side_table_cup_cup:
+      - 3.205
+      - 0.235
+      - 0.5202
+      - 0
+      - 0
+      - 0
+      - 1
+    place:
+      side_table_cup_lid:
+      - 3.221
+      - 0.1
+      - 0.5194
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-87688603-6628-5b35-9a67-3205905b2b2a
+  base_seed: 50613
+  episodes: 1

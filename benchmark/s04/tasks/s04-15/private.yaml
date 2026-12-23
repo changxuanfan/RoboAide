@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-15
+  title: Clear the side of the toilet
+  scene: s04
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 1.04
+    - 1.67
+    - 288
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-58b78697-8016-44fc-b6d4-33dfa2195c99
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-58b78697-8016-44fc-b6d4-33dfa2195c99
+  service: S04-15
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-58b78697-8016-44fc-b6d4-33dfa2195c99
+  base_seed: 50415
+  episodes: 1

@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h05-05
+  title: A quiet story before bed
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h05-05
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-de169450-d0d5-5f07-94c8-170fcc4ccf76
+  persona: child
+  posture: h05-05
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-de169450-d0d5-5f07-94c8-170fcc4ccf76
+  service: H05-05
+  scene_state: h05-05
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-de169450-d0d5-5f07-94c8-170fcc4ccf76
+  base_seed: 60505
+  episodes: 1

@@ -24,45 +24,48 @@ import sys
 import time
 import uuid
 
-from . import rpc as _rpc
+from . import rpc
 
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")      # MCP revisions this server can speak; the client's choice is echoed
-RECONNECT_S = 3600.0                                        # how long a call waits for the simulation process to come back
+RECONNECT_S = rpc.TOOL_TIMEOUT_S  # the runner stops the tool earlier if recovery fails
 
 
 class Bridge:
     def __init__(self, path, workspace):
-        self.path, self.workspace, self.rpc = path, workspace, _rpc
+        self.path, self.workspace, self.rpc = path, workspace, rpc
         self.client = None
         self.parent = os.getppid()
 
-    def _connect(self, wait_s=0.0):
-        end = time.time() + wait_s
+    def _connect(self, deadline):
         while True:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
-                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 s.connect(self.path)
                 self.client = self.rpc.RobotClient(self.rpc.Channel(s), timeout=None)
                 return
             except OSError:
+                s.close()
                 if os.getppid() != self.parent:             # the model tool that started this server is gone: nobody waits for the answer
                     os._exit(0)
-                if time.time() >= end:
-                    raise self.rpc.Closed()
+                if time.monotonic() >= deadline:
+                    raise self.rpc.Closed() from None
                 time.sleep(1.0)
 
     def _do(self, fn):
         """Run one RPC; when the connection is lost, wait for the simulation process to come back and repeat it."""
-        first = True
+        deadline = time.monotonic() + RECONNECT_S
         while True:
+            if self.client is None:
+                self._connect(deadline)
             try:
-                if self.client is None:
-                    self._connect(0.0 if first else RECONNECT_S)
                 return fn(self.client)
             except self.rpc.Closed:
-                if not first:
+                # A replacement simulator can also crash. Replay the same call
+                # key across all attempts within one reconnection budget.
+                self.client.chan.close()
+                self.client = None
+                if time.monotonic() >= deadline or os.getppid() != self.parent:
                     raise
-                first, self.client = False, None
 
     def hello(self):
         return self._do(lambda c: c.hello())
@@ -97,8 +100,15 @@ def serve(bridge, stdin, stdout):
         except ValueError:
             send(dict(jsonrpc="2.0", id=None, error=dict(code=-32700, message="parse error")))
             continue
-        mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+        if not isinstance(msg, dict) or not isinstance(msg.get("method"), str):
+            send(dict(jsonrpc="2.0", id=None, error=dict(code=-32600, message="invalid request")))
+            continue
+        mid, method, params = msg.get("id"), msg.get("method"), msg.get("params", {})
         if mid is None:                                     # a notification (notifications/initialized, cancelled ...): nothing to answer
+            continue
+        if not isinstance(params, dict) or (method == "tools/call" and (
+                not isinstance(params.get("name"), str) or not isinstance(params.get("arguments", {}), dict))):
+            send(dict(jsonrpc="2.0", id=mid, error=dict(code=-32602, message="invalid parameters")))
             continue
         try:
             if method == "initialize":

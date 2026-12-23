@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-14
+  title: Put away my toothbrush after rinsing
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 3.04
+    - 2.15
+    - 180
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-3fe72fa7-44af-4fe2-94fc-c6655c8cfc19
+  persona: P2
+  posture: shower_seat_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-3fe72fa7-44af-4fe2-94fc-c6655c8cfc19
+  service: S04-14
+  scene_state: shower_seat_rx
+  setup:
+    settle_s: 1.5
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-3fe72fa7-44af-4fe2-94fc-c6655c8cfc19
+  base_seed: 50414
+  episodes: 1

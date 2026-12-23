@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-14
+  title: Unload the bowls and put the cups away
+  scene: s02
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.2
+    - 2.1
+    - 108
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-2eaaf742-5e02-5b90-94a5-6a5729879643
+  persona: P2
+  posture: old_person_table_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-2eaaf742-5e02-5b90-94a5-6a5729879643
+  service: S02-14
+  scene_state: old_person_table_rx
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-2eaaf742-5e02-5b90-94a5-6a5729879643
+  base_seed: 50214
+  episodes: 1

@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-02
+  title: Loosen the lid on the hawthorn jam
+  scene: s02
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 1.2
+    - 1.6
+    - 90
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-2b96df50-8e08-524f-971b-b3f63aebc4d6
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-2b96df50-8e08-524f-971b-b3f63aebc4d6
+  service: S02-02
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-2b96df50-8e08-524f-971b-b3f63aebc4d6
+  base_seed: 50202
+  episodes: 1

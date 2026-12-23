@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-10
+  title: Set out two mahjong tiles
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.983
+    - 1.68
+    - -15
+    resident: old_person/wc_coffee_rx@wc_coffee_east
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-522492fe-ff72-5f83-9ad4-fe028643b162
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-522492fe-ff72-5f83-9ad4-fe028643b162
+  scene_state: empty
+  service: S03-10
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-522492fe-ff72-5f83-9ad4-fe028643b162
+  base_seed: 50310
+  episodes: 1

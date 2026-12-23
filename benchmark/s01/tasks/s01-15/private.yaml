@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-15
+  title: Just the roll for now
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 0.95
+    - -1.85
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-199efff9-af8f-5bc5-aaf7-79e18fc9f291
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-ef5648cf-b256-51bc-ad07-3d362564e118
+  service: S01-15
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-74ba722f-a082-507a-865a-be3f3ad8031d
+  base_seed: 50115
+  episodes: 1

@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-11
+  title: Slice an egg for one-handed eating
+  scene: s02
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 3.05
+    - 3.25
+    - -20
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-2dc15608-f89f-5ce2-bc46-ae91ef4bfd1f
+  persona: P2
+  posture: old_person_table_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-2dc15608-f89f-5ce2-bc46-ae91ef4bfd1f
+  service: S02-11
+  scene_state: old_person_table_rx
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-2dc15608-f89f-5ce2-bc46-ae91ef4bfd1f
+  base_seed: 50211
+  episodes: 1

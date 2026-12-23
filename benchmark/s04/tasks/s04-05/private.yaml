@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-05
+  title: Sort the cleaning supplies
+  scene: s04
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 3.03
+    - 2.15
+    - 155.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-9acdb9a6-69d8-4c9a-b9fd-61fcaabd408c
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-9acdb9a6-69d8-4c9a-b9fd-61fcaabd408c
+  service: S04-05
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-9acdb9a6-69d8-4c9a-b9fd-61fcaabd408c
+  base_seed: 50405
+  episodes: 1

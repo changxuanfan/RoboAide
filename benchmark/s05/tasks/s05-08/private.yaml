@@ -1,0 +1,32 @@
+meta:
+  schema_version: 1
+  id: s05-s05-08
+  title: A light for my poetry book
+  scene: s05
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    s05_child: true
+    s05_child_place: bedfoot
+    robot_pose:
+    - 1.99
+    - 2.02
+    - -24
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-de0ebc4f-586d-56ee-b3ea-4bbf1ef91b0e
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-de0ebc4f-586d-56ee-b3ea-4bbf1ef91b0e
+  service: S05-08
+  scene_state: standing
+  switches:
+    bed_wall_lamp_rocker0: 'on'
+    night_light_switch: 'on'
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-de0ebc4f-586d-56ee-b3ea-4bbf1ef91b0e
+  base_seed: 50508
+  episodes: 1

@@ -1,167 +1,67 @@
-# Physics
+# Physics and contact checks
 
-The room is simulated with MuJoCo 4.0.1. This page lists the settings, explains what the room's own step function adds to the
-engine and why, and states what the simulation does not do well. The code is in `roboaide/physics/`.
+The [physics settings](../roboaide/physics/model.py) and [material rules](../roboaide/physics/materials.py) specify model choices, not universal measured properties. A render mesh is not necessarily a collision shape. Use the [contact table](../roboaide/physics/contacts.py) to distinguish live contacts from records retained when bodies sleep.
 
-## Engine settings
+| Setting | Source default | Interpretation |
+| --- | --- | --- |
+| Time step | 0.001 s | Simulated time per step, not wall-clock rate |
+| Convex collision tolerance | 1e-9 | Limits spurious torques at wheel contacts on large flat supports |
+| Integrator | Discrete | Supports the model’s flex settings |
+| Friction cone | Elliptic | Contact friction model, distinct from material coefficients |
+| Speculative contact | Enabled | Not a guarantee that every thin surface is impenetrable |
 
-Set in `roboaide/physics/model.py`.
+## When to inspect a run
 
-| Setting | Value | Reason |
-|---|---|---|
-| Time step | 2 ms | 1 ms gives the same results at half the speed; 4 ms makes sub-gram spring parts and stiff position actuators diverge |
-| Integrator | `discrete` | Needed for the elasticity of flexible bodies; contacts and joint limits are treated implicitly |
-| Friction cone | elliptic | Slip angle error 0.04 degree; with the pyramidal cone 0.3 to 1.5 degree, and grasps slip |
-| `impratio` | 30 | Creep of a loaded resting body is inversely proportional to it; at 100 grasps show false sideways sliding |
-| Solver | Newton, 100 iterations, tolerance 1e-15 | With 1e-8 the solver stopped early and the force on gram-scale parts jumped from step to step |
-| Default contact | `solref 0.005 1.5`, `solimp 0.99 0.999 0.001 0.5 2` | A 5 cm drop sinks 0.47 mm at most; over-damped, so a dropped object is at rest within a second |
-| Joint limits | 5 ms, damping ratio 1.5 | A door swung to its stop overshoots 0.3 degree |
-| Predicted contacts | on (`speculative`) | See below |
-| Sleeping | on with a real robot | Resting bodies are skipped; one thread and several threads give bit-identical results |
-| `margin`, `gap` | not used | Bodies would hover at the margin |
+In isolated tests, a small object briefly penetrated a thin drawer bottom after a short drop and passed through it after a harder impact. Overlapping support shapes trapped a light object in another test. A ladle striking a towel showed an unexplained rise in mechanical energy. These examples do not tell us how often a task is affected. Inspect the [path through the support](../workshop/docs/physics.md) and [energy around impact](../workshop/docs/collision-and-timing.md), not just the final pose.
 
-Movable objects use `condim` 4 or more, so that a pinched object does not swing down under its own weight.
+## Basin overflow
 
-### Materials
+The fixed bathroom vanity uses the capacity from its cavity table. The opening radius determines which streams it catches. Water above capacity runs off the front edge into the floor spill model. This approximates runoff without simulating a sheet of water on the counter. The floor model can affect friction, so overflowing episodes can evolve differently from older runs.
 
-Every geom has a material (`materials.py`). The material gives the friction coefficients and one of four contact classes.
+Older Motion files retain the spill locations that were recorded, including any water shown at bowl height outside the basin. Keep the original build for resuming an unfinished episode. A [compatible video export](motion-preview.md#check-a-different-installation) checks the recorded inputs and reuses their visual state.
 
-| Class | Used for | Time constant | `solmix` |
-|---|---|---|---|
-| hard | ceramic, glass, metal, stone, wood, hard plastic, cardboard | 5 ms | 1 |
-| rubber | rubber, soles, silicone, leather, skin | 8 ms | 3 |
-| soft | cloth shells, soft plastic | 10 ms | 5 |
-| cushion | foam, mattress, seat pads, pillows | 20 ms | 10 |
+## Robot commands and placement
 
-When two geoms touch, MuJoCo takes the larger friction and mixes the contact parameters by `solmix`: the softer side dominates,
-as two elastic bodies in series do. A few surfaces set `priority` 1 so that their own values are used (the bed deck under the
-mattress, glide pads, wheels). Objects lighter than 35 g use a slightly stiffer contact with a very high `solmix`, and free bodies
-lighter than 100 g get a floor on their rotational inertia; without these, gram-scale parts are pushed around by solver noise.
+TIAGo Dual starts each nine-roller wheel half a roller pitch (20°) from the single-roller balance point. This gives the parked wheel two supports. The placement code leaves the wheel free to roll during operation. For RB-Y1, each caster wheel has its centre of mass on the axle in its own local frame. Run `python -m pytest -m stress tests/test_robot_inertias.py` to check the compiled inertial frames and measure uncommanded motion on a level floor.
 
-## The step function
+G1 starts from a balanced joint configuration. Run `python -m tools.calibrate_g1_stance --engine rm` to reproduce the level-floor reference. During placement the controller checks that each foot carries at least 10 N on low static support. If a candidate fails this check, the clearance search can try another nearby point within its existing radius. Check both the first pose and the settled pose when changing floor geometry. A new stance can move a wrist camera even if the base target is unchanged.
 
-`physics/step.py` replaces `mj_step`. One step is:
+A new command for an occupied group preempts that action. Its old ID cannot stop the replacement. Each multi-group action and each batch stops its remaining groups on failure. Emergency stop applies to the robot as a whole. A stopped base can still roll, and a loaded arm can still move.
 
-1. decide whether predicted contacts are needed in this step;
-2. `mj_step1` (positions, collisions, velocities);
-3. regulate the friction of sliding contacts (the friction cap);
-4. contact hooks registered by other modules (the resident's skin, cloth);
-5. gyroscopic correction for small spinning objects;
-6. `mj_step2` (forces, constraint solve, integration);
-7. record the normal forces for the next step.
+* TIAGo follows controller trajectories for `home` and joint commands. An aborted trajectory fails the job. A hand with its drive off requires a positive `gripper` force before `home` or hand joint commands.
+* RB-Y1 base duration specifies the hold after acceleration. The action includes acceleration, the hold and braking. The reported wheel odometry translates the axle estimate to the base origin 228 mm behind the axle. Slip still affects that estimate. A persistent gravity compensation or impedance mode keeps a running job until stopped, canceled or replaced.
+* G1 checks the measured response to a posture command at the policy rate. A zero interpolation duration can still require time to settle. Its Dex3 gripper reports a projected clearance between finger groups. This can reach zero when the fingers wrap around an object. Check pressure on both sides. Reissuing the same opening keeps the live finger targets while updating the torque limit. Opening the hand, disabling its drive, stopping the job, pressing emergency stop or issuing a new hand pose ends that hold. For a flat plate, try a centre near `[0, 0.006, 0.018]` m in the end-effector frame with thickness along local y. Shape and approach affect contact.
 
-### Predicted contacts
+On all three robots, zero requested grip force disables the hand drive. A positive force restores it. The parallel grippers start new moves from measured finger travel, including after contact or a period with drive disabled. Their reported force estimates motor effort, which can also be present during free motion. G1 estimates grip pressure from its contact sensors. The grip setting controls the motor limit, and contact peaks can exceed the requested value. These simulation settings have no real-world safety calibration.
 
-With `speculative` on, the engine adds a contact before two surfaces touch whenever they would pass through each other within the
-step, and gives it an effective distance such that the solver stops the approach within that step. Without it thin things are
-passed through: of 6,520 test cases (every kind of object thrown at a 5 mm shelf and at the floor at 1 to 6 m/s, and a 20 mm
-hard ball thrown at its thinnest part) 553 pass through, in 216 of 352 kinds of object. With it, 24 cases in 6 kinds.
+### Reproducing a grasp check
 
-A smaller time step is not a substitute. At 1 ms and 0.5 ms more cases pass through (39 and 150 with predicted contacts on),
-because stopping a body takes the contact's time constant, not one step, and the engine predicts less often when a step moves a
-body less.
+From a checkout with the robot sources and simulation dependencies installed, run `python -m tests.robot_grasp_check --engine rm` or select `--engine official` in a fresh process. Add `--robot g1`, `--robot tiago_dual` or `--robot rby1a` for one model. The check runs without a renderer and prints one JSON record per trial.
 
-Predicted contacts cost time, so the step function switches them on only in steps where some pair is moving fast enough to need
-them (`spec_needed`): half the thinnest half-thickness per step.
+The [test](../tests/robot_grasp_check.py) uses free 50 g plates, 80 mm wide and 24 mm deep. Each hand closes at a requested 10 N around a plate supported for two seconds by a compliant fixture. After removing the fixture, the test waits one second, repeats the close request under a new action ID, commands a −0.15 rad change on the first arm joint, then opens the hand. It checks both sides of the plate using MuJoCo contact forces, tracks the plate relative to the hand, and checks the action records. Each model also runs a control trial with the hand left open.
 
-### The friction cap
+The parallel grippers take plates 10, 20, 30.8, 40, 60 and 80 mm thick at the end-effector origin. The thickness axis is local x on RB-Y1 and local y on TIAGo. G1 uses the four thinner plates. For 30.8 and 40 mm the test uses the fingertip offset above. The 10 and 20 mm plates can slip at that placement. The test instead centres them at `[0, 0.012, 0.018]` m, with local z increased to 0.021 m for the right hand on the 10 mm plate. It rotates those thin plates by 0.3 rad about local x. These are selected test placements. A different approach, surface, weight or load direction can change retention and peak forces.
 
-An object's collision shape is usually many convex pieces. Each piece that touches the support forms its own contact, and the
-engine's friction constraint acts per contact. The result is too much friction while sliding is being stopped, in a way that
-depends on how the shape was cut: a 1 kg box cut into 4, 10 or 30 pieces coasts 1.7, 4.5 or 13 times the correct distance when
-the per-contact bound is estimated per piece, and stops dead when it is not bounded at all.
+## Rest and reactivation
 
-The cap gives every sliding contact a friction damping such that the deceleration it asks for does not exceed what Coulomb
-friction can deliver to the whole object: the sum of mu times normal force over all contacts of the object's kinematic tree,
-divided by the tree's mass, times 2 (`CAP_KAPPA`). The sum is a running average over 20 ms (`CAP_TAU_N`). Contacts slower than
-1 mm/s (`CAP_V_STICK`) are left to the engine, so static friction is unchanged. The cap only ever softens.
+Ten objects set `sleep_tolerance` on the free root in their own `object.json`. The first two body user slots hold a marker and the tolerance. When these roots are counting down to sleep and the scene tolerance is looser, the project step delays sleep while a linear or radius-weighted angular component reaches 1 mm/s.
 
-**Predicted contacts are an exception.** A predicted contact carries a normal force of tens of kilonewtons for one step. If the
-cap softens its friction, that force acts with almost no tangential resistance: an eyeglass case falling askew into a wastebasket
-threw the 600 g basket (25.8 J in one step). The cap therefore leaves a predicted contact alone when an object lighter than 5 kg
-takes part in it (`CAP_SKIP_MAX_MASS`). It keeps regulating predicted contacts between heavy objects and the room: when a 14 kg
-machine lands on one of its own casters or knobs, the engine's full friction on that predicted contact flings the small part
-about its own joint, and the softer friction prevents that.
+Articulated chains can nearly stop for an instant when they reverse direction. The step checks the speed of individual links before putting those chains to sleep. A freely rolling sphere or cylinder with a single collision shape also gets a support check near the end of the sleep countdown. Gravity can keep driving it on a slope. Braced objects, compound shapes and very small residual accelerations need separate tests.
 
-| | Cap on every contact | Cap leaves predicted contacts with a light object alone (current) |
-|---|---|---|
-| Energy gained in the wastebasket case, from the identical state before it | 33.6 J in three steps | 0 |
-| Oxygen concentrator, 32 drop cases | none diverges | none diverges, identical results |
-| Pass-through cases of 6,520 | 21 | 24 |
+Contact, force and device changes can wake a tree. Some measuring devices need continuous force updates even when they look still. Test settling, a fresh wake without applied force, and motion after removing a small load separately. An unchanged pose during sleep alone says little about residual motion.
 
-### Gyroscopic correction
+## Thin supports and impact replay
 
-For a free body the engine adds the exact derivative of the gyroscopic force only when the body has no jointed parts. A small
-object with a joint (a remote control with buttons, nail clippers, glasses with hinged temples) that spins fast gains energy from
-the explicit treatment. For free trees with joints, lighter than 5 kg and spinning faster than 5 rad/s, the step function applies
-the implicit correction itself.
+On selected supports such as drawer floors, shelves, the high chair tray and the washer cover, the model estimates how far each approaching contact might travel before viscous damping slows it. The estimate adds existing compression to the approach speed times half the contact time constant. Normally the reference distance is the panel half-thickness. When a body with a single geometry hits a marked rigid panel or backed liner, use the geometry's smallest local bounding-box dimension, clipped to 50–100% of that reference distance. A small protrusion on a compound body leaves the reference distance unchanged. Thin pieces can then decelerate before full burial. Rugs retain their original response. Extra damping increases smoothly between 80% and 100% of the chosen distance for approach speeds above 0.3 m/s. The reference spring stays unchanged. The solver still integrates the motion at 1 ms. The supported kitchen towel uses a separate contact class to reduce conflicting loads between its pieces.
 
-### Checkpoints
+The panel response uses the first two geometry user fields for opt-in and runs in [the project step](../roboaide/physics/step.py). Calling MuJoCo directly omits this part of the contact model. Fast impacts can produce higher peak forces and different rebounds. Check the force impulse as well as the peak. These settings have no real-world safety calibration.
 
-A checkpoint (see [running.md](running.md)) wakes every sleeping body and recomputes the derived quantities, so the room that goes
-on and a room restored from the checkpoint hold identical state. An episode resumed from a checkpoint is bit-identical to the
-uninterrupted one; this is tested for all four robots in the full room (`tests/robots/test_resume_in_room.py`). Because waking
-changes what the next steps compute, the moments at which checkpoints are taken (the end of a tool call, five simulated seconds
-apart) follow from the simulated time alone.
+With the matching asset pack and simulation dependencies, run `python -IB tools/check_contact_response.py` from the checkout. Add `--engine rm` to select RM. The [isolated regression](../tools/check_contact_response.py) checks for complete burial and transit through the drawer floor, opposing loads on the washer and mechanical energy gain after a recorded ladle contact. Additional drops test the high chair, two storage units, the scale, rugs and a folding ramp. The report distinguishes an object passing through a support from simultaneous opposing forces that can trap it inside. These controlled tests use specific release heights and orientations. Other drops can behave differently.
 
-### Devices and sleeping bodies
+## Contacts during a run
 
-The engine does not notice a changed model parameter, so a sleeping body would not react when a device releases a brake, lets a
-catch go, switches a collision or moves a spring's rest position. When a device writes such a value and the body it acts on is
-asleep, the whole room is woken once. When that body is awake nothing else is woken: it computes the next step with the new value,
-and what touches it is awake with it. An air conditioner moves its louvre in small steps for three seconds; waking the room at
-each of them would keep the whole room computing for that long.
+The engine resolves contacts at its normal step. Physical switches and other devices can read the contact table, including retained contacts for sleeping bodies. The recorder keeps the resulting motion at 20 Hz. It does not archive a contact graph or forces for each step. A video can show an impact or displacement, but a brief contact between frames can be invisible. See [recordings](recordings.md) for numerical instability and interruption handling.
 
-## What the simulation does not do well
+## Wheelchair contact
 
-- **Impacts sink in.** A contact is a critically damped spring with a 5 ms time constant. A body hitting a surface sinks about
-  2 mm per m/s of impact speed for a few milliseconds. A 12 g cork flicked at 3 m/s dips 14 mm into the table and comes back.
-  Dropped from 0.3 to 0.5 m onto a 12 mm board (2.4 to 3.1 m/s), the movable objects sink 5 mm at the median; cloth,
-  soft packs and cushions sink 12 to 24 mm before they come back.
-- **No bounce.** Hard things do not rebound; real ceramic and metal have a restitution of 0.2 to 0.5.
-- **One friction coefficient.** Static and kinetic friction are equal and do not depend on speed, pressure or moisture.
-- **Resting depth does not depend on weight.** Mattresses and seat pads do not give under load.
-- **Very thin shapes.** Collision shapes thinner than 1 mm are unreliable; a 0.3 mm card dropped from 20 cm passes a 5 mm board.
-- **A thing that lands corner first can pass a thin plate.** It sinks deeper than a thing landing flat, about 3.4 mm for every
-  m/s, and once its corner has come out under the plate it is pushed on through. A 7.5 mm bar of chocolate dropped corner first
-  onto a free 12 mm board sinks 8 mm from 0.3 m and 13 mm from 0.4 m, and goes through from 0.5 m (3.1 m/s) and from 0.6 m; the
-  wheelchair's cushion dropped the same way from 0.5 m ends with a corner 10 mm inside the board. Smaller steps do not change
-  this (with every step cut in four the bar sinks 10.7 mm from 0.5 m and goes through from 0.8 m): it is the softness of the
-  contact, not the step. What helps is thickness under the plate, so thin supports are thicker than they look where there is
-  room: the 3 and 4 mm bottoms of the desk drawers have 15 and 18 mm of collision shape underneath.
-  The 9 mm top of the bedside table has 25 mm underneath in the same way, and the 23 mm top of the shoe bench 12 mm (as much as the things in its drawer leave).
-  In the room itself (`tests/stress/room.py`: 173 kinds of object dropped on 20 supports, 8,961 drops): from 0.5 m and from 1 m
-  nothing passes a support or stays inside one. From 1.5 m (5.4 m/s) one kind does, a 20 g spool of thread: it goes through the
-  desk's 29 mm top and ends 26 mm inside the top of the shoe bench. The kinds that passed real supports from 1 m or less are not
-  in the room: seed shells of 0.05 g, a 3 mm emery board, a 0.4 g shirt button, the bar of chocolate.
-- **Creep.** A body resting under a sideways load creeps until it falls asleep: about 0.001 mm/s for ordinary objects, up to
-  0.5 mm/s for a light object (under 35 g) lying on an edge, and 0.2 mm/s for a book leaning in a stack. With sleeping on these
-  come to rest within a second and move again only while something else in their contact group is being moved. The resident in bed
-  is part of the bed's contact group: while a robot touches the bed or anything on it, his head creeps about 0.7 mm per minute when
-  he is half reclined (0.2 mm lying flat); left alone, the group sleeps and he does not move at all.
-- **Light parts are heavier than real.** Some gram-scale parts carry more mass or inertia than the real thing, for stability.
-- **Cloth is rigid shells and proxies**, apart from the pieces modelled as flexible bodies. Liquids are quantities, not fluid: a
-  volume per vessel, a volume per wet patch. The picture shows them as a level in the vessel (drawn as a cylinder, not slanted
-  when the vessel is tilted), a film where spilled and a straight stream while pouring.
-- **Heavy things landing on their own small parts.** Predicted contacts stop the whole object within one step through whatever
-  touches first. The oxygen concentrator (14 kg, with casters, a knob and a 24-segment power cord) has little margin here: in its
-  drop tests joints overshoot their limits by up to 5.5 times the tolerance, and changes to the contact handling have made
-  single cases diverge. If the engine reports a numerical failure the episode ends with `sim_unstable` and is void.
-- **Small light things pushed fast.** The exception for predicted contacts (see the friction cap) has a cost: for a few seconds an
-  object can have some contacts regulated by the cap and some not. About ten kinds of small object (nuts, a jujube, an apple core,
-  a tube of ointment, a pencil) regain 0.5 to 1.5 times their kinetic energy once while rolling after a hard push; a pencil shows
-  12 times, and a paper print slides 1.4 m. Without the exception these do not occur, but the wastebasket case above does.
-- **Slamming.** Every limited joint was driven against both stops three times with up to 60 N or 10 N·m. Two things came out.
-  A door of 1.9 kg (the desk's) that reaches its closed stop faster than about 14 rad/s (4 m/s at its edge, beyond what the robots
-  can do) is thrown back with a large gain of energy, and the engine reports a numerical failure; at 14 rad/s and below nothing
-  happens. A light lid (the glasses case, the hearing-aid case) that is slammed shut at 10 to 20 rad/s while pushed with
-  0.75 N·m (8 times the torque of the glasses case's own spring) overshoots its stop by 3 to 11 degrees, wedges in the box and
-  comes back at about half a degree per second. The glasses case closing by its own spring (10.8 rad/s) overshoots 0.4 degree
-  and ends closed; pushed slowly with 0.75 N·m it stops at the limit.
-- **Three objects without self-collision.** The parts of one object normally collide with each other, except the pairs listed per
-  object in `benchmark/s01/data/selfcollide.json`. The mop, the mop bucket and the folded walker's locks are not in that table: their
-  own parts do not collide with each other and are held by their joints alone (building these tasks prints a warning saying so).
-- **Round things roll for a long time.** A lamp or a pail lying on its side rocks and rolls for more than six seconds after a
-  drop; its energy only falls. Rolling resistance is one small coefficient.
-- **Tilting the room by 15 degrees** (a stress test beyond the 10 degrees the room is required to survive) still produces an
-  occasional small energy gain (4.5 J on a tray in one of four directions).
+The rear rolling cylinders use a dedicated floor collision bit. The room and apartment builders also update the body masks after changing geometry masks. In S02 and S04 this can raise the wheel axes by about one millimetre relative to older openings where smaller rim pieces carried the load. Compare older trajectories with their matching scene setup.

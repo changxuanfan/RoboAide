@@ -2,8 +2,8 @@
 
 The tool runs its own agent loop, keeps its own session file and manages its own prompt cache. We give it three things and nothing
 else: the text of the task, one MCP server with the robot's tools (agent/tool_server.py), and an empty working directory. Its
-built-in tools (shell, file editing, web search, sub-agents) are switched off. We never write into its session files; when an
-episode ends its session file is copied into the episode folder (`model_session/`).
+built-in tools (shell, file editing, web search, sub-agents) are switched off. We never write into the CLI's session files. The runner may copy
+Claude Code session files into `model_session/`; it does not copy Codex session files.
 
 Each tool is described by a small class with the same methods:
     prepare(binary, folder)   whatever must exist before the first start (Codex: a model catalog without sub-agents)
@@ -16,10 +16,10 @@ Each tool is described by a small class with the same methods:
                        {"event": "waited", "seconds": x}                                                      a retry wait reported by the tool
                        {"event": "end", "ok": bool, "detail": ..., "totals": {...}}                           the tool's own verdict; totals,
                                                                                 when given, are the token counts of the whole run of the process
-    session_files(home, cwd, session_id)   the files of a session, to copy into the episode folder
+    session_files(cwd, session_id)   locate session files; the runner only calls this for Claude Code
 
-The flags are exercised without a model by the stand-in in tests/harness/fake_model_tool.py. They were run against the real tools
-with Claude Code 2.1.316, 2.1.332 and 2.1.333 and Codex 0.165.0 and 0.172.0 (the last pair on Node 26.14, the earlier ones on Node 22.12). Two things seen there:
+The Codex launch path was exercised with CLI 0.178.0 and gpt-6.3-astra. Earlier integration tests used Claude Code
+2.1.316, 2.1.332 and 2.1.333. Two details affect the adapters.
   - Claude Code's stream reports a request's output tokens as they stood when the response began; the final `result` line has the
     true totals, which is why the runner waits for it.
   - Codex gives current models one built-in tool, `exec` (JavaScript in a sandbox that has no file system, no network and no process
@@ -31,16 +31,24 @@ import json
 import os
 import sys
 
+from .rpc import TOOL_TIMEOUT_S
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SERVER_NAME = "robot"
-TOOL_TIMEOUT_S = 172800           # a single tool call may simulate for a long time: the model tool must not give up on it
 KEEP_ENV = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "TERM", "TZ", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY")
+
+
+def _model_home(home, key):
+    # Personal login can use a custom path. Resolve before changing to the neutral directory.
+    path = home or os.environ.get(key)
+    return os.path.abspath(path) if path else None
 
 
 def bridge_command(socket_path, workspace, python=None):
     """The command with which a model tool starts the robot's MCP server. -I: no PYTHON* variables, no user site, no current folder."""
-    boot = "import sys; sys.path.insert(0, %r); from roboaide.harness.agent import tool_server; sys.exit(tool_server.main())" % ROOT
-    return [python or sys.executable, "-I", "-c", boot, "--socket", socket_path, "--workspace", workspace]
+    boot = ("import os, sys; os.environ.pop('CODEX_HOME', None); os.environ.pop('CLAUDE_CONFIG_DIR', None); "
+            "sys.path.insert(0, %r); from roboaide.harness.agent import tool_server; sys.exit(tool_server.main())" % ROOT)
+    return [python or sys.executable, "-I", "-B", "-c", boot, "--socket", socket_path, "--workspace", workspace]
 
 
 def opening_texts(hello):
@@ -52,8 +60,7 @@ def opening_texts(hello):
     none = prompt("agent/none")
     lineup = any(t.get("name") == "robot" for t in hello.get("tools", []))       # the four robots have one tool named robot; the test stand-in has skills
     system = prompt("system" if lineup else "system_standin", opening=task["opening"], rules="\n".join("- " + r for r in task.get("house_rules", [])) or none,
-                    manual=task.get("manual") or none, scene=task.get("scene_brief") or none, cameras=_cameras_text(task.get("cameras")),
-                    scoring=task.get("scoring_rules") or none)
+                    manual=task.get("manual") or none, scene=task.get("scene_brief") or none, cameras=_cameras_text(task.get("cameras")))
     first = prompt("agent/instruction", instruction=task["instruction"]) if task.get("instruction") else prompt("agent/no_instruction")
     first += "\n" + prompt("agent/budget", hours=f"{task['budget']['time_s'] / 3600:g}")
     return system, first
@@ -72,7 +79,8 @@ class ClaudeCode:
     name = "claude_code"
 
     def __init__(self, spec, home=None):
-        self.spec, self.home = spec, home                   # home: CLAUDE_CONFIG_DIR, or None for the user's own (~/.claude)
+        self.isolated = bool(home)
+        self.spec, self.home = spec, _model_home(home, "CLAUDE_CONFIG_DIR")
 
     def command(self, system, socket_path, workspace, cwd, session_id=None, resume=False, binary="claude"):
         """socket_path None: no robot server at all (probe())."""
@@ -95,7 +103,9 @@ class ClaudeCode:
     def environment(self):
         # A key in the environment would silently take precedence over the subscription login and be billed: it is passed only when
         # the model entry names it (api_key_env).
-        keys = ("CLAUDE_CODE_OAUTH_TOKEN",) + ((self.spec["api_key_env"],) if self.spec.get("api_key_env") else ())
+        keys = () if self.isolated else ("CLAUDE_CODE_OAUTH_TOKEN",)
+        if self.spec.get("api_key_env"):
+            keys += (self.spec["api_key_env"],)
         env = {k: os.environ[k] for k in KEEP_ENV + ("HOME", "XDG_CONFIG_HOME") + keys if k in os.environ}
         # Tool calls may run long and return images: no idle timeout, a generous call timeout, and an output limit above the size
         # of a few images (over the limit a result is written to a file instead of being shown to the model).
@@ -115,6 +125,8 @@ class ClaudeCode:
         try:
             d = json.loads(line)
         except ValueError:
+            return None
+        if not isinstance(d, dict):
             return None
         t = d.get("type")
         if t == "system" and d.get("subtype") == "init" and d.get("session_id"):
@@ -148,8 +160,13 @@ class ClaudeCode:
 
     def session_files(self, cwd, session_id):
         home = self.home or os.path.join(os.path.expanduser("~"), ".claude")
-        slug = "".join(ch if ch.isalnum() else "-" for ch in os.path.abspath(cwd))      # how Claude Code names a project folder
-        return sorted(glob.glob(os.path.join(home, "projects", slug, session_id + "*")))
+        found = set()
+        # how Claude Code names a project folder: from its working folder as the process sees it, i.e. with symbolic links resolved;
+        # the folder as given is tried too
+        for path in dict.fromkeys((os.path.realpath(cwd), os.path.abspath(cwd))):
+            slug = "".join(ch if ch.isalnum() else "-" for ch in path)
+            found.update(glob.glob(os.path.join(home, "projects", slug, session_id + "*")))
+        return sorted(found)
 
 
 class Codex:
@@ -159,7 +176,7 @@ class Codex:
            "plugins", "memories", "sleep_tool", "goals", "hooks", "skill_search", "tool_suggest")
 
     def __init__(self, spec, home=None):
-        self.spec, self.home = spec, home                   # home: CODEX_HOME, or None for the user's own (~/.codex)
+        self.spec, self.home = spec, _model_home(home, "CODEX_HOME")
         self.catalog = None
 
     def prepare(self, binary, folder):
@@ -189,8 +206,9 @@ class Codex:
             cfg.append(f"model_reasoning_effort={json.dumps(str(self.spec['effort']))}")
         if self.catalog:
             cfg.append(f"model_catalog_json={json.dumps(self.catalog)}")
-        cmd = [binary, "exec"] + (["resume", session_id] if resume else [])
-        cmd += ["--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", self.spec["model"], "-s", "read-only"]
+        # --sandbox belongs to exec, not the resume subcommand (Codex 0.178 rejects it after resume).
+        cmd = [binary, "exec", "-s", "read-only"] + (["resume", session_id] if resume else [])
+        cmd += ["--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-m", self.spec["model"]]
         if not resume:
             cmd += ["-C", cwd]
         for f in self.OFF:
@@ -213,6 +231,8 @@ class Codex:
         try:
             d = json.loads(line)
         except ValueError:
+            return None
+        if not isinstance(d, dict):
             return None
         t = d.get("type")
         if t == "thread.started" and d.get("thread_id"):
@@ -254,6 +274,7 @@ def probe(spec, binary, home=None, timeout_s=300):
     import subprocess
     import tempfile
     import time
+
     from .util import text as fixed
     tool = make(spec, home)
     folder = tempfile.mkdtemp(prefix="gr-probe-")

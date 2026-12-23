@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-07
+  title: Set up the lotion and nail brush on my right
+  scene: s04
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.45
+    - 1.38
+    - 318.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-a959fecd-5be2-4fdb-9773-48b8d03fc799
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-a959fecd-5be2-4fdb-9773-48b8d03fc799
+  service: S04-07
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-a959fecd-5be2-4fdb-9773-48b8d03fc799
+  base_seed: 50407
+  episodes: 1

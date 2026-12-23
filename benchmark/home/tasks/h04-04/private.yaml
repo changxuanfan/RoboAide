@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h04-04
+  title: Clear the way to the living room
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h04-04
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4da6244b-34f4-4a24-9cfa-1cad1a3977de
+  persona: P2
+  posture: h04-04
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4da6244b-34f4-4a24-9cfa-1cad1a3977de
+  service: H04-04
+  scene_state: h04-04
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4da6244b-34f4-4a24-9cfa-1cad1a3977de
+  base_seed: 60404
+  episodes: 1

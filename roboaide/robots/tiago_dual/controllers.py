@@ -89,6 +89,7 @@ class JointTrajectoryController:
         start = self.desired.copy()
         start_vel = self.desired_vel.copy()
         self.traj = dict(t0=self.clock(), times=[0.0] + times, pos=[start] + pos, vel=[start_vel] + vel, cubic=all(v is not None for v in vel))
+        self.owner = None
         self.result = dict(error_code=None, error_string="", state="executing")
         return dict(accepted=True)
 
@@ -234,6 +235,9 @@ class OmniDriveController:
     def limit_command(self, v):
         """Applies only the velocity limits (per axis + combined), not the acceleration limits. Returns the limited values."""
         lo, hi, _, _ = self.limits()
+        return self._limit_velocity(v, lo, hi)
+
+    def _limit_velocity(self, v, lo, hi):
         v = np.clip(np.asarray(v, float), lo, hi)
         moving = tuple(ax for ax, x in zip("xyz", v) if abs(x) > 1e-9)
         cap = self.config.get("space", {}).get("".join(moving)) if len(moving) >= 2 else None
@@ -249,9 +253,9 @@ class OmniDriveController:
     def update(self, dt):
         """Returns the four wheel speeds (front left, front right, rear left, rear right, rad/s)."""
         target = np.zeros(3) if self.timed_out() else self.target
-        target = self.limit_command(target)
+        lo, hi, acc_lo, acc_hi = self.limits()
+        target = self._limit_velocity(target, lo, hi)
         self.limited = target
-        _, _, acc_lo, acc_hi = self.limits()
         self.current = self.current + np.clip(target - self.current, acc_lo * dt, acc_hi * dt)
         wheels = self.inverse(*self.current)
         if self.wheel_max is not None:
@@ -268,11 +272,15 @@ class OmniDriveController:
 
     def forward(self, w):
         """Wheel speeds -> body velocity (odometry)."""
+        return np.array(self.forward_components(w))
+
+    def forward_components(self, w):
+        """Same wheel order for encoder increments and wheel velocities."""
         c = self.config
         k = c["wheel_pair_separation"] / 2 + c["wheel_separation"] / 2
         r = c["wheel_radius"]
         fl, fr, rl, rr = w
-        return np.array([(fl + fr + rl + rr) / 4, (-fl + fr + rl - rr) / 4, (-fl + fr - rl + rr) / (4 * k)]) * r
+        return (fl + fr + rl + rr) / 4 * r, (-fl + fr + rl - rr) / 4 * r, (-fl + fr - rl + rr) / (4 * k) * r
 
     def busy(self):
         return not self.timed_out() and bool(np.any(self.target != 0)) or bool(np.any(np.abs(self.current) > 1e-6))

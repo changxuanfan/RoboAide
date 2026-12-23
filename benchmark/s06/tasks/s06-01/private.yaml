@@ -1,0 +1,39 @@
+meta:
+  schema_version: 1
+  id: s06-s06-01
+  title: One free hand
+  scene: s06
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 2.3
+    - 2.1
+    - 90
+    setup: nursery_changing_rx
+    nursery_service: S06-01
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-234460a3-16a9-58ae-8272-bf10683c39cb
+  persona: mother
+  posture: nursery_changing_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-234460a3-16a9-58ae-8272-bf10683c39cb
+  service: S06-01
+  scene_state: nursery_changing_rx
+  setup:
+    settle_s: 0.7
+    clear_chair: true
+    items:
+      pacifier_body:
+      - 2.769654
+      - 2.7403875
+      - 0.59154
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-234460a3-16a9-58ae-8272-bf10683c39cb
+  base_seed: 50601
+  episodes: 1

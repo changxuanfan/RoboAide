@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-11
+  title: Bring me the two cases from the mirror cabinet
+  scene: s04
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.69
+    - 1.17
+    - 315.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-462bda68-bd59-4216-b164-6ba5ab729aa0
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-462bda68-bd59-4216-b164-6ba5ab729aa0
+  service: S04-11
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-462bda68-bd59-4216-b164-6ba5ab729aa0
+  base_seed: 50411
+  episodes: 1

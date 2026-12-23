@@ -1,0 +1,5 @@
+instruction: I want to keep making shapes. Leave the peg on the board where it is and use three more to make the smallest
+  square you can. Save one in the tray for me. Then clear the abacus and show me how many pegs are in the square.
+opening: I'm by the pegboard. The abacus is still showing my last number.
+tool_profile: standard
+observation: camera

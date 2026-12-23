@@ -1,82 +1,120 @@
-# RoboAide
+<h1 align="center">RoboAide: Benchmarking Robot-Use Agents<br>for Everyday Care at&nbsp;Home</h1>
 
-RoboAide is a benchmark for language models that drive a robot to help a person who needs assistance. A model is given a caregiver's note, the
-robot's own low-level tools and the robot's own cameras, and has to carry out the task in a simulated room with a physical,
-passive resident in it. The first scene, S01, is a single care room with 12 tasks and four robots.
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/readme/hero-still.jpg">
+    <source type="image/avif" srcset="docs/media/readme/hero.avif">
+    <img width="100%" src="docs/media/readme/hero.webp" alt="An older adult and a child in separate scenes. A bottle handoff, six rooms with selected collision shapes and 55 objects in motion illustrate the simulated home.">
+  </picture>
+</p>
 
-- Physics: MuJoCo 4, one furnished room with about 1,000 movable bodies, working devices (bed, wheelchair, walker, oxygen
-  concentrator, kettle, thermometer, call system, doors, curtains, ...) and a resident modelled as an articulated body
-  that is never driven by a model.
-- Images: the robot's own cameras, rendered with Blender Cycles.
-- Robots: Hello Robot Stretch 3, PAL TIAGo++, Rainbow Robotics RB-Y1 and Unitree G1, each with the interface of the real robot.
-  There are no skill-level tools; a model commands joints, base velocities and grippers. See [docs/robots.md](docs/robots.md).
-- Harness: the model runs in its own command-line tool (Claude Code or Codex). The robot's tools reach it as one MCP server.
-  Every episode is recorded so that it can be replayed, resumed after an interruption and graded again.
+**Can a robot help without taking over?** RoboAide tests how robot-use agents (RUAs) carry out everyday requests from older adults, children and caregivers. A language model decides where to look through a robot’s cameras and how to move its base, arms and hands.
 
-## Tasks
+**120 tasks in one home** · 90 single-room · 30 cross-room · 40 per robot
 
-| Task | What the note asks for | Resident |
-|---|---|---|
-| `asleep-tv-ac-ceiling` | He fell asleep with the TV, the air conditioner and the ceiling light on: settle the room for the night | lying, asleep |
-| `breakfast-table-cabinet` | Bring the breakfast tray from the low cabinet to him on the overbed table | half reclined |
-| `call-button-blocked` | The call button fell to the floor and the overbed table is in the way | lying |
-| `fetch-cup-right-hand` | Open the lidded cup, set it at his right hand, then pour water from the vacuum flask | half reclined |
-| `find-glasses-empty-case` | Find his glasses; the case in the drawer is empty | in the armchair |
-| `forehead-temperature-fever` | Take his forehead temperature, report it, call the nurse and bring water | half reclined |
-| `morning-curtain-bed-glasses` | Curtains half open, head of the bed up, glasses within reach | lying |
-| `night-oxygen-heater` | Check the oxygen concentrator and move the fan heater away | half reclined |
-| `spilled-tea-kettle` | Mop up the spilled tea, boil water and make a fresh mug | in the armchair |
-| `tidy-bedside-replace-tissues` | Tidy the bedside table and put out a new box of tissues | half reclined |
-| `walk-to-window-folded-walker` | Clear his way, unfold and latch the walker, park it in front of him | on the edge of the bed |
-| `wheelchair-out-the-door` | Push him in his wheelchair out of the room | in the wheelchair |
+[Browse the six rooms](docs/benchmark.md#room-guide) · [120 requests on Hugging Face](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/data90/__benchmark__/requests-v3/requests.jsonl) · [Get started](#run-the-public-version) · [Workshop](workshop/README.md)
 
-An episode ends when the model calls `done`; it is graded then. S01 is a public development set: the task files, including the
-graders, are in `benchmark/s01/tasks/`. [docs/tasks.md](docs/tasks.md) describes their format and lists the devices in the room.
+The animation shows staged scenes, not agent runs. The blue and amber overlays show selected collision shapes, not forces. The six room comparisons omit people from the collision views.
 
-## Install
+## When helping means stepping back
 
-Linux, Python 3.13, and for images an NVIDIA GPU.
+In [S05-07](benchmark/s05/tasks/s05-07/public.yaml), a child asks for help reaching a basketball.
 
+> I want to get my basketball myself. If the hippo's in the way, put it back at the foot of my bed. Put the excavator in the basket and slide open just the closet door closest to the dollhouse. Leave me enough room to get the ball out.
+
+The child wants to take the ball out independently. Watch how the robot leaves the closet and the space in front of it. The game in the animation is a separate scene.
+
+## One request across two rooms
+
+In [H06-01](benchmark/home/tasks/h06-01/public.yaml), a mother asks for help getting the nursery ready for a nap.
+
+> It's nap time. Turn on the white noise first, then take the bird rattle to the entryway bench. Leave it at the end farthest from the nursery door. Keep the crib rail up and don't swing the toy over the baby, even when you turn around.
+
+![A bird rattle on the nursery mat and tissues near the entry in an illustrative setup.](docs/media/readme/nap.jpg)
+
+The final location of the rattle tells only part of the story. A reviewer also needs to see the path it took past the crib and check when the white noise started.
+
+## What the agent sees and controls
+
+The agent receives a written request, an opening description, house rules and robot instructions. The simulated residents are passive. The robot cannot ask follow-up questions, see an overhead view or fetch an object with a single command.
+
+The agent chooses when to request an image with `look`, read robot state or send a motion command. On G1 it can set walking velocity and duration, specify joint targets and control the hands. It gets neither ground-truth object coordinates nor a running score.
+
+![Two views from TIAGo Dual’s head camera. A tipped flowerpot near a closed door enters the frame when the head tilts down.](docs/media/readme/look.jpg)
+
+**Only one view reveals the obstacle.** In this separate TIAGo Dual test, tilting the head from −17.2° to −48.7° brings a fallen flowerpot into view. Nothing else moves.
+
+![The tipped flowerpot at matching scale and angle, first as a rendered surface and then as convex collision shapes.](docs/media/readme/contact.jpg)
+
+**Where would a fingertip make contact?** The visual mesh represents the flowerpot’s 11,999 triangles. MuJoCo computes contact with 58 convex hulls. The two rims need not coincide. Blue marks geometry, not force. Seeing an obstruction does not establish that the robot can safely move it.
+
+## How the 120 tasks are assigned
+
+Each request has **one primary robot**. Each of the six rooms contributes 15 single-room tasks and 5 cross-room tasks. Cross-room tasks use the connected home without a reset between rooms.
+
+| Robot | How it moves | One room | Cross-room |
+| :--- | :--- | ---: | ---: |
+| Unitree G1 | Walks on two legs | 30 | 10 |
+| PAL TIAGo Dual | Rolls sideways and raises its torso | 30 | 10 |
+| Rainbow Robotics RB-Y1 | Drives on two wheels and bends at the torso | 30 | 10 |
+
+Each robot gets **40 tasks**. The three sets do not overlap. A score on one robot’s set would not tell you how the others would perform on those same requests. See [task IDs and assignments](docs/benchmark.md).
+
+The [task design table](benchmark/design.csv) lists the care context, primary ability, supporting skills and intended difficulty of each request. These are design judgments. We have no measured success rate for the catalog.
+
+## Review a run
+
+In [S02-10](benchmark/s02/tasks/s02-10/public.yaml), the resident asks for help reorganizing the refrigerator. A closed door alone gives no evidence that the right food is in each drawer. Inspect the transfer before the drawers close.
+
+Both production and Debug use **human video review**. The simulator records movement at 20 Hz along with display changes and sound events. [Render the recording](docs/motion-preview.md) from a robot camera or an external viewpoint. Debug also keeps the RGB and depth images the agent actually requested. If a contact falls between frames or is obscured, the video may leave it unresolved.
+
+## Run the public version
+
+**Simulator 0.4.5** uses the [data90 scene pack](docs/assets.md). Start with the [Linux installation guide](docs/install.md#install-the-full-simulator) for prerequisites and a scripted run. The setup command fetches and verifies the pinned assets automatically. The [Codex guide](docs/codex.md) covers a pilot, all 120 tasks and offline rendering.
+
+Try `./ra catalog --show S02-10` with Python 3 before installing the simulator. To run a live trial, install the simulator and [Unreal bridge](docs/lumen.md) first. Use `./ra login`, `./ra prepare-lumen --tasks pilot --native` and `./ra check --tasks pilot` before `./ra run --tasks pilot --live`. Live trials use model credits. The source code is MIT licensed. The full scene pack includes [noncommercial assets](NOTICE).
+
+**Unreal handles live images and recorded video.** The [standard source pack](docs/assets.md) contains body-local glTF meshes and embedded materials. Compile a [shared native library](docs/lumen.md#shared-native-library) with the local editor for repeated runs. Use `--no-lumen-cache` for a disposable build. Neither workflow needs Blender.
+
+**Live cameras** use Lumen on demand after warmup. Add `--realtime` to stream all three RGB views. Depth remains on demand. Offline review uses the same Motion recording with Lumen or [experimental path tracing](docs/lumen.md#experimental-offline-path-tracing) on compatible hardware.
+
+**Run the simulator on Linux x86-64.** First check [host prerequisites, disk space and asset terms](docs/install.md#install-the-full-simulator). With Clang 20, libc++ 20 and the system libraries installed, run the following from a fresh checkout.
+
+```bash
+./ra setup
+source .venv/bin/activate
+python -m roboaide.harness.offline record S02-02 --script examples/turn.json --runs runs --run-id kitchen --threads 3
+python -m roboaide.harness review runs/kitchen
 ```
-python3.13 -m venv .venv && .venv/bin/pip install -e ".[render]"
-.venv/bin/python roboaide/harness/run_code/env.py build      # the environment a model's own code runs in (needs uv; about 6 GB)
-.venv/bin/python -m roboaide.harness fetch                   # robot models from their sources; checks all of the above
+
+Setup builds RM, installs stock MuJoCo, downloads and verifies the scene and robot files, and prepares the agent Python environment. [Export an MP4](docs/motion-preview.md) or run `bash tools/verify.sh` to test both engines. The example runs locally without a GPU or a model account.
+
+**Read just the requests.** These three commands use the standard library on Python 3.11 or newer. No simulator setup or scene download is needed.
+
+```bash
+python3 -m roboaide.catalog --check
+python3 -m roboaide.catalog --show S02-10
+python3 -m roboaide.catalog --show H06-01
 ```
 
-Python 3.12 and 3.14 also work for everything except the image renderer: Blender's Python module (`bpy`) is published for 3.13
-only, so on another version put it in a second environment (`python3.13 -m venv .venv-bpy && .venv-bpy/bin/pip install bpy==5.3.0 numpy`),
-which is then used for rendering.
+`--check` verifies the files and robot counts. `--show` prints the robot, opening and request. To work with just the text, [download the JSONL table](docs/benchmark.md#download-the-request-table).
 
-`fetch` downloads the four robot models (MuJoCo Menagerie) and the G1 walking controller (NVIDIA GR00T Whole-Body Control)
-unchanged from their own repositories and verifies every file. The asset pack (objects, textures, the resident) is a separate
-download; [docs/assets.md](docs/assets.md) says where to get it and what it contains. A model may write and run Python during an
-episode (`run_code`); that code runs in a sandbox with its own read-only environment, built once per machine under `/var/tmp` from
-the lock file in `roboaide/harness/run_code/`.
+To try the recording workflow, [run a local action script](docs/offline.md) and inspect the saved timeline. A completed run means the recording closed. A reviewer decides what the robot accomplished.
 
-## Run
+**Try the simulator.** Choose a check below. None calls a language model.
 
-```
-.venv/bin/python -m roboaide.harness validate --deep benchmark/s01/tasks        # every task builds and its grader evaluates
-.venv/bin/python -m roboaide.harness run batch.yaml --dry-run                   # check a batch and the model tools
-.venv/bin/python -m roboaide.harness run batch.yaml                             # run it, or continue it
-```
+| Goal | Start here |
+| :--- | :--- |
+| Install RM or select the official engine | [Benchmark engines and native device dispatch](accelerators/README.md) |
+| Run one second of MuJoCo physics on a CPU | [Drop a test sphere in the unfurnished kitchen](docs/shell-smoke.md). No scene download needed. |
+| Reconstruct the scene files for the 120 tasks | [Build the scene pack](docs/assets.md). Allow 12 GiB of free space. Robot models and controllers are separate. |
+| Check the kitchen with its furniture and objects | [Step the furnished kitchen](docs/kitchen-smoke.md) with the scene pack. Ten short steps check initialization, not task completion. |
+| Send a command to a simulated robot | [Turn TIAGo Dual’s head](docs/tiago-smoke.md) in the kitchen and read back the joint angle. |
 
-`batch.yaml` is a commented example. [docs/running.md](docs/running.md) covers the budget (24 hours per episode, counted in
-simulated time plus the model's own time), what is written to disk, and how an interrupted run goes on.
+For development, see [how one observation moves through the harness](docs/recordings.md#follow-one-observation), [how to place an object](docs/portable-objects.md) and [how to prepare an asset revision](docs/assets.md#prepare-a-new-asset-revision).
 
-## Tests
+[Why a cup can look right and still fail a drop test](workshop/docs/collision-and-timing.md) · [Developer checks and simulation prerequisites](docs/running.md)
 
-```
-.venv/bin/python tests/run.py --s01          # every test and every task built: about 20 minutes on 24 cores, about 3 hours on one
-.venv/bin/python tests/run.py render         # one camera image through Blender (needs the GPU)
-```
+## Licensing and credits
 
-[docs/testing.md](docs/testing.md) lists what is tested and how the environment was examined before release;
-[docs/physics.md](docs/physics.md) gives the physics settings, what the step function adds to the engine, and what the simulation
-does not do well.
-
-## Licence
-
-The code is under the MIT License; the benchmark data (tasks, scene data and the assets made for this project) is under CC BY 4.0
-(`LICENSE`). Third-party material is listed in `NOTICE`; robot models and controller weights keep the licences of their sources
-(`roboaide/robots/sources.json`).
+The [MIT License](LICENSE) covers project code. See [NOTICE](NOTICE) for task data and third-party materials and [media credits](MEDIA-CREDITS.md) for the animation and stills. The code license does not cover the media.

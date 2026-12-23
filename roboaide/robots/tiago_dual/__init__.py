@@ -14,16 +14,37 @@ import os
 import mujoco
 import numpy as np
 
-from .model import build, scene, attach, PREFIX, VENDOR, PROJECT, CAMERA, LASER, FT, PATCHES, SIDES, WHEELS
-from .model import JOINTS, WHEEL_JOINTS, WHEEL_MAX_RAD_S, limits
-from . import controllers as C
-
+from roboaide import acceleration
 from roboaide.paths import ROOT
+from roboaide.robots.validation import vector
+
+from . import controllers
+from .model import (
+    CAMERA,
+    FT,
+    HEAD,
+    JOINTS,
+    LASER,
+    PATCHES,
+    PREFIX,
+    PROJECT,
+    ROLLER_COUNT,
+    SIDES,
+    VENDOR,
+    WHEEL_JOINTS,
+    WHEEL_MAX_RAD_S,
+    WHEELS,
+    attach,
+    build,
+    limits,
+    scene,
+)
+
 GROUPS = ("arm_left", "arm_right", "torso", "head", "hand_left", "hand_right")
 CONTROLLER_OF = dict(arm_left="arm_left_controller", arm_right="arm_right_controller", torso="torso_controller", head="head_controller",
                      hand_left="gripper_left_controller", hand_right="gripper_right_controller")
-CONSTRAINTS = dict(arm_left=C.ARM_CONSTRAINTS, arm_right=C.ARM_CONSTRAINTS, torso=C.TORSO_CONSTRAINTS, head=C.HEAD_CONSTRAINTS,
-                   hand_left=C.GRIPPER_CONSTRAINTS, hand_right=C.GRIPPER_CONSTRAINTS)
+CONSTRAINTS = dict(arm_left=controllers.ARM_CONSTRAINTS, arm_right=controllers.ARM_CONSTRAINTS, torso=controllers.TORSO_CONSTRAINTS, head=controllers.HEAD_CONSTRAINTS,
+                   hand_left=controllers.GRIPPER_CONSTRAINTS, hand_right=controllers.GRIPPER_CONSTRAINTS)
 # Tucked posture (for driving): both arms folded in front of the body with the hands above the base; plan outline x −0.36 to 0.36,
 # y ±0.28 (set by the shoulder width; the base itself is ±0.25). A collision-free posture searched by the project on the model (the
 # dual-arm values of the official play_motion home were not available); equal values left and right mean mirrored
@@ -62,24 +83,8 @@ ESTOP_COAST = {"from_0.5_m_s": dict(distance_m=0.09, time_s=0.38), "from_1.0_m_s
                "from_1.5_m_s": dict(distance_m=0.847, time_s=1.17), "source": "measured in simulation on level floor: emergency stop while driving at constant speed"}
 
 
-def _numbers(name, values, n=None):
-    """Format check: not numbers, wrong count, NaN or infinity -> ValueError (common interface: malformed input always raises ValueError)."""
-    flat = values if isinstance(values, (list, tuple)) else [values]
-    if values is None or any(v is None for v in flat):
-        raise ValueError(f"{name} is missing an argument (got None): {values!r}")
-    try:
-        arr = np.asarray(values, dtype=float).ravel()
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be numbers, got {values!r}")
-    if n is not None and arr.size != n:
-        raise ValueError(f"{name} needs {n} numbers, got {arr.size}: {values!r}")
-    if not np.isfinite(arr).all():
-        raise ValueError(f"{name} contains non-finite numbers (NaN or infinity): {arr.tolist()}")
-    return arr
-
-
 def _duration(duration):
-    T = float(_numbers("duration", [duration], 1)[0])
+    T = float(vector("duration", [duration], 1)[0])
     if T < 0:
         raise ValueError(f"duration must not be negative, got {T}")
     return T
@@ -106,10 +111,10 @@ class Driver:
         self.controllers = {}
         for g in GROUPS:
             G = self.groups[g]
-            self.controllers[CONTROLLER_OF[g]] = C.JointTrajectoryController(CONTROLLER_OF[g], [p + n for n in G["names"]], G["ranges"], G["vmax"], CONSTRAINTS[g], clock)
-        self.base_ctrl = C.OmniDriveController(clock, wheel_max=WHEEL_MAX_RAD_S)
+            self.controllers[CONTROLLER_OF[g]] = controllers.JointTrajectoryController(CONTROLLER_OF[g], [p + n for n in G["names"]], G["ranges"], G["vmax"], CONSTRAINTS[g], clock)
+        self.base_ctrl = controllers.OmniDriveController(clock, wheel_max=WHEEL_MAX_RAD_S)
         self.controllers["mobile_base_controller"] = self.base_ctrl
-        self.current_limit = {s: C.CurrentLimitController(f"gripper_{s}_current_limit_controller", VENDOR["gripper_effort_n"][0]) for s in SIDES}
+        self.current_limit = {s: controllers.CurrentLimitController(f"gripper_{s}_current_limit_controller", VENDOR["gripper_effort_n"][0]) for s in SIDES}
         for s in SIDES:
             self.controllers[f"gripper_{s}_current_limit_controller"] = self.current_limit[s]
         self.sensor = {}
@@ -133,7 +138,9 @@ class Driver:
         limit set to 0, the arms sag under their own weight, the wheels turn freely) and all controllers are cancelled; released, it
         recovers with each controller's desired position = the actual position at that moment."""
         self.estopped = bool(pressed)
+        self._limit_set.clear()                                 # the force ranges are rewritten below: the hand limits are written again
         m, d = self.m, self.d
+        motors = np.concatenate([self.wheel_act, *(G["act"] for G in self.groups.values())])
         if self._wheel_drag is None:
             self._wheel_drag = (m.dof_frictionloss[self.wheel_dof].copy(), m.dof_damping[self.wheel_dof].copy())
         if self.estopped:                                       # gearbox back-drive without power: dry friction + viscous drag per wheel (ESTOP_WHEEL_DRAG)
@@ -144,13 +151,13 @@ class Driver:
         if self.estopped:
             self._hold = None
             for c in self.controllers.values():
-                if isinstance(c, C.JointTrajectoryController):
+                if isinstance(c, controllers.JointTrajectoryController):
                     c.cancel()
             self.base_ctrl.target[:] = 0
             self.base_ctrl.current[:] = 0
-            m.actuator_forcerange[:] = 0
+            m.actuator_forcerange[motors] = 0
         else:
-            m.actuator_forcerange[:] = self._forcerange
+            m.actuator_forcerange[motors] = self._forcerange[motors]
             for g in GROUPS:
                 c = self.controllers[CONTROLLER_OF[g]]
                 c.desired = d.qpos[self.groups[g]["qadr"]].copy()
@@ -168,35 +175,60 @@ class Driver:
             return f"the robot has fallen (base tilt above {FALL_TILT_DEG:.0f}°)"
         return None
 
+    def _gains(self, g, G):
+        """kp and kv of a group's position actuators, read from the model once (nothing writes them while the robot runs)."""
+        c = self.__dict__.setdefault("_gain_cache", {})
+        if g not in c:
+            m = self.m
+            c[g] = (m.actuator_gainprm[G["act"], 0].copy(), -m.actuator_biasprm[G["act"], 2])
+        return c[g]
+
+    @property
+    def _limit_set(self):
+        return self.__dict__.setdefault("_limit_cache", {})
+
     # ------------------------------------------------------------------ every step
     def step(self):
         m, d = self.m, self.d
         dt = m.opt.timestep
+        fast = acceleration.current()
         for g in GROUPS:
             G = self.groups[g]
             ctrl = self.controllers[CONTROLLER_OF[g]]
-            q, qd = d.qpos[G["qadr"]], d.qvel[G["dadr"]]
-            want, want_v = ctrl.update(q.copy(), qd.copy(), dt)
-            kp = m.actuator_gainprm[G["act"], 0]
-            kv = -m.actuator_biasprm[G["act"], 2]
-            ff = d.qfrc_bias[G["dadr"]] + m.dof_damping[G["dadr"]] * want_v         # feed-forward of gravity and Coriolis forces and joint viscous damping
+            # Holding a target consumes no joint samples. Feed-forward still
+            # uses this tick's bias and damping, including during a hold.
+            if (type(ctrl) is controllers.JointTrajectoryController and ctrl.traj is None
+                    and ctrl.desired is not None and "update" not in vars(ctrl)):
+                want, want_v = ctrl.desired, ctrl.desired_vel
+            else:
+                # Integer array indexing already gives each controller a copy.
+                want, want_v = ctrl.update(d.qpos[G["qadr"]], d.qvel[G["dadr"]], dt)
+            kp, kv = self._gains(g, G)
             if g.startswith("hand") and not self.estopped:
                 limit = self.current_limit[g.split("_")[1]].force_limit()
-                m.actuator_forcerange[G["act"]] = np.c_[-np.full(2, limit), np.full(2, limit)]
-            d.ctrl[G["act"]] = want + (kv * want_v + ff) / kp
+                if self._limit_set.get(g) != limit:          # written when it changes (the same values every other step)
+                    m.actuator_forcerange[G["act"]] = np.c_[-np.full(2, limit), np.full(2, limit)]
+                    self._limit_set[g] = limit
+            if fast is not None and type(ctrl) is controllers.JointTrajectoryController:
+                fast.position_group(d.ctrl, d.qfrc_bias, m.dof_damping, G["dadr"], G["act"], want, want_v, kp, kv)
+            else:
+                ff = d.qfrc_bias[G["dadr"]] + m.dof_damping[G["dadr"]] * want_v         # feed-forward of gravity and Coriolis forces and joint viscous damping
+                d.ctrl[G["act"]] = want + (kv * want_v + ff) / kp
         if self._hold is not None:
             vx, vy, wz, until = self._hold
             if d.time < until:
                 self.base_ctrl.cmd_vel(vx, vy, wz)          # resent every step within the common interface's duration, so the 0.25 s timeout does not trigger
             else:
                 self._hold = None
+                self.base_ctrl.cmd_vel(0.0, 0.0, 0.0)
         d.ctrl[self.wheel_act] = self.base_ctrl.update(dt)
 
     # ------------------------------------------------------------------ common interface
     def capabilities(self):
         if self._specs is None:
             import yaml
-            s = yaml.safe_load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "specs.yaml")))      # this robot's specs.yaml
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "specs.yaml"), encoding="utf-8") as stream:
+                s = yaml.safe_load(stream)
             self._specs = (s["robot"], s["gripper"])
         specs, grip = self._specs
         groups = {}
@@ -217,16 +249,18 @@ class Driver:
             groups=groups,
             arm=dict(dof_per_arm=7, reach_m=specs["arm"]["reach_m"], payload_kg=specs["arm"]["payload_kg"]),
             gripper=dict(model=grip["gripper"], opening_m=[0.0, MAX_OPENING], force_n=list(grip["grip_force_n"]), finger_speed_m_s=grip["finger_speed_mm_s"] / 1000,
+                         force_note="Force is estimated from motor effort and includes free motion. Contact peaks may exceed the limit. "
+                                    "Zero force disables the drive until a positive gripper force is set. This affects hand joint commands and home.",
                          payload_kg=grip["payload_kg"], pad_friction=[0.6, 1.0], current_limit=dict(controller="gripper_<side>_current_limit_controller", type="pal_ros_controllers/CurrentLimitController", type_status="vendor_source",
                                             command="0-1, fraction of the maximum current (16 N)", command_status="unknown (not found in the source; an assumption of the project)")),
-            sensors=dict(head_camera=dict(CAMERA, name=self.prefix + "head_front_camera"), wrist_ft=dict(FT, sites=[self.prefix + f"wrist_ft_{s}" for s in SIDES]),
-                         base_laser=dict(LASER, sites=[self.prefix + "base_laser_front", self.prefix + "base_laser_rear"]), imu=self.prefix + "base_imu"),
+            sensors=dict(head_camera=dict(CAMERA, name=self.prefix + HEAD["colour"], depth_name=self.prefix + HEAD["depth"]), wrist_ft=dict(FT, sites=[self.prefix + f"wrist_ft_{s}" for s in SIDES]),
+                         imu=self.prefix + "base_imu"),
             units=dict(length="m", angle="rad", time="s", force="N", torque="N·m"),
             model_patches=list(PATCHES),
         )
 
     def state(self):
-        m, d = self.m, self.d
+        d = self.d
         pos = d.xpos[self.base_body].copy()
         rot = d.xmat[self.base_body].reshape(3, 3)
         yaw = math.atan2(rot[1, 0], rot[0, 0])
@@ -243,7 +277,7 @@ class Driver:
             G = self.groups["hand_" + s]
             f = d.sensordata[slice(self.sensor[(s, "force")][0], sum(self.sensor[(s, "force")]))]
             t = d.sensordata[slice(self.sensor[(s, "torque")][0], sum(self.sensor[(s, "torque")]))]
-            grippers[s] = dict(opening=float(d.qpos[G["qadr"]].sum()), finger_force=d.actuator_force[G["act"]].tolist(),
+            grippers[s] = dict(opening=max(0., float(d.qpos[G["qadr"]].sum())), finger_force=d.actuator_force[G["act"]].tolist(),
                                force_limit=self.current_limit[s].force_limit(), current_limit_ratio=self.current_limit[s].ratio,
                                wrist_ft=dict(force=f.tolist(), torque=t.tolist()))
             site = self.ee_site[s]
@@ -259,35 +293,48 @@ class Driver:
                       vel_world=v_world.tolist(), odom_vel=self.base_ctrl.forward(wheel_w).tolist(), wheel_velocity=wheel_w.tolist(),
                       imu=dict(accel=acc.tolist(), gyro=gyro.tolist()), tilt_deg=float(np.degrees(np.arccos(np.clip(rot[2, 2], -1, 1))))),
             joints=joints, grippers=grippers, ee=ee,
-            controllers={n: dict(c.result) for n, c in self.controllers.items() if isinstance(c, C.JointTrajectoryController)},
+            controllers={n: dict(c.result) for n, c in self.controllers.items() if isinstance(c, controllers.JointTrajectoryController)},
         )
 
     def base_velocity(self, vx, vy, wz, duration):
-        v = _numbers("vx, vy, wz", [vx, vy, wz], 3)
+        v = vector("vx, vy, wz", [vx, vy, wz], 3)
         duration = _duration(duration)
         why = self._blocked()
         if why:
             return _rejected(why)
-        applied = self.base_ctrl.limit_command(v)
+        applied = self.base_ctrl.limit_command(v) if duration else np.zeros(3)
         clipped = not np.allclose(applied, v, atol=1e-9)
         lo, hi, _, _ = self.base_ctrl.limits()
         why = ""
         if clipped:
-            why = (f"outside the limits of mobile_base_controller (per axis {hi.tolist()}, combined {self.base_ctrl.config['space']}; hardware limit {C.HARDWARE_MAX_LINEAR} m/s; "
+            why = (f"outside the limits of mobile_base_controller (per axis {hi.tolist()}, combined {self.base_ctrl.config['space']}; hardware limit {controllers.HARDWARE_MAX_LINEAR} m/s; "
                    f"to go faster call mobile_base_controller.set_parameters(max_linear=...) first)")
+        if not duration and clipped:
+            why = "zero duration requests a stop"
+        self.base_ctrl.owner = None
         self._hold = (float(applied[0]), float(applied[1]), float(applied[2]), self.d.time + float(duration))
         self.base_ctrl.cmd_vel(*applied)
         return _status(clipped, why, dict(vx=float(applied[0]), vy=float(applied[1]), wz=float(applied[2]), duration=float(duration)))
 
+    def check_hand_drive(self, group):
+        if group.startswith("hand_") and not self.current_limit[group[5:]].force_limit():
+            return f"{group} drive is off, use gripper with positive force first"
+
     def joints(self, group, positions, duration):
+        if _duration(duration) > 600:
+            raise ValueError("duration exceeds the maximum 600 s action timeout")
         if group not in GROUPS:                        # TIAGo++ has all six groups of the common interface, so there is no unsupported case
             raise ValueError(f"unknown group {group!r}; available groups: {list(GROUPS)}")
         G = self.groups[group]
-        q = _numbers(f"{group} positions ({G['names']})", positions, len(G["names"]))
+        q = vector(f"{group} positions ({G['names']})", positions, len(G["names"]))
         duration = _duration(duration)
         why = self._blocked()
         if why:
             return _rejected(why)
+        if group.startswith("hand_"):
+            if why := self.check_hand_drive(group):
+                return _rejected(why)
+            self.hold_current(group)
         reasons = []
         target = np.clip(q, G["ranges"][:, 0], G["ranges"][:, 1])
         if not np.allclose(target, q, atol=1e-9):
@@ -318,7 +365,7 @@ class Driver:
     def gripper(self, side, opening_m, force_n):
         if side not in SIDES:
             raise ValueError(f"side must be 'left' or 'right', got {side!r}")
-        o, f = (float(x) for x in _numbers("opening_m, force_n", [opening_m, force_n], 2))
+        o, f = (float(x) for x in vector("opening_m, force_n", [opening_m, force_n], 2))
         why = self._blocked()
         if why:
             return _rejected(why)
@@ -330,10 +377,14 @@ class Driver:
         f2 = min(max(f, 0.0), fmax)
         if f2 != f:
             reasons.append(f"grip force {f:.2f} N outside 0-{fmax} N (one finger face), clipped to {f2:.2f}")
+        # Rebase before applying power. An old target may be on the other side
+        # of a grasped object, even after the previous trajectory has ended.
+        self.hold_current("hand_" + side)
         self.current_limit[side].command(f2 / fmax)
-        G = self.groups["hand_" + side]
+        if not f2:
+            return _status(bool(reasons), "; ".join(reasons + ["zero force disables finger drive"]),
+                           dict(opening_m=o2, force_n=f2, current_limit_ratio=0., duration=0.))
         start = self.controllers[CONTROLLER_OF["hand_" + side]].desired
-        start = np.clip(self.d.qpos[G["qadr"]] if start is None else start, G["ranges"][:, 0], G["ranges"][:, 1])
         target = np.full(2, o2 / 2)
         T = max(float(np.max(np.abs(target - start))) / VENDOR["gripper_velocity"][0], self.m.opt.timestep)
         res = self.controllers[CONTROLLER_OF["hand_" + side]].follow_joint_trajectory([dict(positions=target.tolist(), time_from_start=T)])
@@ -344,11 +395,41 @@ class Driver:
     def busy(self):
         if self._hold is not None:
             return True
-        if any(c.busy() for c in self.controllers.values() if isinstance(c, C.JointTrajectoryController)):
+        if any(c.busy() for c in self.controllers.values() if isinstance(c, controllers.JointTrajectoryController)):
             return True
         return bool(np.any(np.abs(self.base_ctrl.current) > 1e-6))
 
     # ------------------------------------------------------------------ other
+    def return_home(self, settle_steps=0):
+        """Trajectory command. Only the scene builder may teleport or advance physics."""
+        if settle_steps != 0:
+            raise ValueError("home advances through the normal simulation loop only")
+        why = self._blocked()
+        if why:
+            return _rejected(why)
+        for group in HOME:
+            if why := self.check_hand_drive(group):
+                return _rejected(why)
+        moves = [self.joints(group, positions, 0.0) for group, positions in HOME.items()]
+        duration = max(move["applied"]["duration"] for move in moves)
+        return _status(False, "", dict(duration=duration))
+
+    def hold_current(self, group):
+        G = self.groups[group]
+        c = self.controllers[CONTROLLER_OF[group]]
+        c.cancel()
+        c.owner = None
+        c.desired = np.clip(self.d.qpos[G["qadr"]], *G["ranges"].T)
+        c.desired_vel[:] = 0
+
+    def park_wheels(self):
+        """Place each hub halfway between roller contacts at spawn."""
+        # A roller directly under the axle leaves the chassis balanced on a
+        # high point. Half a pitch gives two supports without a braking force.
+        qadr = self.m.jnt_qposadr[self.m.dof_jntid[self.wheel_dof]]
+        self.d.qpos[qadr] = np.pi / ROLLER_COUNT
+        self.d.qvel[self.wheel_dof] = 0.
+
     def home(self, settle_steps=0):
         """Sets the joints directly to the tucked posture (only at the start); each controller's desired position = now."""
         for g, q in HOME.items():
@@ -371,18 +452,22 @@ class Driver:
             if after is not None:
                 after()
 
-    def camera_image(self, renderer=None, depth=False):
-        """One frame of the head camera (head_front_camera). Without renderer a new 640×480 one is created."""
-        r = renderer or mujoco.Renderer(self.m, CAMERA["resolution"][1], CAMERA["resolution"][0])
+    def camera_image(self, renderer=None, depth=False, *, seed=0):
+        """Diagnostic RGB or physical head depth in metres. Pass the episode seed for matching depth noise."""
         if depth:
-            r.enable_depth_rendering()
-        r.update_scene(self.d, camera=self.prefix + "head_front_camera")
-        img = r.render()
-        if depth:
-            r.disable_depth_rendering()
-            lo, hi = CAMERA["depth_range_m"]
-            img = np.where((img >= lo) & (img <= hi), img, 0.0)                 # 0 outside the range (no reading, as on the real robot)
-        return img
+            from ..depth import depth_image
+
+            ci = self.m.camera(self.prefix + HEAD["depth"]).id
+            size = (renderer.width, renderer.height) if renderer is not None else None
+            return depth_image(self.m, self.d, ci, "tiago_dual", HEAD["depth"], seed=seed, size=size)
+        if renderer is None:
+            w, h = CAMERA["resolution"]
+            self.m.vis.global_.offwidth = max(self.m.vis.global_.offwidth, w)
+            self.m.vis.global_.offheight = max(self.m.vis.global_.offheight, h)
+            with mujoco.Renderer(self.m, h, w) as owned:
+                return self.camera_image(owned)
+        renderer.update_scene(self.d, camera=self.prefix + HEAD["colour"])
+        return renderer.render()
 
     def laser_scan(self, which="front"):
         """One sweep of the base laser (computed on demand, not every step). Returns dict(angles, ranges), inf outside the range."""

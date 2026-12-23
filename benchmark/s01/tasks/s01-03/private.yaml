@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-03
+  title: Check my hearing aids before handing me the phone
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 0.95
+    - -1.85
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-5a740052-00f0-5419-8b2b-574131c02652
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-b4c4ab35-8c2c-5545-ad5f-716783f51334
+  service: S01-03
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-367ab3e0-e141-50c8-a9b4-c1ae57cef4d9
+  base_seed: 50103
+  episodes: 1

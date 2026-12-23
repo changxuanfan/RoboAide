@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-03
+  title: Leave the garlic whole
+  scene: s02
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.21
+    - 2.3
+    - 0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-70ef9a72-a2c7-5458-81e0-a685b7b56491
+  persona: P2
+  posture: old_person_table_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-70ef9a72-a2c7-5458-81e0-a685b7b56491
+  service: S02-03
+  scene_state: old_person_table_rx
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-70ef9a72-a2c7-5458-81e0-a685b7b56491
+  base_seed: 50203
+  episodes: 1

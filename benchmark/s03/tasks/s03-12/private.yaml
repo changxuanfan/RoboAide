@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-12
+  title: Check the filter and switch to heat
+  scene: s03
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 1.36
+    - 0.8
+    - 90
+    resident: old_person/sofa@sofa_seat_0
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-9370d417-088c-556b-98d2-c06b4f30d3ac
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-9370d417-088c-556b-98d2-c06b4f30d3ac
+  scene_state: empty
+  service: S03-12
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-9370d417-088c-556b-98d2-c06b4f30d3ac
+  base_seed: 50312
+  episodes: 1

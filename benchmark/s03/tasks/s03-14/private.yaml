@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-14
+  title: Face the television
+  scene: s03
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 4.34
+    - 2.695
+    - -90
+    resident: old_person/wc_lap_up@wc_coffee_east
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-73976d0c-5b00-5968-8354-04b0dc77f1b5
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-73976d0c-5b00-5968-8354-04b0dc77f1b5
+  scene_state: empty
+  service: S03-14
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-73976d0c-5b00-5968-8354-04b0dc77f1b5
+  base_seed: 50314
+  episodes: 1

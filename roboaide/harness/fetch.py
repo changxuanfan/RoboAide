@@ -1,30 +1,42 @@
 """Get what the repository does not carry: the robots' upstream model files and the asset pack.
 
-    python -m roboaide.harness fetch                  robot files (roboaide/robots/sources.json), then checks the asset pack
-    python -m roboaide.harness fetch --check          only checks what is there
+    python -m roboaide.harness fetch                          robot files (roboaide/robots/sources.json) and the asset pack
+    python -m roboaide.harness fetch --assets-from <URL|dir>  the asset pack's shards from another place (a mirror, a local copy)
+    python -m roboaide.harness fetch --assets-only [--assets-dir <dir>]   only the asset pack (use <dir> instead of assets/)
+    python -m roboaide.harness fetch --check                  only checks what is there
 
 Robot models and controller weights are downloaded unchanged from their own repositories at fixed commits, into third_party/, with
-git (a partial, sparse clone: only the listed folders are transferred). Every file named in sources.json is then compared with
-its SHA-256; a mismatch is an error. The asset pack (assets/) is checked against its manifest when one is present.
+git. A temporary sparse checkout includes the listed inputs and their licence notices. Only a verified tree is installed.
+
+--assets-dir selects the check or extraction directory, not the simulator's asset directory. File checks do not qualify a scene.
+
+Each listed shard is downloaded (or copied from a local folder), checked by SHA-256, and unpacked
+(file times kept to the nanosecond); then every file of the pack is checked against assets/manifest.json. An assets/ folder that
+already holds files is left alone: move it away first, or fetch into another folder with --assets-dir.
 """
 import hashlib
+import http.client
 import json
 import os
 import shutil
 import subprocess
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from xml.etree import ElementTree
 
-from roboaide.paths import ASSETS, ROOT, THIRD_PARTY
+from roboaide.paths import ASSETS, PACKAGE, ROOT, THIRD_PARTY, read_pack_manifest
+from roboaide.paths import pack_release as release
 
-SOURCES = os.path.join(ROOT, "roboaide", "robots", "sources.json")
+from .agent.util import sha_file
+
+SOURCES = os.path.join(PACKAGE, "robots", "sources.json")
+DOWNLOADS = os.path.join(ROOT, ".cache", "assets")             # downloaded shards (kept: a second fetch does not download again)
 MANIFEST = os.path.join(ASSETS, "manifest.json")
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def check_files(root, files):
@@ -34,28 +46,128 @@ def check_files(root, files):
         p = os.path.join(root, rel)
         if not os.path.isfile(p):
             bad.append((rel, "missing"))
-        elif sha256(p) != want:
-            bad.append((rel, "differs from the listed checksum"))
+            continue
+        try:
+            if sha_file(p) != want:
+                bad.append((rel, "differs from the listed checksum"))
+        except OSError:
+            bad.append((rel, "could not read file"))
     return bad
 
 
+# Entry XMLs loaded by the native drivers. A complete upstream checkout can hide omissions in a minimal install.
+_MODELS = {
+    "stretch3": "hello_robot_stretch_3/stretch.xml",
+    "tiago_dual": "pal_tiago_dual/tiago_dual.xml",
+    "rby1a": "rainbow_robotics_rby1/rby1a_1.2.xml",
+    "g1": "unitree_g1/g1_with_hands.xml",
+}
+
+
+def _model_dependencies(root, xml):
+    """Inspect the four pinned, self-contained XMLs, not arbitrary MJCF or a scene supplied by a caller."""
+    model = ElementTree.parse(os.path.join(root, xml)).getroot()
+    compiler = model.find("compiler")
+    options = {} if compiler is None else compiler.attrib
+    for node in model.iter():
+        if "file" not in node.attrib:
+            continue
+        if node.tag not in ("mesh", "texture"):
+            raise ValueError("unreviewed model file reference")
+        folder = options.get(node.tag + "dir", options.get("assetdir", ""))
+        yield os.path.normpath(os.path.join(os.path.dirname(xml), folder, node.attrib["file"]))
+
+
+def _check_source(name, src, robots=None):
+    root = os.path.join(THIRD_PARTY, name)
+    files = src["files"]
+    models = [xml for key, xml in _MODELS.items() if robots is None or key in robots]
+    if robots is not None and name == "mujoco_menagerie":
+        prefixes = tuple(os.path.dirname(xml) + "/" for xml in models)
+        files = {rel: h for rel, h in files.items() if rel.startswith(prefixes)}
+    bad = check_files(root, files)
+    if name == "mujoco_menagerie":
+        invalid = {rel for rel, _ in bad}
+        for xml in models:
+            if xml not in files:
+                bad.append((xml, "model not listed in sources.json"))
+            elif xml not in invalid:
+                try:
+                    missing = set(_model_dependencies(root, xml)).difference(files)
+                except (OSError, ValueError, ElementTree.ParseError):
+                    bad.append((xml, "cannot verify model dependencies"))
+                else:
+                    bad.extend((rel, f"needed by {xml} but not listed in sources.json") for rel in sorted(missing))
+    return bad
+
+
+def require_robot_sources(robots):
+    """Verify just the selected native drivers before preparing or constructing an episode. Never fetch."""
+    selected = set(robots).intersection(_MODELS)
+    if not selected:
+        return
+    with open(SOURCES) as stream:
+        sources = json.load(stream)
+    names = ["mujoco_menagerie"]
+    if "g1" in selected:
+        names.append("GR00T-WholeBodyControl")
+    for name in names:
+        problems = _check_source(name, sources[name], selected)
+        if problems:
+            rel, reason = problems[0]
+            raise RuntimeError(f"robot files: {name}/{rel}: {reason}; check the installation with fetch --check")
+
+
 def _git(args, cwd):
-    r = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True)
+    # Public, pinned commits. Fetch only the LFS objects named in sources.json below.
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_LFS_SKIP_SMUDGE="1")
+    r = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, env=env)
     if r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args[:3])} failed in {cwd}: {r.stderr.strip()[-400:]}")
 
 
-def _lfs(dest, src):
+def _download(url, dest, expected, say, size=None):
+    """Keep the previous file until the entire replacement has passed verification."""
+    name = os.path.basename(dest)
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(dest)) as tmp:
+        part = os.path.join(tmp, "download")
+        for attempt in range(3):
+            digest, count = hashlib.sha256(), 0
+            try:
+                with urllib.request.urlopen(url, timeout=300) as response, open(part, "wb") as output:
+                    while chunk := response.read(8 << 20):
+                        count += len(chunk)
+                        if size is not None and count > size:
+                            raise ValueError(f"{name} exceeds the release size")
+                        digest.update(chunk)
+                        output.write(chunk)
+                if size is not None and count < size:
+                    raise http.client.IncompleteRead(b"", size - count)
+            except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError) as exc:
+                if attempt == 2 or (isinstance(exc, urllib.error.HTTPError) and exc.code not in
+                                    (408, 429, 500, 502, 503, 504)):
+                    raise
+                say(f"{name}: download interrupted, retrying ({attempt + 2}/3)")
+                time.sleep(2 ** attempt)
+                continue
+            if digest.hexdigest() != expected:
+                raise ValueError(f"{name} differs from the listed SHA-256")
+            os.replace(part, dest)
+            return
+
+
+def _lfs(dest, src, say):
     """Listed files that git left as Git LFS pointers (large binary files such as policy weights) are downloaded from the
     repository's LFS address for the same commit."""
-    import urllib.request
-    for rel in src["files"]:
+    for rel, expected in src["files"].items():
         p = os.path.join(dest, rel)
-        if os.path.isfile(p) and os.path.getsize(p) < 1024 and open(p, "rb").read(40).startswith(b"version https://git-lfs"):
-            url = src["url"].replace("https://github.com/", "https://media.githubusercontent.com/media/") + f"/{src['commit']}/{rel}"
-            with urllib.request.urlopen(url, timeout=300) as r, open(p + ".part", "wb") as f:
-                shutil.copyfileobj(r, f)
-            os.replace(p + ".part", p)
+        if not os.path.isfile(p) or os.path.getsize(p) >= 1024:
+            continue
+        with open(p, "rb") as stream:
+            if not stream.read(40).startswith(b"version https://git-lfs"):
+                continue
+        base = src["url"].replace("https://github.com/", "https://media.githubusercontent.com/media/")
+        _download(f"{base}/{src['commit']}/{rel}", p, expected, say)
 
 
 def fetch_source(name, src, into=None, say=print):
@@ -66,51 +178,165 @@ def fetch_source(name, src, into=None, say=print):
         return []
     if shutil.which("git") is None:
         return [(name, "git is needed to download it")]
-    if os.path.isdir(dest) and os.listdir(dest) and not os.path.isdir(os.path.join(dest, ".git")):
-        return [(name, f"{dest} exists, is not a git checkout and does not match; move it away and run fetch again")]
-    os.makedirs(dest, exist_ok=True)
+    if os.path.exists(dest) and (not os.path.isdir(dest) or os.listdir(dest)):
+        return [(name, f"{dest} does not match; move it aside and run fetch again")]
+    parent = os.path.dirname(os.path.abspath(dest))
     say(f"{name}: downloading {', '.join(src['folders'])} at {src['commit'][:12]} from {src['url']}")
+    paths = ["/" + rel for rel in src["files"]] + ["/LICENSE*", "/NOTICE*"]
+    for folder in src["folders"]:
+        paths.extend(f"/{folder}/**/{notice}" for notice in ("*LICENSE*", "*License*", "NOTICE*", "README*"))
     try:
-        if not os.path.isdir(os.path.join(dest, ".git")):
-            _git(["init", "-q"], dest)
-            _git(["remote", "add", "origin", src["url"]], dest)
-        _git(["sparse-checkout", "set", "--no-cone"] + ["/" + f + "/" for f in src["folders"]] + ["/LICENSE*"], dest)
-        _git(["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", src["commit"]], dest)
-        _git(["checkout", "-q", "FETCH_HEAD"], dest)
-        _lfs(dest, src)
-    except (RuntimeError, OSError) as e:
+        os.makedirs(parent, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent, prefix=".roboaide-robot-") as tmp:
+            stage = os.path.join(tmp, "input")
+            _git(["init", "-q", "input"], tmp)
+            _git(["remote", "add", "origin", src["url"]], stage)
+            _git(["sparse-checkout", "set", "--no-cone", *paths], stage)
+            _git(["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", src["commit"]], stage)
+            _git(["checkout", "-q", "FETCH_HEAD"], stage)
+            _lfs(stage, src, say)
+            bad = check_files(stage, src["files"])
+            if bad:
+                return [(f"{name}/{rel}", why) for rel, why in bad]
+            shutil.rmtree(os.path.join(stage, ".git"))
+            os.rename(stage, dest)
+    except (RuntimeError, OSError, ValueError, http.client.HTTPException) as e:
         return [(name, str(e))]
-    bad = check_files(dest, src["files"])
-    say(f"{name}: {len(src['files']) - len(bad)} of {len(src['files'])} files match" + (f"; licence: {src['licence']}" if not bad else ""))
-    return [(f"{name}/{rel}", why) for rel, why in bad]
+    say(f"{name}: {len(src['files'])} files match; licence: {src['licence']}")
+    return []
 
 
-def check_assets(say=print):
-    """Problems of the asset pack: no manifest, or files that are missing or differ."""
-    if not os.path.isfile(MANIFEST):
-        return [("assets/manifest.json", "no asset pack here; download it as described in docs/assets.md and unpack it into assets/")]
-    files = {rel: e["sha256"] for rel, e in json.load(open(MANIFEST))["files"].items()}
-    bad = check_files(ASSETS, files)
-    say(f"asset pack: {len(files) - len(bad)} of {len(files)} files match")
-    return [("assets/" + rel, why) for rel, why in bad]
+# ------------------------------------------------------------------------------------------------------------------ asset pack
+def _shard_file(source, shard, say):
+    """Return a verified local shard. Use files in place and cache verified URL downloads."""
+    if urllib.parse.urlparse(source).scheme not in ("http", "https", "file"):
+        path = os.path.join(source, shard["file"])
+        if os.path.getsize(path) != shard["bytes"] or sha_file(path) != shard["sha256"]:
+            raise ValueError("differs from the release's size or SHA-256")
+        return path
+    rel = release()
+    local = os.path.join(DOWNLOADS, rel["version"], shard["file"])
+    if os.path.isfile(local) and os.path.getsize(local) == shard["bytes"] and sha_file(local) == shard["sha256"]:
+        return local
+    os.makedirs(os.path.dirname(local), exist_ok=True)
+    url = source.rstrip("/") + "/" + shard["file"]
+    say(f"assets: downloading {shard['file']} ({shard['bytes'] / 1e9:.2f} GB)")
+    _download(url, local, shard["sha256"], say, size=shard["bytes"])
+    return local
 
 
-def run(check_only=False, say=print):
-    """Fetch (unless check_only) and check everything; returns the list of problems (empty: ready to run)."""
-    sources = {k: v for k, v in json.load(open(SOURCES)).items() if isinstance(v, dict)}
+def _unpack(path, dest):
+    """Unpack one shard (a zstd-compressed POSIX tar whose members all lie under assets/) into dest: regular files only, no path
+    outside dest, the file time from the archive's pax header to the nanosecond. Returns the number of files."""
+    import zstandard
+    n = 0
+    with open(path, "rb") as fh, zstandard.ZstdDecompressor().stream_reader(fh) as zr, tarfile.open(fileobj=zr, mode="r|") as tf:
+        for ti in tf:
+            parts = ti.name.split("/")
+            if not ti.isfile() or parts[0] != "assets" or len(parts) < 2 or any(p in ("", ".", "..") for p in parts[1:]):
+                raise ValueError(f"{os.path.basename(path)}: unexpected member {ti.name!r}")
+            out = os.path.join(dest, *parts[1:])
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            src = tf.extractfile(ti)
+            with open(out + ".part", "wb") as f:
+                shutil.copyfileobj(src, f, 8 << 20)
+            mt = ti.pax_headers.get("mtime")
+            if mt and "." in mt:
+                s, frac = mt.split(".")
+                ns = int(s) * 10**9 + int((frac + "000000000")[:9])
+            else:
+                ns = int(ti.mtime) * 10**9
+            os.chmod(out + ".part", 0o644)
+            os.utime(out + ".part", ns=(ns, ns))
+            os.replace(out + ".part", out)
+            n += 1
+    return n
+
+
+def fetch_assets(source=None, dest=None, say=print):
+    """Stage the pack on the destination filesystem. Only a fully verified pack becomes visible at dest."""
+    import zstandard
+
+    rel = release()
+    dest = os.path.realpath(dest or ASSETS)
+    item = "assets"
+    try:
+        if os.path.exists(dest):
+            if not os.path.isdir(dest):
+                return [(item, f"{dest} is not a directory")]
+            if os.listdir(dest):
+                problems = check_manifest(dest, say)
+                if not problems:
+                    return []
+                return [(item, f"{dest} already holds files ({problems[0][0]}: {problems[0][1]}); move it aside or use --assets-dir")]
+        if not rel["shards"]:
+            return [(item, "no archives listed for this build; see docs/install.md before preparing an offline pack")]
+        source = os.fspath(source or rel["hf_dataset_url"])
+        if "<" in source:
+            return [(item, f"the dataset URL is not published yet ({source}); give the shards' place with --assets-from <URL or folder>")]
+        parent = os.path.dirname(dest)
+        os.makedirs(parent, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent, prefix=".roboaide-fetch-") as tmp:
+            stage = os.path.join(tmp, "assets")
+            os.mkdir(stage)
+            for shard in rel["shards"]:
+                item = shard["file"]
+                path = _shard_file(source, shard, say)
+                n = _unpack(path, stage)
+                say(f"assets: {item} checked and unpacked, {n} files")
+                if n != shard["files"]:
+                    return [(item, f"{n} files unpacked, the release lists {shard['files']}")]
+            item = "assets"
+            problems = check_manifest(stage, say)
+            if problems:
+                return problems
+            # POSIX rename atomically refuses a nonempty directory, even if another fetch won the race.
+            if os.path.isdir(dest):
+                shutil.copymode(dest, stage)
+            os.rename(stage, dest)
+        return []
+    except (OSError, ValueError, http.client.HTTPException, tarfile.TarError, zipfile.BadZipFile, zstandard.ZstdError) as e:
+        return [(item, f"could not install the asset pack: {e}")]
+
+
+def check_manifest(dest=None, say=print):
+    """Problems of the asset pack: no manifest, or files that are missing, differ, or are not in the manifest."""
+    dest = dest or ASSETS
+    man = os.path.join(dest, "manifest.json")
+    if not os.path.isfile(man):
+        return [("assets/manifest.json", "no asset pack here; check the matching installation instructions in docs/install.md")]
+    try:
+        manifest = read_pack_manifest(dest, release(), strict=True)
+    except RuntimeError as e:
+        return [("assets/manifest.json", str(e))]
+    files = {rel: e["sha256"] for rel, e in manifest["files"].items()}
+    bad = check_files(dest, files)
+    extra = sorted(os.path.relpath(os.path.join(r, f), dest) for r, _, fs in os.walk(dest) for f in fs)
+    extra = [p for p in extra if p not in files and p != "manifest.json"]
+    say(f"asset pack: {len(files) - len(bad)} of {len(files)} files match" + (f"; {len(extra)} files not in the manifest" if extra else ""))
+    return [("assets/" + rel, why) for rel, why in bad] + [("assets/" + p, "not in the manifest") for p in extra]
+
+
+def run(check_only=False, assets_from=None, assets_only=False, assets_dir=None, say=print):
+    """Fetch (unless check_only) and check everything; returns file and environment problems, not scene compatibility."""
     problems = []
-    for name, src in sources.items():
-        if check_only:
-            dest = os.path.join(THIRD_PARTY, name)
-            bad = check_files(dest, src["files"])
-            say(f"{name}: {len(src['files']) - len(bad)} of {len(src['files'])} files match")
-            problems += [(f"{name}/{rel}", why) for rel, why in bad]
-        else:
-            problems += fetch_source(name, src, say=say)
-    problems += check_assets(say)
-    from .run_code import CODE_ENV_NET, NOT_BUILT
-    built = os.path.isfile(os.path.join(CODE_ENV_NET, "MANIFEST.json"))
-    say(f"run_code environment: {'present' if built else 'not built'} ({CODE_ENV_NET})")
-    if not built:
-        problems.append(("run_code environment", NOT_BUILT))
+    if not assets_only:
+        sources = {k: v for k, v in json.load(open(SOURCES)).items() if isinstance(v, dict)}
+        for name, src in sources.items():
+            if check_only:
+                bad = _check_source(name, src)
+                say(f"{name}: {len(bad)} problem(s)" if bad else f"{name}: {len(src['files'])} files match")
+                problems += [(f"{name}/{rel}", why) for rel, why in bad]
+            else:
+                problems += fetch_source(name, src, say=say)
+    if check_only:
+        problems += check_manifest(assets_dir, say)
+    else:
+        problems += fetch_assets(assets_from, assets_dir, say)
+    if not assets_only:
+        from .run_code import CODE_ENV_NET, NOT_BUILT
+        built = os.path.isfile(os.path.join(CODE_ENV_NET, "MANIFEST.json"))
+        say(f"run_code environment: {'present' if built else 'not built'} ({CODE_ENV_NET})")
+        if not built:
+            problems.append(("run_code environment", NOT_BUILT))
     return problems

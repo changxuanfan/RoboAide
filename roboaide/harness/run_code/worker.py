@@ -4,7 +4,7 @@
 """Worker process for programs the robot model writes: first locks itself into Landlock + seccomp, then runs the program. The trusted side
 (the sim server) starts one for every run_code call.
 
-    <system python> -I code_worker.py --workspace <episode>/workspace_robot --env <separate Python environment>      stdin: {"code": "..."}
+    <system python> -I worker.py --workspace <episode>/workspace_robot --env <separate Python environment>      stdin: {"code": "..."}
 
 Access table (Landlock, allowed by path; everything not listed is invisible):
     writable   the episode's robot workspace (including the images taken, images/)
@@ -18,6 +18,7 @@ Without Landlock network rules (ABI < 4) or libseccomp it fails outright; it nev
 import ctypes
 import json
 import os
+import re
 import resource
 import socket
 import stat
@@ -61,22 +62,35 @@ def access_table(workspace, env):
     return table
 
 
-GPU_DEVICES = ('/dev/nvidiactl', '/dev/nvidia0', '/dev/nvidia-uvm', '/dev/nvidia-uvm-tools', '/dev/nvidia-modeset')
+GPU_SHARED = ('/dev/nvidiactl', '/dev/nvidia-uvm', '/dev/nvidia-uvm-tools', '/dev/nvidia-modeset')
 GPU_READ = ('/proc/devices', '/proc/sys/vm/mmap_min_addr', '/proc/driver/nvidia', '/sys/devices', '/sys/bus/pci', '/sys/module/nvidia', '/proc/cpuinfo', '/proc/meminfo', '/proc/stat', '/sys/devices/system/cpu')
+
+
+def gpu_device(uuid, minor):
+    """Only a single data node selected by the trusted host. Never accept a path."""
+    if not re.fullmatch(r'GPU-[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', uuid):
+        raise ValueError('Expected a full NVIDIA GPU UUID')
+    if not re.fullmatch(r'[0-9]{1,7}', minor):
+        raise ValueError('Expected a numeric NVIDIA minor number')
+    return uuid, f'/dev/nvidia{int(minor)}'
 
 
 def main():
     a = sys.argv[1:]
     net = gpu = None
     timeout = 120
-    if len(a) >= 4 and '--net' in a:                                # networked tier: --net proxy port [--gpu] [--timeout seconds]
+    if len(a) >= 4 and '--net' in a:                                # networked tier: --net port [--timeout seconds] [--gpu UUID MINOR]
         net = int(a[a.index('--net') + 1])
-        gpu = '--gpu' in a
+        if '--gpu' in a:
+            pos = a.index('--gpu') + 1
+            if pos + 2 != len(a):
+                raise ValueError('Expected --gpu UUID MINOR as final arguments')
+            gpu = gpu_device(*a[pos:])
         if '--timeout' in a:
             timeout = int(a[a.index('--timeout') + 1])
         a = a[:4]
     if len(a) != 4 or a[0] != '--workspace' or a[2] != '--env' or not sys.platform.startswith('linux'):
-        raise ValueError('usage: code_worker.py --workspace DIR --env DIR [--net PORT [--gpu] [--timeout S]]')
+        raise ValueError('usage: worker.py --workspace DIR --env DIR [--net PORT [--timeout S] [--gpu UUID MINOR]]')
     workspace, env = os.path.realpath(a[1]), os.path.realpath(a[3])
     if net is not None:
         return main_net(workspace, env, net, gpu, timeout)
@@ -137,7 +151,8 @@ def main_net(workspace, env, port, gpu, timeout):
     if gpu:
         read.remove('/proc/%d' % os.getpid())
         write.append('/proc/%d' % os.getpid())
-        write += [p for p in GPU_DEVICES if os.path.exists(p)]
+        write += [p for p in GPU_SHARED if os.path.exists(p)]
+        write.append(gpu[1])
         read += [p for p in GPU_READ if os.path.exists(p)]
     rules = allowlist(table, read=read, write=write)
     os.closerange(3, resource.getrlimit(resource.RLIMIT_NOFILE)[0])
@@ -148,8 +163,7 @@ def main_net(workspace, env, port, gpu, timeout):
                       PIP_DISABLE_PIP_VERSION_CHECK='1', PIP_NO_INPUT='1', XDG_CACHE_HOME=dirs['cache'], HF_HOME=os.path.join(dirs['cache'], 'huggingface'),
                       TORCH_HOME=os.path.join(dirs['cache'], 'torch'), HTTP_PROXY=proxy, HTTPS_PROXY=proxy, http_proxy=proxy, https_proxy=proxy,
                       OMP_NUM_THREADS='8', OPENBLAS_NUM_THREADS='8')
-    if gpu:
-        os.environ['CUDA_VISIBLE_DEVICES'] = '0'
+    os.environ['CUDA_VISIBLE_DEVICES'] = gpu[0] if gpu else ""
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     cpu = int(timeout) * 24 + 30                                    # the parent handles wall time; CPU seconds assume 24 cores
     resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 2))

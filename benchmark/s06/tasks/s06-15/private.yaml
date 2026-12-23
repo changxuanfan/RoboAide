@@ -1,0 +1,43 @@
+meta:
+  schema_version: 1
+  id: s06-s06-15
+  title: One hand still on the baby
+  scene: s06
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 2.3
+    - 2.1
+    - 90
+    setup: nursery_changing_rx
+    nursery_service: S06-15
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-828a5c8b-6f0b-55ff-917d-3498e2f651c5
+  persona: mother
+  posture: nursery_changing_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-828a5c8b-6f0b-55ff-917d-3498e2f651c5
+  service: S06-15
+  scene_state: nursery_changing_rx
+  setup:
+    settle_s: 0.7
+    clear_chair: true
+    items:
+      cart_diaper_2_body:
+      - 2.399
+      - 3.324
+      - 1.109
+      - 0.9238795
+      - 0
+      - 0
+      - 0.3826834
+    joints:
+      cart_wipes_flap: 1.6
+    switches:
+      lotion_pump_lock: 'on'
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-828a5c8b-6f0b-55ff-917d-3498e2f651c5
+  base_seed: 50615
+  episodes: 1

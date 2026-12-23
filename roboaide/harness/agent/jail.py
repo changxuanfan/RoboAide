@@ -1,7 +1,7 @@
 """Isolation: how the agent process is started, what it may touch, and the boundary probe before every episode.
 
 Default level (jail, no root needed), three layers:
-  1. A separate OS process. It gets one inherited socket descriptor; the simulation, the grader and the private task files are not in its
+  1. A separate OS process. It gets one inherited socket descriptor; the simulation and the private task files are not in its
      address space.
   2. A cleared environment: only a whitelist (PATH, language, the temporary directory pointing into the workspace), plus the one model-key
      variable the manifest names.
@@ -150,7 +150,7 @@ def detect():
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
             return r.returncode == 0, (r.stderr or r.stdout).strip().splitlines()[-1:] or [""]
-        except Exception as e:                                 # noqa
+        except Exception as e:
             return False, [str(e)]
     if out["bwrap"]["path"]:
         okk, note = trial(["bwrap", "--ro-bind", "/", "/", "--unshare-net", "--dev", "/dev", "--proc", "/proc", "true"])

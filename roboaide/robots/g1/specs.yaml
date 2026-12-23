@@ -49,7 +49,7 @@ robot:
       policy_joints: "the two policy files we use, Balance and Walk, measured to output 15 values: 12 leg joints + 3 waist joints, the waist belongs to the lower-body policy (actions 12, upper body 17 in the real-robot configuration is a different split)"
       control_hz: 50
       lifecycle: [activate, deactivate, emergency_stop]     # the ] / o keys of the real-robot control loop; taking over and handing over both require the standard stance
-    unitree_low_level: {status: published, source: roboaide/robots/g1/official_docs_2026-11-26.yaml, implemented: ["rt/lowcmd LowCmd_ (mode_machine accepts only 5; mode_pr 1 not modelled)", "rt/lowstate LowState_", rt/secondary_imu, "rt/dex3/<side>/cmd HandCmd_", "rt/dex3/<side>/state HandState_ (9 tactile patches, 12 cells each)", "MotionSwitcher CheckMode / ReleaseMode"], not_modelled: [motor temperature and voltage, remote control data, crc check]}
+    unitree_low_level: {status: published, source: roboaide/robots/g1/official_docs.yaml, implemented: ["rt/lowcmd LowCmd_ (mode_machine accepts only 5; mode_pr 1 not modelled)", "rt/lowstate LowState_", rt/secondary_imu, "rt/dex3/<side>/cmd HandCmd_", "rt/dex3/<side>/state HandState_ (9 tactile patches, 12 cells each)", "MotionSwitcher CheckMode / ReleaseMode"], not_modelled: [motor temperature and voltage, remote control data, crc check]}
     unitree_loco_client_compat:      # only to keep Unitree's calling conventions; on the real robot running GR00T these calls do not go through Unitree's high-level services
       kept: ["SetVelocity(vx, vy, omega, duration=1)", "Move(vx, vy, vyaw) (valid for 1 s only)", "Move(vx, vy, vyaw, continous_move)", SwitchMoveMode, StopMove, "Damp / SetFsmId(1) = emergency_stop", "ZeroTorque / SetFsmId(0)", StandUp]
       unsupported: [Start, Squat, Sit, BalanceStand, ContinuousGait, SetBalanceMode, SetSpeedMode, GetFsmId, GetFsmMode, SwitchToUserCtrl, SwitchToInternalCtrl, "SetFsmId 2 / 3 / 4 / 500 / 501 / 702 / 706 / 801 / 802 / 1001 / 550xxx", SetStandHeight, GetStandHeight, HighStand, LowStand, WaveHand, ShakeHand, SetTaskId, rt/arm_sdk, rt/odommodestate]
@@ -141,3 +141,85 @@ gripper:
 
 pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
 derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"
+# Openings capped when the collision fit is judged (rule: an opening counts as closed only if its largest inscribed
+# circle is <= 10 mm; larger openings are design openings, stay open, and no collision goes inside them). Applied as a morphological
+# closing of the judge's voxel solid with a 10 mm ball; listed are the capped regions
+# of 1 cm3 and more (body frame of the Menagerie body, mm; extent = box of the region). Used for torso_link and pelvis only; the other
+# refitted links pass uncapped. Open boundary loops of the meshes (real holes, all <= 2.2 mm inscribed) are sealed by the judge's grid
+# anyway: torso_link (67, -54, 179) 4 mm; pelvis (47, -55, -102) 7.6 and 8.3 mm long slits; right_wrist_yaw_link four of <= 3.4 mm.
+collision_capped_openings:
+  - {body: torso_link, what: "hollow torso shell behind seams and slots < 10 mm", volume_cm3: 1917.3, extent_mm: [122, 195, 262], centre_mm: [2.2, -6.1, 138.6]}
+  - {body: torso_link, what: "front chest cavity behind slots < 10 mm", volume_cm3: 234.1, extent_mm: [76, 195, 260], centre_mm: [63.3, 3.3, 146.6]}
+  - {body: torso_link, what: "side recess", volume_cm3: 1.2, extent_mm: [29, 9, 118], centre_mm: [-26.9, 95.6, 153.7]}
+  - {body: torso_link, what: "1134 grooves and slots < 1 cm3 each", volume_cm3: 10.6}
+  - {body: pelvis, what: "hollow pelvis shell behind slots < 10 mm", volume_cm3: 171.3, extent_mm: [115, 134, 118], centre_mm: [2.0, 0.2, -86.9]}
+  - {body: pelvis, what: "623 grooves and slots < 1 cm3 each", volume_cm3: 3.3}
+# Collision fit exceptions (limits: recess <= 2 mm everywhere, protrusion <= 5 mm or a recorded exception <= 8 mm;
+# p99.9 of the collision v2 judge, mm, c = convex / o = other face classes). Every other link is within the limits. Speed pass:
+# links merged to fewer pieces while staying within these limits on the official and the dense judge (hulls/<body>.json "speed").
+# The torso was not reduced: its det judge before is already 8.19 mm on "other" (official 7.08), so no reduced torso meets the rule.
+collision_fit_exceptions:
+  - {body: torso_link, protrusion_mm: [6.08, 7.08], recess_mm: [0.2, 0.47], pieces: 270, note: "octree wall pieces of the hollow shell, judged with openings <= 10 mm capped"}
+  - {body: right_knee_link, protrusion_mm: [4.48, 4.96], recess_mm: [0.06, 0.07], pieces: 51, protrusion_det_mm: [4.53, 5.15], note: "octree pieces (target 3 mm, cell 5 mm, 217 pieces: official [3.94, 5.21], det [4.08, 5.21]), merged to 51 in the speed pass. Exception rule: the deterministic dense judge (the same measure with adaptive sampling, look seed 0, collision seed 1, >= 100k samples per face class, cap 6M) <= before + 0.2 mm per class (a class within 5 mm only has to stay within 5), the official judge (seed 1) <= 8 mm, recess <= 2 mm on both"}
+
+# Collision fit rule of the piece-reduction pass
+collision_fit_rule:
+  value: per-link protrusion and recess limits
+  status: project choice
+  note: 'collision pieces per link (protrusion = collision outside the look, recess = look outside the collision; p99.9 by face class,
+    mm). Recess <= 2 everywhere. A link over its limit before the speed pass may stay at most 0.2 mm above its deterministic dense judge
+    value. Both judges must meet each limit: the official judge (the project collision judge; seed 1, p99.9 protrusion, free-edge loops <=
+    10 mm capped; G1 torso and pelvis with openings <= 10 mm capped) and the deterministic dense judge (the same measure with adaptive sampling,
+    look seed 0, collision seed 1, >= 100k samples per face class, cap 6M), each link judged with the whole robot installed. Pieces:
+    made by fitting; numbers per link in the collision data''s speed records.'
+  limits:
+    'body: <= 10':
+    - base
+    - left_ankle_pitch_link
+    - left_hip_pitch_link
+    - left_hip_roll_link
+    - left_hip_yaw_link
+    - left_knee_link
+    - left_shoulder_pitch_link
+    - left_shoulder_roll_link
+    - left_shoulder_yaw_link
+    - right_ankle_pitch_link
+    - right_hip_pitch_link
+    - right_hip_roll_link
+    - right_hip_yaw_link
+    - right_knee_link
+    - right_shoulder_pitch_link
+    - right_shoulder_roll_link
+    - right_shoulder_yaw_link
+    - torso_link
+    - waist_roll_link
+    - waist_yaw_link
+    'foot: <= 5':
+    - left_ankle_roll_link
+    - right_ankle_roll_link
+    'palm/wrist: <= 5':
+    - left_elbow_link
+    - left_wrist_pitch_link
+    - left_wrist_roll_link
+    - left_wrist_yaw_link
+    - right_elbow_link
+    - right_wrist_pitch_link
+    - right_wrist_roll_link
+    - right_wrist_yaw_link
+    - wrist_left_cam
+    - wrist_right_cam
+    'hand: grip face <= 0.5, backs/sides <= 2':
+    - left_hand_index_0_link
+    - left_hand_index_1_link
+    - left_hand_middle_0_link
+    - left_hand_middle_1_link
+    - left_hand_thumb_0_link
+    - left_hand_thumb_1_link
+    - left_hand_thumb_2_link
+    - right_hand_index_0_link
+    - right_hand_index_1_link
+    - right_hand_middle_0_link
+    - right_hand_middle_1_link
+    - right_hand_thumb_0_link
+    - right_hand_thumb_1_link
+    - right_hand_thumb_2_link

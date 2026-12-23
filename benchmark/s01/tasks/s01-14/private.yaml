@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-14
+  title: Let a little air in
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 0.95
+    - -1.85
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-26a159f5-9153-5d91-9b4c-2fdcb83caa78
+  persona: P1
+  posture: armchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-28a225ee-ee1b-5d74-8cb8-bbd665c38de6
+  service: S01-14
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-fb9f57a9-05a2-527a-ba1b-a48cda79b294
+  base_seed: 50114
+  episodes: 1

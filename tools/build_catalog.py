@@ -1,0 +1,75 @@
+"""Build just the public request catalog with Python 3.11+, without a package index."""
+
+import argparse
+import base64
+import csv
+import hashlib
+import io
+import json
+import runpy
+import tomllib
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = 'roboaide_catalog'
+
+
+def contents(version):
+    """Keep the original relative layout inside one separate import namespace."""
+    module = ROOT / 'roboaide/catalog.py'
+    rows = runpy.run_path(str(module))['requests']()
+    index = (ROOT / 'benchmark/requests.json').read_bytes()
+    if rows != json.loads(index) or len(rows) != 120:
+        raise ValueError('Unexpected catalog index')
+    yield f'{NAME}/__init__.py', b''
+    yield f'{NAME}/__main__.py', b'from .roboaide.catalog import main\n\nif __name__ == "__main__":\n    main()\n'
+    yield f'{NAME}/roboaide/__init__.py', b''
+    yield f'{NAME}/roboaide/catalog.py', module.read_bytes()
+    yield f'{NAME}/benchmark/requests.json', index
+    for row in rows:
+        path = ROOT / 'benchmark' / row['file']
+        body = path.read_bytes()
+        if path.name != 'public.yaml' or hashlib.sha256(body).hexdigest() != row['sha256']:
+            raise ValueError(f'Unexpected input: {path}')
+        yield f"{NAME}/benchmark/{row['file']}", body
+
+    info = f'{NAME}-{version}.dist-info'
+    yield f'{info}/METADATA', (
+        f'Metadata-Version: 2.4\nName: roboaide-catalog\nVersion: {version}\n'
+        'Summary: The 120 public RoboAide requests, without the simulator\n'
+        'Requires-Python: >=3.11\nLicense-File: LICENSE\nLicense-File: NOTICE\n\n'
+        'Code: MIT. Public task text: CC BY 4.0. See the bundled notices.\n'
+    ).encode()
+    for leaf in ('LICENSE', 'NOTICE'):
+        yield f'{info}/licenses/{leaf}', (ROOT / leaf).read_bytes()
+    yield f'{info}/WHEEL', b'Wheel-Version: 1.0\nGenerator: build_catalog\nRoot-Is-Purelib: true\nTag: py3-none-any\n'
+    yield f'{info}/entry_points.txt', b'[console_scripts]\nroboaide-catalog = roboaide_catalog.roboaide.catalog:main\n'
+
+
+def build(folder):
+    version = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
+    if not all(part.isascii() and part.isdigit() for part in version.split('.')):
+        raise ValueError('Expected a numeric source version')
+    archive = io.BytesIO()
+    record = io.StringIO(newline='')
+    writer = csv.writer(record, lineterminator='\n')
+    with zipfile.ZipFile(archive, 'w') as wheel:
+        for name, body in sorted(contents(version)):
+            wheel.writestr(zipfile.ZipInfo(name), body, compress_type=zipfile.ZIP_DEFLATED)
+            digest = base64.urlsafe_b64encode(hashlib.sha256(body).digest()).decode().rstrip('=')
+            writer.writerow([name, 'sha256=' + digest, len(body)])
+        leaf = f'{NAME}-{version}.dist-info/RECORD'
+        writer.writerow([leaf, '', ''])
+        wheel.writestr(zipfile.ZipInfo(leaf), record.getvalue().encode())
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f'{NAME}-{version}-py3-none-any.whl'
+    with path.open('xb') as stream:
+        stream.write(archive.getvalue())
+    print(f'{hashlib.sha256(archive.getvalue()).hexdigest()}  {path}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder', type=Path, help='Output directory; existing wheels are not overwritten')
+    build(parser.parse_args().folder)

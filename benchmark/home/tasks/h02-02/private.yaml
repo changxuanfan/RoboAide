@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h02-02
+  title: Help me read the oatmeal package
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h02-02
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-70312eac-e5f4-5a86-a141-589fff2f5482
+  persona: P2
+  posture: h02-02
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-70312eac-e5f4-5a86-a141-589fff2f5482
+  service: H02-02
+  scene_state: h02-02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-70312eac-e5f4-5a86-a141-589fff2f5482
+  base_seed: 60202
+  episodes: 1

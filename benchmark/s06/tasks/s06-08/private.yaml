@@ -1,0 +1,38 @@
+meta:
+  schema_version: 1
+  id: s06-s06-08
+  title: Rinse the water dispenser
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 2.95
+    - 1.58
+    - 0
+    setup: nursery_glider_rx
+    nursery_service: S06-08
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-36bf5596-10ab-5f0f-bf8d-e8ff4afc0e60
+  persona: mother
+  posture: nursery_glider_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-36bf5596-10ab-5f0f-bf8d-e8ff4afc0e60
+  service: S06-08
+  scene_state: nursery_glider_rx
+  setup:
+    settle_s: 0.7
+    items:
+      cup_bamboo_body:
+      - 3.947
+      - 2.375
+      - 0.501
+      - 1
+      - 0
+      - 0
+      - 0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-36bf5596-10ab-5f0f-bf8d-e8ff4afc0e60
+  base_seed: 50608
+  episodes: 1

@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-14
+  title: Before I pour the beans
+  scene: s05
+  split: dev
+  scene_options:
+    robot: rby1a
+    s05_child: true
+    s05_child_place: pegboard
+    robot_pose:
+    - 0.89
+    - 1.9
+    - 70
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-516377d1-27ec-50c7-b30b-ba46db2ba610
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-516377d1-27ec-50c7-b30b-ba46db2ba610
+  service: S05-14
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-516377d1-27ec-50c7-b30b-ba46db2ba610
+  base_seed: 50514
+  episodes: 1

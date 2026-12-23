@@ -1,0 +1,5 @@
+instruction: Can we play trains? Put the little car that's on the track back in the basket first. Both levers should point
+  toward the xylophone. If a lever already points that way, don't move it. Park the police car outside the loop, clear of the tracks.
+opening: I'm standing outside the track. I haven't checked the switches yet.
+tool_profile: standard
+observation: camera

@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-15
+  title: Raise my spare quad cane
+  scene: s02
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 3.05
+    - 3.25
+    - -20
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-e774192b-b64b-5717-a7c5-f58917e93b39
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-e774192b-b64b-5717-a7c5-f58917e93b39
+  service: S02-15
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-e774192b-b64b-5717-a7c5-f58917e93b39
+  base_seed: 50215
+  episodes: 1

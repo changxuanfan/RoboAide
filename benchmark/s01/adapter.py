@@ -1,4 +1,4 @@
-"""S01 (a single room in a Chinese care home) for the benchmark framework: name tables, named frames and regions, the resident adapter, build().
+"""S01 (a single room in a care home) for the benchmark framework: name tables, named frames and regions, the resident adapter, build().
 
 The room is benchmark/s01/room.py; the resident is the passive physical body of roboaide/resident/person.py (he does not act or speak).
 The frames, regions, levels and parking spots registered here belong next to the scene data (with the behaviour bindings in
@@ -6,21 +6,26 @@ benchmark/s01/bindings.py) once the scene is stable. Their numbers come from the
 in the model; task files only use the names.
 
 Robot (options["robot"]):
-  "standin" (default)                  robot_api.ScriptedRobot, two mocap boxes; tool profiles standin_skills / camera_skills. Tests only.
-  g1 / stretch3 / tiago_dual / rby1a   the four robots through the one robot tool (robots/lineup_layer.py). Sleeping of resting bodies is on
+  "standin" (default)                  roboaide.harness.stand_in.ScriptedRobot, two mocap boxes; tool profiles standin_skills / camera_skills. Tests only.
+  g1 / stretch3 / tiago_dual / rby1a   the four robots through the one robot tool (robots/tool_layer.py). Sleeping of resting bodies is on
                                        by default on this path (sim_speed.setup, tolerance 5e-3), stepping with sim_speed.step.
 """
-from roboaide import paths
-from roboaide.physics.asset import description
 import os
-from math import acos, degrees
+
+import mujoco
 import numpy as np
+
+from benchmark import objects
+from benchmark.scene import LINEUP_ROBOTS, scene_options
+from benchmark.shared.care import ResidentPort as ResidentPort
 from roboaide.harness.backend import MujocoBackend, Registry
 from roboaide.harness.stand_in import ScriptedRobot
-from . import setups
-import mujoco
+from roboaide.physics import speed as sim_speed
 from roboaide.resident.person import Resident
 
+from . import setups
+
+SCENE_ID = "s01"
 SCENE_STATES = ["lying", "semi", "edge", "armchair", "wheelchair"]
 POSTURES = ["floor"] + SCENE_STATES          # what resident.Resident.current_posture() can read from the body
 OBJECTS = ["bedside_table", "blanket_fold", "bowl", "call_button", "chopstick0", "chopstick1", "glasses_case_hard", "hanger_empty", "lidded_cup", "overbed_table",
@@ -28,18 +33,20 @@ OBJECTS = ["bedside_table", "blanket_fold", "bowl", "call_button", "chopstick0",
            # used by the tasks tidy-bedside, bedtime and asleep-tv-ac
            "in_pedal_bin_05_tissue_used_2", "in_wastebasket_rubbish_00_paper_cup_crushed", "in_pedal_bin_04_tissue_used_1", "eyeglasses", "remote_ac", "wastebasket",
            "beanie", "forehead_thermometer", "forehead_thermometer_dock", "glasses_case", "empty_blister",
-           "wheelchair_cushion", "briefcase", "paper_ball0", "slipper_left", "slipper_right"]
+           "wheelchair_cushion", "briefcase", "paper_ball0", "paper_ball1", "paper_ball2",
+           "kept_in_desk_drawer_left_03_pencil_blue", "slipper_left", "slipper_right"]
 FIXTURES = ["bed", "armchair", "desk", "wardrobe_white", "cube_cabinet", "tv_shelf", "tv"]
 # places the stand-in robot can go to (x, y, heading deg): where the robot stands, at a distance from the bed edge
 ROBOT_PLACES = {"door": (0.9, 1.9, 180.0), "room_center": (1.2, 0.6, 180.0), "bed_north": (-0.75, 0.75, -90.0), "bed_foot": (1.15, -0.5, 180.0),
                 "bedside_table": (-0.75, -1.75, 180.0), "window_table": (0.95, -1.9, 180.0), "aisle_north": (0.45, 1.25, -90.0)}
+
 
 NAMES = dict(
     objects=OBJECTS, object_prefixes=["hung_"], fixtures=FIXTURES,
     frames=["bedside_table/top", "bed/side", "bed/right_side", "bedside_table/near_bed", "tray/top", "floor/bed_north", "dock/overbed_table_parked",
             "bedside_table/spot_se", "bedside_table/spot_s", "bedside_table/spot_sw", "floor/bed_south_pendant", "floor/bed_south_table",
             "floor/wheelchair_route_stool", "floor/wheelchair_route_bag", "floor/walker_route_paper", "floor/walker_route_slipper",
-            "floor/transfer_stool_park", "floor/transfer_left_slipper", "floor/transfer_right_slipper"],
+            "floor/transfer_stool_park", "floor/transfer_left_slipper", "floor/transfer_right_slipper", "floor/heater_by_concentrator"],
     regions=["floor/north_aisle", "floor/bed_south_table_block", "floor/wheelchair_approach", "floor/bed_transfer",
              "floor/entry_door", "floor/bath_door", "corridor/wheelchair", "bed/over_lap", "wastebasket/inside", "pedal_bin/inside"],
     levels={"bed_backrest": ["flat", "semi"]}, places=sorted(ROBOT_PLACES) + ["window", "bed_north", "armchair_front", "door", "room_center"],
@@ -81,7 +88,6 @@ NAMES['obs_prefixes'].extend(['pillbox_day.',
  'oxy.',
  'oxy_tube.',
  'heater.',
- 'heater_plug.',
  'thermos.',
  'thermos_cork.',
  'thermos_cap.',
@@ -90,7 +96,7 @@ NAMES['obs_prefixes'].extend(['pillbox_day.',
  'mop.',
  'night_light.',
  'bedside_drawer_'])
-NAMES['levels'].update({'oxygen_concentrator_knob': ['one_lpm']})
+NAMES['levels'].update({'oxygen_concentrator_knob': ['one_lpm'], 'fan_heater_mode': ['off', 'fan', 'low', 'high']})
 
 setups.Glasses.register_names(NAMES)
 setups.Bedside.register_names(NAMES)
@@ -108,20 +114,29 @@ LABELS = {
 
 
 class S01Backend(MujocoBackend):
-    MOBILITY_OBS = ("@s01.hat_on_head", "@s01.walker_docked", "@s01.walker_trip_clear",
-                    "@s01.walker_unfolded", "@s01.walker_latches_engaged", "@s01.wheelchair_travelled",
-                    "@s01.wheelchair_stopped", "@s01.wheelchair_outside", "@s01.wheelchair_transfer_heading_deg",
-                    "@s01.transfer_path_clear", "@s01.wheelchair_peak_tilt_deg")
-    wheelchair_peak_tilt_deg = 0.0
-
-    def step(self):
-        super().step()
-        if self.resident_state()["posture"] == "wheelchair":
-            start = self.objects["wheelchair"]["qadr"]
-            qx, qy = self.data.qpos[start + 4:start + 6]
-            up = 1. - 2. * (qx*qx + qy*qy)
-            angle = degrees(acos(min(1., max(-1., up))))
-            self.wheelchair_peak_tilt_deg = max(self.wheelchair_peak_tilt_deg, angle)
+    def _opening_support(self, name):
+        """Find the support and gap when moving a loaded table or randomizing a floor placement."""
+        m, d = self.model, self.data
+        o = self.objects[name]
+        lo, hi = self.aabb(name)
+        # cast from the object's mid-height: its bottom may sink slightly into a soft support, and a ray from there would go through it
+        z = float(lo[2] + hi[2]) / 2
+        xy = (lo[:2] + hi[:2]) / 2
+        skip = set(o["bodies"]) | self.human | self.robot_bodies
+        gid = np.zeros(1, np.int32)
+        for _ in range(12):
+            dist = mujoco.mj_ray(m, d, np.array([xy[0], xy[1], z]), np.array([0.0, 0.0, -1.0]), None, 1, -1, gid)
+            if dist < 0:
+                return "floor", float(lo[2])
+            b = int(m.geom_bodyid[gid[0]])
+            if b in skip or not (m.geom_contype[gid[0]] or m.geom_conaffinity[gid[0]]):
+                z -= dist + 1e-4
+                continue
+            gap = float(lo[2]) - (z - dist)
+            if m.geom_type[gid[0]] == mujoco.mjtGeom.mjGEOM_PLANE or b == 0 and self.owner(b) == "world":
+                return "floor", gap
+            return self.owner(b), gap
+        return "floor", float(lo[2])
 
     def jitter_candidates(self, exclude, max_mass):
         # Jittering things independently would pry apart stacks in drawers, move containers that hold things, or slide small items
@@ -130,135 +145,41 @@ class S01Backend(MujocoBackend):
         supporting = set()
         floor_items = set()
         for name in self.objects:
-            support, gap = self.support(name)
+            support, gap = self._opening_support(name)
             if -.003 <= gap <= .006:
                 if support == "floor":
                     floor_items.add(name)
                 else:
                     supporting.add(support)
-        return [name for name in candidates if name in floor_items and name not in supporting]
-
-    def obs_keys(self):
-        keys = set(super().obs_keys()) | set(self.MOBILITY_OBS)
-        if hasattr(self, "direct_pour"):
-            keys.update((setups.WaterService.DIRECT_POUR, setups.WaterService.CUP_SUPPORTED))
-        return sorted(keys)
-
-    def mark_initial(self):
-        super().mark_initial()
-        self._wheelchair_start_xy = self.data.xpos[self.objects["wheelchair"]["body"], :2].copy()
-        self.wheelchair_peak_tilt_deg = 0.0
-
-    def obs(self, key):
-        if key == "@s01.wheelchair_peak_tilt_deg":
-            return self.wheelchair_peak_tilt_deg
-        if key == setups.WaterService.DIRECT_POUR:
-            return getattr(self, "direct_pour", None)
-        if key == setups.WaterService.CUP_SUPPORTED:
-            return setups.WaterService.cup_supported(self) if hasattr(self, "direct_pour") else None
-        if key == "@s01.hat_on_head":
-            return bool(self.resident.hat_on_head())
-        if key == "@s01.walker_docked":
-            return setups.Mobility.walker_in_front(self)
-        if key == "@s01.walker_trip_clear":
-            return setups.Mobility.walker_path_clear(self)
-        if key == "@s01.walker_unfolded":
-            read = super().obs
-            sides = [read(f"walker_latch_{side}.unfolded") for side in ("left", "right")]
-            if all(state is not None for state in sides):
-                return all(sides)
-            angles = [self.data.joint(f"walker_{side}_fold").qpos[0] for side in ("left", "right")]
-            return bool(np.all(np.abs(angles) <= np.radians(5.0)))
-        if key == "@s01.walker_latches_engaged":
-            read = super().obs
-            return all(read(f"walker_latch_{side}.locked") is True for side in ("left", "right"))
-        if key == "@s01.wheelchair_travelled":
-            start = getattr(self, "_wheelchair_start_xy", None)
-            current = self.data.xpos[self.objects["wheelchair"]["body"], :2]
-            return start is not None and np.linalg.norm(current - start) >= 0.20
-        if key == "@s01.wheelchair_stopped":
-            chair = self.objects["wheelchair"]
-            speed = self.data.qvel[chair["dadr"]:chair["dadr"] + 6]
-            return np.linalg.norm(speed[:3]) < 0.02 and np.linalg.norm(speed[3:]) < 0.05
-        if key == "@s01.wheelchair_outside":
-            from benchmark.s01 import room as s01
-            lo, _ = self.aabb("wheelchair")
-            return lo[1] > s01.Y[1] + s01.TW
-        if key == "@s01.wheelchair_transfer_heading_deg":
-            _, rotation = self.pose("wheelchair")
-            return float(np.degrees(np.arctan2(abs(rotation[1, 1]), abs(rotation[0, 1]))))
-        if key == "@s01.transfer_path_clear":
-            return setups.Mobility.transfer_path_clear(self)
-        return super().obs(key)
-
-
-class ResidentPort:
-    """The framework's view of the passive resident (roboaide.resident.person.Resident): state and contact read-outs only."""
-    body_contact = True                    # his body collides with the robot through the engine: contact forces are measurable
-
-    def __init__(self, res):
-        self.R = res
-        self.worn_hat = None
-
-    def after_physics(self):
-        self.R.after_physics()
-
-    def state(self):
-        return self.R.state()
-
-    def proximity(self):
-        return self.R.proximity()
-
-    def set_robot_geoms(self, ids):
-        self.R.set_robot_geoms(ids)
-
-    def contact_parts(self):
-        """{geom id: bone name} of his collision shapes: the backend sums the robot's contact force per part from these."""
-        return dict(self.R.parts)
-
-    @property
-    def human(self):
-        return self.R.h
-
-    @property
-    def eyes_closed(self):
-        """Asleep at the opening: rendered with closed eyes (appearance only; render/hair_strands.with_eyes)."""
-        return self.R.asleep
-
-    def frame(self, name):
-        """Anchors that follow his body: resident/head, resident/chest, bed/side (bed surface at his left)."""
-        from benchmark.s01 import room as s01
-        st = self.R.state()
-        if name == "resident/head":
-            return np.asarray(st["head"], float), np.eye(3)
-        if name == "resident/chest":
-            return (np.asarray(st["shoulders"]["L"], float) + np.asarray(st["shoulders"]["R"], float)) / 2, np.eye(3)
-        if name == "bed/side":
-            p = np.asarray(st["pos"], float)
-            return np.array([p[0] + 0.12, float(np.clip(p[1] + 0.30, s01.BED_Y - 0.36, s01.BED_Y + 0.36)), s01.BED_TOP + 0.05]), np.eye(3)
-        return None
-
-    def wear_hat_now(self, obj):
-        from roboaide.resident import person as resident
-        resident.place_hat(self.R, obj)
-        self.worn_hat = obj
-
-    def hat_on_head(self):
-        from roboaide.resident import person as resident
-        return self.worn_hat is not None and resident.hat_on_head(self.R, self.worn_hat)
+        # Nothing inside a bin either. The wastebasket's paper balls lie on its thin bottom close to the floor and read as
+        # standing on the floor; jittered on their own they were pushed 2.3-2.6 mm into the crushed cup beside them
+        inside = set()
+        for reg in ("wastebasket/inside", "pedal_bin/inside"):
+            R = self.reg.regions.get(reg)
+            if not R:
+                continue
+            if R.get("body"):
+                bid = self.model.body(R["body"]).id
+                p0, Rm = self.data.xpos[bid], self.data.xmat[bid].reshape(3, 3)
+            else:                                     # a region in world coordinates (the pedal bin is fixed)
+                p0, Rm = np.zeros(3), np.eye(3)
+            for name in candidates:
+                q = Rm.T @ (self.data.xpos[self.objects[name]["body"]] - p0)
+                if np.all(q >= np.array(R["lo"])) and np.all(q <= np.array(R["hi"])):
+                    inside.add(name)
+        return [name for name in candidates if name in floor_items and name not in supporting and name not in inside]
 
 
 def registry(model, data):
-    from benchmark.s01 import specs as s01_specs
-    from benchmark.s01 import room as s01
+    from benchmark.s01 import room, specs
     r = Registry()
-    bed_y, bed_top = s01.BED_Y, s01.BED_TOP
+    bed_y, bed_top = room.BED_Y, room.BED_TOP
     def near_bed(b):                                       # the corner of the bedside table top next to the bed and his upper body (7 cm margin)
         lo, hi = b.aabb("bedside_table")
         return np.array([hi[0] - 0.07, hi[1] - 0.07, hi[2]]), np.eye(3)
 
     def right_side(b):                                     # bed surface at his right (south side of the bed); his left is ResidentPort's bed/side
-        p = b.resident_state()["pos"]
+        p = b.resident.state()["pos"]
         return np.array([p[0] + 0.12, float(np.clip(p[1] - 0.30, bed_y - 0.36, bed_y + 0.36)), bed_top + 0.05]), np.eye(3)
     r.frames = {"floor/bed_north": lambda b: (np.array([-0.3, bed_y + 0.95, 0.0]), np.eye(3)), "bed/right_side": right_side, "bedside_table/near_bed": near_bed,
                 "floor/bed_south_pendant": lambda b: (np.array([0.0, -1.336, 0.0]), np.eye(3)),
@@ -270,7 +191,10 @@ def registry(model, data):
                 "floor/transfer_stool_park": lambda b: (np.array([0.96, 1.10, 0.004]), np.eye(3)),
                 "floor/transfer_left_slipper": lambda b: (np.array([-0.54, -1.67, 0.0]), np.eye(3)),
                 "floor/transfer_right_slipper": lambda b: (np.array([-0.26, -1.67, 0.0]), np.eye(3)),
-                "dock/overbed_table_parked": lambda b: (np.array([s01.TABLE[0], s01.TABLE[1], 0.75]), np.eye(3))}
+                # the floor by the bed head, in the corner between the bed and the bedside table: 0.67 m from the oxygen
+                # concentrator (where a carer put the fan heater to warm him); clear of the robot's stand at bedside_table
+                "floor/heater_by_concentrator": lambda b: (np.array([-0.92, -1.30, 0.0]), np.eye(3)),
+                "dock/overbed_table_parked": lambda b: (np.array([room.TABLE[0], room.TABLE[1], 0.75]), np.eye(3))}
     r.aliases = {"quilt": "bed", "altquilt": "bed", "bed_sheet": "bed", "sheet": "bed", "mattress": "bed", "pillow": "bed"}
     # the aisle from the north side of the bed to the middle of the room (on his way from the bed edge to the middle of the room and
     # the door); the space above his thighs (where the overbed table top should go)
@@ -284,11 +208,12 @@ def registry(model, data):
     r.regions["floor/armchair_spill"] = dict(lo=[-0.954361, 0.55, 0.0], hi=[-0.454361, 1.05, 0.12])
     # Judged by the centre of the wheelchair. At least 0.70 m beyond the outer face of the door wall, so the whole chair is past the
     # threshold; a margin on the north side as well.
-    outside = s01.Y[1] + s01.TW
-    r.regions["corridor/wheelchair"] = dict(lo=[s01.DOOR["x"][0], outside + 0.70, 0.0],
-                                           hi=[s01.DOOR["x"][1], outside + 1.20, 1.2])
-    r.levels = {"bed_backrest": {"flat": 0.0, "semi": float(s01.SEMI_DEG)}}
-    r.levels["oxygen_concentrator_knob"] = {"one_lpm": s01_specs.OXYGEN_KNOB_DEG / s01_specs.OXYGEN_FLOW_FULL_LPM}
+    outside = room.Y[1] + room.TW
+    r.regions["corridor/wheelchair"] = dict(lo=[room.DOOR["x"][0], outside + 0.70, 0.0],
+                                           hi=[room.DOOR["x"][1], outside + 1.20, 1.2])
+    r.levels = {"bed_backrest": {"flat": 0.0, "semi": float(room.SEMI_DEG)}}
+    r.levels["oxygen_concentrator_knob"] = {"one_lpm": specs.OXYGEN_KNOB_DEG / specs.OXYGEN_FLOW_FULL_LPM}
+    r.levels["fan_heater_mode"] = {"off": 0.0, "fan": 50.0, "low": 100.0, "high": 150.0}     # the mode knob's stops (bindings_heater)
     r.places = dict(ROBOT_PLACES)
     # Without a bed handset in the scene the stand-in sets the target of the backrest hold actuator directly, like holding the
     # handset key
@@ -298,7 +223,7 @@ def registry(model, data):
     # the scene has a real handset (behaviour bed_control): the stand-in presses its keys instead of setting the actuator
     if all(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j) >= 0 for j in keys.values()):
         r.devices["bed_handset"]["keys"] = keys
-    r.docks = {"overbed_table": {"parked": tuple(s01.TABLE), "across_bed": (-0.45, bed_y)}}
+    r.docks = {"overbed_table": {"parked": tuple(room.TABLE), "across_bed": (-0.45, bed_y)}}
     r.labels = dict(LABELS)
     r.place_frames = ["bedside_table/top", "bedside_table/near_bed", "bed/side", "bed/right_side", "tray/top", "floor/bed_north", "bedside_table/spot_se", "bedside_table/spot_s"]
 
@@ -321,30 +246,21 @@ def registry(model, data):
     # inside the wastebasket (moves with it) and inside the pedal bin (fixed, at 1.84, 1.50 in the room layout)
     r.regions["wastebasket/inside"] = dict(body="wastebasket_basket", lo=[-0.15, -0.15, -0.04], hi=[0.15, 0.15, 0.34])
     r.regions["pedal_bin/inside"] = dict(lo=[1.73, 1.37, 0.0], hi=[1.96, 1.65, 0.45])
-    # Fixed cameras (position, look-at point, vertical field of view); the poses are their optical centres.
+    # Virtual review views (position, target and vertical field of view).
     # The room is x in [-1.8, 2.0], y in [-2.7, 2.7], about 2.6 m clear height; the northern 1.4 m is the entry, the west wall at
     # y 1.40...2.60 has the bathroom doorway (the bathroom is outside the west wall).
     # Review cameras only, never given to the robot (for privacy a care room has no surveillance cameras; the robot tool layer,
-    # lineup_layer.ROBOT_CAMERAS_ONLY, never puts them in a robot's camera list). Used for review and videos only.
-    r.cameras = {"overhead": dict(pos=[0.0, 0.0, 2.55], look_at=[0.0, 0.0, 0.0], fovy=110.0, desc="dome camera in the middle of the ceiling, looking straight down on the whole room (image top is +x, east)"),
+    # tool_layer.LineupLayer.ROBOT_CAMERAS_ONLY, never puts them in a robot's camera list). Used for review and videos only.
+    r.cameras = {"overhead": dict(pos=[0.0, 0.0, 2.55], look_at=[0.0, 0.0, 0.0], fovy=110.0, desc="virtual view from the middle of the ceiling, looking straight down on the whole room (image top is +x, east)"),
                  "ceiling_ne": dict(pos=[-0.20, 1.22, 2.42], look_at=[0.20, -1.60, 0.40], fovy=80.0, desc="under the dropped ceiling at the south edge of the entry, looking south over the room (bed, bedside table, table under the window)"),
                  "ceiling_sw": dict(pos=[-1.60, -2.50, 2.45], look_at=[0.40, 0.60, 0.40], fovy=75.0, desc="under the ceiling in the south-west corner, looking over the room (far side of the bed, door, armchair)"),
                  "door": dict(pos=[1.92, -1.15, 2.42], look_at=[-0.60, 1.50, 0.40], fovy=80.0, desc="under the dropped ceiling by the east wall, looking towards the entry (front door, bathroom doorway)"),
                  "bed_wall": dict(pos=[1.88, bed_y, 1.75], look_at=[-0.70, bed_y, 0.70], fovy=60.0, desc="on the east wall opposite the bed (above the TV), facing the bed")}
-    # The camera assets (cam_dome, cam_bullet_*) give the optical centre and look-at point in the camera field of their description;
-    # the numbers above are only a fallback when it cannot be read. A camera body in view would be hidden by the 2 cm near clip in
-    # the render process (render/blender_worker.py); nothing is done about it here.
-    import json
-    import os
-    cam_assets = dict(overhead="cam_dome", ceiling_ne="cam_bullet_ne", ceiling_sw="cam_bullet_sw", door="cam_bullet_door", bed_wall="cam_bullet_bed")
-    for spot, asset in cam_assets.items():
-        try:
-            c = description(asset)["camera"]
-            r.cameras[spot].update(pos=[float(x) for x in c["room_optical"]], look_at=[float(x) for x in c["room_look_at"]])
-        except (OSError, KeyError, ValueError):
-            pass
     r.static = NAMES
     return r
+
+
+TIME_OPTION = "time"       # the scene option of the look's time of day (runner.clock_time_options fills it from the task's clock)
 
 
 def build(scene_state="lying", persona=None, options=None):
@@ -356,13 +272,13 @@ def build(scene_state="lying", persona=None, options=None):
       sleep           sleeping of resting bodies; default on for a real robot, off for the stand-in
       threads         thread pool size when sleeping is on (bit-identical to one thread), default 1
       depth_threads   threads that cast the rays of one depth picture (the picture does not depend on the number), default 4
-      images          images for the robot model: "blender" (default with a real robot) or "mujoco" (default with the stand-in; with a real robot only for tests that do not look at the images: the room is black)
-      render_device   "auto" (OptiX when the GPU offers it, else CUDA), "optix" or "cuda": which one the render process tries first
-      render_cache    folder where the render process stores the room's models; default out/runtime/render-cache in the repository
-      render_cache_gb how much the stored model files may take (one is about 2 GB); beyond it the ones used longest ago go; default 80
+      images          images for the robot model: "lumen" (default with a real robot), "mujoco" (default with the stand-in; with a real robot only for tests that do not look at the images: the room is black)
+      render_device   "auto" for Vulkan
+      render_cache    folder where the render process stores the room's models; temporary by default
+      render_cache_gb how much the shard libraries may take; beyond it the ones used longest ago go; default 80
       speculative     MuJoCo's speculative contacts inside a step
       worn_cannula    semi-reclined opening with the nasal cannula worn
-      lighting_time   Blender lighting preset
+      time            lighting preset (lighting_time also accepted)
       walker_folded   the walker with separate latch pins, parked folded
       resident_asleep    opening asleep (runner sets it from the role card's sleep.asleep): glasses off
       extras          task-specific procedural assets, as in room_with_resident's extras
@@ -370,20 +286,20 @@ def build(scene_state="lying", persona=None, options=None):
       overbed_table_setup   blocked_pendant | breakfast_on_cabinet (setups.OverbedTable)
       glasses_setup   morning | shelf (setups.Glasses)
       bedside_setup   tissue_swap (setups.Bedside)
-      water_service   the overbed table at the bedside, the flask-to-cup pour counted (setups.WaterService)
+      water_service   the overbed table at the bedside, the kettle moved clear (setups.WaterService)
       spilled_tea     the mop and bucket in the bathroom, tea leaves in the mug (setups.SpilledTea)
       walker_docked   the walker stands in front of him, as if already brought (setups.Mobility)
       wheelchair_transfer_start   he sits in the wheelchair at the bed-transfer spot; the robot may go into the corridor (setups.Mobility)
       mobility_stool_at   opening position of the stool with his belongings (transfer task; setups.Mobility)"""
-    from benchmark.s01 import room as s01
+    from benchmark.s01 import room
     opt = dict(lite=True, walker_docked=False, robot="standin", robot_pose=None, sleep=None, threads=1, depth_threads=4, images=None, render_device="auto", render_cache=None, render_cache_gb=80.0, extras=())
-    opt.update(options or {})
+    opt.update(scene_options(SCENE_ID, options))
     if opt["robot"] != "standin" and opt["robot"] not in LINEUP_ROBOTS:
         raise KeyError(f"no robot {opt['robot']!r}; available: standin, {', '.join(LINEUP_ROBOTS)}")
     if opt["sleep"] is None:
         opt["sleep"] = opt["robot"] != "standin"
-    if opt["images"] is None:                          # the room's look exists only in Blender: MuJoCo images show the robot in an empty black room
-        opt["images"] = "mujoco" if opt["robot"] == "standin" else "blender"
+    if opt["images"] is None:                          # the appearance uses external assets. MuJoCo images show the robot in an empty black room
+        opt["images"] = "mujoco" if opt["robot"] == "standin" else "lumen"
     scene_preparers = []
     extras = tuple(opt["extras"])
     if opt.get("spilled_tea"):
@@ -391,6 +307,7 @@ def build(scene_state="lying", persona=None, options=None):
         extras += mop_extras()
 
     def prepare_scene(scene):
+        objects.place(scene, opt.get("objects"))
         for prepare in scene_preparers:
             prepare(scene)
 
@@ -400,33 +317,38 @@ def build(scene_state="lying", persona=None, options=None):
     if opt["robot"] == "standin":
         from roboaide.physics.model import build as build_model
 
-        def compile_standin(scene, humans, robot):
+        def compile_standin(scene, humans):
             prepare_scene(scene)
-            return build_model(scene, humans, robot)
+            return build_model(scene, humans)
 
         model, data, res, scene = room_with_resident(scene_state, dummy=True, build=compile_standin, **scene_setup)
     else:
-        model, data, res, scene, rob = _make_with_lineup(opt["robot"], opt["robot_pose"], scene_state, prepare_scene=prepare_scene, **scene_setup)
-    from roboaide.behaviors import World as SimWorld
-    from benchmark.s01 import bindings as s01_bindings
-    B_, FR_, FL_, _ = s01_bindings.make(model, data)
-    sim = SimWorld(model, data, B_, frames=FR_, fields=FL_)
+        from roboaide.robots import clearance
+        place_name, pose = clearance.pose_option(opt["robot_pose"], ROBOT_PLACES, None) if opt["robot_pose"] is not None else (None, None)
+        model, data, res, scene, rob = _make_with_lineup(opt["robot"], pose, scene_state, prepare_scene=prepare_scene, **scene_setup)
+        if place_name is not None:                          # a named place: the nearest clear pose within 0.30 m, or an error
+            clearance.spawn_pose(rob, model, data, pose, name=place_name)
+    from benchmark.s01 import bindings
+    from roboaide.behaviors import World
+    B_, FR_, FL_ = objects.connect(bindings, model, data, scene, {})
+    sim = World(model, data, B_, frames=FR_, fields=FL_)
     if opt["walker_docked"]:
         setups.Mobility.dock_walker(model, data, res.prefix)
     if opt.get("wheelchair_transfer_start"):
         setups.Mobility.seat_at_transfer_start(model, data, res)
     from functools import partial
-    hold = partial(s01.hold, model, data)
+    hold = partial(room.hold, model, data)
     if scene_setup["worn_cannula"]:
         import mujoco
         wearable = scene["worn_cannula"]
 
         def hold():
-            s01.hold(model, data)
+            room.hold(model, data)
             mujoco.mj_kinematics(model, data)
             wearable.sync()
 
-    b = S01Backend("s01", model, data, sim, ResidentPort(res), registry(model, data), object_names=list(scene["info"]), hold=hold,
+    b = S01Backend(SCENE_ID, model, data, sim, ResidentPort(res), registry(model, data), object_names=list(scene["info"]), hold=hold,
+                   instance_bodies=scene.get("instance_bodies"),
                    fixed_names=FIXTURES + ["s01_room"])
     if scene_setup["worn_cannula"]:
         b.scene_parts = dict(worn_cannula=scene["worn_cannula"])     # it remembers the last pose it laid the hose for: part of a checkpoint
@@ -441,23 +363,23 @@ def build(scene_state="lying", persona=None, options=None):
     if opt.get("speculative"):
         from mujoco import mjtEnableBit
         model.opt.enableflags |= int(mjtEnableBit.mjENBL_SPECULATIVE)
-    b.scene_look = scene.get("look")                    # appearance description, needed by the Blender image backend
-    if opt["images"] == "blender":
-        from roboaide.harness.observe import BlenderImages
-        b.images = BlenderImages(time=opt.get("lighting_time", "day"))
+    b.scene_look = scene.get("look")                    # appearance description, shared by the RGB renderers
+    b.light_time = opt.get("time", "day")
+    b.lamps_follow_look()                 # the rockers start on the side that lights each lamp as the look starts it
+    if opt["images"] == "lumen":
+        from roboaide.harness.observe import scene_images
+        b.images = scene_images(opt["images"], time=opt.get("time", "day"))
     elif opt["images"] != "mujoco":
         from roboaide.harness.observe import IMAGE_BACKENDS
         b.images = IMAGE_BACKENDS[opt["images"]]()
     b.depth_threads = int(opt["depth_threads"])
-    if opt["images"] == "blender":
-        from roboaide.render import DEFAULT_RENDER_CACHE
-        render_cache = os.path.abspath(opt["render_cache"]) if opt["render_cache"] else str(DEFAULT_RENDER_CACHE)
-        skins = res.h.look(cache_dir=os.path.join(render_cache, "skin_uv"))
-        b.scene_look = dict(b.scene_look, skins={**b.scene_look.get("skins", {}), **skins},
-                            machine=dict(cache_dir=render_cache, cache_gb=float(opt["render_cache_gb"]), device=str(opt["render_device"])))
+    if opt["images"] == "lumen":
+        from roboaide.resident.render_look import for_scene
+        b.scene_look = for_scene(b.scene_look, [res.h], opt)
     if opt["sleep"]:                                   # the setting for real episodes: sleeping of resting bodies, tolerance 5e-3; off for settling and acceptance scripts
-        b.enable_sleep(5e-3, threads=int(opt["threads"]))
-    b.info = dict(scene="s01", lite=bool(opt["lite"]), state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), standin_robot=rob is None,
+        b.enable_sleep(sim_speed.SLEEP_TOL, threads=int(opt["threads"]))
+        sim_speed.passive_trees_may_sleep(model)       # the shared rule (no sleep on tendon-tied trees)
+    b.info = dict(scene=SCENE_ID, lite=bool(opt["lite"]), state=scene_state, n_body=int(model.nbody), n_geom=int(model.ngeom), standin_robot=rob is None,
                   robot=opt["robot"], sleep=bool(opt["sleep"]), threads=int(opt["threads"]) if opt["sleep"] else 0, objects_used=len(scene.get("used", ())), images=opt["images"])
     if opt.get("mobility_stool_at"):
         setups.Mobility.stage_loaded_stool(b, opt["mobility_stool_at"])
@@ -470,20 +392,20 @@ def build(scene_state="lying", persona=None, options=None):
     return b
 
 
-LINEUP_ROBOTS = ("stretch3", "tiago_dual", "rby1a", "g1")      # the four robots (roboaide/robots/tool_layer.py LAYER_ROBOTS)
 
 
 def _make_with_lineup(robot_name, base_pose, scene_state, *, prepare_scene, **kw):
-    """S01 with a robot of the new line-up (lineup.attach); default start pose = the entrance pose. Placed again after the scene's settled state is written."""
-    from roboaide.robots.interface import ENTRANCE
-    from roboaide.robots import tool_layer as lineup_layer
+    """S01 with a robot of the new line-up (robots.interface.attach); default start pose = the entrance pose. Placed again after the scene's settled state is written."""
     import math
+
+    from roboaide.robots import tool_layer
+    from roboaide.robots.interface import ENTRANCE
     box = {}
     pose = tuple(base_pose or ENTRANCE)
 
-    def build_(scene, humans=(), robot=None):
+    def build_(scene, humans=()):
         prepare_scene(scene)
-        model, data, rob = lineup_layer.build(scene, humans, robot_name, pose)
+        model, data, rob = tool_layer.build(scene, humans, robot_name, pose)
         box["rob"] = rob
         return model, data
     out = room_with_resident(scene_state, dummy=False, build=build_, **kw)
@@ -499,16 +421,16 @@ def _make_with_lineup(robot_name, base_pose, scene_state, *, prepare_scene, **kw
 # physics checks)
 
 
-def room_with_resident(state="semi", lite=True, robot=None, extra_world="", build=None, extras=(), walker_folded=False, worn_cannula=False,
+def room_with_resident(state="semi", lite=True, extra_world="", build=None, extras=(), walker_folded=False, worn_cannula=False,
          asleep=None, hands=("L", "R"), dummy=False):
     """Build S01 with the passive resident: returns (model, data, resident, scene).
-    build=function(scene, [human], robot) -> (model, data) replaces the compile step (the framework uses it to put the robot in the model).
+    build=function(scene, [human]) -> (model, data) replaces the compile step (the framework uses it to put the robot in the model).
     extras=[(asset, (x, y), yaw_deg, prefix[, dict(fixed=, z=, mass=, equality=)]), ...] adds task-specific procedural assets.
     dummy=True adds two mocap boxes (robot_dummy, robot_gripper) for the scripted stand-in robot of the framework tests."""
-    from benchmark.s01 import room as s01
+    from benchmark.s01 import room
     if build is None:
         from roboaide.physics.model import build
-    scene = dict(s01.build(state=state, lite=lite, walker_folded=walker_folded, worn_cannula=worn_cannula))
+    scene = dict(room.build(state=state, lite=lite, walker_folded=walker_folded, worn_cannula=worn_cannula))
     if extras:
         from roboaide.physics.asset import Asset
         Sc = scene["scene"]
@@ -524,34 +446,30 @@ def room_with_resident(state="semi", lite=True, robot=None, extra_world="", buil
         Sc.lite = lite0
         scene.update(assets=Sc.mesh, world=Sc.world, contact=Sc.contact, equality=Sc.equality, actuator=Sc.actuator)
     if dummy:
-        extra_world += ('<body name="robot_dummy" mocap="true" pos="1.2 1.6 0.9"><geom name="robot_dummy_box" type="box" size="0.12 0.12 0.45" '
-                        'rgba="0.2 0.4 0.9 1" group="3" contype="0" conaffinity="0"/></body>'
-                        '<body name="robot_gripper" mocap="true" pos="1.2 1.6 1.5"><geom name="robot_gripper_box" type="box" size="0.03 0.03 0.02" '
-                        'rgba="0.9 0.5 0.1 1" group="3" contype="0" conaffinity="0"/></body>')
+        from roboaide.harness.stand_in import mocap_xml
+        extra_world += mocap_xml(1.2, 1.6)
     if extra_world:
         scene["world"] = scene["world"] + extra_world
     if worn_cannula:
-        from benchmark.s01 import room as s01_cannula
-        s01_cannula.add_route(scene)
-    human = s01.make_resident(state, asleep=asleep)
-    model, data = build(scene, [human], robot)
-    s01.apply_state(model, data, human, state)
+        from benchmark.s01 import room
+        room.add_route(scene)
+    human = room.make_resident(state, asleep=asleep)
+    model, data = build(scene, [human])
+    room.apply_state(model, data, human, state)
     if walker_folded:
         from roboaide.behaviors.devices import set_folded_start
         root = model.joint("walker_cross_frame_free")
-        data.qpos[root.qposadr[0]] += s01.WALKER_FOLDED_PARK_EAST_M
+        data.qpos[root.qposadr[0]] += room.WALKER_FOLDED_PARK_EAST_M
         set_folded_start(model, data, "walker")
     mujoco.mj_forward(model, data)
-    fn = s01.resident_stepper(model, data, human)
+    fn = room.resident_stepper(model, data, human)
     if worn_cannula:
-        from benchmark.s01 import room as s01_cannula
-        route = s01_cannula.WornCannula(model, data, human)
+        from benchmark.s01 import room
+        route = room.WornCannula(model, data, human)
         route.sync()
         scene["worn_cannula"] = route
     mujoco.mj_forward(model, data)
     res = Resident(model, data, human, fn.body, state, hands=hands, asleep=asleep is True)
-    if dummy:
-        res.set_robot_geoms([model.geom("robot_dummy_box").id, model.geom("robot_gripper_box").id])
     return model, data, res, scene
 
 

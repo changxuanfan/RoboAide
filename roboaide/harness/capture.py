@@ -17,8 +17,8 @@ Large constant tables (meshes, skinning weights: tens of megabytes in the reside
 `baseline(obj, own)` fingerprints the large arrays once, when the episode begins, and save() writes a placeholder for each one whose
 content is still the same. An array that did change is saved in full, so nothing depends on anyone declaring what is constant.
 
-A new robot or a new kind of body needs no code here. The acceptance test (tests/harness/test_checkpoint.py) restores into a freshly
-built room and requires the continued run to be bit-identical to the uninterrupted one.
+A new robot or a new kind of body needs no code here. To verify a new robot, restore into a freshly built room and compare
+its subsequent state and Motion with the uninterrupted run.
 """
 import collections
 import io
@@ -29,7 +29,8 @@ import zlib
 import numpy as np
 
 _PLAIN_MODULES = ("builtins", "collections", "numpy", "enum", "dataclasses", "fractions", "decimal", "datetime", "pathlib")
-_NEVER = ("onnxruntime", "mujoco", "threading", "_thread", "concurrent", "multiprocessing", "socket", "subprocess", "torch", "warp")
+# RM dispatch plans point into the live model and are rebuilt by the scene.
+_NEVER = ("roboaide.physics._accelerated", "onnxruntime", "mujoco", "threading", "_thread", "concurrent", "multiprocessing", "socket", "subprocess", "torch", "warp")
 
 
 class Placeholder:
@@ -56,6 +57,9 @@ def _left_out(o, own):
     if isinstance(o, np.ndarray):
         return None if isinstance(_array_root(o), np.ndarray) else "engine_view"
     mod = type(o).__module__ or ""
+    if mod == "roboaide.physics._accelerated" and type(o).__name__ == "Plan":
+        # A zero-settle opening has no plan yet. Rebind native pointers lazily.
+        return "dispatch_plan"
     if mod.startswith(_NEVER):
         return mod.split(".")[0]
     if hasattr(o, "__dict__") and not isinstance(o, type) and not mod.startswith(_PLAIN_MODULES) and not mod.startswith(tuple(own)):
@@ -76,9 +80,11 @@ class _Saver(pickle.Pickler):
         super().__init__(f, protocol=5)
         self.own, self.left_out, self.base, self.collect = own, {}, base or {}, collect
 
-    def persistent_id(self, o):
-        if type(o) in _ALWAYS_SAVED:                             # most of what a state holds; _left_out would say None as well
-            return None
+    def reducer_override(self, o):
+        # Pickle invokes this after memoization and handles the many ordinary
+        # scalar values in C. Each shared array needs at most one fingerprint.
+        if type(o) in _ALWAYS_SAVED:
+            return NotImplemented
         why = _left_out(o, self.own)
         if why is None and isinstance(o, np.ndarray) and o.nbytes >= LARGE and o.dtype != object:
             if self.collect is not None:
@@ -90,12 +96,17 @@ class _Saver(pickle.Pickler):
                     why = "unchanged"
         if why:
             self.left_out[why] = self.left_out.get(why, 0) + 1
-        return why
+            return _restore_placeholder, (why,)
+        return NotImplemented
+
+
+def _restore_placeholder(kind):
+    return None if kind == "dispatch_plan" else Placeholder(kind)
 
 
 class _Loader(pickle.Unpickler):
     def persistent_load(self, kind):
-        return Placeholder(kind)
+        return _restore_placeholder(kind)
 
 
 def baseline(obj, own):
@@ -164,12 +175,21 @@ def _merge(cur, saved, memo, path, missing):
         out = type(saved)(*items) if hasattr(saved, "_fields") else type(saved)(items)
         memo[key] = out
         return out
-    if isinstance(saved, np.ndarray) and isinstance(cur, np.ndarray) and cur.shape == saved.shape:
-        if not isinstance(_array_root(cur), np.ndarray):
-            return cur                                       # the fresh one is a view into the engine: the engine state restores it
-        if cur.dtype == saved.dtype and cur.flags.writeable:
-            np.copyto(cur, saved)                            # in place: closures and other owners that hold this array see the restored values
-            return cur
+    if isinstance(saved, np.ndarray):
+        if isinstance(cur, np.ndarray) and cur.shape == saved.shape:
+            if not isinstance(_array_root(cur), np.ndarray):
+                return cur                                   # a live engine view is restored by the engine
+            if cur.dtype == saved.dtype and cur.flags.writeable:
+                np.copyto(cur, saved)
+                return cur
+        # Protocol 5 can load a lazily created array over a memoryview.
+        # Give it owned storage or the next save will classify it as an
+        # engine view, with no counterpart when a second restart occurs.
+        if not isinstance(_array_root(saved), np.ndarray):
+            array = saved.copy(order="K")
+            array.setflags(write=saved.flags.writeable)
+            memo[key] = array
+            return array
         return saved
     if isinstance(saved, set) and type(cur) is type(saved):  # in place for the same reason (a writer closure that adds to this very set)
         cur.clear()

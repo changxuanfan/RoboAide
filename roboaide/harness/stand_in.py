@@ -2,7 +2,7 @@
 
 Two mocap blocks (a base and a gripper) that move in straight lines at a given speed; picking something up ties the object's pose to the
 gripper. It plans nothing, checks no collision and reaches anywhere, and it has no cameras. A task that passes with it shows only that the
-task files, the grading and the episode flow work -- not that a robot can do the task. It must not be used in a formal run.
+task files and the episode flow work -- not that a robot can do the task. It must not be used in a formal run.
 """
 import copy
 
@@ -11,6 +11,14 @@ import numpy as np
 SPEEDS = {"slow": 0.2, "normal": 0.5, "fast": 1.2}       # the stand-in's speed settings (m/s); fast is kept on purpose to test G2
 _S = lambda **props: dict(type="object", properties=props, required=[k for k in props if k not in ("speed",)], additionalProperties=False)
 _STR = dict(type="string", maxLength=80)
+
+
+def mocap_xml(x, y, z_base=0.9, z_gripper=1.5):
+    """The stand-in's two mocap blocks (robot_dummy, robot_gripper) at (x, y), for a scene's world XML."""
+    return (f'<body name="robot_dummy" mocap="true" pos="{x} {y} {z_base}"><geom name="robot_dummy_box" type="box" size="0.12 0.12 0.45" '
+            f'rgba="0.2 0.4 0.9 1" group="3" contype="0" conaffinity="0"/></body>'
+            f'<body name="robot_gripper" mocap="true" pos="{x} {y} {z_gripper}"><geom name="robot_gripper_box" type="box" '
+            f'size="0.03 0.03 0.02" rgba="0.9 0.5 0.1 1" group="3" contype="0" conaffinity="0"/></body>')
 
 
 class ScriptedRobot:
@@ -49,9 +57,6 @@ class ScriptedRobot:
             dict(name="push", description="Push a piece of wheeled furniture to one of its named docks.",
                  parameters=_S(object=dict(type="string", enum=sorted(N["docks"])), to=_STR)),
             dict(name="wipe", description="Wipe a named floor region dry.", parameters=_S(region=dict(type="string", enum=sorted(N["regions"])))),
-            dict(name="press_resident", test_only=True, description="[tests only] Pretend to press on his trunk with force_n newtons for seconds seconds "
-                                                                 "(the toy scene's capsule resident reports it as contact force, to test contact judged by force).",
-                 parameters=_S(force_n=dict(type="number", minimum=0, maximum=200), seconds=dict(type="number", minimum=0.1, maximum=30))),
         ]
 
     def manual(self, profile):
@@ -70,13 +75,6 @@ class ScriptedRobot:
         if self.s["holding"]:
             g += list(self.b.objects[self.s["holding"]]["geoms"])
         return g
-
-    def holds(self, obj):
-        return self.s["holding"] == obj
-
-    def press_force(self):
-        """The force (N) while press_resident is pressing on him, else None. Used only by the toy scene's capsule resident to report contact force."""
-        return self.s.get("press")
 
     def result(self):
         return dict(self.s["result"])
@@ -133,8 +131,6 @@ class ScriptedRobot:
                 if args["to"] not in docks:
                     return False, f"{args['object']} has no dock {args['to']}; available: {sorted(docks)}"
                 plan = [dict(kind="drag", obj=args["object"], to=list(docks[args["to"]]), speed=0.15), dict(kind="result", value=dict(ok=True, at=args["to"]))]
-            elif name == "press_resident":
-                plan = [dict(kind="press", force=float(args["force_n"]), seconds=float(args["seconds"])), dict(kind="result", value=dict(ok=True))]
             elif name == "wipe":
                 r = b.region(args["region"])
                 c = [(r["lo"][0] + r["hi"][0]) / 2, (r["lo"][1] + r["hi"][1]) / 2, 0.05]
@@ -149,7 +145,7 @@ class ScriptedRobot:
 
     def _observe(self):
         b = self.b
-        e = b.resident_state()
+        e = b.resident.state()
         objs = [dict(name=n, label=b.reg.labels.get(n, n), pos=[round(float(x), 1) for x in b.pose(n)[0]]) for n in sorted(b.objects)]
         return dict(ok=True, objects=objs, resident=dict(posture=e["posture"], pos=[round(float(x), 1) for x in e["pos"]]),
                     places=sorted(b.reg.places), holding=self.s["holding"])
@@ -180,21 +176,11 @@ class ScriptedRobot:
             elif k == "pause":
                 st["seconds"] -= dt
                 done = st["seconds"] <= 0
-            elif k == "press":
-                if s.get("press") is None:
-                    s["press_t"] = 0.0
-                s["press"] = st["force"]
-                s["press_t"] = s.get("press_t", 0.0) + dt
-                st["seconds"] -= dt
-                done = st["seconds"] <= 0
-                if done:
-                    s["press"] = None
             elif k == "grasp":
                 o = b.objects[st["obj"]]
                 s["holding"] = st["obj"]
                 s["grip_off"] = [float(x) for x in d.qpos[o["qadr"]:o["qadr"] + 3] - d.mocap_pos[self.mg]]
                 s["quat"] = [float(x) for x in d.qpos[o["qadr"] + 3:o["qadr"] + 7]]
-                b.emit("robot", "robot_grasp", obj=st["obj"])
             elif k == "release":
                 self._release()
             elif k == "servo":
@@ -233,8 +219,7 @@ class ScriptedRobot:
                 done = dist <= step
                 s["speed"] = st["speed"] if not done else 0.0
             elif k == "mop":
-                gone = b.sim.fields["liquid"].mop(st["p"], st["radius"])
-                b.emit("robot", "robot_wipe", liters=round(float(gone), 4))
+                b.sim.fields["liquid"].mop(st["p"], st["radius"])
                 s["result"] = dict(ok=True, wiped=True)
             elif k == "result":
                 s["result"] = st["value"]
@@ -253,5 +238,4 @@ class ScriptedRobot:
     def _release(self):
         s = self.s
         if s["holding"]:
-            self.b.emit("robot", "robot_release", obj=s["holding"])
             s["holding"] = None

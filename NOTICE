@@ -1,15 +1,34 @@
 RoboAide
 ==========
 
-This repository contains original work and material derived from the sources below. Robot models, controller weights and the
-asset pack are not in the repository; they are downloaded separately and keep the licences of their sources.
+Licences in short
+-----------------
+- Code: the source code in this repository is under the MIT License (LICENSE).
+- Data: the benchmark data is under several licences. Every file of the asset pack has its licence (an SPDX id) and whom to
+  credit in the pack's manifest.json; licences.json lists credits by object. The file licences are
+    CC-BY-4.0     Creative Commons Attribution 4.0 International        https://creativecommons.org/licenses/by/4.0/
+    CC0-1.0       Creative Commons Zero 1.0 (public domain dedication)  https://creativecommons.org/publicdomain/zero/1.0/
+    CC-BY-NC-4.0  Creative Commons Attribution-NonCommercial 4.0         https://creativecommons.org/licenses/by-nc/4.0/
+    Apache-2.0    a few converted objects (ArtVIP)
+    OFL-1.1       two fonts
+    BSD-3-Clause  converted robot display assets
+    MIT           attribution material
+- NON-COMMERCIAL PART: 715 of the 8,869 listed data90 files carry
+  terms that include CC BY-NC 4.0. The published scenes use these files.
+  The complete scene pack is for noncommercial use only. The manifest
+  identifies each file, its terms and its attribution.
+- The task files and the scene data in this repository (benchmark/) are under CC BY 4.0. Material from other sources keeps the
+  licence of its source; it is listed below and in the manifest.
 
 In the repository
 -----------------
 - roboaide/harness/run_code/landlock.py and worker.py are adapted from RoboTeam (https://github.com/changxuanfan/RoboTeam),
-  MIT License.
-- roboaide/robots/tiago_dual/hulls/ holds convex collision pieces computed from the TIAGo++ meshes of MuJoCo Menagerie
-  (pal_tiago_dual, Apache License 2.0, PAL Robotics). They are a derived work under the same licence.
+  MIT License. The original notice is in LICENSES/roboteam.txt.
+- Robot collision pieces: roboaide/robots/tiago_dual/collision.npz, roboaide/robots/rby1a/collision.npz,
+  roboaide/robots/g1/collision.npz and roboaide/robots/stretch3/collision.npz hold convex collision pieces computed
+  from the robot meshes of MuJoCo Menagerie: pal_tiago_dual (Apache License 2.0, PAL Robotics), rainbow_robotics_rby1 (Apache
+  License 2.0, Rainbow Robotics), unitree_g1 (BSD 3-Clause License, Unitree Robotics) and hello_robot_stretch_3 (Apache License
+  2.0, Hello Robot). They are derived works under the licence of the model each comes from.
 - The robot interfaces in roboaide/robots/ follow the public documentation of Hello Robot (stretch_body), PAL Robotics, Rainbow
   Robotics (rby1-sdk) and Unitree; no code of those projects is included.
 
@@ -20,17 +39,155 @@ Downloaded by `python -m roboaide.harness fetch` (roboaide/robots/sources.json)
   rainbow_robotics_rby1 (Apache License 2.0, Rainbow Robotics). Each folder carries its LICENSE file.
 - GR00T Whole-Body Control, https://github.com/NVlabs/GR00T-WholeBodyControl: code under the Apache License 2.0; the two policy
   files are licensed by NVIDIA Corporation under the NVIDIA Open Model License.
+  The installer verifies the upstream notice in third_party/GR00T-WholeBodyControl/LICENSE.
 
-Asset pack (see docs/assets.md and the manifest inside the pack for the licence of every file)
------------------------------------------------------------------------------------------------
-- Objects built for this project, and their textures and prints (CC BY 4.0). Some small objects were made with generative models
-  (SDXL base 1.0, TRELLIS.2); their meta.json says so.
+Asset pack (docs/assets.md; the manifest inside the pack gives the licence of every file)
+-------------------------------------------------------------------------------------------
+- Project objects, textures and prints: The RoboAide Authors. Check each file's credit; the pack includes both CC BY 4.0
+  and CC BY-NC 4.0 material. Project tools include SDXL base 1.0 and TRELLIS.2.
 - Scanned and modelled objects converted for MuJoCo and Blender, each under the licence of its source: NVIDIA SimReady Assets,
   projectsim SimReady, ForgeCAD SimReady, ALLSIDES simready-scanned-objects, OmniObject3D (Wu et al., CVPR 2023), Amazon Berkeley
   Objects and Google Scanned Objects (all CC BY 4.0); ArtVIP (X-Humanoid, Apache License 2.0); Poly Haven models (CC0).
 - Poly Haven textures and environment maps (CC0), ambientCG textures (CC0).
-- The resident's body: MakeHuman base mesh and assets (CC0), shaped with Anny (NAVER, Apache License 2.0).
-- Fonts: Noto Sans SC and DSEG (SIL Open Font License 1.1).
+- The design kit's material library (library/materials/): materials re-graded from Poly Haven and ambientCG textures (CC0);
+  each folder's material.json names its sources, scale and licence.
+- Non-commercial (CC BY-NC 4.0):
+  * objects marked CC-BY-NC-4.0 under `about`, including Qwen-Image-2.1 artwork and meshes made from reference images
+    with TRELLIS.2 (MIT License);
+  * designed walls in library/materials/ whose material.json says CC-BY-NC-4.0 (wallpapers, plaster relief, the murals): they
+    contain motifs generated with Qwen-Image-2.1;
+  * shared textures and prints: the parent pack specifies the most restrictive licence of the objects using a shared file.
+    Do not assume that every file label reflects this rule. Check the dependencies and original credits.
+  Built with Qwen. Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory
+  Technology Co., Ltd. All Rights Reserved. See the manifest for attribution. Generation details, when present, may be in
+  the object descriptor, a print's companion JSON file or the material folder. No model weights are distributed.
+- The people's bodies: MakeHuman base mesh and assets (CC0), shaped with Anny (NAVER, Apache License 2.0).
+- The source pack contains two fonts under the SIL Open Font License 1.1.
+  Keep the following notices with copies of the fonts.
+  * Noto Sans SC 2.004-H2, Copyright 2014-2021 Adobe, Reserved Font Name 'Source'.
+    See LICENSES/noto_sans_sc.txt from the matching Google Fonts release
+    https://github.com/google/fonts/tree/2894aab31764f10f29c421bdfd2340d3b382d384/ofl/notosanssc
+  * DSEG7 Classic Bold 0.46, Reserved Font Name "DSEG". The distribution
+    credits Copyright (c) 2017, keshikan. The font also embeds a 2018 notice.
+    See LICENSES/dseg.txt from the font archive at
+    https://github.com/keshikan/DSEG/releases/tag/v0.46
 
 Python packages used at run time keep their own licences: MuJoCo (Apache 2.0), NumPy, SciPy, PyYAML, Pillow, trimesh (MIT),
-ONNX Runtime (MIT), Anny (Apache 2.0), PyTorch, and Blender as a Python module (GPL; it runs in a separate process).
+ONNX Runtime (MIT), zstandard (BSD), Anny (Apache 2.0), and PyTorch.
+Unreal Engine is supplied separately by the user and retains its own licence.
+
+Asset release 0.4.5+data90
+-------------------------
+The standard pack contains 1,796 objects and 8,869 payloads. Meshes,
+materials and artwork have been converted to glTF and deduplicated.
+Original attribution and restrictions remain in force. See sources.json,
+licences.json, manifest.json and credits/ in the pack. Robot display meshes
+are derived from the three corresponding Menagerie models listed above.
+The LCD scale variant is by The RoboAide Authors, CC BY 4.0. For the kitchen,
+the authors adapted the dial, pointer and LCD housing from the 0.3.1
+scale. The variant is in objects/kitchen_scale_dial/mesh.glb with bindings
+in visual.json. The lcd entry in sources.json records the original work,
+changes, texture credits and the separate DSEG font used at runtime.
+The full pack is for noncommercial use only.
+
+The data90 revision removes production metadata. It retains the source
+credits, geometry, visual assets and opening definitions of data89.
+
+The data89 revision pairs 120 fixed openings with new layouts,
+resident poses and lighting. The RoboAide Authors retain the original
+object meshes and physical geometry from data88.
+
+The data88 revision updates the visual meshes or textures of 73 objects
+and the blood pressure display background. The RoboAide Authors revised
+markings, artwork, UV coordinates, materials, the scale window and
+mirror faces. Prior credits and restrictions continue to apply. The
+runtime pack omits 890 legacy print files preserved in data87.
+
+The entry monitor display sits 0.6 mm farther forward in data87 to
+clear the bezel at render precision. Its collision shape is unchanged.
+
+The data87 revision separates tank water from glass, binds glazing
+opacity to each window or door and restores texture coordinates for
+household items. Original artwork,
+credits and licence terms are retained.
+
+The data86 revision updates collision geometry for portable scissors,
+a bathroom scale and a ramp, adjusts contact response on selected
+surfaces, and corrects appliance displays, the mirror and wall finish.
+See sources.json for the changes and parent manifest.
+
+The data85 revision corrects collision pieces, rest thresholds, placement
+and display bindings, and removes authoring paths from texture headers.
+The cotton, linen and other texture credits remain in the source records.
+The font licences also accompany the assets in credits/.
+
+The data84 revision corrects normals, UVs, device surfaces, portable
+bindings and the backdrop. It includes prepared hair and brows derived
+from the original procedural guides. The source inventory in the pack
+records the data83 parent and credits for the contributing assets.
+
+Earlier release 0.3.1+data82
+-------------------------
+The data82 inventory had 1,796 objects and 11,026 listed payloads.
+124 objects and 713 payloads are explicitly marked CC BY-NC 4.0.
+These counts exclude indirect dependencies. Check all linked assets and
+preserve their credits and terms. The full pack is noncommercial.
+The composite installer checks the original 0.3.0 archives but skips
+superseded assets when constructing this revision. It omits eight unused
+household devices and related materials, replaces the nine nursery objects
+listed below and omits 22 nonshared files used by the earlier designs.
+See CHANGES.json in the dataset release for additions, replacements,
+omissions and adjustments to Blender image-path padding. Device appearance
+adaptations shipped with the code retain their own modification records.
+
+Data distributed with the Python package
+----------------------------------------
+- benchmark/s01/data/soft_shapes.npz: pre-settled furniture surfaces by
+  The RoboAide Authors, CC BY 4.0, distributed as benchmark scene data.
+- roboaide/resident/data/shape_targets/: eight sparse corrective displacement
+  fields by The RoboAide Authors for the MakeHuman (CC0) topology used by Anny.
+  These are not the base models, Anny software or MakeHuman target files.
+- roboaide/robots/*/collision.npz: The RoboAide Authors fitted and repacked
+  convex collision geometry derived from the four MuJoCo Menagerie models
+  named above. The source revision is recorded in roboaide/robots/sources.json.
+  The original model licences apply to these modified data files:
+    g1           LICENSES/unitree_g1.txt
+    tiago_dual   LICENSES/pal_tiago_dual.txt
+    rby1a        LICENSES/rainbow_robotics_rby1.txt
+    stretch3     LICENSES/hello_robot_stretch_3.txt
+  These archives contain no controller weights.
+
+Development task data and corrective fields
+--------------------------------------------
+- The 120 development tasks under benchmark/ are distributed under CC BY 4.0
+  as project benchmark data. This includes requests in public.yaml,
+  scene setup in private.yaml and the request index in requests.json.
+  All 120 tasks are public. Keep the checkout, scene setup and index
+  outside the model's environment. Give the agent only the assigned
+  request, permitted observations and interface instructions.
+  Task outcomes are assessed by human video review.
+- The eight project-authored corrective displacement files in
+  roboaide/resident/data/shape_targets/*.npz are distributed under the project
+  MIT License. This grant covers those eight correction fields only; it does
+  not change the terms for MakeHuman, Anny or any other upstream material.
+- All third-party licences, credits and restrictions above remain in force.
+
+Woodland nursery revision (data82)
+----------------------------------
+The three prints, crib mobile and five matching loose figures are
+new procedural designs, credited to The RoboAide Authors under CC BY 4.0. See
+https://creativecommons.org/licenses/by/4.0/ and CHANGES.json. This grant covers
+the replacement works, not earlier versions, footage, software or other assets.
+No licence of any earlier work is changed. Project interface measurements were used
+to construct compatible shapes. The illustrations, textures, models and contact
+geometry were built by code, without importing earlier illustration or model files.
+Five loose figures have been replaced even though only three are on the ledge.
+Shared material records used elsewhere are retained. All upstream notices, including
+noncommercial restrictions on other components, still apply.
+
+RM engine patch
+---------------
+accelerators/rm/A-to-RM.patch modifies the collision driver and the forward dynamics code of MuJoCo 4.1.0
+(https://github.com/google-deepmind/mujoco, Copyright DeepMind Technologies Limited). The upstream code in the
+patch is licensed under Apache-2.0, reproduced in LICENSES/mujoco.txt. The source installer downloads third-party
+code separately. Keep the original licences and credits with any builds you redistribute.

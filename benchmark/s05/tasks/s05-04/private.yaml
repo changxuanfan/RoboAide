@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-04
+  title: Save a spot for the doll family
+  scene: s05
+  split: dev
+  scene_options:
+    robot: g1
+    s05_child: true
+    s05_child_place: dolls
+    robot_pose:
+    - 0.69
+    - 2.15
+    - 69
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-e9123f49-011e-545f-8c53-b88b9cc9e7c1
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-e9123f49-011e-545f-8c53-b88b9cc9e7c1
+  service: S05-04
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-e9123f49-011e-545f-8c53-b88b9cc9e7c1
+  base_seed: 50504
+  episodes: 1

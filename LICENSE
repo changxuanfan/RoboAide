@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-The code in this repository is under the MIT License above. The benchmark data
-(the task files under benchmark/, the scene data under benchmark/s01/data/, and
-the objects, textures and prints made for this project that are distributed in
-the asset pack) is licensed under the Creative Commons Attribution 4.0
-International License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
-Material from other sources keeps the licence of its source; see NOTICE and the
-manifest of the asset pack.

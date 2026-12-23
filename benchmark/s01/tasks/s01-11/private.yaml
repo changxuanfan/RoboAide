@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-11
+  title: Wheel me over to the family photo
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 0.45
+    - 1.25
+    - -90
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-05256c95-fae6-56ae-824d-97ab6d40a54a
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5637662f-a319-56b2-a51f-89a4007354ae
+  service: S01-11
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4a365872-8ef4-5de1-8115-ee00c8d273d9
+  base_seed: 50111
+  episodes: 1

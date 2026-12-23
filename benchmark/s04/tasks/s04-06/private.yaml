@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-06
+  title: Leave me one wipe
+  scene: s04
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 1.2
+    - 1.21
+    - 119
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-41e7c74b-5009-4394-998d-0969dd38fa0f
+  persona: P2
+  posture: shower_seat_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-41e7c74b-5009-4394-998d-0969dd38fa0f
+  service: S04-06
+  scene_state: shower_seat_rx
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-41e7c74b-5009-4394-998d-0969dd38fa0f
+  base_seed: 50406
+  episodes: 1

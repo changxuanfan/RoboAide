@@ -1,0 +1,40 @@
+meta:
+  schema_version: 1
+  id: s06-s06-05
+  title: Room for the middle drawer
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 2.95
+    - 1.58
+    - 0
+    setup: nursery_standing
+    nursery_service: S06-05
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cc861094-d574-5292-bdee-1db1f9608c02
+  persona: mother
+  posture: nursery_standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-cc861094-d574-5292-bdee-1db1f9608c02
+  service: S06-05
+  scene_state: nursery_standing
+  setup:
+    settle_s: 0.7
+    items:
+      nursing_pillow_body: [3.26, 2.81, 0.002, 1, 0, 0, 0]
+    cargo:
+      care_cart:
+      - 2.5
+      - 2.72
+      laundry_hamper:
+      - 1.26
+      - 2.805
+    joints:
+      wardrobe_door_r: 0.75
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cc861094-d574-5292-bdee-1db1f9608c02
+  base_seed: 50605
+  episodes: 1

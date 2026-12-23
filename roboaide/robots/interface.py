@@ -15,10 +15,16 @@ state()["native"].
 import collections
 import importlib
 import math
+
 import mujoco
 import numpy as np
-from .hands import HAND_SIDES as _SIDES          # noqa: E402  sides and names of the hands live in hands.py (the pad parameters of the whole robot's build() use the same set)
+
 from roboaide.physics import model as W
+from roboaide.physics import speed
+
+from .hands import (
+    HAND_SIDES,  # sides and names of the hands live in hands.py (the pad parameters of the whole robot's build() use the same set)
+)
 
 NAMES = ("stretch3", "tiago_dual", "rby1a", "g1")
 SMOOTH_S = 0.05                     # moving-average window of force and torque readings (s), the same as in the Stretch package
@@ -55,6 +61,29 @@ STATE_FORMAT = """The common state():
   native: the package's Driver.state() unchanged"""
 
 
+# MuJoCo reads each robot's XML and resolves its meshes and textures under these folders of third_party/.
+SOURCES = dict(stretch3=("mujoco_menagerie/hello_robot_stretch_3",), tiago_dual=("mujoco_menagerie/pal_tiago_dual",),
+               rby1a=("mujoco_menagerie/rainbow_robotics_rby1",), g1=("mujoco_menagerie/unitree_g1",))
+
+
+def source_files(name):
+    """Every file of the robot's SOURCES folders (absolute paths, sorted). Missing folders raise: a robot cannot be built without them."""
+    import os
+
+    from roboaide.paths import THIRD_PARTY
+    if name not in SOURCES:
+        raise ValueError(f"unknown robot {name!r}; the current line-up: {NAMES}")
+    out = []
+    for d in SOURCES[name]:
+        p = os.path.join(THIRD_PARTY, d)
+        if not os.path.isdir(p):
+            raise FileNotFoundError(f"robot {name}: source folder missing: {p}")
+        for root, dirs, files in os.walk(p):
+            dirs[:] = [x for x in dirs if x != "__pycache__" and not x.startswith(".")]
+            out.extend(os.path.join(root, f) for f in files if not f.endswith((".pyc", ".lock")))
+    return sorted(out)
+
+
 def package(name):
     if name not in NAMES:
         raise ValueError(f"unknown robot {name!r}; the current line-up: {NAMES}")
@@ -69,16 +98,29 @@ def build(name):
 
 def attach(spec, name, prefix="robot/", pose=(0.0, 0.0, 0.0)):
     """Attaches the whole robot to the scene spec, pose = (x, y, heading in radians). z is set by the package's place() (G1 pelvis
-    0.79 m, wheeled robots on the floor)."""
+    near 0.748 m, wheeled robots on the floor)."""
     x, y, yaw = pose
     frame = spec.worldbody.add_frame(pos=[float(x), float(y), 0.0], quat=[math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
-    spec.attach(build(name), prefix=prefix, frame=frame)
+    from . import meshpack
+    child = build(name)
+    # The standalone G1 uses implicitfast. Both rooms and the development
+    # floor run the discrete scene integrator. Align this fresh child only
+    # for that known pair, preserving strict conflict policies.
+    if (name == "g1" and spec.compiler.conflict == mujoco.mjtConflict.mjCONFLICT_WARNING
+            and spec.option.integrator == mujoco.mjtIntegrator.mjINT_DISCRETE
+            and child.option.integrator == mujoco.mjtIntegrator.mjINT_IMPLICITFAST):
+        child.option.integrator = spec.option.integrator
+    meshpack.attach(spec, child, prefix=prefix, frame=frame)
     return spec
 
 
 def _quat_yaw(q):
     w, x, y, z = q
     return float(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+
+
+class PlacementRejected(RuntimeError):
+    """A proposed pose cannot support controller activation."""
 
 
 class Robot:
@@ -112,12 +154,23 @@ class Robot:
 
     def step(self):
         if self.name != "stretch3":                       # Stretch's Driver records its own 50 ms readings; the other three are recorded here
-            self._hist.append(self._raw())
+            self._hist.append(self._force_sample())
         self.driver.step()
 
     def place(self, x=0.0, y=0.0, yaw=0.0):
         """Start placement without advancing the simulation (G1 is put in the standard stance, then GR00T takes over). Returns the
-        package's result (None where there is none)."""
+        package's result (None where there is none). A rejected G1 handoff raises RuntimeError; placement has already written the pose."""
+        out = self._place(x, y, yaw)
+        # Scene builders and clearance searches do not consume package-specific status dictionaries.
+        if self.name == "g1" and out["status"] != "accepted":
+            raise PlacementRejected(f"G1 controller activation failed at placement: {out['reason']}")
+        if self.name == "g1":
+            self.start_pose = (float(x), float(y), float(yaw))
+        speed.wake(self.m, self.d)
+        return out
+
+    def _place(self, x, y, yaw):
+        """place() per robot."""
         m, d, drv = self.m, self.d, self.driver
         if self.name == "stretch3":
             # Stretch's manufacturer interface records servo set points from the joint positions at construction (place first, then
@@ -130,6 +183,7 @@ class Robot:
             d.qpos[self.free_q:self.free_q + 3] = [x, y, d.qpos[self.free_q + 2]]
             d.qpos[self.free_q + 3:self.free_q + 7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
             d.qvel[self.free_v:self.free_v + 6] = 0
+            drv.park_wheels()
             return drv.home()
         if self.name == "rby1a":
             return drv.set_pose(dict(package("rby1a").HOME), base=(x, y, yaw))
@@ -146,6 +200,8 @@ class Robot:
         pressed = bool(pressed)
         drv = self.driver
         applied = dict(estop=pressed, behaviour=ESTOP_BEHAVIOUR[self.name])
+        if not pressed and not self.estopped():
+            return dict(status="accepted", reason="emergency stop already released", applied=applied)
         if self.name == "stretch3":
             drv.native.set_runstop(pressed)
         elif self.name == "tiago_dual":
@@ -154,7 +210,7 @@ class Robot:
             drv.estop(pressed)
         else:
             if pressed:
-                drv.groot.emergency_stop()
+                drv.emergency_stop()
             else:
                 status, why, _ = drv.groot.activate()
                 if status != "accepted":
@@ -180,46 +236,81 @@ class Robot:
         return bool(drv.robot.fallen)
 
     # ------------------------------------------------------------------ readings
-    def _raw(self):
-        """This step's force readings: {("joints", name): tau, ("grippers", side): grip force on one side, ("ft", side): six-axis
-        force/torque}. Only reads arrays, cheap."""
-        m, d, drv, out = self.m, self.d, self.driver, {}
-        if self.name == "tiago_dual":
-            for g, G in drv.groups.items():
-                for i, n in enumerate(G["names"]):
-                    out[("joints", n)] = float(d.actuator_force[G["act"][i]])
-            for s in ("left", "right"):
-                G = drv.groups["hand_" + s]
-                out[("grippers", s)] = float(np.min(np.abs(d.actuator_force[G["act"]])))
-                f0, fn = drv.sensor[(s, "force")]
-                t0, tn = drv.sensor[(s, "torque")]
-                out[("ft", s)] = np.r_[d.sensordata[f0:f0 + fn], d.sensordata[t0:t0 + tn]].copy()
-        elif self.name == "rby1a":
-            for n in drv.jid:
-                out[("joints", n)] = float(d.qfrc_actuator[drv.vadr[n]])
-            for k, w in zip(("left_wheel", "right_wheel"), drv.wheel_v):
-                out[("joints", k)] = float(d.qfrc_actuator[w])
-            for s in ("right", "left"):
-                out[("grippers", s)] = abs(float(d.actuator_force[drv.finger_act[s]])) / 2
-                out[("ft", s)] = drv.ft(s).copy()
-        elif self.name == "g1":
-            r = drv.robot
+    def _force_layout(self):
+        """Resolve array indices once per driver. Samples contain values only."""
+        drv = self.driver
+        cached = getattr(self, "_force_index", None)
+        if cached is not None and cached[0] is drv:
+            return cached[1]
+        if self.name == "g1":
             from .g1.model import BODY_JOINTS, HAND_JOINTS, PAD_NAMES
-            for k, n in enumerate(BODY_JOINTS):
-                out[("joints", n)] = float(d.actuator_force[r.body_act[k]])
-            for s in ("left", "right"):
-                for i, n in enumerate(HAND_JOINTS[s]):
-                    out[("joints", n)] = float(d.actuator_force[r.hand_act[s][i]])
-                pads = r.pad_forces(s)
-                thumb = float(pads[PAD_NAMES.index("thumb_pad")] + pads[PAD_NAMES.index("thumb_tip")])
-                fingers = float(sum(pads[PAD_NAMES.index(p)] for p in ("index_pad", "index_tip", "middle_pad", "middle_tip")))
-                out[("grippers", s)] = min(thumb, fingers) if thumb > 0 and fingers > 0 else 0.0
-        return out
+            r = drv.robot
+            groups = list(zip(BODY_JOINTS, r.body_act))
+            pads = ("thumb_pad", "thumb_tip", "index_pad", "index_tip", "middle_pad", "middle_tip")
+            for side in ("left", "right"):
+                groups.extend(zip(HAND_JOINTS[side], r.hand_act[side]))
+            grip = np.array([[r.pad_adr[side][PAD_NAMES.index(k)] for k in pads]
+                             for side in ("left", "right")], dtype=np.intp)
+            wrist = None
+        elif self.name == "tiago_dual":
+            groups = [(name, g["act"][i]) for g in drv.groups.values() for i, name in enumerate(g["names"])]
+            grip = np.array([drv.groups["hand_" + s]["act"] for s in ("left", "right")], dtype=np.intp)
+            channels = []
+            for side in ("left", "right"):
+                indices = []
+                for kind in ("force", "torque"):
+                    start, count = drv.sensor[side, kind]
+                    indices.extend(range(start, start + count))
+                channels.append(indices)
+            wrist = np.array(channels, dtype=np.intp)
+        else:
+            groups = [(n, drv.vadr[n]) for n in drv.jid]
+            groups.extend(zip(("left_wheel", "right_wheel"), drv.wheel_v))
+            grip = np.array([drv.finger_act[s] for s in ("left", "right")], dtype=np.intp)
+            wrist = None
+        layout = ([n for n, _ in groups], np.array([i for _, i in groups], dtype=np.intp), grip, wrist)
+        self._force_index = drv, layout
+        return layout
 
-    def _avg(self, key, now):
-        vals = [h[key] for h in list(self._hist)[-(self.n_avg - 1):] if key in h] if self.n_avg > 1 else []
-        vals.append(now)
-        return np.mean(np.array(vals, dtype=float), axis=0)
+    def _force_sample(self):
+        """Copy exactly one tick. Do not defer RB-Y1 tare corrections across commands."""
+        d = self.d
+        _, joints, grip, wrist = self._force_layout()
+        if self.name == "tiago_dual":
+            return d.actuator_force[joints], d.actuator_force[grip], d.sensordata[wrist]
+        if self.name == "g1":
+            return d.actuator_force[joints], d.sensordata[grip], None
+        ft = self.driver.ft("left"), self.driver.ft("right")
+        return d.qfrc_actuator[joints], d.actuator_force[grip], ft
+
+    def _force_window(self):
+        """Reduce the short observation window only on demand. Keep scalar means in time order."""
+        names, _, _, _ = self._force_layout()
+        history = list(self._hist)[1-self.n_avg:] if self.n_avg > 1 else []
+        history.append(self._force_sample())
+        forces, pads, wrists = zip(*history)
+        pads = np.asarray(pads)
+        if self.name == "tiago_dual":
+            grips = np.abs(pads).min(axis=2)
+        elif self.name == "g1":
+            thumb = pads[:, :, 0] + pads[:, :, 1]
+            fingers = pads[:, :, 2] + pads[:, :, 3] + pads[:, :, 4] + pads[:, :, 5]
+            grips = np.where((thumb > 0) & (fingers > 0), np.minimum(thumb, fingers), 0.)
+        else:
+            grips = np.abs(pads) / 2
+        raw, smooth = {}, {}
+        # Each scalar time series was previously reduced as one contiguous
+        # array. Preserve that summation order even for long windows.
+        for n, v in zip(names, np.asarray(forces).T):
+            raw["joints", n] = float(v[-1])
+            smooth["joints", n] = np.mean(np.ascontiguousarray(v))
+        for i, side in enumerate(("left", "right")):
+            raw["grippers", side] = float(grips[-1, i])
+            smooth["grippers", side] = np.mean(np.ascontiguousarray(grips[:, i]))
+            if wrists[-1] is not None:
+                raw["ft", side] = wrists[-1][i]
+                smooth["ft", side] = np.mean([ft[i] for ft in wrists], axis=0)
+        return raw, smooth
 
     def state(self):
         m, d, drv = self.m, self.d, self.driver
@@ -235,7 +326,6 @@ class Robot:
                     vel_body=[float(v_body[0]), float(v_body[1])], ang_vel_world=[float(x) for x in w_world], wz=float(w_world[2]),
                     ground_truth=True, odometry=dict(ODOMETRY[self.name]))
         joints, grippers = {}, {}
-        raw = self._raw() if self.name != "stretch3" else {}
         if self.name == "stretch3":
             for n, j in nat["joints"].items():
                 joints[n] = dict(q=j["q"], dq=j["qd"], tau=j["tau"], tau_raw=j.get("tau_raw", j["tau"]))
@@ -244,20 +334,21 @@ class Robot:
                                      force_limit_n=g.get("force_limit_n"), wrist_ft=None,
                                      controller_limits=dict(overload_sentry=dict(g["overload_sentry"])) if "overload_sentry" in g else None)
         else:
+            raw, smooth = self._force_window()
             key_q = dict(tiago_dual=("position", "velocity"), rby1a=("q", "dq"), g1=("q", "dq"))[self.name]
             for n, j in nat["joints"].items():
                 now = raw.get(("joints", n), j.get("tau", j.get("effort", 0.0)))
-                joints[n] = dict(q=float(j[key_q[0]]), dq=float(j[key_q[1]]), tau=float(self._avg(("joints", n), now)), tau_raw=float(now))
+                joints[n] = dict(q=float(j[key_q[0]]), dq=float(j[key_q[1]]), tau=float(smooth.get(("joints", n), now)), tau_raw=float(now))
             for s, g in nat["grippers"].items():
                 now = raw.get(("grippers", s), 0.0)
                 opening = g.get("opening_m", g.get("opening"))
                 limit = g.get("force_limit_n", g.get("force_limit"))
                 ft = None
                 if ("ft", s) in raw:
-                    a = self._avg(("ft", s), raw[("ft", s)])
+                    a = smooth["ft", s]
                     ft = dict(force=[float(x) for x in a[:3]], torque=[float(x) for x in a[3:]], force_raw=[float(x) for x in raw[("ft", s)][:3]],
                               torque_raw=[float(x) for x in raw[("ft", s)][3:]], frame="sensor")
-                grippers[s] = dict(opening_m=float(opening), force_n=float(self._avg(("grippers", s), now)), force_n_raw=float(now),
+                grippers[s] = dict(opening_m=float(opening), force_n=float(smooth.get(("grippers", s), now)), force_n_raw=float(now),
                                    force_limit_n=None if limit is None else float(limit), wrist_ft=ft, controller_limits=None)
         for n, j in joints.items():
             jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, self.prefix + n)
@@ -282,7 +373,7 @@ def hand_geoms(model, prefix="", name=None, sides=None):
     non-zero contype or conaffinity count. name is one of NAMES; without sides, all hands of this robot (Stretch has only a right
     hand; a free-floating hand has only one, the side taken by hands.HANDS; a side that is missing is skipped)."""
     pads, hand = set(), set()
-    for side in (sides or _SIDES[name]):
+    for side in (sides or HAND_SIDES[name]):
         root, pad_bodies, meshes = _hand_cfg(name, side)
         top = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, prefix + root)
         if top < 0:
@@ -326,7 +417,11 @@ def build_lineup(scene, humans=(), robot_name="g1", base_pose=ENTRANCE):
     advanced). scene: {'assets','world',...} (the return value of s01.build()); base_pose: (x, y, heading in degrees)."""
     spec = scene_spec(scene, humans)
     attach_lineup(spec, robot_name, (0.0, 0.0, 0.0))
-    model = spec.compile()
+    from roboaide.physics import (
+        drag,  # air drag: fillers for geomless massive bodies (no-op without fluid proxies)
+    )
+    drag.prepare_spec(spec)
+    model = W.compile_scene(spec)
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     for h in humans:

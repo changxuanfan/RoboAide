@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h02-01
+  title: Take breakfast to the couch
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h02-01
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4eded875-a313-5105-ad12-f53ce1929f9f
+  persona: P2
+  posture: h02-01
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4eded875-a313-5105-ad12-f53ce1929f9f
+  service: H02-01
+  scene_state: h02-01
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4eded875-a313-5105-ad12-f53ce1929f9f
+  base_seed: 60201
+  episodes: 1

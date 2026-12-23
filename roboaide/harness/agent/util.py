@@ -101,54 +101,6 @@ def read_json(path):
         return json.load(f)
 
 
-class Jsonl:
-    """Append-only jsonl; flushed after every record, so a killed process loses at most the record being written."""
-
-    def __init__(self, path, mute=False):
-        self.path, self.mute = path, mute
-        self._f = None
-
-    def write(self, obj):
-        if self.mute:
-            return
-        if self._f is None:
-            os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
-            self._f = open(self.path, "a")
-        self._f.write(json.dumps(to_plain(obj), ensure_ascii=False) + "\n")
-        self._f.flush()
-
-    def close(self):
-        if self._f is not None:
-            self._f.close()
-            self._f = None
-
-
-def read_jsonl(path):
-    """Reads jsonl; a truncated last line (a killed process) is dropped."""
-    out = []
-    if not os.path.exists(path):
-        return out
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                out.append(json.loads(line))
-            except json.JSONDecodeError:
-                break
-    return out
-
-
-def rewrite_jsonl(path, rows):
-    d = os.path.dirname(os.path.abspath(path))
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp_")
-    with os.fdopen(fd, "w") as f:
-        for r in rows:
-            f.write(json.dumps(to_plain(r), ensure_ascii=False) + "\n")
-    os.replace(tmp, path)
-
-
 # ====================================================================================================
 # The texts given to the model: every text the benchmark gives to a model is a section of benchmark/public.md.
 #

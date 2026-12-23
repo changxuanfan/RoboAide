@@ -1,0 +1,2025 @@
+--- a/src/engine/engine_collision_driver.c
++++ b/src/engine/engine_collision_driver.c
+@@ -380,8 +380,47 @@
+ }
+
+
++// One serial collision pass. Cache unthresholded motion, not the result for
++// one partner: the same geom may encounter multiple thickness thresholds.
++typedef struct {
++  mjtNum velocity_step[3], sweep;
++} LocalSweep;
++
++static inline mjtNum memoSweep(const mjModel* m, const mjData* d, int g, mjtNum min_size,
++                               mjtNum dx[3], unsigned char* table) {
++  if (!table || g < 0) {
++    return geomStepSweep(m, d, g, min_size, dx, NULL);
++  }
++
++  // The unused pair bytes are not necessarily aligned for mjtNum. Never form
++  // a LocalSweep pointer into them. Only access initialized entries.
++  unsigned char* slot = table + (size_t)g*sizeof(LocalSweep);
++  unsigned char* ready = table + (size_t)m->ngeom*sizeof(LocalSweep);
++  LocalSweep e;
++  if (ready[g]) {
++    memcpy(&e, slot, sizeof(e));
++  } else {
++    if (m->geom_type[g] == mjGEOM_PLANE || !mjc_GeomSupported(m->geom_type[g])) {
++      return geomStepSweep(m, d, g, min_size, dx, NULL);
++    }
++    mjtNum dw[3];
++    e.sweep = mjc_geomStepMotion(m, d, g, m->opt.timestep, e.velocity_step, dw);
++    memcpy(slot, &e, sizeof(e));
++    ready[g] = 1;
++  }
++  if (e.sweep < min_size) {
++    mji_zero3(dx);
++    return 0;
++  }
++  mji_copy3(dx, e.velocity_step);
++  return e.sweep;
++}
++
++
+ // return 1 if any geom in body pair (b1, b2) sweeps past the pair's minimum geom half-thickness
+-static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2) {
++static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2,
++                               unsigned char* cache) {
++  mjtNum dx[3];
+   int adr1 = m->body_geomadr[b1], num1 = m->body_geomnum[b1];
+   int adr2 = m->body_geomadr[b2], num2 = m->body_geomnum[b2];
+   mjtNum min_size = mjMAXVAL;
+@@ -407,18 +446,83 @@
+   for (int i = 0; i < num1; i++) {
+     int g = adr1 + i;
+     if ((mjcb_contactfilter || !filterGeomBody(m, g, b2)) &&
+-        geomStepSweep(m, d, g, min_size, NULL, NULL) > 0) {
++        memoSweep(m, d, g, min_size, dx, cache) > 0) {
+       return 1;
+     }
+   }
+   for (int i = 0; i < num2; i++) {
+     int g = adr2 + i;
+     if ((mjcb_contactfilter || !filterGeomBody(m, g, b1)) &&
+-        geomStepSweep(m, d, g, min_size, NULL, NULL) > 0) {
++        memoSweep(m, d, g, min_size, dx, cache) > 0) {
+       return 1;
+     }
+   }
+   return 0;
++}
++
++
++// Per-body sweep extrema depend on the other body's collision mask, but not
++// its position. Restrict their lifetime to one serial collision pass.
++typedef struct {
++  int type, affinity;
++  mjtNum size, motion;
++} BodySweep;
++
++static inline BodySweep bodySweep(const mjModel* m, const mjData* d, int body, int other,
++                                  unsigned char* cache, unsigned char* summaries) {
++  int type = m->body_contype[other], affinity = m->body_conaffinity[other];
++  unsigned char* slot = summaries + (size_t)body*sizeof(BodySweep);
++  unsigned char* ready = summaries + (size_t)m->nbody*sizeof(BodySweep);
++  BodySweep result;
++  if (ready[body]) {
++    memcpy(&result, slot, sizeof(result));
++    if (result.type == type && result.affinity == affinity) {
++      return result;
++    }
++  }
++  result = (BodySweep){type, affinity, mjMAXVAL, 0};
++  int start = m->body_geomadr[body], end = start + m->body_geomnum[body];
++  for (int g=start; g < end; g++) {
++    if (filterGeomBody(m, g, other) || m->geom_type[g] == mjGEOM_PLANE ||
++        !mjc_GeomSupported(m->geom_type[g])) {
++      continue;
++    }
++    mjtNum size = geomMinSize(m, g), dx[3];
++    mjtNum length = memoSweep(m, d, g, 0, dx, cache);
++    if (!isfinite(size) || !isfinite(length)) {
++      result.motion = -1;
++      return result;
++    }
++    result.size = mju_min(result.size, size);
++    result.motion = mju_max(result.motion, length);
++  }
++  memcpy(slot, &result, sizeof(result));
++  ready[body] = 1;
++  return result;
++}
++
++
++static inline int fastSweep(const mjModel* m, const mjData* d, int b1, int b2,
++                            unsigned char* cache, unsigned char* summaries) {
++  if (summaries && (m->body_geomnum[b1] >= 8 || m->body_geomnum[b2] >= 8)) {
++    BodySweep a = bodySweep(m, d, b1, b2, cache, summaries);
++    BodySweep b = bodySweep(m, d, b2, b1, cache, summaries);
++    if (a.motion >= 0 && b.motion >= 0) {
++      mjtNum motion = mju_max(a.motion, b.motion);
++      mjtNum size = mju_min(a.size, b.size);
++      // The original test returns the first positive motion that reaches
++      // the minimum thickness across the two eligible sets. No ordering
++      // or flags observed by the caller depend on which geom crossed it.
++      int fast = size < mjMAXVAL && motion > 0 && motion >= size;
++#ifdef ROBOAIDE_CHECK_SCREEN
++      if (fast != bodyPairHasFastGeom(m, d, b1, b2, NULL)) {
++        mjERROR("Body motion extrema mismatch");
++      }
++#endif
++      return fast;
++    }
++  }
++  return bodyPairHasFastGeom(m, d, b1, b2, cache);
+ }
+
+
+@@ -448,7 +552,8 @@
+
+
+ // filter contact based on bounding sphere test (swept over step for fast geoms)
+-static int mj_filterSphere(const mjModel* m, mjData* d, int g1, int g2, mjtNum margin) {
++static int mj_filterSphere(const mjModel* m, mjData* d, int g1, int g2, mjtNum margin,
++                           unsigned char* cache) {
+   // static bounding sphere test when speculative collisions are disabled
+   if (!speculativeEnabled(m)) {
+     return filterSphereStatic(m, d, g1, g2, margin);
+@@ -457,8 +562,8 @@
+   // if speculative collisions are enabled, compute the step sweep distance for each geom
+   mjtNum dx1[3], dx2[3];
+   mjtNum min_size = pairMinSize(m, g1, g2);
+-  mjtNum s1 = geomStepSweep(m, d, g1, min_size, dx1, NULL);
+-  mjtNum s2 = geomStepSweep(m, d, g2, min_size, dx2, NULL);
++  mjtNum s1 = memoSweep(m, d, g1, min_size, dx1, cache);
++  mjtNum s2 = memoSweep(m, d, g2, min_size, dx2, cache);
+
+   // no sweeping motion needed, check distance between centers
+   if (s1 == 0 && s2 == 0) {
+@@ -626,18 +731,48 @@
+   int node2;
+ } mjCollisionTree;
+
++// Store only leaf IDs. Arena allocation, sorting and contact expansion
++// retain the serial order, including allocation failures.
++enum { kMaxHits = 16, kTraversalDepth = 128, kProbeLimit = 4096 };
++typedef struct {
++  int n;
++  int ids[kMaxHits][2];
++} LeafHits;
++
++static mjNOINLINE void sortTreePairs(const mjModel* m, mjData* d, mjcPairArena* arena,
++                                     int start_pair, int n);
++
+ // binary search between two bodyflex trees
+ static void mj_collideTree(const mjModel* m, mjData* d, mjcPairArena* arena, int bf1, int bf2,
+                            int merged, int startadr, int pairadr, int group,
+-                           mjCollisionTree* stack, int max_stack);
++                           mjCollisionTree* stack, int max_stack, LeafHits* hits);
+
+ // struct for storing pair of 16-bit unsigned integers
+ typedef struct {
+   uint16_t hi, lo;
+ } mjPacked32;
+
++// The sorted prefix remains live until the end of the serial body-pair loop.
++// Borrow only the unused suffix of the same allocation; never grow the stack.
++static inline unsigned char* sweepScratch(void* buffer, size_t capacity, size_t count,
++                                          size_t ngeom) {
++  if (!buffer || !ngeom || ngeom > 1048576 || count > capacity ||
++      capacity > SIZE_MAX / sizeof(mjPacked32)) {
++    return NULL;
++  }
++  size_t spare = (capacity - count)*sizeof(mjPacked32);
++  if (ngeom > spare / (sizeof(LocalSweep) + 1)) {
++    return NULL;
++  }
++  unsigned char* tail = (unsigned char*)buffer + count*sizeof(mjPacked32);
++  memset(tail + ngeom*sizeof(LocalSweep), 0, ngeom);
++  return tail;
++}
++
++
+ // broadphase collision detection; return number of bodyflex pairs
+-static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair);
++static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair,
++                         unsigned char* memo);
+
+ // compute contacts for a batch of collision pairs on the arena starting at parena
+ static void mj_narrowphase(const mjModel* m, mjData* d, int npair, size_t parena);
+@@ -959,7 +1094,7 @@
+
+ // filter candidate collision pair; return 0 if pair should be discarded
+ static int filterCollisionPair(const mjModel* m, mjData* d, int g1, int g2, int ipair,
+-                               int merged, int startadr, int pairadr) {
++                               int merged, int startadr, int pairadr, unsigned char* cache) {
+   // merged, find matching pair
+   if (merged && isPairMerged(m, g1, g2, startadr, pairadr)) {
+     return 0;
+@@ -995,7 +1130,7 @@
+   // bounding sphere filter
+   mjtNum margin = getMargin(m, g1, g2, ipair);
+   mjtNum gap = getGap(m, g1, g2, ipair);
+-  return !mj_filterSphere(m, d, g1, g2, margin + gap);
++  return !mj_filterSphere(m, d, g1, g2, margin + gap, cache);
+ }
+
+
+@@ -1012,6 +1147,161 @@
+ }
+
+
++// Conservative rejection for large all-to-all pairs. The exact sphere test uses
++// either zero or dx for each geom, with closest approach at tau in [0,1].
++// Expand by the L1 length of dx, independent of its partner's threshold.
++// Include both absolute margin terms and generous rounding slack. Unbounded
++// or exceptional entries always fall through to the original pair filter.
++typedef struct {
++  mjtNum x, y, z, radius;
++} SweepBound;
++
++static inline SweepBound sweepBound(const mjModel* m, const mjData* d, int g,
++                                    unsigned char* cache) {
++  const mjtNum* p = d->geom_xpos + 3*g;
++  mjtNum r = m->geom_rbound[g], dx[3] = {0};
++  if (!(r > 0) || m->geom_type[g] == mjGEOM_PLANE) {
++    return (SweepBound){0, 0, 0, 0};
++  }
++  if (cache) {
++    memoSweep(m, d, g, 0, dx, cache);
++  }
++  r += mju_abs(m->geom_margin[g]) + mju_abs(m->geom_gap[g]) +
++       mju_abs(dx[0]) + mju_abs(dx[1]) + mju_abs(dx[2]);
++  mjtNum scale = 1 + r + mju_abs(p[0]) + mju_abs(p[1]) + mju_abs(p[2]);
++  if (!(scale < mjMAXVAL)) {
++    return (SweepBound){0, 0, 0, 0};
++  }
++  return (SweepBound){p[0], p[1], p[2], r + 1e-12*scale};
++}
++
++enum { mjMIN_SWEEP_PAIRS = 32, mjMAX_SWEEP_BOUNDS = 1024 };
++
++// Keep bounded scratch off the common call path. Preserve the nested loop's
++// original order, duplicate filtering, masks and contact buffer semantics.
++static mjNOINLINE void screenBodyPair(const mjModel* m, mjData* d, mjcPairArena* arena,
++                                      int b1, int b2, int merged, int startadr,
++                                      int pairadr, unsigned char* cache) {
++  int first = m->body_geomadr[b1], second = m->body_geomadr[b2];
++  int end1 = first + m->body_geomnum[b1], n2 = m->body_geomnum[b2];
++  // Keep four adjacent candidates in independent lanes, in the original
++  // geom order. A bound without a finite radius is never rejected: every
++  // bounded center lies within mjMAXVAL of the origin, and an unbounded
++  // entry uses the origin and a radius exceeding the entire valid domain.
++  mjtNum x[mjMAX_SWEEP_BOUNDS], y[mjMAX_SWEEP_BOUNDS];
++  mjtNum z[mjMAX_SWEEP_BOUNDS], radius[mjMAX_SWEEP_BOUNDS];
++  for (int j=0; j < n2; j++) {
++    SweepBound b = sweepBound(m, d, second+j, cache);
++    x[j] = b.x;
++    y[j] = b.y;
++    z[j] = b.z;
++    radius[j] = b.radius ? b.radius : 4*mjMAXVAL;
++  }
++
++  for (int g1=first; g1 < end1; g1++) {
++    if (filterGeomBody(m, g1, b2)) {
++      continue;
++    }
++    SweepBound a = sweepBound(m, d, g1, cache);
++    int j = 0;
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++    if (a.radius) {
++      __m256d ax = _mm256_set1_pd(a.x), ay = _mm256_set1_pd(a.y);
++      __m256d az = _mm256_set1_pd(a.z), ar = _mm256_set1_pd(a.radius);
++      for (; j+4 <= n2; j+=4) {
++        __m256d dx = _mm256_sub_pd(ax, _mm256_loadu_pd(x+j));
++        __m256d dy = _mm256_sub_pd(ay, _mm256_loadu_pd(y+j));
++        __m256d dz = _mm256_sub_pd(az, _mm256_loadu_pd(z+j));
++        __m256d r = _mm256_add_pd(ar, _mm256_loadu_pd(radius+j));
++        __m256d xy = _mm256_add_pd(_mm256_mul_pd(dx, dx), _mm256_mul_pd(dy, dy));
++        __m256d dist2 = _mm256_add_pd(xy, _mm256_mul_pd(dz, dz));
++        int mask = _mm256_movemask_pd(_mm256_cmp_pd(dist2, _mm256_mul_pd(r, r), _CMP_NGT_UQ));
++#ifdef ROBOAIDE_CHECK_SCREEN
++        for (int k=0; k < 4; k++) {
++          if (!(mask & (1<<k)) &&
++              filterCollisionPair(m, d, g1, second+j+k, -1, merged, startadr, pairadr, NULL)) {
++            mjERROR("Vector screen rejected a candidate");
++          }
++        }
++#endif
++        // The full filter checks both geom masks and merged pairs.
++        for (int k=0; mask; k++, mask>>=1) {
++          int g2 = second+j+k;
++          if ((mask & 1) &&
++              filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, cache)) {
++            pushGeomGeom(m, d, arena, g1, g2, -1);
++          }
++        }
++      }
++    }
++#endif
++    for (; j < n2; j++) {
++      int g2 = second+j;
++      mjtNum dx = a.x-x[j], dy = a.y-y[j], dz = a.z-z[j], r = a.radius+radius[j];
++      if (a.radius && dx*dx+dy*dy+dz*dz > r*r) {
++#ifdef ROBOAIDE_CHECK_SCREEN
++        if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, NULL)) {
++          mjERROR("Sweep screen rejected a candidate");
++        }
++#endif
++        continue;
++      }
++      if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, cache)) {
++        pushGeomGeom(m, d, arena, g1, g2, -1);
++      }
++    }
++  }
++}
++
++
++typedef struct {
++  const mjPacked32* pairs;
++  unsigned char* results;
++} TreeBatch;
++
++static void scanRigidTrees(const mjModel* m, mjData* d, void* arg, int thread, int idx) {
++  const TreeBatch* batch = (TreeBatch*)arg;
++  int a = batch->pairs[idx].hi;
++  int b = batch->pairs[idx].lo;
++  unsigned char* slot = batch->results + idx*sizeof(LeafHits);
++  LeafHits hits;
++  if (a >= m->nbody || b >= m->nbody || m->body_bvhadr[a] < 0 || m->body_bvhadr[b] < 0 ||
++      (singleBodyGeom(m, a) >= 0 && singleBodyGeom(m, b) >= 0)) {
++    hits.n = -1;
++  } else {
++    hits.n = 0;
++    mjCollisionTree stack[kTraversalDepth];
++    mj_collideTree(m, d, NULL, a, b, 0, 0, 0, -1, stack, kTraversalDepth, &hits);
++  }
++  // Slots occupy unused pair bytes and need not be int-aligned.
++  memcpy(slot, &hits.n, sizeof(hits.n));
++  if (hits.n > 0) {
++    memcpy(slot + sizeof(hits.n), hits.ids, hits.n*sizeof(hits.ids[0]));
++  }
++}
++
++
++// Replay in the serial prefix's traversal order, applying explicit-pair
++// exclusions before any sub-geom expansion. Negative count means fallback.
++static inline int replayLeaves(const mjModel* m, mjData* d, mjcPairArena* arena,
++                               const unsigned char* slot, int merged, int startadr, int pairadr) {
++  LeafHits hits;
++  memcpy(&hits.n, slot, sizeof(hits.n));
++  if (hits.n <= 0) return hits.n == 0;
++  memcpy(hits.ids, slot + sizeof(hits.n), hits.n*sizeof(hits.ids[0]));
++  int start = (int)((d->parena - arena->parena) / sizeof(mjcPair));
++  for (int k=0; k < hits.n; k++) {
++    int a = hits.ids[k][0], b = hits.ids[k][1];
++    if (!merged || !isPairMerged(m, a, b, startadr, pairadr)) {
++      pushGeomGeom(m, d, arena, a, b, -1);
++    }
++  }
++  int n = (int)((d->parena - arena->parena) / sizeof(mjcPair)) - start;
++  if (n > 1) sortTreePairs(m, d, arena, start, n);
++  return 1;
++}
++
++
+ // main collision function
+ void mj_collision(const mjModel* m, mjData* d) {
+   TM_START1;
+@@ -1041,8 +1331,25 @@
+   // broadphase collision detector
+   TM_START;
+   int nmaxpairs = (nbodyflex*(nbodyflex - 1))/2;
+-  mjPacked32* broadphasepair = mjSTACKALLOC(d, nmaxpairs, mjPacked32);
+-  int nbfpair = mj_broadphase(m, d, broadphasepair, nmaxpairs);
++  // Same allocation and alignment as mjSTACKALLOC(d, nmaxpairs, mjPacked32).
++  void* pair_storage = mj_stackAllocInfo(d, (size_t)nmaxpairs*sizeof(mjPacked32),
++                                         _Alignof(mjPacked32), __func__, __LINE__);
++  mjPacked32* broadphasepair = (mjPacked32*)pair_storage;
++  int canScreen = !d->threadlock && m->ngeom > 0 && m->ngeom <= 1048576 &&
++                 !m->nplugin && !mjcb_contactfilter && isDefaultCollisionFunc() &&
++                 !mju_user_malloc && !mju_user_free && !mju_user_warning && !mju_user_error;
++  int tryCache = canScreen && speculativeEnabled(m);
++  int direct = canScreen && !speculativeEnabled(m);
++  // Broadphase generates the same unthresholded motion needed for
++  // speculative filtering. Share those values in the second half of
++  // pair storage only when there is room. The front may grow into this
++  // scratch after projection. If it does, ignore the whole memo.
++  unsigned char* memo = tryCache && m->ngeom >= 1024 ?
++                        sweepScratch(pair_storage, nmaxpairs, nmaxpairs/2, m->ngeom) : NULL;
++  int nbfpair = mj_broadphase(m, d, broadphasepair, nmaxpairs, memo);
++  if (nbfpair > nmaxpairs/2) {
++    memo = NULL;
++  }
+   unsigned int last_signature = -1;
+   TM_END(mjTIMER_COL_BROAD);
+
+@@ -1058,6 +1365,41 @@
+   // reusable traversal stack for body:body midphase (lazily allocated once per step)
+   mjCollisionTree* body_stack = NULL;
+   int body_max_stack = 0;
++
++  // A NULL table uses the original per-pair calculation.
++  unsigned char* cache = NULL;
++
++  // Large passes can also reuse a body's extrema for partners with the
++  // same masks. The sorted prefix, motion memo and summaries never overlap.
++  // Both memo tables are invalidated by construction at the next collision.
++  unsigned char* summaries = NULL;
++  if (tryCache && sizeof(mjtNum) == sizeof(double) && nbfpair >= 8) {
++    cache = memo ? memo : sweepScratch(pair_storage, nmaxpairs, nbfpair, m->ngeom);
++    tryCache = 0;
++    if (cache) {
++      size_t used = (size_t)m->ngeom*(sizeof(LocalSweep) + 1);
++      size_t spare = (size_t)(nmaxpairs - (memo ? nmaxpairs/2 : nbfpair))*sizeof(mjPacked32);
++      if ((size_t)m->nbody <= (spare - used)/(sizeof(BodySweep) + 1)) {
++        summaries = cache + used;
++        memset(summaries + (size_t)m->nbody*sizeof(BodySweep), 0, m->nbody);
++      }
++    }
++  }
++
++  // Borrow only bytes below the halfway point, after the sorted prefix.
++  // A relocated or lazy sweep cache could overlap this area. In either
++  // case, or when the buffer has little spare capacity, stay serial.
++  unsigned char* tree_hits = NULL;
++  if (canScreen && !m->vis.global.bvactive && !mjDISABLED(mjDSBL_MIDPHASE) &&
++      !tryCache && cache == memo && nbfpair >= 96 && nbfpair <= 1024 &&
++      nbfpair < nmaxpairs/2 && (size_t)nbfpair*sizeof(LeafHits) <=
++          (size_t)(nmaxpairs/2 - nbfpair)*sizeof(mjPacked32) &&
++      mju_numThread(d) > 1 && mju_numThread(d) <= 64 &&
++      mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++    tree_hits = (unsigned char*)pair_storage + nbfpair*sizeof(mjPacked32);
++    TreeBatch batch = {broadphasepair, tree_hits};
++    mju_dispatch(m, d, scanRigidTrees, &batch, nbfpair);
++  }
+
+   for (int i=0; i < nbfpair; i++) {
+     // reconstruct bodyflex pair ids
+@@ -1080,7 +1422,7 @@
+     for (; pairadr < npair && m->pair_signature[pairadr] <= signature; pairadr++) {
+       merged = (m->pair_signature[pairadr] == signature);
+       g1 = m->pair_geom1[pairadr], g2 = m->pair_geom2[pairadr];
+-      if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0)) {
++      if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0, NULL)) {
+         pushGeomGeom(m, d, &arena, g1, g2, pairadr);
+       }
+     }
+@@ -1115,7 +1457,7 @@
+     int cg1 = isbody1 ? singleBodyGeom(m, bf1) : -1;
+     int cg2 = isbody2 ? singleBodyGeom(m, bf2) : -1;
+     if (cg1 >= 0 && cg2 >= 0) {
+-      if (filterCollisionPair(m, d, cg1, cg2, -1, merged, startadr, pairadr)) {
++      if (filterCollisionPair(m, d, cg1, cg2, -1, merged, startadr, pairadr, NULL)) {
+         pushGeomGeom(m, d, &arena, cg1, cg2, -1);
+       }
+     }
+@@ -1123,7 +1465,7 @@
+     // process bodyflex pair: midphase
+     else if (!mjDISABLED(mjDSBL_MIDPHASE) && bvh1 >= 0 && bvh2 >= 0 &&
+              !(speculativeEnabled(m) && isbody1 && isbody2 &&
+-               bodyPairHasFastGeom(m, d, bf1, bf2))) {
++               fastSweep(m, d, bf1, bf2, cache, summaries))) {
+       // lazily allocate reusable stack sized for the two largest body BVHs
+       if (isbody1 && isbody2 && !body_stack) {
+         // TODO(b/273737633): Store bvh max depths to make this bound tighter.
+@@ -1141,6 +1483,13 @@
+         body_stack = mjSTACKALLOC(d, body_max_stack, mjCollisionTree);
+       }
+
++      // The original fast-sweep decision takes precedence. Only replay
++      // a complete tree traversal at the original position in this loop.
++      if (tree_hits && isbody1 && isbody2 &&
++          replayLeaves(m, d, &arena, tree_hits + i*sizeof(LeafHits), merged, startadr, pairadr)) {
++        continue;
++      }
++
+       // filter groups for reducible flexes: one per geom for body:flex, one for flex:flex
+       int group = -1;
+       if (isbody1 && !isbody2) {
+@@ -1154,7 +1503,7 @@
+       }
+       mj_collideTree(m, d, &arena, bf1, bf2, merged, startadr, pairadr, group,
+                      isbody1 && isbody2 ? body_stack : NULL,
+-                     isbody1 && isbody2 ? body_max_stack : 0);
++                     isbody1 && isbody2 ? body_max_stack : 0, NULL);
+     }
+
+     // process bodyflex pair: all-to-all
+@@ -1164,16 +1513,27 @@
+
+       // body : body
+       if (isbody1 && isbody2) {
+-        for (g1=geomadr1; g1 < geomadr_end1; g1++) {
+-          if (!mjcb_contactfilter && filterGeomBody(m, g1, bf2)) {
+-            continue;
+-          }
+-          for (g2=geomadr2; g2 < geomadr_end2; g2++) {
+-            if (!mjcb_contactfilter && filterGeomPair(m, g1, g2)) {
++        // Share the per-pass motion memo with subsequent BVH eligibility checks.
++        uint64_t count = (uint64_t)m->body_geomnum[bf1] * (uint64_t)m->body_geomnum[bf2];
++        if (tryCache && count >= mjMIN_SWEEP_PAIRS) {
++          tryCache = 0;
++          cache = sweepScratch(pair_storage, nmaxpairs, nbfpair, m->ngeom);
++        }
++        if ((cache || direct) && sizeof(mjtNum) == sizeof(double) && !mjENABLED(mjENBL_OVERRIDE) &&
++            m->body_geomnum[bf2] <= mjMAX_SWEEP_BOUNDS && count >= mjMIN_SWEEP_PAIRS) {
++          screenBodyPair(m, d, &arena, bf1, bf2, merged, startadr, pairadr, cache);
++        } else {
++          for (g1=geomadr1; g1 < geomadr_end1; g1++) {
++            if (!mjcb_contactfilter && filterGeomBody(m, g1, bf2)) {
+               continue;
+             }
+-            if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr)) {
+-              pushGeomGeom(m, d, &arena, g1, g2, -1);
++            for (g2=geomadr2; g2 < geomadr_end2; g2++) {
++              if (!mjcb_contactfilter && filterGeomPair(m, g1, g2)) {
++                continue;
++              }
++              if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, cache)) {
++                pushGeomGeom(m, d, &arena, g1, g2, -1);
++              }
+             }
+           }
+         }
+@@ -1244,7 +1604,7 @@
+   // finish merging predefined geom pairs
+   for (; pairadr < npair; pairadr++) {
+     g1 = m->pair_geom1[pairadr], g2 = m->pair_geom2[pairadr];
+-    if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0)) {
++    if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0, NULL)) {
+       pushGeomGeom(m, d, &arena, g1, g2, pairadr);
+     }
+   }
+@@ -1275,7 +1635,7 @@
+             mj_collideFlexCellPairs(m, d, &arena, f, group);
+           } else if (m->flex_selfcollide[f] == mjFLEXSELF_BVH ||
+                      (m->flex_selfcollide[f] == mjFLEXSELF_AUTO && m->flex_dim[f] == 3)) {
+-            mj_collideTree(m, d, &arena, nbody+f, nbody+f, 0, 0, 0, group, NULL, 0);
++            mj_collideTree(m, d, &arena, nbody+f, nbody+f, 0, 0, 0, group, NULL, 0, NULL);
+           } else {
+             mj_collideFlexSAPPairs(m, d, &arena, f, group);
+           }
+@@ -1640,7 +2000,7 @@
+ //  body:flex pairs of geom g are in filter group: group + g - body_geomadr[bf1]
+ static void mj_collideTree(const mjModel* m, mjData* d, mjcPairArena* arena, int bf1, int bf2,
+                            int merged, int startadr, int pairadr, int group,
+-                           mjCollisionTree* stack, int max_stack) {
++                           mjCollisionTree* stack, int max_stack, LeafHits* hits) {
+   int nbody = m->nbody, nbvhstatic = m->nbvhstatic;
+   mjtBool isbody1 = (bf1 < nbody);
+   mjtBool isbody2 = (bf2 < nbody);
+@@ -1653,7 +2013,7 @@
+   int f1 = isbody1 ? -1 : bf1 - nbody;
+   int f2 = isbody2 ? -1 : bf2 - nbody;
+   int geomadr1 = isbody1 ? m->body_geomadr[bf1] : -1;
+-  int mark_active = m->vis.global.bvactive;
++  int mark_active = !hits && m->vis.global.bvactive;
+   int has_filter = (mjcb_contactfilter != NULL);
+   const int bvhadr1 = isbody1 ? m->body_bvhadr[bf1] : m->flex_bvhadr[f1];
+   const int bvhadr2 = isbody2 ? m->body_bvhadr[bf2] : m->flex_bvhadr[f2];
+@@ -1694,9 +2054,9 @@
+     stack = mjSTACKALLOC(d, max_stack, mjCollisionTree);
+   }
+
+-  int nstack = 1;
++  int nstack = 1, probes = 0;
+   stack[0].node1 = stack[0].node2 = 0;
+-  int start_pair = (int)((d->parena - arena->parena) / sizeof(mjcPair));
++  int start_pair = hits ? 0 : (int)((d->parena - arena->parena) / sizeof(mjcPair));
+
+   // for body:flex, if dof-less body has planes, call pushGeomFlex
+   if (isbody1 && !isbody2 && m->body_dofnum[m->body_weldid[bf1]] == 0) {
+@@ -1722,6 +2082,12 @@
+
+   // collide trees
+   while (nstack) {
++    // Bound speculative work even for excluded or very deep pairs.
++    if (hits && ++probes > kProbeLimit) {
++      hits->n = -1;
++      return;
++    }
++
+     // pop from stack
+     nstack--;
+     int node1 = stack[nstack].node1;
+@@ -1734,12 +2100,20 @@
+     if (isleaf1) {
+       nodeid1 = nodeid_arr1[node1];
+       if (nodeid1 < 0) {
++        if (hits) {
++          hits->n = -1;
++          return;
++        }
+         mju_error("BVH leaf has invalid node id");  // SHOULD NOT OCCUR
+       }
+     }
+     if (isleaf2) {
+       nodeid2 = nodeid_arr2[node2];
+       if (nodeid2 < 0) {
++        if (hits) {
++          hits->n = -1;
++          return;
++        }
+         mju_error("BVH leaf has invalid node id");  // SHOULD NOT OCCUR
+       }
+     }
+@@ -1763,7 +2137,7 @@
+         }
+
+         // filter by bounding sphere, then OBB
+-        // caller guarantees !bodyPairHasFastGeom when speculative is enabled
++        // Results are consumed only after ruling out a fast sweep.
+         mjtNum margin = mj_assignMargin(m, m->geom_margin[nodeid1] + m->geom_margin[nodeid2]);
+         mjtNum gap = m->geom_gap[nodeid1] + m->geom_gap[nodeid2];
+         mjtNum bound = margin + gap;
+@@ -1787,6 +2161,16 @@
+           }
+
+           if (hit) {
++            if (hits) {
++              if (hits->n == kMaxHits) {
++                hits->n = -1;
++                return;
++              }
++              hits->ids[hits->n][0] = nodeid1;
++              hits->ids[hits->n][1] = nodeid2;
++              hits->n++;
++              continue;
++            }
+             if (!has_filter || !mj_callContactFilter(m, d, nodeid1, nodeid2)) {
+               pushGeomGeom(m, d, arena, nodeid1, nodeid2, -1);
+             }
+@@ -1915,6 +2299,10 @@
+     int c0 = expand1 ? c1_0 : c2_0;
+     int c1 = expand1 ? c1_1 : c2_1;
+     if (nstack + (c0 != -1) + (c1 != -1) > max_stack) {
++      if (hits) {
++        hits->n = -1;
++        return;
++      }
+       bvhStackError();  // SHOULD NOT OCCUR
+     }
+     if (expand1) {
+@@ -1941,6 +2329,8 @@
+       }
+     }
+   }
++
++  if (hits) return;
+
+   // sort pairs generated by this tree collision
+   int end_pair = (int)((d->parena - arena->parena) / sizeof(mjcPair));
+@@ -2061,11 +2451,53 @@
+ }
+
+
++// Does the velocity sum used by mjc_geomStepMotion have any terms?
++// Spatial velocity is shared by all geoms on the same body. Accumulate
++// its terms in mjc_geomStepMotion order. Read the current qvel, including
++// direct writes to sleeping bodies, instead of using d->cvel.
++static inline int bodyMotion(const mjModel* m, const mjData* d, int body, mjtNum v[6]) {
++  int moving = 0;
++  for (int b = m->body_weldid[body]; b > 0; b = m->body_parentid[b]) {
++    int adr = m->body_dofadr[b];
++    for (int j=0; j < m->body_dofnum[b]; j++) {
++      mjtNum q = d->qvel[adr+j];
++      if (q != 0) {
++        moving = 1;
++        const mjtNum* axis = d->cdof + 6*(adr+j);
++        for (int k=0; k < 6; k++) {
++          v[k] += axis[k] * q;
++        }
++      }
++    }
++  }
++  return moving;
++}
++
++static inline mjtNum projectMotion(const mjModel* m, const mjData* d, int body, int g,
++                                  const mjtNum velocity[6], mjtNum dx[3], mjtNum dw[3]) {
++  if (m->geom_type[g] == mjGEOM_PLANE || !mjc_GeomSupported(m->geom_type[g])) {
++    mji_zero3(dx);
++    mji_zero3(dw);
++    return 0;
++  }
++  mjtNum gv[6];
++  mju_transformSpatial(gv, velocity, 0, d->geom_xpos + 3*g,
++                       d->subtree_com + 3*m->body_rootid[body], NULL);
++  if (m->geom_type[g] == mjGEOM_SPHERE) {
++    mji_zero3(dw);
++  } else {
++    mji_scl3(dw, gv, m->opt.timestep);
++  }
++  mji_scl3(dx, gv + 3, m->opt.timestep);
++  return mju_norm3(dx) + mju_norm3(dw) * m->geom_rbound[g];
++}
++
++
+ // make AAMM (xmin[3], xmax[3]) for one bodyflex, in the frame whose axes are the rows of sap_frame
+ static void makeAAMM(const mjModel* m, mjData* d,
+                      mjtNum* x_min, mjtNum* y_min, mjtNum* z_min,
+                      mjtNum* x_max, mjtNum* y_max, mjtNum* z_max,
+-                     int bf, const mjSAPFrame* sap_frame) {
++                     int bf, const mjSAPFrame* sap_frame, unsigned char* memo, int loose) {
+   mjtNum aamm[6] = {0};
+   mjtNum override_margin = mjENABLED(mjENBL_OVERRIDE) ? 0.5 * m->opt.o_margin : 0;
+
+@@ -2074,14 +2506,34 @@
+     int body = bf;
+     int body_geomnum = m->body_geomnum[body];
+     int has_filter = (mjcb_contactfilter != NULL);
+-    int speculative = speculativeEnabled(m);
++    mjtNum velocity[6] = {0};
++    int speculative = speculativeEnabled(m) && bodyMotion(m, d, body, velocity);
+     mjtNum4 vzero = v4_splat(0);
+     mjtNum4 vmin = vzero;
+     mjtNum4 vmax = vzero;
+     int first = 1;
+
+-    // process collidable body geoms (body is collidable, should have geoms)
+-    for (int i=0; i < body_geomnum; i++) {
++    // A stationary sphere only needs its projected center, radius and padding.
++    // Use the same frame and operation order as the tight projection below.
++    int spheres = loose && !speculative;
++    if (spheres) {
++      int start = m->body_geomadr[body], end = start + body_geomnum;
++      for (int geom=start; geom < end; geom++) {
++        if (!geomCollidable(m, geom)) continue;
++        mjtNum margin = override_margin ? override_margin
++                                        : m->geom_margin[geom] + m->geom_gap[geom];
++        mjtNum4 v = projectSAP(sap_frame, d->geom_xpos+3*geom);
++        mjtNum4 r = v4_splat(m->geom_rbound[geom]);
++        mjtNum4 pad = v4_splat(margin);
++        mjtNum4 lo = v4_sub(v4_sub(v, r), pad);
++        mjtNum4 hi = v4_add(v4_add(v, r), pad);
++        vmin = first ? lo : v4_min(vmin, lo);
++        vmax = first ? hi : v4_max(vmax, hi);
++        first = 0;
++      }
++    }
++
++    for (int i=0; !spheres && i < body_geomnum; i++) {
+       int geom = m->body_geomadr[body]+i;
+       if (!has_filter && !geomCollidable(m, geom)) {
+         continue;
+@@ -2096,7 +2548,21 @@
+
+       mjtNum r_half = m->geom_rbound[geom];
+       mjtNum dx[3], dw[3];
+-      mjtNum s = speculative ? geomStepSweep(m, d, geom, 0, dx, dw) : 0;
++      mjtNum s = speculative ? projectMotion(m, d, body, geom, velocity, dx, dw) : 0;
++#ifdef ROBOAIDE_CHECK_SCREEN
++      if (speculative) {
++        mjtNum refdx[3], refdw[3];
++        mjtNum ref = geomStepSweep(m, d, geom, 0, refdx, refdw);
++        if (s != ref || memcmp(dx, refdx, sizeof(dx)) || memcmp(dw, refdw, sizeof(dw))) {
++          mjERROR("Projected velocity differs from the original sweep");
++        }
++      }
++#endif
++      if (memo && speculative && s > 0) {
++        LocalSweep rec = {{dx[0], dx[1], dx[2]}, s};
++        memcpy(memo + (size_t)geom*sizeof(rec), &rec, sizeof(rec));
++        memo[(size_t)m->ngeom*sizeof(rec) + geom] = 1;
++      }
+       mjtNum s_rot = s > 0 ? mju_norm3(dw) * r_half : 0;
+
+       // project geom center onto the 3 frame axes: r_cen[j] = dot(xpos, frame_j)
+@@ -2107,7 +2573,7 @@
+       // centered geom whose box encloses its bounding sphere (e.g. sphere):
+       // |M_j0|*s0 + |M_j1|*s1 + |M_j2|*s2 >= r_half for any orthonormal M = frame*xmat
+       int centered = (aabb[0] == 0 && aabb[1] == 0 && aabb[2] == 0);
+-      if (centered && size[0] >= r_half && size[1] >= r_half && size[2] >= r_half) {
++      if (loose || (centered && size[0] >= r_half && size[1] >= r_half && size[2] >= r_half)) {
+         vlo = v4_sub(vr_cen, vr_half);
+         vhi = v4_add(vr_cen, vr_half);
+       } else {
+@@ -2118,7 +2584,7 @@
+         } else {
+           mjtNum pos[3];
+           mji_mulMatVec3(pos, xmat, aabb);
+-          mju_addTo3(pos, xpos);
++          mji_addTo3(pos, xpos);
+           vaabb_cen = projectSAP(sap_frame, pos);
+         }
+
+@@ -2599,6 +3065,351 @@
+ }
+
+
++// Cluster consecutive moving boxes in body order. A cluster's union is
++// conservative, including SAP's float rounding along the sweep axis. This
++// pass never discards sleeping boxes that a moving object can overlap.
++enum { kGroup = 12, kMaxActive = 96 };
++
++typedef struct {
++  float xlo, xhi;
++  mjtNum ylo, yhi, zlo, zhi;
++} ActiveBox;
++
++static inline int boxesOverlap(const ActiveBox* a, const ActiveBox* b) {
++  return !(a->xhi < b->xlo || b->xhi < a->xlo || a->yhi < b->ylo ||
++           b->yhi < a->ylo || a->zhi < b->zlo || b->zhi < a->zlo);
++}
++
++
++// Form each candidate where it is consumed. On invalid bounds the caller
++// recomputes a complete set of tight projections for the normal SAP path.
++static inline int activeBounds(const mjModel* m, mjData* d, int bf, const mjSAPFrame* frame,
++                               int axis, unsigned char* memo, int loose, ActiveBox* box) {
++  mjtNum xlo, xhi;
++  makeAAMM(m, d, &xlo, &box->ylo, &box->zlo, &xhi, &box->yhi, &box->zhi, bf, frame, memo, loose);
++  if (!(xlo >= -3e38 && xhi <= 3e38 && xhi >= xlo &&
++        box->ylo >= -3e38 && box->yhi <= 3e38 && box->yhi >= box->ylo &&
++        box->zlo >= -3e38 && box->zhi <= 3e38 && box->zhi >= box->zlo)) {
++    return 0;
++  }
++  // SAP rounds only the primary interval to float. Move it into the
++  // first slot even when the covariance selects world Y or Z.
++  if (axis == 0) {
++    box->xlo = (float)xlo;
++    box->xhi = (float)xhi;
++  } else if (axis == 1) {
++    box->xlo = (float)box->ylo;
++    box->xhi = (float)box->yhi;
++    box->ylo = xlo;
++    box->yhi = xhi;
++  } else {
++    box->xlo = (float)box->zlo;
++    box->xhi = (float)box->zhi;
++    box->zlo = xlo;
++    box->zhi = xhi;
++  }
++  return 1;
++}
++
++
++typedef struct {
++  const int* bfid;
++  const mjSAPFrame* frame;
++  unsigned char* memo;
++  const mjtByte* active;
++  int n, count, chunk, axis;
++  const int* id;
++  ActiveBox* boxes;
++  const ActiveBox* groups;
++  mjPacked32* pair;
++  int sizes[512];
++} PairRanges;
++
++
++static void activeRange(const mjModel* m, mjData* d, void* arg, int thread_id, int idx) {
++  (void)thread_id;
++  PairRanges* work = (PairRanges*)arg;
++  const int* bfid = work->bfid;
++  const mjSAPFrame* frame = work->frame;
++  const mjtByte* active = work->active;
++  const int n = work->n, count = work->count, begin = work->chunk * idx;
++  const int limit = mjMIN(n, begin + work->chunk);
++  const ActiveBox* groups = work->groups;
++  const ActiveBox* boxes = work->boxes;
++  const int* id = work->id;
++  mjPacked32* pair = work->pair + begin * count;
++  int npair = 0;
++  // Active boxes are indexed in body order.
++  int next = 0;
++  while (next < count && id[next] < begin) next++;
++  for (int i=begin; i < limit; i++) {
++    ActiveBox box;
++    int loose = !active[i] && bfid[i] < m->nbody;
++    if (active[i]) {
++      box = boxes[next++];
++    } else if (!activeBounds(m, d, bfid[i], frame, work->axis, work->memo, loose, &box)) {
++      work->sizes[idx] = -1;
++      return;
++    }
++    for (int first=0; first < count; first += kGroup) {
++      if (!boxesOverlap(&box, groups + first/kGroup)) continue;
++      if (loose) {
++        int j = first;
++        for (; j < mjMIN(count, first + kGroup); ++j) {
++          if (boxesOverlap(&box, boxes + j)) break;
++        }
++        if (j == mjMIN(count, first + kGroup)) continue;
++        if (!activeBounds(m, d, bfid[i], frame, work->axis, NULL, 0, &box)) {
++          work->sizes[idx] = -1;
++          return;
++        }
++        loose = 0;
++        if (!boxesOverlap(&box, groups + first/kGroup)) continue;
++      }
++      int end = mjMIN(count, first + kGroup);
++      for (int j=first; j < end; j++) {
++        if ((active[i] && id[j] <= i) || !boxesOverlap(&box, boxes + j)) continue;
++        pair[npair].hi = (uint16_t)i;
++        pair[npair].lo = (uint16_t)id[j];
++        npair++;
++      }
++    }
++  }
++  work->sizes[idx] = npair;
++}
++
++
++// This stage owns one active body or flex per task. The following
++// activeRange dispatch reuses sizes only after the validity check.
++static void projectActive(const mjModel* m, mjData* d, void* arg, int thread, int idx) {
++  PairRanges* work = (PairRanges*)arg;
++  int bf = work->bfid[work->id[idx]];
++  work->sizes[idx] = activeBounds(m, d, bf, work->frame, work->axis, work->memo, 0,
++                                  work->boxes + idx);
++}
++
++
++static mjNOINLINE int activePairs(const mjModel* m, mjData* d, const int* bfid,
++                                  const mjSAPFrame* frame, int axis, unsigned char* memo,
++                                  const mjtByte* active, int n, mjPacked32* pair, int maxpair) {
++  int id[kMaxActive], count = 0, npair = 0;
++  ActiveBox boxes[kMaxActive], groups[kMaxActive/kGroup];
++  int workers = mju_numThread(d);
++  int tasks = workers > 1 && workers <= 64 && n >= 512 && !d->threadlock &&
++              mj_stackBytesAvailable(d) >= mj_stackFrameBytes() ? 8*workers : 1;
++  size_t total = 0;
++  for (int i=0; i < n; i++) {
++    if (!active[i]) continue;
++    int bf = bfid[i];
++    total += bf < m->nbody ? m->body_geomnum[bf] : m->flex_vertnum[bf - m->nbody];
++    id[count++] = i;
++  }
++  int chunk = (n + tasks - 1) / tasks;
++  tasks = (n + chunk - 1) / chunk;
++  // Each input emits at most count pairs. Disjoint slices of the
++  // existing SAP buffer avoid locks. Compact them in input order.
++  if (n*count > maxpair) return -1;
++  PairRanges work = {bfid, frame, memo, active, n, count, chunk, axis, id, boxes, groups, pair, {0}};
++  int parallel = tasks > 1 && count > 1 && total >= 256;
++  if (parallel) mju_dispatch(m, d, projectActive, &work, count);
++
++  // Merge the projected boxes in body order regardless of completion order.
++  for (int j=0; j < count; j++) {
++    if (!parallel) projectActive(m, d, &work, 0, j);
++    if (!work.sizes[j]) return -1;
++    ActiveBox box = boxes[j];
++    ActiveBox* group = groups + j/kGroup;
++    if (j % kGroup == 0) {
++      *group = box;
++    } else {
++      group->xlo = mjMIN(group->xlo, box.xlo);
++      group->xhi = mjMAX(group->xhi, box.xhi);
++      group->ylo = mjMIN(group->ylo, box.ylo);
++      group->yhi = mjMAX(group->yhi, box.yhi);
++      group->zlo = mjMIN(group->zlo, box.zlo);
++      group->zhi = mjMAX(group->zhi, box.zhi);
++    }
++  }
++
++  if (tasks == 1) {
++    activeRange(m, d, &work, 0, 0);
++    return work.sizes[0];
++  }
++  mju_dispatch(m, d, activeRange, &work, tasks);
++  for (int i = 0; i < tasks; i++) {
++    if (work.sizes[i] < 0) return -1;
++    if (work.sizes[i]) {
++      memmove(pair + npair, pair + i*chunk*count, work.sizes[i]*sizeof(mjPacked32));
++      npair += work.sizes[i];
++    }
++  }
++  return npair;
++}
++
++
++// Sparse unordered body pairs only: each passive arrival checks the active slice.
++// Active arrivals expire and test both slices. Delaying passive expiry is exact
++// because X keys are monotone and no passive/passive pair can be emitted.
++static mjNOINLINE int sparseSAP(mjData* d, mjtNum* aamm, const mjtByte* active,
++                                int n, int nactive, int axis_x, mjPacked32* pair, int maxpair) {
++  // Keep the original path for malformed or non-float-representable axes.
++  for (int i=0; i < 3*n; i++) {
++    mjtNum lo = aamm[i], hi = aamm[i+3*n];
++    if (!(lo >= -3e38 && hi <= 3e38 && hi >= lo)) {
++      return mj_SAP(d, aamm, active, n, axis_x, 0, pair, maxpair);
++    }
++  }
++
++  mj_markStack(d);
++  const mjtNum* x_min = aamm + n*axis_x;
++  const mjtNum* x_max = aamm + n*(axis_x + 3);
++  mjtSAP* sortbuf = mjSTACKALLOC(d, n, mjtSAP);
++  mj_markStack(d);
++  mjtSAP* buf = mjSTACKALLOC(d, n, mjtSAP);
++  sapRadixSort(sortbuf, buf, x_min, n);
++  mj_freeStack(d);
++
++  // define the other two axes
++  int axis_y, axis_z;
++  if (axis_x == 0) {
++    axis_y = 1;
++    axis_z = 2;
++  } else if (axis_x == 1) {
++    axis_y = 0;
++    axis_z = 2;
++  } else {
++    axis_y = 0;
++    axis_z = 1;
++  }
++
++  // get AAMM pointers to secondary "y, z" axes
++  const mjtNum* y_min = aamm + n*(axis_y + 0);
++  const mjtNum* y_max = aamm + n*(axis_y + 3);
++  const mjtNum* z_min = aamm + n*(axis_z + 0);
++  const mjtNum* z_max = aamm + n*(axis_z + 3);
++
++  // contiguous SoA active interval arrays (unordered, swap-removed on expiration)
++  float* act_xmax = mjSTACKALLOC(d, n, float);
++  mjtNum* act_ymin = mjSTACKALLOC(d, n, mjtNum);
++  mjtNum* act_ymax = mjSTACKALLOC(d, n, mjtNum);
++  mjtNum* act_zmin = mjSTACKALLOC(d, n, mjtNum);
++  mjtNum* act_zmax = mjSTACKALLOC(d, n, mjtNum);
++  uint32_t* act_id = mjSTACKALLOC(d, n, uint32_t);
++
++  // sweep and prune
++  int na = 0, np = 0;
++  int npair = 0;  // number of pairs added
++  for (int i=0; i < n; i++) {
++    float x2_min = sortbuf[i].value;
++    int id2 = sortbuf[i].id;
++    float x2_max = (float)x_max[id2];
++    if (x2_max < x2_min) {
++      continue;
++    }
++
++    int incoming = active[id2];
++    mjtNum y2_min = y_min[id2];
++    mjtNum y2_max = y_max[id2];
++    mjtNum z2_min = z_min[id2];
++    mjtNum z2_max = z_max[id2];
++
++    mjtFloat4 vx2_min = f4_splat(x2_min);
++    mjtNum4 vy2_min = v4_splat(y2_min);
++    mjtNum4 vy2_max = v4_splat(y2_max);
++    mjtNum4 vz2_min = v4_splat(z2_min);
++    mjtNum4 vz2_max = v4_splat(z2_max);
++    for (int side=0; side <= incoming; side++) {
++      int start = side ? nactive : 0;
++      int j = start;
++      int cnt = start + (side ? np : na);
++      while (j + 4 <= cnt) {
++        int exp_mask = f4_movemask(f4_cmplt(f4_load(act_xmax+j), vx2_min));
++        if (exp_mask) {
++          int k = j + mju_ctz64((uint64_t)exp_mask);
++          cnt--;
++          if (k < cnt) {
++            act_xmax[k] = act_xmax[cnt];
++            act_ymin[k] = act_ymin[cnt];
++            act_ymax[k] = act_ymax[cnt];
++            act_zmin[k] = act_zmin[cnt];
++            act_zmax[k] = act_zmax[cnt];
++            act_id[k] = act_id[cnt];
++          }
++          continue;
++        }
++
++        mjtMask4 sep_y = v4_or(v4_cmpgt(v4_load(act_ymin+j), vy2_max),
++                               v4_cmpgt(vy2_min, v4_load(act_ymax+j)));
++        mjtMask4 sep_z = v4_or(v4_cmpgt(v4_load(act_zmin+j), vz2_max),
++                               v4_cmpgt(vz2_min, v4_load(act_zmax+j)));
++        int hit_mask = (~v4_movemask(v4_or(sep_y, sep_z))) & 0xF;
++        while (hit_mask) {
++          int bit = mju_ctz64((uint64_t)hit_mask);
++          hit_mask &= hit_mask - 1;
++          uint32_t raw = act_id[j+bit];
++          if (npair >= maxpair) {
++            mj_freeStack(d);
++            return maxpair + 1;
++          }
++          pair[npair].hi = (uint16_t)raw;
++          pair[npair].lo = (uint16_t)id2;
++          npair++;
++        }
++        j += 4;
++      }
++
++      // scalar tail
++      while (j < cnt) {
++        if (act_xmax[j] < x2_min) {
++          cnt--;
++          if (j < cnt) {
++            act_xmax[j] = act_xmax[cnt];
++            act_ymin[j] = act_ymin[cnt];
++            act_ymax[j] = act_ymax[cnt];
++            act_zmin[j] = act_zmin[cnt];
++            act_zmax[j] = act_zmax[cnt];
++            act_id[j] = act_id[cnt];
++          }
++          continue;
++        }
++
++        uint32_t raw = act_id[j];
++        if (!(act_ymin[j] > y2_max ||
++              y2_min > act_ymax[j] ||
++              act_zmin[j] > z2_max ||
++              z2_min > act_zmax[j])) {
++          if (npair >= maxpair) {
++            mj_freeStack(d);
++            return maxpair + 1;
++          }
++          pair[npair].hi = (uint16_t)raw;
++          pair[npair].lo = (uint16_t)id2;
++          npair++;
++        }
++        j++;
++      }
++      if (side) {
++        np = cnt - start;
++      } else {
++        na = cnt;
++      }
++    }
++
++    // Exactly nactive rows have flag 1. The two disjoint slices fit in n slots.
++    int cnt = incoming ? na++ : nactive + np++;
++    act_xmax[cnt] = x2_max;
++    act_ymin[cnt] = y2_min;
++    act_ymax[cnt] = y2_max;
++    act_zmin[cnt] = z2_min;
++    act_zmax[cnt] = z2_max;
++    act_id[cnt] = (uint32_t)id2;
++  }
++
++  mj_freeStack(d);
++  return npair;
++}
++
++
+ // accumulator for shifted single-pass covariance (s[6]: 00, 01, 02, 11, 12, 22)
+ typedef struct {
+   mjtNum p0[3];   // shift origin (first point)
+@@ -2662,7 +3473,44 @@
+   mjCovAccum acc = {0};
+
+   // find center and shifted covariance of non-world collidable geoms in one pass
+-  for (int i=0; i < ngeom; i++) {
++  int i = 0;
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++  if (!has_filter && ngeom >= 512) {
++    // SIMD lanes hold coordinates of one point, never separate points.
++    // The shift origin and accumulation order must match addShiftedCov.
++    while (i < ngeom && (!m->geom_bodyid[i] || !geomCollidable(m, i))) i++;
++    if (i < ngeom) {
++      addShiftedCov(&acc, d->geom_xpos + 3*i);
++      i++;
++    }
++    __m256d origin = _mm256_setr_pd(acc.p0[0], acc.p0[1], acc.p0[2], acc.p0[0]);
++    __m256d sum = _mm256_setzero_pd(), diag = sum, off = sum;
++    for (; i < ngeom; i++) {
++      if (!m->geom_bodyid[i] || !geomCollidable(m, i)) continue;
++      const mjtNum* p = d->geom_xpos + 3*i;
++      __m256d v = _mm256_sub_pd(_mm256_setr_pd(p[0], p[1], p[2], p[0]), origin);
++      // Rotate (x, y, z, x) to (y, z, x, x). The first three lanes
++      // of v*w are xy, yz and zx. The fourth is discarded.
++      __m256d w = _mm256_shuffle_pd(v, _mm256_permute2f128_pd(v, v, 1), 5);
++      sum = _mm256_add_pd(sum, v);
++      diag = _mm256_add_pd(diag, _mm256_mul_pd(v, v));
++      off = _mm256_add_pd(off, _mm256_mul_pd(v, w));
++      acc.cnt++;
++    }
++    mjtNum xyz[4], squares[4], products[4];
++    _mm256_storeu_pd(xyz, sum);
++    _mm256_storeu_pd(squares, diag);
++    _mm256_storeu_pd(products, off);
++    mji_copy3(acc.sum, xyz);
++    acc.s[0] = squares[0];
++    acc.s[1] = products[0];
++    acc.s[2] = products[2];
++    acc.s[3] = squares[1];
++    acc.s[4] = products[1];
++    acc.s[5] = squares[2];
++  }
++#endif
++  for (; i < ngeom; i++) {
+     if (m->geom_bodyid[i] && (has_filter || geomCollidable(m, i))) {
+       addShiftedCov(&acc, d->geom_xpos + 3*i);
+     }
+@@ -2920,17 +3768,58 @@
+ }
+
+
+-// broadphase collision detector
+-static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair) {
++// Each task owns disjoint ranges of all six columns.
++typedef struct {
++  mjtNum* aamm;
++  const int* bfid;
++  const mjSAPFrame* frame;
++  int count;
++  int chunk;
++  unsigned char* memo;
++} BoundRanges;
++
++static void projectBoundRange(const mjModel* m, mjData* d, void* arg, int thread_id, int idx) {
++  (void)thread_id;
++  const BoundRanges* work = (const BoundRanges*)arg;
++  int n = work->count, first = idx * work->chunk;
++  int end = mjMIN(n, first + work->chunk);
++  mjtNum* box = work->aamm;
++  for (int i = first; i < end; i++) {
++    makeAAMM(m, d, box + i, box + n + i, box + 2*n + i,
++             box + 3*n + i, box + 4*n + i, box + 5*n + i, work->bfid[i], work->frame, work->memo, 0);
++  }
++}
++
++
++// The covariance and body filters read the same poses and masks. Compute
++// them concurrently without splitting or reordering either accumulation.
++typedef struct {
++  mjSAPFrame frame;
++  int axis;
++  mjPacked32* pair;
++  int maxpair;
++  mjtByte* skip;
++  int* bfid;
++  mjtByte* active;
++  int npair, ncollide, nactive, run;
++} SAPWork;
++
++static void prepareSAP(const mjModel* m, mjData* d, void* arg, int thread, int task) {
++  SAPWork* work = (SAPWork*)arg;
++  if (task == 0) {
++    work->axis = makeSAPFrame(m, d, &work->frame, mjcb_contactfilter != NULL);
++    return;
++  }
++
+   int npair = 0, nbody = m->nbody, nflex = m->nflex;
+   int nbodyflex = nbody + nflex;
+   int dsbl_filterparent = mjDISABLED(mjDSBL_FILTERPARENT);
+   int sleep_filter = mjENABLED(mjENBL_SLEEP) && d->nbody_awake < nbody;
+-  int has_filter = (mjcb_contactfilter != NULL);
+-
+-  mj_markStack(d);
+-  mjtByte* skip_sap = mjSTACKALLOC(d, nbody, mjtByte);
+-  memset(skip_sap, 0, nbody);
++  mjPacked32* bfpair = work->pair;
++  int maxpair = work->maxpair;
++  mjtByte* skip_sap = work->skip;
++  int* bfid = work->bfid;
++  mjtByte* active = work->active;
+
+   // init with pairs involving always-colliding bodies
+   for (int b1=0; b1 < nbody; b1++) {
+@@ -2957,9 +3846,6 @@
+     }
+   }
+
+-  // allocate collidable non-always-colliding bodyflex ids and active flags
+-  int* bfid = mjSTACKALLOC(d, nbodyflex, int);
+-  mjtByte* active = mjSTACKALLOC(d, nbodyflex, mjtByte);
+   int ncollide = 0, nactive = 0, nawake = 0, has_mocap = 0, has_asleep = 0;
+   for (int i=1; i < nbodyflex; i++) {
+     if (!collidable(m, i) || (i < nbody && skip_sap[i])) {
+@@ -2979,29 +3865,97 @@
+     has_mocap |= is_mocap;
+   }
+
+-  if (ncollide > 1 && (nawake > 0 || (has_mocap && has_asleep))) {
+-    // construct SAP projection frame and primary sweep axis
+-    mjSAPFrame sap_frame;
+-    int sap_axis = makeSAPFrame(m, d, &sap_frame, has_filter);
++  work->npair = npair;
++  work->ncollide = ncollide;
++  work->nactive = nactive;
++  work->run = ncollide > 1 && (nawake > 0 || (has_mocap && has_asleep));
++}
++
++
++// broadphase collision detector
++static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair,
++                         unsigned char* memo) {
++  int npair = 0, nbody = m->nbody, nflex = m->nflex;
++  int nbodyflex = nbody + nflex;
++  int dsbl_filterparent = mjDISABLED(mjDSBL_FILTERPARENT);
++  int sleep_filter = mjENABLED(mjENBL_SLEEP) && d->nbody_awake < nbody;
++  int has_filter = (mjcb_contactfilter != NULL);
++
++  mj_markStack(d);
++  mjtByte* skip_sap = mjSTACKALLOC(d, nbody, mjtByte);
++  memset(skip_sap, 0, nbody);
++
++  // allocate collidable non-always-colliding bodyflex ids and active flags
++  int* bfid = mjSTACKALLOC(d, nbodyflex, int);
++  mjtByte* active = mjSTACKALLOC(d, nbodyflex, mjtByte);
++  int stock = !m->nplugin && !has_filter && isDefaultCollisionFunc() &&
++              !mju_user_malloc && !mju_user_free && !mju_user_warning && !mju_user_error;
++  int workers = mju_numThread(d);
++  SAPWork work = {.pair = bfpair, .maxpair = maxpair, .skip = skip_sap,
++                  .bfid = bfid, .active = active};
++  if (stock && nbody >= 512 && m->ngeom >= 4096 && workers > 1 && workers <= 64 &&
++      (!sleep_filter || d->ntree_awake) &&
++      !d->threadlock && mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++    mju_dispatch(m, d, prepareSAP, &work, 2);
++  } else {
++    prepareSAP(m, d, &work, 0, 1);
++    if (work.run) prepareSAP(m, d, &work, 0, 0);
++  }
++  npair = work.npair;
++  if (work.run) {
++    const int ncollide = work.ncollide, nactive = work.nactive;
++    // Keep the upstream projection and sweep axis independent of activity.
++    // A near miss can still generate a speculative constraint. Switching
++    // frames on a distant wake would change which pairs reach that test.
++    int sap_axis = work.axis;
++    const mjSAPFrame* sap_frame = &work.frame;
++    int maxsappair = ncollide*(ncollide-1)/2;
++    int sparse = stock && ncollide >= 256 && ncollide <= 32767 && !m->vis.global.bvactive &&
++                 nactive > 0 && nactive <= ncollide/8 && maxsappair <= maxpair - npair;
+
+     if (sap_axis >= 0) {
+       // allocate and construct AAMMs for collidable only
+       mjtNum* aamm = mjSTACKALLOC(d, 6*ncollide, mjtNum);
+-      for (int i=0; i < ncollide; i++) {
+-        // aamm is column-major (grouped per-axis rather than per-box for better cache locality)
+-        makeAAMM(m, d, aamm + 0*ncollide + i,
+-                       aamm + 1*ncollide + i,
+-                       aamm + 2*ncollide + i,
+-                       aamm + 3*ncollide + i,
+-                       aamm + 4*ncollide + i,
+-                       aamm + 5*ncollide + i, bfid[i], &sap_frame);
+-      }
+-
+-      // call SAP (pass active mask only when passive entries exist)
+-      int maxsappair = ncollide*(ncollide-1)/2;
++      // Protect already emitted always-colliding pairs. Each worker
++      // writes only entries for geoms owned by its assigned bodies.
++      if (npair > maxpair/2) {
++        memo = NULL;
++      }
++      // Sphere bounds enclose the tight boxes, including sweep and margin.
++      // Only tighten a passive body if it can overlap an active group.
++      int refine = sparse && nactive <= kMaxActive;
+       mjPacked32* sappair = mjSTACKALLOC(d, maxsappair, mjPacked32);
+       const mjtByte* sap_active = (nactive < ncollide) ? active : NULL;
+-      int nsappair = mj_SAP(d, aamm, sap_active, ncollide, sap_axis, 0, sappair, maxsappair);
++      int nsappair = -1;
++      if (refine) {
++        nsappair = activePairs(m, d, bfid, sap_frame, sap_axis, memo, active,
++                               ncollide, sappair, maxsappair);
++      }
++      if (nsappair < 0) {
++        int participants = mju_numThread(d);
++        if (stock && participants > 1 && participants <= 64 && !d->threadlock && ncollide >= 512 &&
++            mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++          int target = 8 * participants;
++          int chunk = (ncollide + target - 1) / target;
++          BoundRanges work = {aamm, bfid, sap_frame, ncollide, chunk, memo};
++          int tasks = (ncollide + chunk - 1) / chunk;
++          mju_dispatch(m, d, projectBoundRange, &work, tasks);
++        } else {
++          for (int i=0; i < ncollide; i++) {
++            // aamm is column-major (grouped per-axis rather than per-box for better cache locality)
++            makeAAMM(m, d, aamm + 0*ncollide + i,
++                           aamm + 1*ncollide + i,
++                           aamm + 2*ncollide + i,
++                           aamm + 3*ncollide + i,
++                           aamm + 4*ncollide + i,
++                           aamm + 5*ncollide + i, bfid[i], sap_frame, memo, 0);
++          }
++        }
++
++        nsappair = sparse && !refine ?
++            sparseSAP(d, aamm, sap_active, ncollide, nactive, sap_axis, sappair, maxsappair) :
++            mj_SAP(d, aamm, sap_active, ncollide, sap_axis, 0, sappair, maxsappair);
++      }
+       if (nsappair < 0) {
+         mjERROR("SAP failed");
+       }
+@@ -3253,6 +4207,26 @@
+ }
+
+
++// Ellipsoids on articulated bodies can share a broad sphere with a distant
++// wall. Test the enclosing sphere in the second shape's local box first.
++// This is for discrete convex pairs only. Keep swept pairs and custom colliders.
++static inline int outsideLocalBox(const mjModel* m, const mjData* d,
++                                  int a, int b, mjtNum margin) {
++  const mjtNum* p = d->geom_xpos + 3*a;
++  const mjtNum* q = d->geom_xpos + 3*b;
++  const mjtNum* rot = d->geom_xmat + 9*b;
++  const mjtNum* box = m->geom_aabb + 6*b;
++  mjtNum r = m->geom_rbound[a];
++  if (!(r > 0)) return 0;
++  mjtNum pad = r + mju_abs(margin) + 10*mju_abs(m->opt.ccd_tolerance) +
++               1e-6*(1 + r + m->geom_rbound[b] + mju_abs(p[0]) + mju_abs(p[1]) + mju_abs(p[2]));
++  mjtNum delta[3], local[3];
++  mji_sub3(delta, p, q);
++  mji_mulMatTVec3(local, rot, delta);
++  return filterSphereBox(local, pad, box);
++}
++
++
+ static void collisionTask(const mjModel* m, mjData* d, void* arg, int thread_id, int idx) {
+   mjContactArg* conargs = (mjContactArg*)arg;
+   mjPreContact* conbuffer = conargs->conbuffer;
+@@ -3285,6 +4259,17 @@
+         mjtNum gap = getGap(m, g1, g2, ipair);
+         mjPreContact* con = conbuffer + conpos;
+
++        int culled = !user_collider && !speculativeEnabled(m) && !mjDISABLED(mjDSBL_NATIVECCD) &&
++                     !m->nplugin && !mjcb_contactfilter && sub_g1 < 0 && sub_g2 < 0 &&
++                     (type1 == mjGEOM_CAPSULE || type1 == mjGEOM_ELLIPSOID) &&
++                     (type2 == mjGEOM_BOX || type2 == mjGEOM_MESH) &&
++                     outsideLocalBox(m, d, g1, g2, margin + gap);
++#ifndef ROBOAIDE_CHECK_SCREEN
++        if (culled) {
++          ncon[i] = 0;
++          break;
++        }
++#endif
+         // TODO(kylebayes): batch contiguous (g1, g2) sub-geom runs within this chunk to reuse
+         // mjCCDObj setup and run GJK in the hfield/mesh local frame once per run
+         if (sub_g1 >= 0 || sub_g2 >= 0) {
+@@ -3303,6 +4288,9 @@
+               break;
+           }
+         }
++#ifdef ROBOAIDE_CHECK_SCREEN
++        if (culled && ncon[i]) mjERROR("Local box rejected a contact");
++#endif
+         if (speculativeEnabled(m) && sub_g1 < 0 && sub_g2 < 0) {
+           // check for active surface contact (in-gap contacts are only replaced if
+           // CCD finds a surface hit)
+@@ -3601,8 +4589,9 @@
+ // compute contacts for a batch of collision pairs on the arena starting at parena
+ static void mj_narrowphase(const mjModel* m, mjData* d, int npair, size_t parena) {
+   int nthread = mju_numThread(d);
+-  // try to balance load of 5 chunks per thread
+-  int chunksize = (nthread == 1) ? npair : mjMAX(1, npair / (5 * nthread));
++  // Large batches mix cheap misses with expensive convex pairs. Keep
++  // the same result slots and allow smaller chunks to be stolen.
++  int chunksize = (nthread == 1) ? npair : mjMAX(1, npair / ((npair >= 512 ? 24 : 5) * nthread));
+
+   int nchunk = (npair + chunksize - 1) / chunksize;
+
+--- a/src/engine/engine_core_smooth.c
++++ b/src/engine/engine_core_smooth.c
+@@ -29,6 +29,7 @@
+ #include "engine/engine_memory.h"
+ #include "engine/engine_simd.h"
+ #include "engine/engine_sleep.h"
++#include "engine/engine_thread.h"
+ #include "engine/engine_util_blas.h"
+ #include "engine/engine_util_errmem.h"
+ #include "engine/engine_util_misc.h"
+@@ -38,24 +39,37 @@
+
+ //--------------------------- position -------------------------------------------------------------
+
+-// forward kinematics part 1: bodies
+-void mj_kinematics1(const mjModel* m, mjData* d) {
+-  int nbody = m->nbody;
+-
+-  // set world position and orientation
+-  mju_zero3(d->xpos);
+-  mju_unit4(d->xquat);
+-  mju_zero3(d->xipos);
+-  mju_unit4(d->xiquat);
+-  mju_zero(d->xmat, 9);
+-  mju_zero(d->ximat, 9);
+-  d->xmat[0] = d->xmat[4] = d->xmat[8] = 1;
+-  d->ximat[0] = d->ximat[4] = d->ximat[8] = 1;
+-
++// Split the depth-first body array only where a new child of the world
++// begins. Each task owns complete subtrees. In particular, all writes to a
++// tree's wake flag remain on a single thread.
++static void rootPass(const mjModel* m, mjData* d, mjTaskFunc run) {
++  int nt = mju_numThread(d);
++  if (nt < 2 || nt > 64 || d->threadlock || m->nbody < 2048 || m->nplugin ||
++      mju_user_error || mju_user_warning || mju_user_malloc || mju_user_free ||
++      mj_stackBytesAvailable(d) < mj_stackFrameBytes()) {
++    int bounds[2] = {1, (int)m->nbody};
++    run(m, d, bounds, 0, 0);
++    return;
++  }
++  int bounds[4*64+1] = {1};
++  int n = 0, step = (m->nbody + 4*nt - 1)/(4*nt);
++  while (bounds[n] < m->nbody) {
++    int end = mjMIN(bounds[n]+step, m->nbody);
++    while (end < m->nbody && m->body_parentid[end]) {
++      end++;
++    }
++    bounds[++n] = end;
++  }
++  mju_dispatch(m, d, run, bounds, n);
++}
++
++
++static void kinematicsRange(const mjModel* m, mjData* d, void* arg, int thread, int index) {
++  const int* bounds = (const int*)arg;
+   int sleep_filter = mjENABLED(mjENBL_SLEEP);
+
+   // compute global cartesian positions and orientations of all bodies
+-  for (int i=1; i < nbody; i++) {
++  for (int i=bounds[index]; i < bounds[index+1]; i++) {
+     // skip static bodies
+     if (sleep_filter) {
+       if (d->body_awake[i] == mjS_STATIC) continue;
+@@ -187,6 +201,22 @@
+     mji_copy3(d->xpos+3*i, xpos);
+     mji_quat2Mat(d->xmat+9*i, xquat);
+   }
++}
++
++
++// forward kinematics part 1: bodies
++void mj_kinematics1(const mjModel* m, mjData* d) {
++  // set world position and orientation
++  mju_zero3(d->xpos);
++  mju_unit4(d->xquat);
++  mju_zero3(d->xipos);
++  mju_unit4(d->xiquat);
++  mju_zero(d->xmat, 9);
++  mju_zero(d->ximat, 9);
++  d->xmat[0] = d->xmat[4] = d->xmat[8] = 1;
++  d->ximat[0] = d->ximat[4] = d->ximat[8] = 1;
++
++  rootPass(m, d, kinematicsRange);
+ }
+
+
+@@ -2928,6 +2958,56 @@
+ }
+
+
++static inline void rmMulInertia(mjtNum* restrict res, const mjtNum i[10], const mjtNum v[6]) {
++  res[0] = i[0]*v[0] + i[3]*v[1] + i[4]*v[2] - i[8]*v[4] + i[7]*v[5];
++  res[1] = i[3]*v[0] + i[1]*v[1] + i[5]*v[2] + i[8]*v[3] - i[6]*v[5];
++  res[2] = i[4]*v[0] + i[5]*v[1] + i[2]*v[2] - i[7]*v[3] + i[6]*v[4];
++  res[3] = i[8]*v[1] - i[7]*v[2] + i[9]*v[3];
++  res[4] = i[6]*v[2] - i[8]*v[0] + i[9]*v[4];
++  res[5] = i[7]*v[0] - i[6]*v[1] + i[9]*v[5];
++}
++
++
++// Fixed-width version of mju_mulDofVec, including its scalar and zero-row rules.
++static inline void rmMulDof(mjtNum* restrict res, const mjtNum* dof, const mjtNum* v, int n) {
++  if (n == 1) {
++    for (int i=0; i < 6; i++) res[i] = dof[i] * v[0];
++    return;
++  }
++  for (int i=0; i < 6; i++) res[i] = 0;
++  for (int j=0; j < n; j++) {
++    if (v[j]) {
++      for (int i=0; i < 6; i++) res[i] += dof[6*j+i] * v[j];
++    }
++  }
++}
++
++
++static void rneRange(const mjModel* m, mjData* d, void* arg, int thread, int index) {
++  const int* bounds = (const int*)arg;
++  // forward pass over bodies: compute cacc, cfrc_int
++  mjtNum cacc[6], cfrc_body[6], cfrc_corr[6];
++  mjtNum cfrc[6];
++  for (int j=bounds[index]; j < bounds[index+1]; j++) {
++    int n = m->body_dofnum[j];
++    int bda = n ? m->body_dofadr[j] : 0;
++    mjtNum* acc = d->cacc+6*j;
++    const mjtNum* parent = d->cacc+6*m->body_parentid[j];
++    rmMulDof(cacc, d->cdof_dot+6*bda, d->qvel+bda, n);
++    for (int i=0; i < 6; i++) acc[i] = parent[i] + cacc[i];
++    rmMulDof(cacc, d->cdof+6*bda, d->qacc+bda, n);
++    for (int i=0; i < 6; i++) acc[i] += cacc[i];
++
++    rmMulInertia(cfrc_body, d->cinert+10*j, acc);
++    rmMulInertia(cfrc_corr, d->cinert+10*j, d->cvel+6*j);
++    mji_crossForce(cfrc, d->cvel+6*j, cfrc_corr);
++    for (int i=0; i < 6; i++) {
++      d->cfrc_int[6*j+i] = (cfrc_body[i] + cfrc[i]) - d->cfrc_ext[6*j+i];
++    }
++  }
++}
++
++
+ // RNE with complete data: compute cacc, cfrc_ext, cfrc_int
+ void mj_rnePostConstraint(const mjModel* m, mjData* d) {
+   int nbody = m->nbody, ntendon = m->ntendon, nactuator = m->nactuator;
+@@ -3167,32 +3247,13 @@
+     mj_freeStack(d);
+   }
+
+-  // forward pass over bodies: compute cacc, cfrc_int
+-  mjtNum cacc[6], cfrc_body[6], cfrc_corr[6];
+   mju_zero(d->cfrc_int, 6);
+-  for (int j=1; j < nbody; j++) {
+-    // get body's first dof address
+-    int bda = m->body_dofadr[j];
+-
+-    // cacc = cacc_parent + cdofdot * qvel + cdof * qacc
+-    mju_mulDofVec(cacc, d->cdof_dot+6*bda, d->qvel+bda, m->body_dofnum[j]);
+-    mju_add(d->cacc+6*j, d->cacc+6*m->body_parentid[j], cacc, 6);
+-    mju_mulDofVec(cacc, d->cdof+6*bda, d->qacc+bda, m->body_dofnum[j]);
+-    mju_addTo(d->cacc+6*j, cacc, 6);
+-
+-    // cfrc_body = cinert * cacc + cvel x (cinert * cvel)
+-    mju_mulInertVec(cfrc_body, d->cinert+10*j, d->cacc+6*j);
+-    mju_mulInertVec(cfrc_corr, d->cinert+10*j, d->cvel+6*j);
+-    mji_crossForce(cfrc, d->cvel+6*j, cfrc_corr);
+-    mju_addTo(cfrc_body, cfrc, 6);
+-
+-    // set cfrc_int = cfrc_body - cfrc_ext
+-    mju_sub(d->cfrc_int+6*j, cfrc_body, d->cfrc_ext+6*j, 6);
+-  }
++  rootPass(m, d, rneRange);
+
+   // backward pass over bodies: accumulate cfrc_int from children
+   for (int j=nbody-1; j > 0; j--) {
+-    mju_addTo(d->cfrc_int+6*m->body_parentid[j], d->cfrc_int+6*j, 6);
++    mjtNum* parent = d->cfrc_int+6*m->body_parentid[j];
++    for (int i=0; i < 6; i++) parent[i] += d->cfrc_int[6*j+i];
+   }
+
+   // mark as computed
+--- a/src/engine/engine_forward.c
++++ b/src/engine/engine_forward.c
+@@ -54,12 +54,18 @@
+
+ //--------------------------- check values ---------------------------------------------------------
+
++// Inline the same finite-range check as mju_isBad.
++static inline int rmBad(mjtNum x) {
++  return x != x || x > mjMAXVAL || x < -mjMAXVAL;
++}
++
++
+ // check positions, reset if bad
+ void mj_checkPos(const mjModel* m, mjData* d) {
+   int nq = m->nq;
+   const mjtNum* qpos = d->qpos;
+   for (int i=0; i < nq; i++) {
+-    if (mju_isBad(qpos[i])) {
++    if (rmBad(qpos[i])) {
+       mj_warning(d, mjWARN_BADQPOS, i);
+       if (!mjDISABLED(mjDSBL_AUTORESET)) {
+         mj_resetData(m, d);
+@@ -80,7 +86,7 @@
+   for (int j=0; j < nv; j++) {
+     int i = sleep_filter ? d->dof_awake_ind[j] : j;
+
+-    if (mju_isBad(d->qvel[i])) {
++    if (rmBad(d->qvel[i])) {
+       mj_warning(d, mjWARN_BADQVEL, i);
+       if (!mjDISABLED(mjDSBL_AUTORESET)) {
+         mj_resetData(m, d);
+@@ -101,7 +107,7 @@
+   for (int j=0; j < nv; j++) {
+     int i = sleep_filter ? d->dof_awake_ind[j] : j;
+
+-    if (mju_isBad(d->qacc[i])) {
++    if (rmBad(d->qacc[i])) {
+       mj_warning(d, mjWARN_BADQACC, i);
+       if (!mjDISABLED(mjDSBL_AUTORESET)) {
+         mj_resetData(m, d);
+@@ -405,7 +411,7 @@
+
+   // check controls, set all to 0 if any are bad
+   for (int i=0; i < nu; i++) {
+-    if (mju_isBad(ctrl[i])) {
++    if (rmBad(ctrl[i])) {
+       mj_warning(d, mjWARN_BADCTRL, i);
+       mju_zero(ctrl, nu);
+       break;
+@@ -1007,6 +1013,213 @@
+ }
+
+
++// Solve only the complete awake trees for the sleeping, smooth Newton call. This is
++// deliberately not a shortcut in the general metric solver or in the contact solver.
++// Compact by deleting disconnected whole trees only, preserving all within-tree indices,
++// symbolic chains, arithmetic order and numeric factorization. On rejection, x is untouched.
++static int compactSmoothNewton(const mjModel* m, mjData* d, mjtNum* x, const mjtNum* b) {
++  const int n = d->nv_awake;
++  if (m->nv < 512 || m->nv > 32767 || n < 1 || n > 256 || 8*n > m->nv ||
++      m->nC < m->nv || m->nC > 1048576 || !mjENABLED(mjENBL_SLEEP) ||
++      m->opt.integrator != mjINT_DISCRETE || m->opt.solver != mjSOL_NEWTON ||
++      !mj_isSparse(m) || (m->nflex && d->ntree_awake != 1) || m->nplugin || mjENABLED(mjENBL_IPC) ||
++      !d->efm_active || !d->efm_diag || d->efm_fluid || d->nefmT || d->nefmK ||
++      d->nefmcon || d->nefmconK || d->nefmL || d->nefmA < 1 || d->nefmA > 1024 ||
++      !d->efm_aid || !d->efm_as || x == b || !(mju_dot(b, b, m->nv) > mjMINVAL)) {
++    return 0;
++  }
++
++  for (int f=0; f < m->nflex; f++) {
++    if (m->flex_interp[f] || mj_sleepState(m, d, mjOBJ_FLEX, f) != mjS_ASLEEP) return 0;
++  }
++
++  // Verify the tree partition and every participating row. Each mass row must
++  // be a strictly sorted lower row of one tree, ending in its own diagonal.
++  const int nv = (int)m->nv;
++  const int* awake = d->dof_awake_ind;
++  int live = 0, entries = 0, trees = 0;
++  // Preserve the numeric veto even on disconnected sleeping blocks.
++  int bad = 0;
++  for (int i=0; i < m->nC; i++) {
++    bad |= rmBad(d->M[i]);
++  }
++  for (int i=0; i < nv; i++) {
++    bad |= rmBad(b[i]) | rmBad(d->efm_diag[i]);
++  }
++  if (bad) {
++    return 0;
++  }
++  size_t fullcap = 0, smallcap = 0;
++  for (int first=0; first < nv; ) {
++    int tree = m->dof_treeid[first];
++    if (tree < 0 || tree >= m->ntree || m->tree_dofadr[tree] != first) {
++      return 0;
++    }
++    int count = m->tree_dofnum[tree];
++    if (count < 1 || count > nv-first) {
++      return 0;
++    }
++    int on = d->tree_awake[tree];
++    if (on != 0 && on != 1) {
++      return 0;
++    }
++    trees += on;
++    size_t triangle = (size_t)count*(count+1)/2;
++    fullcap += triangle;
++    // The RHS is assembled by this call from zeros plus the awake
++    // indices. Compiled mass rows only contain the dof and ancestors.
++    if (!on) {
++      if (live < n && awake[live] < first+count) return 0;
++      first += count;
++      continue;
++    }
++    smallcap += triangle;
++    int all = m->M_rowadr[first];
++    if (all < 0 || all >= m->nC) {
++      return 0;
++    }
++    for (int g=first; g < first+count; g++) {
++      if (m->dof_treeid[g] != tree || live >= n || awake[live] != g) {
++        return 0;
++      }
++      const int len = m->M_rownnz[g];
++      if (m->M_rowadr[g] != all || len < 1 || len > g-first+1 || all+len > m->nC) {
++        return 0;
++      }
++      int prev = first-1;
++      for (int k=0; k < len; k++) {
++        int c = m->M_colind[all+k];
++        if (c <= prev || c > g) {
++          return 0;
++        }
++        prev = c;
++      }
++      if (prev != g) {
++        return 0;
++      }
++      all += len;
++      entries += len;
++      live++;
++    }
++    first += count;
++  }
++  if (live != n || trees != d->ntree_awake || entries > smallcap) {
++    return 0;
++  }
++
++  const int all = (int)m->nC;
++
++  // A one-column rank-one term only modifies the diagonal. Validate every
++  // nonempty term using the engine's own iterator, not the actuator model type.
++  int nr = 0;
++  mjEffRank1Iter it = {0};
++  mjEffRank1 e;
++  while (mj_effRank1Next(m, d, &it, &e, 1)) {
++    if (e.nnz != 1 || e.colind[0] < 0 || e.colind[0] >= nv ||
++        m->dof_treeid[e.colind[0]] < 0 || m->dof_treeid[e.colind[0]] >= m->ntree ||
++        !d->tree_awake[m->dof_treeid[e.colind[0]]] || rmBad(e.scale) ||
++        rmBad(e.val[0]) || ++nr > 1024) {
++      return 0;
++    }
++  }
++  if (!nr) {
++    return 0;
++  }
++
++  // Do not replace a low-stack PCG fallback. The full system fits if even the
++  // sum of all its temporaries fits. Symbolic fill cannot exceed one triangle
++  // per disconnected tree. x and b are distinct. See effSolveNewton.
++#define SINT112(k) mj_stackBytes(sizeof(int)*(size_t)(k), _Alignof(int))
++#define SNUM112(k) mj_stackBytes(sizeof(mjtNum)*(size_t)(k), _Alignof(mjtNum))
++  size_t full = 4*mj_stackFrameBytes() + SINT112(3*nv+3*nr+1) +
++                SINT112(2*nv+all+nr) + SNUM112(all+nr) + mj_effLowerScratch(nv, nr, nr) +
++                SINT112(6*nv+all) + 2*SINT112(nv) + SINT112(3*fullcap+2*nv) +
++                SNUM112(fullcap) + 3*SINT112(nv) + SINT112(3*nv);
++  size_t ni = nv + 10*n + 2*entries + 3*smallcap;
++  size_t nd = 2*n + entries + smallcap;
++  size_t compact = 2*mj_stackFrameBytes() + SINT112(ni) + SNUM112(nd) + SINT112(3*n);
++#undef SINT112
++#undef SNUM112
++  size_t avail = mj_stackBytesAvailable(d);
++  if (avail < full || avail < compact) {
++    return 0;
++  }
++
++  mj_markStack(d);
++  int* local = mjSTACKALLOC(d, ni, int);
++  int* hn = local + nv;
++  int* ha = hn+n;
++  int* tn = ha+n;
++  int* ta = tn+n;
++  int* ln = ta+n;
++  int* la = ln+n;
++  int* ltn = la+n;
++  int* lta = ltn+n;
++  int* ls = lta+n;
++  int* work = ls+n;
++  int* hc = work+n;
++  int* tc = hc+entries;
++  int* lc = tc+entries;
++  int* ltc = lc+smallcap;
++  int* map = ltc+smallcap;
++  mjtNum* rhs = mjSTACKALLOC(d, nd, mjtNum);
++  mjtNum* sol = rhs+n;
++  mjtNum* h = sol+n;
++  mjtNum* l = h+entries;
++
++  // Match mj_effLower's rank-one path: start with the passive diagonal,
++  // add the mass, then add (scale*value)*value in original iterator order.
++  int adr = 0;
++  for (int i=0; i < n; i++) {
++    int g = awake[i];
++    local[g] = i;
++    rhs[i] = b[g];
++    int start = m->M_rowadr[g];
++    int len = m->M_rownnz[g];
++    hn[i] = len;
++    ha[i] = adr;
++    for (int k=0; k < len; k++) {
++      hc[adr] = local[m->M_colind[start+k]];
++      h[adr++] = d->M[start+k] + (mjtNum)0;
++    }
++    h[adr-1] = d->efm_diag[g] + h[adr-1];
++  }
++  it = (mjEffRank1Iter){0};
++  while (mj_effRank1Next(m, d, &it, &e, 1)) {
++    int i = local[e.colind[0]];
++    mjtNum scaled = e.scale * e.val[0];
++    h[ha[i]+hn[i]-1] += scaled * e.val[0];
++  }
++
++  // Same four sparse kernels, same row order and mindiag as the full solve.
++  mju_transposeSparse(NULL, NULL, n, n, tn, ta, tc, NULL, hn, ha, hc, NULL);
++  int nl = mju_cholFactorSymbolic(NULL, ln, la, NULL, ltn, lta, NULL, NULL, tn, ta, tc, n, d);
++  if (nl < n || (size_t)nl > smallcap) {
++    mj_freeStack(d);
++    return 0;
++  }
++  mju_cholFactorSymbolic(lc, ln, la, ltc, ltn, lta, map, ls, tn, ta, tc, n, d);
++  int rank = mju_cholFactorNumeric(l, n, mjMINVAL, ln, la, lc, ltn, lta, ltc, map, ls,
++                                   h, hn, ha, hc, work);
++  if (rank != n) {
++    mj_freeStack(d);
++    return 0;
++  }
++  mju_cholSolveSparse(sol, l, rhs, n, ln, la, lc);
++  for (int i=0; i < n; i++) {
++    if (rmBad(sol[i])) {
++      mj_freeStack(d);
++      return 0;
++    }
++  }
++  for (int i=0; i < n; i++) {
++    x[awake[i]] = sol[i];
++  }
++  mj_freeStack(d);
++  return 1;
++}
++
++
+ // add up all non-constraint forces, compute qacc_smooth
+ void mj_fwdAcceleration(const mjModel* m, mjData* d) {
+   int sleep_filter = mjENABLED(mjENBL_SLEEP) && d->nv_awake < m->nv;
+@@ -1053,7 +1266,9 @@
+         mju_addToInd(qfrc_eff, d->efm_ca, index, nv);
+       }
+       mjtNum* qacc_eff = mjSTACKALLOC(d, m->nv, mjtNum);
+-      mj_effSolve(m, d, qacc_eff, qfrc_eff);
++      if (!compactSmoothNewton(m, d, qacc_eff, qfrc_eff)) {
++        mj_effSolve(m, d, qacc_eff, qfrc_eff);
++      }
+       mju_copyInd(d->qacc_smooth, qacc_eff, index, nv);
+     }
+     mj_freeStack(d);
+@@ -1070,6 +1285,43 @@
+   // qacc_smooth = M \ qfrc_smooth
+   mj_solveLD(d->qacc_smooth, d->qLD, d->qLDiagInv, nv, 1,
+              m->M_rownnz, m->M_rowadr, m->M_colind, index);
++}
++
++
++// Warm-start cost uses only da' M da. In the sleeping case, the previous
++// smooth acceleration is usually unchanged outside awake trees. Verify the
++// actual difference (including user edits) before omitting those zero rows.
++// Preserve the lower-triangle arithmetic order on every contributing row.
++static int warmProduct(const mjModel* m, const mjData* d, mjtNum* res, const mjtNum* v) {
++  int n = d->nv_awake;
++  if (!mjENABLED(mjENBL_SLEEP) || m->nv < 512 || n < 1 || n > m->nv/8) {
++    return 0;
++  }
++  const int* ind = d->dof_awake_ind;
++  int start = 0;
++  for (int i=0; i <= n; i++) {
++    int end = i < n ? ind[i] : (int)m->nv;
++    if (end < start || end > m->nv || (i < n && end == m->nv) || (end > start &&
++        !mju_isZeroByte((const unsigned char*)(v + start), (end-start)*sizeof(mjtNum)))) {
++      return 0;
++    }
++    start = end + 1;
++  }
++
++  mju_zero(res, m->nv);
++  for (int k=0; k < n; k++) {
++    int i = ind[k];
++    int begin = m->M_rowadr[i];
++    int diag = begin + m->M_rownnz[i] - 1;
++    mjtNum val = d->M[diag] * v[i];
++    for (int a=diag-1; a >= begin; a--) {
++      int j = m->M_colind[a];
++      val += d->M[a] * v[j];
++      res[j] += d->M[a] * v[i];
++    }
++    res[i] = val;
++  }
++  return 1;
+ }
+
+
+@@ -1121,7 +1373,9 @@
+       mjtNum* da = mjSTACKALLOC(d, nv, mjtNum);
+       mjtNum* Mda = mjSTACKALLOC(d, nv, mjtNum);
+       mju_sub(da, d->qacc_warmstart, d->qacc_smooth, nv);
+-      mj_mulM(m, d, Mda, da);
++      if (!warmProduct(m, d, Mda, da)) {
++        mj_mulM(m, d, Mda, da);
++      }
+       if (d->efm_active) {
+         mj_effMulAdd(m, d, Mda, da, /*flg_contact=*/1);
+       }
+--- a/src/engine/engine_metric.c
++++ b/src/engine/engine_metric.c
+@@ -3875,11 +3875,24 @@
+   for (int i=0; i < nv; i++) {
+     mjtNum damp_deriv = 0;
+     if (damper) {
+-      mjtNum poly[mjNPOLY];
+-      mju_copy(poly, m->dof_dampingpoly + mjNPOLY*i, mjNPOLY);
+-      mjtNum damping = m->dof_damping[i]
+-                       + mj_actuatorDamping(m, mjOBJ_JOINT, m->dof_jntid[i], poly);
+-      damp_deriv = mju_max(0, mjd_xPolyForce(damping, poly, d->qvel[i], mjNPOLY, 1));
++      const mjtNum* coeff = m->dof_dampingpoly + mjNPOLY*i;
++      int joint = m->dof_jntid[i];
++      if (m->jnt_actuatorid[joint] == -1) {
++        // No inherited coefficients. Keep the operation order of mjd_xPolyForce.
++        mjtNum x = mju_abs(d->qvel[i]);
++        mjtNum value = m->dof_damping[i] + 0;
++        mjtNum power = 1;
++        for (int j=0; j < mjNPOLY; j++) {
++          power *= x;
++          value += (j+2) * coeff[j] * power;
++        }
++        damp_deriv = 0 >= value ? 0 : value;
++      } else {
++        mjtNum poly[mjNPOLY];
++        mju_copy(poly, coeff, mjNPOLY);
++        mjtNum damping = m->dof_damping[i] + mj_actuatorDamping(m, mjOBJ_JOINT, joint, poly);
++        damp_deriv = mju_max(0, mjd_xPolyForce(damping, poly, d->qvel[i], mjNPOLY, 1));
++      }
+     }
+     d->efm_diag[i] = h*damp_deriv + h*d->efm_ck[i];
+   }
+@@ -5147,6 +5160,21 @@
+                      (gen_csr && mjd_flexInterp_processed(m, f));
+     }
+   }
++  // Joining a sleeping flex to a live island would require waking at
++  // least one vertex. Leave the entire split block out until that edge.
++  if (assemble_any && !gen_csr && flg_factor && d->ntree_awake == 1 && mjENABLED(mjENBL_SLEEP) &&
++      m->opt.solver == mjSOL_NEWTON && m->opt.integrator == mjINT_DISCRETE &&
++      m->nflex && !m->nplugin && !mjENABLED(mjENBL_IPC)) {
++    int asleep = 1;
++    for (int f=0; f < m->nflex; f++) {
++      if (m->flex_interp[f] || mj_sleepState(m, d, mjOBJ_FLEX, f) != mjS_ASLEEP) {
++        asleep = 0;
++        break;
++      }
++    }
++    if (asleep) assemble_any = 0;
++  }
++
+   if (assemble_any && gen_csr) {
+     // the general pattern is built once, with the CSR arrays allocated as soon as it is known
+     d->nefmK = mjd_flexStiff_assembleGenArena(m, d, d->efm_K_rownnz, d->efm_K_rowadr,

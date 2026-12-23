@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h01-05
+  title: Keep a flashlight handy tonight
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h01-05
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-a650734d-fa55-58f1-aa87-e506d28e5d7d
+  persona: P2
+  posture: h01-05
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5ffd6a12-ab41-50b8-a5e9-4ec720c0bec2
+  service: H01-05
+  scene_state: h01-05
+  setup:
+    settle_s: 1.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-17d34c80-cf11-5fac-ac59-dd1da114c71f
+  base_seed: 60105
+  episodes: 1

@@ -1,0 +1,6 @@
+instruction: Put the old towel in the laundry basket first. I'd like the clean blue hand towel warmed up.
+  Switch the warmer off before you touch the clean towel. Hang it on the rail and make sure it stays put when
+  you let go. Then switch the warmer back on.
+opening: I'm on the shower seat. The old towel is on the stool beside me and the clean one is on the counter.
+tool_profile: standard
+observation: camera

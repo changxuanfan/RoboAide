@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h05-02
+  title: From the race to nap time
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h05-02
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-6bd55126-9e21-57f9-b192-b234cb69e771
+  persona: child
+  posture: h05-02
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-6bd55126-9e21-57f9-b192-b234cb69e771
+  service: H05-02
+  scene_state: h05-02
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6bd55126-9e21-57f9-b192-b234cb69e771
+  base_seed: 60502
+  episodes: 1

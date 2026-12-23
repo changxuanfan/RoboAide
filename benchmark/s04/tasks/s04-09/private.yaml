@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-09
+  title: Warm a clean hand towel
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 0.91
+    - 1.57
+    - 62
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-e84e8f2f-d1eb-44d8-823c-2cc95255a184
+  persona: P2
+  posture: shower_seat
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-e84e8f2f-d1eb-44d8-823c-2cc95255a184
+  service: S04-09
+  scene_state: shower_seat
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-e84e8f2f-d1eb-44d8-823c-2cc95255a184
+  base_seed: 50409
+  episodes: 1

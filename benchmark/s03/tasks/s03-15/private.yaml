@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-15
+  title: Put the folding cane together
+  scene: s03
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.59
+    - 4.28
+    - 20
+    resident: old_person/wc_lap_up@wc_coffee_east
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-e7a529a0-fbd6-5ce9-a114-0f7b0ac1bd61
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-e7a529a0-fbd6-5ce9-a114-0f7b0ac1bd61
+  scene_state: empty
+  service: S03-15
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-e7a529a0-fbd6-5ce9-a114-0f7b0ac1bd61
+  base_seed: 50315
+  episodes: 1

@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-09
+  title: Watch channel two quietly
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.1
+    - 0.8
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-02840a0f-48ac-53bc-bff0-279313effce7
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-f212c61a-ee47-51a8-b6e1-b7186820f89d
+  service: S01-09
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-b48bfe98-13df-56a0-9128-8c73fb30a4f9
+  base_seed: 50109
+  episodes: 1

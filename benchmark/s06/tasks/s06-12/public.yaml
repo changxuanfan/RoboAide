@@ -1,0 +1,5 @@
+instruction: I want to sit down and fold laundry. Lock the glider first and move the footstool out of the way.
+  Put the full basket where I can reach it with my right hand once I sit down. Leave the pillow where it is.
+opening: I'm standing. The glider is empty, and a basket of clean clothes is in the aisle.
+tool_profile: standard
+observation: camera

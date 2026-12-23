@@ -1,0 +1,58 @@
+meta:
+  schema_version: 1
+  id: s06-s06-14
+  title: Mist away from the crib
+  scene: s06
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 0.95
+    - 2.9
+    - -28
+    setup: nursery_glider
+    nursery_service: S06-14
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-6b693258-d265-552e-ac56-afeae0dd1542
+  persona: mother
+  posture: nursery_glider
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-6b693258-d265-552e-ac56-afeae0dd1542
+  service: S06-14
+  scene_state: nursery_glider
+  setup:
+    settle_s: 0.7
+    items:
+      plush_hippo_body:
+      - 1.31
+      - 0.23
+      - 0.405
+      - 1
+      - 0
+      - 0
+      - 0
+      thermo_hygrometer_body:
+      - 2.09
+      - 0.173
+      - 0.487
+      - 0.5
+      - 0
+      - 0
+      - 0.8660254
+      cart_wipes_pack:
+      - 2.197
+      - 0.14
+      - 0.487
+      - 0.5
+      - 0
+      - 0
+      - 0.8660254
+    water:
+      humidifier_tank: 0.29
+    joints:
+      humidifier_nozzle: 1.75
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6b693258-d265-552e-ac56-afeae0dd1542
+  base_seed: 50614
+  episodes: 1

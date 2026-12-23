@@ -1,0 +1,6 @@
+instruction: I want to see if the stopper leaks. Fill the sink up to about the bronze line, turn off the faucet
+  and let me watch the water for a moment. Then drain it and unlock the green hand soap pump. Don't press
+  it yet.
+opening: I'm sitting beside the sink. The basin is empty.
+tool_profile: standard
+observation: camera

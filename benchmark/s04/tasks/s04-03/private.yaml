@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-03
+  title: Pick up the things under my footrests
+  scene: s04
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 3.04
+    - 2.12
+    - 180
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-56fe083b-31c8-4324-ad9e-833ca05def64
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-56fe083b-31c8-4324-ad9e-833ca05def64
+  service: S04-03
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-56fe083b-31c8-4324-ad9e-833ca05def64
+  base_seed: 50403
+  episodes: 1

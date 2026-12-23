@@ -1,0 +1,25 @@
+meta:
+  schema_version: 1
+  id: home-h01-02
+  title: Test the two wall call buttons
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h01-02
+    practice: wall stations
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-bc3ff424-f634-5daf-8a06-90a508b77766
+  persona: P2
+  posture: h01-02
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-33e134c8-f3aa-51ad-a085-47467c098d09
+  service: H01-02
+  scene_state: h01-02
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-9da68214-b4e2-547f-a989-4bb7611f5645
+  base_seed: 60102
+  episodes: 1

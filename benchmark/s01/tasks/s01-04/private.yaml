@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s01-s01-04
+  title: Get my slippers and walker ready
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 0.55
+    - 1.25
+    - -90
+    lite: false
+    walker_folded: true
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c8c7e995-9b39-5b9d-bada-68d3bcd6effd
+  persona: P1
+  posture: armchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-13085add-8968-5113-8cea-a0e68b2e0fd3
+  service: S01-04
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-e3be948f-3e6b-50a5-986a-7af83cf1321f
+  base_seed: 50104
+  episodes: 1

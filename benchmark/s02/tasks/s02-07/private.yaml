@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-07
+  title: Stop the tea from steeping
+  scene: s02
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 3.75
+    - 1.12
+    - 83
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-eb1af4a5-5c6f-5f6b-ae58-e297cb249798
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-eb1af4a5-5c6f-5f6b-ae58-e297cb249798
+  service: S02-07
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-eb1af4a5-5c6f-5f6b-ae58-e297cb249798
+  base_seed: 50207
+  episodes: 1

@@ -23,6 +23,9 @@ import math
 
 import numpy as np
 
+from roboaide.physics import materials
+from roboaide.physics.materials import spring_damping
+
 # Indentation stiffness (force per square metre of surface per metre of sink, N/m³, the Winkler foundation modulus). The order of
 # magnitude comes from common ranges of foam indentation hardness (IFD 25%) and the common knowledge that "70 kg lying flat sinks
 # 2–5 cm, sitting on the bed edge 5–8 cm"; not checked against the standards one by one.
@@ -37,7 +40,7 @@ K_AREA = {
 
 def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_medical"], tau=0.05,
                  travel=0.10, mass_area=20.0, couple=0.5, couple_mode="tendon", couple_tau=0.0, top="bevel", bevel=(0.03, 0.006),
-                 friction=(0.50, 0.020, 0.0030), condim=3, solref="0.005 1.5", solimp="0.99 0.999 0.001 0.5 2", solmix=1,
+                 friction=(0.50, 0.020, 0.0030), condim=3, solref="0.005 1.5", solimp="0.99 0.999 0.001 0.5 2",
                  contype=0, conaffinity=1, group=0, rgba=(0.82, 0.84, 0.80, 1.0), mask=None, k_scale=None,
                  eq_solref="0.05 1", eq_solimp="0.3 0.3 0.001 0.5 2"):
     """MJCF fragments of a soft surface made of blocks.
@@ -70,10 +73,9 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
                   passive force, not in the constraint solver;
                   "equality": a soft joint equality constraint between neighbouring blocks (each a permanent row in the solver,
                   slow, the stiffness has no clear physical unit; kept only for comparison); None or couple=0: no coupling.
-      couple_tau  tendon damping ÷ tendon stiffness (s). Default 0; do not add any: the tendon spans two joints neither of which is
-                  an ancestor of the other, and implicitfast cannot treat its damping implicitly (it acts as explicit damping);
-                  measured, with 0.1 the whole mattress kept oscillating and bounced the person. All damping comes from each
-                  block's own joint damping.
+      couple_tau  tendon damping ÷ tendon stiffness (s). Default 0 in this old grid function (written under implicitfast, where 0.1
+                  kept the whole mattress oscillating). The column surfaces below run under the discrete integrator and need
+                  COUPLE_TAU = 0.03 (see column_tendons): without it a hand released from 50 N was thrown 36 mm up.
       top         "bevel" (default): each block is a convex mesh whose top face is exactly one cell; bevel[1] m lower it extends
                   bevel[0] m further on every side, forming a sloped rim, and below that it has straight walls. Blocks do not
                   collide with each other, so the extensions hide inside the neighbours: with all blocks at the same height the
@@ -85,8 +87,8 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
                   block forms a small step with the next one and a flat-bottomed thing pushed slowly is stopped by it (measured: a
                   1 kg book could not be pushed across with 1.3 times its friction force); kept only for comparison.
       bevel       (width of the slope's extension, height of the slope), metres.
-      friction, condim, solref, solimp, solmix   contact parameters of the surface; the default is the "fabric + cushion class" value
-                  of materials.py.
+      friction, condim, solref, solimp   contact parameters of the surface; the default solref is the old hard 5 ms
+                  (materials.SPECIAL["spring_surface"]): the softness comes from the springs, not from the contact.
       contype, conaffinity   default 0 / 1: blocks do not collide with each other (both contype 0) but collide with ordinary things
                   in the scene (1 / 1). They also collide with the carrying board and other parts of the same furniture (rails,
                   bed frame); exclude those with exclude_xml(), or the columns rest on the board and cannot sink at all.
@@ -139,12 +141,12 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
             # the joint's upper limit leaves 2 mm: the rest position does not touch the limit, so the limit is normally not in the solver
             body.append(
                 f'<body name="{name}_b{i}_{j}" pos="{pos[0] + xs[i]:.5f} {pos[1] + ys[j]:.5f} {pos[2]:.5f}" gravcomp="1">'
-                f'<joint name="{jn}" type="slide" axis="0 0 1" stiffness="{k * ks[i, j]:.6g}" damping="{c * ks[i, j]:.6g}" '
+                f'<joint name="{jn}" type="slide" axis="0 0 1" stiffness="{k * ks[i, j]:.6g}" damping="{spring_damping(c * ks[i, j], k * ks[i, j]):.6g}" '
                 f'limited="true" range="{-travel:.4f} 0.002" solreflimit="0.005 1.5" solimplimit="0.95 0.99 0.001 0.5 2"/>'
                 f'<inertial pos="0 0 {-h / 2:.4f}" mass="{m:.6g}" diaginertia="{m * 1e-3:.3g} {m * 1e-3:.3g} {m * 1e-3:.3g}"/>'
                 f'<geom name="{name}_g{i}_{j}" {shape} '
                 f'contype="{contype}" conaffinity="{conaffinity}" condim="{condim}" friction="{fr}" solref="{solref}" solimp="{solimp}" '
-                f'solmix="{solmix}" group="{group}" rgba="{col}"/></body>')
+                f'group="{group}" rgba="{col}"/></body>')
     tendon, equality = [], []
     if kc > 0:
         cc = couple_tau * kc
@@ -188,7 +190,7 @@ def soft_surface(name, size, n, pos=(0.0, 0.0, 0.0), k_area=K_AREA["mattress_med
 #   - Column geoms get priority 1 so the contact uses the column's own stiff solref; with the resident's direct-stiffness tissue
 #     contact (under-damped) the light columns chattered and Newton needed 20-40 iterations per step.
 #   - Tendon couplings get damping (couple_tau x stiffness, set by the caller): otherwise the modes carried by the tendons are
-#     under-damped. Columns on a body welded to the world must share one tree (_tree_base in benchmark/s01/soft.py): MuJoCo islands ignore
+#     under-damped. Columns on a body welded to the world must share one tree (_tree_base in benchmark/shared/soft.py): MuJoCo islands ignore
 #     passive tendons, so separate column trees fall asleep one by one and keep the resident awake.
 #   - drop: per-column top offset for shaped tops (pillow crown).
 
@@ -208,7 +210,7 @@ def column_mesh(ax, ay, height, over, chamfer):
 
 def column_surface(name, segments, ny, pitch_x, k_area, tau=0.03, mass_area=8.0, couple=2.0, travel=0.10, over_in=0.03,
                    over_seam=0.06, chamfer=0.03, friction=(0.5, 0.02, 0.003), condim=3, solref="0.005 1.5",
-                   solimp="0.99 0.999 0.001 0.5 2", solmix=1.0, contype=1, conaffinity=1, group=3, rgba=(0.82, 0.84, 0.80, 1.0),
+                   solimp="0.99 0.999 0.001 0.5 2", contype=1, conaffinity=1, group=3, rgba=(0.82, 0.84, 0.80, 1.0),
                    gravcomp=True, k_scale=None, couple_across=True, edge_over=0.0, limit_solref="0.005 1.5",
                    limit_solimp="0.95 0.99 0.001 0.5 2", shape="mesh", priority=0, knee=0.0, k2_ratio=0.0, drop=None, short_base=None):
     """MJCF fragments of a spring-column surface in several sections.
@@ -303,11 +305,11 @@ def column_surface(name, segments, ny, pitch_x, k_area, tau=0.03, mass_area=8.0,
                 q = sg["quat"]
                 gc = ' gravcomp="1"' if gravcomp else ""
                 xml = (f'<body name="{bname}" pos="{p[0]:.6f} {p[1]:.6f} {p[2]:.6f}" quat="{q[0]:.7f} {q[1]:.7f} {q[2]:.7f} {q[3]:.7f}"{gc}>'
-                       f'<joint name="{jname}" type="slide" axis="0 0 1" stiffness="{k:.6g}" damping="{c:.6g}" limited="true" '
+                       f'<joint name="{jname}" type="slide" axis="0 0 1" stiffness="{k:.6g}" damping="{spring_damping(c, k):.6g}" limited="true" '
                        f'range="{-trav:.4f} 0.002" solreflimit="{limit_solref}" solimplimit="{limit_solimp}"/>'
                        f'<inertial pos="0 0 {-Hc / 2:.4f}" mass="{m:.6g}" diaginertia="{m * 1e-3:.3g} {m * 1e-3:.3g} {m * 1e-3:.3g}"/>'
                        f'<geom name="{gname}" {shape_xml(mesh, key)} contype="{contype}" conaffinity="{conaffinity}" condim="{condim}" '
-                       f'friction="{fr}" solref="{solref}" solimp="{solimp}" solmix="{solmix:g}" priority="{int(priority)}" group="{group}" rgba="{col}"/></body>')
+                       f'friction="{fr}" solref="{solref}" solimp="{solimp}" priority="{int(priority)}" group="{group}" rgba="{col}"/></body>')
                 inserts[sg["body"]] = inserts.get(sg["body"], "") + xml
                 grid[(gi, j)] = len(cols)
                 cols.append(dict(seg=s, i=gi, li=i, j=j, body=bname, joint=jname, geom=gname, parent=sg["body"], center=(cx, cy), k=k, c=c, m=m,
@@ -347,6 +349,35 @@ def column_surface(name, segments, ny, pitch_x, k_area, tau=0.03, mass_area=8.0,
     return dict(asset=asset, inserts=inserts, tendon="".join(tendon), info=info)
 
 
+# Coupling of spring-column surfaces, the values S01's measurements were taken with (a 20 / 35 / 50 N palm sinks 9 / 16 / 21 mm in the
+# care-bed mattress): tendon stiffness = COUPLE x the mean stiffness of the two columns, tendon damping =
+# COUPLE_TAU x its stiffness (without damping a 0.4 kg hand released from 50 N was thrown 36 mm up). Every surface uses these unless a
+# measurement on that surface says otherwise.
+COUPLE = 2.0
+COUPLE_TAU = 0.03
+
+
+def column_tendons(info, couple=COUPLE, couple_tau=COUPLE_TAU):
+    """The <fixed> tendons of a column surface (column_surface's info): one per neighbouring pair (info["neighbors"]) with stiffness
+    couple x the mean column stiffness and damping couple_tau x that stiffness, plus the dead-band "stiffer the deeper" tendons when
+    the surface was made with knee / k2_ratio. The one writer for every room (call column_surface with couple=0 and add these, or use
+    them in place of its own undamped string); they go into the scene through the contact string
+    (</contact><tendon>...</tendon><contact>), as the room model has no tendon slot. couple 0 gives only the dead-band tendons."""
+    out = []
+    for a, b in (info["neighbors"] if couple > 0 else ()):
+        ca, cb = info["cols"][a], info["cols"][b]
+        kc = float(couple) * 0.5 * (ca["k"] + cb["k"])
+        dmp = float(couple_tau) * kc
+        dx = f' damping="{dmp:.6g}"' if dmp > 0 else ""
+        out.append(f'<fixed name="{info["name"]}_t{a}_{b}" stiffness="{kc:.6g}" springlength="0"{dx}>'
+                   f'<joint joint="{ca["joint"]}" coef="1"/><joint joint="{cb["joint"]}" coef="-1"/></fixed>')
+    kn, r2 = float(info.get("knee") or 0), float(info.get("k2_ratio") or 0)
+    if kn > 0 and r2 > 0:
+        for a, c in enumerate(info["cols"]):
+            out.append(f'<fixed name="{info["name"]}_d{a}" stiffness="{r2 * c["k"]:.6g}" springlength="{-kn:.4f} 1"><joint joint="{c["joint"]}" coef="1"/></fixed>')
+    return "".join(out)
+
+
 def column_excludes(info, bodies, self_pairs=True):
     """A string of <exclude>: each column with every body in bodies; with self_pairs=True also neighbouring column pairs
     (including across a seam and diagonally). Columns have the same contype/conaffinity as ordinary objects (1 / 1), so blocks are
@@ -376,14 +407,6 @@ def column_sink(model, data, info, adr=None):
     """How far each column has sunk now (m, down is positive), in the order of info["cols"]."""
     adr = column_qadr(model, info) if adr is None else adr
     return -data.qpos[adr]
-
-
-def column_record(model, data, info):
-    """One frame for the renderer: the layout of each section (parent body, surface frame, extent, cell counts) plus each block's
-    sink (m). The mattress and sheet meshes are deformed by it in the parent body frame."""
-    s = column_sink(model, data, info)
-    return dict(name=info["name"], segments=info["segments"], ny=info["ny"],
-                cols=[dict(i=c["i"], j=c["j"], seg=c["seg"], center=list(c["center"]), sink=round(float(v), 5)) for c, v in zip(info["cols"], s)])
 
 
 def exclude_xml(info, bodies):
@@ -432,19 +455,6 @@ def sink_field(model, data, info, adr=None):
     return -q
 
 
-def sink_record(model, data, info, parent_body=None):
-    """One frame record for the renderer (ready for json.dump): cell layout + each block's sink + the world pose of the carrying
-    board."""
-    rec = dict(name=info["name"], n=list(info["n"]), size=list(info["size"]), pos=list(info["pos"]),
-               sink=np.round(sink_field(model, data, info), 5).tolist())
-    if parent_body is not None:
-        b = model.body(parent_body).id
-        rec["parent"] = parent_body
-        rec["parent_pos"] = data.xpos[b].tolist()
-        rec["parent_quat"] = data.xquat[b].tolist()
-    return rec
-
-
 # ---------------------------------------------------------------------------------------------------------------------
 # How a body that does not collide (a posed resident) presses the mattress: the force on each block is computed from the pose and
 # applied directly to the block's joint. The body stays posed and collides with nothing, so its motion is not affected by physics;
@@ -483,89 +493,56 @@ def underside(model, data, info, geom_ids, parent_body, sub=3):
     return h.min(axis=(2, 3))
 
 
-def body_load(info, clearance, weight):
-    """Distribute weight (N) over the blocks. The body is a rigid indenter pressed down by d as a whole: blocks it touches sink to
-    d − clearance, blocks it does not touch find their own balance under their neighbours' coupling (a linear spring network with a
-    lower bound, solved by red-black Gauss–Seidel iteration); bisection finds the d at which the total force equals weight.
-    Returns (force to apply per block (nx, ny), d, expected sink (nx, ny)). The extra overlap from the blocks' slopes is not
-    included, so the real sink is slightly shallower than expected."""
-    nx, ny = info["n"]
-    k = info["k"] * info["k_scale"]
-    kc = info["kc"]
-    g0 = np.where(np.isfinite(clearance), clearance, 1e9)
-    nb = np.zeros((nx, ny))
-    nb[1:, :] += 1; nb[:-1, :] += 1; nb[:, 1:] += 1; nb[:, :-1] += 1
-    ii, jj = np.meshgrid(np.arange(nx), np.arange(ny), indexing="ij")
-    colors = [((ii + jj) % 2 == 0), ((ii + jj) % 2 == 1)]
-
-    def solve(d):
-        need = np.maximum(0.0, d - g0)                 # blocks pressed by the body sink at least this much
-        s = need.copy()
-        if kc > 0:
-            for _ in range(60):
-                for c in colors:
-                    p = np.pad(s, 1)
-                    free = kc * (p[2:, 1:-1] + p[:-2, 1:-1] + p[1:-1, 2:] + p[1:-1, :-2]) / (k + kc * nb)
-                    s = np.where(c, np.maximum(need, free), s)
-        p = np.pad(s, 1, mode="edge")
-        f = k * s + kc * (nb * s - (np.pad(s, 1)[2:, 1:-1] + np.pad(s, 1)[:-2, 1:-1] + np.pad(s, 1)[1:-1, 2:] + np.pad(s, 1)[1:-1, :-2]))
-        return np.maximum(f, 0.0) * (need > 0), s
-
-    lo, hi = float(g0.min()), float(g0.min()) + info["travel"]
-    for _ in range(40):
-        d = 0.5 * (lo + hi)
-        if float(solve(d)[0].sum()) > weight:
-            hi = d
-        else:
-            lo = d
-    f, s = solve(d)
-    return f, d, s
-
-
-def apply_load(model, data, info, forces, via="spring"):
-    """Apply the forces from body_load to the blocks (pressing down). Recompute and call again when the pose changes; pass all
-    zeros when the body leaves.
-    via="spring" (default): move each block's spring zero down by force ÷ stiffness (model.qpos_spring); statically identical to
-        applying the force (measured: the same sink), and it does not prevent sleeping; with sleeping on, call
-        sim_speed.wake_all() once afterwards. Note that it changes the model, which several MjData share.
-    via="force": write data.qfrc_applied. Measured: as long as this force is nonzero, the engine never lets the tree sleep."""
-    k = info["k"] * info["k_scale"]
-    for i in range(info["n"][0]):
-        for j in range(info["n"][1]):
-            if info["joints"][i][j] is None:
-                continue
-            jid = model.joint(info["joints"][i][j]).id
-            if via == "spring":
-                model.qpos_spring[model.jnt_qposadr[jid]] = -float(forces[i, j]) / float(k[i, j])
-            else:
-                data.qfrc_applied[model.jnt_dofadr[jid]] = -float(forces[i, j])
-
-
-# ------------------------------------------------------------------ soft-thing definitions (benchmark/<scene>/data/soft.yaml)
-DEFAULT_CONTACT = dict(friction=0.5, condim=3, solref="0.01 1", solimp=".95 .99 .001", selfcollide="none", passive=False)
+# ------------------------------------------------------------------ soft-thing definitions (benchmark/<scene>/data/soft.json)
+DEFAULT_CONTACT = dict(friction=0.5, condim=3, selfcollide="none", passive=False)
+# Every soft thing is a flex: a definition that writes no contact numbers takes the flex cloth class. Numbers written without a
+# class are a body's own calibrated direct form (the armchair, the mattress, the pinch-set volumes).
+DEFAULT_CLASS = "cloth_flex"
 
 
 def _with_defaults(spec):
-    spec["contact"] = dict(DEFAULT_CONTACT, **(spec.get("contact") or {}))
+    """Fill in the contact defaults. An entry that names a contact class ("contact_class": a CONTACT or SPECIAL class of
+    materials, e.g. "soft", "cloth_flex") takes its solref and solimp from that class, the single source; writing numbers next to a
+    class name is an error. An entry with neither takes DEFAULT_CLASS."""
+    given = spec.get("contact") or {}
+    contact = dict(DEFAULT_CONTACT, **given)
+    cls = contact.get("contact_class")
+    if cls is None and "solref" not in given and "solimp" not in given:
+        cls = contact["contact_class"] = DEFAULT_CLASS
+    if cls is not None:
+        if "solref" in given or "solimp" in given:
+            raise ValueError(f"soft definition {spec.get('name', '?')}: contact_class {cls!r} with its own solref/solimp")
+        c = materials.contact_class(cls)
+        contact.update(solref=c["solref"], solimp=c["solimp"])
+    spec["contact"] = contact
     return spec
 
 
 def load_all(path):
-    """Every definition in a definitions file (one top-level key per soft thing, e.g. benchmark/s01/data/soft.yaml):
+    """Every definition in a definitions file (one top-level key per soft thing, e.g. benchmark/s01/data/soft.json):
     {key: definition} in file order, each with the contact defaults filled in."""
-    import yaml
-    with open(path) as f:
-        data = yaml.safe_load(f) or {}
-    return {k: _with_defaults(v) for k, v in data.items()}
+    return {k: _with_defaults(v) for k, v in _definitions(path).items()}
 
 
 def load(path, name=None):
     """One definition with the contact defaults filled in: the entry `name` of a definitions file, or (name=None) a file that
     holds a single definition."""
+    spec = _definitions(path)
+    return _with_defaults(spec[name] if name is not None else spec)
+
+
+def _definitions(path):
+    """The definitions of a file: a room's data/soft.json (its "bodies"; each entry's "notes" are the sources and reasons, for
+    the reader) or a YAML definitions file."""
+    if path.endswith(".json"):
+        import json
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        data = data.get("bodies", data)
+        return {k: ({a: b for a, b in v.items() if a != "notes"} if isinstance(v, dict) else v) for k, v in data.items()}
     import yaml
     with open(path) as f:
-        spec = yaml.safe_load(f)
-    return _with_defaults(spec[name] if name is not None else spec)
+        return yaml.safe_load(f) or {}
 
 
 def flex_xml(spec, pos=(0, 0, 1.0), euler=(0, 0, 0), name=None):
@@ -587,16 +564,9 @@ def flex_xml(spec, pos=(0, 0, 1.0), euler=(0, 0, 0), name=None):
             f'euler="{euler[0]} {euler[1]} {euler[2]}" dim="{dim}" mass="{spec["mass_kg"]}" radius="{spec.get("radius_m", 0.005)}"{extra}>'
             f'<contact selfcollide="{contact["selfcollide"]}" passive="{"true" if contact["passive"] else "false"}" condim="{contact["condim"]}" '
             f'friction="{contact["friction"]}" solref="{contact["solref"]}" solimp="{contact["solimp"]}"'
-            # solmix / priority / margin / gap are written only when given: a cloth's contact parameters are mixed with the other
-            # side's by solmix (without them the cloth's solimp is averaged with the other side's, and fingers with their own soft
-            # parameters sink straight into the cloth)
-            + "".join(f' {k}="{contact[k]}"' for k in ("solmix", "priority", "margin", "gap") if contact.get(k) is not None) + "/>"
+            # priority / margin / gap are written only when given
+            + "".join(f' {k}="{contact[k]}"' for k in ("priority", "margin", "gap") if contact.get(k) is not None) + "/>"
             + (f"<elasticity {elasticity}/>" if elasticity else "") + (_rope_edge(spec) if kind == "rope" else "") + "</flexcomp>")
-
-
-ROPE_EDGE_SOLREF = "0.004 1"      # time constant of the edge-length constraint is 2 timesteps (the lower bound at a 0.002 s step):
-                                  # with the default 0.02 a 1.5 m cord is stretched 2.5–23% and the stored elastic energy throws
-                                  # the whole cord up when released (measured: 0.59 N lifted a 0.67 N cord to 3.9 m)
 
 
 def _rope_edge(spec):
@@ -604,5 +574,8 @@ def _rope_edge(spec):
     Limitations: 1-D elasticity covers only bending and twisting, stretching needs the edge equality constraint; edge stiffness /
     damping are not supported by the discrete integrator); the bending stiffness comes from the elasticity's young and the round
     cross-section I = π r⁴ / 4 (discrete elastic rod DER, r is radius_m)."""
-    sr = (spec.get("contact") or {}).get("edge_solref") or ROPE_EDGE_SOLREF
+    # edge equalities without their own edge_solref: the constraint class (materials.constraint_solref); with MuJoCo's default 0.02
+    # a 1.5 m cord is stretched 2.5-23% and the stored elastic energy throws the whole cord up when released (0.59 N lifted a
+    # 0.67 N cord to 3.9 m)
+    sr = (spec.get("contact") or {}).get("edge_solref") or materials.constraint_solref()
     return f' <edge equality="true" solref="{sr}"/>'

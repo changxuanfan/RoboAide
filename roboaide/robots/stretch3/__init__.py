@@ -22,7 +22,7 @@ import math
 import mujoco
 import numpy as np
 
-from . import params as P
+from . import params
 from .native import MODEL_MAX_APERTURE, StretchBody
 from .patch import ARM_JOINTS, build
 
@@ -66,7 +66,9 @@ def place(model, data, prefix="", pose=None, stow=True, gripper_pct=0.0):
                     d.qpos[m.jnt_qposadr[m.joint(prefix + n).id]] = value / 4
             else:
                 d.qpos[m.jnt_qposadr[m.joint(prefix + name).id]] = value
-        from .native import StretchGripper              # gripper: angle of both fingers = 10 × slide (equality constraint in the model)
+        from .native import (
+            StretchGripper,  # gripper: angle of both fingers = 10 × slide (equality constraint in the model)
+        )
         slide = StretchGripper.pct_to_slide(max(0.0, gripper_pct))
         d.qpos[m.jnt_qposadr[m.joint(prefix + "joint_gripper_slide").id]] = slide
         for f in ("joint_gripper_finger_left_open", "joint_gripper_finger_right_open"):
@@ -98,7 +100,7 @@ class Driver:
 
     # ------------------------------------------------------------------ capability card
     def capabilities(self):
-        robot, gripper = P.specs()
+        robot, gripper = params.specs()
         out = copy.deepcopy(robot)
         out.pop("model_gap", None)
         out["gripper"] = copy.deepcopy(gripper)
@@ -106,11 +108,11 @@ class Driver:
         out["groups"] = {g: list(GROUPS.get(g, [])) for g in ALL_GROUPS}
         out["drive"] = "differential"
         out["sides"] = list(SIDES)
-        out["cameras_detail"] = copy.deepcopy(P.CAMERAS)
+        out["cameras_detail"] = copy.deepcopy(params.CAMERAS)
         out["model"] = dict(mass_kg=float(self.m.body_subtreemass[self.native.base_body]), max_aperture_m=round(MODEL_MAX_APERTURE, 4),
                             gripper_pct_max_open=round(self.native.end_of_arm.joints["stretch_gripper"].pct_max_open, 1),
-                            force_max_n=dict(lift=P.LIFT["force_max_n"], arm=P.ARM["force_max_n"], wheel=P.BASE["wheel_force_max_n"]),
-                            torque_max_nm={k: v["torque_max_nm"] for k, v in P.DXL.items()})
+                            force_max_n=dict(lift=params.LIFT["force_max_n"], arm=params.ARM["force_max_n"], wheel=params.BASE["wheel_force_max_n"]),
+                            torque_max_nm={k: v["torque_max_nm"] for k, v in params.DXL.items()})
         return out
 
     # ------------------------------------------------------------------ state
@@ -128,7 +130,31 @@ class Driver:
         import collections
         if not hasattr(self, "_hist"):
             self._hist = collections.deque(maxlen=max(1, int(round(SMOOTH_S / self.m.opt.timestep))))
-        self._hist.append(self._force_readings(self._state_raw()))
+        self._hist.append(self._force_raw())
+
+    def _force_raw(self):
+        """_force_readings(_state_raw()) without the rest of the state: the same keys in the same order, the same values."""
+        d, n = self.d, self.native
+        af = d.actuator_force
+        b = n.base.status
+        g = n.end_of_arm.joints["stretch_gripper"]
+        fn = g.status.get("force_n", 0.0)
+        out = {("joints", "joint_left_wheel", "tau"): float(af[n.base.act["left"]]),
+               ("joints", "joint_right_wheel", "tau"): float(af[n.base.act["right"]]),
+               ("joints", "joint_lift", "tau"): float(n.lift.status["force"]),
+               ("joints", "joint_arm", "tau"): float(n.arm.status["force"])}
+        for key in ("wrist_yaw", "wrist_pitch", "wrist_roll"):
+            out[("joints", "joint_" + key, "tau")] = float(af[n.end_of_arm.joints[key].a])
+        for key in ("head_pan", "head_tilt"):
+            out[("joints", "joint_" + key, "tau")] = float(af[n.head.joints[key].a])
+        out[("joints", "joint_gripper", "tau")] = float(fn)
+        out[("grippers", "right", "force_n")] = fn
+        out[("grippers", "right", "effort_pct")] = g.status["effort"]
+        out[("effort_pct", "lift")] = n.lift.status["effort_pct"]
+        out[("effort_pct", "arm")] = n.arm.status["effort_pct"]
+        out[("effort_pct", "left_wheel")] = b["left_wheel"].get("effort_pct", 0.0)
+        out[("effort_pct", "right_wheel")] = b["right_wheel"].get("effort_pct", 0.0)
+        return out
 
     def state(self):
         """Force readings (joint torque tau, grip force force_n, effort percentages) are given as 50 ms moving averages, the raw values
@@ -153,7 +179,7 @@ class Driver:
         return st
 
     def _state_raw(self):
-        m, d, n = self.m, self.d, self.native
+        d, n = self.d, self.native
         b = n.base.status
         body = n.base_body
         joints = {}
@@ -188,9 +214,9 @@ class Driver:
             joints=joints,
             grippers=dict(right=dict(opening_m=opening, force_n=g.status.get("force_n", 0.0), pct=g.status["pos_pct"], effort_pct=g.status["effort"],
                                      stall_overload=g.status["stall_overload"], force_limit_n=g.force_limit_n,
-                                     overload_sentry=dict(enabled=bool(g.overload_sentry), project_default=P.GRIPPER["overload_sentry"],
-                                                          vendor_default=P.GRIPPER["overload_sentry_vendor_default"],
-                                                          sustained_force_n=round(P.GRIPPER["grip_force_max_n"] * P.GRIPPER["stall_max_effort"] / 100.0, 1)))),
+                                     overload_sentry=dict(enabled=bool(g.overload_sentry), project_default=params.GRIPPER["overload_sentry"],
+                                                          vendor_default=params.GRIPPER["overload_sentry_vendor_default"],
+                                                          sustained_force_n=round(params.GRIPPER["grip_force_max_n"] * params.GRIPPER["stall_max_effort"] / 100.0, 1)))),
             ee=dict(right=dict(pos=[float(x) for x in d.xpos[self._ee]], quat=[float(x) for x in quat])),
             contact_guard=dict(lift=n.lift.status["guarded_event"], arm=n.arm.status["guarded_event"], base=b["guarded_event"]),
             effort_pct=dict(lift=n.lift.status["effort_pct"], arm=n.arm.status["effort_pct"],
@@ -212,10 +238,10 @@ class Driver:
             reasons.append(f"a differential-drive base cannot move sideways, vy={vy} executed as 0")
         got = self.native.base.set_velocity(vx, wz)
         self.native.base.push_command()
-        half = P.BASE["wheel_separation_m"] / 2
+        half = params.BASE["wheel_separation_m"] / 2
         avx, awz = (got["v_left"] + got["v_right"]) / 2, (got["v_right"] - got["v_left"]) / (2 * half)
         if got["clipped"]:
-            reasons.append(f"wheel speed exceeds the manufacturer limit {P.BASE['motion']['max'][0]} m/s (each wheel clipped separately, as stretch_body set_velocity does)")
+            reasons.append(f"wheel speed exceeds the manufacturer limit {params.BASE['motion']['max'][0]} m/s (each wheel clipped separately, as stretch_body set_velocity does)")
         self._vel_until = self.d.time + duration
         status = "clipped" if reasons else "accepted"
         return _result(status, "; ".join(reasons), vx=avx, vy=0.0, wz=awz, duration=duration, accel=got["a"])
@@ -248,7 +274,7 @@ class Driver:
             try:
                 positions = list(positions)
             except TypeError:
-                raise ValueError(f"positions must be a list or {{joint name: value}}, got {positions!r}")
+                raise ValueError(f"positions must be a list or {{joint name: value}}, got {positions!r}") from None
             if len(positions) != len(names):
                 raise ValueError(f"{group} has {len(names)} joints {names}, got {len(positions)} values")
             targets = dict(zip(names, positions))
@@ -267,22 +293,22 @@ class Driver:
             x = float(x)
             if name == "joint_lift":
                 lo, hi = n.lift.get_soft_motion_limits()
-                vmax, amax = P.LIFT["motion"]["max"]
+                vmax, amax = params.LIFT["motion"]["max"]
                 v0, a0 = n.lift.vel_m, n.lift.accel_m
             elif name == "joint_arm":
                 lo, hi = n.arm.get_soft_motion_limits()
-                vmax, amax = P.ARM["motion"]["max"]
+                vmax, amax = params.ARM["motion"]["max"]
                 v0, a0 = n.arm.vel_m, n.arm.accel_m
             elif name == "joint_gripper":
                 lo, hi = 0.0, MODEL_MAX_APERTURE
                 g = n.end_of_arm.joints["stretch_gripper"]
-                k = P.GRIPPER["pct_per_rad"] * P.GRIPPER["aperture_per_pct"]
-                vmax, amax = P.GRIPPER["motion"]["max"][0] * k, P.GRIPPER["motion"]["max"][1] * k
+                k = params.GRIPPER["pct_per_rad"] * params.GRIPPER["aperture_per_pct"]
+                vmax, amax = params.GRIPPER["motion"]["max"][0] * k, params.GRIPPER["motion"]["max"][1] * k
                 v0, a0 = g.vel_r * k, g.accel_r * k
             else:
                 key = name[len("joint_"):]
-                lo, hi = P.DXL[key]["range_rad"]
-                vmax, amax = P.DXL[key]["motion"]["max"]
+                lo, hi = params.DXL[key]["range_rad"]
+                vmax, amax = params.DXL[key]["motion"]["max"]
                 j = (n.end_of_arm.joints.get(key) or n.head.joints.get(key))
                 v0, a0 = j.vel_r, j.accel_r
             xc = min(max(x, lo), hi)
@@ -305,8 +331,8 @@ class Driver:
             elif name == "joint_arm":
                 n.arm.move_to(x, v_m=max(v, 1e-6), a_m=a)
             elif name == "joint_gripper":
-                k = P.GRIPPER["pct_per_rad"] * P.GRIPPER["aperture_per_pct"]
-                n.end_of_arm.move_to("stretch_gripper", P.gripper_aperture_to_pct(x), v_r=max(v, 1e-6) / k, a_r=a / k)
+                k = params.GRIPPER["pct_per_rad"] * params.GRIPPER["aperture_per_pct"]
+                n.end_of_arm.move_to("stretch_gripper", params.gripper_aperture_to_pct(x), v_r=max(v, 1e-6) / k, a_r=a / k)
             else:
                 key = name[len("joint_"):]
                 (n.end_of_arm if key.startswith("wrist") else n.head).move_to(key, x, v_r=max(v, 1e-6), a_r=a)
@@ -333,7 +359,7 @@ class Driver:
             reasons.append(f"opening {opening:.4g} m outside [0, {hi:.4g}], clipped to {oc:.4g}")
             opening = oc
         g = self.native.end_of_arm.joints["stretch_gripper"]
-        fmax = P.GRIPPER["grip_force_max_n"]
+        fmax = params.GRIPPER["grip_force_max_n"]
         if force_n is not None:
             f = float(force_n)
             if f < 0 or f > fmax:
@@ -342,10 +368,10 @@ class Driver:
         else:
             f = g.force_limit_n
         # opening 0 = the manufacturer's 'close' (-100, closing past contact, grip force up to the output limit); otherwise converted to a percentage by GripperConversion
-        pct = -100.0 if opening == 0.0 else P.gripper_aperture_to_pct(opening)
+        pct = -100.0 if opening == 0.0 else params.gripper_aperture_to_pct(opening)
         g.move_to(pct)
         # with the manufacturer's gripper overload protection (robot_sentry.stretch_gripper_overload) on: after 0.5 s of holding still it backs off until the output is below 20% of full scale
-        sustained = min(f, fmax * P.GRIPPER["stall_max_effort"] / 100.0) if g.overload_sentry else f
+        sustained = min(f, fmax * params.GRIPPER["stall_max_effort"] / 100.0) if g.overload_sentry else f
         return _result("clipped" if reasons else "accepted", "; ".join(reasons), side=side, opening_m=opening, force_n=f, pct=pct,
                        sustained_force_n=sustained, overload_sentry=g.overload_sentry,
                        note="force_n is converted to a servo output limit with the calibration table for the opening (grip_table.json); at some openings even full output does not reach it, see native.StretchGripper.max_force_at")

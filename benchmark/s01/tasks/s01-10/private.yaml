@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-10
+  title: Switch to the radio
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 1.05
+    - -0.5
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-f64ae2b6-dfef-532c-a915-29b7910f8b21
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-51287493-7da3-59c4-b699-8f02eb0232e1
+  service: S01-10
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b944715-b1e7-5062-bd45-b7e7fc107a95
+  base_seed: 50110
+  episodes: 1

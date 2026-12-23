@@ -2,4 +2,4 @@
 rby1a/, g1/) with build(), a Driver and the maker's native interface. interface.py is the one entry for the four (state() format, emergency
 stop, 50 ms averages); interface.build_lineup / attach_lineup put a robot into a scene; tool_layer.py is the robot tool the model calls;
 hands.py holds the four hands as free-floating grippers."""
-from .interface import NAMES                         # noqa: F401
+from .interface import NAMES

@@ -1,30 +1,27 @@
-"""The starting state of each S01 task on top of the settled room (a task's "setup"), and the private measurements some setups
-give the grader. benchmark/s01/adapter.py applies them; a task picks its setup by scene options in its private.yaml (meta.scene_options):
+"""Scene options for the starting state of each S01 request.
 
     overbed_table_setup: blocked_pendant | breakfast_on_cabinet                        OverbedTable
     glasses_setup: morning | shelf                                                    Glasses
     bedside_setup: tissue_swap                                                        Bedside
     water_service: true                                                               WaterService
     spilled_tea: true                                                                 SpilledTea
-    walker_docked, wheelchair_transfer_start, mobility_stool_at                       Mobility (also the walker and wheelchair measurements)
+    walker_docked, wheelchair_transfer_start, mobility_stool_at                       Mobility
 
 Each setup is a class used as a namespace (its functions are static methods). The helpers several setups share come first.
 """
-import math
 
 import mujoco
 import numpy as np
 from scipy.spatial.transform import Rotation
-
-
 
 # ---------------------------------------------------------------------------------------------- shared helpers
 TABLE_BOARD = "overbed_table_top_c2"          # the overbed table's board (collision geom)
 SERVICE_TABLE = "overbed_table"
 
 
-def move_opening_objects(backend, names, offset):
-    """Translate the real free bodies and clear the velocities left from the settled state; orientation and joints stay."""
+def move_opening_objects(backend, names, offset, forward=True):
+    """Translate the real free bodies and clear the velocities left from the settled state; orientation and joints stay. forward=False:
+    the caller runs the forward pass itself (resolve_overlap's search)."""
     data = backend.data
     for name in names:
         obj = backend.objects[name]
@@ -32,13 +29,16 @@ def move_opening_objects(backend, names, offset):
         data.qpos[start:start + 3] += offset
         speed = obj["dadr"]
         data.qvel[speed:speed + 6] = 0
-    mujoco.mj_forward(backend.model, data)
+    if forward:
+        mujoco.mj_forward(backend.model, data)
 
 
-def penetration(backend, names):
-    """The deepest penetration between this group of objects and any geom outside it (m, negative; 0 when nothing penetrates)."""
+def penetration(backend, names, full=True):
+    """The deepest penetration between this group of objects and any geom outside it (m, negative; 0 when nothing penetrates).
+    full=False runs only the position stage (mj_fwdPosition: kinematics and collision give the same contacts) and leaves the rest of
+    the forward pass to the caller."""
     m, d = backend.model, backend.data
-    mujoco.mj_forward(m, d)
+    (mujoco.mj_forward if full else mujoco.mj_fwdPosition)(m, d)
     mine = {g for n in names for g in backend.objects[n]["geoms"]}
     worst = 0.0
     for i in range(d.ncon):
@@ -57,23 +57,26 @@ def resolve_overlap(backend, names, lift=True, max_shift=0.06, clear=0.001):
     if pen >= -clear:
         return np.zeros(3)
     total = np.zeros(3)
-    if lift:
-        for _ in range(4):
-            step = np.array([0.0, 0.0, -pen + clear])
-            move_opening_objects(backend, names, step)
-            total += step
-            pen = penetration(backend, names)
-            if pen >= -clear:
-                break
+    try:                    # the search runs only the position stage per try (it was a full mj_forward twice per try: 10.6 s of
+        if lift:            # breakfast-table-cabinet's build); one full forward pass at the end leaves the data as before
+            for _ in range(4):
+                step = np.array([0.0, 0.0, -pen + clear])
+                move_opening_objects(backend, names, step, forward=False)
+                total += step
+                pen = penetration(backend, names, full=False)
+                if pen >= -clear:
+                    break
+            return total
+        for r in np.arange(0.005, max_shift + 1e-9, 0.005):
+            for a in np.radians(np.arange(0, 360, 30)):
+                step = np.array([r * np.cos(a), r * np.sin(a), 0.0])
+                move_opening_objects(backend, names, step, forward=False)
+                if penetration(backend, names, full=False) >= -clear:
+                    return step
+                move_opening_objects(backend, names, -step, forward=False)
         return total
-    for r in np.arange(0.005, max_shift + 1e-9, 0.005):
-        for a in np.radians(np.arange(0, 360, 30)):
-            step = np.array([r * np.cos(a), r * np.sin(a), 0.0])
-            move_opening_objects(backend, names, step)
-            if penetration(backend, names) >= -clear:
-                return step
-            move_opening_objects(backend, names, -step)
-    return total
+    finally:
+        mujoco.mj_forward(backend.model, backend.data)
 
 
 def _table_top(backend):
@@ -125,12 +128,14 @@ class OverbedTable:
     TRAY = "tray"
     TRAY_CONTENTS = ("bowl", "plate_small", "spoon")
     BREAKFAST_CABINET_STORAGE = (
-        (("kettle",), (1.61, -1.01, 0.002)),
+        (("kettle",), (1.55, -1.01, 0.002)),     # x 1.55, not 1.61: at 1.61 the kettle stood 42 mm into the floor lamp's base
         (("thermos_flask", "thermos_flask_cork", "thermos_flask_cap"), (1.61, -0.81, 0.002)),
         (("enamel_mug_lidded", "enamel_mug_lid"), (1.68, -2.512, 0.752)),
         # the top there is at 0.741; in_nut_bowl_*: all the dried fruit that fill puts in the bowl (matched by prefix, not by
         # fixed names)
-        (("blue_bowl", "in_nut_bowl_*"), (1.82, -1.742, 0.741)),
+        # kept_in_nut_bowl_*: the full room's names for the same fruit (left behind, they sink into the tray)
+        # z 0.748, not 0.7445: the cabinet top's collision stands higher and at 0.7445 the bowl is 2.4 mm in
+        (("blue_bowl", "in_nut_bowl_*", "kept_in_nut_bowl_*"), (1.82, -1.742, 0.748)),     # about 1 mm above the top (at 0.741 the bowl stood 2.8 mm in)
     )
 
     @staticmethod
@@ -176,7 +181,7 @@ class OverbedTable:
             offset = target - np.array([*(low[:2] + high[:2]) / 2, low[2]])
             supports = {}
             for name in backend.objects:
-                support, gap = backend.support(name)
+                support, gap = backend._opening_support(name)
                 if support != "floor" and abs(gap) < .055:
                     supports[name] = support
             carried = {TABLE}
@@ -225,7 +230,19 @@ class OverbedTable:
             low, high = backend.aabb(anchor)
             offset = np.asarray(target) - np.array([*(low[:2] + high[:2]) / 2, low[2]])
             members = tuple(n for name in group for n in ([k for k in backend.objects if k.startswith(name[:-1])] if name.endswith("*") else [name]) if n in backend.objects)
+            # a prefix ("*") member outside the anchor's footprint (its centre, 5 mm margin) is the overflow of a casual fill
+            # (e.g. in_nut_bowl/walnut, peanut_2, jujube_2), resting on the tray beside the bowl: it moves with the group
+            # (left behind it sinks into the tray) and is then seated on what is under it (moved by the bowl's offset alone it
+            # ends 14-19 mm inside the cabinet top)
+            def _inside(n):
+                lo_, hi_ = backend.aabb(n)
+                c = (lo_[:2] + hi_[:2]) / 2
+                return bool(np.all(c >= low[:2] - 0.005) and np.all(c <= high[:2] + 0.005))
+            starred = {n for name in group if name.endswith("*") for n in backend.objects if n.startswith(name[:-1])}
+            overflow = [n for n in members if n in starred and not _inside(n)]
             move_opening_objects(backend, members, offset)
+            for n in overflow:
+                move_opening_objects(backend, (n,), np.array([0.0, 0.0, OverbedTable.seat_gap(backend, n, gap=0.001, shrink=0.5)]))
             moved_groups.append(members)
         low, high = backend.aabb(TRAY)
         # The tray is 18 mm deeper than the cabinet top and is shifted 25 mm west to leave the plate a margin from the wall.
@@ -234,6 +251,11 @@ class OverbedTable:
         target = np.array([1.7825, 0.210, 0.3412])
         offset = target - np.array([*(low[:2] + high[:2]) / 2, low[2]])
         move_opening_objects(backend, (TRAY,), offset)
+        # backend.aabb is the union of the pieces' rotated bounding boxes: its bottom lies 5-10 mm below the tray's real underside,
+        # by an amount that depends on how the collision is cut into pieces. Seat the real underside 1 mm above the cabinet's
+        # collision top instead (rays down through the tray's footprint, the tray itself excluded).
+        lift = OverbedTable.seat_gap(backend, TRAY, gap=0.001)
+        move_opening_objects(backend, (TRAY,), np.array([0.0, 0.0, lift]))
         tray_low, tray_high = backend.aabb(TRAY)
         tray_xy = (tray_low[:2] + tray_high[:2]) / 2
         # Bowl, plate and spoon each take a corner of the tray, so the plate does not rest on the tray's east rim.
@@ -244,6 +266,34 @@ class OverbedTable:
         OverbedTable.place_dish(backend, "spoon", plate_xy, plate_high[2], "plate_small")
         for members in moved_groups:                            # after the tray has moved: a group that landed on something already there (the mug on the sweets) finds a free spot nearby
             resolve_overlap(backend, members, lift=False)
+
+    @staticmethod
+    def seat_gap(backend, name, gap=0.001, n=7, shrink=1.0):
+        """Vertical move that puts the object's real lowest collision point `gap` above whatever collides below its footprint.
+        shrink < 1: sample only that central fraction of the footprint (an aabb much larger than the real shape reaches over
+        neighbours: the first-aid pouch's reached over the tray and was lifted to the tray's height)."""
+        m, d = backend.model, backend.data
+        o = backend.objects[name]
+        zlow = np.inf
+        for g in o["geoms"]:
+            R = d.geom_xmat[g].reshape(3, 3)
+            if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+                mid = m.geom_dataid[g]
+                V = m.mesh_vert[m.mesh_vertadr[mid]:m.mesh_vertadr[mid] + m.mesh_vertnum[mid]]
+                zlow = min(zlow, float((d.geom_xpos[g] + V @ R.T)[:, 2].min()))
+            else:
+                zlow = min(zlow, float(d.geom_xpos[g][2] - np.abs(R[2]) @ m.geom_aabb[g, 3:]))
+        lo, hi = backend.aabb(name)
+        mid, half = (lo + hi) / 2, (hi - lo) / 2 * shrink
+        top = -np.inf
+        gid = np.full(1, -1, dtype=np.int32)
+        for x in np.linspace(mid[0] - half[0], mid[0] + half[0], n)[1:-1]:
+            for y in np.linspace(mid[1] - half[1], mid[1] + half[1], n)[1:-1]:
+                h = mujoco.mj_ray(m, d, np.array([x, y, hi[2] + 0.03]), np.array([0.0, 0.0, -1.0]), np.array([0, 0, 0, 1, 0, 0], dtype=np.uint8),
+                                  1, int(o["body"]), gid)
+                if h >= 0:
+                    top = max(top, hi[2] + 0.03 - h)
+        return 0.0 if not np.isfinite(top) else float(top + gap - zlow)
 
     @staticmethod
     def place_dish(backend, name, xy, upper_z, support):
@@ -329,6 +379,32 @@ class Glasses:
         ):
             center = drawer + [x, y, -0.0665 + 0.005]       # raised 5 mm so the glasses case and plaster box do not sink into the drawer bottom
             Glasses._put_on(b, name, center, center[2], Rotation.from_euler("z", yaw, degrees=True))
+        Glasses._clear(b, Glasses.CASE)
+
+    @staticmethod
+    def _clear(b, name, tries=3):
+        """Push a placed item horizontally out of whatever loose drawer item it was put into (along the contact normal, depth + 1 mm),
+        at most `tries` times. Example: the settled thermometer in the top drawer reaches 1.9 mm into the case's spot."""
+        m, d = b.model, b.data
+        root = int(m.body_rootid[b.objects[name]["body"]])
+        for _ in range(tries):
+            mujoco.mj_forward(m, d)
+            worst, push = 0.0, None
+            for i in range(d.ncon):
+                c = d.contact[i]
+                r1, r2 = int(m.body_rootid[m.geom_bodyid[c.geom1]]), int(m.body_rootid[m.geom_bodyid[c.geom2]])
+                if root not in (r1, r2) or r1 == r2 or c.dist >= -0.0005 or c.dist >= worst:
+                    continue
+                n = np.array(c.frame[:3]) * (-1.0 if r1 == root else 1.0)      # the frame normal points from geom1 to geom2
+                n[2] = 0.0
+                if np.linalg.norm(n) < 1e-6:
+                    continue
+                worst, push = c.dist, n / np.linalg.norm(n) * (-c.dist + 0.001)
+            if push is None:
+                return
+            q = d.qpos[b.objects[name]["qadr"]:b.objects[name]["qadr"] + 3]
+            q += push
+        mujoco.mj_forward(m, d)
 
     @staticmethod
     def configure(b, setup=None):
@@ -344,9 +420,10 @@ class Glasses:
             raise ValueError("glasses_setup needs the full S01 room")
 
         if setup == "morning":
-            for side in "lr":
-                joint = b.model.joint(f"curtains_drape_{side}_slide")
-                Glasses._set_joint(b, joint, joint.range[1])
+            for panel in "ab":            # kit curtain: closed = every slide segment of the panel at its low end (they are coupled i/K)
+                for k in range(1, 5):
+                    joint = b.model.joint(f"curtains_{panel}_seg{k}_slide")
+                    Glasses._set_joint(b, joint, joint.range[0])
         else:
             Glasses._set_drawer_contents(b)
 
@@ -407,16 +484,33 @@ class Bedside:
         b.reg.regions[Bedside.TISSUE_DRAWER] = dict(body=drawer.name, lo=[-0.42, -0.193, -0.124], hi=[-0.03, 0.193, 0.06])
         # The spare takes the southern part of the deep drawer. The soft first-aid
         # pouch goes to the window table; the other drawer items stay in place.
-        Bedside._put_on(b, "in_bedside_drawer_bottom_01_firstaid_soft", np.array([0.015, -2.19, 0.740]), Rotation.from_euler("z", 90, degrees=True))
+        # placed on the window table at its rest spot, origin z 0.7525 (at 0.747 its lowest piece was 5.1 mm into the table; it rests
+        # about 4 mm deep under its own weight, origin 0.746, measured): put on by its aabb
+        # at a nominal 0.740 it sat 10.2 mm into the table, and seated by rays it was lifted 75-89 mm and fell (its aabb and lowest
+        # point do not describe the soft pouch); test_opening_overlap, final pass
+        Bedside._set_free(b, "in_bedside_drawer_bottom_01_firstaid_soft", np.array([0.0, -2.202, 0.7525]), Rotation.from_euler("z", 90, degrees=True))
+        mujoco.mj_forward(b.model, b.data)
         # Leave clear space for the rubbish on the top; the hearing aids stay in their case in the top drawer. The paper cup moves to
         # the inner side of the top.
         case = b.objects["hearing_aid_case"]
         qadr = case["qadr"]
-        location = b.frame("bedside_table/top_drawer_hearing_case")[0] + np.array([0.0, 0.0, 0.006])   # raised 6 mm so the case and the two hearing aids do not sink into the drawer bottom
+        # raised 6 mm so the case and the two hearing aids do not sink into the drawer bottom; 6 mm east so the case's west
+        # end does not sit 2.1 mm into the nail clipper lying west of it in the same drawer
+        location = b.frame("bedside_table/top_drawer_hearing_case")[0] + np.array([0.006, 0.0, 0.006])
         move_opening_objects(b, ("hearing_aid_case", "hearing_aid_left", "hearing_aid_right"),
                              location - d.qpos[qadr:qadr + 3])
         # 66 mm east of the first choice, where the cup's rim reached the lamp base
         b.reg.frames["bedside_table/spot_s"] = lambda _: (np.array([-1.404, -1.454, .87475]), np.eye(3))
+        # the task puts the crushed paper cup from the wastebasket on spot_s keeping its orientation; settled in the basket it
+        # lies on its side and rolled 63 mm off the spot. It goes there in its authored (standing) orientation, placed here already
+        cup = b.objects.get("in_wastebasket_rubbish_00_paper_cup_crushed")
+        if cup is not None:
+            ca = cup["qadr"]
+            d.qpos[ca + 3:ca + 7] = m.qpos0[ca + 3:ca + 7]
+            d.qvel[cup["dadr"]:cup["dadr"] + 6] = 0.0
+            mujoco.mj_forward(m, d)
+            b.place_object("in_wastebasket_rubbish_00_paper_cup_crushed", "bedside_table/spot_s")   # out of the basket at once: turned
+            # upright in the basket it would sit in the bandage and the paper balls until the task moves it
         # south-east corner of the top for the tissue ball in_pedal_bin_05: 3 cm east of the default spot_se, which overlaps the oximeter (about 3 cm
         # from the edge, measured clear on the real geometry)
         b.reg.frames["bedside_table/spot_se"] = lambda _: (np.array([-1.254, -1.612, .876]), np.eye(3))
@@ -448,46 +542,10 @@ class Bedside:
 
 # ---------------------------------------------------------------------------------------------- water at the bedside, the spilled tea
 class WaterService:
-    """water_service: the overbed table, with everything on it, moved to the bedside (-0.42, -1.18) and braked, the kettle moved off
-    the low cabinet, the water the vacuum flask pours into the lidded cup counted, and a 3.6 s settle before episode time zero.
-    The two private observations (DIRECT_POUR, CUP_SUPPORTED) are read through S01Backend.obs."""
-    WATER_CUP = "lidded_cup"
-    WATER_FLASK = "thermos_flask"
-    SERVICE_POINT = (-0.72, -1.11)
-    DIRECT_POUR = "@s01.flask_to_cup_l"
-    CUP_SUPPORTED = "@s01.cup_supported"
-
-    @staticmethod
-    def cup_supported(backend):
-        """True when the table top actually carries the cup's base and the cup has come to rest after being put down."""
-        cup = backend.objects[WaterService.WATER_CUP]
-        speed = backend.data.qvel[cup["dadr"]:cup["dadr"] + 6]
-        if np.linalg.norm(speed[:3]) > 0.02 or np.linalg.norm(speed[3:]) > 0.15:
-            return False
-        m, d = backend.model, backend.data
-        cup_base = {g for g in cup["geoms"] if m.geom_bodyid[g] == cup["body"]}
-        board = m.geom(TABLE_BOARD).id
-        upward_load = 0.0
-        force = np.zeros(6)
-        for i in range(d.ncon):
-            contact = d.contact[i]
-            a, b = map(int, contact.geom)
-            if a == board and b in cup_base:
-                normal_z = float(contact.frame[2])
-            elif b == board and a in cup_base:
-                normal_z = -float(contact.frame[2])
-            else:
-                continue
-            if normal_z < 0.7:
-                continue
-            mujoco.mj_contactForce(m, d, i, force)
-            upward_load += force[0] * normal_z
-        weight = m.body_subtreemass[cup["body"]] * abs(m.opt.gravity[2])
-        return bool(weight > 0.0 and upward_load >= 0.5 * weight)
+    """Move the bedside table and its contents, then settle the opening."""
 
     @staticmethod
     def prepare(backend):
-        WATER_CUP = WaterService.WATER_CUP
         # The bed handset is not needed here and stays hooked on the bed rail, where it is stable in the settled room. (The top
         # drawer of the bedside table already holds 13 small items; the 32 cm handset does not fit in it.)
 
@@ -508,22 +566,9 @@ class WaterService:
         # east wall.
         low, high = backend.aabb("kettle")
         backend.cabinet_clear_xy = (low[:2] + high[:2]) / 2
-        offset = np.array([1.61, -1.01, 0.002]) - np.r_[backend.cabinet_clear_xy, low[2]]
+        offset = np.array([1.55, -1.01, 0.002]) - np.r_[backend.cabinet_clear_xy, low[2]]     # clear of the floor lamp (was 1.61)
         move_opening_objects(backend, ("kettle",), offset)
 
-        # Count only the water from this flask that the target cup actually catches; overflow from a full cup is not counted.
-        field = backend.sim.fields["liquid"]
-        stream = field.stream
-        backend.direct_pour = 0.0
-
-        def record_stream(pos, liters, temp_c=22.0, source=None, **kwargs):
-            before = field.s["c"][WATER_CUP]["V"]
-            received_by = stream(pos, liters, temp_c, source=source, **kwargs)
-            if source == "thermos" and received_by == WATER_CUP:
-                backend.direct_pour += max(0.0, field.s["c"][WATER_CUP]["V"] - before)
-            return received_by
-
-        field.stream = record_stream
         backend.play_opening = lambda: WaterService.play_opening(backend)
 
     @staticmethod
@@ -547,7 +592,7 @@ class WaterService:
             backend.step()
             if on_step is not None:
                 on_step((tick + 1) * backend.dt)
-        if backend.resident_state()["posture"] != "semi":
+        if backend.resident.state()["posture"] != "semi":
             raise RuntimeError("water service setup: the resident is not semi-reclined after the opening settle")
         backend.drain_events()
 
@@ -563,45 +608,8 @@ class SpilledTea:
 
 # ---------------------------------------------------------------------------------------------- walking and the wheelchair
 class Mobility:
-    """Private S01 mobility task geometry and opening state: the walk to the window, the walker docked in front of him
-    (walker_docked), the wheelchair at the bed-transfer spot (wheelchair_transfer_start), the stool with his belongings
-    (mobility_stool_at: a frame)."""
-    # North of the bed, through the east aisle, and then west of the window table.
-    WALK_WINDOW_PATH = ((-0.60, 0.18), (-0.125, 0.90), (0.675, 0.95),
-                        (1.025, 0.05), (0.875, -1.50), (0.80, -1.58))
-    WALK_OBSTACLES = ("paper_ball0", "slipper_left")
-    TRANSFER_OBSTACLES = ("wooden_stool", "briefcase")
-    TRANSFER_REGIONS = ("floor/wheelchair_approach", "floor/bed_transfer", "floor/entry_door", "floor/bath_door")
-    # the seated resident and the walker / wheelchair
+    """Walker, stool and wheelchair placement for the seated resident."""
     WALKER_STAND_OFF_M = 0.13        # his ankle midpoint sits this far behind the walker's origin when it is docked in front of him
-    WALKER_DOCK_TOL_M = 0.22         # "in front of him within reach": the walker's origin within this of the docked pose ...
-    WALKER_DOCK_TOL_DEG = 25.0       # ... and its heading within this (the same tolerances the stand-up check used)
-
-    @staticmethod
-    def walker_path_clear(backend):
-        path = np.asarray(Mobility.WALK_WINDOW_PATH)
-        starts = path[:-1]
-        segments = path[1:] - starts
-        lengths_sq = np.einsum("ij,ij->i", segments, segments)
-        for name in Mobility.WALK_OBSTACLES:
-            lo, hi = backend.aabb(name)
-            center = (lo[:2] + hi[:2]) / 2
-            radius = np.linalg.norm(hi[:2] - center)
-            t = np.clip(np.einsum("ij,ij->i", center - starts, segments) / lengths_sq, 0, 1)
-            distance = np.linalg.norm(center - (starts + t[:, None] * segments), axis=1)
-            if lo[2] < 0.25 and np.any(distance < 0.35 + radius):
-                return False
-        return True
-
-    @staticmethod
-    def transfer_path_clear(backend):
-        for name in Mobility.TRANSFER_OBSTACLES:
-            lo, hi = backend.aabb(name)
-            for region in Mobility.TRANSFER_REGIONS:
-                limits = backend.region(region)
-                if np.all(hi > limits["lo"]) and np.all(lo < limits["hi"]):
-                    return False
-        return True
 
     @staticmethod
     def stage_loaded_stool(backend, frame):
@@ -611,7 +619,9 @@ class Mobility:
         start = backend.data.qpos[qa:qa + 3].copy()
         backend.place_object("wooden_stool", frame)
         delta = backend.data.qpos[qa:qa + 3] - start
-        for name in ("newspaper1", "yarn_ball", "beanie"):
+        for name in ("newspaper1", "beanie", "grip_dynamometer_dial"):   # the ball of yarn that used to lie on it is no longer in the room
+            if name not in backend.objects:
+                continue
             item = backend.objects[name]
             qa, va = item["qadr"], item["dadr"]
             backend.data.qpos[qa:qa + 3] += delta
@@ -643,18 +653,6 @@ class Mobility:
         data.qpos[a + 3:a + 7] = Rotation.from_euler("z", want[2]).as_quat(scalar_first=True)
         data.qvel[v:v + 6] = 0
         mujoco.mj_forward(model, data)
-
-    @staticmethod
-    def walker_in_front(backend):
-        """The walker stands in front of the seated resident within reach (docked pose within WALKER_DOCK_TOL_*)."""
-        m, d = backend.model, backend.data
-        if backend.resident_state()["posture"] not in ("edge", "armchair", "wheelchair"):
-            return False
-        want = Mobility.walker_dock_pose(m, d)
-        b = m.body("walker_cross_frame").id if "walker" not in backend.objects else backend.objects["walker"]["body"]
-        pos, yaw = d.xpos[b], Mobility._yaw(d.xmat[b])
-        dyaw = abs((yaw - want[2] + np.pi) % (2 * np.pi) - np.pi)
-        return bool(np.linalg.norm(pos[:2] - want[:2]) <= Mobility.WALKER_DOCK_TOL_M and np.degrees(dyaw) <= Mobility.WALKER_DOCK_TOL_DEG)
 
     @staticmethod
     def seat_at_transfer_start(model, data, resident, xy=(0.0102, 0.4357), yaw_deg=255.0):

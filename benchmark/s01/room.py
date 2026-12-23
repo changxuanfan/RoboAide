@@ -12,22 +12,37 @@ joints, and the worn nasal cannula of the semi-reclined opening.
 
 Data read at run time, in benchmark/s01/data/:
     layout.json        the contents of the room (above)
-    room_state.json    one key per posture (lying, semi, edge, armchair, wheelchair): {joint: [qpos0 at settling time, settled qpos]};
-                       and "cords": the opening joint angles of the two power cords and which socket each plug starts in
+    room_state.json    one key per posture (lying, semi, edge, armchair, wheelchair): {joint: [qpos0 at settling time, settled qpos]}
     selfcollide.json   which parts of one object do not collide with each other (roboaide/physics/selfcollide.py)"""
-from roboaide import paths
+import json
 import os
 import re
-import json
-import numpy as np
-from scipy.spatial.transform import Rotation as R
-from roboaide.physics.asset import Asset
-from roboaide.physics import selfcollide as SC
 from pathlib import Path
+
+import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation
-from benchmark.s01 import specs
+from scipy.spatial.transform import Rotation as R
 
+from benchmark.s01 import specs
+from benchmark.shared.care import BED_DECK0 as BED_DECK0
+from benchmark.shared.care import BED_HEIGHT as BED_HEIGHT
+from benchmark.shared.care import BED_TOP as BED_TOP
+from benchmark.shared.care import BED_TOP_ABOVE_DECK as BED_TOP_ABOVE_DECK
+from benchmark.shared.care import BED_Y as BED_Y
+from benchmark.shared.care import OPENINGS as OPENINGS
+from benchmark.shared.care import ROOM_STATE as ROOM_STATE
+from benchmark.shared.care import WC_LOCK as WC_LOCK
+from benchmark.shared.care import CareScene as CareScene
+from benchmark.shared.care import _published_opening as _published_opening
+from benchmark.shared.care import make_resident as make_resident
+from benchmark.shared.care import pose_wheelchair as pose_wheelchair
+from benchmark.shared.care import resident_stepper as resident_stepper
+from benchmark.shared.care import room_state as room_state
+from benchmark.shared.care import set_wheelchair as set_wheelchair
+from benchmark.shared.care import settled as settled
+from roboaide import paths
+from roboaide.physics.asset import Asset
 
 # Room dimensions of S01 (metres).
 # x east-west, y north-south (5.4 long), window in the south wall, entry door in the north wall. The bedroom is 3.8 m wide
@@ -40,124 +55,21 @@ TW = 0.2                      # outer wall thickness
 WIN = dict(x=(-0.9, 0.9), z=(0.9, 2.2))                 # window in the south wall
 DOOR = dict(x=(0.6, 1.6), h=2.1)                        # entry door in the north wall, hinge on the east side (x=1.6), opens inward
 BATH2 = dict(x=(-5.5, -2.0), y=(-0.3, 2.7), h=2.40)   # clear space of the bathroom, outside the west wall; ceiling 2.40 m
-BATH2_DOOR = dict(y=(1.40, 2.60), h=2.1)            # bathroom door in the west wall, 1.2 m sliding door, the leaf slides south inside the bathroom
+BATH2_DOOR = dict(y=(1.40, 2.60), h=2.1)            # bathroom door in the west wall, 1.2 m opening for the hinged bathroom door
 
 
 HDRI_DIR = os.path.join(paths.LIBRARY, "polyhaven", "hdris")
 
 
-class Scene:
-    """What MuJoCo and Blender each need of a room, collected row by row."""
+class Scene(CareScene):
+    """Add the care room's lite placement and procedural layout steps."""
 
     def __init__(self, meta_equality=False):
-        self.meta_equality = meta_equality
+        super().__init__(meta_equality)
         self.task_objects = TASK_OBJECTS + FX_TASK_OBJECTS
-        self.world, self.mesh, self.contact, self.looks, self.used = "", "", "", [], {}
-        self._seen = set()
-        self.equality = ""
-        self.actuator = ""
-        self.info = {}
 
-    @property
-    def equality(self):
-        return self._equality
-
-    @equality.setter
-    def equality(self, value):
-        """Scene.put already adds an object's own equalities from its meta; when other code (the resident library, test benches) appends
-        the same text again with +=, the elements already present are dropped one by one so that duplicate names do not break
-        compilation."""
-        old = getattr(self, "_equality", "")
-        if old and value.startswith(old):
-            add = value[len(old):]
-            parts = re.findall(r"<[a-z]+\b[^<>]*/>", add)
-            if parts and "".join(parts) == re.sub(r">\s+<", "><", add.strip()):
-                value = old + "".join(p for p in parts if p not in old)
-        self._equality = value
-
-    def settled_poses(self):
-        """The settled poses of this state's free bodies, {root body name: pose}; empty when room_state.json has none for it."""
-        if not hasattr(self, "_settled"):
-            d = settled(getattr(self, "state", "lying"))
-            self._settled = {k[:-5]: q for k, (init, q) in d.items() if k.endswith("_free") and len(q) == 7}
-        return self._settled
-
-    def put(self, a, xy=(0, 0), yaw=0.0, z=0.0, fixed=True, mass=None, prefix=None, raw=False, pose=None, collide=True):
-        """Place an object: a is its name or an Asset, prefix the name of this instance (the object's name when left out).
-        raw=True places by the asset's own origin, otherwise its bounding box rests on z. pose=[x, y, z, qw, qx, qy, qz] gives the
-        root body's pose directly (things laid down, e.g. scissors lying flat). collide=False: its collision shapes touch nothing.
-        Returns the top height."""
-        rp = None
-        n0 = len(self.world)
-        if isinstance(a, str):
-            a = Asset(a)
-        roots = [k for k, b in a.meta["bodies"].items() if not b["parent"]]
-        if mass is not None and len(roots) > 1 and self.meta_equality:      # only in the whole room (s01.build); test benches unchanged
-            # Objects with several root bodies (loose lids, stand-ins of screw caps): the body masses in the description are checked against
-            # the real objects and include the stand-in cap; scaling to the scene's total mass would scale lid, stand-in and bottle
-            # together, so these objects always use the meta masses
-            mass = None
-        if pose is not None:
-            rp = {(prefix or a.name) + "_" + roots[0]: list(pose)}
-            if len(roots) > 1:                                 # loose lids (several root bodies): the other roots follow with their pose relative to the first root in the asset
-                T0 = np.eye(4)
-                T0[:3, :3] = R.from_quat(pose[3:7], scalar_first=True).as_matrix()
-                T0[:3, 3] = pose[:3]
-                Tr = T0 @ np.linalg.inv(np.array(a.meta["bodies"][roots[0]]["T_world"]))
-                for k in roots[1:]:
-                    Tk = Tr @ np.array(a.meta["bodies"][k]["T_world"])
-                    rp[(prefix or a.name) + "_" + k] = [*Tk[:3, 3], *R.from_matrix(Tk[:3, :3]).as_quat(scalar_first=True)]
-        if getattr(self, "lite", False) and not fixed:
-            nm = prefix or (a if isinstance(a, str) else a.name)
-            if not nm.startswith(self.task_objects):
-                fixed = True                                   # lite mode: only things the tasks use stay movable
-                rp = self.settled_poses() or rp                # fixed at the settled pose of the full mode, so it matches the things that still move
-        if raw:
-            frag = a.body_xml(pos=(xy[0], xy[1], z), yaw=yaw, fixed=fixed, prefix=prefix, mass=mass, root_pose=rp)
-        else:
-            frag = a.placed(xy, yaw=yaw, z=z, fixed=fixed, mass=mass, prefix=prefix, root_pose=rp)
-        self.world += frag
-        if a.name not in self._seen:
-            self.mesh += a.asset_xml
-            self._seen.add(a.name)
-        self.used[prefix or a.name] = a
-        self.info[prefix or a.name] = dict(asset=a.name, mass=mass, fixed=fixed, z=float(z), xy=[float(xy[0]), float(xy[1])])
-        self.contact += a.contact_xml()
-        eq = a.meta.get("equality")
-        if eq and self.meta_equality and not re.search(r"\{(?!P\})[A-Z]+\}", eq):
-            # An object's own equalities (bed rail parallelogram, welds of slip-on and snap lids, the pedal bin and nail clipper
-            # linkages, wheelchair folding, ...) enter the scene with it. Those with placeholders other than {P} (the cannula's {M},
-            # {A}) need scene-specific substitution and are still added by the code that places them. Added only when meta_equality
-            # is true (s01.build sets it); test benches build their own Scene() and add meta equalities by hand, so it is off by
-            # default to avoid duplicate names
-            self.equality += eq.replace("{P}", (prefix or a.name) + "_")
-        # Parts of the same object collide by default, except the pairs computed per object in benchmark/s01/data/selfcollide.json;
-        # parent-child parts that must block each other (lid on box, battery door on base) get explicit pairs. The rules and the
-        # generation are in roboaide/physics/selfcollide.py
-        self.contact += SC.contact_xml(a, prefix or a.name, fixed=fixed, body_xml=frag)
-        self.looks.extend(a.look_assets())
-        from . import soft as s01_soft
-        s01_soft.after_put(self, a, prefix)              # wheelchair cushion / pillow -> spring columns
-        if not collide:                                  # a look only: its collision shapes touch nothing
-            self.world = self.world[:n0] + self.world[n0:].replace('group="3"', 'group="3" contype="0" conaffinity="0"')
-        return z + float(a.bounds[1][2] - a.bounds[0][2])
-
-    def camera(self, name, pos, target, fovy=60):
-        """A named camera at pos that looks at target."""
-        self.world += (f'<body name="camera_target_{name}" pos="{target[0]} {target[1]} {target[2]}"/>'
-                       f'<camera name="{name}" pos="{pos[0]} {pos[1]} {pos[2]}" mode="targetbody" target="camera_target_{name}" fovy="{fovy}"/>')
-
-    def add(self, row):
-        """Add one row of the layout table: an object, a camera, a piece of model text, or a step done by code (STEPS)."""
-        if "object" in row:
-            self.put(row["object"], tuple(row.get("xy", (0.0, 0.0))), row.get("yaw", 0.0), row.get("z", 0.0), row.get("fixed", True), row.get("mass"),
-                     row.get("name"), row.get("raw", False), row.get("pose"), row.get("collide", True))
-        elif "camera" in row:
-            self.camera(row["camera"], row["pos"], row["target"], row["fovy"])
-        elif "xml" in row:
-            setattr(self, row["into"], getattr(self, row["into"]) + row["xml"])
-        else:
-            STEPS[row["step"]](self)
+    def step_row(self, row):
+        STEPS[row["step"]](self)
 
 
 # Nursing bed (a low-entry bed modelled on the Burmeier Dali low entry): the lift joint bed_height has range [-0.15, 0.25], deck
@@ -170,24 +82,59 @@ class Scene:
 # Opening bed height (lift joint value). Measured sitting on the bed edge in a small scene (dynamic resident released for 3 s,
 # mattress top under the pelvis minus the penetration, weighted by support force): height -0.1006 gives a seat of 0.4361 m
 # (penetration 0.1-0.3 mm); -0.100 -> deck 0.280 m, seat about 0.437 m. Above the tilt interlock -0.125.
-BED_HEIGHT = -0.100
-BED_DECK0 = 0.38        # deck height at height = 0 (measured)
-BED_TOP_ABOVE_DECK = 0.157      # empty bed, sections flat: mattress top above the deck (measured 0.1569 mid-bed, 0.1565 at the edge)
-BED_TOP = BED_DECK0 + BED_TOP_ABOVE_DECK + BED_HEIGHT     # height of the mattress surface (empty bed, sections flat)
 BED_TILT_MIN_HEIGHT = -0.125     # tilt interlock: below this height a ±12° tilt of the four deck sections hits the floor; tilting only at height >= this
 BED_X_SHIFT = -0.0315            # the low bed's smaller casters move the bbox x upper bound to 1.168 (from 1.231); Scene.put places by bbox centre, so this keeps
-BED_Y = -0.5           # the bed's centre line; the head end is against the west wall
 # The ceiling lamps: the main lamp on the bedroom's centre line, two identical 12 W lamps over the 3.8 m entry (one alone would leave
 # its west end at about 25 lx).
 LAMPS = [(0.1, -0.9), (0.6, 2.0), (-1.0, 2.0)]
 
 
 QUILT_CONTYPE_RIGID = 4      # the shaped quilt of the plain tier: does not collide with the resident (see where the quilt is placed)
+# Collision depth of the shell (soft-contact audit): Asset makes each shell triangle a 4 mm prism, and with the shell's soft contact
+# (solref 0.01) a 0.5 kg book dropped from 0.3 m (2.4 m/s) sinks 5-10 mm on impact: 18/20 such drops went more than the 4 mm through
+# the shell (median 34 mm, up to 168 mm). Each prism's inner face is moved QUILT_SHELL_DOWN_M further in (QuiltShellAsset), so it is
+# 24 mm deep: 0/20 through (deepest 22 mm). The outer faces, the look and the rest heights of things on the quilt are unchanged.
+# Everything inside or under the shell is excluded from it (bed, pillow, spring columns) or does not touch it (the resident).
+QUILT_SHELL_DOWN_M = 0.020
+# Shell friction for outside things (the audit's proposal): sliding 0.8 (holds up to 38.7 deg) and a rolling lever of 1 cm with condim 6,
+# the sink-in resistance of a soft quilt (Crr about 0.25 for a 4 cm mug). Real fabric on fabric or ceramic is 0.5-0.6; the extra stands
+# in for the cloth's give that a rigid shell lacks. Measured: a mug set on parts up to 30 deg stays (as before); on the flanks steeper than
+# about 35 deg it still slides off (6/12 drops, 7/12 before).
+QUILT_SHELL_FRICTION = 0.8
+QUILT_SHELL_ROLL_M = 0.01
+
+
+class QuiltShellAsset(Asset):
+    """The shaped quilt asset with deeper collision pieces. The shell is a closed surface (the quilt's top, bottom and hem, about 30 mm
+    apart) and Asset makes each triangle a prism +-2 mm about it. Here each prism keeps its outer face (the surface things rest on and
+    the look) and its inner face moves QUILT_SHELL_DOWN_M further in, along the triangle's inward normal: under the top it reaches down
+    into the quilt's thickness, under the hem sideways. Same mesh names, piece count and geoms as Asset; only the pieces' vertices differ."""
+
+    @property
+    def asset_xml(self):
+        shells = {k: b.pop("collision_shell") for k, b in self.meta["bodies"].items() if b.get("collision_shell")}
+        try:
+            parts = [Asset.asset_xml.fget(self)]
+        finally:
+            for k, shell in shells.items():
+                self.meta["bodies"][k]["collision_shell"] = shell
+        for name, shell in shells.items():
+            tri = np.asarray(shell["vertices"], dtype=float)[np.asarray(shell["triangles"], dtype=int)]
+            normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+            normals /= np.linalg.norm(normals, axis=1)[:, None]
+            # consistently wound closed surface: the sign of the enclosed volume says whether the normals point out
+            normals *= np.sign(np.einsum("ij,ij->", tri[:, 0], normals)) or 1.0
+            half = shell["thickness_m"] / 2.
+            outer = tri + (half * normals)[:, None]
+            inner = tri - ((half + QUILT_SHELL_DOWN_M) * normals)[:, None]
+            for i, prism in enumerate(np.concatenate((inner, outer), axis=1)):
+                vertices = " ".join(f"{v:.7f}" for v in prism.ravel())
+                parts.append(f'<mesh name="{self.name}_{name}_shell{i}" vertex="{vertices}" maxhullvert="6"/>')
+        return "".join(parts)
 
 
 def place_bed(S):
-    """Nursing bed, mattress and pillow, shared by the whole room (furniture) and the resident's small scene
-    (roboaide.resident.body.bench_scene): bed height, bed offset (BED_X_SHIFT), the lift frame moved down to the opening height with
+    """Nursing bed, mattress and pillow, shared by the whole room (furniture) and the resident's small scene. Bed height, bed offset (BED_X_SHIFT), the lift frame moved down to the opening height with
     its ref set, the section holds and the semi-recline pillow are all here and nowhere else.
     Mattress: the plain tier (spring columns on the bed sections, s01_soft.add_mount_proxies). S.state must be set."""
     n0 = len(S.world)
@@ -215,13 +162,13 @@ def place_bed(S):
     # LA 24; see drives.height in the meta)
     S.actuator += S.used["bed"].meta["drives"]["height"]["actuator_xml"].replace("{P}", "bed_")
     S.actuator += bed_hold_xml("bed")              # position holds of backrest, knee, calf board, overall tilt and rails (BED_HOLDS, shared with the tests)
-    from . import soft as s01_soft
-    s01_soft.add_mount_proxies(S, S.state, ["mattress"])
+    from benchmark.shared import soft
+    soft.add_mount_proxies(S, S.state, ["mattress"])
     if S.state == "semi":
         # The semi-recline pillow is a free top-level body lying on the backrest's spring surface and
         # follows the bed by contact and friction, so lowering the backrest with the resident no longer jams it against the headboard.
         S.put("pillow", (X[0] + 0.04 + 0.33, BED_Y), z=BED_TOP + 0.004, fixed=False, mass=0.6, prefix="pillow")
-        s01_soft.move_semi_pillow(S, SEMI_DEG)
+        soft.move_semi_pillow(S, SEMI_DEG)
     else:
         S.put("pillow_dented" if S.state == "lying" else "pillow", (X[0] + 0.04 + 0.33, BED_Y),
               z=BED_TOP + 0.004, fixed=False, mass=0.6, prefix="pillow")
@@ -233,7 +180,7 @@ def place_quilts(S):
     B = Asset
     quilt_name = STATES[S.state][1]
     nq = len(S.world)
-    S.put(B(quilt_name), z=BED_HEIGHT, raw=True, prefix="quilt")      # the quilt is shaped for the bed at height = 0: the whole quilt goes down with the bed by BED_HEIGHT
+    S.put(QuiltShellAsset(quilt_name), z=BED_HEIGHT, raw=True, prefix="quilt")      # the quilt is shaped for the bed at height = 0: the whole quilt goes down with the bed by BED_HEIGHT
     # The shaped quilt of the plain tier exerts no force on the resident. It is a rigid shell fixed in the world (1400 convex pieces
     # 4 mm thick), not a 2 kg quilt: the resident's body has weight and moves, and the shell would clamp him between quilt and mattress
     # (lying flat, 1.1-1.2 kN between spine and shell; trapped fingers diverge within a few steps). So the shell only takes outside
@@ -241,12 +188,16 @@ def place_quilts(S):
     # the shell contype 4 and conaffinity 1: no contact with the resident either way, normal contact with ordinary objects (1, 1).
     # Known simplification: the resident moving under the quilt passes through its look (a flex quilt exists only in the offline tools).
     S.world = S.world[:nq] + S.world[nq:].replace('group="3" ', f'group="3" contype="{QUILT_CONTYPE_RIGID}" conaffinity="1" ')
+    def _shell_contact(g):                      # the shell's own friction (QUILT_SHELL_FRICTION, QUILT_SHELL_ROLL_M)
+        roll = f'{QUILT_SHELL_ROLL_M:g}" condim="6' if QUILT_SHELL_ROLL_M else g.group(3)
+        return f'{g.group(1)} friction="{QUILT_SHELL_FRICTION:g} {g.group(2)} {roll}"'
+    S.world = S.world[:nq] + re.sub(r'(<geom name="quilt_quilt_shell\d+"[^>]*?) friction="[^ "]+ ([^ "]+) ([^ "]+)"', _shell_contact, S.world[nq:])
     # The shaped quilt's contact surface is for outside objects. The bed and pillow below are already baked into its shape.
     for asset in ("bed", "pillow"):
         for body in S.used[asset].meta["bodies"]:
             S.contact += f'<exclude body1="quilt_quilt" body2="{asset}_{body}"/>'
-    from . import soft as s01_soft
-    S.contact += s01_soft.quilt_excludes(S)       # spring columns (mattress, pillow) are separate bodies: exclude them from the quilt shell too
+    from benchmark.shared import soft
+    S.contact += soft.quilt_excludes(S)       # spring columns (mattress, pillow) are separate bodies: exclude them from the quilt shell too
     # the other two quilts are placed too, hidden and without collision by default: the renderer switches between them by stage
     # (see quilt_for and look["hidden"])
     for q in sorted({v[1] for v in STATES.values()} - {quilt_name}):
@@ -254,14 +205,6 @@ def place_quilts(S):
         alternate.meta["bodies"]["quilt"].pop("prims", None)
         alternate.meta["bodies"]["quilt"].pop("collision_shell", None)
         S.put(alternate, z=BED_HEIGHT, raw=True, prefix="alt" + q)
-
-
-def _published_opening(resident, state):
-    """The resident in the published settled opening of `state` (joints.apply_opening; a missing or mismatching file is an
-    error), pose frozen."""
-    from roboaide.resident import joints as _j2
-    _j2.apply_opening(resident, state)
-    resident.freeze()
 
 
 def pose_lying(resident):
@@ -286,7 +229,9 @@ WALKER_FOLDED_PARK_EAST_M = 0.015
 #   the bed; going out and to the bathroom both start here. Far from walls, doorway and curtains (>= 0.7 m); 0.76 m of passage is
 #   left west to the doorway (for the walker and for the robot going to the bathroom). The hands' return stroke when someone pushes
 #   the wheels himself reaches walls and curtains, so the park is at least 0.25 m from them.
-WHEELCHAIR_XY, WHEELCHAIR_YAW = (-0.45, 1.62), -90.0
+# Clear of S04's hinged bathroom door: 0.23 m further east than -0.45, so the chair's right footplate is out of the door
+# leaf's sweep with the lever margin (hinge -1.80, 2.60, leaf 1.144 m + 0.05 m, 0-92 deg; the footplate was 1.045 m from the hinge)
+WHEELCHAIR_XY, WHEELCHAIR_YAW = (-0.22, 1.62), -90.0
 # Wheelchair state: in the free space between window and bed, between the bedside table and the overbed table, facing east (the TV
 # in view); 0.55 m from the curtains, 0.17 m from the bed, about 0.9 m of free space ahead (east), then north into the passage at
 # the foot of the bed, so the occupant can wheel out unaided.
@@ -330,14 +275,6 @@ def bed_hold_xml(prefix="bed", holds=None):
 def pose_armchair(resident):
     """Sitting in the armchair north of the bed, facing east (published opening armchair)."""
     _published_opening(resident, "armchair")
-
-
-def pose_wheelchair(resident):
-    """Sitting in the wheelchair (published opening wheelchair, placed relative to the wheelchair itself, so it also works after the
-    robot has pushed the wheelchair elsewhere)."""
-    import mujoco
-    mujoco.mj_kinematics(resident.model, resident.data)
-    _published_opening(resident, "wheelchair")
 
 
 def pose_armchair_scene(resident):
@@ -407,56 +344,7 @@ def set_bed(model, data, cfg):
             data.ctrl[aid] = val
 
 
-def set_wheelchair(model, data, state):
-    """The wheelchair's initial configuration in this state (wheelchair; all joints at 0 is unfolded, both brakes off, armrests
-    down, footrests down, footrest hangers locked forward, anti-tip bars down).
-    - Unoccupied and parked (lying, semi-reclined, bed edge, armchair): both brakes locked (lever 53°, self-locking past dead centre;
-      brake shoe compressed 5.09 mm, as measured on the bench once locked), everything else 0.
-    - Wheelchair: both feet on the footrests (down), brakes off, since he propels the hand rims himself; locking the brakes and
-      flipping the footrests is the robot's job, done by the task opening or the robot.
-    The settled file holds the joint values after placing as here and resting 6 seconds.
-    The brake angles are also written into model.qpos0 (this model's initial values): mj_resetData returns the locked state too,
-    the settled file is checked against it, and the room checks do not mistake a locked brake for a joint knocked open.
-
-    Note: MuJoCo hinge and slide joints use qpos - qpos0 in the kinematics (qpos0 is the joint's reference position ref), so
-    changing only qpos0 moves the part's zero: with qpos0 = 53°, qpos = 53° would put the lever geometrically at the released 0°,
-    the shoe 5 mm from the tyre, and the brake could not lock. So together with qpos0 the body's pose in its parent is rotated about
-    the joint axis (moved along it for a slide joint) by the same amount: the kinematics stay exactly as before and only the initial
-    value changes. The correction is by the increment of qpos0, so any number of calls is correct (calling again on a state change
-    restores it)."""
-    import mujoco
-    if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "wheelchair_frame_r") < 0:
-        return
-    from scipy.spatial.transform import Rotation as _R
-
-    def set_ref(jname, target):
-        j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jname)
-        if j < 0:
-            return
-        a, b = model.jnt_qposadr[j], model.jnt_bodyid[j]
-        delta = float(target) - float(model.qpos0[a])
-        if abs(delta) > 1e-12:
-            Rb = _R.from_quat(model.body_quat[b], scalar_first=True)
-            n = Rb.apply(model.jnt_axis[j])                       # joint axis (parent body coordinates)
-            if model.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE:
-                p = model.body_pos[b] + Rb.apply(model.jnt_pos[j])  # a point on the joint axis (parent body coordinates)
-                Rd = _R.from_rotvec(n * delta)
-                model.body_pos[b] = p + Rd.apply(model.body_pos[b] - p)
-                model.body_quat[b] = (Rd * Rb).as_quat(scalar_first=True)
-            elif model.jnt_type[j] == mujoco.mjtJoint.mjJNT_SLIDE:
-                model.body_pos[b] = model.body_pos[b] + n * delta
-            else:
-                raise ValueError(jname)
-            model.qpos0[a] = target
-        data.qpos[a] = target
-
-    for s in "lr":
-        j = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"wheelchair_brake_{s}")
-        locked = state != "wheelchair"
-        set_ref(f"wheelchair_brake_{s}", float(model.jnt_range[j][1]) if (locked and j >= 0) else 0.0)
-        # when locked the shoe is also set to its locked compression (5.09 mm measured on the bench): left at 0 it would start about
-        # 5 mm inside the tyre
-        set_ref(f"wheelchair_shoe_{s}", 0.00509 if locked else 0.0)
+# locked brake (design A toggle, lever at its 53 deg stop): shoe arm angle (rad) and pad compression (m), measured on a brake bench
 
 
 # state -> (posing function, which quilt, bed joint targets)
@@ -492,23 +380,6 @@ def hold(model, data):
             data.ctrl[at] = 0.0
 
 
-ROOM_STATE = os.path.join(paths.ROOT, "benchmark", "s01", "data", "room_state.json")      # settled positions per posture, cord routes
-
-
-def room_state(key):
-    """One top-level entry of room_state.json (a posture name or "cords"); empty when the file or the entry is missing.
-    Reads the module-level ROOM_STATE at call time, so a tool can point it at its own copy."""
-    if not os.path.exists(ROOM_STATE):
-        return {}
-    with open(ROOM_STATE) as f:
-        return json.load(f).get(key, {})
-
-
-def settled(state):
-    """The settled positions of `state`: {joint name: [qpos0 when it was settled, settled qpos]} (7 numbers for a free body)."""
-    return room_state(state)
-
-
 def apply_settled(model, data, state):
     """Set the positions found by settling offline as the initial positions.
     Each object is checked on its own: its entry is used only if its placement in the scene is the one it was settled from, so a
@@ -535,10 +406,13 @@ def _seat_props_on_quilt(model, data):
     """Small items on the bed start settling from the actual quilt surface instead of the mattress plane's height."""
     import mujoco
 
+    from roboaide.physics import speed
+
     quilt = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "quilt_quilt")
     if quilt < 0:
         return
-    patches = np.flatnonzero((model.geom_bodyid == quilt) & (model.geom_contype != 0))
+    patches = speed.body_geoms(model, quilt)
+    patches = patches[model.geom_contype[patches] != 0]
     for name in ("remote_tv_remote_free", "call_button_pendant_free"):
         joint = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
         if joint < 0:
@@ -567,7 +441,7 @@ def apply_state(model, data, resident, state, settled=True):
     resident._state = state                                      # remember the state: resident_stepper passes the posture explicitly when it builds the dynamic body
     set_bed(model, data, {"height": BED_HEIGHT, **bed})      # the one opening bed height of the whole room
     set_wheelchair(model, data, state)
-    # commode leg positions, the routes of the appliance power cords (set_state, also writes qpos0)
+    # commode leg positions (set_state, also writes qpos0)
     set_state(model, data)
     if settled:
         apply_settled(model, data, state)     # also restores the small sink of the deck joints under their holds; otherwise things on the bed would start a few mm inside
@@ -580,37 +454,6 @@ def apply_state(model, data, resident, state, settled=True):
                                               # not get caps popping off or drawn twice
     mujoco.mj_forward(model, data)
     pose(resident)
-
-
-def make_resident(state="lying", prefix="p_", asleep=None):
-    """The resident of this room. Barefoot in the bed states (slippers by the bed), wearing shoes in the armchair and the wheelchair.
-    asleep: whether he is asleep at the opening (sleep.asleep of the task's role card). None = by state (glasses off lying, on
-    otherwise); True = asleep, glasses off (also semi-reclined); False = awake, glasses on (also lying). Changes only what he wears,
-    not joints or pose."""
-    from roboaide.resident.human_model import Human, RESIDENT_MALE_CLOTH_SHOES, RESIDENT_MALE_BAREFOOT, RESIDENT_MALE_ASLEEP, RESIDENT_SHAPE
-    # barefoot lying and semi-reclined; cloth shoes on from the bed edge onwards (standing, armchair, wheelchair)
-    outfit = RESIDENT_MALE_ASLEEP if state == "lying" else RESIDENT_MALE_BAREFOOT if state == "semi" else RESIDENT_MALE_CLOTH_SHOES
-    if asleep is not None:
-        base = RESIDENT_MALE_BAREFOOT if state in ("lying", "semi") else outfit
-        outfit = dict(base, wear=[w for w in base["wear"] if not (asleep and "glasses" in w[0])])
-    h = Human(prefix, **RESIDENT_SHAPE, outfit=outfit)      # male, 82, 1.71 m, 70 kg (body shape parameters in human.RESIDENT_SHAPE)
-    from roboaide.resident import contact_body
-    contact_body.install(h)          # collision shapes fitted to the body: installed before the model is built; off by default, switched on with the
-                                     # dynamic body (resident_stepper)
-    return h
-
-
-def resident_stepper(model, data, resident):
-    """Call after apply_state: returns the function to call after every physics step (mj_step).
-    The resident becomes the dynamic body (roboaide.resident.body.Body: body weight 70 kg, fitted collision shapes, muscle tone,
-    range-of-motion limits, force records; the root joint's armature is zeroed in Body), and the function calls body.step()."""
-    from roboaide.resident import body as dynamic
-    body = dynamic.Body(model, data, human=resident, posture=getattr(resident, "_state", None) or "auto")     # the posture name comes from the state apply_state recorded
-
-    def fn():
-        body.step()
-    fn.body = body                                   # force records etc. are on fn.body (body.forces)
-    return fn
 
 
 def quilt_hidden(state, show):
@@ -635,8 +478,8 @@ FX_TASK_OBJECTS = ("blister_box", "enamel_mug_lid", "fan_heater", "forehead_ther
 
 def place_armchair_cushions(S):
     """The armchair's seat and back cushions: spring-column surfaces on the chair. S.state must be set, the armchair placed."""
-    from . import soft as s01_soft
-    s01_soft.add_mount_proxies(S, S.state, ["armchair_seat", "armchair_back"])
+    from benchmark.shared import soft
+    soft.add_mount_proxies(S, S.state, ["armchair_seat", "armchair_back"])
 
 
 def place_stains(S):
@@ -652,8 +495,76 @@ def place_walker_lock_pairs(S):
     S.contact += specs.contact_pairs("walker")
 
 
-STEPS = dict(bed=place_bed, quilts=place_quilts, armchair_cushions=place_armchair_cushions, stains=place_stains, walker_lock_pairs=place_walker_lock_pairs)
-LAYOUT = os.path.join(paths.ROOT, "benchmark", "s01", "data", "layout.json")
+def _body_span(world, name):
+    """(start, end) of the element <body name="name" ...>...</body> in the model text, or None."""
+    a = world.find(f'<body name="{name}"')
+    if a < 0:
+        return None
+    depth, i = 0, a
+    while True:
+        o, c = world.find("<body", i), world.find("</body>", i)
+        if o >= 0 and o < c:
+            if world[o + 5] in " >":
+                depth += 1
+            i = o + 5
+        else:
+            depth -= 1
+            i = c + 7
+            if depth == 0:
+                return a, i
+
+
+def attach_soft(S):
+    """Soft goods in storage and decor become static children of what carries them (data/soft.json): the
+    item's free joint is removed and its root body is moved into the support body at the recorded relative pose
+    (a support of "world" fixes it in the room). Items not in this opening are skipped. Must be the last layout row."""
+    spec = json.load(open(paths.room_data("s01", "soft.json"), encoding="utf-8"))
+    done = []
+    for r in spec["attach"]:
+        span = _body_span(S.world, r["body"])
+        if span is None or (r["support"] != "world" and f'<body name="{r["support"]}"' not in S.world):
+            continue
+        a, b = span
+        item = S.world[a:b]
+        S.world = S.world[:a] + S.world[b:]
+        head_end = item.find(">")
+        head = re.sub(r' (pos|quat)="[^"]*"', "", item[:head_end])
+        head += ' pos="{:.6f} {:.6f} {:.6f}" quat="{:.7f} {:.7f} {:.7f} {:.7f}"'.format(*r["pos"], *r["quat"])
+        item = head + re.sub(r'<freejoint name="[^"]*"/>', "", item[head_end:], count=1)
+        if r["support"] == "world":
+            S.world += item
+        else:
+            sa, sb = _body_span(S.world, r["support"])
+            S.world = S.world[:sb - 7] + item + S.world[sb - 7:]
+        done.append(r["instance"])
+    S.soft_attached = done
+
+
+# the rear wheels only: each caster wheel is ONE cylinder over its tyre width that collides with everything (its ~8.7 mm
+# protrusion at the tyre's rounded corners is a recorded exception of the S01 wheel rebuild)
+ROLLING = ("wheelchair_wheel_l_prim0", "wheelchair_wheel_r_prim0")
+
+
+def wheel_rolling(S):
+    """The wheelchair's tyre cylinders roll on the floor and the shell's floors only (contype 16, conaffinity 4; the floor plane takes
+    conaffinity 1 | 16): a solid disc would fill the spoke gaps against everything else, which touches the tyre, push-rim and spoke
+    pieces instead (tyre recess <= 1 mm, smooth rolling, spoke gaps open)."""
+    for g in ROLLING:
+        S.world = S.world.replace(f'<geom name="{g}" ', f'<geom name="{g}" contype="16" conaffinity="4" ')
+    S.world = S.world.replace('<geom name="floor" type="plane" ', '<geom name="floor" type="plane" conaffinity="17" ')
+
+
+CURTAIN_OPEN = {"a": 0.768, "b": 0.768, "s": 0.768, "t": 0.768}   # drapes AND sheers open (gathered) in every opening.
+                                               # Kit curtain slide: 0 = drawn across the window (the panels meet at x 0), the top of the
+                                               # range (lead 0.7837) = gathered at the window's sides. The lead goes to 0.768 (98 %), the
+                                               # sheers' published open value; the settle starts every panel there (segments at i/K of the
+                                               # lead) and room_state.json keeps the values. The former 1.5525 (twice the range) made the
+                                               # joint limit throw the drapes back to 0, so every opening had the drapes drawn.
+
+
+STEPS = dict(wheel_rolling=wheel_rolling, bed=place_bed, quilts=place_quilts, armchair_cushions=place_armchair_cushions, stains=place_stains, walker_lock_pairs=place_walker_lock_pairs,
+             soft_attach=attach_soft)
+LAYOUT = paths.room_data("s01", "layout.json")
 OPTIONS = dict(state=("lying", "semi", "edge", "armchair", "wheelchair"), lite=(False, True), tv_on=(False, True), walker_folded=(False, True),
                worn_cannula=(False, True))      # what a row's "when" can name, and the values of each
 
@@ -666,8 +577,17 @@ def layout(**opening):
     return [row for row in layout.rows if all(opening[k] in values for k, values in row.get("when", {}).items())]
 
 
-def build(state="lying", lite=False, tv_on=True, hdri="xiequ_yuan", hdri_rot=120.0, hdri_strength=1.6,
-          sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
+def build(state="lying", lite=False, tv_on=True, sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
+    """build_room() with S01's own physics rule switches on while it is made (room_state.json "physics_rules"; none: unchanged)."""
+    from roboaide.physics import table_rules
+    rules = table_rules.room_rules("s01")
+    with table_rules.scoped(rules):
+        out = build_room(state=state, lite=lite, tv_on=tv_on, sun=sun,
+                         exposure=exposure, walker_folded=walker_folded, worn_cannula=worn_cannula)
+    return table_rules.tag_scene(out, rules)
+
+
+def build_room(state="lying", lite=False, tv_on=True, sun=True, exposure=0.8, walker_folded=False, worn_cannula=False):
     """The room of one opening, from the layout table. lite=True keeps only the things the tasks use movable and fixes the rest
     at their settled poses.
     Every soft thing is in the plain tier: the mattress and the two armchair cushions are spring-column surfaces on the furniture
@@ -678,22 +598,22 @@ def build(state="lying", lite=False, tv_on=True, hdri="xiequ_yuan", hdri_rot=120
     S.state, S.lite = state, lite
     for row in layout(state=state, lite=lite, tv_on=tv_on, walker_folded=walker_folded, worn_cannula=worn_cannula):
         S.add(row)
+    from . import decor  # bed-wall mural, wainscot and dado rail, pinboard, framed painting (benchmark/s01/decor.py)
     lights = [dict(pos=(x, y, H - 0.06), size=(0.3, 0.3), power=p, color=(1.0, 0.95, 0.88)) for (x, y), p in zip(LAMPS, (55, 40))]
     look = dict(lights=lights, ambient=0.0, assets=S.looks, exposure=exposure, hidden=quilt_hidden(state, STATES[state][1]),
-                # hue towards yellow: the outdoor image has spring-summer green trees, the calendar in the room says November
-                hdri=os.path.join(HDRI_DIR, hdri + ".hdr"), hdri_strength=hdri_strength, hdri_rot=hdri_rot, hdri_view=3.0, hdri_hsv=(0.43, 0.80, 1.0))
+                textures=decor.textures())   # sky and exterior: presets.s01_look below
     if sun:      # early morning sun slanting in through the south window
         look["sun"] = dict(dir=(0.35, 0.80, -0.48), strength=4.0, color=(1.0, 0.93, 0.82), angle=1.0)
     from roboaide.render import presets
     look = presets.s01_look(look, "standard")      # lighting and exposure from the render preset (bright day; time="evening" for the evening; images for the model switch to the
                                                    # "agent" preset on the rendering side)
-    out = dict(assets=S.mesh, world=S.world, look=look, contact=S.contact, equality=S.equality, actuator=S.actuator, used=S.used, info=S.info, scene=S,
+    d_assets, d_world = decor.xml()     # code-built like the camera targets, so the layout table (and its check) stays the placed objects only
+    out = dict(assets=S.mesh + d_assets, world=S.world + d_world, look=look, contact=S.contact, equality=S.equality, actuator=S.actuator, used=S.used, info=S.info, scene=S,
                soft_mounts=dict(getattr(S, "soft_mounts", None) or {}), soft_proxies=list(getattr(S, "soft_proxies", None) or []))
     return out
                                       # the bathroom doorway is 0.49 m to the west
 COMMODE_STEP = 2                        # leg position 2 (seat height 0.471 m, the recommended initial position)
 TABLE_TOP = 0.7402          # height of the overbed table's top (measured with rays, plus 0.5-1 mm)
-SOCKETS = ("socket0", "socket2", "socket3", "socket_desk")      # sockets with a free three-pin face (the night light covers socket1's three pins; the TV's two do not count)
 
 
 def mop_extras():
@@ -711,21 +631,12 @@ def _a(name):
     return Asset(name)
 
 
-def plug_fixtures(P, extra_sockets=()):
-    """The welds that hold appliance P's plug in each usable socket (roboaide.behaviors.devices.plug_fixture; the scene and the
-    bindings both call this with the same arguments and get the same result)."""
-    from roboaide.behaviors import devices as T
-    face = _a("wall_socket").meta["frames"]["socket_face_3pin"]
-    tip = _a(P).meta["frames"]["plug_tip"]["pos"]
-    return [T.plug_fixture(P, s, f"{s}_plate", face, tip) for s in (*SOCKETS, *extra_sockets)]
-
-
 def _rot(yaw, v):
     c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
     return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1]])
 
 
-# ---- opening joint values: the positions of the commode's four legs and the routes of the two appliances' power cords. Called in
+# ---- opening joint values: the positions of the commode's four legs (no power cords in the home). Called in
 #      apply_state (settling, checks and rendering all go through it). Done as set_ref in set_wheelchair: MuJoCo hinge and slide
 #      joints compute the pose from qpos - qpos0, so together with qpos0 the body's pose in its parent is rotated about the joint
 #      axis (moved along it for a slide joint) by the same amount; the kinematics stay the same, only the initial value becomes the
@@ -756,36 +667,14 @@ def _set_ref(model, data, j, target):
 def set_state(model, data):
     import mujoco
     O = mujoco.mjtObj
-    vals, plugged = {}, {}
+    vals = {}
     if mujoco.mj_name2id(model, O.mjOBJ_JOINT, "commode_foot_fl") >= 0:
         vals.update({f"commode_foot_{f}": COMMODE_STEP * 0.0254 for f in ("fl", "fr", "rl", "rr")})
-    cf = room_state("cords")           # the cord joint angles were solved offline: plug tip on target, the cord through no collider, kept low
-    if cf:
-        vals.update(cf.get("joints", {}))
-        plugged = cf.get("plugged", {})
     for k, v in vals.items():
         j = mujoco.mj_name2id(model, O.mjOBJ_JOINT, k)
         if j < 0:
             continue
         _set_ref(model, data, j, v)
-    # plugged in at the opening: activate the plug-socket weld at the current relative pose (computed by MuJoCo on a small model of
-    # just the two bodies, with exactly the scene's conventions)
-    if plugged:
-        mujoco.mj_kinematics(model, data)
-    for P, sock in plugged.items():
-        e = mujoco.mj_name2id(model, O.mjOBJ_EQUALITY, f"{P}_plug_in_{sock}")
-        if e < 0:
-            continue
-        b1, b2 = model.eq_obj1id[e], model.eq_obj2id[e]
-        pose = lambda b: " ".join(f"{v:.9f}" for v in [*data.xpos[b], *data.xquat[b]])
-        anc = " ".join(f"{v:.9f}" for v in model.eq_data[e][:3])
-        xml = (f'<mujoco><worldbody><body name="a" pos="{pose(b1).split(" ", 3)[0]} {pose(b1).split(" ")[1]} {pose(b1).split(" ")[2]}" quat="{" ".join(pose(b1).split(" ")[3:])}">'
-               f'<freejoint/><geom size="0.01"/></body><body name="b" pos="{" ".join(pose(b2).split(" ")[:3])}" quat="{" ".join(pose(b2).split(" ")[3:])}"><freejoint/><geom size="0.01"/></body>'
-               f'</worldbody><equality><weld body1="a" body2="b" anchor="{anc}"/></equality></mujoco>')
-        mini = mujoco.MjModel.from_xml_string(xml)
-        model.eq_data[e][:10] = mini.eq_data[0][:10]
-        model.eq_active0[e] = 1
-        data.eq_active[e] = 1
 
 
 # ====================================================================================================
@@ -818,15 +707,15 @@ def _capsule(name, a, b, radius):
 
 
 def add_route(scene):
-    """Add the colliding tube segments and the Blender material assets to the S01 scene description. Call once before compiling."""
-    blend = Path(paths.OBJECTS) / specs.CANNULA_ASSET / "look.blend"
+    """Add the colliding tube segments and the visible materials to the S01 scene description. Call once before compiling."""
+    mesh = str(Path(paths.object_dir(specs.CANNULA_ASSET)) / "mesh.glb")
     assets = scene["look"]["assets"]
     xml, exclusions = [], []
     for i in range(specs.N_SEGMENTS):
         body = f"{specs.ROUTE}{i:02d}"
         capsule = _capsule(body + "_geom", (0, 0, -specs.TUBE_HALF), (0, 0, specs.TUBE_HALF), specs.TUBE_R)
         xml.append(f'<body name="{body}" mocap="true" pos="{_vec(PARK)}">{capsule}</body>')
-        assets.append(dict(body=body, object=specs.CANNULA_ASSET, part="tube", blend=str(blend), collection=f"{specs.CANNULA_ASSET}__tube"))
+        assets.append(dict(body=body, object=specs.CANNULA_ASSET, part="tube", file=mesh))
         exclusions.append(f'<exclude body1="{specs.CONNECTOR}" body2="{body}"/>')
     parts = []
     for name, points, radius in specs.head_runs():
@@ -838,7 +727,7 @@ def add_route(scene):
         parts.append(f'<site name="worn_cannula_prong_{side}" pos="{_vec(tip)}" size=".001" rgba="0 0 0 0"/>')
     parts.append(f'<site name="worn_cannula_prongs" pos="{_vec(prongs_frame()["pos"])}" size=".001" rgba="0 0 0 0"/>')
     xml.append(f'<body name="{specs.HEAD}" mocap="true" pos="{_vec(PARK)}">{"".join(parts)}</body>')
-    assets.append(dict(body=specs.HEAD, blend=str(blend), collection=f"{specs.CANNULA_ASSET}__head"))
+    assets.append(dict(body=specs.HEAD, object=specs.CANNULA_ASSET, part="head", file=mesh))
     scene["world"] += "".join(xml)
     scene["contact"] = scene.get("contact", "") + "".join(exclusions)
 

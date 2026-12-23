@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-01
+  title: Count the corners
+  scene: s05
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    s05_child: true
+    s05_child_place: pegboard
+    robot_pose:
+    - 0.797
+    - 1.908
+    - 64
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-eac3dc73-1a89-54e7-9625-b734f72c4a49
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-eac3dc73-1a89-54e7-9625-b734f72c4a49
+  service: S05-01
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-eac3dc73-1a89-54e7-9625-b734f72c4a49
+  base_seed: 50501
+  episodes: 1

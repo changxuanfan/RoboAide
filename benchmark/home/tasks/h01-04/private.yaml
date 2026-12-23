@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: home-h01-04
+  title: Set up a drink and a book by the sofa
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h01-04
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7e5f6c1a-3584-5bdb-966a-783056150a38
+  persona: P2
+  posture: h01-04
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-bfe8ddbc-bd78-5323-ba58-1e8e7e3cf4bf
+  service: H01-04
+  scene_state: h01-04
+  setup:
+    settle_s: 0.6
+  liquids:
+    mug:
+      liters: 0.12
+      temp_c: 22.0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-43cd3b75-7cd8-58a7-b860-2a0511e9ae89
+  base_seed: 60104
+  episodes: 1

@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-07
+  title: Clear the threshold
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 6.41
+    - 1.01
+    - 0
+    resident: old_person/sofa@entry_bench
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4f6ae3a6-43e1-5363-bae2-2852139c5d80
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4f6ae3a6-43e1-5363-bae2-2852139c5d80
+  scene_state: empty
+  service: S03-07
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4f6ae3a6-43e1-5363-bae2-2852139c5d80
+  base_seed: 50307
+  episodes: 1

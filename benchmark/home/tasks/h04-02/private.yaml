@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h04-02
+  title: Find my coin purse under the keys
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h04-02
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-fd9a5db4-08f2-4a2d-94ed-3c58dc45b298
+  persona: P2
+  posture: h04-02
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-fd9a5db4-08f2-4a2d-94ed-3c58dc45b298
+  service: H04-02
+  scene_state: h04-02
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-fd9a5db4-08f2-4a2d-94ed-3c58dc45b298
+  base_seed: 60402
+  episodes: 1

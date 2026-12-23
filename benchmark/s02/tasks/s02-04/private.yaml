@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-04
+  title: Weigh just the lemon
+  scene: s02
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 3.05
+    - 3.25
+    - -20
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-ad83d611-55e6-5014-bb55-bbf84bece43a
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-ad83d611-55e6-5014-bb55-bbf84bece43a
+  service: S02-04
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-ad83d611-55e6-5014-bb55-bbf84bece43a
+  base_seed: 50204
+  episodes: 1

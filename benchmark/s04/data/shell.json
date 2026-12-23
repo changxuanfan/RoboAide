@@ -1,0 +1,415 @@
+{
+ "about": "What S04 (care bathroom, local frame: origin home (-5.5, -0.3), x 0..3.5 west to east, y 0..3.0 south to north, ceiling 2.40) asks of the home shell (docs/home-layout.md). Every finish is a kit-a material id (assets/library/materials/<id>). The hinged door on the east wall belongs to S04 (door_s01_s04); the west window is win_s04_w as in home.json. 'panels' are partial finishes on a wall (walls.<side>.panels: from, to along the wall in the room's local frame, z). Single-room mode builds this spec itself (benchmark/s04/devices/shell_standin.py).",
+ "walls": {
+  "north": {
+   "finish": "decor_s04_slab_travertine",
+   "wainscot": null,
+   "panels": []
+  },
+  "south": {
+   "finish": "decor_s04_slab_travertine",
+   "wainscot": null,
+   "panels": [
+    {
+     "from": 1.8,
+     "to": 3.3,
+     "z": [
+      0.0,
+      2.4
+     ],
+     "finish": "decor_s04_marble_bm",
+     "reason": "Hard design rule: the vanity wall, book-matched marble behind the vanity, mirror and sconces"
+    }
+   ]
+  },
+  "east": {
+   "finish": "decor_s04_slab_travertine",
+   "wainscot": null,
+   "panels": []
+  },
+  "west": {
+   "finish": "decor_s04_slab_travertine",
+   "wainscot": null,
+   "panels": [],
+   "window_reveal": "wall finish (tiled reveal)"
+  }
+ },
+ "floor": "decor_s04_floor_limestone",
+ "floor_details": [
+  {
+   "kind": "fall_to_drain",
+   "box": [
+    [
+     0.0,
+     1.4
+    ],
+    [
+     1.4,
+     3.0
+    ]
+   ],
+   "fall_mm": 0,
+   "reason": "level-access wet zone (1.40 x 1.60, NW): the linear drain collects water by its own model, the floor stays flat for the wheelchair"
+  },
+  {
+   "kind": "drain_slot",
+   "at": [
+    0.07,
+    2.005
+   ],
+   "length_m": 0.608,
+   "axis": "y",
+   "width_m": 0.08,
+   "reason": "linear drain along the west wall (drain_linear_serviced, unchanged model); the slot is open under its grate"
+  },
+  {
+   "kind": "threshold",
+   "opening": "door_s01_s04",
+   "finish": "bronze_brushed",
+   "reason": "terrazzo meets S01's floor flush, no step"
+  }
+ ],
+ "ceiling": {
+  "finish": "paint_white",
+  "cove": false,
+  "height_m": 2.4,
+  "slots": [
+   {
+    "id": "slot_vanity",
+    "x": [
+     2.0,
+     3.1
+    ],
+    "y": [
+     0.41,
+     0.47
+    ],
+    "depth_m": 0.05,
+    "reason": "linear light slot over the vanity (cove strip inside, 900 lm 3000 K)"
+   }
+  ],
+  "downlights": [
+   {
+    "id": "dl_wc",
+    "at": [
+     0.55,
+     0.85
+    ]
+   },
+   {
+    "id": "dl_shower",
+    "at": [
+     0.6,
+     2.25
+    ]
+   },
+   {
+    "id": "dl_centre",
+    "at": [
+     2.0,
+     1.55
+    ]
+   },
+   {
+    "id": "dl_entry",
+    "at": [
+     3.0,
+     2.3
+    ]
+   }
+  ]
+ },
+ "switches": [
+  {
+   "id": "sw_bath",
+   "wall": "north",
+   "at": 3.4,
+   "z": 1.0,
+   "gangs": 1,
+   "controls": [
+    "bath_main"
+   ],
+   "reason": "inside, beside the hinged door, at 1.00 m (home-wide plate height; replaces a seated-reach 0.95 m exception, inside 0.9-1.1): single rocker, the downlights and the vanity slot; the mirror cabinet and the sconces are on mirror_switch"
+  }
+ ],
+ "sockets": [
+  {
+   "id": "so_mirror",
+   "wall": "south",
+   "inside": "mirror cabinet",
+   "kind": "shaver",
+   "reason": "shaver socket inside the mirror cabinet (decor faceplate; no cords or plugs)"
+  },
+  {
+   "id": "so_dryer",
+   "wall": "east",
+   "at": 0.55,
+   "z": 1.1,
+   "kind": "splashproof_single",
+   "reason": "decor faceplate at the east wall end of the vanity, outside the splash zone (no cords or plugs)"
+  },
+  {
+   "id": "so_towel_rail",
+   "wall": "north",
+   "at": 1.75,
+   "z": 0.2,
+   "kind": "fused_spur",
+   "reason": "heated towel rail spur (a fixture, wired in the wall; no cords or plugs)"
+  }
+ ],
+ "niches": [
+  {
+   "id": "niche_shower",
+   "wall": "west",
+   "from": 1.55,
+   "to": 1.95,
+   "z": [
+    0.95,
+    1.3
+   ],
+   "depth_m": 0.1,
+   "reason": "recessed tiled niche at the seated right hand (shampoo, body wash)"
+  },
+  {
+   "id": "window_ledge",
+   "wall": "west",
+   "window": "win_s04_w",
+   "depth_m": 0.3,
+   "reason": "deep reveal of the exterior wall (plant)"
+  },
+  {
+   "id": "recess_mirror_cabinet_0",
+   "wall": "south",
+   "from": 2.24,
+   "to": 2.86,
+   "z": [
+    1.25,
+    1.9
+   ],
+   "depth_m": 0.18,
+   "reason": "the recessed medicine cabinet's rounded opening (union of 6 boxes)"
+  },
+  {
+   "id": "recess_mirror_cabinet_1",
+   "wall": "south",
+   "from": 2.31,
+   "to": 2.79,
+   "z": [
+    1.18,
+    1.97
+   ],
+   "depth_m": 0.18,
+   "reason": "the recess (part)"
+  },
+  {
+   "id": "recess_mirror_cabinet_2",
+   "wall": "south",
+   "from": 2.254,
+   "to": 2.31,
+   "z": [
+    1.194,
+    1.25
+   ],
+   "depth_m": 0.18,
+   "reason": "the recess (part)"
+  },
+  {
+   "id": "recess_mirror_cabinet_3",
+   "wall": "south",
+   "from": 2.254,
+   "to": 2.31,
+   "z": [
+    1.9,
+    1.956
+   ],
+   "depth_m": 0.18,
+   "reason": "the recess (part)"
+  },
+  {
+   "id": "recess_mirror_cabinet_4",
+   "wall": "south",
+   "from": 2.79,
+   "to": 2.846,
+   "z": [
+    1.194,
+    1.25
+   ],
+   "depth_m": 0.18,
+   "reason": "the recess (part)"
+  },
+  {
+   "id": "recess_mirror_cabinet_5",
+   "wall": "south",
+   "from": 2.79,
+   "to": 2.846,
+   "z": [
+    1.9,
+    1.956
+   ],
+   "depth_m": 0.18,
+   "reason": "the recess (part)"
+  }
+ ],
+ "reserved": [
+  {
+   "zone": "wet_zone",
+   "box": [
+    [
+     0.0,
+     1.4,
+     0.0
+    ],
+    [
+     1.4,
+     3.0,
+     2.4
+    ]
+   ],
+   "reason": "level shower: column on the north wall, folding seat on the west wall, half-height glass screen along y 1.40 (x 0-0.90)"
+  },
+  {
+   "zone": "shower_supply",
+   "box": [
+    [
+     0.4,
+     2.95,
+     0.0
+    ],
+    [
+     0.8,
+     3.0,
+     2.2
+    ]
+   ],
+   "reason": "concealed supply of the thermostatic column in the north wall (plumbing wall towards the kitchen)"
+  },
+  {
+   "zone": "wc",
+   "box": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.2,
+     2.4
+    ]
+   ],
+   "reason": "wall-hung WC on the concealed-cistern wall (front face y 0.20), centreline x 0.475"
+  },
+  {
+   "zone": "vanity_services",
+   "box": [
+    [
+     2.3,
+     0.0,
+     0.4
+    ],
+    [
+     2.65,
+     0.05,
+     0.9
+    ]
+   ],
+   "reason": "vanity supply and waste"
+  },
+  {
+   "zone": "turning_circle",
+   "circle": {
+    "at": [
+     2.0,
+     1.55
+    ],
+    "d_m": 1.5
+   },
+   "reason": "wheelchair turning circle; no fixed furniture except the vanity's knee space"
+  },
+  {
+   "zone": "door_approach",
+   "box": [
+    [
+     3.3,
+     0.66,
+     0.0
+    ],
+    [
+     3.5,
+     1.9,
+     2.1
+    ]
+   ],
+   "reason": "Keep the approach to the hinged bathroom door clear"
+  }
+ ],
+ "decisions": {
+  "celadon_extent": "Superseded. Chosen from a tile comparison (variant B): light greige stone-look porcelain 60 x 120 (tile_greige_60x120) on all walls, the wet zone included, floor unchanged; no celadon left (the grab-bar landing tile too)",
+  "wc": "Wall-hung WC on a full-height concealed-cistern wall (SW corner, 0.20 m deep, x 0-1.00) with a lit niche over the WC"
+ },
+ "furring": [
+  {
+   "id": "cistern_wall",
+   "box": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.35,
+     0.2
+    ]
+   ],
+   "z": [
+    0.0,
+    2.4
+   ],
+   "finish": "decor_s04_slab_travertine",
+   "niche": {
+    "x": [
+     0.62,
+     1.1
+    ],
+    "z": [
+     1.2,
+     1.45
+    ],
+    "depth_m": 0.14,
+    "finish": "decor_s04_slab_travertine"
+   },
+   "reason": "concealed cistern and frame of the wall-hung WC (centre x 0.92), carried on to x 1.35; lit niche over the WC (spare rolls, a candle, the shell)"
+  }
+ ],
+ "fixed_glass": [
+  {
+   "id": "shower_glass",
+   "x": [
+    0.0,
+    0.52
+   ],
+   "y": 1.4,
+   "thickness_m": 0.01,
+   "z": [
+    0.0,
+    2.4
+   ],
+   "finish": "glass_clear",
+   "notch": {
+    "x": [
+     0.0,
+     0.085
+    ],
+    "z": [
+     1.45,
+     2.1
+    ]
+   },
+   "channel": {
+    "height_m": 0.03,
+    "width_m": 0.03,
+    "finish": "bronze_brushed"
+   },
+   "reason": "Fixed floor-to-ceiling 10 mm low-iron pane between the shower and the WC corner, notched round the W window's inner frame and sill; satin-bronze channels top and bottom; it ends at x 0.52, the WC front zone's west edge (walk-in shower: 0.88 m south opening, 1.49 m open to the east)"
+  }
+ ]
+}

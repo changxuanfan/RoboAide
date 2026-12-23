@@ -1,0 +1,30 @@
+meta:
+  schema_version: 1
+  id: s05-s05-15
+  title: Pass me the magnifying glass
+  scene: s05
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    s05_child: true
+    s05_child_place: floor
+    robot_pose:
+    - 1.4
+    - 2.77
+    - -55
+    s05_open_hand: true
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b4078ba-b520-524b-aa5e-0a04cf5b4cef
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b4078ba-b520-524b-aa5e-0a04cf5b4cef
+  service: S05-15
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b4078ba-b520-524b-aa5e-0a04cf5b4cef
+  base_seed: 50515
+  episodes: 1

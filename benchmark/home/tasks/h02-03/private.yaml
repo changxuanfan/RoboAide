@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h02-03
+  title: Leave the last step of making tea to me
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h02-03
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-b55db735-a90a-590f-9c58-0055d8056c89
+  persona: P2
+  posture: h02-03
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-b55db735-a90a-590f-9c58-0055d8056c89
+  service: H02-03
+  scene_state: h02-03
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-b55db735-a90a-590f-9c58-0055d8056c89
+  base_seed: 60203
+  episodes: 1

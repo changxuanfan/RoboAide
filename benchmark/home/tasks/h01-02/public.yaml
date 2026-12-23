@@ -1,0 +1,6 @@
+instruction: My caregiver reserved the practice line. Check that it's idle, then send one test from the bedroom
+  wall panel and one from the bathroom wall panel. Each time, wait for confirmation before going to the other
+  panel to reset it. Leave the pull cord alone.
+opening: I'm in the bedroom. We're only testing the two wall stations.
+tool_profile: standard
+observation: camera

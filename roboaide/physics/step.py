@@ -19,32 +19,31 @@ wheels) are bit for bit those of mj_step. The cap works only with the discrete i
 takes effect under it); with another integrator mj_step is called directly.
 """
 import copy
+import math
 import weakref
 
 import mujoco
+import numba
 import numpy as np
+
+from roboaide.physics.model import SLEEP_TAG
 
 ELLIPTIC = int(mujoco.mjtConstraint.mjCNSTR_CONTACT_ELLIPTIC)
 DISCRETE = int(mujoco.mjtIntegrator.mjINT_DISCRETE)
 
-_INVM = {}
-
-
-def _inv_root_mass(model):
-    """Inverse of the total mass of the root body of each body's kinematic tree; 0 when the root is the world (fixed) or mocap.
-    The cache is keyed by id(model) and also holds the model itself, checked to be the same object: keyed by id alone, a new model
-    can get the id of a collected old one and read another model's masses (measured: in a regression test a 1 kg box read the mass
-    of an earlier 0.2 kg flat box, the cap failed and the lift-off grew from 0.01 mm to 0.1 mm)."""
-    k = id(model)
-    if k not in _INVM or _INVM[k][0]() is not model:
-        for dead in [q for q, v in _INVM.items() if v[0]() is None]:
-            del _INVM[dead]
-        root = model.body_rootid
-        m = model.body_subtreemass[root]
-        inv = np.where((root > 0) & (m > 0), 1.0 / np.maximum(m, 1e-12), 0.0)
-        inv[model.body_mocapid >= 0] = 0.0
-        _INVM[k] = (weakref.ref(model), inv)
-    return _INVM[k][1]
+@numba.njit(cache=True, boundscheck=True)
+def _sliding_limit(body, roots, weld, mocap, mass, capacity):
+    """Use current subtree mass for sliding contacts only. A fixed support
+    contributes no acceleration, even if the compiler gave it its own root.
+    """
+    out = np.zeros(len(body))
+    for i in range(len(body)):
+        for side in range(2):
+            b = body[i, side]
+            root = roots[b]
+            if weld[b] != 0 and mocap[root] < 0 and mass[root] > 0:
+                out[i] += capacity[root] * (1.0 / max(mass[root], 1e-12))
+    return out
 
 
 # ================================================================== the capped step (fully implicit, cheap)
@@ -61,6 +60,25 @@ CAP_TAU_N = 0.02
 _CAP_STATE = {}
 
 
+def _history(store, data):
+    """This data's entry in a per-room history store (id(data) -> dict with "ref", a weak reference to the data), or None. An entry
+    whose id now belongs to another MjData (the old one was collected) is not returned."""
+    st = store.get(id(data))
+    return st if st is not None and st["ref"]() is data else None
+
+
+def _new_history(store, data, **fields):
+    """A new entry for data in a history store. Its weak reference removes the entry when the data is collected, so a store holds the
+    history of live rooms only (rebuilding scenes does not keep old data alive or let the store grow)."""
+    k = id(data)
+
+    def gone(ref, k=k, store=store):
+        if store.get(k, {}).get("ref") is ref:
+            del store[k]
+    st = store[k] = dict(ref=weakref.ref(data, gone), **fields)
+    return st
+
+
 def _cap_remember(model, data):
     """After mj_step2: for each kinematic tree, "how much force Coulomb friction can give in total" C = Σ μ·N (over all frictional
     contacts the tree takes part in), exponentially averaged.
@@ -72,29 +90,33 @@ def _cap_remember(model, data):
     slide too far. Measured: a 1 kg box split into 4 / 10 / 30 pieces coasted 1.7 / 4.5 / 13 times the theoretical distance, which
     is why things "slid more and collided more" with the whole room tilted 10°. All contact points of one body demand the same
     deceleration, so the bound is the whole tree's Σ μN ÷ mass."""
-    st = _CAP_STATE.get(id(data))
-    if st is None or st["ref"]() is not data:                          # history keyed by id must be checked to belong to this data
-        for k in [k for k, v in _CAP_STATE.items() if v["ref"]() is None]:   # drop the history of collected data on the way
-            del _CAP_STATE[k]
-        st = _CAP_STATE[id(data)] = {"ref": weakref.ref(data)}             # weak reference only: rebuilding scenes does not keep old data alive
+    st = _history(_CAP_STATE, data)
+    if st is None:
+        st = _new_history(_CAP_STATE, data)
     w = min(1.0, model.opt.timestep / CAP_TAU_N)
     prev = st.get("C")
     if prev is None or len(prev) != model.nbody:
         prev = np.zeros(model.nbody)
-    cur = np.zeros(model.nbody)
-    if data.ncon:
-        con = data.contact
-        adr = con.efc_address
-        g = con.geom
-        ok = (adr >= 0) & (con.dim >= 3) & (g[:, 0] >= 0) & (g[:, 1] >= 0)       # flex contacts have geom -1 and are not counted
-        if ok.any():
-            cap = np.maximum(data.efc_force[adr[ok]], 0.0) * con.friction[ok, 0]
-            root = model.body_rootid[model.geom_bodyid[g[ok]]]
-            np.add.at(cur, root[:, 0], cap)
-            np.add.at(cur, root[:, 1], cap)
-    new = np.where(prev > 0, (1 - w) * prev + w * cur, cur)             # a tree with a new contact starts from the current value, not from 0
-    new[(new < 1e-9) & (cur == 0)] = 0.0
-    st["C"] = new
+    con = data.contact
+    st["C"] = _capacity(prev, w, con.efc_address, con.dim, con.geom, con.friction, data.efc_force,
+                        model.geom_bodyid, model.body_rootid)
+
+
+@numba.njit(cache=True, boundscheck=True)
+def _capacity(prev, w, adr, dim, geom, friction, force, body, root):
+    """Preserve the two np.add.at passes in order, including contacts on the same root."""
+    cur = np.zeros(len(prev))
+    for side in range(2):
+        for j in range(len(adr)):
+            # Ignore inactive, frictionless and flex contacts.
+            if adr[j] >= 0 and dim[j] >= 3 and geom[j, 0] >= 0 and geom[j, 1] >= 0:
+                cur[root[body[geom[j, side]]]] += max(force[adr[j]], 0.) * friction[j, 0]
+    for i in range(len(prev)):
+        value = cur[i]
+        if prev[i] > 0.:
+            value = (1. - w) * prev[i] + w * value
+        cur[i] = 0. if value < 1e-9 and cur[i] == 0. else value
+    return cur
 
 
 # The cap leaves PREDICTED contacts alone. With speculative contacts on, the engine adds a contact before two surfaces touch
@@ -116,29 +138,51 @@ CAP_SKIP_DEPTH = 0.002          # m: a predicted contact is left alone when the 
 CAP_SKIPPED = [0]               # predicted contacts left alone so far (diagnostics)
 
 
+def friction_b0(sr, dw):
+    """The engine's friction-row damping b for contacts with reference sr (n x 2: solreffriction, or solref when that is 0) and maximal
+    impedance dw (n): (b0, direct). Standard form: 2 / (dw · time constant) with the time constant as written; direct form (negative
+    numbers): damping / dw. MuJoCo 4.0.1 applies refsafe to the normal row only (materials.refsafe_tc), never to the friction rows:
+    measured from efc_KBIP (0.001 1.5 and 0.003 0.5 give friction b 2002 and 667 at the 2 ms
+    step, the written 1 ms and 3 ms, with refsafe on or off)."""
+    sr = np.asarray(sr, float)
+    direct = sr[:, 0] < 0
+    tc = np.maximum(sr[:, 0], 1e-6)
+    return np.where(direct, -sr[:, 1] / dw, 2.0 / (dw * tc)), direct
+
+
+@numba.njit(cache=True, boundscheck=True)
+def _sliding_candidates(address, dimension, kind, velocity, threshold):
+    """Collect potentially sliding rows in contact order. Preserve NumPy hypot at the boundary."""
+    out = np.empty(len(address), np.int64)
+    n = 0
+    half = threshold * .5
+    for i, a in enumerate(address):
+        if a < 0 or dimension[i] < 3 or kind[a] != ELLIPTIC:
+            continue
+        # If both tangential components are below half the threshold,
+        # the Euclidean norm cannot exceed it. For NaNs fall through.
+        if abs(velocity[a + 1]) < half and abs(velocity[a + 2]) < half:
+            continue
+        out[n] = i
+        n += 1
+    return out[:n]
+
+
 def cap_regulate(model, data, kappa=None, v_stick=None):
     """Call after mj_step1, before mj_step2: set the friction-direction damping of sliding contacts. Returns how many contacts
     were changed."""
     kappa = CAP_KAPPA if kappa is None else kappa
     v_stick = CAP_V_STICK if v_stick is None else v_stick
     n = data.ncon
-    st = _CAP_STATE.get(id(data))
-    if st is not None and st["ref"]() is not data:
-        st = None
+    st = _history(_CAP_STATE, data)
     if n == 0 or not st or st.get("C") is None or len(st["C"]) != model.nbody:
         return 0
     con = data.contact
     adr = con.efc_address
-    dim = con.dim
-    ok = (adr >= 0) & (dim >= 3)
-    if not ok.any():
-        return 0
-    idx = np.flatnonzero(ok)
-    a = adr[idx]
-    ok2 = data.efc_type[a] == ELLIPTIC
-    idx, a = idx[ok2], a[ok2]
+    idx = _sliding_candidates(adr, con.dim, data.efc_type, data.efc_vel, v_stick)
     if not len(idx):
         return 0
+    a = adr[idx]
     vt = np.hypot(data.efc_vel[a + 1], data.efc_vel[a + 2])
     sliding = vt > v_stick
     if not sliding.any():
@@ -168,18 +212,15 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
                 if not len(idx):
                     return 0
     body = model.geom_bodyid[g]
-    root = model.body_rootid[body]
-    invm = _inv_root_mass(model)
-    # Upper bound of the relative deceleration Coulomb friction can give this contact: the sum over both sides of "the whole tree's
-    # Σ μN ÷ the whole tree's mass" (0 for a side fixed to the world).
-    # All contact points of one body demand the same deceleration, so the tree total is used, not this geom pair's own normal force.
-    ac = st["C"][root[:, 0]] * invm[body[:, 0]] + st["C"][root[:, 1]] * invm[body[:, 1]]
+    ac = _sliding_limit(body, model.body_rootid, model.body_weldid, model.body_mocapid,
+                        model.body_subtreemass, st["C"])
     x = kappa * ac                                                   # desired deceleration
     h = model.opt.timestep
     # The original friction damping b0 (MuJoCo docs modeling.rst "Solver parameters"); the time constant is solreffriction when
     # nonzero, otherwise solref:
-    #   standard form (first number > 0): b = 2 / (d_w · time constant), the time constant at least 2 timesteps (the engine's
-    #   default refsafe);
+    #   standard form (first number > 0): b = 2 / (d_w · time constant), the time constant as written: MuJoCo 4.0.1 applies
+    #   refsafe to the normal row only, not to friction rows (measured, friction_b0); a 2-timestep floor here would
+    #   halve b0 of the 2 ms rollator seat and under-estimate every contact below 4 ms;
     #   direct form (first number < 0, i.e. (−stiffness, −damping)): b = damping / d_w; friction rows use only the damping, not
     #   the stiffness.
     # Both forms must be handled: computing every contact in the standard form treats the negative first number of direct-form
@@ -189,10 +230,7 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
     # 10°, while the engine's own step was fine.
     sr = np.where(con.solreffriction[idx, 0:1] != 0, con.solreffriction[idx], con.solref[idx])
     dw = con.solimp[idx, 1]
-    direct = sr[:, 0] < 0
-    refsafe = (int(model.opt.disableflags) & int(mujoco.mjtDisableBit.mjDSBL_REFSAFE)) == 0
-    tc = np.maximum(sr[:, 0], 2.0 * h if refsafe else 1e-6)
-    b0 = np.where(direct, -sr[:, 1] / dw, 2.0 / (dw * tc))
+    b0, direct = friction_b0(sr, dw)
     room = vt - h * x
     b_cap = np.where(room > 1e-9, x / np.maximum(room, 1e-9), np.inf)   # solution of b·v/(1+h·b) = x; no cap when the demand exceeds stopping within one step
     use = (ac > 0) & (b_cap < b0) & (b_cap > 0)                         # only ever lower
@@ -203,8 +241,6 @@ def cap_regulate(model, data, kappa=None, v_stick=None):
     con.solreffriction[idx, 0] = np.where(direct, stiff, 2.0 / (dw * b))
     con.solreffriction[idx, 1] = np.where(direct, -b * dw, 1.0)
     return int(len(idx))
-
-
 
 
 _CONTACT_HOOKS = []
@@ -224,6 +260,23 @@ def register_contact_hook(fn):
 def unregister_contact_hook(fn):
     if fn in _CONTACT_HOOKS:
         _CONTACT_HOOKS.remove(fn)
+
+
+_POST_HOOKS = []
+
+
+def register_post_hook(fn):
+    """Register a function fn(model, data) called at the end of each step of step_capped, after mj_step2 and the cap's record of the
+    normal forces (discrete integrator only, like the contact hooks). It may change data.qvel (physics/restitution.py applies its impact
+    impulses here). Without registered post hooks the step is unchanged bit for bit. Returns fn."""
+    if fn not in _POST_HOOKS:
+        _POST_HOOKS.append(fn)
+    return fn
+
+
+def unregister_post_hook(fn):
+    if fn in _POST_HOOKS:
+        _POST_HOOKS.remove(fn)
 
 
 # ================================================================== gyroscopic term of fast-spinning free bodies with joints (always on)
@@ -247,8 +300,9 @@ def unregister_contact_hook(fn):
 # (0.747/0.689/... against 0.741/0.691/...); uncorrected it diverges at 0.38 s. In the whole room, five states of 1500 steps each are
 # bit for bit identical with the switch on and off (the fastest root at rest spins at 3.0 rad/s, below the gate); when not
 # triggered it costs 9 µs per step.
-GYRO_FIX = True             # always on; tests/physics/test_gyro_fix.py switches it off in-process to compare
-GYRO_GATE = 5.0             # rad/s; at 5 rad/s and 2 ms the explicit growth is about 5e-5 per step and can be ignored
+GYRO_FIX = True             # always enabled in the benchmark
+GYRO_GATE = 5.0             # rad/s; at 5 rad/s the explicit growth (h·Ω)²/2 is about 1.25e-5 per step at 1 ms (5e-5 at the former
+#                             2 ms) and can be ignored; the gate could be 10 rad/s at 1 ms, but the check costs 9 µs when not triggered
 GYRO_MAX_MASS = 5.0         # kg; hand-held items. Robots, the resident and furniture are excluded (they rarely spin this fast)
 GYRO_COUNT = [0, 0]         # corrections applied, corrections skipped by the safeguards (diagnostics)
 _GYRO_MODEL = {}            # id(model) -> (weakref(model), (root bodies, [(root, first body of the tree, body count)]))
@@ -277,11 +331,21 @@ def _gyro_pre(model):
     return pre
 
 
+@numba.njit(cache=True)
+def _any_fast_spin(roots, velocity, gate2):
+    """Check the same three terms before gathering a full array of angular velocities."""
+    for b in roots:
+        x, y, z = velocity[b, 0], velocity[b, 1], velocity[b, 2]
+        if (x*x + y*y) + z*z > gate2:
+            return True
+    return False
+
+
 def gyro_fix(model, data):
     """Call after mj_step1, before mj_step2: apply the implicit gyroscopic step to fast-spinning free bodies with joints (see
     above). Returns the number of trees above the gate in this step (including those skipped by the safeguards)."""
     roots, trees = _gyro_pre(model)
-    if not len(roots):
+    if not len(roots) or not _any_fast_spin(roots, data.cvel, GYRO_GATE * GYRO_GATE):
         return 0
     W = data.cvel[roots, :3]
     hot = np.flatnonzero((W * W).sum(1) > GYRO_GATE * GYRO_GATE)
@@ -352,7 +416,8 @@ def _spec_pre(model):
     import scipy.sparse as sp
     G = mujoco.mjtGeom
     gt = model.geom_type
-    ok = (gt == G.mjGEOM_SPHERE) | (gt == G.mjGEOM_CAPSULE) | (gt == G.mjGEOM_ELLIPSOID) | (gt == G.mjGEOM_CYLINDER) | (gt == G.mjGEOM_BOX) | (gt == G.mjGEOM_MESH)
+    ok = ((gt == int(G.mjGEOM_SPHERE)) | (gt == int(G.mjGEOM_CAPSULE)) | (gt == int(G.mjGEOM_ELLIPSOID))
+          | (gt == int(G.mjGEOM_CYLINDER)) | (gt == int(G.mjGEOM_BOX)) | (gt == int(G.mjGEOM_MESH)))
     gb = model.geom_bodyid
     ms_g = model.geom_aabb[:, 3:].min(1)
     nb = model.nbody
@@ -365,7 +430,7 @@ def _spec_pre(model):
         canc[gb[model.pair_geom2]] = True
     weld = model.body_weldid
     plane = np.zeros(nb, bool)
-    plane[gb[gt == G.mjGEOM_PLANE]] = True
+    plane[gb[gt == int(G.mjGEOM_PLANE)]] = True
     # bodies that pair with every body: the world body with geoms, bodies without dofs that carry a plane (the first part of the
     # broad phase)
     always = canc & (((np.arange(nb) == 0) & (model.body_geomnum > 0)) | ((model.body_dofnum[weld] == 0) & plane))
@@ -374,7 +439,9 @@ def _spec_pre(model):
     cen = np.zeros((nb, 3))
     rad = np.zeros(nb)
     for b in np.flatnonzero(has):
-        g = np.flatnonzero((gb == b) & ok)
+        # A body's geoms are contiguous. Scanning all scene geoms here is quadratic.
+        first = model.body_geomadr[b]
+        g = first + np.flatnonzero(ok[first:first + model.body_geomnum[b]])
         p = model.geom_pos[g]
         c = 0.5 * (p.min(0) + p.max(0))
         cen[b] = c
@@ -399,7 +466,7 @@ def _spec_pre(model):
     gsel = np.flatnonzero(ok & (weld[gb] != 0) & canc[gb])
     pre = dict(dyn=dyn, A=A, cen=cen, rad=rad, ms_b=ms_b, ms_always=ms_always, root=model.body_rootid[dyn],
                ms_global=float(ms_b[has].min()) if has.any() else np.inf, cand_pair=cand_pair, always=always,
-               gsel=gsel, gsel_body=gb[gsel], gsel_sphere=(gt[gsel] == G.mjGEOM_SPHERE), gsel_rb=model.geom_rbound[gsel],
+               gsel=gsel, gsel_body=gb[gsel], gsel_sphere=(gt[gsel] == int(G.mjGEOM_SPHERE)), gsel_rb=model.geom_rbound[gsel],
                pos_of_dyn=np.full(nb, -1, np.int64))
     pre["pos_of_dyn"][dyn] = np.arange(len(dyn))
     # bodies whose threshold is 0 (a zero-thickness geom in the body, e.g. a decal mesh): any motion of them is "fast" for the
@@ -425,13 +492,14 @@ def _spec_pre(model):
     coll = (model.geom_contype != 0) | (model.geom_conaffinity != 0)
     trees = np.unique(model.body_treeid[gb[coll]])
     trees = trees[trees >= 0]
-    qidx = []
+    tracked = np.zeros(model.nq, dtype=np.bool_)
+    trees = set(trees)
     for j in range(model.njnt):
         if model.body_treeid[model.jnt_bodyid[j]] in trees:
             a0 = int(model.jnt_qposadr[j])
             a1 = int(model.jnt_qposadr[j + 1]) if j + 1 < model.njnt else model.nq
-            qidx.extend(range(a0, a1))
-    pre["qidx"] = np.array(qidx, np.int64)
+            tracked[a0:a1] = True
+    pre["tracked"] = tracked
     _SPEC_MODEL[k] = (weakref.ref(model), pre)
     return pre
 
@@ -440,8 +508,129 @@ def _cross(a, b):
     return np.stack([a[:, 1] * b[:, 2] - a[:, 2] * b[:, 1], a[:, 2] * b[:, 0] - a[:, 0] * b[:, 2], a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]], 1)
 
 
+def _velocity_blocks(chains):
+    """Bound every velocity column read by a consecutive block of body chains."""
+    blocks = []
+    for start in range(0, chains.shape[0], 32):
+        stop = min(start + 32, chains.shape[0])
+        cols = chains.indices[chains.indptr[start]:chains.indptr[stop]]
+        if cols.size:
+            blocks.append((start, stop, cols.min(), cols.max() + 1))
+    return np.array(blocks, np.int64).reshape(-1, 4)
+
+
 def spec_needed(model, data):
-    """Whether speculative contacts are needed in this step (by the measure above; errs only towards on). Returns bool."""
+    """Whether speculative contacts are needed in this step (by the measure above; errs only towards on). Returns bool.
+    One compiled pass (_spec_kernel) over the moving bodies; the same answer as _spec_needed_reference."""
+    P = _spec_pre(model)
+    if not len(P["dyn"]) or not np.isfinite(P["ms_global"]):
+        return False
+    K = P.get("kernel_args")
+    if K is None:
+        i64, f64 = (lambda a: np.ascontiguousarray(a, np.int64)), (lambda a: np.ascontiguousarray(a, np.float64))
+        A = P["A"]
+        K = P["kernel_args"] = (i64(A.indptr), i64(A.indices), i64(P["dyn"]), f64(P["cen_dyn"]), f64(P["rad_dyn"]), i64(P["root"]),
+                                f64(P["ms_b"]), float(P["ms_always"]), float(P["ms_global"]), i64(P["zero_dofs"]), i64(P["g_start"]),
+                                i64(P["g_count"]), i64(P["g_sorted"]), np.ascontiguousarray(P["g_sorted_sphere"], np.bool_),
+                                f64(P["g_sorted_rb"]), i64(P["cp_sorted"]), f64(P["cp_sorted_ms"]), f64(P["cen"]), f64(P["rad"]),
+                                _velocity_blocks(A))
+    return bool(_spec_kernel(float(model.opt.timestep), data.qvel, data.cdof, data.xmat, data.xpos, data.subtree_com, data.geom_xpos, *K))
+
+
+@numba.njit(cache=True)
+def _spec_kernel(h, qv, cdof, xmat, xpos, scom, gxpos, indptr, indices, dyn, cen_dyn, rad_dyn, root, ms_b, ms_always, ms_global,
+                 zero_dofs, g_start, g_count, g_sorted, g_sphere, g_rb, cp_sorted, cp_ms, cen, rad, blocks):
+    """spec_needed's measure, body by body. Every quantity is computed with the operations of _spec_needed_reference in its order
+    (sums over the dofs in the order of the sparse matrix A, the three-term sums of the frame rotation as (x + z) + y, as the numpy
+    einsum there does; no fused multiply-add), so the sweeps are the same to the last bit. The reference's early look at the 8
+    likeliest bodies only shortens its search; the answer does not depend on it."""
+    for j in zero_dofs:
+        if qv[j] != 0.0:
+            return True
+    thr0 = SPEC_SAFETY * ms_global
+    cv = np.empty(6)
+    # Resolve a candidate while its velocity is live. Only survivors of the
+    # exact sweep need a second pass over possible collision partners.
+    kept = []
+    smax = -np.inf
+    # Skip whole spans of stationary bodies with a contiguous velocity
+    # scan. An unrelated moving dof inside a span only causes extra work.
+    for start, stop, lo, hi in blocks:
+        moving = False
+        for j in range(lo, hi):
+            moving |= qv[j] != 0.0
+        if not moving:
+            continue
+        for i in range(start, stop):
+            # Skip the six component sums for a body whose entire chain is at rest.
+            for jj in range(indptr[i], indptr[i + 1]):
+                if qv[indices[jj]] != 0.0:
+                    break
+            else:
+                continue
+            for k in range(6):
+                cv[k] = 0.0
+            for jj in range(indptr[i], indptr[i + 1]):
+                j = indices[jj]
+                for k in range(6):
+                    cv[k] += cdof[j, k] * qv[j]
+            if cv[0] == 0.0 and cv[1] == 0.0 and cv[2] == 0.0 and cv[3] == 0.0 and cv[4] == 0.0 and cv[5] == 0.0:
+                continue                               # at rest up to its tree's root: a sweep bound of exactly 0 is never a candidate
+            b, r = dyn[i], root[i]
+            wn = math.sqrt((cv[0] * cv[0] + cv[1] * cv[1]) + cv[2] * cv[2])
+            p0 = xpos[b, 0] + ((xmat[b, 0] * cen_dyn[i, 0] + xmat[b, 2] * cen_dyn[i, 2]) + xmat[b, 1] * cen_dyn[i, 1])
+            p1 = xpos[b, 1] + ((xmat[b, 3] * cen_dyn[i, 0] + xmat[b, 5] * cen_dyn[i, 2]) + xmat[b, 4] * cen_dyn[i, 1])
+            p2 = xpos[b, 2] + ((xmat[b, 6] * cen_dyn[i, 0] + xmat[b, 8] * cen_dyn[i, 2]) + xmat[b, 7] * cen_dyn[i, 1])
+            d0, d1, d2 = p0 - scom[r, 0], p1 - scom[r, 1], p2 - scom[r, 2]
+            v0 = cv[3] + (cv[1] * d2 - cv[2] * d1)
+            v1 = cv[4] + (cv[2] * d0 - cv[0] * d2)
+            v2 = cv[5] + (cv[0] * d1 - cv[1] * d0)
+            s_ub = (math.sqrt((v0 * v0 + v1 * v1) + v2 * v2) + wn * rad_dyn[i]) * h
+            if not (s_ub >= thr0 and s_ub > 0):
+                continue
+            s = -np.inf
+            for q in range(g_start[i], g_start[i] + g_count[i]):
+                g = g_sorted[q]
+                d0, d1, d2 = gxpos[g, 0] - scom[r, 0], gxpos[g, 1] - scom[r, 1], gxpos[g, 2] - scom[r, 2]
+                v0 = cv[3] + (cv[1] * d2 - cv[2] * d1)
+                v1 = cv[4] + (cv[2] * d0 - cv[0] * d2)
+                v2 = cv[5] + (cv[0] * d1 - cv[1] * d0)
+                sg = math.sqrt((v0 * v0 + v1 * v1) + v2 * v2) * h + (0.0 if g_sphere[q] else wn * g_rb[q] * h)
+                if s == s and (sg > s or sg != sg):    # as np.maximum: a NaN is kept
+                    s = sg
+            if s >= SPEC_SAFETY * min(ms_b[b], ms_always) and s > 0:
+                return True
+            if s >= thr0 and s > 0:
+                kept.append((b, p0, p1, p2, s))
+                smax = max(smax, s)
+    if not kept:
+        return False
+    lim = smax / SPEC_SAFETY                       # partners thin enough to matter: cp_ms is sorted (np.searchsorted, side right)
+    npart = 0
+    while npart < cp_ms.shape[0] and cp_ms[npart] <= lim:
+        npart += 1
+    if npart == 0:
+        return False
+    # Share each partner transform across all moving candidates. Only
+    # partners thin enough for the current candidate can change the answer.
+    for t in range(npart):
+        p = cp_sorted[t]
+        q0 = xpos[p, 0] + ((xmat[p, 0] * cen[p, 0] + xmat[p, 2] * cen[p, 2]) + xmat[p, 1] * cen[p, 1])
+        q1 = xpos[p, 1] + ((xmat[p, 3] * cen[p, 0] + xmat[p, 5] * cen[p, 2]) + xmat[p, 4] * cen[p, 1])
+        q2 = xpos[p, 2] + ((xmat[p, 6] * cen[p, 0] + xmat[p, 8] * cen[p, 2]) + xmat[p, 7] * cen[p, 1])
+        threshold = SPEC_SAFETY * cp_ms[t]
+        for b, p0, p1, p2, s in kept:
+            if p == b or s < threshold:
+                continue
+            e0, e1, e2 = p0 - q0, p1 - q1, p2 - q2
+            if math.sqrt((e0 * e0 + e1 * e1) + e2 * e2) <= rad[b] + rad[p] + s + thr0 + SPEC_PAD:
+                return True
+    return False
+
+
+def _spec_needed_reference(model, data):
+    """spec_needed as it was before it skipped the bodies at rest and kept the index arrays: kept only for the comparison test (the same
+    answer at every step)."""
     P = _spec_pre(model)
     dyn = P["dyn"]
     if not len(dyn) or not np.isfinite(P["ms_global"]):
@@ -504,41 +693,60 @@ def spec_needed(model, data):
     return bool((S >= SPEC_SAFETY * np.minimum(msn, P["ms_b"][b])).any())
 
 
+@numba.njit(cache=True)
+def _continuous(qpos, last, tracked):
+    valid = True
+    for j in range(len(qpos)):
+        valid &= (not tracked[j]) | (abs(qpos[j] - last[j]) < 1e-3)
+    return valid
+
+
 def _spec_begin(model, data):
     """Call before mj_step1: switch speculative contacts off when not needed. Returns the enableflags to restore (None when
     unchanged)."""
     flags = int(model.opt.enableflags)
     if not (flags & _SPEC_BIT) or (int(model.opt.disableflags) & _NCCD_BIT):
         return None
-    st = _SPEC_DATA.get(id(data))
-    if st is None or st["ref"]() is not data:
-        for dead in [q for q, v in _SPEC_DATA.items() if v["ref"]() is None]:
-            del _SPEC_DATA[dead]
-        st = _SPEC_DATA[id(data)] = dict(ref=weakref.ref(data), t=None, q=None, steps=0, on_steps=0)
-    qi = _spec_pre(model)["qidx"]
-    fresh = (st["t"] is not None and st["t"] == data.time and st["q"] is not None and len(st["q"]) == len(qi)
-             and float(np.abs(data.qpos[qi] - st["q"]).max(initial=0.0)) < 1e-3)
+    st = _history(_SPEC_DATA, data)
+    if st is None:
+        st = _new_history(_SPEC_DATA, data, t=None, q=None, steps=0, on_steps=0)
+    # Copy qpos as one contiguous block at each boundary. Only the original
+    # collidable coordinates participate in the continuity test.
+    tracked = _spec_pre(model)["tracked"]
+    fresh = (st["t"] is not None and st["t"] == data.time and st["q"] is not None and len(st["q"]) == len(tracked)
+             and _continuous(data.qpos, st["q"], tracked))
     on = (not fresh) or spec_needed(model, data)
     st["steps"] += 1
     st["on_steps"] += int(on)
     if on:
         return None
-    model.opt.enableflags = flags & ~_SPEC_BIT
+    model.opt.enableflags = flags & ~_SPEC_BIT          # one thread per model assumed (see physics/contacts.py, Contacts._seed)
     return flags
+
+
+def _remember_position(data):
+    # Histories are private to each MjData. Snapshots and restores copy the
+    # array, so both boundaries can reuse one owned buffer without aliasing.
+    st = _history(_SPEC_DATA, data)
+    if st is not None:
+        st["t"] = data.time
+        q = data.qpos
+        buf = st["q"]
+        if buf is None or buf.shape != q.shape or buf.dtype != q.dtype:
+            st["q"] = q.copy()
+        else:
+            buf[:] = q
 
 
 def _spec_end(model, data, flags):
     if flags is not None:
         model.opt.enableflags = flags
-    st = _SPEC_DATA.get(id(data))
-    if st is not None:
-        st["t"] = data.time
-        st["q"] = data.qpos[_spec_pre(model)["qidx"]]
+    _remember_position(data)
 
 
 def spec_stats(data):
     """Statistics of the on-demand switch: dict(steps stepped, on_steps of which with speculative contacts on)."""
-    st = _SPEC_DATA.get(id(data))
+    st = _history(_SPEC_DATA, data)
     return dict(steps=st["steps"], on_steps=st["on_steps"]) if st else dict(steps=0, on_steps=0)
 
 
@@ -562,7 +770,7 @@ def _plain_copy(d):
 
 def capture_state(data):
     """Everything the physics modules remember about this room besides the engine's own state."""
-    return dict(cap=_plain_copy(_CAP_STATE.get(id(data))), spec=_plain_copy(_SPEC_DATA.get(id(data))),
+    return dict(cap=_plain_copy(_history(_CAP_STATE, data)), spec=_plain_copy(_history(_SPEC_DATA, data)),
                 extra={name: cap(data) for name, (cap, _) in _EXTRA_STATE.items()})
 
 
@@ -573,15 +781,206 @@ def restore_state(data, saved):
         if not got:
             store.pop(k, None)
         else:
-            store[k] = dict(ref=weakref.ref(data), **got)
+            _new_history(store, data, **got)
     for name, (_, rest) in _EXTRA_STATE.items():
         rest(data, (saved.get("extra") or {}).get(name))
 
 
+@numba.njit(cache=True, boundscheck=True)
+def _panel_row(start, geom, adr, velocity, ref, dist, users, bounds, body, counts, onset, limits):
+    """Inspect only this step's active, approaching contacts. No allocation on a quiet step."""
+    for i in range(start, len(adr)):
+        a = adr[i]
+        if a < 0 or velocity[a] >= -0.3 or ref[i, 0] <= 0 or ref[i, 1] <= 0:
+            continue
+        left, right = geom[i, 0], geom[i, 1]
+        if left < 0 or right < 0:
+            continue
+        for g, p in ((left, right), (right, left)):
+            if users[g, 0] != onset or users[g, 1] not in limits:
+                continue
+            half = min(bounds[g, 3], bounds[g, 4], bounds[g, 5])
+            # A thin piece can be entirely inside a marked panel well
+            # before reaching its midplane. Start damping within one
+            # piece thickness, but never earlier than half the normal
+            # threshold. A small part of a compound object (e.g. a
+            # planter foot) gives no bound on the whole object's size.
+            if users[g, 1] == limits[0] and counts[body[p]] == 1:
+                thickness = 2. * min(bounds[p, 3], bounds[p, 4], bounds[p, 5])
+                half = min(half, max(.5 * half, thickness))
+            travel = max(0., -dist[i]) - velocity[a] * ref[i, 0] * .5
+            if half > 0 and travel > onset * half:
+                u = min(1., (travel / half - onset) / (1. - onset))
+                return i, g, p, u * u * (3. - 2. * u)
+    return -1, -1, -1, 0.
+
+
+def _damp_panel(model, data):
+    """Retain ordinary contact until the estimated stopping distance approaches half the panel thickness.
+
+    For normal viscous damping b = 2/tc, free decay from speed v travels v/b.
+    As compression plus that travel reaches the panel's midplane, blend into
+    stronger damping while retaining the pair's reference spring (tc * ratio).
+    The solver still resolves the contact and integrates the complete motion.
+    """
+    from . import materials
+    onset = materials.PANEL_RESPONSE[0]
+    c = data.contact
+    i = -1
+    while True:
+        i, g, p, weight = _panel_row(i + 1, c.geom, c.efc_address, data.efc_vel, c.solref, c.dist,
+                                     model.geom_user, model.geom_aabb, model.geom_bodyid, model.body_geomnum,
+                                     onset, materials.PANEL_LIMITS)
+        if i < 0:
+            return
+        if model.geom_priority[g] != model.geom_priority[p]:
+            continue
+        if c.dist[i] < -CAP_SKIP_DEPTH and mujoco.mj_geomDistance(model, data, g, p, .1, None) > c.dist[i] + .0001:
+            continue  # leave speculative stopping constraints alone
+        tc, ratio = c.solref[i]
+        own_tc, own_ratio = model.geom_solref[g]
+        limit = model.geom_user[g, 1]
+        fast_tc, fast_ratio = materials.series_solref((limit, own_tc * own_ratio / limit), model.geom_solref[p])
+        if not 0 < fast_tc < tc or fast_ratio <= ratio:
+            continue
+        zeta = ratio + weight * (fast_ratio - ratio)
+        c.solref[i] = tc * ratio / zeta, zeta
+
+
+_FREE = int(mujoco.mjtJoint.mjJNT_FREE)
+_BALL = int(mujoco.mjtJoint.mjJNT_BALL)
+_SPHERE = int(mujoco.mjtGeom.mjGEOM_SPHERE)
+_CYLINDER = int(mujoco.mjtGeom.mjGEOM_CYLINDER)
+_SLEEP = int(mujoco.mjtEnableBit.mjENBL_SLEEP)
+_FRESH = -(1 + int(mujoco.mjMINAWAKE))
+
+
+# A swinging chain can pass through an entire 10 ms sleep window near a
+# turning point. In S04 a .2 mm/s limit kept the extra link displacement
+# in the 3 s after sleeping below .5 mm for a .05–1 N lateral pulse sweep.
+_LINK_SPEED = .0002
+_SLEEP_SHAPES = weakref.WeakKeyDictionary()
+
+
+def _sleep_shapes(model):
+    """Classify by topology once. The marked thresholds remain live model inputs."""
+    shapes = _SLEEP_SHAPES.get(model)
+    if shapes is None:
+        # Consecutive ball-jointed links can accumulate angular velocity.
+        # Telescoping rigid sections with separate pivots do not form such a chain.
+        ball = np.zeros(model.nbody, bool)
+        ball[model.jnt_bodyid[model.jnt_type == _BALL]] = True
+        chains = np.zeros(model.ntree, bool)
+        chains[model.body_treeid[ball & ball[model.body_parentid]]] = True
+        roots = model.tree_bodyadr
+        free = model.jnt_type[model.body_jntadr[roots]] == _FREE
+        single = np.flatnonzero(free & (model.tree_bodynum == 1) & (model.body_geomnum[roots] == 1))
+        g = model.body_geomadr[roots[single]]
+        rolling = np.full(model.ntree, -1, np.int32)
+        kind = model.geom_type[g]
+        rolling[single] = np.where((kind == _SPHERE) | (kind == _CYLINDER), g, -1)
+        _SLEEP_SHAPES[model] = shapes = free, chains, rolling
+    return shapes
+
+
+@numba.njit(cache=True, boundscheck=True)
+def _links_moving(root, count, cvel, xipos, com, tol):
+    # A chain of ball joints can still swing quickly even when the weighted
+    # speed of each joint in isolation is small. Shift each link's spatial
+    # velocity from the root subtree CoM to the link's own CoM.
+    for b in range(root, root + count):
+        x = xipos[b, 0] - com[0]
+        y = xipos[b, 1] - com[1]
+        z = xipos[b, 2] - com[2]
+        vx = cvel[b, 3] + cvel[b, 1] * z - cvel[b, 2] * y
+        vy = cvel[b, 4] + cvel[b, 2] * x - cvel[b, 0] * z
+        vz = cvel[b, 5] + cvel[b, 0] * y - cvel[b, 1] * x
+        if vx * vx + vy * vy + vz * vz >= tol * tol:
+            return True
+    return False
+
+
+@numba.njit(cache=True, boundscheck=True)
+def _defer_rolling(countdown, candidates, kind, size, xmat, cvel, gravity, geom, address, frame, dim, friction):
+    # A ball or a round body on its side can spend the whole sleep window
+    # accelerating slowly downhill. On a single supporting plane the torque
+    # per unit mass about the contact is r * (n x g). Rolling friction can
+    # balance up to mu_roll * |n . g| (mu_roll is a length, zero for dim < 6).
+    gx, gy, gz = gravity
+    for tree, g, body in candidates:
+        spin = math.sqrt(cvel[body, 0]**2 + cvel[body, 1]**2 + cvel[body, 2]**2) * size[g, 0]
+        if spin < 1e-6:  # no response, e.g. welded to the support
+            continue
+        found = False
+        nx = ny = nz = lever = 0.
+        for i in range(len(address)):
+            if address[i] < 0 or (geom[i, 0] != g and geom[i, 1] != g):
+                continue
+            sign = 1. if geom[i, 1] == g else -1.
+            x, y, z = sign * frame[i, 0], sign * frame[i, 1], sign * frame[i, 2]
+            if found and x * nx + y * ny + z * nz < 1. - 1e-6:
+                found = False  # multiple supports can brace the body
+                break
+            found = True
+            nx, ny, nz = x, y, z
+            if dim[i] == 6:
+                lever = max(lever, friction[i, 3], friction[i, 4])
+        load = -(nx * gx + ny * gy + nz * gz)
+        if not found or load <= 0:
+            continue
+        x, y, z = ny * gz - nz * gy, nz * gx - nx * gz, nx * gy - ny * gx
+        if kind[g] == _CYLINDER:
+            # Only the torque about the cylinder's own axis drives a roll.
+            if abs(nx * xmat[g, 2] + ny * xmat[g, 5] + nz * xmat[g, 8]) > .001:
+                continue  # standing on an end or rocking on an edge
+            drive = abs(x * xmat[g, 2] + y * xmat[g, 5] + z * xmat[g, 8])
+        else:
+            drive = math.sqrt(x * x + y * y + z * z)
+        # Ignore a residual drive below 1 mm/s². A pushed roller can
+        # still coast on the incline just below breakaway.
+        if drive > .001 and (drive > load * lever / size[g, 0] + .001 or spin >= .001):
+            countdown[tree] = _FRESH
+
+
+@numba.njit(cache=True, boundscheck=True)
+def _defer_slow_roots(countdown, awake_dofs, nv, dof_tree, tree_size, qvel, length, roots, body_user, scene_tol,
+                      sizes, cvel, xipos, subtree_com, body_root, free, chains, rolling):
+    candidates = []
+    # mj_step1 has updated the active DOFs after contact and equality wakes.
+    # These are in model order, and a tree's DOFs are active as a unit.
+    k = 0
+    while k < nv:
+        first = awake_dofs[k]
+        tree = dof_tree[first]
+        k += tree_size[tree]
+        if not _FRESH < countdown[tree] < 0:
+            continue
+        body = roots[tree]
+        if chains[tree] and _links_moving(body, sizes[tree], cvel, xipos, subtree_com[body_root[body]],
+                                          min(scene_tol, _LINK_SPEED)):
+            countdown[tree] = _FRESH
+            continue
+        if not free[tree]:
+            continue
+        if countdown[tree] >= -2 and rolling[tree] >= 0:
+            candidates.append((tree, rolling[tree], body))
+        if body_user.shape[1] < 2 or body_user[body, 0] != SLEEP_TAG:
+            continue
+        tol = body_user[body, 1]
+        if not 0 < tol < scene_tol:
+            continue
+        for i in range(first, first + 6):
+            if abs(qvel[i]) * length[i] >= tol:
+                countdown[tree] = _FRESH
+                break
+    if candidates:
+        return np.array(candidates)
+
+
 def step_capped(model, data, n=1, kappa=None):
     """The capped step (used like mujoco.mj_step). Each step: mj_step1 -> cap -> registered hooks -> gyroscopic correction ->
-    mj_step2 -> record normal forces. Without registered hooks it is bit for bit the cap alone. With an integrator other than
-    discrete, mj_step is called directly (no hooks).
+    mj_step2 -> record normal forces -> registered post-step hooks. Without registered hooks it is bit for bit the cap alone. With an
+    integrator other than discrete, mj_step is called directly (no hooks).
     Each step first decides whether speculative contacts are needed (see above); if not, they are off for this step's collision
     detection only."""
     auto = SPEC_AUTO
@@ -606,21 +1005,29 @@ def step_capped(model, data, n=1, kappa=None):
         else:
             mujoco.mj_step1(model, data)
         cap_regulate(model, data, kappa)
+        if model.nuser_geom >= 2 and data.ncon:
+            _damp_panel(model, data)
         for fn in tuple(_CONTACT_HOOKS):
             fn(model, data)
         if GYRO_FIX:
             gyro_fix(model, data)
+        if data.ntree_awake and model.opt.enableflags & _SLEEP:
+            check = _defer_slow_roots(data.tree_asleep, data.dof_awake_ind, data.nv_awake,
+                                      model.dof_treeid, model.tree_dofnum, data.qvel, model.dof_length,
+                                      model.tree_bodyadr, model.body_user, model.opt.sleep_tolerance,
+                                      model.tree_bodynum, data.cvel, data.xipos, data.subtree_com,
+                                      model.body_rootid, *_sleep_shapes(model))
+            if check is not None and data.ncon:
+                c = data.contact
+                _defer_rolling(data.tree_asleep, check, model.geom_type, model.geom_size, data.geom_xmat, data.cvel,
+                               model.opt.gravity, c.geom, c.efc_address, c.frame, c.dim, c.friction)
         mujoco.mj_step2(model, data)
         _cap_remember(model, data)
+        if _POST_HOOKS:                                              # post-step hooks (register_post_hook); none: unchanged
+            for fn in tuple(_POST_HOOKS):
+                fn(model, data)
         if auto:
-            st = _SPEC_DATA.get(id(data))
-            if st is not None:
-                st["t"] = data.time
-                st["q"] = data.qpos[_spec_pre(model)["qidx"]]
-
-
-def reset_capped(data):
-    _CAP_STATE.pop(id(data), None)
+            _remember_position(data)
 
 
 # The step: the one step function for the whole room. Used like mujoco.mj_step(model, data, n).

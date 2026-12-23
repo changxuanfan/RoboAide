@@ -5,9 +5,9 @@
     body          the physical body (mass, joint tone, joint limits, tissue contact, force record)
     joints        the single-axis anatomical joints (definition table, MJCF, read/write interface, the published openings);
                   joint_axes: the per-region axis and zero-point algorithms (arm, hand, leg, trunk)
-    human_model, makehuman    the body mesh, skeleton and clothes
-    contact_body  the collision shapes fitted to the skin; contact_force: force limits and the force recorder
+    body_model, makehuman    the body mesh, skeleton and clothes
+    contact_body  the collision shapes fitted to the skin
     opening       building a task opening and support geometry
-    data/         body.yaml, force_limits.yaml, joints.yaml, contact_shapes.json (published data)
-The posing drive and the tools that make the openings are not part of the engine; the small test scene is tests/resident/rig.py.
+    data/         body.yaml, joints.yaml, contact_shapes.json (published data)
+The engine consumes the published openings.
 """

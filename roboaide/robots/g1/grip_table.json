@@ -1,21 +1,114 @@
 {
- "note": "Dex3 grip calibration (written by the calibration tool; do not edit by hand): per-finger-joint torque cap -> one-side normal pad force. Measured on a fixed thin block (whole robot, left hand, block 30.8 x 80 x 24 mm held still, one side = the smaller of the thumb side and the two-finger side); the same hand on a sliding block gives only 6.76 N at the full 0.49 N m. The last point above 10 N is a calibration record only: grip commands are clipped to grip_force_n [0, 10] of g1/specs.yaml.",
+ "note": "Dex3 grip calibration (written by the calibration tool; do not edit by hand): per-finger-joint torque cap -> one-side normal pad force. Measured on a fixed thin block (whole robot, left hand, block 30.8 x 80 x 24 mm held still, one side = the smaller of the thumb side and the two-finger side); the same hand on a sliding block gives only 6.76 N at the full 0.49 N m. The last point above 10 N is a calibration record only: grip commands are clipped to grip_force_n [0, 10] of g1/specs.yaml. Re-measured after the inward finger refit and with the thumb_2 closed target 1.2 rad (g1_grip_table.py; monotone fit of the rows in measured: torque, thumb side, two-finger side).",
  "torque_nm": [
-  0.05,
-  0.1,
-  0.15,
-  0.2,
+  0.055,
+  0.07,
+  0.085,
+  0.135,
+  0.2233,
   0.3,
+  0.35,
   0.4,
+  0.45,
   0.49
  ],
  "force_n": [
   0.0,
-  1.269,
-  2.22,
-  2.574,
-  6.018,
-  8.506,
-  11.228
+  1.867,
+  2.761,
+  2.822,
+  5.205,
+  5.266,
+  7.139,
+  8.721,
+  9.73,
+  10.896
+ ],
+ "measured": [
+  [
+   0.05,
+   0.0,
+   0.0
+  ],
+  [
+   0.06,
+   0.0,
+   0.0
+  ],
+  [
+   0.07,
+   1.867,
+   3.5
+  ],
+  [
+   0.08,
+   3.197,
+   13.987
+  ],
+  [
+   0.09,
+   2.325,
+   15.541
+  ],
+  [
+   0.1,
+   2.994,
+   12.481
+  ],
+  [
+   0.12,
+   3.48,
+   7.809
+  ],
+  [
+   0.15,
+   1.995,
+   9.931
+  ],
+  [
+   0.17,
+   2.819,
+   12.588
+  ],
+  [
+   0.2,
+   5.397,
+   16.56
+  ],
+  [
+   0.22,
+   5.327,
+   18.189
+  ],
+  [
+   0.25,
+   4.892,
+   21.373
+  ],
+  [
+   0.3,
+   5.266,
+   23.763
+  ],
+  [
+   0.35,
+   7.139,
+   19.373
+  ],
+  [
+   0.4,
+   8.721,
+   23.086
+  ],
+  [
+   0.45,
+   9.73,
+   24.311
+  ],
+  [
+   0.49,
+   10.896,
+   19.728
+  ]
  ]
 }

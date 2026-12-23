@@ -1,0 +1,31 @@
+meta:
+  schema_version: 1
+  id: home-h01-03
+  title: Get water for my breakfast cup
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h01-03
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-665e623f-3966-5cc3-81cb-b3a4a4c4f6b6
+  persona: P2
+  posture: h01-03
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-e7d1525c-f2aa-5d2a-847b-eb1beb096834
+  service: H01-03
+  scene_state: h01-03
+  setup:
+    settle_s: 0.6
+  liquids:
+    lidded_cup:
+      liters: 0.0
+      temp_c: 22.0
+    s02/airpot:
+      liters: 2.4
+      temp_c: 22.0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0ddf6b08-b82e-558f-9b62-249632ec8089
+  base_seed: 60103
+  episodes: 1

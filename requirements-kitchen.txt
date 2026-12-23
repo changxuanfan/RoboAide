@@ -1,0 +1,4 @@
+-r requirements-shell.txt
+pillow==13.0.0
+scipy==1.18.1
+zstandard>=0.23

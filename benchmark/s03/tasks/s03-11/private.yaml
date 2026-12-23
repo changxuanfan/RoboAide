@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-11
+  title: Room to write
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.56
+    - 1.56
+    - 0
+    resident: old_person/wc_coffee_rx@wc_coffee_east
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-3c7797ef-bb12-58b9-9dd4-092819a78dd5
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-3c7797ef-bb12-58b9-9dd4-092819a78dd5
+  scene_state: empty
+  service: S03-11
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-3c7797ef-bb12-58b9-9dd4-092819a78dd5
+  base_seed: 50311
+  episodes: 1

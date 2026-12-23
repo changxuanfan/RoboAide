@@ -1,21 +1,21 @@
-"""The live screens of two devices, drawn as image files the renderer shows on the device: the forehead thermometer's LCD and the
-finger oximeter's OLED. The behaviours ask for the file that shows a given reading (thermometer_screen_file, oximeter_screen_file);
+"""Device displays and broadcast stills shared by live observations and replay. The behaviours ask for the file that shows a given reading (thermometer_screen_file, oximeter_screen_file);
 it is drawn once and kept. The static artwork of the room (labels, packaging, book covers) is made by separate print tools,
 which use the same drawing helpers from here."""
 import os
+import re
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from roboaide.paths import CACHE, LIBRARY, ROOT
+from roboaide.paths import ASSETS, CACHE, LIBRARY
 
-PRINTS_DIR = os.path.join(ROOT, "assets", "prints")
+PRINTS_DIR = os.path.join(ASSETS, "prints")
 FONTS_DIR = os.path.join(LIBRARY, "fonts")
 SEVEN_SEGMENT_FONT = os.path.join(FONTS_DIR, "dseg", "DSEG7Classic-Bold.ttf")          # seven-segment font (OFL 1.1, github.com/keshikan/DSEG v0.46)
 THERMOMETER_DIR = os.path.join(PRINTS_DIR, "forehead_thermometer")
-THERMOMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "thermometer")          # drawn at run time, kept for reuse
+THERMOMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "thermometer_en")          # drawn at run time, kept for reuse
 OXIMETER_DIR = os.path.join(PRINTS_DIR, "blister_oximeter")
-OXIMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "oximeter")
+OXIMETER_SCREEN_DIR = os.path.join(CACHE, "screens", "oximeter_en")
 FACES = dict(sans="NotoSansSC", serif="NotoSerifSC", brush="MaShanZheng")
 
 
@@ -100,7 +100,7 @@ def _cached_file(name, fn):
         tmp = path + f".{os.getpid()}.tmp.png"
         im.save(tmp)
         os.replace(tmp, path)
-    return os.path.relpath(path, ROOT)
+    return "out/runtime/screens/oximeter_en/" + os.path.basename(path)
 
 
 def _drawn_digits(d, x, y, s, h, col, w=None):
@@ -155,12 +155,12 @@ def thermometer_screen(text, mode="body", on=True):
         if on and text:
             _drawn_digits(d, 3.2 * ppm, 5.6 * ppm, text, 10.6 * ppm, ink)
     draw_text(t, (26.2 * ppm, 7.6 * ppm), "℃", 3.6 * ppm, ink[:3] if on else (96, 106, 94), "Bold")
-    for i, (lab, key) in enumerate((("体温", "body"), ("物温", "object"))):
+    for i, (lab, key) in enumerate((("BODY", "body"), ("OBJ", "object"))):
         act = on and mode == key
         x = (5.2 + i * 8.6) * ppm
         if act:
             rounded_rect(d, (x - 3.6 * ppm, 1.0 * ppm, x + 3.6 * ppm, 4.4 * ppm), 0.6 * ppm, fill=ink)
-        draw_text(t, (x, 2.7 * ppm), lab, 2.5 * ppm, bg if act else ((60, 70, 62) if on else (98, 108, 96)), "Bold")
+        draw_text(t, (x, 2.7 * ppm), lab, 2.1 * ppm, bg if act else ((60, 70, 62) if on else (98, 108, 96)), "Bold")
     # battery
     bx, by = 23.4 * ppm, 1.4 * ppm
     c2 = ink if on else (96, 106, 94, 255)
@@ -175,10 +175,7 @@ def thermometer_screen(text, mode="body", on=True):
 
 
 def thermometer_screen_file(text, mode="body"):
-    """Image file of the forehead thermometer's screen showing a reading (drawn on first use and kept under screens/thermometer/
-    in the cache directory). An empty text is the switched-off screen. Returns the path relative to the repository: the
-    AimThermometer behaviour outputs it as the "screen key", it is written into an episode's record, and that record must not
-    name this machine's folders. The renderer looks such a key up under the repository."""
+    """Keep a stable, machine-independent screen key in the recording. Resolve it at render time, including after resume."""
     on = bool(text)
     name = "off" if not on else f"{mode}_{text.replace('-', 'w')}"
     path = os.path.join(THERMOMETER_SCREEN_DIR, f"lcd_{name}.png")
@@ -188,13 +185,12 @@ def thermometer_screen_file(text, mode="body"):
         tmp = path + f".{os.getpid()}.tmp.png"
         t.save(tmp)
         os.replace(tmp, path)
-    return os.path.relpath(path, ROOT)
+    return "out/runtime/screens/thermometer_en/" + os.path.basename(path)
 
 
 def oximeter_screen(spo2=0, pulse=0, on=True, alarm=False, bar=0.55):
     """0.96-inch OLED (22 x 11.5 mm): two-digit SpO₂ on the left (cyan), pulse rate on the right (yellow), a pulse strength bar in
-    the middle, a line of small text below. Black when off. The low-oxygen alarm mark (a triangle and "low") is the device's own Chinese
-    display and stays as it is."""
+    the middle, a line of small text below. Black when off. The low-oxygen alarm mark is a triangle and "LOW"."""
     ppm = 40
     W, H = 22.0, 11.5
     im = Image.new("RGB", (int(W * ppm), int(H * ppm)), (3, 4, 6))
@@ -221,13 +217,103 @@ def oximeter_screen(spo2=0, pulse=0, on=True, alarm=False, bar=0.55):
     d.rectangle((0.6 * ppm, 9.9 * ppm, 2.6 * ppm, 10.9 * ppm), outline=(200, 200, 200), width=2)
     d.rectangle((0.8 * ppm, 10.1 * ppm, 2.0 * ppm, 10.7 * ppm), fill=(200, 200, 200))
     if alarm:
-        draw_text(im, (7 * ppm, 10.4 * ppm), "▲ 低", 1.3 * ppm, red, "Bold")
+        draw_text(im, (7 * ppm, 10.4 * ppm), "▲ LOW", 1.3 * ppm, red, "Bold")
     im = im.filter(ImageFilter.GaussianBlur(0.6))
     return im
 
 
 def oximeter_screen_file(spo2=0, pulse=0, on=True, alarm=False):
-    """Image file of one OLED screen (drawn on first use, cached under screens/oximeter/ in the cache directory). FingerOximeter
-    outputs it as the screen key: the path relative to the repository."""
+    """Image file of one OLED screen (drawn on first use, cached under screens/oximeter_en/ in the cache directory). FingerOximeter
+    outputs a stable screen key for replay."""
     name = "ox_off" if not on else f"ox_{spo2}_{pulse}{'_a' if alarm else ''}"
     return _cached_file(name, lambda: oximeter_screen(spo2, pulse, on, alarm))
+
+
+
+def _opera_card():
+    """The third still is a static programme card. The pack supplies only the other two channels."""
+    path = os.path.join(CACHE, "screens", "tv_opera.png")
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        im = Image.new("RGB", (1920, 1110), "#1e1223")
+        d = ImageDraw.Draw(im)
+        for x in (0, 1920):
+            for offset in range(440, 0, -28):
+                edge = x + (offset if x == 0 else -offset)
+                d.polygon([(x, 0), (edge, 0), ((x + edge) / 2, 720), (edge, 1110), (x, 1110)],
+                          fill=(110 + offset % 73, 20, 40))
+        d.line((615, 695, 1305, 695), fill="#d1a365", width=4)
+        draw_text(d, (960, 495), "OPERA", 192, "#f6ddad", "Bold", sp=16)
+        draw_text(d, (960, 791), "CHANNEL 2", 62, "#ffe7b3", sp=10)
+        tmp = path + f".{os.getpid()}.tmp.png"
+        im.save(tmp)
+        os.replace(tmp, path)
+    return path
+
+
+def _resolve_bp(match):
+    # The recorded key is stable across machines. The cache directory is private to each process.
+    from roboaide.behaviors.library.vital_signs import _screen_image
+    path = os.path.join(OXIMETER_SCREEN_DIR, match[0].split("/")[-1])
+    if not os.path.isfile(path):
+        if match["pressure"] is not None:
+            _screen_image("deflate", pressure=int(match["pressure"]), heart=bool(match["heartbeat"]))
+        elif match["error"]:
+            _screen_image("error", error=match["error"])
+        elif match["phase"]:
+            _screen_image(match["phase"], int(match["sys"]), int(match["dia"]), int(match["pulse"]))
+        else:
+            _screen_image("off")
+    return path
+
+
+_BP_FILE = re.compile(
+    r"oximeter_en/bp_(?:off|(?P<error>E[123])|p(?P<pressure>\d{1,3})(?P<heartbeat>_h)?|"
+    r"(?P<phase>result|memory|selftest)_(?P<sys>\d{1,3})_(?P<dia>\d{1,3})_(?P<pulse>\d{1,3}))\.png"
+)
+
+
+def resolve_screen(key):
+    """Resolve recorded screen keys into this run's scratch space. A replay can regenerate any reading from its key."""
+    if key in ("tv_news", "tv_weather"):
+        return os.path.join(PRINTS_DIR, key + ".png")
+    if key == "tv_opera":
+        return _opera_card()
+    if not key.startswith("out/runtime/screens/"):
+        return key
+    sub = key[len("out/runtime/screens/"):]
+    if match := _BP_FILE.fullmatch(sub):
+        return _resolve_bp(match)
+    if match := re.fullmatch(r"thermometer_en/lcd_(?:off|(body|object)_([0-9.]+|www|Lo|Hi))\.png", sub):
+        path = os.path.join(CACHE, "screens", sub)
+        if not os.path.isfile(path):
+            thermometer_screen_file((match[2] or "").replace("w", "-"), match[1] or "body")
+        return path
+    if match := re.fullmatch(r"oximeter_en/ox_(?:off|([0-9]+)_([0-9]+)(_a)?)\.png", sub):
+        path = os.path.join(CACHE, "screens", sub)
+        if not os.path.isfile(path):
+            oximeter_screen_file(int(match[1] or 0), int(match[2] or 0), bool(match[1]), bool(match[3]))
+        return path
+    return key
+
+
+def intercom_status_images():
+    """No visitor pictures, including on the monitor key. Keep weather in standby."""
+    directory = os.path.join(CACHE, "screens", "intercom")
+    result = {}
+    for weather in ("sun_18", "rain_8"):
+        image = os.path.join(PRINTS_DIR, "intercom", f"intercom_idle_{weather}.png")
+        if os.path.isfile(image):
+            result[f"intercom:idle:{weather}"] = image
+    for state, label in (("monitor", "Audio ready"), ("ringing", "Incoming call"), ("talking", "Talk active"), ("unlocked", "Latch released")):
+        target = os.path.join(directory, f"status_v2_{state}.png")
+        if not os.path.exists(target):
+            os.makedirs(directory, exist_ok=True)
+            picture = Image.new("RGB", (1024, 576), "#112635")
+            draw_text(picture, (512, 140), "ENTRY INTERCOM", 42, (161, 207, 222))
+            draw_text(picture, (512, 300), label, 88, (244, 246, 247), "Bold")
+            tmp = target + f".{os.getpid()}.tmp.png"
+            picture.save(tmp)
+            os.replace(tmp, target)
+        result[f"intercom:{state}"] = target
+    return result

@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-07
+  title: Show me how the grip gauge works
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 0.9
+    - 1.9
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-b5d8959f-da42-5576-b98f-951c40920fe2
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-da932653-83db-5616-8244-46da2ef36f43
+  service: S01-07
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-9d4c95e1-7389-52d5-9f02-f5b99ce802a6
+  base_seed: 50107
+  episodes: 1

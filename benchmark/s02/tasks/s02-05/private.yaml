@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-05
+  title: Set breakfast on my left
+  scene: s02
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 2.9
+    - 3.25
+    - -20
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4e0bd4ac-a4fd-584b-a581-5e714718c9d2
+  persona: P2
+  posture: old_person_table_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4e0bd4ac-a4fd-584b-a581-5e714718c9d2
+  service: S02-05
+  scene_state: old_person_table_rx
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4e0bd4ac-a4fd-584b-a581-5e714718c9d2
+  base_seed: 50205
+  episodes: 1

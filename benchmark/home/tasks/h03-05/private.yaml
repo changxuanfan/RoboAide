@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h03-05
+  title: Tea for two
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h03-05
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-401532a8-bcd0-5110-a1e6-7ab58602fcac
+  persona: P2
+  posture: h03-05
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-401532a8-bcd0-5110-a1e6-7ab58602fcac
+  scene_state: h03-05
+  service: H03-05
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-401532a8-bcd0-5110-a1e6-7ab58602fcac
+  base_seed: 60305
+  episodes: 1

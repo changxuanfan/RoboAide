@@ -60,7 +60,7 @@ class Proxy:
         v4 = [a for a in addrs if ":" not in a]
         return (v4 or addrs or [None])[0], None if (v4 or addrs) else "no address"
 
-    def serve(self):
+    def serve(self, watch_parent=False):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind(("127.0.0.1", self.port))
@@ -68,6 +68,12 @@ class Proxy:
         sys.stdout.write("ready\n")
         sys.stdout.flush()
         while True:
+            if watch_parent and sys.stdin in select.select([srv, sys.stdin], [], [])[0]:
+                # Only the simulator holds the writing end. EOF on crash or
+                # cancellation releases the listener even without stop().
+                srv.close()
+                self.log.close()
+                return
             c, _ = srv.accept()
             if not self.slots.acquire(blocking=False):
                 c.close()
@@ -195,7 +201,7 @@ def main(argv):
     os.environ.clear()
     p = Proxy(port, log, deny)
     confine(log, port)
-    p.serve()
+    p.serve(watch_parent="--watch-parent" in a)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,154 @@
+{
+ "about": "What S06 asks of the shared shell (docs/home-layout.md). Local frame: origin at the interior SW floor corner; 'at' is along the wall (x for north/south, y for east/west). Finishes are design-kit names to be confirmed.",
+ "walls": {
+  "north": {
+   "finish": "paint_warm_white",
+   "wainscot": null
+  },
+  "south": {
+   "finish": "paint_warm_white",
+   "wainscot": null
+  },
+  "east": {
+   "finish": "paint_warm_white",
+   "wainscot": null
+  },
+  "west": {
+   "finish": "wallpaper_s06_apricot",
+   "wainscot": "panel_oak_0.9m",
+   "note": "designed wall behind the crib; kit-a wallpaper_s06_apricot (apricot cosmos and moons, half-drop 53 cm)"
+  }
+ },
+ "floor": "oak_plank",
+ "ceiling": {
+  "finish": "paint_white",
+  "cove": false
+ },
+ "door": {
+  "id": "door_s06",
+  "swing": "inward",
+  "hinge": "west",
+  "note": "leaf parks against the west wall north of the crib; needs a slow-close damper (task close-door-softly)"
+ },
+ "switches": [
+  {
+   "id": "sw_entry",
+   "wall": "north",
+   "at": 1.4,
+   "z": 1.0,
+   "gangs": 1,
+   "controls": [
+    "ceiling_dimmable"
+   ],
+   "note": "single rocker, two-way with sw_crib (downlight_0..5). The sconce and the night light have controls on the fixture"
+  },
+  {
+   "id": "sw_crib",
+   "wall": "west",
+   "at": 1.1,
+   "z": 1.0,
+   "gangs": 1,
+   "controls": [
+    "ceiling_dimmable"
+   ],
+   "note": "two-way with sw_entry (downlight_0..5), between so_crib_low (y 0.95) and the crib head (y 1.25), above the wainscot and the book ledge stock"
+  }
+ ],
+ "sockets": [
+  {
+   "id": "so_crib_low",
+   "wall": "west",
+   "at": 0.95,
+   "z": 0.3,
+   "kind": "double",
+   "note": "spare low socket by the crib (decor faceplate: no cords or plugs); childproof covers (task socket-covers)"
+  },
+  {
+   "id": "so_changing",
+   "wall": "north",
+   "at": 2.95,
+   "z": 1.1,
+   "kind": "double",
+   "note": "by the changing dresser (decor faceplate: no cords or plugs)"
+  },
+  {
+   "id": "so_feeding",
+   "wall": "east",
+   "at": 3.25,
+   "z": 0.3,
+   "kind": "double",
+   "note": "over the feeding cabinet (decor faceplate: no cords or plugs)"
+  },
+  {
+   "id": "so_glider",
+   "wall": "south",
+   "at": 3.7,
+   "z": 0.3,
+   "kind": "double",
+   "note": "by the glider (decor faceplate: no cords or plugs)"
+  },
+  {
+   "id": "so_humidifier",
+   "wall": "west",
+   "at": 0.45,
+   "z": 0.3,
+   "kind": "double",
+   "note": "west wall clear of toy_shelf (y <= 0.32) and below the book ledge (decor faceplate: no cords or plugs)"
+  }
+ ],
+ "niches": [],
+ "reserved": [
+  {
+   "zone": "door_swing",
+   "box": [
+    [
+     0.2,
+     2.65,
+     0.0
+    ],
+    [
+     1.2,
+     3.63,
+     2.1
+    ]
+   ],
+   "reason": "inward door swing, keep clear"
+  },
+  {
+   "zone": "window_s_curtain",
+   "box": [
+    [
+     0.7,
+     0.0,
+     0.0
+    ],
+    [
+     3.6,
+     0.12,
+     2.5
+    ]
+   ],
+   "reason": "blackout curtain track and stack, south window"
+  },
+  {
+   "zone": "window_e_curtain",
+   "box": [
+    [
+     4.2,
+     0.75,
+     0.0
+    ],
+    [
+     4.32,
+     3.1,
+     2.5
+    ]
+   ],
+   "reason": "blackout curtain track and stack, east window"
+  }
+ ],
+ "requests": [
+  "Window coverings are room-owned (operable blackout curtains on ceiling tracks); the shell provides only the track fixing zone.",
+  "Stroller: S06 asset; parked in the foyer stroller spot in home mode, just inside the door in single-room mode."
+ ]
+}

@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s03-s03-05
+  title: Hang a wet shirt
+  scene: s03
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 3.571
+    - 4.493
+    - 180
+    wet_garment: true
+    resident: old_person/wc_armrests@wc_balcony_door
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-65fdfb35-6549-5cb8-9938-70d717549414
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-65fdfb35-6549-5cb8-9938-70d717549414
+  scene_state: empty
+  service: S03-05
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-65fdfb35-6549-5cb8-9938-70d717549414
+  base_seed: 50305
+  episodes: 1

@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-05
+  title: Get the train ready
+  scene: s05
+  split: dev
+  scene_options:
+    robot: g1
+    s05_child: true
+    s05_child_place: train
+    robot_pose:
+    - 2.52
+    - 1.89
+    - -142
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-aab1ac78-7d10-51ec-b785-d7005a37e27f
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-aab1ac78-7d10-51ec-b785-d7005a37e27f
+  service: S05-05
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-aab1ac78-7d10-51ec-b785-d7005a37e27f
+  base_seed: 50505
+  episodes: 1

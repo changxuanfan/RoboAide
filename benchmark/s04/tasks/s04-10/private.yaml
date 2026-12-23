@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-10
+  title: Leave the paper where I can reach it
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 3.02
+    - 2.12
+    - 255
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-473b5453-7d97-41ab-80ff-c0e0dda1ec52
+  persona: P2
+  posture: toilet
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-473b5453-7d97-41ab-80ff-c0e0dda1ec52
+  service: S04-10
+  scene_state: toilet
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-473b5453-7d97-41ab-80ff-c0e0dda1ec52
+  base_seed: 50410
+  episodes: 1

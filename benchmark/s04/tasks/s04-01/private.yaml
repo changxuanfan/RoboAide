@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-01
+  title: Check the sink stopper
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 2.55
+    - 0.95
+    - 270
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-88911796-f31a-4278-b6bd-e06175625954
+  persona: P2
+  posture: vanity_aside
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-88911796-f31a-4278-b6bd-e06175625954
+  service: S04-01
+  scene_state: vanity_aside
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-88911796-f31a-4278-b6bd-e06175625954
+  base_seed: 50401
+  episodes: 1

@@ -1,0 +1,39 @@
+meta:
+  schema_version: 1
+  id: s06-s06-12
+  title: A seat for folding laundry
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 3.05
+    - 1.58
+    - -45
+    setup: nursery_standing
+    nursery_service: S06-12
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-bd95cdf4-5a09-5956-b217-faeeba9734f6
+  persona: mother
+  posture: nursery_standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-bd95cdf4-5a09-5956-b217-faeeba9734f6
+  service: S06-12
+  scene_state: nursery_standing
+  setup:
+    settle_s: 0.7
+    clear_chair: true
+    items:
+      nursing_pillow_body:
+      - 2.08
+      - 2.71
+      - 0.002
+      - 1
+      - 0
+      - 0
+      - 0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-bd95cdf4-5a09-5956-b217-faeeba9734f6
+  base_seed: 50612
+  episodes: 1

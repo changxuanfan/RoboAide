@@ -13,7 +13,7 @@ Every command is a thin wrapper around sdk.py:
                    hand_left / hand_right → q of each Dex3 motor (rt/dex3/<side>/cmd, kp 1.5, kd 0.1, the grip values of the official example)
                    head                 → unsupported (G1 has no neck)
     gripper        → Dex3: opens to opening_m; when closing, each motor's torque limit is set from the "grip force → torque"
-                     calibration table so that the normal force on one finger face does not exceed force_n
+                     calibration table. Contact forces depend on geometry and dynamics. Zero force disconnects hand drive.
 
 Start-up and shutdown follow the constraint of the official user development mode: the first and last action of a custom
 controller must be the standard stance. place() puts the robot in the standard stance, then GR00T takes over; shutdown(run) returns
@@ -25,14 +25,18 @@ running; reason says why). Malformed input (non-finite numbers, wrong length, un
 """
 import json
 import os
+from functools import cache
 
 import mujoco
 import numpy as np
 import yaml
 
+from roboaide.robots.hands import G1_CLOSE_S, dex3_gains
+from roboaide.robots.validation import vector
+
 from . import sdk
-from .model import BODY_JOINTS, HAND_JOINTS, PAD_NAMES, CAMERAS, LIDAR, ROOT
-from .sdk import LowCmd, HandCmd, ris_mode
+from .model import BODY_JOINTS, CAMERAS, HAND_JOINTS, PAD_NAMES
+from .sdk import HandCmd, ris_mode
 
 SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "specs.yaml")      # this robot's specs (robot and gripper sections)
 ARM_GROUPS = {"arm_left": list(range(15, 22)), "arm_right": list(range(22, 29))}
@@ -42,9 +46,7 @@ TORSO_NAMES = ["pelvis_height", "torso_roll", "torso_pitch", "torso_yaw"]
 # Maximum joint speeds of the official URDF (unitree_ros g1_29dof_rev_1_0.urdf), rad/s
 JOINT_VMAX = dict(shoulder_pitch=37, shoulder_roll=37, shoulder_yaw=37, elbow=37, wrist_roll=37, wrist_pitch=22, wrist_yaw=22)
 HAND_VMAX = [11.0] + [23.0] * 6                                   # official Dex3-1 page: F-1515-214 11 rad/s (assumed for the thumb base), F-1515-108 23 rad/s
-GRIP_SATURATE_RAD = 0.05
-GRIP_CLOSE_RATE = 2.0         # full range (open → fully closed) per second: closes in 0.5 s
-MOVE_TORQUE = 0.1             # N·m: however small the grip force command, each finger joint gets at least this much so the fingers can move (finger joint friction 0.05)
+GRIP_CLOSE_RATE = 1. / G1_CLOSE_S
 CONFIG = ("The hardware is Unitree G1 (29 DoF, Dex3-1 hands), the controller NVIDIA GR00T Decoupled WBC: at start-up MotionSwitcher releases the Unitree "
           "built-in locomotion control (debug mode), after which motor commands go directly through rt/lowcmd (NVIDIA source state_processor.py, "
           "command_sender.py); functions of the Unitree built-in locomotion control (Sport Services mode switching, running, lying down and getting up, "
@@ -53,24 +55,13 @@ CONFIG = ("The hardware is Unitree G1 (29 DoF, Dex3-1 hands), the controller NVI
 
 def _load_specs():
     """(the robot section, {"g1": the gripper section, "pad_friction": ...}) of g1/specs.yaml; the second keeps the layout Driver.gspec had."""
-    s = yaml.safe_load(open(SPECS))
+    with open(SPECS, encoding="utf-8") as stream:
+        s = yaml.safe_load(stream)
     return s["robot"], dict(g1=s["gripper"], pad_friction=s["pad_friction"])
 
 
 def _result(status, reason="", applied=None):
     return dict(status=status, reason=reason, applied=applied)
-
-
-def _finite(name, values, n=None):
-    try:
-        arr = np.asarray(values, float).reshape(-1)
-    except (TypeError, ValueError):
-        raise ValueError(f"{name} must be numbers, got {values!r}")
-    if n is not None and arr.size != n:
-        raise ValueError(f"{name} needs {n} numbers, got {arr.size} numbers")
-    if not np.isfinite(arr).all():
-        raise ValueError(f"{name} contains non-finite numbers (NaN or infinity): {arr.tolist()}")
-    return arr
 
 
 class Driver:
@@ -80,6 +71,7 @@ class Driver:
     by default)."""
 
     def __init__(self, model, data, prefix="", gravity_ff=False):
+        names = _robot_body_names()
         self.m, self.d, self.prefix = model, data, prefix
         self.robot = sdk.G1Robot(model, data, prefix)
         self.loco, self.groot, self.arm_sdk, self.dex3, self.odom = self.robot.loco, self.robot.groot, self.robot.arm_sdk, self.robot.dex3, self.robot.odom
@@ -87,11 +79,10 @@ class Driver:
         self.gravity_ff = gravity_ff
         self.jrange = {k: model.jnt_range[model.actuator_trnid[self.robot.body_act[k], 0]].copy() for k in range(29)}
         self.hrange = {s: model.jnt_range[model.actuator_trnid[self.robot.hand_act[s], 0]].copy() for s in ("left", "right")}
-        self.torso_busy_until = -1.0
         self.grip_since = {"left": None, "right": None}
         self.grip_plan = {"left": None, "right": None}
         self.ee = {s: model.site(prefix + f"{s}_ee").id for s in ("left", "right")}
-        self.robot_bodies = [b for b in range(model.nbody) if model.body(b).name[len(prefix):] in _ROBOT_BODIES and model.body(b).name.startswith(prefix)]
+        self.robot_bodies = [b for b in range(model.nbody) if model.body(b).name[len(prefix):] in names and model.body(b).name.startswith(prefix)]
         self._scratch = mujoco.MjData(model)
         self._gap = {}
         self._arm_joint_names = {g: [BODY_JOINTS[k] for k in idx] for g, idx in ARM_GROUPS.items()}
@@ -101,7 +92,16 @@ class Driver:
         be the standard stance)."""
         self.robot.place(x, y, yaw)
         self.robot.hand_cmd = {"left": None, "right": None}
+        # Low-level placement resets the mode to ACTIVE even before the stance check.
+        # Only a successful handoff may enable the policy for the next simulation step.
+        self.robot.mode = sdk.DAMP
         status, reason, _ = self.groot.activate()
+        if status == "accepted":
+            # Prime the six-frame observation and previous-action feedback with
+            # stationary measurements. No room time or motor state is advanced.
+            self.robot.arm_target[:] = 0.
+            for _ in range(15):
+                self.robot.walker._policy()
         return _result(status, reason, dict(mode=self.robot.mode))
 
     def shutdown(self, run):
@@ -115,24 +115,41 @@ class Driver:
         if any(p and p["closing"] for p in self.grip_plan.values()):     # while closing
             self._grip_watch()
         self.robot.arm_ff = self._gravity_arm()[15:29] if self.gravity_ff else None
+        was_fallen = self.robot.fallen
         self.robot.step()
+        if self.robot.fallen and not was_fallen:
+            self.emergency_stop()
+            for indices in self.robot.hand_act.values():
+                self.d.ctrl[indices] = 0.0
 
     def _gravity_arm(self):
         """Gravity torque of the robot's own links on the arm joints (not including what the hand holds)."""
         m, d = self.m, self.d
         out = np.zeros(29)
         g = m.opt.gravity
-        for k in range(15, 29):
-            j = m.actuator_trnid[self.robot.body_act[k], 0]
-            body = m.jnt_bodyid[j]
+        for k, j, sub in self._arm_tree():
             axis, anchor = d.xaxis[j], d.xanchor[j]
-            sub = [b for b in self.robot_bodies if _is_under(m, b, body)]
             out[k] = sum(float(np.cross(d.xipos[b] - anchor, m.body_mass[b] * g) @ axis) for b in sub)
         return -out
+
+    def _arm_tree(self):
+        """Per arm joint k: its joint and the robot bodies below it, in robot_bodies order. The model's tree does not change; kept per
+        model (masses and gravity are still read every step)."""
+        m = self.m
+        memo = self.__dict__.get("_arm_tree_memo")
+        if memo is None or memo[0] is not m:
+            rows = []
+            for k in range(15, 29):
+                j = int(m.actuator_trnid[self.robot.body_act[k], 0])
+                body = m.jnt_bodyid[j]
+                rows.append((k, j, [b for b in self.robot_bodies if _is_under(m, b, body)]))
+            memo = self._arm_tree_memo = (m, rows)
+        return memo[1]
 
     # ------------------------------------------------------------------------------------------ capability card
     def capabilities(self):
         spec, g = self.spec, self.gspec
+        opening = {s: self._opening_limit(s) for s in ("left", "right")}
         joints = {}
         for group, idx in ARM_GROUPS.items():
             joints[group] = [dict(name=BODY_JOINTS[k], range_rad=[round(float(x), 4) for x in self.jrange[k]],
@@ -182,11 +199,17 @@ class Driver:
                 gains=spec["controller"].get("gains"), measured=spec["controller"].get("measured"),
                 startup_shutdown="official user development mode: the first and last action of a custom controller must be the standard stance. place() takes over "
                                  "from the standard stance; shutdown() returns to the standard stance before handing over"),
-            gripper=dict(model=g["g1"]["gripper"], opening_m=[x / 1000 for x in g["g1"]["opening_mm"]], force_n=list(g["g1"]["grip_force_n"]),
-                         force_status=g["g1"]["status"], payload_kg=g["g1"]["payload_kg"], pad_friction=g["pad_friction"],
+            gripper=dict(model=g["g1"]["gripper"], opening_m=[0., min(opening.values())], max_opening_by_side_m=opening,
+                         nominal_opening_m=[x / 1000 for x in g["g1"]["opening_mm"]], force_n=list(g["g1"]["grip_force_n"]),
+                         force_note="Estimated from motor torque on a calibration block. Actual finger forces may exceed the request. "
+                                    "Read pressure_n and force_n during contact. Zero force disables the hand drive.",
+                         opening_note="Projected clear gap. Wrapped fingers may report zero around an object. Use pressure to check contact.",
+                         grasp_note="For a flat part between the tips, start near [0, 0.006, 0.018] m in the end-effector frame, "
+                                    "with the thickness along local y. Adjust for shape and hand pose.",
+                         full_close_s=G1_CLOSE_S, force_status=g["g1"]["status"], payload_kg=g["g1"]["payload_kg"], pad_friction=g["pad_friction"],
                          pressure_points=dict(count_per_hand=len(PAD_NAMES), names=PAD_NAMES, elements_per_hand=33, unit="N (normal force per patch)")),
             arm=dict(dof_per_arm=7, payload_kg=spec["arm"]["payload_kg"]),
-            sensors=dict(cameras={k: dict(v, prefix_name=self.prefix + k) for k, v in CAMERAS.items()}, lidar=LIDAR,
+            sensors=dict(cameras={k: dict(v, prefix_name=self.prefix + k) for k, v in CAMERAS.items()},
                          imu=dict(pelvis="LowState_.imu_state", torso="corresponds to the official rt/secondary_imu"), pressure="9 patches per hand (PressSensorState_)",
                          odometry="body odometry is given in the state as base.odom (pose and velocity relative to the start pose, fields as in the "
                                   "official rt/odommodestate). On the real robot it is an estimate from leg kinematics and the IMU; here it is exact"),
@@ -214,7 +237,7 @@ class Driver:
 
     # ------------------------------------------------------------------------------------------ state
     def state(self):
-        m, d, r = self.m, self.d, self.robot
+        d, r = self.d, self.robot
         b = r.base
         free_v = r.walker.free_v
         joints = {}
@@ -249,8 +272,8 @@ class Driver:
 
     # ------------------------------------------------------------------------------------------ base
     def base_velocity(self, vx, vy, wz, duration):
-        v = _finite("vx, vy, wz of base_velocity", [vx, vy, wz], 3)
-        T = _finite("duration", [duration], 1)[0]
+        v = vector("vx, vy, wz of base_velocity", [vx, vy, wz], 3)
+        T = vector("duration", [duration], 1)[0]
         if T < 0:
             raise ValueError(f"duration must not be negative, got {T}")
         status, reason, applied = self.groot.navigate_cmd(float(v[0]), float(v[1]), float(v[2]), float(T))
@@ -262,13 +285,13 @@ class Driver:
             raise ValueError(f"unknown group {group!r}; available groups: {GROUPS}")
         if group == "head":
             return _result("unsupported", "G1 has no neck joints; to look elsewhere, turn the waist (yaw of the torso group) or turn the body", None)
-        T = _finite("duration", [duration], 1)[0]
+        T = vector("duration", [duration], 1)[0]
         if T < 0:
             raise ValueError(f"duration must not be negative, got {T}")
         d, r = self.d, self.robot
         if group in ARM_GROUPS:
             idx = ARM_GROUPS[group]
-            q1 = _finite(f"{group} joint angles", positions, 7)
+            q1 = vector(f"{group} joint angles", positions, 7)
             lo, hi = np.array([self.jrange[k][0] for k in idx]), np.array([self.jrange[k][1] for k in idx])
             got = np.clip(q1, lo, hi)
             reasons = []
@@ -290,7 +313,7 @@ class Driver:
             return _result("clipped" if reasons else "accepted", "; ".join(reasons), dict(positions=got.round(5).tolist(), duration=round(float(T), 4),
                                                                                       kp=sdk.ARM_GAINS["kp"], kd=sdk.ARM_GAINS["kd"]))
         if group == "torso":
-            vals = _finite("[pelvis height, roll, pitch, yaw] of torso", positions, 4)
+            vals = vector("[pelvis height, roll, pitch, yaw] of torso", positions, 4)
             status, why, applied = self.groot.set_posture(vals[0], vals[1:], T)
             if status == "rejected":
                 return _result("rejected", why)
@@ -299,10 +322,11 @@ class Driver:
             if status == "clipped":
                 rng = [sdk.HEIGHT_RANGE, sdk.RPY_RANGE["roll"], sdk.RPY_RANGE["pitch"], sdk.RPY_RANGE["yaw"]]
                 reasons.append("out of range, clipped to the limit: " + "; ".join(f"{TORSO_NAMES[i]} {vals[i]:.3f} → {got[i]:.3f} (range {list(rng[i])})" for i in range(4) if got[i] != vals[i]))
-            self.torso_busy_until = float(d.time) + T + 1.0                  # 1 more second to settle after arriving
             return _result(status, "; ".join(reasons), dict(positions=got.round(4).tolist(), names=TORSO_NAMES, duration=round(float(T), 4)))
+        if why := self.groot._ready():
+            return _result("rejected", why)
         side = HAND_GROUPS[group]
-        q1 = _finite(f"{group}: 7 motor angles", positions, 7)
+        q1 = vector(f"{group}: 7 motor angles", positions, 7)
         lo, hi = self.hrange[side][:, 0], self.hrange[side][:, 1]
         got = np.clip(q1, lo, hi)
         msg = HandCmd()
@@ -349,94 +373,157 @@ class Driver:
         alphas, gaps, thumb, others = self._gap_table(side)
         return max(0.0, _tip_gap(self.m, self.d, thumb, others))
 
+    def _opening_limit(self, side):
+        nominal = self.gspec["g1"]["opening_mm"][1] / 1000
+        return min(nominal, float(np.max(self._gap_table(side)[1])))
+
     def gripper(self, side, opening_m, force_n):
         if side not in ("left", "right"):
             raise ValueError(f"side must be 'left' or 'right', got {side!r}")
-        o = _finite("opening_m", [opening_m], 1)[0]
-        f = _finite("force_n", [force_n], 1)[0]
-        if self.robot.fallen:
-            return _result("rejected", "the robot has fallen")
+        o = vector("opening_m", [opening_m], 1)[0]
+        f = vector("force_n", [force_n], 1)[0]
+        if why := self.groot._ready():
+            return _result("rejected", why)
         g = self.gspec["g1"]
-        o_lo, o_hi = g["opening_mm"][0] / 1000, g["opening_mm"][1] / 1000
+        o_lo, o_hi = g["opening_mm"][0] / 1000, self._opening_limit(side)
         f_lo, f_hi = float(g["grip_force_n"][0]), float(g["grip_force_n"][1])
         reasons = []
         o2, f2 = float(np.clip(o, o_lo, o_hi)), float(np.clip(f, f_lo, f_hi))
         if o2 != o:
-            reasons.append(f"opening outside {g['opening_mm']} mm, clipped to {o2 * 1000:.1f} mm")
+            reasons.append(f"outside the calibrated {side} opening range, clipped to {o2 * 1000:.1f} mm")
         if f2 != f:
             reasons.append(f"grip force outside the spec sheet {g['grip_force_n']} N (status {g['status']}), clipped to {f2} N")
-        cap = max(torque_for_force(f2), MOVE_TORQUE)
-        info = self.grip_raw(side, o2, cap)
-        return _result("clipped" if reasons else "accepted", "; ".join(reasons), dict(opening_m=round(o2, 4), force_n=f2, **info))
+        if f2 > 0:
+            info = self.grip_raw(side, o2, torque_for_force(f2))
+        else:
+            self.grip_plan[side] = self.grip_since[side] = None
+            self.robot.command_owners["hand_" + side] = None
+            self.robot.hand_cmd[side] = self.robot.hand_cap[side] = None
+            info = dict(finger_torque_cap_nm=0., kp=0., closing=False)
+            reasons.append("zero force disables finger drive")
+        return _result("clipped" if o2 != o or f2 != f else "accepted", "; ".join(reasons), dict(opening_m=round(o2, 4), force_n=f2, **info))
+
+    def hold_current(self, group):
+        r = self.robot
+        if group.startswith("hand_"):
+            self.hold_gripper(group[5:])
+        elif group == "torso":
+            # Freeze an interpolation at its current setpoint. A step command
+            # can already be fully dispatched before the body has responded.
+            if r.posture_plan is None:
+                from scipy.spatial.transform import Rotation
+                r.height = float(np.clip(r.pelvis_height(), *sdk.HEIGHT_RANGE))
+                pelvis, torso = (self.d.site_xmat[r.imu_site[k]].reshape(3, 3) for k in ("pelvis", "torso"))
+                measured = Rotation.from_matrix(pelvis.T @ torso).as_euler("xyz")
+                r.rpy = np.array([np.clip(x, *sdk.RPY_RANGE[k]) for x, k in zip(measured, ("roll", "pitch", "yaw"))])
+            r.posture_plan = None
+            r.settling_posture = False
+        else:
+            indices = ARM_GROUPS[group]
+            q = self.d.qpos[r.body_q[indices]]
+            self.groot.set_upper_body_pose(q, 0., joints=[i - 15 for i in indices])
+
+    def hold_gripper(self, side):
+        r = self.robot
+        cmd = r.hand_cmd[side]
+        if cmd is not None:
+            for c, q in zip(cmd.motor_cmd, self.d.qpos[r.hand_q[side]]):
+                c.q = float(q)
+        self.grip_plan[side] = self.grip_since[side] = None
+
+    def emergency_stop(self):
+        self.groot.emergency_stop()
+        for side in self.grip_plan:
+            self.grip_plan[side] = self.grip_since[side] = None
+            self.robot.hand_cmd[side] = self.robot.hand_cap[side] = None
 
     def grip_raw(self, side, opening, cap):
-        """Opens or closes by opening and the torque limit of each finger joint. Closing (target opening smaller than now): first moves
-        towards the fully closed posture with torque at most cap; step() watches the fingertip distance and, once the target opening is
-        reached, holds that posture; if something blocks the fingers on the way, keeps pressing with torque cap (the grip force is set by
-        cap). Opening: moves straight to the posture of the target opening."""
-        alphas, gaps, _, _ = self._gap_table(side)
-        order = np.argsort(gaps)
-        alpha = float(np.interp(opening, gaps[order], alphas[order]))
-        closing = opening < self.opening(side) - 1e-3
-        kp = max(sdk.HAND_EXAMPLE["kp"], cap / GRIP_SATURATE_RAD)            # after contact, an error of 0.05 rad gives the full limit
-        opened, closed = self._hand_pose_ends()
-        q = self.d.qpos[self.robot.hand_q[side]][1:]
-        start = float(np.clip(np.min((q - opened[side][1:]) / (closed[side][1:] - opened[side][1:])), 0, 1))
-        self._hand_write(side, self._hand_pose(side, start if closing else alpha), kp, cap)
-        self.grip_plan[side] = dict(opening=opening, alpha=alpha, kp=kp, cap=cap, closing=closing, start=start, t0=float(self.d.time))
+        """Ramp to the calibrated closing posture under a torque cap. A blocked
+        finger keeps pressing toward its own target within that cap."""
+        inertia = self.m.dof_armature[self.robot.hand_v[side]]
+        kp, kd = dex3_gains(cap, np.max(inertia))
+        command = self.robot.hand_cmd[side]
+        plan = self.grip_plan[side]
+        if plan and command is not None and plan.get("command") is command and plan["opening"] == opening:
+            # A wrapped grasp can read zero clearance while exerting force.
+            # Keep its live target and ramp clock on a reissue or force change.
+            pose = [motor.q for motor in command.motor_cmd]
+        else:
+            alphas, gaps, _, _ = self._gap_table(side)
+            order = np.argsort(gaps)
+            alpha = float(np.interp(opening, gaps[order], alphas[order]))
+            closing = opening < self.opening(side) - 1e-3
+            opened, closed = self._hand_pose_ends()
+            q = self.d.qpos[self.robot.hand_q[side]][1:]
+            start = float(np.clip(np.min((q - opened[side][1:]) / (closed[side][1:] - opened[side][1:])), 0, 1))
+            pose = self._hand_pose(side, start if closing else alpha)
+            plan = dict(opening=opening, alpha=alpha, closing=closing, start=start, t0=float(self.d.time))
+        self._hand_write(side, pose, kp, cap, kd)
+        self.grip_plan[side] = dict(plan, kp=kp, cap=cap, command=self.robot.hand_cmd[side])
         self.grip_since[side] = float(self.d.time)
-        return dict(finger_torque_cap_nm=round(cap, 4), kp=round(kp, 3), target_pose=self._hand_pose(side, alpha).round(4).tolist(), closing=closing)
+        return dict(finger_torque_cap_nm=round(cap, 4), kp=round(kp, 3), kd=round(kd, 3),
+                    target_pose=self._hand_pose(side, plan["alpha"]).round(4).tolist(), closing=plan["closing"])
 
-    def _hand_write(self, side, pose, kp, cap):
+    def _hand_write(self, side, pose, kp, cap, kd):
         msg = HandCmd()
         for i, c in enumerate(msg.motor_cmd):
-            c.q, c.kp, c.kd, c.mode = float(pose[i]), kp, sdk.HAND_EXAMPLE["kd"], ris_mode(i)
+            c.q, c.kp, c.kd, c.mode = float(pose[i]), kp, kd, ris_mode(i)
         self.dex3[side].Write(msg)
         self.robot.hand_cap[side] = None if cap is None else np.full(7, cap)
 
     def _grip_watch(self):
-        """While closing: once all six flexion joints reach the angles of the target opening (as progress from open to fully closed),
-        nothing is in between, so the hand holds the target posture. If one is blocked (an object is between the fingers), it keeps
-        pressing towards fully closed with torque at most cap."""
-        opened, closed = self._hand_pose_ends()
+        """Bound every finger by its requested posture, even if another lags."""
         for side, plan in self.grip_plan.items():
             if not plan or not plan["closing"]:
                 continue
-            o, c = opened[side][1:], closed[side][1:]
-            q = self.d.qpos[self.robot.hand_q[side]][1:]
-            progress = (q - o) / (c - o)
-            if np.all(progress >= plan["alpha"] - 0.01):
-                self._hand_write(side, self._hand_pose(side, plan["alpha"]), plan["kp"], plan["cap"])
-                plan["closing"] = False
+            command = self.robot.hand_cmd[side]
+            if command is not plan.get("command", command):
+                # A direct Dex3 message superseded this high-level trajectory.
+                self.grip_plan[side] = self.grip_since[side] = None
                 continue
-            # the target posture advances towards fully closed at the constant GRIP_CLOSE_RATE (the real-robot example also changes q frame by frame), so the fingers do not slam into the object
-            goal = min(1.0, plan["start"] + GRIP_CLOSE_RATE * (self.d.time - plan["t0"]))
+            limit = plan["alpha"]
+            if not plan["opening"]:
+                # On a full grasp keep squeezing a blocked object as in the
+                # force calibration. Stop at zero clearance in empty space.
+                opened, closed = self._hand_pose_ends()
+                o, c = opened[side][1:], closed[side][1:]
+                q = self.d.qpos[self.robot.hand_q[side]][1:]
+                if np.any((q - o) / (c - o) < limit - 0.01):
+                    limit = 1.
+            goal = min(limit, plan["start"] + GRIP_CLOSE_RATE * (self.d.time - plan["t0"]))
             pose = self._hand_pose(side, goal)
             for i, cmd in enumerate(self.robot.hand_cmd[side].motor_cmd):
                 cmd.q = float(pose[i])
+            if limit == plan["alpha"] and goal >= limit:
+                plan["closing"] = False
 
     def _hand_pose_ends(self):
         return ({s: self._hand_pose(s, 0.0) for s in ("left", "right")}, {s: self._hand_pose(s, 1.0) for s in ("left", "right")})
 
     # ------------------------------------------------------------------------------------------ busy
+    def hand_busy(self, side):
+        t0 = self.grip_since[side]
+        if t0 is None:
+            return False
+        elapsed = self.d.time - t0
+        plan = self.grip_plan[side]
+        if plan and plan["closing"]:
+            limit = plan["alpha"] if plan["opening"] else 1.
+            if plan["start"] + GRIP_CLOSE_RATE * (self.d.time - plan["t0"]) < limit:
+                return True
+        return elapsed < .1 or (elapsed < 2. and np.max(np.abs(self.d.qvel[self.robot.hand_v[side]])) > .05)
+
     def busy(self):
         d, r = self.d, self.robot
         if r.fallen:
             return False
         if d.time < r.nav_until and np.any(np.abs(r.nav) > 1e-6):
             return True
-        if r.posture_plan is not None or d.time < self.torso_busy_until:
+        if r.posture_plan is not None or getattr(r, "settling_posture", False):
             return True
         if r.arm_plan is not None:
             return True
-        for side, t0 in self.grip_since.items():
-            if t0 is None:
-                continue
-            if d.time - t0 < 0.1:
-                return True
-            if d.time - t0 < 2.0 and np.max(np.abs(d.qvel[r.hand_v[side]])) > 0.05:
-                return True
-        return False
+        return any(self.hand_busy(side) for side in self.grip_since)
 
 
 def _tip_gap(m, d, thumb, others):
@@ -473,12 +560,12 @@ def _is_under(m, body, top):
     return body == top
 
 
-_ROBOT_BODIES = None
-
-
+@cache
 def _robot_body_names():
-    from .model import _raw
+    """Compile the optional model only when constructing the first driver, not on import."""
     import warnings
+
+    from .model import _raw
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         raw = _raw().compile()
@@ -486,9 +573,6 @@ def _robot_body_names():
     names.discard("pelvis")
     names.add("base")
     return names
-
-
-_ROBOT_BODIES = _robot_body_names()
 
 
 _GRIP_TABLE = None

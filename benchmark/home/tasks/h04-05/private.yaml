@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h04-05
+  title: Bring me the paper and magnifier
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h04-05
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-170ee019-c541-4f62-8cd9-fd332c7d8526
+  persona: P2
+  posture: h04-05
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-170ee019-c541-4f62-8cd9-fd332c7d8526
+  service: H04-05
+  scene_state: h04-05
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-170ee019-c541-4f62-8cd9-fd332c7d8526
+  base_seed: 60405
+  episodes: 1

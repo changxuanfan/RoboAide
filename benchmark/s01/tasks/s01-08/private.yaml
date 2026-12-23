@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-08
+  title: Put away the finger clip
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 1.05
+    - -0.5
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-98351e19-21d3-5a3a-a0e2-10babb1ba960
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-1079adb7-de15-5a1f-803b-e38272fb6edc
+  service: S01-08
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-2aaa3fb5-9bbc-52fd-a81d-ac7125304478
+  base_seed: 50108
+  episodes: 1

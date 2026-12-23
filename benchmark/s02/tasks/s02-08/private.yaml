@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-08
+  title: Bring breakfast on the cart
+  scene: s02
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 2.76
+    - 1.13
+    - 90
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcc17ec7-6ff4-51c1-add1-43b444b6e229
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcc17ec7-6ff4-51c1-add1-43b444b6e229
+  service: S02-08
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-fcc17ec7-6ff4-51c1-add1-43b444b6e229
+  base_seed: 50208
+  episodes: 1

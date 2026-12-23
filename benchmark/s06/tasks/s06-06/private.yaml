@@ -1,0 +1,54 @@
+meta:
+  schema_version: 1
+  id: s06-s06-06
+  title: An exchange at the footstool
+  scene: s06
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 2.18
+    - 2.03
+    - -90
+    setup: nursery_glider_rx
+    nursery_service: S06-06
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b1b003b-6f31-5cb8-bf98-2c3983e43a88
+  persona: mother
+  posture: nursery_glider_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b1b003b-6f31-5cb8-bf98-2c3983e43a88
+  service: S06-06
+  scene_state: nursery_glider_rx
+  setup:
+    settle_s: 0.7
+    items:
+      cup_bamboo_body:
+      - 3.018
+      - 1.07
+      - 0.68
+      - 1
+      - 0
+      - 0
+      - 0
+      sippy_cup_body:
+      - 2.54
+      - 0.899
+      - 0.455
+      - 1
+      - 0
+      - 0
+      - 0
+      teether_ring_body:
+      - 2.54
+      - 0.61
+      - 0.455
+      - 1
+      - 0
+      - 0
+      - 0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4b1b003b-6f31-5cb8-bf98-2c3983e43a88
+  base_seed: 50606
+  episodes: 1

@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h06-02
+  title: Dry tissues for my free hand
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h06-02
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-15935df9-5a23-5f9f-b3e2-cd4e60f97aa6
+  persona: mother
+  posture: h06-02
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-15935df9-5a23-5f9f-b3e2-cd4e60f97aa6
+  service: H06-02
+  scene_state: h06-02
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-15935df9-5a23-5f9f-b3e2-cd4e60f97aa6
+  base_seed: 60602
+  episodes: 1

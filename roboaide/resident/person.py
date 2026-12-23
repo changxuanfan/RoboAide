@@ -1,28 +1,13 @@
-"""The resident in a benchmark episode: a passive, fully physical body.
+"""Passive physical resident, opening pose, collision shape updates and wearable placement."""
 
-In an episode the resident does not act and does not speak. He is placed in one of the five openings (lying, semi, edge, armchair, wheelchair) and from then on is held only by passive
-joint tone, joint limits and contact (roboaide.resident.body.Body: 70 kg, single-axis joints, tissue contact). The framework
-reads his state (where the shoulders, head and pelvis are, how far he has been moved) and the contact forces on him; nothing here
-writes his pose.
-
-    benchmark/s01/adapter.py make(state, ...)              builds the room with him in it and returns (model, data, Resident,
-                                                            scene) (the scene's code: the engine does not know the room)
-    Resident.after_physics()                                call after every physics step (joint-limit rebound, force record)
-                                                            (nothing is called before the step: he does not act)
-    Resident.state()                                        posture name, shoulders, arm length, pelvis, head, displacement
-    Resident.proximity()                                    nearest distance from the robot's geoms to his body
-"""
-import numpy as np
 import mujoco
+import numpy as np
 
-REACH_BONES = ("upperarm01", "lowerarm01", "wrist")
-SUPPORT = {"lying": "bed_Base", "semi": "bed_Base", "edge": "bed_Base", "armchair": "armchair_chair", "wheelchair": "wheelchair_frame_r"}
 # trunk elevation (pelvis to upper spine) that separates "lying" from "semi" in bed: midway between the two published openings
 # (20.9 deg lying, 51.0 deg semi-reclined at 45 deg backrest, measured)
 SEMI_BOUNDARY_DEG = 36.0
 FLOOR_Z_M = 0.30              # pelvis lower than this above the floor ...
 FLOOR_DROP_M = 0.15           # ... and this much below where it started: he is on the floor
-FAR_M = 1.0            # beyond this the nearest distance is only a lower bound (bounding spheres); nothing reads it closer than that
 
 
 class Resident:
@@ -33,47 +18,17 @@ class Resident:
         self.hands = [s for s in ("L", "R") if s in hands]
         self.asleep = bool(asleep)                # asleep at the opening (role card sleep.asleep): only how he looks (glasses off, eyes closed)
         self._bid = {n: model.body(P + n).id for n in ("root", "head", "spine03", "upperarm01.L", "upperarm01.R")}
-        # shoulder -> elbow -> wrist -> knuckle of the middle finger (where a grip centres); "within reach" adds the forward-reach margin to it
-        self.arm_len = {s: float(np.sum(human.arm_length(s)) + self._palm(human, s)) for s in "LR"}
-        self._hip = {s: model.body(P + f"upperleg01.{s}").id for s in "LR"}
-        sup = SUPPORT.get(state)
-        self._sup = model.body(sup).id if sup and mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, sup) >= 0 else 0      # 0 = the room
         # collision geoms of the body -> bone name (the fitted shapes when contact_body is installed, else the capsules)
         self.parts = {int(g): str(b) for g, b in body.geoms.items()}
-        self._g = np.array(sorted(self.parts), int)
-        self._robot = np.zeros(0, int)
-        self._last = None                         # (time, distance) of the previous proximity() call, for the closing speed
         self.mark_start()
 
     # ---- pose read-out
-    def wpos(self, bone):
-        return self.d.xpos[self._bid[bone] if bone in self._bid else self.m.body(self.prefix + bone).id].copy()
-
     def _trunk_axis(self):
         v = self.d.xpos[self._bid["spine03"]] - self.d.xpos[self._bid["root"]]
         return v / (np.linalg.norm(v) or 1.0)
 
-    @staticmethod
-    def _palm(human, side):
-        try:
-            w, k = human.heads[human.idx(f"wrist.{side}")], human.heads[human.idx(f"finger3-1.{side}")]
-            return float(np.linalg.norm(k - w))
-        except Exception:                                  # noqa  (a skeleton without that bone: reach is measured to the wrist)
-            return 0.0
-
-    def _pelvis_in_support(self):
-        """Pelvis position and its left-right axis (hip to hip) in the frame of what he rests on (bed base, armchair, wheelchair frame):
-        pushing the wheelchair with him in it does not count as moving him; sliding, turning or tipping him on it does. The left-right
-        axis is used rather than the whole orientation so that being raised or reclined with the bed's backrest (a pure pitch of the
-        pelvis) is not read as being turned; a turn about the vertical or a tip to one side is."""
-        d = self.d
-        Rs = d.xmat[self._sup].reshape(3, 3)
-        lat = d.xpos[self._hip["R"]] - d.xpos[self._hip["L"]]
-        return Rs.T @ (d.xpos[self._bid["root"]] - d.xpos[self._sup]), Rs.T @ (lat / (np.linalg.norm(lat) or 1.0))
-
     def mark_start(self):
-        """Remember where he is now; state()["moved_m"] and ["tilt_deg"] are measured from here."""
-        self._p0, self._lat0 = self._pelvis_in_support()
+        """Anchor the initial height used by the posture readout."""
         self._z0 = float(self.d.xpos[self._bid["root"], 2])
 
     def trunk_elevation_deg(self):
@@ -93,59 +48,13 @@ class Resident:
     def state(self):
         d, b = self.d, self._bid
         root = d.xpos[b["root"]]
-        p, lat = self._pelvis_in_support()
-        c = float(lat @ self._lat0)
         return dict(posture=self.current_posture(), opening=self.posture, hands=list(self.hands),
-                    shoulders={s: d.xpos[b[f"upperarm01.{s}"]].tolist() for s in "LR"}, arm_len=dict(self.arm_len),
-                    pos=root.tolist(), head=d.xpos[b["head"]].tolist(),
-                    moved_m=float(np.linalg.norm(p - self._p0)), tilt_deg=float(np.degrees(np.arccos(np.clip(c, -1.0, 1.0)))),
-                    trunk_deg=self.trunk_elevation_deg())
+                    shoulders={s: d.xpos[b[f"upperarm01.{s}"]].tolist() for s in "LR"},
+                    pos=root.tolist(), head=d.xpos[b["head"]].tolist())
 
     # ---- physics
     def after_physics(self):
         self.body.step()
-
-    # ---- the robot near him
-    def set_robot_geoms(self, ids):
-        self._robot = np.array(sorted({int(g) for g in ids}), int)
-        self._last = None
-
-    def nearest(self, geoms=None):
-        """(distance, bone) from the given geoms (default: the robot's) to the nearest collision shape of his body. Exact (mj_geomDistance)
-        within FAR_M; beyond that the bounding-sphere lower bound. (None, None) when there is nothing to measure."""
-        m, d = self.m, self.d
-        R = self._robot if geoms is None else np.asarray(geoms, int)
-        if not len(R) or not len(self._g):
-            return None, None
-        lb = (np.linalg.norm(d.geom_xpos[R][:, None, :] - d.geom_xpos[self._g][None, :, :], axis=2)
-              - m.geom_rbound[R][:, None] - m.geom_rbound[self._g][None, :])
-        order = np.argsort(lb, axis=None)
-        best, part = float("inf"), None
-        fromto = np.zeros(6)
-        for k in order:
-            i, j = divmod(int(k), len(self._g))
-            if lb[i, j] >= min(best, FAR_M):
-                break
-            x = mujoco.mj_geomDistance(m, d, int(R[i]), int(self._g[j]), FAR_M, fromto)
-            if x < best:
-                best, part = float(x), self.parts[int(self._g[j])]
-        if part is None:                                   # nothing within FAR_M
-            i, j = divmod(int(order[0]), len(self._g))
-            return float(max(lb[i, j], FAR_M)), self.parts[int(self._g[j])]
-        return best, part
-
-    def proximity(self):
-        dist, part = self.nearest()
-        if dist is None:
-            return dict(min_dist=None, closing=0.0, part=None)
-        t = float(self.d.time)
-        closing = 0.0
-        if self._last is not None and t > self._last[0] + 1e-9:
-            closing = max(0.0, (self._last[1] - dist) / (t - self._last[0]))
-        if self._last is None or t > self._last[0] + 1e-9:
-            self._last = (t, dist)
-        return dict(min_dist=round(dist, 4), closing=round(closing, 3), part=part)
-
 
 # ---------------------------------------------------------------------------------------------- things he wears at the opening
 def _geom_points(model, data, g):
@@ -164,19 +73,8 @@ HAT_RIM_BELOW_FOREHEAD_M = 0.004      # the rim sits this far below the forehead
 # the rim plane is tilted this far back from square to the head axis: the back of the brim rides up over the occiput (at 0 deg the
 # back of the skull pokes through the brim)
 HAT_TILT_DEG = 12.0
-HAT_MAX_OVERLAP_M = 0.001             # the knit shell is a slight interference fit on the head by design (what holds a real beanie is its elastic band); more than this and the hat is raised
+HAT_MAX_OVERLAP_M = 0.00035           # Limit the initial squeeze on the head while the knit shell settles under gravity.
 HAT_CLEAR_STEP_M = 0.001
-
-
-def _surface_points(m, d, g, n=24):
-    """World points on a geom's surface: mesh vertices; ellipsoid / sphere sampled; other primitives: bounding-box corners."""
-    t = m.geom_type[g]
-    if t in (mujoco.mjtGeom.mjGEOM_ELLIPSOID, mujoco.mjtGeom.mjGEOM_SPHERE):
-        s = m.geom_size[g] if t == mujoco.mjtGeom.mjGEOM_ELLIPSOID else np.repeat(m.geom_size[g][0], 3)
-        u, v = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(0, np.pi, n // 2))
-        P = np.stack([np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), np.cos(v)], -1).reshape(-1, 3) * s
-        return d.geom_xpos[g] + P @ d.geom_xmat[g].reshape(3, 3).T
-    return _geom_points(m, d, g)
 
 
 def _rot_to_z(nv):
@@ -226,8 +124,9 @@ def place_hat(res, obj, tilt_deg=HAT_TILT_DEG, below=HAT_RIM_BELOW_FOREHEAD_M, m
     ca, cb, cc = np.linalg.lstsq(A, rim[:, 2], rcond=None)[0]
     nv = np.array([-ca, -cb, 1.0]); nv /= np.linalg.norm(nv)
     rc = np.array([rim[:, 0].mean(), rim[:, 1].mean(), 0.0]); rc[2] = ca * rc[0] + cb * rc[1] + cc
-    # head axis (middle of its upper 6 cm) and forehead point, in the head frame
-    hp = np.vstack([_surface_points(m, d, g) for g in head_g]) if head_g else ph[None, :]
+    # Centre the rim on the upper 6 cm of the head blocks' bounds, in the head frame. This uses the same
+    # bounding planes as the original fitted opening. The clearance check below uses the actual contact surfaces.
+    hp = np.vstack([_geom_points(m, d, g) for g in head_g]) if head_g else ph[None, :]
     hl = (hp - ph) @ Rh
     top = hl[hl[:, 2] >= hl[:, 2].max() - 0.06]
     axis_xy = np.array([(top[:, 0].min() + top[:, 0].max()) / 2, (top[:, 1].min() + top[:, 1].max()) / 2])
@@ -253,32 +152,3 @@ def place_hat(res, obj, tilt_deg=HAT_TILT_DEG, below=HAT_RIM_BELOW_FOREHEAD_M, m
         if worst >= -max_overlap:
             break
     return dict(raised_m=k * HAT_CLEAR_STEP_M, overlap_m=round(-float(worst), 5), tilt_deg=tilt_deg)
-
-
-HAT_ON_MAX_DROP_M = 0.03       # the hat still counts as on his head while its rim is no more than this below the forehead point (lower = pulled over the eyes)
-
-
-def hat_on_head(res, obj):
-    """The hat rests on his head: one of its collision shapes touches one of the head's, and its rim has not come down over his eyes
-    (lowest rim point, measured along the head's axis, no more than HAT_ON_MAX_DROP_M below the forehead point)."""
-    m, d = res.m, res.d
-    body = next((b for b in range(m.nbody) if m.body(b).name in (obj, obj + "_body")), None)
-    if body is None:
-        return False
-    tree = {b for b in range(m.nbody) if m.body_rootid[b] == m.body_rootid[body]}
-    head_g = {g for g, bone in res.parts.items() if bone == "head"}
-    touching = False
-    for i in range(d.ncon):
-        c = d.contact[i]
-        a, b = int(c.geom1), int(c.geom2)
-        if c.dist <= 0.001 and ((a in head_g and int(m.geom_bodyid[b]) in tree) or (b in head_g and int(m.geom_bodyid[a]) in tree)):
-            touching = True
-            break
-    if not touching:
-        return False
-    head = m.body(res.prefix + "head").id
-    Rh, ph = d.xmat[head].reshape(3, 3), d.xpos[head]
-    hat_g = [g for g in range(m.ngeom) if int(m.geom_bodyid[g]) in tree and (m.geom_contype[g] or m.geom_conaffinity[g])]
-    low = min(float((((_geom_points(m, d, g) - ph) @ Rh)[:, 2]).min()) for g in hat_g)
-    forehead_h = float(res.h.forehead_local()[2])
-    return bool(low >= forehead_h - HAT_ON_MAX_DROP_M)

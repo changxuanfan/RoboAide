@@ -6,10 +6,12 @@ weights can be interpolated from those three vertices.
 
 Coordinates: MakeHuman is Y up with the person facing +Z; Anny is Z up facing -Y.
 """
-from roboaide import paths
-import os
 import glob
+import os
+
 import numpy as np
+
+from roboaide import paths
 
 ROOT = os.path.join(paths.LIBRARY, "makehuman", "x")
 
@@ -174,8 +176,8 @@ def weights_built(c, labels):
 # layer's skin weights are replaced by the outer layer's weights at the same place, so both layers follow the same bones and do not
 # shear apart when bending forward or flexing the hips. Only the skinned (drawn) mesh changes; bones, capsules and simulation are
 # untouched.
-# cache tag: parts of one layer count as one layer; an outer layer may only swap weights without hiding or pulling in (the built sweater)
-LAYER_VERSION = "layer-v14"
+# Cache tag for the fitted layers. Use shallow rays for shoes and reject cuffs nearer the opposite skin wall.
+LAYER_VERSION = "layer-v16"
 
 
 def vnormals(V, F):
@@ -249,7 +251,8 @@ def _smooth(x, F, nv, iters, fixed=None):
 
 
 def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.10, back_body=0.02, back_cloth=0.045, gap_cloth=0.006, gap_body=0.003):
-    """parts: [dict(V, F, W, layer)], layer 0 is the body, larger is farther out (only parts with a layer are handled). Returns for
+    """parts: [dict(V, F, W, layer, rigid)], layer 0 is the body, larger is farther out (only parts with a layer are handled); rigid: an
+    item the layers over it leave as it is (shoes). Returns for
     each part dict(keep=faces kept, dV=rest vertex displacement, Wset=(vertex indices, new weights)). Computed once on the rest pose
     (the caller caches the result)."""
     res = [dict(keep=np.ones(len(p["F"]), bool), dV=np.zeros_like(p["V"]), Wset=None) for p in parts]
@@ -273,6 +276,10 @@ def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.
             I = parts[ii]
             if I["layer"] >= O["layer"]:
                 continue
+            # a rigid item under a garment (shoes under the trouser hem) keeps its own faces, shape and skin weights: given the hem's shin
+            # weights and pulled in under it, the shoe's upper followed the shin, tore open wherever the ankle bent and showed the foot
+            if I["layer"] > 0 and I.get("rigid"):
+                continue
             # The outer layer says it neither hides nor pulls in the garment under it (the built sweater: the trousers already have a
             # gap at build time): only step 3, the weight swap (both layers follow the same bones)
             wonly = I["layer"] > 0 and O.get("margin_cloth") is not None and O["margin_cloth"] <= 0
@@ -283,6 +290,10 @@ def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.
             # rays start a little inside the inner vertex so that vertices already poking through the outer layer (the waistband up to 3 cm)
             # still hit
             back = back_body if I["layer"] <= 0 else back_cloth
+            # At a thin toe the usual offset can start outside the shoe, hit the opposite wall first and fold the toe
+            # through the foot. Allow for shallow protrusions while keeping the ray origin close to the skin.
+            if I["layer"] <= 0 and O.get("rigid"):
+                back = min(back, gap_body)
             rr = reach_body if I["layer"] <= 0 else reach
             t, tri, u, v = raycast(P0 - n * back, n, O["V"], O["F"], back + rr)
             Dall = geo[ii]["N"].copy()                 # outward direction of each inner vertex (pulling in goes against it)
@@ -296,6 +307,13 @@ def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.
             hit = tri >= 0
             g = np.full(len(used), np.inf)
             g[hit] = t[hit] - back                     # distance from inner vertex to outer layer (negative: already poking through)
+            if I["layer"] <= 0 and back > gap_body:
+                # A cuff hit closer to the instep than to the sole belongs to the instep.
+                # The sole stays visible instead of being pulled through the foot.
+                k = np.flatnonzero(g < -gap_body)
+                if len(k):
+                    depth = raycast(P0[k] - n[k] * 1e-6, -n[k], I["V"] + res[ii]["dV"], I["F"], 2 * back)[0]
+                    hit[k[depth + 1e-6 < -2 * g[k]]] = False
             fv = O["F"][tri[hit]]
             w3 = np.stack([1 - u[hit] - v[hit], u[hit], v[hit]], 1)
             bdh = np.zeros(len(used))
@@ -326,12 +344,13 @@ def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.
             cm = covl.setdefault(O["layer"], np.zeros(len(I["V"]), bool))
             cm[used[hit]] = True
             cov = res[ii]["cov"] = sum(x.astype(int) for x in covl.values())
-            if I["layer"] <= 0 and (~hit).any():
+            if I["layer"] <= 0 and (tri < 0).any():
+                # Only true misses qualify here. A rejected hit belongs to the opposite skin wall.
                 # body: missed along the normal (the trouser crotch is much looser than the body): use the nearest outer vertex; inside the
                 # outer layer counts as covered (used only for the "distance from exposed skin" hiding below)
                 from scipy.spatial import cKDTree
                 ou = np.unique(O["F"])
-                k = np.nonzero(~hit)[0]
+                k = np.nonzero(tri < 0)[0]
                 dd, j = cKDTree(O["V"][ou]).query(P0[k])
                 j = ou[j]
                 s4 = ((P0[k] - O["V"][j]) * geo[oi]["N"][j]).sum(1)
@@ -366,6 +385,7 @@ def layer_fix(parts, margin=0.035, margin_cloth=0.025, reach=0.06, reach_body=0.
             if need.any() and not wonly:
                 sm = _smooth(need[:, None], Fk, len(I["V"]), 6)[:, 0]
                 need = np.maximum(need, sm)
+                need[used[(tri >= 0) & ~hit]] = 0  # keep smoothing from restoring pressure on the opposite wall
                 res[ii]["dV"] -= Dall * need[:, None]
             # 3) garment over garment: the covered band of the inner layer takes the outer layer's weights at the same place (fading
             # outward), so both layers follow the same bones

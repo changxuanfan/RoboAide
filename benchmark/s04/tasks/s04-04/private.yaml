@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-04
+  title: Get my glasses out of the gap
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.08
+    - 1.55
+    - 300.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-72da1433-d541-4dda-a167-ecb7005ce609
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-72da1433-d541-4dda-a167-ecb7005ce609
+  service: S04-04
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-72da1433-d541-4dda-a167-ecb7005ce609
+  base_seed: 50404
+  episodes: 1

@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-13
+  title: Make room for my right arm
+  scene: s02
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 4.54
+    - 1.53
+    - 125
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-c6e711d1-694b-5280-b99d-4da175354ee4
+  persona: P2
+  posture: old_person_table_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c6e711d1-694b-5280-b99d-4da175354ee4
+  service: S02-13
+  scene_state: old_person_table_rx
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-c6e711d1-694b-5280-b99d-4da175354ee4
+  base_seed: 50213
+  episodes: 1

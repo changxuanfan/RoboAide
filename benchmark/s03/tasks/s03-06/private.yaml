@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-06
+  title: Bring the walker around
+  scene: s03
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 6.36
+    - 0.88
+    - 0
+    resident: old_person/sofa@entry_bench
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-5f49b188-9bfc-56b8-9cca-417d0ec8c6e7
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-5f49b188-9bfc-56b8-9cca-417d0ec8c6e7
+  scene_state: empty
+  service: S03-06
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-5f49b188-9bfc-56b8-9cca-417d0ec8c6e7
+  base_seed: 50306
+  episodes: 1

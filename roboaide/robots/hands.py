@@ -13,14 +13,15 @@ Two ways to take them:
 The pad contact parameters of the whole robot and of the free-floating hand come from one function, apply_pad_contact(spec, robot)
 (called in each robot's build(); the free-floating hand is taken from the result of build()):
     pads: the rubber grade of the project's material table (MATERIALS["rubber"] and CONTACT["rubber"] in roboaide/physics/materials.py:
-          friction 0.9 / 0.01 / 0.001, solref 0.008 1.5, solimp 0.99 0.999 0.001 0.5 2, solmix 3, priority 0), condim at least 4.
+          friction 0.9 / 0.01 / 0.001, solref 0.008 1.5, solimp 0.99 0.999 0.001 0.5 2, priority 0), condim at least 4.
           Which geoms count as pads is in hand_layout() (two hands, left and right named after each robot's naming). Menagerie's
           soft parameters (G1) and TIAGo's finger friction 1.0 are not kept.
           Exception: Stretch pads have priority 1 (see the comment on PAD_PRIORITY), the other three priority 0.
+          The priority-0 pads (TIAGo++, RB-Y1, G1) take solref PAD_SOLREF (10 ms) instead of the rubber grade's 8 ms; see the comment there.
     the other geoms of the G1 hand: the hard plastic grade (Menagerie has solref 0.02 1, solimp 0.9 0.95).
 Further changes on the free-floating gripper only (only in hand(), the whole robot is unchanged):
     G1 hand: in the whole robot these are torque motors, with a PD computed by sdk.py every step: τ = kp·(q_target − q) − kd·dq,
-          kp = max(1.5, torque limit / 0.05 rad), kd 0.1 (grip_raw in g1/driver.py), then clipped to min(active motor limit, torque
+          kp = max(1.5, torque limit / 0.05 rad), kd = 2√(kp × reflected inertia), then clipped to min(active motor limit, torque
           limit) (sdk._hand_step: thumb base 0.86, the others 0.49 N·m; the back-driven 1.37 / 2.45 are cut by the same torque limit).
           Free-floating there is no sdk, so the same formula is implemented as a position servo (MuJoCo actuator force =
           kp·(ctrl − q) − kd·dq, clipped by forcerange; ctrl is still the target angle, so tests that write ctrl need no change);
@@ -48,6 +49,9 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from roboaide.paths import ROOT, THIRD_PARTY
+from roboaide.physics.model import PHYSICS
+from roboaide.robots import meshpack
+
 MENAGERIE = os.path.join(THIRD_PARTY, "mujoco_menagerie")
 TIP_BACK = 0.012              # how far the grasp frame origin sits back from the foremost fingertip
 PAD_MATERIAL = "rubber"       # material grade of the pads (materials.py)
@@ -55,11 +59,11 @@ PAD_MATERIAL = "rubber"       # material grade of the pads (materials.py)
 # free-floating gripper (the full cap of grip_raw in the whole robot)
 G1_DRIVE_NM = 0.49
 G1_THUMB0_DRIVE_NM = 0.86     # active output of the thumb base F-1515-214 (THUMB0_DRIVE_MAX in g1/sdk.py; the motor model is assumed)
-G1_SATURATE_RAD = 0.05        # the same as GRIP_SATURATE_RAD in g1/driver.py: an error of 0.05 rad gives the full limit
+G1_SATURATE_RAD = 0.05        # an error of 0.05 rad gives the full limit
 G1_KP_MIN = 1.5               # kp of the official Dex3 example (HAND_EXAMPLE in g1/sdk.py); the kp of grip_raw is not below it
-G1_KD = 0.1                   # kd of the official Dex3 example (HAND_EXAMPLE in g1/sdk.py)
-G1_CLOSE_S = 0.5              # time for the closing target posture to go from open to fully closed: _grip_watch in g1/driver.py advances at GRIP_CLOSE_RATE = 2 (twice the full range per second).
-                              # The free-floating gripper closes at the same rate: on the same block, linear closing over 0.8 s gives 6.03 N per side, over 0.5 s 6.75 N, the whole robot 6.76 N
+G1_ARMATURE = 0.01            # kg m², joint default in g1_with_hands.xml
+G1_KD = 2. * (G1_ARMATURE * G1_DRIVE_NM / G1_SATURATE_RAD) ** .5
+G1_CLOSE_S = 1.25             # full stroke, chosen to reduce impacts on first contact
 
 _G1_FINGERS = ["thumb_0", "thumb_1", "thumb_2", "middle_0", "middle_1", "index_0", "index_1"]
 HANDS = dict(
@@ -84,7 +88,8 @@ HANDS = dict(
         drop_joints=["left_wrist_yaw_joint"], drop_actuators=["left_wrist_yaw_joint"],
         groups=(["left_hand_thumb_1_link", "left_hand_thumb_2_link"], ["left_hand_middle_0_link", "left_hand_middle_1_link", "left_hand_index_0_link", "left_hand_index_1_link"]),
         grip_act=[f"left_hand_{n}_joint" for n in _G1_FINGERS],
-        ends=([0.0, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.8, -1.1, -1.2, -1.1, -1.2]),       # open and closed postures, checked earlier (g1/driver.py uses them too)
+        ends=([0.0, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 1.0, 1.2, -1.1, -1.2, -1.1, -1.2]),       # open and closed postures (g1/driver.py uses them too; the right hand mirrors the signs).
+        #   thumb_2 closed 1.2 rad (range 0..1.745, right -1.745..0): the grip on the test block is 10.9 N (0.8 rad gave ~8 N; check >= 10 N)
         pads=dict(bodies=[f"left_hand_{n}_link" for n in ("thumb_1", "thumb_2", "middle_0", "middle_1", "index_0", "index_1")]), shell="plastic_hard",
         servo=dict(kp=G1_DRIVE_NM / G1_SATURATE_RAD, kd=G1_KD, drive_nm=G1_DRIVE_NM, saturate_rad=G1_SATURATE_RAD, kp_min=G1_KP_MIN,
                    motor_nm=[G1_THUMB0_DRIVE_NM] + [G1_DRIVE_NM] * 6),
@@ -150,13 +155,12 @@ def _under_spec(spec, root_name):
 
 
 def _set_material(geom, material):
-    from roboaide.physics import materials as MAT
-    m = MAT.MATERIALS[material]
-    c = MAT.CONTACT[MAT.CONTACT_OF.get(material, "hard")]
+    from roboaide.physics import materials
+    m = materials.MATERIALS[material]
+    c = materials.contact_class(materials.contact_of(material))
     geom.friction = [m["mu"], m["tors"], m["roll"]]
     geom.solref = [float(x) for x in c["solref"].split()]
     geom.solimp = [float(x) for x in c["solimp"].split()]
-    geom.solmix = float(c["solmix"])
     geom.priority = int(m.get("priority", 0))
 
 
@@ -172,13 +176,24 @@ def _is_pad(cfg, body_name, geom):
 # interface.hand_geoms uses the same set.
 HAND_SIDES = dict(stretch3=("right",), tiago_dual=("left", "right"), rby1a=("right", "left"), g1=("left", "right"))
 SHELL = dict(g1="plastic_hard")                 # material grade for all hand geoms other than pads (only G1, which has Menagerie's soft parameters otherwise)
-# Per-robot exception: the priority of the pads. Default 0 (contact parameters mixed with the other side by solmix, friction the larger
+# Per-robot exception: the priority of the pads. Default 0 (contact parameters mixed in series with the other side, friction the larger
 # of the two); Stretch uses 1 (contact uses only the pad's own parameters), because Stretch's pads are compliant parts on a gimbal joint:
 # at openings of 30-65 mm the two pads sit at an angle and wedge the object by friction, and this range is very sensitive to how the
 # contact parameters are mixed - with priority 0 the grip force from the whole robot's opening lookup table is off by 37.6% (criterion
 # 10%) and the gimbal keeps shaking at full force; with priority 1 the grip force varies smoothly with the opening. The same for the
 # whole robot and the free-floating hand.
 PAD_PRIORITY = dict(stretch3=1)
+# Time constant of the priority-0 pads (TIAGo++, RB-Y1, G1), replacing the rubber grade's 0.008: with the world default at 4 ms
+# a pad mixed with a hard object came to 0.007 (MuJoCo 4.0 weights 3 : 1; 0.0076 in series under 4.1), and there TIAGo++'s 2 kg hold at full reach fails. The hold
+# fails through a seating transient right after the box is let go (the box rocks between the two finger hulls, the contact count
+# flips 1-2 <-> 5-8, the normal force dips to 0-14 N for tens of ms) and depends on sub-millimetre placement, so it was measured over
+# placement grids (box moved +-1.5 mm, slip >= 5 mm counted as a failure): mixed 0.007 (pads 8 ms, objects 4 ms) 17/35 fail;
+# world 5 ms with 8 ms pads (mixed 0.00725) 4/21; pads 10 ms (mixed 0.0085) 3/48; pads 12 ms 1/18;
+# pads 14 ms 5/40. A fixed mixed value of 0.0072 or below failed every time, and 0.008 failed alone at the nominal placement, so
+# the pads sit at 10 ms: mixed 0.0085 with hard objects, 0.009 with rubber, 0.010 with the soft grade. Static pad penetration
+# at the 32 N grip: 0.023 mm (8 ms: 0.019). Stretch (priority 1, its own 8 ms only) is not affected by the world default and
+# keeps the rubber grade, which its measured grip table depends on.
+from roboaide.physics.materials import PAD_SOLREF  # (the value and class live in materials.SPECIAL["pad"])
 
 
 def hand_layout(robot, side):
@@ -214,6 +229,8 @@ def apply_pad_contact(spec, robot, sides=None):
                     _set_material(geom, PAD_MATERIAL)
                     geom.condim = max(int(geom.condim), 4)
                     geom.priority = PAD_PRIORITY.get(robot, geom.priority)
+                    if not PAD_PRIORITY.get(robot):
+                        geom.solref = [float(x) for x in PAD_SOLREF.split()]
                     n += 1
                 elif SHELL.get(robot):
                     _set_material(geom, SHELL[robot])
@@ -233,13 +250,19 @@ def _prepare(spec, robot):
     return spec
 
 
+def dex3_gains(cap_nm, armature=G1_ARMATURE):
+    """Damp near critical using the reflected motor inertia."""
+    kp = max(G1_KP_MIN, float(cap_nm) / G1_SATURATE_RAD)
+    return kp, 2. * (float(armature) * kp) ** .5
+
+
 def servo_gains(robot, cap_nm):
     """Servo parameters of the G1 fingers at torque limit cap_nm, the same as grip_raw in g1/driver.py + sdk._hand_step of the whole
     robot: returns (kp, kd, output limit of each motor)."""
     servo = HANDS[robot]["servo"]
-    kp = max(servo["kp_min"], float(cap_nm) / servo["saturate_rad"])
+    kp, kd = dex3_gains(cap_nm)
     tops = [min(float(m), float(cap_nm)) for m in servo["motor_nm"]]
-    return kp, servo["kd"], tops
+    return kp, kd, tops
 
 
 def set_servo(spec, robot, cap_nm):
@@ -292,10 +315,11 @@ def _alone(robot, menagerie=False):
         dst.option.gravity = [0, 0, 0]
         dst.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST      # finger actuators with velocity feedback oscillate under explicit integration
         base = dst.worldbody.add_body(name="mount")
+        base.ipos = [0., 0., 0.]
         base.mass, base.inertia, base.explicitinertial = 1e3, [1e3, 1e3, 1e3], True
         base.add_joint(name="mount_free", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, 0, 1])      # the mount must be a movable body: if it is welded to the world,
         # the parent-child contact filter between hand root and fingers does not apply and the root blocks the fingers
-        base.add_frame().attach_body(src.body(cfg["root"]), "h_", "")
+        meshpack.attach_body(dst, base.add_frame(), src.body(cfg["root"]), "h_")
         add_excludes(dst, robot, "h_", menagerie=menagerie)
         model = dst.compile()
     return model
@@ -501,15 +525,16 @@ def arm(robot, mount=(0.0, 0.0, 1.0), gravity=True):
         warnings.simplefilter("ignore")
         src = _source(robot, keep_wrist=True, menagerie=True)
         dst = mujoco.MjSpec()
-        dst.option.timestep = 0.002
+        dst.option.timestep = PHYSICS["timestep"]
         if not gravity:
             dst.option.gravity = [0, 0, 0]
         dst.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
         base = dst.worldbody.add_body(name="mount", pos=list(mount))
+        base.ipos = [0., 0., 0.]
         base.mass, base.inertia, base.explicitinertial = 1e3, [1e3, 1e3, 1e3], True
         base.gravcomp = 1.0
         base.add_joint(name="mount_free", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, 0, 1], damping=1e5, stiffness=1e7)      # as above; a very stiff spring holds the mount in place
-        base.add_frame().attach_body(src.body(cfg["arm_root"]), "a_", "")
+        meshpack.attach_body(dst, base.add_frame(), src.body(cfg["arm_root"]), "a_")
         add_excludes(dst, robot, "a_", cfg["arm_root"], menagerie=True)
         model = dst.compile()
     data = mujoco.MjData(model)

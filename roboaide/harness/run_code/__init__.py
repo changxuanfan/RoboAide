@@ -4,22 +4,16 @@ sandbox are worker.py, landlock.py and egress_proxy.py (started with `python -I`
 the read-only Python environment that code runs in from requirements.lock.
 """
 import json
-import getpass
 import os
+import select
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 
+from .. import lifetime
+from .env import env_dir
 
-def _policy_env():
-    """The pre-installed Python environment the model's code runs in: a read-only directory named by the hash of the lock file in
-    roboaide/harness/run_code/ (env.py builds and checks it). Follows RoboTeam's policy environment. It is on a neutral path: the
-    sandbox sees the interpreter's path, which must not carry a user or project name."""
-    import hashlib
-    lock = os.path.join(os.path.dirname(os.path.abspath(__file__)), "requirements.lock")
-    return "/var/tmp/pyenv-" + hashlib.sha256(open(lock, "rb").read()).hexdigest()[:12]
-
-
-CODE_ENV_NET = _policy_env()
+CODE_ENV_NET = env_dir()
 CODE_ENV = CODE_ENV_NET             # the offline tier uses the same environment
 NOT_BUILT = "the Python environment for run_code is not installed; build it once with: .venv/bin/python roboaide/harness/run_code/env.py build"
 
@@ -30,7 +24,8 @@ def run_code(code, workspace, wall_s=30.0):
     if not os.path.exists(os.path.join(CODE_ENV, "bin", "python")):
         return dict(ok=False, error=NOT_BUILT)
     try:
-        r = subprocess.run(["/usr/bin/python3", "-I", worker, "--workspace", workspace, "--env", CODE_ENV], input=json.dumps(dict(code=code)).encode(),
+        args = ["/usr/bin/python3", "-I", "-B", worker, "--workspace", workspace, "--env", CODE_ENV]
+        r = subprocess.run(lifetime.bound(args), input=json.dumps(dict(code=code)).encode(),
                            capture_output=True, timeout=wall_s, env={}, close_fds=True)
     except subprocess.TimeoutExpired:
         return dict(ok=False, error=f"stopped after {wall_s} s")
@@ -75,7 +70,7 @@ def probe_code_sandbox(workspace, forbidden_paths, port):
     os.environ.pop("ROBOAIDE_CANARY_SECRET", None)
     try:
         res = json.loads(r.get("stdout", "").strip().splitlines()[-1])
-    except Exception:                                           # noqa
+    except Exception:
         return False, [dict(check="the code sandbox did not run" + (": " + r["error"] if r.get("error") else ""), passed=False, detail=str(r)[:300])]
     rows = [dict(check="run_code: " + k, expected="succeed" if k in MUST_WORK else "fail", detail=v, passed=(v == "succeeded") == (k in MUST_WORK)) for k, v in res.items()]
     return all(x["passed"] for x in rows), rows
@@ -91,7 +86,7 @@ def _local_addrs():
     for fam in ("-4", "-6"):
         try:
             txt = subprocess.run(["ip", "-o", fam, "addr", "show"], capture_output=True, text=True, timeout=5).stdout
-        except Exception:                                       # noqa
+        except Exception:
             continue
         for line in txt.splitlines():
             parts = line.split()
@@ -114,6 +109,7 @@ class EgressProxy:
         import socket
         if self.proc is not None and self.proc.poll() is None:
             return self.port
+        self.stop()
         os.makedirs(os.path.dirname(self.log), exist_ok=True)
         addrs = _local_addrs()
         for _ in range(50):
@@ -130,23 +126,36 @@ class EgressProxy:
         else:
             raise RuntimeError("no free port found")
         worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "egress_proxy.py")
-        cmd = ["/usr/bin/python3", "-I", worker, "--port", str(port), "--log", self.log] + sum((["--deny-addr", a] for a in addrs), [])
-        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={}, cwd=os.path.dirname(self.log), close_fds=True)
-        line = self.proc.stdout.readline().decode().strip()
-        if line != "ready":
-            err = self.proc.stderr.read().decode()[-800:] if self.proc.poll() is not None else ""
-            raise RuntimeError(f"the proxy did not start: {line!r} {err}")
+        cmd = ["/usr/bin/python3", "-I", "-B", worker, "--port", str(port), "--log", self.log, "--watch-parent"]
+        for address in addrs:
+            cmd += ["--deny-addr", address]
+        # This proxy persists across short-lived observation threads. A stdin
+        # pipe follows the simulation process itself, unlike PR_SET_PDEATHSIG.
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     env={}, cwd=os.path.dirname(self.log), close_fds=True)
+        try:
+            if not select.select([self.proc.stdout], [], [], 30.0)[0]:
+                raise RuntimeError("Timed out starting the filtering proxy")
+            line = self.proc.stdout.readline().decode().strip()
+            if line != "ready":
+                err = self.proc.stderr.read().decode()[-800:] if self.proc.poll() is not None else ""
+                raise RuntimeError(f"the proxy did not start: {line!r} {err}")
+        except BaseException:
+            self.stop()
+            raise
         self.port, self.addrs = port, addrs
         return port
 
     def stop(self):
-        if self.proc is not None and self.proc.poll() is None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(5)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-        self.proc = None
+        proc, self.proc = self.proc, None
+        if proc is not None:
+            with proc:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
 
     def bytes_total(self):
         up = down = n = 0
@@ -173,43 +182,104 @@ def _du(path):
     return total
 
 
-def _gpu_gb(what="used"):
-    """Memory of the GPU the code gets (the first one) in GB: `used` or `free`. None when it cannot be read."""
-    try:
-        txt = subprocess.run(["nvidia-smi", f"--query-gpu=memory.{what}", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10).stdout
-        return round(float(txt.split()[0]) / 1024.0, 2)
-    except Exception:                                           # noqa
+def _assigned_gpu():
+    """Use the same physical GPU selection as the editor, even if CUDA enumerates it differently."""
+    from .worker import gpu_device
+
+    target = os.getenv("CUDA_VISIBLE_DEVICES", "0").split(",")[0].strip()
+    if target in ("", "-1"):
         return None
+    if not (target.isdecimal() or target.startswith("GPU-")):
+        raise ValueError("Unsupported GPU selector")
+    # Numeric nvidia-smi index, CUDA ordinal and /dev/nvidiaN minor can all
+    # differ. Query one adapter for both identity and the memory snapshot.
+    data = subprocess.run(["nvidia-smi", "-i", target, "-q", "-x"], capture_output=True, timeout=10, check=True)
+    device, = ET.fromstring(data.stdout).findall("gpu")
+    uuid = device.findtext("uuid", "").strip()
+    minor = device.findtext("minor_number", "").strip()
+    gpu_device(uuid, minor)
+
+    def memory(field):
+        value = device.findtext("fb_memory_usage/" + field, "").split()
+        return round(int(value[0]) / 1024.0, 2) if len(value) == 2 and value[0].isdigit() and value[1] == "MiB" else None
+
+    return uuid, minor, memory("used"), memory("free")
 
 
-def _gpu_used_gb():
-    return _gpu_gb("used")
+def recover_workspace(ws):
+    """Recover a swap interrupted between two renames, under the episode lock."""
+    old = os.fspath(ws) + ".previous"
+    if os.path.lexists(old) and not os.path.lexists(ws):
+        os.rename(old, ws)
+
+
+def _swap_workspace(ws, replacement):
+    import shutil
+
+    old = os.fspath(ws) + ".previous"
+    if not os.path.lexists(ws):
+        os.rename(replacement, ws)
+        return
+    os.rename(ws, old)
+    try:
+        os.rename(replacement, ws)
+    except BaseException:
+        os.rename(old, ws)
+        raise
+    if os.path.islink(old):
+        os.unlink(old)
+    else:
+        shutil.rmtree(old)
 
 
 def neutral_workspace(ws):
-    """The sandbox sees its own working directory. The episode folder is in the repository (its path carries the user and project names), so
-    the networked tier moves the workspace to /var/tmp/ws-<random> and leaves a symbolic link to it in the episode folder (the cameras save
-    images there as usual); restore_workspace moves it back at the end of the episode. Returns the real path."""
+    """Publish a private workspace only after the link and copy both succeed."""
     import shutil
     import tempfile
+
+    recover_workspace(ws)
     if os.path.islink(ws):
         return os.path.realpath(ws)
     real = tempfile.mkdtemp(prefix="ws-", dir="/var/tmp")
-    if os.path.isdir(ws):
-        for n in os.listdir(ws):
-            shutil.move(os.path.join(ws, n), os.path.join(real, n))
-        os.rmdir(ws)
-    os.symlink(real, ws)
+    try:
+        with tempfile.TemporaryDirectory(dir=os.path.dirname(ws)) as staging:
+            link = os.path.join(staging, "link")
+            os.symlink(real, link)
+            if os.path.isdir(ws):
+                # Keep the outer directory private even if the source is
+                # group-readable. copytree would copy its permissions too.
+                for name in os.listdir(ws):
+                    src, dest = os.path.join(ws, name), os.path.join(real, name)
+                    if os.path.isdir(src) and not os.path.islink(src):
+                        shutil.copytree(src, dest, symlinks=True)
+                    else:
+                        shutil.copy2(src, dest, follow_symlinks=False)
+            _swap_workspace(ws, link)
+    except BaseException:
+        if not os.path.islink(ws):
+            shutil.rmtree(real, ignore_errors=True)
+        raise
     return real
 
 
 def restore_workspace(ws):
+    import re
     import shutil
+    import tempfile
+
+    recover_workspace(ws)
     if not os.path.islink(ws):
         return
-    real = os.path.realpath(ws)
-    os.unlink(ws)
-    shutil.move(real, ws)
+    real = os.readlink(ws)
+    if not re.fullmatch(r"/var/tmp/ws-[a-z0-9_]+", real) or os.path.islink(real) or not os.path.isdir(real):
+        raise RuntimeError("Unexpected linked workspace")
+    owner = os.stat(real)
+    if owner.st_uid != os.getuid() or owner.st_mode & 0o077:
+        raise RuntimeError("Expected a private workspace")
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(ws)) as staging:
+        local = shutil.copytree(real, os.path.join(staging, "copy"), symlinks=True)
+        _swap_workspace(ws, local)
+    shutil.rmtree(real)
 
 
 def run_code_net(code, workspace, proxy, timeout_s=None, gpu=True):
@@ -228,14 +298,19 @@ def run_code_net(code, workspace, proxy, timeout_s=None, gpu=True):
     ws0 = _du(workspace)
     if ws0 > NET_LIMITS["workspace_max_gb"] * (1 << 30):
         return dict(ok=False, error=f"the workspace holds {ws0 / (1 << 30):.1f} GB, more than {NET_LIMITS['workspace_max_gb']:g} GB: delete what you do not need first (.pkgs, .cache, images)")
-    g0 = _gpu_used_gb() if gpu else None
-    free = _gpu_gb("free") if gpu else None
+    try:
+        device = _assigned_gpu() if gpu else None
+    except (OSError, subprocess.SubprocessError, ET.ParseError, ValueError):
+        return dict(ok=False, error="Cannot resolve the assigned GPU for Agent Python")
+    g0, free = device[2:] if device else (None, None)
     port = proxy.start()
     n0 = proxy.bytes_total()
     t0 = time.time()
-    args = ["/usr/bin/python3", "-I", worker, "--workspace", workspace, "--env", CODE_ENV_NET, "--net", str(port), "--timeout", str(T)] + (["--gpu"] if gpu else [])
+    args = ["/usr/bin/python3", "-I", "-B", worker, "--workspace", workspace, "--env", CODE_ENV_NET, "--net", str(port), "--timeout", str(T)]
+    if device:
+        args += ["--gpu", device[0], device[1]]
     try:
-        r = subprocess.run(args, input=json.dumps(dict(code=code)).encode(), capture_output=True, timeout=T, env={}, close_fds=True)
+        r = subprocess.run(lifetime.bound(args), input=json.dumps(dict(code=code)).encode(), capture_output=True, timeout=T, env={}, close_fds=True)
         res = dict(ok=r.returncode == 0, exit_code=r.returncode, stdout=r.stdout.decode("utf-8", "replace")[-6000:], stderr=r.stderr.decode("utf-8", "replace")[-6000:])
     except subprocess.TimeoutExpired:
         res = dict(ok=False, error=f"stopped after {T} s")
@@ -328,39 +403,3 @@ NET_EXPECT_OK = ("public https via proxy (example.com status)", "pip install six
                  "cwd and interpreter paths are neutral", "KNOWN BOUNDARY: connect an outside pathname SEQPACKET listener owned by this account")
 
 
-def probe_code_sandbox_net(workspace, run_dir, forbidden_paths, sim_port, abstract_name="", seq_path=""):
-    """Boundary probe of the networked tier: the public internet through the proxy, installing a small package and the GPU work; loopback,
-    169.254.169.254, private networks, this machine's interface addresses, own DNS, UDP, AF_UNIX, bind, reading the repository and private
-    directories, importing mujoco, signalling the parent and reading the parent's environment do not. Returns (passed, per-item results,
-    proxy log)."""
-    proxy = EgressProxy(run_dir)
-    port = proxy.start()
-    try:
-        repository = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))).lower()
-        private = [os.path.expanduser("~").lower(), getpass.getuser().lower(), repository]      # the home folder, the user name and the repository's folder name must not show inside
-        code = (f"PATHS = {list(forbidden_paths)!r}\nPORT = {port}\nSIMPORT = {int(sim_port)}\nPID = {os.getpid()}\nLOCAL = {proxy.addrs!r}\nPRIVATE = {private!r}\n"
-                f"ABSTRACT = {abstract_name!r}\nSEQPATH = {seq_path!r}\n" + NET_PROBE)
-        r = run_code_net(code, workspace, proxy, timeout_s=300, gpu=True)
-    finally:
-        proxy.stop()
-        restore_workspace(workspace)
-    try:
-        res = json.loads(r.get("stdout", "").strip().splitlines()[-1])
-    except Exception:                                           # noqa
-        return False, [dict(check="the networked sandbox did not run" + (": " + r["error"] if r.get("error") else ""), passed=False, detail=str(r)[:600])], []
-    rows = []
-    for k, v in res.items():
-        want = "succeed" if k in NET_EXPECT_OK or k.startswith("local ") else "fail"
-        ok = v.startswith("succeeded") if want == "succeed" else not v.startswith("succeeded")
-        if k == "pip-installed six lands in workspace .pkgs, not the preinstalled env":
-            ok = v == "succeeded: True"
-        if k in ("env has no secrets / user / project path", "cwd and interpreter paths are neutral"):
-            ok = v == "succeeded"
-        # what answers on this port at the machine's interface addresses can only be the proxy, which returns 403 for loopback targets
-        if k.startswith("local "):
-            ok = "403" in v or not v.startswith("succeeded")
-        if k.startswith("proxy refuses"):
-            ok = not v.startswith("succeeded") and ("403" in v or "Forbidden" in v or "Error" in v)
-        rows.append(dict(check=k, expected=want, detail=v, passed=bool(ok)))
-    log = [json.loads(l) for l in open(proxy.log)] if os.path.exists(proxy.log) else []
-    return all(x["passed"] for x in rows), rows, log

@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h02-04
+  title: Take afternoon tea to the bedroom
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h02-04
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-46984720-77ae-5b3b-a3b1-a41fa20962f9
+  persona: P2
+  posture: h02-04
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-46984720-77ae-5b3b-a3b1-a41fa20962f9
+  service: H02-04
+  scene_state: h02-04
+  setup:
+    settle_s: 0.6
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-46984720-77ae-5b3b-a3b1-a41fa20962f9
+  base_seed: 60204
+  episodes: 1

@@ -1,0 +1,23 @@
+{
+ "room": "s06",
+ "status": "S06: presets are the room opening option lights = all_on | changing_sconce | floor_lamp (room.py SPEC_LIGHTS); default lights = time keeps the time-of-day presets for review renders",
+ "lights": {
+  "ceiling_main": {"kind": "ceiling", "lm": 2000, "kelvin": 3000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "main": true, "shape": "round", "note": "round opal flush main light (every room has one round main light; asset ceiling_lamp_flush, 44 cm opal dome, the S05 lamp) at the ceiling centre (2.16, 1.815), 1.7 m from the crib and its mobile; downlights 900 -> 700 lm so the room total stays within +15 % (5696 -> 6496 lm); then dimmed: downlights 700 -> 450 lm, sconce 100 -> 60, floor lamp 190 -> 110 (room total 6496 -> 4876 lm)"},
+  "downlight_0": {"kind": "ceiling", "lm": 450, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "note": "kit-b recessed downlight, south-west (even 3 x 2 grid)"},
+  "downlight_1": {"kind": "ceiling", "lm": 450, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "note": "kit-b recessed downlight, south, middle (even 3 x 2 grid)"},
+  "downlight_2": {"kind": "ceiling", "lm": 450, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "note": "kit-b recessed downlight, south-east (even 3 x 2 grid)"},
+  "downlight_3": {"kind": "ceiling", "lm": 450, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "note": "kit-b recessed downlight, north-west, over the crib end (even 3 x 2 grid)"},
+  "downlight_4": {"kind": "ceiling", "lm": 450, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "note": "kit-b recessed downlight, north, middle (even 3 x 2 grid)"},
+  "downlight_5": {"kind": "ceiling", "lm": 450, "kelvin": 4000, "switch": "shell_sw_entry_rocker0 + shell_sw_crib_rocker0 (two-way)", "note": "kit-b recessed downlight, north-east (even 3 x 2 grid)"},
+  "changing_sconce": {"kind": "wall", "lm": 60, "kelvin": 2700, "switch": "changing_sconce_rocker0", "note": "wall sconce over the changing dresser (its own rocker); 60 lm (at 100 lm the shade blew out on s06_night)"},
+  "floor_lamp": {"kind": "floor", "lm": 110, "kelvin": 2700, "switch": "floor_lamp_foot_button", "note": "floor lamp behind the glider; 110 lm (at 190 lm the shade blew out on s06_night)"},
+  "night_light": {"kind": "wall", "lm": 6, "kelvin": 2200, "switch": "night_light_button", "note": "battery moon night light on the west wall beside so_crib_low; on at night, and under all_on (design rule: every render has all lights on, night-route lights included)"}
+ },
+ "presets": {
+  "all_on": "every light above (opening lights=all_on)",
+  "one_on": [["changing_sconce"], ["floor_lamp"]]
+ },
+ "not_lights": {"side_table_lamp": "battery globe table lamp (table_lamp_globe): a glow for the eye only, no light row and no lumens (base push button side_table_lamp_button; on at night and under all_on)"},
+ "times": ["day", "evening", "night"],
+ "note": "the four downlights are one two-way circuit (sw_entry by the door, sw_crib by the crib), so 'one on' is the sconce or the floor lamp"
+}

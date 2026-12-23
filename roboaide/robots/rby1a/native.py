@@ -33,6 +33,33 @@ import enum
 
 import numpy as np
 
+from roboaide.robots.validation import number, vector
+
+
+def pose(T):
+    """Finite rigid transform in homogeneous coordinates, allowing rounded rotations."""
+    if not isinstance(T, (list, tuple, np.ndarray)) or (isinstance(T, np.ndarray) and T.ndim != 2) or len(T) != 4:
+        raise ValueError("T must be a 4x4 transform")
+    matrix = np.array([vector(f"T[{i}]", row, 4) for i, row in enumerate(T)])
+    R = matrix[:3, :3]
+    if (not np.allclose(matrix[3], [0., 0., 0., 1.], rtol=0., atol=1e-8)
+            or np.max(np.abs(R)) > 1.001 or not np.allclose(R.T @ R, np.eye(3), rtol=0., atol=1e-3)
+            or np.linalg.det(R) <= 0.):
+        raise ValueError("T must contain a proper rotation and end in [0, 0, 0, 1]")
+    if not np.isfinite(np.linalg.norm(matrix[:3, 3])):
+        raise ValueError("target position norm is too large")
+    return matrix
+
+
+def limits(name, values, size=None):
+    """One common bound or one bound per axis."""
+    if np.isscalar(values):
+        values = [values]
+    bounds = vector(name, values)
+    if not len(bounds) or (size is not None and len(bounds) not in (1, size)) or np.any(bounds <= 0.):
+        raise ValueError(f"{name} needs a positive scalar or one positive limit per axis")
+    return bounds
+
 
 class FinishCode(enum.Enum):
     Unknown = "kUnknown"
@@ -73,7 +100,7 @@ class CommandHeaderBuilder:
         self.d = dict(control_hold_time=0.0)
 
     def set_control_hold_time(self, t):
-        self.d["control_hold_time"] = float(t)
+        self.d["control_hold_time"] = number("control_hold_time", t)
         return self
 
 
@@ -88,7 +115,7 @@ class _Builder:
         return self
 
     def set_minimum_time(self, t):
-        self.d["minimum_time"] = float(t)
+        self.d["minimum_time"] = number("minimum_time", t)
         return self
 
 
@@ -96,15 +123,15 @@ class JointPositionCommandBuilder(_Builder):
     kind = "joint_position"
 
     def set_position(self, q):
-        self.d["position"] = np.asarray(q, float).ravel()
+        self.d["position"] = vector("position", q)
         return self
 
     def set_velocity_limit(self, v):
-        self.d["velocity_limit"] = np.asarray(v, float).ravel()
+        self.d["velocity_limit"] = limits("velocity_limit", v)
         return self
 
     def set_acceleration_limit(self, a):
-        self.d["acceleration_limit"] = np.asarray(a, float).ravel()
+        self.d["acceleration_limit"] = limits("acceleration_limit", a)
         return self
 
 
@@ -112,16 +139,17 @@ class CartesianCommandBuilder(_Builder):
     kind = "cartesian"
 
     def add_target(self, ref_link_name, link_name, T, linear_velocity_limit, angular_velocity_limit, acceleration_limit):
-        self.d.setdefault("targets", []).append(dict(ref=ref_link_name, link=link_name, T=np.asarray(T, float).reshape(4, 4),
-                                                     v=float(linear_velocity_limit), w=float(angular_velocity_limit), a=float(acceleration_limit)))
+        self.d.setdefault("targets", []).append(dict(ref=ref_link_name, link=link_name, T=pose(T),
+                                                     v=number("v", linear_velocity_limit), w=number("w", angular_velocity_limit),
+                                                     a=number("a", acceleration_limit)))
         return self
 
     def set_stop_position_tracking_error(self, e):
-        self.d["stop_position_error"] = float(e)
+        self.d["stop_position_error"] = number("stop_position_error", e)
         return self
 
     def set_stop_orientation_tracking_error(self, e):
-        self.d["stop_orientation_error"] = float(e)
+        self.d["stop_orientation_error"] = number("stop_orientation_error", e)
         return self
 
 
@@ -141,19 +169,19 @@ class ImpedanceControlCommandBuilder(_Builder):
         return self
 
     def set_transformation(self, T):
-        self.d["T"] = np.asarray(T, float).reshape(4, 4)
+        self.d["T"] = pose(T)
         return self
 
     def set_translation_weight(self, k):
-        self.d["k_trans"] = np.asarray(k, float).ravel()
+        self.d["k_trans"] = vector("k_trans", k, 3)
         return self
 
     def set_rotation_weight(self, k):
-        self.d["k_rot"] = np.asarray(k, float).ravel()
+        self.d["k_rot"] = vector("k_rot", k, 3)
         return self
 
     def set_damping_ratio(self, z):
-        self.d["zeta"] = float(z)
+        self.d["zeta"] = number("zeta", z)
         return self
 
 
@@ -161,7 +189,9 @@ class GravityCompensationCommandBuilder(_Builder):
     kind = "gravity_compensation"
 
     def set_on(self, on):
-        self.d["on"] = bool(on)
+        if not isinstance(on, bool):
+            raise ValueError("on must be true or false")
+        self.d["on"] = on
         return self
 
 
@@ -169,12 +199,12 @@ class SE2VelocityCommandBuilder(_Builder):
     kind = "se2_velocity"
 
     def set_velocity(self, linear, angular):
-        self.d["linear"] = np.asarray(linear, float).ravel()
-        self.d["angular"] = float(angular)
+        self.d["linear"] = vector("linear", linear, 2)
+        self.d["angular"] = number("angular", angular)
         return self
 
     def set_acceleration_limit(self, linear, angular):
-        self.d["acc_limit"] = (np.asarray(linear, float).ravel(), float(angular))
+        self.d["acc_limit"] = (limits("linear acceleration", linear, 2), number("angular acceleration", angular))
         return self
 
 

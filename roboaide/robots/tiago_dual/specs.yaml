@@ -65,7 +65,7 @@ robot:
     goal_tolerance: {value: 0.5, status: vendor_source, note: "goal tolerance of the head controller configuration (0.02 for arms and lift); the source gives only \"0.5\""}
     native: [head_controller joint trajectory (goal_time 2.0)]
   sensors:
-    head_camera: {model: Orbbec Astra S, fov_deg: [60, 49.5], resolution: [640, 480], depth_range_m: [0.4, 2.0], status: published}
+    head_camera: {model: Intel RealSense D435, fov_deg: [69.4, 42.5], resolution: [1280, 720], depth_resolution: [424, 240], depth_fov_deg: [87, 58], depth_range_m: [0.3, 3.0], status: benchmark}
     wrist_ft: {model: ATI mini45, optional: true, status: published}
     base_laser: two laser range finders, 360° together
   field_status: {head.goal_tolerance: "vendor_source; source incomplete: no unit given", base.space_limits: "vendor_source; source incomplete: neither unit nor meaning given"}
@@ -83,6 +83,7 @@ robot:
     - no camera, no force sensors, no sensors at all
     - the conversion dropped the collision geoms of the original URDF; convex hulls of the visual meshes are used now
     - the gains of the position actuators were tuned by the model author, they are not PAL's values
+  collision_shapes: {value: "every colliding link collides with convex pieces fitted to its visual mesh (fit/ in roboaide/robots/tiago_dual/collision.npz, model.FIT_BODIES); openings up to 10 mm across are capped for judging, larger ones stay open with no collision inside", status: derived, note: "project choice (hole rule, all robots: an opening counts as closed and is capped for judging only if its largest inscribed circle is <= 10 mm). Capped holes (inscribed circle, link frame): arm_left_4/arm_right_4 7 loops each, <= 3.9 mm (largest 32.9 x 46 mm slot rim at (+-49, -+25, -+71) mm); wrist_ft_left 205 of 217 loops and wrist_ft_right 203 of 217, all <= 10 mm (mesh seams of the gripper housing); base 29 loops, <= 8.4 mm (largest at (-65, -50, 174) mm); each finger 1 loop, 0.5 mm; each wheel hub 3 loops, <= 1.7 mm. Design openings left open, fitted around: arm_4 side opening 21.9 mm (40.5 x 25.5 mm at (+-54, -+60, -+39) mm); wrist_ft housing open side 72 mm (72 x 102 mm at z -11 mm) and 11-13 further openings of 10.6-47 mm; the hollow base (wall pieces: 1815 covering cells, each the hull of the look triangles clipped to its cell, merged while <= 4 mm out; none spans the hollow). Fingers: hulls of the look solid voxels (grip face 0.5 mm in). Recorded exception (protrusion 5-8 mm, recess <= 2 mm): torso_lift_link (7.83 / 7.73 mm)."}
   sources:
     - https://docs.pal-robotics.com/tiago-dual/handbook.html
     - https://docs.pal-robotics.com/sdk/23.12/hardware/tiago-hardware-overview.html
@@ -109,3 +110,96 @@ gripper:
 
 pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in roboaide/physics/materials.py
 derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"
+
+# Collision fit rule of the piece-reduction pass
+# Piece-reduction pass notes: the fingers' grip face reads 0.42 mm on the official judge (loops <= 10 mm capped) and 0.59 uncapped
+# (a 0.5 mm seam loop in the finger look mesh, not an opening: counted capped); wrist_ft passes only with its many <= 10 mm loops
+# capped (uncapped 8.73 / 11.07 mm). Hands are unchanged by the speed pass. The base's outward side faces below 0.5 m stood
+# 5.46 mm out (p99.9) before; the base was merged with those pieces kept (speed_curve --freeze-side 0.5): 5.62 after.
+# Keep-outs held by every merge: each camera's view frustum (head, both wrists)
+# for the links fixed to the camera (the left wrist depth camera had been blind: a wrist_ft piece covered the lens), the base lasers'
+# scan window, and each wheel hub's swept volume over the suspension travel + 2.3 mm (the base|wheel pairs are excluded; the sweep
+# keeps >= 2 mm). The base and the wheel hubs carry a fill (model.FILL: closed recesses no hand or object can reach), shown in the
+# look only: the hub fill is lobed around the rollers like the side plates, so 1-2 cylinders stand 24-27 mm out of it, and a hull
+# cover of it needs ~440 pieces per hub; the collision stays fitted to the vendor look, and the judge reads that look.
+collision_fit_rule:
+  value: per-link protrusion and recess limits
+  status: project choice
+  note: 'collision pieces per link (protrusion = collision outside the look, recess = look outside the collision; p99.9 by face class,
+    mm). Recess <= 2 everywhere. A link over its limit before the speed pass may stay at most 0.2 mm above its deterministic dense judge
+    value. Both judges must meet each limit: the official judge (seed 1, p99.9 protrusion, free-edge loops <=
+    10 mm capped; G1 torso and pelvis with openings <= 10 mm capped) and the deterministic dense judge (the same measure with adaptive sampling,
+    look seed 0, collision seed 1, >= 100k samples per face class, cap 6M), each link judged with the whole robot installed. Pieces: fitted;
+    numbers per link in the collision data''s speed records.'
+  limits:
+    'body: <= 10, outward side faces below 0.5 m included (navigation keeps its own clearance)':
+    - base
+    'body: <= 10':
+    - arm_left_1_link
+    - arm_left_2_link
+    - arm_left_3_link
+    - arm_right_1_link
+    - arm_right_2_link
+    - arm_right_3_link
+    - head_1_link
+    - head_2_link
+    - torso_lift_link
+    'palm/wrist: <= 5':
+    - arm_left_4_link
+    - arm_left_5_link
+    - arm_left_6_link
+    - arm_left_7_link
+    - arm_right_4_link
+    - arm_right_5_link
+    - arm_right_6_link
+    - arm_right_7_link
+    - wrist_ft_left_link
+    - wrist_ft_right_link
+    - wrist_left_cam
+    - wrist_right_cam
+    'hand: grip face <= 0.5, backs/sides <= 2':
+    - gripper_left_left_finger_link
+    - gripper_left_right_finger_link
+    - gripper_right_left_finger_link
+    - gripper_right_right_finger_link
+    'wheel: recess <= 1, protrusion <= 10 (only what the hand touches is held tighter; hub pieces stay inside the rollers'' rim, no floor contact)':
+    - wheel_front_left_link
+    - wheel_front_left_link_r0
+    - wheel_front_left_link_r1
+    - wheel_front_left_link_r2
+    - wheel_front_left_link_r3
+    - wheel_front_left_link_r4
+    - wheel_front_left_link_r5
+    - wheel_front_left_link_r6
+    - wheel_front_left_link_r7
+    - wheel_front_left_link_r8
+    - wheel_front_right_link
+    - wheel_front_right_link_r0
+    - wheel_front_right_link_r1
+    - wheel_front_right_link_r2
+    - wheel_front_right_link_r3
+    - wheel_front_right_link_r4
+    - wheel_front_right_link_r5
+    - wheel_front_right_link_r6
+    - wheel_front_right_link_r7
+    - wheel_front_right_link_r8
+    - wheel_rear_left_link
+    - wheel_rear_left_link_r0
+    - wheel_rear_left_link_r1
+    - wheel_rear_left_link_r2
+    - wheel_rear_left_link_r3
+    - wheel_rear_left_link_r4
+    - wheel_rear_left_link_r5
+    - wheel_rear_left_link_r6
+    - wheel_rear_left_link_r7
+    - wheel_rear_left_link_r8
+    - wheel_rear_right_link
+    - wheel_rear_right_link_r0
+    - wheel_rear_right_link_r1
+    - wheel_rear_right_link_r2
+    - wheel_rear_right_link_r3
+    - wheel_rear_right_link_r4
+    - wheel_rear_right_link_r5
+    - wheel_rear_right_link_r6
+    - wheel_rear_right_link_r7
+    - wheel_rear_right_link_r8

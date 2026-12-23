@@ -1,0 +1,33 @@
+meta:
+  schema_version: 1
+  id: s06-s06-10
+  title: Does the diaper pail close by itself?
+  scene: s06
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 2.3
+    - 2.1
+    - 90
+    setup: nursery_glider
+    nursery_service: S06-10
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-162332bd-1c86-5620-99d3-9436e17a58dc
+  persona: mother
+  posture: nursery_glider
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-162332bd-1c86-5620-99d3-9436e17a58dc
+  service: S06-10
+  scene_state: nursery_glider
+  setup:
+    settle_s: 0.7
+    cargo:
+      care_cart:
+      - 1.61
+      - 2.89
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-162332bd-1c86-5620-99d3-9436e17a58dc
+  base_seed: 50610
+  episodes: 1

@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h05-01
+  title: Water my pothos
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h05-01
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-11236953-ffb5-547a-a52d-a96717679bc7
+  persona: child
+  posture: h05-01
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-11236953-ffb5-547a-a52d-a96717679bc7
+  service: H05-01
+  scene_state: h05-01
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-11236953-ffb5-547a-a52d-a96717679bc7
+  base_seed: 60501
+  episodes: 1

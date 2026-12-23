@@ -1,10 +1,14 @@
-"""Export the MuJoCo scene to Blender: the static part (meshes, materials) once, then only poses and skin vertices per frame."""
+"""Export the MuJoCo scene for Unreal: the static part (meshes, materials) once, then only poses and skin vertices per frame."""
+import hashlib
 import json
 import os
-from roboaide import paths
-import numpy as np
+
 import mujoco
+import numpy as np
 import trimesh
+
+from roboaide.render import support_surfaces
+from roboaide.render.object_visuals import local_targets, read_metadata
 
 G = mujoco.mjtGeom
 
@@ -52,7 +56,13 @@ class Exporter:
     def __init__(self, model, max_group=2):
         self.model = model
         self.geoms = [g for g in range(model.ngeom) if model.geom_group[g] <= max_group]
+        # speed.split_static / split_world copy a colliding geom into a split body under its own name and keep the original as
+        # <name>__off (no collision, same look, same pose): render one of the two. Two coincident boxes shadow each other in a render
+        # (S06's north wall rendered black with both drawn)
+        names = {model.geom(g).name for g in self.geoms}
+        self.geoms = [g for g in self.geoms if not ((model.geom(g).name or '').endswith('__off') and model.geom(g).name[:-5] in names)]
         self.asset_bodies = []
+        self.support_qadr = []
         self.stretch, self.use_stretch = [], True        # multi-state fabrics are scaled along their track between two shapes (off with look["state_stretch"]=False)
         self.scn = mujoco.MjvScene(model, maxgeom=10)
         self.opt = mujoco.MjvOption()
@@ -96,16 +106,26 @@ class Exporter:
         self.use_stretch = bool(look.get("state_stretch", True))
         look["assets"], self.state_qadr, look["targets"] = self._asset_meta(look.get("assets", []), look.get("targets"))
         self.asset_bodies = [m.body(a["body"]).id for a in look.get("assets", [])]
+        surfaces, self.support_qadr = support_surfaces.collect(m, look["assets"])
+        if surfaces:
+            look["support_surfaces"] = surfaces
         self.asset_names = [a["body"] for a in look.get("assets", [])]
         self.hidden = tuple(look.get("hidden", ()))          # external models starting with these prefixes are not rendered; may change at any time
         os.makedirs(out_dir, exist_ok=True)
         np.savez(os.path.join(out_dir, "static.npz"), **arrays)
-        json.dump(dict(objects=objs, skins=skins, look=look or {}), open(os.path.join(out_dir, "static.json"), "w"))
+        # Hash the ordered geometry once. MuJoCo may renumber the named NPZ
+        # slots when props are added, even though the meshes stay identical.
+        geometry = hashlib.sha256()
+        for array in arrays.values():
+            geometry.update(str(array.shape).encode("ascii"))
+            geometry.update(np.ascontiguousarray(array, dtype=array.dtype.newbyteorder("<")))
+        with open(os.path.join(out_dir, "static.json"), "w") as file:
+            json.dump(dict(objects=objs, skins=skins, look=look, geometry_sha256=geometry.hexdigest()), file)
 
     def _asset_meta(self, assets, targets):
         """Read two tables from each object's description and hand them to the render process:
 
-        targets: {name: {kind: text/emission/image, object: object name in the .blend, body: body key in the asset, ...}}
+        targets: {name: {kind: text/emission/image, object: object-local visual name, body: body key in the asset, ...}}
             display targets (screens, indicator lights). Full name = the asset's prefix in the scene + name, e.g.
             call_panel_led_call. Other keys (emit, color, text, value, pivot, ...) are passed through to the render process.
         states: {joint, values, collections} (or a list of such dicts, optionally with body naming the body the collections follow,
@@ -120,34 +140,31 @@ class Exporter:
         self.stretch = []
         for a in assets:
             a = dict(a)
-            src = a.get("blend") or a.get("file")
+            src = a.get("file")
             if not src:
                 out.append(a)
                 continue
             d = os.path.dirname(src)
             if d not in metas:
-                try:
-                    metas[d] = paths.local(json.load(open(os.path.join(d, "object.json"))))
-                except Exception:
-                    metas[d] = {}
+                metas[d] = read_metadata(os.path.join(d, "object.json"))
             meta = metas[d]
             key = a.get("part", "")
             prefix = a["body"][:-len(key)] if key and a["body"].endswith(key) else a["body"] + "_"
             root = next((k for k, b in meta.get("bodies", {}).items() if not b.get("parent")), key)
-            for name, t in (meta.get("targets") or {}).items():
-                if t.get("body", root) != key:
-                    continue
-                sp = {k: v for k, v in t.items() if k not in ("note", "body", "kind")}
-                sp["body"] = a["body"]
-                sp["kind_hint"] = t.get("kind")
-                found.setdefault(prefix + name, []).append(sp)
+            kit = meta.get("kit") or {}
+            if kit.get("mount") == "ceiling" and kit.get("cutout_mm") and key in ("", root):
+                # a recessed ceiling fitting (kit downlight: 75 mm cut-out): the render process opens the ceiling over its cut-out,
+                # otherwise the ceiling plane caps the opening and the cone and the lit lens are never seen
+                a["ceiling_cutout"] = dict(r=float(kit["cutout_mm"]) / 2000.0, z=float(kit.get("ceiling_plane_z", 0.0)))
+            for name, target in local_targets(a, meta):
+                found.setdefault(name, []).append(target)
             st = meta.get("states")
             if a.get("states"):                       # the scene wrote states on the look entry directly (joint by its full model name)
                 for e in a["states"]:
                     jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, e.get("joint", ""))
                     qadr.append(int(m.jnt_qposadr[jid]) if jid >= 0 else -1)
                     e.setdefault("initial", float(e["values"][0]))
-            elif st and a.get("blend"):
+            elif st:
                 mine = []
                 for e in (st if isinstance(st, list) else [st]):
                     if e.get("body", root) != key:
@@ -173,9 +190,18 @@ class Exporter:
         found.update(targets or {})
         return out, qadr, found
 
-    def write_frame(self, data, path):
+    def write_frame(self, data, path, *, fit_clothing_if=None, filter_skin=None):
+        arrays = self.frame_arrays(data, fit_clothing_if=fit_clothing_if, filter_skin=filter_skin)
+        np.savez(path, **arrays)
+
+    def frame_arrays(self, data, *, fit_clothing_if=None, filter_skin=None):
+        """Render inputs in the caller's address space, valid through the next skin update."""
         m = self.model
-        mujoco.mjv_updateScene(m, data, self.opt, None, self.cam, mujoco.mjtCatBit.mjCAT_ALL, self.scn)
+        from roboaide.resident.posed_garments import update_skin_scene
+        # Geometry poses come directly from MjData. Only the skin buffers are needed here.
+        mujoco.mjv_updateScene(m, data, self.opt, None, self.cam, 0, self.scn)
+        if fit_clothing_if is None or fit_clothing_if(self.scn.skinvert.reshape(-1, 3)):
+            update_skin_scene(m, data, self.scn)
         bpos, bmat = data.xpos[self.asset_bodies].copy(), data.xmat[self.asset_bodies].copy()
         if self.use_stretch:
             for i, qa, values, c, ax, L0 in self.stretch:
@@ -186,12 +212,18 @@ class Exporter:
                 R = bmat[i].reshape(3, 3)
                 bpos[i] += R @ (c - S @ c)
                 bmat[i] = (R @ S).ravel()
-        np.savez(path, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
-                 vis=m.geom_rgba[self.geoms, 3] > 0,
+        vis = m.geom_rgba[self.geoms, 3] > 0
+        bhide = np.array([n.startswith(tuple(self.hidden)) if self.hidden else False for n in self.asset_names], bool)
+        extra = dict(support_q=data.qpos[self.support_qadr]) if self.support_qadr else {}
+        skin = np.asarray(self.scn.skinvert[:3 * int(m.skin_vertnum.sum())], np.float32)
+        if filter_skin is not None:
+            skin = filter_skin(skin)
+        return dict(**extra, pos=data.geom_xpos[self.geoms], mat=data.geom_xmat[self.geoms],
+                 vis=vis,
                  bpos=bpos, bmat=bmat,
-                 bhide=np.array([n.startswith(tuple(self.hidden)) if self.hidden else False for n in self.asset_names], bool),
+                 bhide=bhide,
                  sq=np.array([data.qpos[q] if q >= 0 else np.nan for q in self.state_qadr], float),
-                 skin=np.asarray(self.scn.skinvert[:3 * int(m.skin_vertnum.sum())], np.float32))
+                 skin=skin)
 
     def camera(self, data, name):
         cid = self.model.camera(name).id

@@ -1,0 +1,249 @@
+{
+ "wheelchair": {
+  "resident": "wheelchair",
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    3.05,
+    2.2,
+    180.0
+   ],
+   [
+    2.95,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ]
+  ],
+  "door_open": true
+ },
+ "toilet": {
+  "resident": "toilet",
+  "joints": {
+   "toilet_lid": 1.745329
+  },
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    3.05,
+    2.2,
+    180.0
+   ],
+   [
+    2.95,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ]
+  ],
+  "door_open": true
+ },
+ "toilet_rx": {
+  "resident": "toilet_rx",
+  "joints": {
+   "toilet_lid": 1.745329
+  },
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    3.05,
+    2.2,
+    180.0
+   ],
+   [
+    2.95,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ]
+  ],
+  "door_open": true
+ },
+ "shower_seat_rx": {
+  "resident": "shower_seat_rx",
+  "joints": {
+   "shower_seat_fold": 1.658063,
+   "shower_seat_lock": 0.03
+  },
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    3.05,
+    2.2,
+    180.0
+   ],
+   [
+    2.95,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ]
+  ],
+  "door_open": true
+ },
+ "shower_seat": {
+  "resident": "shower_seat",
+  "joints": {
+   "shower_seat_fold": 1.658063,
+   "shower_seat_lock": 0.03
+  },
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    3.05,
+    2.2,
+    180.0
+   ],
+   [
+    2.95,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ],
+   [
+    1.05,
+    2.2,
+    180.0
+   ]
+  ],
+  "door_open": true
+ },
+ "vanity_aside": {
+  "resident": "wheelchair",
+  "wheelchair_move": [
+   -0.85,
+   -0.04,
+   0.0
+  ],
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    2.55,
+    0.95,
+    270.0
+   ],
+   [
+    2.75,
+    0.95,
+    270.0
+   ]
+  ],
+  "door_open": true
+ },
+ "towel_rail": {
+  "resident": "wheelchair",
+  "wheelchair_move": [
+   -0.85,
+   -0.04,
+   0.0
+  ],
+  "lighting": "day",
+  "lights": "all_on",
+  "seated_pelvis": [
+   0.286,
+   2.305,
+   0.55
+  ],
+  "approach": [
+   [
+    2.75,
+    0.95,
+    270.0
+   ],
+   [
+    1.62,
+    2.35,
+    90.0
+   ]
+  ],
+  "door_open": true,
+  "flex_towel": {
+   "start": [
+    2.79,
+    0.42,
+    0.865
+   ],
+   "yaw": 90.0,
+   "definition": "towel_hand_flex"
+  },
+  "omit": [
+   "rail_towel_bath"
+  ]
+ }
+}

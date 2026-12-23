@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-13
+  title: Set up my bird book
+  scene: s05
+  split: dev
+  scene_options:
+    robot: rby1a
+    s05_child: true
+    s05_child_place: desk_seat
+    robot_pose:
+    - 0.885
+    - 1.85
+    - -100
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-65dee811-b201-5da1-b63b-3482c5922c83
+  persona: child
+  posture: desk
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-65dee811-b201-5da1-b63b-3482c5922c83
+  service: S05-13
+  scene_state: desk
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-65dee811-b201-5da1-b63b-3482c5922c83
+  base_seed: 50513
+  episodes: 1

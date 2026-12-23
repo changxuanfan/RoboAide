@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s06-s06-11
+  title: Two modes on the forehead thermometer
+  scene: s06
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 2.24
+    - 2.16
+    - 0
+    setup: nursery_glider
+    nursery_service: S06-11
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-dab4da96-da61-5c73-b1e5-0245200a7bd3
+  persona: mother
+  posture: nursery_glider
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-dab4da96-da61-5c73-b1e5-0245200a7bd3
+  service: S06-11
+  scene_state: nursery_glider
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-dab4da96-da61-5c73-b1e5-0245200a7bd3
+  base_seed: 50611
+  episodes: 1

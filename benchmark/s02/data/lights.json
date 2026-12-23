@@ -1,0 +1,152 @@
+{
+ "room": "s02",
+ "status": "Lights spec: S02 kitchen and dining. Task openings start all on or with exactly one one_on light; never all dark.",
+ "lights": {
+  "downlight_0": {
+   "kind": "ceiling",
+   "lm": 600,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, west row, south end (0.60, 0.80) (downlight grid)"
+  },
+  "downlight_1": {
+   "kind": "ceiling",
+   "lm": 600,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, west row (0.60, 1.667) (downlight grid)"
+  },
+  "downlight_2": {
+   "kind": "ceiling",
+   "lm": 600,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, west row (0.60, 2.533) (downlight grid)"
+  },
+  "downlight_3": {
+   "kind": "ceiling",
+   "lm": 600,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, corner of the L, west and north rows (0.60, 3.40) (downlight grid)"
+  },
+  "downlight_4": {
+   "kind": "ceiling",
+   "lm": 600,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, north row, sink (1.50, 3.40) (downlight grid)"
+  },
+  "downlight_5": {
+   "kind": "ceiling",
+   "lm": 600,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, north row, east end (2.40, 3.40) (downlight grid)"
+  },
+  "downlight_6": {
+   "kind": "ceiling",
+   "lm": 400,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, aisle row (1.50, 1.667) (downlight grid)"
+  },
+  "downlight_7": {
+   "kind": "ceiling",
+   "lm": 400,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, aisle row (1.50, 2.533) (downlight grid)"
+  },
+  "downlight_8": {
+   "kind": "ceiling",
+   "lm": 400,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, dining/entry walkway (3.30, 1.667), grid extended"
+  },
+  "downlight_9": {
+   "kind": "ceiling",
+   "lm": 400,
+   "kelvin": 4000,
+   "switch": "sw_kitchen_ambient",
+   "note": "recessed downlight, dining/entry walkway (4.20, 1.667), grid extended"
+  },
+  "shelf_light": {
+   "kind": "task",
+   "lm": 100,
+   "kelvin": 3000,
+   "switch": "sw_kitchen_task",
+   "note": "LED under the north-wall shelves"
+  },
+  "downlight_10": {
+   "kind": "ceiling",
+   "lm": 400,
+   "kelvin": 4000,
+   "switch": "sw_dining",
+   "note": "recessed downlight at the former mural wall washer (3.925, 2.45), dining rocker (wall washers replaced by ordinary downlights)"
+  },
+  "sideboard_strip": {
+   "kind": "cabinet",
+   "lm": 250,
+   "kelvin": 3000,
+   "switch": "sw_dining",
+   "note": "slim LED strip under the display cabinet, lights the sideboard top, with the pendant"
+  },
+  "dining_pendant": {
+   "kind": "pendant",
+   "lm": 1600,
+   "kelvin": 4000,
+   "switch": "sw_dining",
+   "note": "ceramic pendant over the round table"
+  },
+  "niche_led": {
+   "kind": "task",
+   "lm": 80,
+   "kelvin": 2700,
+   "switch": "station_niche_touch",
+   "note": "LED strip in the tea niche, its own touch switch"
+  },
+  "display_cab_led": {
+   "kind": "cabinet",
+   "lm": 80,
+   "kelvin": 2700,
+   "switch": "display_cab_doors",
+   "note": "warm LED under the display cabinet top, on while a door is open (door contacts)"
+  },
+  "ceiling_main": {
+   "kind": "ceiling",
+   "lm": 3000,
+   "kelvin": 3000,
+   "switch": "sw_kitchen_ambient",
+   "main": true,
+   "shape": "round",
+   "note": "round opal flush main light (every room has one round main light; asset ceiling_lamp_flush_55: the S05 lamp scaled to a 55 cm opal dome, a large one) at (1.20, 2.10), the middle of the kitchen work zone between the aisle and west-row downlights, clear of the ceiling hood; downlights dimmed (task 600 lm, open area 400 lm)"
+  }
+ },
+ "glows": {
+  "toekick_night": "night-sensor plinth light, 8 lm at 2200 K (design rule: night lights 5-10 lm amber); its glow is the area light itself, so it follows the lumens"
+ },
+ "presets": {
+  "all_on": "every light of `lights`",
+  "one_on": [
+   [
+    "dining_pendant"
+   ],
+   [
+    "niche_led"
+   ]
+  ]
+ },
+ "times": [
+  "day",
+  "evening",
+  "night"
+ ],
+ "mix_targets": {
+  "all_on": "85-95 % of task openings",
+  "one_on": "5-10 %",
+  "all_dark": "0",
+  "day": "85-95 %"
+ }
+}

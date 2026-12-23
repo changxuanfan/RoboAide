@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-11
+  title: A puppet show by the window
+  scene: s05
+  split: dev
+  scene_options:
+    robot: g1
+    s05_child: true
+    s05_child_place: rug_edge
+    robot_pose:
+    - 2.55
+    - 1.86
+    - -143
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cc6cd634-07db-5c3e-8188-715e20ef4e29
+  persona: child
+  posture: floor
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-cc6cd634-07db-5c3e-8188-715e20ef4e29
+  service: S05-11
+  scene_state: floor
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cc6cd634-07db-5c3e-8188-715e20ef4e29
+  base_seed: 50511
+  episodes: 1

@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s01-s01-02
+  title: A look in the mirror
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 0.55
+    - 1.25
+    - -90
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d93e1b75-052e-5e00-9f86-4b1282ae2e86
+  persona: P1
+  posture: semi
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-55b752bf-0c8b-5fd8-adba-d07607e532db
+  service: S01-02
+  scene_state: semi
+  setup:
+    settle_s: 0.45
+  worn_hat: beanie
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-8298076f-9b75-53da-be2c-ca2ff0c86497
+  base_seed: 50102
+  episodes: 1

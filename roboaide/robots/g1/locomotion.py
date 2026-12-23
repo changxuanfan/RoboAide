@@ -10,7 +10,8 @@ import mujoco
 import numpy as np
 import yaml
 
-from roboaide.paths import ROOT, THIRD_PARTY
+from roboaide.paths import THIRD_PARTY
+
 ARM_MOTORS = list(range(15, 29))        # motor index: left arm 15-21, right arm 22-28
 
 
@@ -48,7 +49,8 @@ class G1WalkerGroot:
 
     def __init__(self, model, data, motors, pelvis="pelvis", arm_kp=100.0, arm_kd=0.5):
         import onnxruntime as ort
-        cfg = yaml.safe_load(open(os.path.join(GROOT_DIR, "g1_gear_wbc.yaml")))
+        with open(os.path.join(GROOT_DIR, "g1_gear_wbc.yaml"), encoding="utf-8") as stream:
+            cfg = yaml.safe_load(stream)
         self.m, self.d = model, data
         self.kp = np.array(list(cfg["kps"]) + [arm_kp] * 14, float)
         self.kd = np.array(list(cfg["kds"]) + [arm_kd] * 14, float)
@@ -118,8 +120,3 @@ class G1WalkerGroot:
         tau = self.kp * (target - d.qpos[self.qadr]) - self.kd * d.qvel[self.vadr]
         d.ctrl[self.act] = tau
 
-    def base_state(self):
-        d = self.d
-        rot = d.xmat[self.pelvis].reshape(3, 3)
-        return dict(pos=d.xpos[self.pelvis].copy(), vel_body=rot.T @ d.qvel[self.free_v:self.free_v + 3], yaw_rate=float(d.qvel[self.free_v + 5]),
-                    tilt_deg=float(np.degrees(np.arccos(np.clip(rot[2, 2], -1, 1)))))

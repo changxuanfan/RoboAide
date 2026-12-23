@@ -1,0 +1,32 @@
+meta:
+  schema_version: 1
+  id: s01-s01-05
+  title: Make room for my water
+  scene: s01
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 0.95
+    - -1.85
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-afd3ee2d-ffa2-5be3-8315-ded039656f2c
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-7de128f9-8f34-56df-8950-51af2b4c42c5
+  service: S01-05
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+  liquids:
+    lidded_cup:
+      liters: 0.15
+      temp_c: 22.0
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-df662f69-63ed-5e53-9277-195285fe3d52
+  base_seed: 50105
+  episodes: 1

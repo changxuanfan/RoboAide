@@ -24,31 +24,28 @@ the device's error. All the depth devices here triangulate: what they measure is
     distance^2 x 0.08 pixel / (focal length in pixels x baseline), "Best-Known-Methods for Tuning D400 Depth Cameras") gives 0.007
     per m^2 for the D435 and 0.020 for the D405: the figures used here (0.01, 0.02) cover them;
   - there is no farthest distance. A small disparity is still a disparity: a far surface has a value, a poor one. A maker's range
-    (0.3 to 3 m, 7 to 50 cm, 0.4 to 2 m) says where the device is good, not where it stops; an independent qualification ran the
-    Astra S from 0.8 to 4.2 m (Giancola, Valenti, Sala, "A Survey on 3D Cameras", Springer 2018). A pixel is without a value only
+    describes the useful distance interval. A pixel is without a value only
     when it is too near or its ray meets nothing within RAY_LENGTH_M (through a window, for instance).
 The error is drawn from the episode's seed, the camera's name and the simulation step, so the same instant gives the same picture.
 Not modelled: missing values on black, shiny or transparent surfaces; the band without depth at the left edge of a stereo
 device's picture, which widens as things come near (D400 datasheet, 4.5); the shadow beside a near thing (seen by one imager,
 hidden from the other); scattered dropouts; the few millimetres over which the nearest distance is not sharp; and the growing
 share of missing values far away (a real device loses pixels there; here every surface has a value, so the far field is
-optimistic in how much it covers, not in how exact it is). The Astra S beyond 4.2 m follows the same rule without a measurement.
+optimistic in how much it covers, not in how exact it is).
 
 Status of a number: `sensor maker` (the device's maker publishes it), `robot maker` (the robot's maker publishes it), `distributor`
 (integrators and distributors state it, the maker does not), `project` (set by this project).
 """
-import math
 
 import numpy as np
 
-COLOUR_LONG_SIDE = 960         # colour pictures are given with the device's proportions, the long side this many pixels: small
-                               # displays in the room are still read at this size, and a picture is about 90 KB as JPEG
+from roboaide.render.presets import AGENT, AGENT_COMPACT
+
+DEFAULT_COLOUR_SIZE = AGENT["res"]
 RAY_LENGTH_M = 50.0            # how far a depth ray is followed: farther than any room; not a property of a device
-DEFAULT_COLOUR_SIZE = (COLOUR_LONG_SIDE, COLOUR_LONG_SIDE * 9 // 16)       # a 16:9 camera's picture
 # Depth pictures are given in a mode the device has (`given` in its record). For the RealSense devices 424 x 240, their smallest
 # mode: a depth picture is 100,000 rays, a second on four cores (848 x 480, the size their maker recommends for the best precision,
-# is 16 s on one core); the nearest distance is then the device's smallest. For the Astra S 320 x 240 (its datasheet lists 640 x 480,
-# 320 x 240 and 160 x 120 at 30 frames a second; its range of 0.4 to 2 m is stated without a resolution).
+# is 16 s on one core); the nearest distance is then the device's smallest.
 
 DEVICES = dict(
     d435=dict(
@@ -75,16 +72,6 @@ DEVICES = dict(
         lens_x_m=-0.009, box_m=(0.042, 0.042, 0.023), mass_kg=0.058,
         source="RealSense D405 product page: 87 x 58 deg, 1280 x 720, ideal range 7 to 50 cm, 42 x 42 x 23 mm",
         status="sensor maker"),
-    astra_s=dict(
-        name="Orbbec Astra S",
-        colour=dict(fov_deg=(60.0, 49.5), native=(1280, 960)),
-        depth=dict(fov_deg=(60.0, 49.5), native=(640, 480), given=(320, 240), ideal_m=(0.4, 2.0), rms_per_m2=0.003, min_z_m={"640x480": 0.4, "320x240": 0.4},
-                   error="Orbbec publishes +/- 1 to 3 mm at 1 m for the Astra Mini S, the same short-range optics (0.003 per m^2); not found for the "
-                         "Astra S itself. 0.003 x 2^2 is 12 mm at 2 m, as reported for the Astra at 2 to 3 m"),
-        colour_from_depth_m=None,           # colour and depth lenses are apart on the real device; not modelled (no published figure found)
-        source="PAL Robotics, TIAGo's head: Orbbec Astra S, 60 deg H x 49.5 deg V x 73 deg D, colour up to 1280 x 960, depth 640 x 480, 0.4 to 2 m. "
-               "The three angles do not fit square pixels at 4:3: the vertical one is kept, the horizontal one comes out at 63 deg",
-        status="robot maker"),
     ov9782_wide=dict(
         name="Arducam wide-angle colour camera (OV9782, global shutter)",
         colour=dict(fov_deg=(None, 74.0), native=(1280, 800)),
@@ -124,7 +111,6 @@ DEVICES = dict(
 #              would be 5 cm from the lens, nearer than a D405 measures (7 cm), with the fingertips at the picture's corners; so the
 #              camera rests on the side of the gripper's base instead: the point between the pads 13 cm ahead, the fingertips in
 #              the picture, nothing that moves against it within 10 mm.
-# tests/robots/test_cameras.py checks these properties on the models.
 # One entry per device on a robot. colour / depth: the stream's name for the model (also the name of the camera in the robot's model).
 # turns: quarter turns counter-clockwise by which the picture of a camera that does not roll is turned before it is given out (1: the
 #        Stretch 3's head camera, mounted on its side).
@@ -143,8 +129,8 @@ ROBOTS = dict(
         dict(device="d405", colour="d405_rgb", depth="d405_depth", where="gripper", origin="robot maker", hand=True),
     ],
     tiago_dual=[
-        dict(device="astra_s", colour="head_front_camera", depth="head_front_camera", where="head (pan and tilt)", origin="robot maker",
-             note="the position in the head is estimated from the head's shell; PAL's mounting figures were not available"),
+        dict(device="d435", colour="head_front_camera", depth="head_depth", where="head (pan and tilt)", origin="replacement",
+             note="Benchmark D435 at the existing head mount. The colour lens retains the original viewpoint."),
         dict(device="d405", colour="wrist_left_rgb", depth="wrist_left_depth", where="left wrist", origin="project", hand=True,
              mount=dict(body="arm_left_7_link", embedded=True, pos=[0.0, 0.0007, -0.1686], look=[0.0, 0.0, -1.0], up=[-1.0, 0.0, 0.0], target=[0.0, 0.0, -0.281])),
         dict(device="d405", colour="wrist_right_rgb", depth="wrist_right_depth", where="right wrist", origin="project", hand=True,
@@ -177,11 +163,13 @@ def _fit(native, long_side):
     return int(round(w * k)), int(round(h * k))
 
 
-def colour_size(robot, name):
+def colour_size(robot, name, default=DEFAULT_COLOUR_SIZE):
     """(width, height) of the colour picture as the sensor gives it (before any upright turn), or None when `name` is not a colour stream."""
     for c in ROBOTS[robot]:
         if c.get("colour") == name:
-            return _fit(DEVICES[c["device"]]["colour"]["native"], COLOUR_LONG_SIDE)
+            # The three benchmark robots share one RGB profile across all mounts.
+            profile = AGENT_COMPACT if robot == "stretch3" else AGENT
+            return _fit(DEVICES[c["device"]]["colour"]["native"], min(max(default), max(profile["res"])))
     return None
 
 
@@ -192,6 +180,13 @@ def colour_names(robot):
 for _dev in DEVICES.values():              # the nearest distance: the maker's figure for the depth size that is given out
     if _dev.get("depth"):
         _dev["depth"]["nearest_m"] = _dev["depth"]["min_z_m"]["%dx%d" % tuple(_dev["depth"]["given"])]
+
+
+def depth_stream(robot, name):
+    """TIAGo used its RGB name for depth before the two lenses had separate frames."""
+    if robot == "tiago_dual" and name == "head_front_camera":
+        return "head_depth"
+    return name
 
 
 def depth_table(robot):
@@ -242,7 +237,7 @@ def describe(robot):
     lines = []
     for c in ROBOTS[robot]:
         dev = DEVICES[c["device"]]
-        w, h = _fit(dev["colour"]["native"], COLOUR_LONG_SIDE)
+        w, h = colour_size(robot, c["colour"])
         if c.get("turns", 0) % 2:
             w, h = h, w
         s = f"{c['colour']}: {dev['name']}, {c['where']}; colour {w} x {h}"
@@ -253,6 +248,8 @@ def describe(robot):
             s += f"; depth {c['depth']} {dw} x {dh}, from {dev['depth']['nearest_m']:g} m"
         if c["origin"] == "project":
             s += "; added by this benchmark (the robot's maker does not ship it)"
+        if c["origin"] == "replacement":
+            s += "; benchmark replacement for the original head sensor"
         if c.get("turns", 0) % 2:
             s += "; mounted on its side, pictures given upright"
         if c.get("hand"):
@@ -301,7 +298,7 @@ def add_project_cameras(spec, robot):
             if ref is not None:
                 g = owner.add_geom(rgba=list(ref.rgba), group=int(ref.group), **kw)
                 g.contype, g.conaffinity, g.condim, g.priority = ref.contype, ref.conaffinity, ref.condim, ref.priority
-                g.friction, g.solref, g.solimp, g.solmix, g.margin = list(ref.friction), list(ref.solref), list(ref.solimp), ref.solmix, ref.margin
+                g.friction, g.solref, g.solimp, g.margin = list(ref.friction), list(ref.solref), list(ref.solimp), ref.margin
 
         if mt.get("embedded"):              # inside the hand: nothing sticks out; the lens is a mark on the surface, the device's mass sits behind it
             body = parent.add_body(name=c["colour"].replace("_rgb", "") + "_cam", pos=(pos - look * hz).tolist(), quat=_quat(look, up).tolist())
@@ -311,6 +308,8 @@ def add_project_cameras(spec, robot):
             body = parent.add_body(name=c["colour"].replace("_rgb", "") + "_cam", pos=pos.tolist(), quat=_quat(look, up).tolist())
             solid(body, type=mujoco.mjtGeom.mjGEOM_BOX, size=[hx, hy, hz])
             lens_z, lens_x = -hz - 0.001, float(dev.get("lens_x_m", 0.0))
+        # The box inertia below is about the centre in the camera's own axes.
+        body.ipos, body.iquat = [0., 0., 0.], [1., 0., 0., 0.]
         body.mass, body.explicitinertial = m_, True
         body.inertia = [m_ * (hy * hy + hz * hz) / 3, m_ * (hx * hx + hz * hz) / 3, m_ * (hx * hx + hy * hy) / 3]
         br = mt.get("bracket")

@@ -1,0 +1,6 @@
+instruction: Could you test the bottle warmer and sterilizer? Stand the nearest empty bottle in the warmer before
+  you select the keep-warm setting. Once the light changes from amber to green, turn the warmer off. Then start
+  the sterilizer without lifting the lid. I've already added water.
+opening: I'm seated near the feeding cabinet. Both appliances are off.
+tool_profile: standard
+observation: camera

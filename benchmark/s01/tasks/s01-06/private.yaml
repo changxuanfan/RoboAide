@@ -1,0 +1,43 @@
+meta:
+  schema_version: 1
+  id: s01-s01-06
+  title: Leave a light by the door
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.05
+    - -0.5
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-f739f5ea-16f9-5f35-acfc-92f500cf4c8f
+  persona: P1
+  posture: lying
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-8548714e-7d72-5b0f-b201-f1278a023091
+  service: S01-06
+  scene_state: lying
+  setup:
+    settle_s: 0.45
+  switches:
+    night_light_switch: 'off'
+    switch_door_0: 'on'
+    switch_door_1: 'on'
+    switch_bed: 'off'
+    bed_head_light_rocker: 'on'
+  behaviours:
+    lamp_bedside:
+      _lvl: 0
+    floor_lamp:
+      _lvl: 1
+    tv:
+      'on': false
+      image: 'off'
+      _dirty: true
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0f6ab9cd-c780-5b92-97a6-a4c18946a4c8
+  base_seed: 50106
+  episodes: 1

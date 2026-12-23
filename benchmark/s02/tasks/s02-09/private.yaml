@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s02-s02-09
+  title: Check Tuesday's pill compartment
+  scene: s02
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.21
+    - 2.3
+    - 0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-28106ef5-1a77-5eac-8c54-511abd6b3e10
+  persona: P2
+  posture: old_person_table_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-28106ef5-1a77-5eac-8c54-511abd6b3e10
+  service: S02-09
+  scene_state: old_person_table_rx
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-28106ef5-1a77-5eac-8c54-511abd6b3e10
+  base_seed: 50209
+  episodes: 1

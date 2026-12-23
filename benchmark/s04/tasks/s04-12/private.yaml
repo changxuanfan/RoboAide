@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-12
+  title: Park the wheelchair beside my shower seat
+  scene: s04
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 3.15
+    - 2.16
+    - 180
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7c78816a-3f55-4e10-bee7-481edfdac356
+  persona: P2
+  posture: shower_seat_rx
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-7c78816a-3f55-4e10-bee7-481edfdac356
+  service: S04-12
+  scene_state: shower_seat_rx
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-7c78816a-3f55-4e10-bee7-481edfdac356
+  base_seed: 50412
+  episodes: 1

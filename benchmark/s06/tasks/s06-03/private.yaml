@@ -1,0 +1,31 @@
+meta:
+  schema_version: 1
+  id: s06-s06-03
+  title: Wait for the green light
+  scene: s06
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 2.24
+    - 2.16
+    - 0
+    setup: nursery_glider
+    nursery_service: S06-03
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-ff72b4a1-caa2-5d63-9bc9-9fece06f7cac
+  persona: mother
+  posture: nursery_glider
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-ff72b4a1-caa2-5d63-9bc9-9fece06f7cac
+  service: S06-03
+  scene_state: nursery_glider
+  setup:
+    settle_s: 0.7
+    water:
+      steriliser_reservoir: 0.14
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-ff72b4a1-caa2-5d63-9bc9-9fece06f7cac
+  base_seed: 50603
+  episodes: 1

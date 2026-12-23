@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h06-01
+  title: A quieter nursery
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h06-01
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0bf57cef-8290-5a64-b8b9-5cc1181a9c9e
+  persona: mother
+  posture: h06-01
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0bf57cef-8290-5a64-b8b9-5cc1181a9c9e
+  service: H06-01
+  scene_state: h06-01
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0bf57cef-8290-5a64-b8b9-5cc1181a9c9e
+  base_seed: 60601
+  episodes: 1

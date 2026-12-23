@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-12
+  title: Advance the pillbox one click
+  scene: s01
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 1.1
+    - -2.1
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-56d03e3f-158d-520a-9493-b8bac32f4110
+  persona: P1
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-eaae5f0b-da9a-521d-8fe0-430dd49abdbf
+  service: S01-12
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-6c4ae135-bbc0-56d6-8f7b-718c27556e17
+  base_seed: 50112
+  episodes: 1

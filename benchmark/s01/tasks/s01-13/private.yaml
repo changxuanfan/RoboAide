@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s01-s01-13
+  title: Check the commode chair
+  scene: s01
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose:
+    - 0.95
+    - -1.75
+    - 180
+    lite: false
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-efe03593-9b01-5a2a-8615-cafd5ce075e7
+  persona: P1
+  posture: armchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-c66a5d72-2a7e-524c-b0a8-b529062d64de
+  service: S01-13
+  scene_state: armchair
+  setup:
+    settle_s: 0.45
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-4438f12e-b421-5e04-8efa-23f020697396
+  base_seed: 50113
+  episodes: 1

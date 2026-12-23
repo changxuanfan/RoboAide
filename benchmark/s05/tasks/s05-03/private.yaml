@@ -1,0 +1,30 @@
+meta:
+  schema_version: 1
+  id: s05-s05-03
+  title: Help me draw a right angle
+  scene: s05
+  split: dev
+  scene_options:
+    robot: rby1a
+    s05_child: true
+    s05_child_place: study
+    robot_pose:
+    - 1.28
+    - 2.73
+    - -65
+    s05_open_hand: true
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-64bde410-7a8a-5435-b9d0-d31e9b22998c
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-64bde410-7a8a-5435-b9d0-d31e9b22998c
+  service: S05-03
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-64bde410-7a8a-5435-b9d0-d31e9b22998c
+  base_seed: 50503
+  episodes: 1

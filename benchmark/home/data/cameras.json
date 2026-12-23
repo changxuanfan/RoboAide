@@ -1,0 +1,346 @@
+{
+ "about": "Virtual whole-home review views (home frame, metres). Level (target at eye height: pitch 0), eye 1.2-1.5 m above the apartment floor, vertical field of view 50-60 deg; framing by lens shift only. Exterior viewpoints are in the garden (ground at -0.45 m). Final review set: cross_room views (some open a door: joints {name or suffix: \"open\"}), s01_ceiling, home_plan_top (ortho width m, up); renderers read those keys.",
+ "cameras": [
+  {
+   "name": "home_living_to_kitchen",
+   "pos": [
+    3.9,
+    3.7,
+    1.45
+   ],
+   "target": [
+    -3.0,
+    4.6,
+    1.45
+   ],
+   "fovy": 55,
+   "desc": "living room toward the kitchen and dining through the glass slider"
+  },
+  {
+   "name": "home_kitchen_to_living",
+   "pos": [
+    -4.45,
+    5.2,
+    1.45
+   ],
+   "target": [
+    3.0,
+    4.3,
+    1.45
+   ],
+   "fovy": 55,
+   "desc": "kitchen aisle (between the west run and the peninsula) toward the living room"
+  },
+  {
+   "name": "home_dining_north",
+   "pos": [
+    -2.3,
+    3.6,
+    1.4
+   ],
+   "target": [
+    -2.3,
+    9.0,
+    1.4
+   ],
+   "fovy": 58,
+   "desc": "kitchen and dining toward the north: the sink window (ends at x -2.6) and the mural_inkwash dining wall"
+  },
+  {
+   "name": "home_foyer_from_door",
+   "pos": [
+    7.35,
+    3.55,
+    1.5
+   ],
+   "target": [
+    0.0,
+    4.4,
+    1.5
+   ],
+   "fovy": 55,
+   "desc": "foyer from the front door"
+  },
+  {
+   "name": "home_doors_s01_s05",
+   "pos": [
+    2.3,
+    5.05,
+    1.45
+   ],
+   "target": [
+    2.3,
+    0.0,
+    1.45
+   ],
+   "fovy": 58,
+   "shift_y": -0.08,
+   "desc": "S01 and S05 doors from the living room"
+  },
+  {
+   "name": "home_door_s06_foyer",
+   "pos": [
+    5.2,
+    4.55,
+    1.45
+   ],
+   "target": [
+    7.4,
+    2.4,
+    1.45
+   ],
+   "fovy": 55,
+   "desc": "S06 door (and the S05 door) from the foyer"
+  },
+  {
+   "name": "home_balcony",
+   "pos": [
+    0.6,
+    6.95,
+    1.45
+   ],
+   "target": [
+    4.1,
+    8.0,
+    1.45
+   ],
+   "fovy": 55,
+   "desc": "the balcony from its west end"
+  },
+  {
+   "name": "home_exterior_garden",
+   "pos": [
+    3.5,
+    19.5,
+    1.15
+   ],
+   "target": [
+    3.0,
+    0.0,
+    1.15
+   ],
+   "fovy": 52,
+   "shift_y": 0.22,
+   "desc": "the façade from the north garden"
+  },
+  {
+   "name": "home_exterior_entry",
+   "pos": [
+    16.0,
+    9.5,
+    1.15
+   ],
+   "target": [
+    6.0,
+    2.0,
+    1.15
+   ],
+   "fovy": 52,
+   "shift_y": 0.2,
+   "desc": "the entry side: porch, nursery and foyer façade"
+  },
+  {
+   "name": "home_kitchen_fx",
+   "pos": [
+    -2.2,
+    6.2,
+    1.2
+   ],
+   "target": [
+    -4.43,
+    4.68,
+    1.2
+   ],
+   "fovy": 50,
+   "shift_y": -0.08,
+   "desc": "kitchen from the north-east on the line through the egg slicer (peninsula) and the jar opener (west wall), both in the middle third"
+  },
+  {
+   "name": "home_old_person_corner",
+   "pos": [
+    2.5,
+    4.0,
+    1.4
+   ],
+   "target": [
+    0.3,
+    5.6,
+    1.4
+   ],
+   "fovy": 55,
+   "shift_y": -0.22,
+   "desc": "living room toward the old person's reading corner: lounge_chair, the side table with the big-button phone"
+  },
+  {
+   "name": "xroom_foyer_living_dining",
+   "pos": [
+    7.3,
+    3.25,
+    1.5
+   ],
+   "target": [
+    -5.0,
+    4.4,
+    1.4
+   ],
+   "fovy": 60,
+   "group": "cross_room",
+   "desc": "cross-room: the long axis from the foyer (front-door end) through the living room and the kitchen opening to the dining table (ray check: line of sight clear 13.1 m to the S02 west window; +/-12 deg rays >= 2.9 m; the earlier y 4.05 line hit the S03 shoe cabinet at 2.7 m)"
+  },
+  {
+   "name": "xroom_s01door_to_s04",
+   "pos": [
+    1.15,
+    2.5,
+    1.45
+   ],
+   "target": [
+    -4.3,
+    1.95,
+    1.25
+   ],
+   "fovy": 62,
+   "group": "cross_room",
+   "joints": {
+    "bath_door_door": "open"
+   },
+   "desc": "cross-room: from S01's doorway across S01 to the bathroom doorway, the hinged bath door open (90 deg), into S04"
+  },
+  {
+   "name": "xroom_s05_doorway",
+   "pos": [
+    3.8,
+    4.7,
+    1.45
+   ],
+   "target": [
+    3.8,
+    -0.9,
+    1.25
+   ],
+   "fovy": 58,
+   "group": "cross_room",
+   "joints": {
+    "shell_door_s05_door": "open"
+   },
+   "desc": "cross-room: from the living room straight through the open S05 door into the child room"
+  },
+  {
+   "name": "xroom_s06_doorway",
+   "pos": [
+    7.0,
+    4.55,
+    1.45
+   ],
+   "target": [
+    7.0,
+    -0.9,
+    1.25
+   ],
+   "fovy": 58,
+   "group": "cross_room",
+   "joints": {
+    "shell_door_s06_door": "open"
+   },
+   "desc": "cross-room: from the foyer straight through the open S06 door into the nursery"
+  },
+  {
+   "name": "xroom_s05_to_balcony",
+   "pos": [
+    3.8,
+    0.3,
+    1.45
+   ],
+   "target": [
+    3.0,
+    8.0,
+    1.5
+   ],
+   "fovy": 58,
+   "group": "cross_room",
+   "joints": {
+    "shell_door_s05_door": "open"
+   },
+   "desc": "cross-room: from inside S05 out through its open door, across the living room to the balcony slider"
+  },
+  {
+   "name": "s01_ceiling",
+   "pos": [
+    1.6,
+    -2.3,
+    1.55
+   ],
+   "target": [
+    -1.0,
+    1.4,
+    2.9
+   ],
+   "fovy": 60,
+   "group": "room_ceiling",
+   "desc": "S01 ceiling view (S01's layout has no ceiling camera): the ceiling lights and the ceiling from the SE corner"
+  },
+  {
+   "name": "home_plan_top",
+   "pos": [
+    2.45,
+    2.7,
+    6.0
+   ],
+   "target": [
+    2.45,
+    2.7,
+    0.0
+   ],
+   "up": [
+    0,
+    1,
+    0
+   ],
+   "fovy": 40,
+   "ortho": 12.4,
+   "group": "plan",
+   "desc": "top-down plan: orthographic, ortho 12.4 = the view's HEIGHT (19.8 x 12.4 m at 1600x1000, y -3.5..8.9); rendered from the plan build (opening plan_cut=2.05: every wall cut at 2.05 m with white section tops, no ceilings; no black walls), camera above at 6 m; the renderer cuts every mesh at 2.05 m as well, closing the cut with a light cap (a room shell without a plan variant, such as S01's, and tall furniture); metered on the rooms' interiors (home.json; meter); ceiling fixtures (downlights, pendants, ceiling lamps, detectors) hidden from camera rays only, so they still light the plan",
+   "opening": "plan_cut=2.05",
+   "meter": [[[-1.8, -2.7, 0.0], [2.0, 2.7, 0.0]], [[-5.7, 2.9, 0.0], [-0.7, 6.9, 0.0]], [[-0.5, 2.9, 0.0], [4.6, 6.4, 0.0]], [[4.6, 2.9, 0.0], [7.6, 4.8, 0.0]], [[-5.5, -0.3, 0.0], [-2.0, 2.7, 0.0]], [[2.2, -0.9, 0.0], [6.1, 2.7, 0.0]], [[6.3, -0.93, 0.0], [10.62, 2.7, 0.0]]],
+   "hide_camera": [
+    "*downlight*",
+    "s04/dl_*",
+    "*pendant*",
+    "*ceiling_lamp*",
+    "*ceiling_main*",
+    "lamp0*",
+    "s04/bath_main*",
+    "*washlight*",
+    "lamp1*",
+    "lamp2*",
+    "lamp_armchair*",
+    "lamp_bed*",
+    "*smoke_detector*",
+    "sprinkler*",
+    "s04/bath_fan*"
+   ],
+   "lights_camera": false,
+   "render": {
+    "day": {
+     "look": "AgX - Punchy"
+    }
+   }
+  },
+  {
+   "name": "s01_bed_wall",
+   "pos": [
+    1.5,
+    -0.65,
+    1.55
+   ],
+   "target": [
+    -1.8,
+    -0.65,
+    1.5
+   ],
+   "fovy": 62,
+   "group": "room",
+   "desc": "S01 bed wall (W, x -1.8) square on: the decor_s01_crich ink-wash wallcovering (y -2.70..1.33, z 0.93..2.57), its oak trims, the wainscot and dado rail, the bed head unit"
+  }
+ ]
+}

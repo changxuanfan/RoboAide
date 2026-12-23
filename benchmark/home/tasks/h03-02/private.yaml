@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h03-02
+  title: Keep listening over lunch
+  scene: home
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: h03-02
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-cb94b850-43b8-5a99-8732-c9f216931032
+  persona: P2
+  posture: h03-02
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-cb94b850-43b8-5a99-8732-c9f216931032
+  scene_state: h03-02
+  service: H03-02
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-cb94b850-43b8-5a99-8732-c9f216931032
+  base_seed: 60302
+  episodes: 1

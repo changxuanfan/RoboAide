@@ -8,9 +8,20 @@ trunk_neutral_angles, set_leg_neutral / set_trunk_neutral. _unit is the one of r
 """
 import numpy as np
 
-from .joints import (register_axis, register_zero, register_pose_hook as _reg_pose, register_spring_hook as _reg,
-                     bone_dir, midline_sign, signed_angle, qaxis, qmul, qconj, qrot, _unit)
-
+from .joints import (
+    _unit,
+    bone_dir,
+    midline_sign,
+    qaxis,
+    qconj,
+    qmul,
+    qrot,
+    register_axis,
+    register_pose_hook,
+    register_spring_hook,
+    register_zero,
+    signed_angle,
+)
 
 # ====================================================================================================
 # ARM  (definition table: section arm of roboaide/resident/data/joints.yaml)
@@ -168,7 +179,7 @@ def gh_neutral(human, side, p):
     """Parent->child quaternion of the anatomical neutral: the rest upper arm u0 turned by the smallest rotation to straight down,
     then turned about the vertical so that the elbow flexion axis (the flex axis of lowerarm01 in the definition table) is
     horizontal, left-right."""
-    from .joints import AXIS_ALGOS, load_spec, qmul, qrot, qaxis
+    from .joints import AXIS_ALGOS, load_spec, qaxis, qmul, qrot
     _, u0 = _gh_geom(human, side, p)
     el = next(a for a in load_spec()["bones"]["lowerarm01"]["axes"] if a["name"] == p.get("elbow_axis", "flex"))["axis"]
     helb = _arm_unit(AXIS_ALGOS[el["algo"]](human, side, el))
@@ -265,7 +276,7 @@ def girdle_follow(jio, sides=(".L", ".R"), spec=None, e0_deg=None):
     Returns {joint name: angle (deg)}."""
     from .joints import load_spec
     spec = spec or load_spec()
-    m, d, P = jio.model, jio.data, jio.prefix
+    d, P = jio.data, jio.prefix
     out = {}
     for side in sides:
         for it in spec.get("couplings") or []:
@@ -296,7 +307,7 @@ def girdle_follow(jio, sides=(".L", ".R"), spec=None, e0_deg=None):
     return out
 
 
-@_reg_pose
+@register_pose_hook
 def _girdle_hook(jio):
     if any(b.startswith(("clavicle", "shoulder01")) and jio.kind(b) == "hinge" for b in jio.bones):
         girdle_follow(jio)
@@ -1013,7 +1024,6 @@ def posture_metrics(human, model, data, angles=None):
     fwd = -Rroot[:, 1]
     fwd[2] = 0
     fwd = _unit(fwd)
-    up = np.array([0, 0, 1.0])
 
     def ap(v):
         return float(np.dot(v, fwd))
@@ -1034,4 +1044,4 @@ def posture_metrics(human, model, data, angles=None):
         out["TK"] = REF_YOUNG["TK"] + float(angles["spine01"][0])
         out["LL"] = REF_YOUNG["LL"] - float(angles["spine05"][0] + angles["spine03"][0])
     return out
-_reg(sync_coupling)
+register_spring_hook(sync_coupling)

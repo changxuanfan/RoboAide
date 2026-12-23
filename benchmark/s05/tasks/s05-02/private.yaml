@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-02
+  title: My turn at bingo
+  scene: s05
+  split: dev
+  scene_options:
+    robot: g1
+    s05_child: true
+    s05_child_place: entry
+    robot_pose:
+    - 1.96
+    - 2.015
+    - 148
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-3aaf129f-4bc9-501e-b37a-e04fe3461786
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-3aaf129f-4bc9-501e-b37a-e04fe3461786
+  service: S05-02
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-3aaf129f-4bc9-501e-b37a-e04fe3461786
+  base_seed: 50502
+  episodes: 1

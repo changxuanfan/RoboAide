@@ -1,0 +1,29 @@
+meta:
+  schema_version: 1
+  id: s05-s05-09
+  title: One serving for the fish
+  scene: s05
+  split: dev
+  scene_options:
+    robot: rby1a
+    s05_child: true
+    s05_child_place: fish
+    robot_pose:
+    - 1.025
+    - 2.84
+    - -43
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-828aa27e-e025-5500-b5c4-02703fcc1d17
+  persona: child
+  posture: standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-828aa27e-e025-5500-b5c4-02703fcc1d17
+  service: S05-09
+  scene_state: standing
+  setup:
+    settle_s: 2.2
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-828aa27e-e025-5500-b5c4-02703fcc1d17
+  base_seed: 50509
+  episodes: 1

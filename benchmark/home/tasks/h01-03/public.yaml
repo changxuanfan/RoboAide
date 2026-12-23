@@ -1,0 +1,6 @@
+instruction: I'd like some room-temperature water. Take the packet of tissues from my hand and put it on the
+  nightstand. Take my empty cup to the kitchen, hold the flip lid open, and give the dispenser one pump. Shut
+  the lid, lock the pump again, and bring the cup back to the table on my right.
+opening: I'm in my wheelchair. My cup is on the nightstand and the rolling table is locked.
+tool_profile: standard
+observation: camera

@@ -1,0 +1,6 @@
+instruction: My glasses fell in the narrow gap beside the vanity. Use my reacher to slide them out. Once you
+  can reach them, pick them up by hand and put them on the dry counter. Lay the reacher back down and turn
+  the magnifying mirror toward me so I can check the glasses.
+opening: I'm seated by the vanity. The reacher is on the floor nearby.
+tool_profile: standard
+observation: camera

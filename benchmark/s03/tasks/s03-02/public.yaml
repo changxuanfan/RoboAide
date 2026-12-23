@@ -1,0 +1,5 @@
+instruction: I'm waiting for someone. Can you check the intercom without opening the door? Slide the bolt shut
+  first, try the video and talk buttons, then leave it on standby. Please don't press the door release.
+opening: I'm sitting inside by the front door.
+tool_profile: standard
+observation: camera

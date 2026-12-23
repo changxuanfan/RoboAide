@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: s02-s02-10
+  title: Make room in the top freezer drawer
+  scene: s02
+  split: dev
+  scene_options:
+    robot: tiago_dual
+    robot_pose: [2.24, 1.26, 90]
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-ffc7ac7f-e862-5274-be14-fcf66d9fe369
+  persona: P2
+  posture: old_person_table
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-ffc7ac7f-e862-5274-be14-fcf66d9fe369
+  service: S02-10
+  scene_state: old_person_table
+  setup:
+    settle_s: 0.72
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-ffc7ac7f-e862-5274-be14-fcf66d9fe369
+  base_seed: 50210
+  episodes: 1

@@ -1,0 +1,456 @@
+{
+ "note": "Soft goods in storage and decor made static children of their support (room.attach_static).",
+ "rows": [
+  {
+   "object": "underwear_folded",
+   "instance": "f_lc_drawer_b_1",
+   "body": "f_lc_drawer_b_1_body",
+   "support": "linen_cabinet_drawer_b",
+   "pos": [
+    0.167811,
+    -0.368481,
+    0.290757
+   ],
+   "quat": [
+    0.9999765,
+    -0.0057277,
+    0.0037647,
+    -1.78e-05
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.03
+  },
+  {
+   "object": "socks_grey",
+   "instance": "f_lc_drawer_b_4",
+   "body": "f_lc_drawer_b_4_body",
+   "support": "linen_cabinet_drawer_b",
+   "pos": [
+    0.125918,
+    0.294,
+    0.28754
+   ],
+   "quat": [
+    0.9996085,
+    -0.0140503,
+    0.0241916,
+    0.0003506
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "socks_brown",
+   "instance": "f_lc_drawer_b_5",
+   "body": "f_lc_drawer_b_5_body",
+   "support": "linen_cabinet_drawer_b",
+   "pos": [
+    0.108505,
+    0.373263,
+    0.288299
+   ],
+   "quat": [
+    0.9999678,
+    -0.0011165,
+    -0.007946,
+    -0.0002128
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "fill_washcloth_linen",
+   "instance": "f_lc_drawer_b_6",
+   "body": "f_lc_drawer_b_6_body",
+   "support": "linen_cabinet_drawer_b",
+   "pos": [
+    0.129335,
+    0.121687,
+    0.288231
+   ],
+   "quat": [
+    0.9999758,
+    -0.0017254,
+    0.00674,
+    0.0001761
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "dish_towel",
+   "instance": "f_lc_band0_10",
+   "body": "f_lc_band0_10_body",
+   "support": "linen_cabinet_carcass",
+   "pos": [
+    0.099416,
+    -0.410798,
+    1.319445
+   ],
+   "quat": [
+    0.9999738,
+    -0.0013917,
+    0.007108,
+    -4e-07
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "gloves_work",
+   "instance": "f_lc_band1_low_5",
+   "body": "f_lc_band1_low_5_body",
+   "support": "linen_cabinet_carcass",
+   "pos": [
+    0.060711,
+    -0.076494,
+    1.550962
+   ],
+   "quat": [
+    0.9999816,
+    -0.0026767,
+    0.0054405,
+    1.66e-05
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "dish_towel",
+   "instance": "f_lc_top2_2",
+   "body": "f_lc_top2_2_body",
+   "support": "linen_cabinet_carcass",
+   "pos": [
+    0.099416,
+    -0.410798,
+    2.200445
+   ],
+   "quat": [
+    0.9999738,
+    -0.0013917,
+    0.007108,
+    -4e-07
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "fill_washcloth_olive_green",
+   "instance": "f_ledge_s_0_0",
+   "body": "f_ledge_s_0_0_body",
+   "support": "f_ledge_s_0_body",
+   "pos": [
+    -0.004608,
+    0.000383,
+    0.003531
+   ],
+   "quat": [
+    0.9999564,
+    -0.0015446,
+    0.0092061,
+    -3.14e-05
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.01
+  },
+  {
+   "object": "fill_washcloth_olive_green",
+   "instance": "f_ledge_s_4",
+   "body": "f_ledge_s_4_body",
+   "support": "ledge_south_shelf",
+   "pos": [
+    0.081408,
+    0.181159,
+    -0.000662
+   ],
+   "quat": [
+    0.999956,
+    -0.0015572,
+    0.0092478,
+    -8.23e-05
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "towel_folded",
+   "instance": "f_shelf_rail_0",
+   "body": "f_shelf_rail_0_body",
+   "support": "shelf_rail_shelf",
+   "pos": [
+    0.105684,
+    -0.11874,
+    0.002153
+   ],
+   "quat": [
+    0.7071088,
+    -0.00063,
+    4.1e-05,
+    0.7071045
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.11
+  },
+  {
+   "object": "towel_folded",
+   "instance": "f_shelf_rail2_0",
+   "body": "f_shelf_rail2_0_body",
+   "support": "shelf_rail_shelf",
+   "pos": [
+    0.105681,
+    -0.111941,
+    0.322259
+   ],
+   "quat": [
+    0.7071118,
+    -0.0006796,
+    3.3e-05,
+    0.7071014
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "fill_washcloth_olive_green",
+   "instance": "f_shelf_rail2_1",
+   "body": "f_shelf_rail2_1_body",
+   "support": "shelf_rail_shelf",
+   "pos": [
+    0.081408,
+    0.149759,
+    0.319338
+   ],
+   "quat": [
+    0.999956,
+    -0.0015572,
+    0.0092478,
+    -8.23e-05
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "fill_bath_mitt",
+   "instance": "f_shower_sh1_1",
+   "body": "f_shower_sh1_1_body",
+   "support": "shower_shelves_shelf",
+   "pos": [
+    0.07135,
+    0.008869,
+    0.299343
+   ],
+   "quat": [
+    0.7070204,
+    -0.0041,
+    0.0091036,
+    0.7071227
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.0
+  },
+  {
+   "object": "towel_crumpled_3",
+   "instance": "f_floor_11",
+   "body": "f_floor_11_body",
+   "support": "world",
+   "pos": [
+    0.206995,
+    1.666041,
+    0.000312
+   ],
+   "quat": [
+    0.9162118,
+    0.0015302,
+    -0.0034359,
+    0.4006766
+   ],
+   "penetration_mm": -0.0,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": 0.04
+  },
+  {
+   "object": "towel_face_roll",
+   "instance": "f_ledge_s_1",
+   "body": "f_ledge_s_1_body",
+   "support": "ledge_south_shelf",
+   "pos": [
+    0.049,
+    -0.6693,
+    0.0
+   ],
+   "quat": [
+    0.7071068,
+    0.0,
+    0.0,
+    0.7071068
+   ],
+   "penetration_mm": null,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": null,
+   "note": "§21: layout resting pose (a rolled towel rolls in the settle); static child per the soft-goods rule"
+  },
+  {
+   "object": "towel_face_roll",
+   "instance": "f_ledge_s_7",
+   "body": "f_ledge_s_7_body",
+   "support": "ledge_south_shelf",
+   "pos": [
+    0.049,
+    0.8685,
+    0.0
+   ],
+   "quat": [
+    0.7071068,
+    0.0,
+    0.0,
+    0.7071068
+   ],
+   "penetration_mm": null,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": null,
+   "note": "§21: layout resting pose (a rolled towel rolls in the settle); static child per the soft-goods rule"
+  },
+  {
+   "object": "towel_face_roll",
+   "instance": "f_floor_10_1",
+   "body": "f_floor_10_1_body",
+   "support": "f_floor_10_body",
+   "pos": [
+    -0.020136,
+    0.003904,
+    0.0295
+   ],
+   "quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "penetration_mm": null,
+   "into": "",
+   "proposal": "attach",
+   "creep_4s_mm": null,
+   "note": "§21: layout resting pose (a rolled towel rolls in the settle); static child per the soft-goods rule"
+  }
+ ],
+ "left_free": [
+  {
+   "instance": "bath_towel",
+   "object": "towel_blue",
+   "why": "prepare-shower provision (pending task finalisation)"
+  },
+  {
+   "instance": "clean_clothes",
+   "object": "shirt_folded",
+   "why": "prepare-shower provision (pending task finalisation)"
+  },
+  {
+   "instance": "f_sc_shelf_3_s0",
+   "object": "wet_wipe_sheet",
+   "why": "hung"
+  },
+  {
+   "instance": "f_sc_shelf_3_s1",
+   "object": "wet_wipe_sheet",
+   "why": "hung"
+  },
+  {
+   "instance": "f_sc_shelf_3_s2",
+   "object": "wet_wipe_sheet",
+   "why": "hung"
+  },
+  {
+   "instance": "rail_towel_bath",
+   "object": "towel_drying_indigo",
+   "why": "hung"
+  },
+  {
+   "instance": "rail_towel_hand",
+   "object": "towel_hung_blue",
+   "why": "hung"
+  },
+  {
+   "instance": "rail_face_cloth",
+   "object": "washcloth_after_wash",
+   "why": "hung"
+  },
+  {
+   "instance": "hook_hand_towel",
+   "object": "towel_hand_loop",
+   "why": "hung"
+  },
+  {
+   "instance": "hook_cardigan",
+   "object": "hung_cardigan_blue",
+   "why": "hung"
+  }
+ ],
+ "bodies_about": "The one flex (MuJoCo flexcomp) soft thing of the S04 bathroom (real flex only in the two cloth tasks; S04's is \"hang the towel on the heated rail\"). Read by benchmark/s04/devices/towel.py through roboaide/physics/soft_surface.load. It exists only in the openings that name it (openings.json: flex_towel), so it costs nothing anywhere else. Starting point: S01's calibrated terry towel (benchmark/s01/data/soft.json, towel_terry: Krasteva & Kandzhikova 2015 terry fabrics, bending 1.2e-5 N m, stretch 5e3 N/m, areal density 0.46 kg/m2, air damping per vertex), at hand-towel size. In use: S03's working wet-garment settings (garment_jersey, grid 0.07, 6x air damping), towel size, 6 mm radius.",
+ "bodies": {
+  "towel_hand_flex": {
+   "id": "towel_hand_flex",
+   "name": "towel_flex",
+   "kind": "cloth",
+   "class": "terry",
+   "title": "hand towel: S03 wet-garment flex settings (S01 garment_jersey cloth, 0.07 m grid, 6x air damping), towel size, 6 mm vertex radius",
+   "mass_kg": 0.12,
+   "size_m": [
+    0.35,
+    0.7
+   ],
+   "grid_m": 0.07,
+   "radius_m": 0.006,
+   "dof": "full",
+   "elasticity": {
+    "young": 7177000.0,
+    "poisson": 0.3,
+    "thickness": 0.000209,
+    "elastic2d": "both",
+    "damping": 0.002
+   },
+   "contact": {
+    "friction": 0.5,
+    "condim": 3,
+    "selfcollide": "none",
+    "passive": false,
+    "contact_class": "cloth_flex"
+   },
+   "air_damping_Ns_m": 0.00918,
+   "rgba": [
+    0.42,
+    0.62,
+    0.66,
+    1.0
+   ]
+  }
+ }
+}

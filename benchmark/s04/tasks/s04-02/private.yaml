@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-02
+  title: Fit the grab bar and lower the seat
+  scene: s04
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.03
+    - 1.83
+    - 180.0
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0aaa28f0-05f8-4570-bf48-75804466918f
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0aaa28f0-05f8-4570-bf48-75804466918f
+  service: S04-02
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0aaa28f0-05f8-4570-bf48-75804466918f
+  base_seed: 50402
+  episodes: 1

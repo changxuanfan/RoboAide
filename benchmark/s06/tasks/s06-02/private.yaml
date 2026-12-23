@@ -1,0 +1,39 @@
+meta:
+  schema_version: 1
+  id: s06-s06-02
+  title: Ready for a one-handed change
+  scene: s06
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 0.95
+    - 2.9
+    - -28
+    setup: nursery_standing
+    nursery_service: S06-02
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c61494c-eb3f-57a3-90da-c1f720329c60
+  persona: mother
+  posture: nursery_standing
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c61494c-eb3f-57a3-90da-c1f720329c60
+  service: S06-02
+  scene_state: nursery_standing
+  setup:
+    settle_s: 0.7
+    clear_chair: true
+    switches:
+      changing_sconce_rocker: 'off'
+    items:
+      wipes_warmer_box: [2.55, 3.518, 0.859, 1, 0, 0, 0]
+      wipes_warmer_stack: [2.55, 3.518, 0.894, 1, 0, 0, 0]
+    cargo:
+      care_cart:
+      - 3.21
+      - 2.8
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-1c61494c-eb3f-57a3-90da-c1f720329c60
+  base_seed: 50602
+  episodes: 1

@@ -1,0 +1,118 @@
+{
+ "about": "S02 openings (written by the room layout tool). The old person in his wheelchair (S01's resident and wheelchair); frame = wheelchair_frame_r origin in the room's local frame, heading deg (90 = north).",
+ "openings": {
+  "empty": {
+   "person": null
+  },
+  "old_person_table": {
+   "person": "old_person",
+   "place": "P1",
+   "opening": "old_person/wc_table",
+   "frame": [
+    3.875,
+    2.12
+   ],
+   "heading_deg": 90.0
+  },
+  "old_person_table_rx": {
+   "person": "old_person",
+   "place": "P1",
+   "opening": "old_person/wc_table_rx",
+   "frame": [
+    3.875,
+    2.12
+   ],
+   "heading_deg": 90.0
+  },
+  "old_person_table_both": {
+   "person": "old_person",
+   "place": "P1",
+   "opening": "old_person/wc_table_both",
+   "frame": [
+    3.875,
+    2.12
+   ],
+   "heading_deg": 90.0
+  },
+  "old_person_table_bow": {
+   "person": "old_person",
+   "place": "P1",
+   "opening": "old_person/wc_bow",
+   "frame": [
+    3.875,
+    2.12
+   ],
+   "heading_deg": 90.0
+  },
+  "old_person_window": {
+   "person": "old_person",
+   "place": "P2",
+   "opening": "old_person/wc_cupped_rx",
+   "frame": [
+    1.21,
+    2.585
+   ],
+   "heading_deg": 90.0
+  },
+  "old_person_window_dress": {
+   "person": "old_person",
+   "place": "P2",
+   "opening": "old_person/wc_dress",
+   "frame": [
+    1.21,
+    2.585
+   ],
+   "heading_deg": 90.0
+  },
+  "old_person_fridge": {
+   "person": "old_person",
+   "place": "P3",
+   "opening": "old_person/wc_grip_rx",
+   "frame": [
+    2.15,
+    1.45
+   ],
+   "heading_deg": 0.0
+  },
+  "old_person_slider": {
+   "person": "old_person",
+   "place": "P4",
+   "opening": "old_person/wc_thighs",
+   "frame": [
+    4.485,
+    1.55
+   ],
+   "heading_deg": 0.0
+  },
+  "old_person_entry": {
+   "person": "old_person",
+   "place": "P5",
+   "opening": "old_person/wc_rims",
+   "frame": [
+    4.165,
+    1.1
+   ],
+   "heading_deg": 180.0
+  },
+  "old_person_peninsula": {
+   "person": "old_person",
+   "place": "P6",
+   "opening": "old_person/wc_armrest_rx",
+   "frame": [
+    2.065,
+    1.53
+   ],
+   "heading_deg": 180.0
+  },
+  "breakfast": {
+   "person": "old_person",
+   "place": "P1",
+   "opening": "old_person/wc_table_rx",
+   "frame": [
+    3.875,
+    2.12
+   ],
+   "heading_deg": 90.0
+  }
+ }
+}

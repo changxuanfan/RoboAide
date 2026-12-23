@@ -26,73 +26,35 @@ uses it when robot names one of these robots.
 import inspect
 import json
 import math
-import time
 
 import mujoco
 import numpy as np
 
-from roboaide.harness.agent.util import text as prompt
+from roboaide.harness.agent.util import text
+from roboaide.names import resolve
+
 from . import cameras as CAM
-from . import interface as lineup
+from . import interface
+from .depth import depth_image
+from .validation import number, vector
 
 PREFIX = "robot/"
 LAYER_ROBOTS = dict(stretch3="stretch3", tiago_dual="tiago_dual", rby1a="rby1a", g1="g1")      # scene option name -> line-up name
 RGB_CAMERAS = {r: CAM.colour_names(r) for r in CAM.ROBOTS}          # every camera number comes from the table in cameras.py
 ODOMETRY = dict(stretch3=True, tiago_dual=True, rby1a=True, g1=False)
+CHECK_S = 0.02            # s of simulated time between two checks of whether the running actions have ended (10 steps at 2 ms, 20 at 1 ms)
 def depth_cameras(name):
     return dict(DEPTH_CAMERAS[name])
 
 
 # G1's body odometry (rt/odommodestate: position, velocity, euler, yaw_speed, quaternion). The official Odometer Service Interface
 # states that it depends on the built-in locomotion control and is not available in development mode, and our GR00T configuration
-# releases the built-in locomotion control (roboaide/robots/g1/official_docs_2026-11-26.yaml odometer_service_interface.limit).
+# releases the built-in locomotion control (roboaide/robots/g1/official_docs.yaml odometer_service_interface.limit).
 # The legs are treated as the manufacturer's walking interface layer, and at that layer the real robot has body odometry, so it is
 # given. The real algorithm is an estimate from leg kinematics plus IMU; the simulation uses the true pose relative to the start pose
 # (ideal value, a known difference).
 # Fixed room cameras are never given to the robot (privacy). The camera positions in Registry.cameras are only for our review and videos.
 # RB-Y1: the manufacturer ships no camera; the head camera added by this project is a D435 and gives colour and depth.
-# Given only where the real robot has a depth camera (ranges in each robot's spec sheet / capabilities). Camera name -> (width, height,
-# nearest m, farthest m, model[, vertical field of view in deg, given when it is the colour camera but with a different field of view]).
-# Out-of-range pixels are invalid (NaN).
-def housing(m, ci):
-    """The body a depth camera does not see: its own housing. That is the body the camera is in, or, when that body is a bare frame
-    (no geometry, no joint), the body it is fixed to (the Stretch 3's D405 is a frame inside the link that carries the device's shell)."""
-    b = int(m.cam_bodyid[ci])
-    if m.body_geomnum[b] == 0 and m.body_jntnum[b] == 0 and m.body_parentid[b] > 0:
-        b = int(m.body_parentid[b])
-    return b
-
-
-DEPTH_THREADS = 4           # the rays of one depth picture are cast in up to this many threads (the scene option depth_threads); the picture does not depend on the number
-_RAY_DATA = [None, []]      # the model the copies below belong to, and one copy of the state per thread
-
-
-def cast_rays(m, d, origin, directions, exclude, cutoff, threads=None):
-    """Distance along each unit direction from `origin` to the first geom (-1: none within `cutoff`), not counting the body `exclude`.
-    One ray in the whole room takes 40 microseconds (19,000 geoms, whatever the cutoff): 4 s for a 424 x 240 picture, 16 s for
-    848 x 480. So the rays are split over threads. mj_multiRay uses the state's stack, so each thread casts on its own copy of the
-    state; the result is identical to a single call."""
-    import os
-    from concurrent.futures import ThreadPoolExecutor
-    n = len(directions)
-    nt = max(1, min(int(threads or DEPTH_THREADS), os.cpu_count() or 1, n // 2000 or 1))
-
-    def cast(dd, vec):
-        dist, gid = np.full(len(vec), -1.0), np.full(len(vec), -1, np.int32)
-        mujoco.mj_multiRay(m, dd, origin, np.ascontiguousarray(vec).reshape(-1), None, 1, exclude, gid, dist, None, len(vec), cutoff)
-        return dist
-    if nt == 1:
-        return cast(d, directions)
-    if _RAY_DATA[0] is not m or len(_RAY_DATA[1]) < nt:
-        _RAY_DATA[0], _RAY_DATA[1] = m, [mujoco.MjData(m) for _ in range(nt)]
-    copies = _RAY_DATA[1][:nt]
-    for dd in copies:
-        mujoco.mj_copyData(dd, m, d)
-    parts = np.array_split(np.arange(n), nt)
-    with ThreadPoolExecutor(nt) as pool:
-        return np.concatenate(list(pool.map(lambda a: cast(a[0], directions[a[1]]), zip(copies, parts))))
-
-
 DEPTH_ERROR = True          # the devices' depth error (cameras.py); tests switch it off to compare a depth picture with the geometry exactly
 DEPTH_CAMERAS = {r: CAM.depth_table(r) for r in CAM.ROBOTS}
 # a picture turned a quarter counter-clockwise: columns are the turned camera's x, y, z in the camera's own frame (x right, y up)
@@ -152,16 +114,15 @@ def build(scene, humans, name, base_pose):
     lname = LAYER_ROBOTS.get(name, name)
     x, y, yd = base_pose
     spec = scene_spec(scene, humans)
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        lineup.attach(spec, lname, prefix=PREFIX, pose=(x, y, math.radians(yd)))
-        model = spec.compile()
+    from roboaide.physics import drag
+    interface.attach(spec, lname, prefix=PREFIX, pose=(x, y, math.radians(yd)))
+    drag.prepare_spec(spec)
+    model = interface.W.compile_scene(spec)
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     for h in humans:
         h.bind(model, data)
-    rob = lineup.Robot(lname, model, data, prefix=PREFIX)
+    rob = interface.Robot(lname, model, data, prefix=PREFIX)
     rob.place(x, y, math.radians(yd))
     mujoco.mj_forward(model, data)
     rob.start_pose = (float(x), float(y), math.radians(yd))
@@ -174,27 +135,26 @@ def _ops(rob):
     package's Driver (or its manufacturer interface object)."""
     drv, name = rob.driver, rob.name
     ops = dict(
-        base_velocity=(rob.base_velocity, prompt("robot/op/base_velocity")),
-        joints=(rob.joints, prompt("robot/op/joints")),
-        gripper=(rob.gripper, prompt("robot/op/gripper")),
-        estop=(rob.estop, prompt("robot/op/estop")),
+        base_velocity=(rob.base_velocity, text("robot/op/base_velocity")),
+        joints=(rob.joints, text("robot/op/joints")),
+        gripper=(rob.gripper, text("robot/op/gripper")),
+        estop=(rob.estop, text("robot/op/estop")),
     )
     if name == "stretch3":
-        ops["native"] = (None, prompt("robot/op/native"))
+        ops["native"] = (None, text("robot/op/native"))
     if name == "tiago_dual":
-        ops["laser_scan"] = (drv.laser_scan, prompt("robot/op/laser_scan"))
-        ops["home"] = (drv.home, prompt("robot/op/home"))
+        ops["home"] = (drv.return_home, text("robot/op/home"))
     if name == "rby1a":
-        ops["submit"] = (None, prompt("robot/op/submit"))
-        ops["cancel"] = (lambda: drv.cancel(None), prompt("robot/op/cancel"))
-        ops["ik"] = (drv.ik, prompt("robot/op/ik"))
-        ops["ft"] = (drv.ft, prompt("robot/op/ft"))
-        ops["tare"] = (drv.tare, prompt("robot/op/tare"))
-        ops["set_base_acceleration"] = (drv.set_base_acceleration, prompt("robot/op/set_base_acceleration"))
+        ops["submit"] = (None, text("robot/op/submit"))
+        ops["cancel"] = (None, text("robot/op/cancel"))
+        ops["ik"] = (drv.ik, text("robot/op/ik"))
+        ops["ft"] = (drv.ft, text("robot/op/ft"))
+        ops["tare"] = (drv.tare, text("robot/op/tare"))
+        ops["set_base_acceleration"] = (drv.set_base_acceleration, text("robot/op/set_base_acceleration"))
     if name == "g1":
-        ops["set_posture"] = (drv.groot.set_posture, prompt("robot/op/set_posture"))
-        ops["set_base_height"] = (drv.groot.set_base_height, prompt("robot/op/set_base_height"))
-        ops["set_torso_rpy"] = (drv.groot.set_torso_rpy, prompt("robot/op/set_torso_rpy"))
+        ops["set_posture"] = (drv.groot.set_posture, text("robot/op/set_posture"))
+        ops["set_base_height"] = (drv.groot.set_base_height, text("robot/op/set_base_height"))
+        ops["set_torso_rpy"] = (drv.groot.set_torso_rpy, text("robot/op/set_torso_rpy"))
     return ops
 
 
@@ -217,25 +177,6 @@ def _signature(fn):
         return []
     return [p.name + ("" if p.default is inspect.Parameter.empty else "=" + repr(p.default)) for p in sig.parameters.values()
             if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
-
-
-def _rby1_cmd(cmd):
-    """Converts a JSON command of submit into the numpy fields the driver expects (the same as d in each builder of native.py)."""
-    if not isinstance(cmd, dict):
-        raise ValueError("each group of submit must be an object")
-    c = dict(cmd)
-    for k in ("position", "velocity_limit", "acceleration_limit", "k_trans", "k_rot", "linear"):
-        if k in c and c[k] is not None:
-            c[k] = np.asarray(c[k], float).ravel()
-    if c.get("T") is not None:
-        c["T"] = np.asarray(c["T"], float).reshape(4, 4)
-    if "targets" in c:
-        c["targets"] = [dict(t, T=np.asarray(t["T"], float).reshape(4, 4)) for t in c["targets"]]
-    if "acc_limit" in c and c["acc_limit"] is not None:
-        c["acc_limit"] = (np.asarray(c["acc_limit"][0], float).ravel(), float(c["acc_limit"][1]))
-    c.setdefault("header", dict(control_hold_time=0.0))
-    c.setdefault("minimum_time", 0.0)
-    return c
 
 
 def _text_not_finite(value, path=""):
@@ -284,28 +225,54 @@ class WheelOdom:
         self.reset()
 
     def reset(self):
-        self.q_prev = self.d.qpos[self.qadr].copy()
+        self.q_prev = self.d.qpos[self.qadr]
         self.x = self.y = self.yaw = 0.0
         self.v = np.zeros(3)
         self.t_prev = float(self.d.time)
 
+    def at_base(self):
+        """Pose in the start frame and velocity in the current base frame."""
+        x, y = self.x, self.y
+        vx, vy, wz = self.v
+        if self.name == "rby1a":
+            # The encoders track the axle centre. The camera and arm frames
+            # use the origin of base, 228 mm behind that centre on this model.
+            wheels = [self.m.body(self.rob.prefix + name).id for name in ("wheel_l", "wheel_r")]
+            dx, dy = self.m.body_pos[wheels, :2].mean(axis=0)
+            c, s = math.cos(self.yaw), math.sin(self.yaw)
+            x += dx * (1 - c) + dy * s
+            y += dy * (1 - c) - dx * s
+            vx += wz * dy
+            vy -= wz * dx
+        return dict(x=x, y=y, yaw=self.yaw, vx=float(vx), vy=float(vy), wz=float(wz))
+
     def update(self):
-        q = self.d.qpos[self.qadr].copy()
-        dq = q - self.q_prev
-        self.q_prev = q
+        # For two or four wheels scalar differences avoid small temporary
+        # arrays on every physics tick. Keep encoder order and double precision.
+        q, prev = self.d.qpos, self.q_prev
         if self.name == "tiago_dual":
-            dx, dy, dth = self.rob.driver.base_ctrl.forward(dq)
+            a, b, c, d = self.qadr
+            fl, fr, rl, rr = q.item(a), q.item(b), q.item(c), q.item(d)
+            dq = fl - prev.item(0), fr - prev.item(1), rl - prev.item(2), rr - prev.item(3)
+            prev[:] = fl, fr, rl, rr
+            dx, dy, dth = self.rob.driver.base_ctrl.forward_components(dq)
         else:
-            dl, dr = dq * self.r
+            a, b = self.qadr
+            left, right = q.item(a), q.item(b)
+            dl = (left - prev.item(0)) * self.r
+            dr = (right - prev.item(1)) * self.r
+            prev[:] = left, right
             dx, dy, dth = (dl + dr) / 2.0, 0.0, (dr - dl) / self.sep
-        mid = self.yaw + dth / 2.0
+        yaw = float(self.yaw)
+        mid = yaw + dth / 2.0
         c, s = math.cos(mid), math.sin(mid)
-        self.x += c * dx - s * dy
-        self.y += s * dx + c * dy
-        self.yaw = (self.yaw + dth + math.pi) % (2 * math.pi) - math.pi
+        self.x = np.float64(float(self.x) + (c * dx - s * dy))
+        self.y = np.float64(float(self.y) + (s * dx + c * dy))
+        self.yaw = np.float64((yaw + dth + math.pi) % (2 * math.pi) - math.pi)
         t = float(self.d.time)
         if t > self.t_prev:
-            self.v = np.array([dx, dy, dth]) / (t - self.t_prev)
+            dt = t - self.t_prev
+            self.v[:] = dx / dt, dy / dt, dth / dt
         self.t_prev = t
 
 
@@ -329,12 +296,12 @@ class LineupLayer:
         self._res = None
         self.start_pose = getattr(rob, "start_pose", (0.0, 0.0, 0.0))
         self.robot_bodies = {b for b in range(self.m.nbody) if self.m.body(b).name.startswith(PREFIX)}
-        hand = lineup.hand_geoms(self.m, PREFIX, rob.name)
-        self._hand_bodies = {int(self.m.geom_bodyid[g]) for g in hand["hand"]}
-        self._pads = {s: lineup.hand_geoms(self.m, PREFIX, rob.name, sides=[s])["pads"] for s in lineup._SIDES[rob.name]}
-        self._geoms = [g for g in range(self.m.ngeom) if int(self.m.geom_bodyid[g]) in self.robot_bodies and (self.m.geom_contype[g] or self.m.geom_conaffinity[g])]
+        hand = interface.hand_geoms(self.m, PREFIX, rob.name)
+        self.hand_bodies = frozenset(int(self.m.geom_bodyid[g]) for g in hand["hand"])
         self._st_cache = (None, None)
         self._k = 0
+        from roboaide.behaviors.core import steps_of
+        self._check = steps_of(CHECK_S, self.m.opt.timestep)     # steps between two checks of the running actions
         self.odom = WheelOdom(rob) if ODOMETRY[rob.name] else None
         CAM.apply_fields_of_view(self.m, rob.name, PREFIX)
 
@@ -344,15 +311,15 @@ class LineupLayer:
         for c in CAM.ROBOTS[self.rob.name]:
             dev = CAM.DEVICES[c["device"]]
             turned = c.get("turns", 0) % 2
-            w, h = CAM.colour_size(self.rob.name, c["colour"])
+            w, h = self.colour_size(c["colour"], self._image_size())
             depth = ""
             if c.get("depth") in depth_cameras(self.rob.name):
                 dw, dh, lo, hi = DEPTH_CAMERAS[self.rob.name][c["depth"]][:4]
-                depth = prompt("robot/camera_depth", depth=c["depth"], width=dh if turned else dw, height=dw if turned else dh, near=f"{lo:g}",
+                depth = text("robot/camera_depth", depth=c["depth"], width=dh if turned else dw, height=dw if turned else dh, near=f"{lo:g}",
                                error=f"{CAM.depth_error(self.rob.name, c['depth']):g}")
-            lines.append(prompt("robot/camera", colour=c["colour"], device=dev["name"], where=c["where"], width=h if turned else w, height=w if turned else h, depth=depth,
-                                added=prompt("robot/camera_added") if c["origin"] == "project" else "", upright=prompt("robot/camera_upright") if turned else prompt("robot/camera_hand", width=w, height=h) if c.get("hand") else ""))
-        return "\n".join(lines) + "\n" + prompt("robot/cameras/" + self.rob.name)
+            lines.append(text("robot/camera", colour=c["colour"], device=dev["name"], where=c["where"], width=h if turned else w, height=w if turned else h, depth=depth,
+                                added=text("robot/camera_added") if c["origin"] == "project" else "", upright=text("robot/camera_upright") if turned else text("robot/camera_hand", width=w, height=h) if c.get("hand") else ""))
+        return "\n".join(lines) + "\n" + text("robot/cameras/" + self.rob.name)
 
     # ------------------------------------------------------------------ specs
     def cameras(self):
@@ -363,7 +330,7 @@ class LineupLayer:
         return out
 
     def link_bodies(self):
-        return sorted(b for b in self.robot_bodies if b not in self._hand_bodies and b != 0)
+        return sorted(b for b in self.robot_bodies if b not in self.hand_bodies and b != 0)
 
     def observation_tools(self):
         return []
@@ -373,9 +340,9 @@ class LineupLayer:
 
     def tool_specs(self, profile):
         schema = dict(type="object", properties=dict(op=dict(type="string", enum=self.op_names()), data=dict(type="object"),
-                                                     call_id=dict(type="string", description=prompt("robot/call_id"))),
+                                                     call_id=dict(type="string", description=text("robot/call_id"))),
                       required=["op", "data"], additionalProperties=False)
-        return [dict(name="robot", description=prompt("robot/tool", robot=self.rob.name), parameters=schema, timeout_s=MAX_TIMEOUT + 5)]
+        return [dict(name="robot", description=text("robot/tool", robot=self.rob.name), parameters=schema, timeout_s=MAX_TIMEOUT + 5)]
 
     def manual(self, profile):
         """The robot manual in the system prompt. The fixed sentences are in benchmark/public.md (robot/...); parameter lists, the
@@ -387,16 +354,16 @@ class LineupLayer:
         if self.rob.name == "stretch3":
             rows.append("  native_methods: " + json.dumps(STRETCH_NATIVE, ensure_ascii=False))
         if self.rob.name == "rby1a":
-            from .rby1a import native as N
-            rows.append("  native_doc: " + (N.__doc__ or "").strip().replace("\n", " "))
+            from .rby1a import native
+            rows.append("  native_doc: " + (native.__doc__ or "").strip().replace("\n", " "))
         depth = depth_cameras(self.rob.name)
-        rows.append(prompt("robot/common"))
+        rows.append(text("robot/common"))
         if depth:
-            rows.append(prompt("robot/common_depth", cameras=", ".join(depth)))
-        rows.append(prompt("robot/common_actions", ops=", ".join(sorted(o for o in MOTION_OPS if o in self.ops))))
+            rows.append(text("robot/common_depth", cameras=", ".join(depth)))
+        rows.append(text("robot/common_actions", ops=", ".join(sorted(o for o in MOTION_OPS if o in self.ops))))
         odometry = "robot/odometry_wheels" if ODOMETRY[self.rob.name] else "robot/odometry_g1" if self.rob.name == "g1" else "robot/odometry_none"
-        return prompt("robot/manual", robot=self.rob.name, commands="\n".join(rows), cameras=self._camera_text(),
-                      depth=" " + prompt("robot/depth_note") if depth else "", odometry=prompt(odometry),
+        return text("robot/manual", robot=self.rob.name, commands="\n".join(rows), cameras=self._camera_text(),
+                      depth=" " + text("robot/depth_note") if depth else "", odometry=text(odometry),
                       capabilities=json.dumps(self._capabilities(), ensure_ascii=False))
 
     def _capabilities(self):
@@ -404,7 +371,7 @@ class LineupLayer:
 
     # ------------------------------------------------------------------ cameras: intrinsics, pose relative to the base, depth
     def _cam_T(self, cam):
-        c = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        c = resolve(self.m, "camera", cam, prefix=PREFIX)
         Rb = np.array(self.d.xmat[self.rob.base_body]).reshape(3, 3)
         pb = np.array(self.d.xpos[self.rob.base_body])
         Rc = np.array(self.d.cam_xmat[c]).reshape(3, 3) @ np.linalg.matrix_power(_TURN, self.upright_turns(cam))
@@ -414,7 +381,7 @@ class LineupLayer:
         return T
 
     def _K(self, cam, w, h, fovy=None):
-        c = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        c = resolve(self.m, "camera", cam, prefix=PREFIX)
         fv = float(self.m.cam_fovy[c]) if fovy is None else float(fovy)
         fy = (h / 2.0) / math.tan(math.radians(fv) / 2.0)
         if self.upright_turns(cam) % 2:                         # w, h and fovy are the sensor's; the picture given is turned a quarter
@@ -436,7 +403,7 @@ class LineupLayer:
         for a camera that moves with a hand. 'Up' is against gravity; for a camera that looks within 25 deg of straight down or
         up it is the robot's forward direction (as on a map: what is farther ahead is higher in the picture). The robot knows all
         of this from its own joints: nothing here comes from the room."""
-        c = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
+        c = resolve(self.m, "camera", cam, prefix=PREFIX)
         R = np.array(self.d.cam_xmat[c]).reshape(3, 3)                      # columns: the camera's right, up, backward in the world
         ref = np.array([0.0, 0.0, 1.0])
         if abs(float(R[2, 2])) > math.cos(math.radians(25.0)):              # looking down or up: 'up' is ahead of the robot
@@ -450,20 +417,21 @@ class LineupLayer:
         return k, round(math.degrees(math.atan2(right, up)), 1)
 
     def colour_size(self, cam, default=CAM.DEFAULT_COLOUR_SIZE):
-        """(width, height) of this colour camera's picture as its sensor gives it (before the upright turn): the device's proportions,
-        scaled with the observation condition's size (default is that condition's size for a 16:9 camera)."""
-        size = CAM.colour_size(self.rob.name, cam)
-        if size is None:
-            return tuple(default)
-        k = default[0] / CAM.COLOUR_LONG_SIDE
-        return int(round(size[0] * k)), int(round(size[1] * k))
+        """Sensor size before upright rotation, capped by the observation condition."""
+        return CAM.colour_size(self.rob.name, cam, default) or tuple(default)
 
     def _image_size(self):
         try:
             from roboaide.harness.observe import SIZES
             return SIZES.get(getattr(self.b, "obs_condition", "camera"), SIZES["camera"])
-        except Exception:                                       # noqa
+        except Exception:
             return CAM.DEFAULT_COLOUR_SIZE
+
+    def capture_calibration(self, cam, size):
+        """Copy only the robot-relative pose and delivered intrinsics at exposure."""
+        turns, up = self.picture_orientation(cam)
+        return dict(T_base_cam=self._cam_T(cam).tolist(), frame="pelvis" if self.rob.name == "g1" else "base",
+                    turned_quarters=turns, up_in_picture_deg=up, intrinsics=self._K(cam, *size))
 
     def _camera_info(self, cid, cam=None):
         rgb, dep = self.cameras(), depth_cameras(self.rob.name)
@@ -486,7 +454,8 @@ class LineupLayer:
             out[n] = row
         return dict(ok=True, call_id=cid, cameras=_plain(out))
 
-    def _depth(self, cid, cam):
+    def _depth(self, cid, requested):
+        cam = CAM.depth_stream(self.rob.name, requested)
         dep = depth_cameras(self.rob.name)
         if not isinstance(cam, str) or cam not in dep:
             return dict(ok=False, call_id=cid, error=f"{str(cam)[:60]!r} is not a depth camera of this robot; available: {list(dep) or 'none (the real robot has no depth camera)'}")
@@ -500,38 +469,48 @@ class LineupLayer:
         # the robot alone, 2 % of the pixels), its scene holds 10,000 geoms of the room's 19,000, and it leaves out geoms that are
         # drawn translucent. Geoms that are switched off (alpha 0) are not hit; the camera's own housing is not seen.
         m, d = self.m, self.d
-        ci = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, PREFIX + cam)
-        f = (h / 2) / np.tan(np.radians(float(fovy if fovy is not None else m.cam_fovy[ci])) / 2)      # pixels; square pixels, centre of the image
-        u, v = np.meshgrid(np.arange(w) + 0.5 - w / 2, np.arange(h) + 0.5 - h / 2)
-        ray = np.stack([u / f, -v / f, -np.ones_like(u)], -1).reshape(-1, 3)                        # camera frame: x right, y up, looking along -z
-        along = 1.0 / np.linalg.norm(ray, axis=1)                                                    # cosine between each ray and the optical axis
-        world = np.ascontiguousarray((ray * along[:, None]) @ d.cam_xmat[ci].reshape(3, 3).T)
-        dist = cast_rays(m, d, np.array(d.cam_xpos[ci], float), world, housing(m, ci), float(hi) / float(along.min()) + 0.01, getattr(self.b, "depth_threads", None))
-        z = np.where(dist >= 0, dist * along, np.inf).astype(np.float32).reshape(h, w)
-        gone = (z < lo) | ~np.isfinite(z)                           # too near to be matched, or nothing met by the ray
-        k = CAM.depth_error(self.rob.name, cam) if DEPTH_ERROR else 0.0
-        if k:                                                       # the device's error: grows with the square of the distance (cameras.py)
-            import zlib
-            step = int(round(float(d.time) / float(m.opt.timestep)))
-            rng = np.random.default_rng([int(getattr(self.b, "episode_seed", 0)) & 0xFFFFFFFF, zlib.crc32(cam.encode()), step])
-            q = 1.0 + np.float64(k) * np.where(gone, 0.0, z) * rng.standard_normal(z.shape)      # noise of fixed size on the disparity (cameras.py)
-            gone |= q <= 0                                                                      # a disparity not above zero: no value (far beyond any room)
-            z = (np.where(gone, 0.0, z) / np.where(gone, 1.0, q)).astype(np.float32)
-        z[gone] = np.nan
+        ci = resolve(m, "camera", cam, prefix=PREFIX)
         turn = self.picture_orientation(cam)
+        intrinsics, transform = self._K(cam, w, h, fovy), self._cam_T(cam).tolist()
+        during = getattr(self.b, "_during_depth", None)
+        if during:
+            # Ray casting uses MuJoCo's mutable scratch stack. Never hand it the live world.
+            import copy
+            if not hasattr(self.b, "_depth_copy"):
+                model_copy = copy.copy(m)
+                self.b._depth_copy = model_copy, mujoco.MjData(model_copy)
+            model_copy, data_copy = self.b._depth_copy
+            for field in ("geom_rgba", "geom_size", "geom_aabb", "geom_rbound", "geom_contype", "geom_conaffinity"):
+                np.copyto(getattr(model_copy, field), getattr(m, field))
+            mujoco.mj_copyData(data_copy, model_copy, d)
+            m, d = model_copy, data_copy
+
+        threads = getattr(self.b, "depth_threads", None)
+        seed = getattr(self.b, "episode_seed", 0)
+
+        def cast():
+            return depth_image(m, d, ci, self.rob.name, cam, seed=seed, threads=threads, noise=DEPTH_ERROR)
+
+        z = during(cast) if during else cast()
         z = np.ascontiguousarray(np.rot90(z, turn[0]))
         self._nd = getattr(self, "_nd", 0) + 1
         import os
-        rel = os.path.join("images", f"depth_{self._nd:04d}_{cam}.npy")
-        os.makedirs(os.path.join(ws, "images"), exist_ok=True)
-        np.save(os.path.join(ws, rel), z)
+        rel = os.path.join("images", f"depth_{self._nd:04d}_{requested}.npy")
+        verify = getattr(self.b, "_verify_depth", None)
+        if verify is not None:  # A completed call is being repeated after a checkpoint.
+            verify(cid, rel, z)
+        else:
+            os.makedirs(os.path.join(ws, "images"), exist_ok=True)
+            np.save(os.path.join(ws, rel), z)
+            if getattr(self.b, "record_depth", None) is not None:
+                self.b.record_depth(rel, z, float(d.time))
         valid = np.isfinite(z)
-        return _plain(dict(ok=True, call_id=cid, camera=cam, path=rel, t=round(float(self.d.time), 3), shape=list(z.shape), dtype="float32", unit="m (z along the optical axis)",
+        return _plain(dict(ok=True, call_id=cid, camera=requested, path=rel, t=round(float(d.time), 3), shape=list(z.shape), dtype="float32", unit="m (z along the optical axis)",
                            invalid="NaN (nearer than %.3g m, or nothing met within %g m)" % (lo, hi), valid_fraction=round(float(valid.mean()), 4), nearest_m=lo,
                            turned_quarters=turn[0], up_in_picture_deg=turn[1],
                            error=("reported = true / (1 + e x true), e drawn anew for every pixel with rms %.3g per m: an rms error of about %.3g m x (distance in m)^2, no farthest distance"
                                   % (CAM.depth_error(self.rob.name, cam), CAM.depth_error(self.rob.name, cam))) if DEPTH_ERROR else "none",
-                           intrinsics=self._K(cam, w, h, fovy), T_base_cam=self._cam_T(cam).tolist(), model=model))
+                           intrinsics=intrinsics, T_base_cam=transform, model=model))
 
     # ------------------------------------------------------------------ state (for the model)
     def model_state(self):
@@ -540,19 +519,18 @@ class LineupLayer:
         name = self.rob.name
         base = dict(tilt_deg=b["tilt_deg"], wz=b["wz"], source="IMU tilt, gyro" + ("; wheel odometry" if ODOMETRY[name] else "; body odometry" if name == "g1" else "; no odometry"))
         if self.odom is not None:                                       # the three wheeled robots: integrated drive wheel encoders (WheelOdom), errors such as slipping included as they occur
-            o = self.odom
-            base["odom"] = dict(x=o.x, y=o.y, yaw=o.yaw, vx=float(o.v[0]), vy=float(o.v[1]), wz=float(o.v[2]),
-                                frame="start pose (x points where the base faced at the start)",
+            base["odom"] = dict(**self.odom.at_base(),
+                                frame="base origin relative to the start pose (x forward at start), velocity in the current base frame",
                                 source="integrated drive wheel encoders (differs from reality when wheels slip or are blocked)")
         elif name == "g1":                                  # G1: fields as in Unitree's rt/odommodestate (position, velocity, euler, yaw_speed, quaternion)
-            x0, y0, a0 = self.start_pose
+            x0, y0, a0 = getattr(self.rob, "start_pose", self.start_pose)
             dx, dy = b["pos"][0] - x0, b["pos"][1] - y0
             c, s = math.cos(a0), math.sin(a0)
             R = np.array(self.d.xmat[self.rob.base_body]).reshape(3, 3)
             vw = np.array(b["vel_world"])
             roll, pitch = math.atan2(R[2, 1], R[2, 2]), math.asin(max(-1.0, min(1.0, -R[2, 0])))
             yaw = (b["yaw"] - a0 + math.pi) % (2 * math.pi) - math.pi
-            cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+            _cy, _sy = math.cos(yaw / 2), math.sin(yaw / 2)
             base["odom"] = dict(position=[c * dx + s * dy, -s * dx + c * dy, b["pos"][2]], velocity=[c * vw[0] + s * vw[1], -s * vw[0] + c * vw[1], vw[2]],
                                 euler=[roll, pitch, yaw], yaw_speed=b["wz"], quaternion=_quat_rpy(roll, pitch, yaw),
                                 frame="start pose (x points along the heading at the start); position[2] is the pelvis height above the ground",
@@ -572,9 +550,13 @@ class LineupLayer:
             mujoco.mju_mulQuat(q, qbi, qw)
             ee[side] = dict(pos=pr.tolist(), quat_wxyz=q.tolist(), frame="base" if name != "g1" else "pelvis")
         nat = {k: v for k, v in st["native"].items() if k not in ("ee",)}
+        if name == "g1" and nat["controller"].get("fall"):
+            fall = {k: v for k, v in nat["controller"]["fall"].items() if k != "pos"}
+            nat["controller"] = dict(nat["controller"], fall=fall)
         if isinstance(nat.get("base"), dict):
             nat["base"] = {k: v for k, v in nat["base"].items() if k not in ("pos", "quat", "yaw", "vel_world", "lin_vel", "ang_vel", "pelvis_height", "vel")}
-        return _plain(dict(robot=name, time=st["time"], estop=st["estop"], fallen=st["fallen"], busy=st["busy"], base=base, joints=st["joints"],
+        busy = st["busy"] or any(r["execution_status"] == "running" for r in self.actions.values())
+        return _plain(dict(robot=name, time=st["time"], estop=st["estop"], fallen=st["fallen"], busy=busy, base=base, joints=st["joints"],
                            grippers=st["grippers"], ee_base=ee, native=nat))
 
     # ------------------------------------------------------------------ joints of a group (for the settled check)
@@ -616,9 +598,17 @@ class LineupLayer:
             return 0.0
 
     # ------------------------------------------------------------------ executing one command
+    def _check_native_duration(self, group, command):
+        drv = self.rob.driver
+        task, _ = drv._plan(group, command)
+        if not 0 <= drv.planned_duration(task) <= MAX_TIMEOUT:
+            raise ValueError(f"{group} planned motion exceeds {MAX_TIMEOUT:g} s")
+
     def _bind(self, op, data):
         """Validates op and the parameters; returns (callable, kwargs) or raises ValueError."""
         data = {k: v for k, v in dict(data).items() if k not in ("wait",)}
+        if op not in self.ops:
+            raise ValueError(f"no command {op!r}; this robot has: {self.op_names()}")
         if op == "native":
             comp, meth, args = data.get("component"), data.get("method"), data.get("args", {}) or {}
             if comp not in STRETCH_NATIVE or meth not in STRETCH_NATIVE[comp]:
@@ -632,17 +622,72 @@ class LineupLayer:
             return fn, args
         if op == "submit":
             cmd = data.get("command")
-            if not isinstance(cmd, dict) or not cmd:
+            if set(data) != {"command"} or not isinstance(cmd, dict) or not cmd:
                 raise ValueError("submit needs data.command = {group: command}")
-            rc = {g: _rby1_cmd(c) for g, c in cmd.items()}
+            aliases = {"right_arm": "arm_right", "left_arm": "arm_left", "mobility": "base"}
+            rc = {aliases.get(g, g): c for g, c in cmd.items()}
+            if len(rc) != len(cmd):
+                raise ValueError("submit contains duplicate joint groups")
+            for group, command in rc.items():
+                if group not in self.rob.driver.task or group.startswith("hand_"):
+                    raise ValueError(f"unknown submit group {group!r}")
+                self._check_native_duration(group, command)
             return (lambda: self.rob.driver.submit(rc, None)), {}
-        if op not in self.ops:
-            raise ValueError(f"no command {op!r}; this robot has: {self.op_names()}")
-        fn = self.ops[op][0]
-        if op == "ik" and "T" in data:
-            data = dict(data, T=np.asarray(data["T"], float).reshape(4, 4))
+        fn = self._cancel_submissions if op == "cancel" else self.ops[op][0]
         inspect.signature(fn).bind(**data)
         return fn, data
+
+    def _motion_groups(self, op, data, *, batch=False):
+        """Validate motion arguments and identify the groups the command would own."""
+        if op not in MOTION_OPS or self.rob.name == "stretch3":
+            return set()
+        if op == "submit":
+            aliases = {"right_arm": "arm_right", "left_arm": "arm_left", "mobility": "base"}
+            return {aliases.get(g, g) for g in data["command"]}
+        if op == "home":
+            if number("settle_steps", data.get("settle_steps", 0)) != 0:
+                raise ValueError("home does not take internal simulation steps")
+            for group in self.rob.driver.groups:
+                if why := self.rob.driver.check_hand_drive(group):
+                    raise ValueError(why)
+            return set(self.rob.driver.groups)
+        if op == "base_velocity":
+            group, fields = "base", ("vx", "vy", "wz")
+        elif op == "gripper":
+            side = data["side"]
+            if self.rob.name == "rby1a":
+                side = side.removeprefix("hand_") if isinstance(side, str) else side
+            if side not in ("left", "right"):
+                raise ValueError("side must be left or right")
+            group, fields = "hand_" + side, ("opening_m", "force_n")
+        elif op == "joints":
+            group, fields = data["group"], ()
+            count = 4 if group == "torso" and self.rob.name == "g1" else len(self._group_joints(group))
+            if not count:
+                if not batch and ((self.rob.name == "g1" and group == "head")
+                                  or (self.rob.name == "rby1a" and group in ("hand_left", "hand_right"))):
+                    return set()  # Preserve the manufacturer's unsupported response.
+                raise ValueError(f"unsupported joint group {group!r}")
+            if self.rob.name == "tiago_dual" and (why := self.rob.driver.check_hand_drive(group)):
+                raise ValueError(why)
+            vector(f"{group} positions", data["positions"], count)
+        else:
+            group = "torso"
+            fields = ("height",) if op == "set_base_height" else (("roll", "pitch", "yaw") if op == "set_torso_rpy" else ())
+            if op == "set_posture":
+                if data.get("height") is not None:
+                    fields = ("height",)
+                rpy = data.get("rpy")
+                if rpy is not None:
+                    vector("rpy", rpy, 3)
+        for key in fields:
+            number(key, data[key])
+        if "duration" in data and not 0 <= number("duration", data["duration"]) <= MAX_TIMEOUT:
+            raise ValueError(f"duration must be within 0-{MAX_TIMEOUT:g} s")
+        if op == "base_velocity" and self.rob.name == "rby1a" and data["duration"] > 0:
+            self._check_native_duration(group, dict(kind="se2_velocity", linear=[data["vx"], data["vy"]], angular=data["wz"],
+                                                    header=dict(control_hold_time=data["duration"])))
+        return {group}
 
     def _issue(self, op, data, call_id):
         """Issues one command (does not advance the simulation). Returns the execution record."""
@@ -650,8 +695,16 @@ class LineupLayer:
         rec = dict(call_id=call_id, op=op, data=_plain(data), t_issued=round(t0, 4), execution_status="running")
         try:
             fn, kw = self._bind(op, data)
+            groups = self._motion_groups(op, data)
             out = fn(**kw)
-        except (ValueError, TypeError, KeyError) as e:
+            if op in ("set_posture", "set_base_height", "set_torso_rpy"):
+                status, reason, applied = out
+                out = dict(status=status, reason=reason, applied=applied)
+            if op == "estop" and self.rob.estopped():
+                for pending in self.actions.values():
+                    if pending.get("execution_status") == "running":
+                        pending.update(execution_status="failed", stop_reason="estop", t_end=round(t0, 4))
+        except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
             rec.update(execution_status="rejected", request_status="rejected", error=str(e))
             return rec
         out = _plain(out) if out is not None else {}
@@ -669,106 +722,240 @@ class LineupLayer:
             rec["execution_status"] = "completed" if rec.get("status") not in ("rejected", "unsupported") else rec["status"]
             rec["t_end"] = round(t0, 4)
             return rec
+        if op == "submit":
+            groups = {g for g, r in out.items() if r.get("status") not in ("rejected", "unsupported")}
+        rec["_groups"] = sorted(groups)
+        self._claim(rec)
         T = self._duration(op, data, rec)
         rec["_T"] = T
         rec["timeout_s"] = round(min(30.0 + 1.5 * T, MAX_TIMEOUT), 3)
         if op == "gripper":
-            rec["_side"] = data.get("side")
-            rec["_last_open"] = (t0, self._opening(data.get("side")))
+            rec["_side"] = (rec.get("applied") or {}).get("side", data.get("side"))
+            rec["_last_open"] = (t0, self._opening(rec["_side"]))
         if op == "submit":
-            rec["_groups"] = [g for g, r in out.items() if r.get("status") not in ("rejected", "unsupported")]
+            persistent = []
+            for g in rec["_groups"]:
+                task = self.rob.driver.task[g]
+                if not task["hold"] and (task["kind"] == "impedance" or task.get("on")):
+                    persistent.append(g)
+            if persistent:
+                rec["persistent_groups"] = persistent
+                if persistent == rec["_groups"]:
+                    rec["timeout_s"] = None
         return rec
 
     def _duration(self, op, data, rec):
+        if self.rob.name == "rby1a" and op in ("submit", "base_velocity", "joints"):
+            drv = self.rob.driver
+            return max(drv.planned_duration(drv.task[g]) for g in rec["_groups"])
+        if self.rob.name == "g1" and op == "joints" and data["group"].startswith("hand_"):
+            return 0.  # Dex3 joint targets are sent directly to the motor PD.
         ap = rec.get("applied") or {}
-        T = None
+        T = data.get("duration") or data.get("hold_s") or 0.
         if isinstance(ap, dict):
-            T = ap.get("duration") or ap.get("duration_s")
-        if T is None:
-            T = data.get("duration") or data.get("hold_s") or 0.0
-        if op == "submit":
-            T = max([float((c or {}).get("minimum_time", 0.0)) + float(((c or {}).get("header") or {}).get("control_hold_time", 0.0)) for c in data.get("command", {}).values()] + [0.0])
-        try:
-            return max(float(T), 0.0)
-        except (TypeError, ValueError):
-            return 0.0
+            T = ap.get("duration", ap.get("duration_s", T))
+        return max(float(T), 0.)
+
+    def _base_settled(self):
+        drv = self.rob.driver
+        if self.rob.name == "rby1a" and np.any(np.abs(drv.base_cmd) > 1e-9):
+            return False
+        if self.rob.name == "tiago_dual" and (drv._hold is not None or np.any(np.abs(drv.base_ctrl.current) > 1e-6)):
+            return False
+        v, w = self._base_speed()
+        return v < .02 and w < .05
+
+    def _joint_result(self, groups):
+        """Propagate a controller fault before considering physical settle."""
+        drv = self.rob.driver
+        moving = False
+        for group in groups:
+            if self.rob.name == "tiago_dual":
+                from .tiago_dual import CONTROLLER_OF
+                status = drv.controllers[CONTROLLER_OF[group]].result
+                if status["state"] in ("rejected", "aborted", "canceled"):
+                    return "failed", f"{group}: {status['state']} {status['error_string']}"
+                moving |= status["state"] == "executing"
+            elif self.rob.name == "rby1a":
+                moving |= not drv.task[group]["done"]
+            moving |= self._speeds(self._group_joints(group)) >= .05
+        return None if moving else ("completed", "")
 
     def _done(self, rec):
-        """Whether an action has ended (checked every 10 physics steps). Returns None (still running) or (execution_status, note)."""
+        """Whether an action has ended (checked every CHECK_S of simulated time). Returns None (still running) or (execution_status, note)."""
         t = float(self.d.time)
         el = t - rec["t_issued"]
         T = rec.get("_T", 0.0)
-        if el > rec["timeout_s"]:
+        if self.rob.fallen():
+            return "failed", "robot has fallen"
+        if self.rob.estopped():
+            return "failed", "estop"
+        for group in self._groups_of(rec):
+            if not self._owns(rec, group):
+                return "failed", "preempted"
+            if self.rob.name == "rby1a":
+                task = self.rob.driver.task[group]
+                code = _plain(task.get("code"))
+                if task["done"] and code not in (None, "kOk"):
+                    return "failed", f"{group}: {code} {task.get('reason', '')}"
+        if rec["timeout_s"] is not None and el > rec["timeout_s"]:
             return "failed", "timeout"
         op, data = rec["op"], rec["data"]
         if op == "base_velocity":
-            if el >= T:
-                v, w = self._base_speed()
-                if (v < 0.02 and w < 0.05) or el >= T + 2.0:
-                    return "completed", "" if v < 0.02 and w < 0.05 else "still coasting at the end of the duration"
+            if self.rob.name == "rby1a" and not self.rob.driver.task["base"]["done"]:
+                return None
+            if el >= T and self._base_settled():
+                # A walking base briefly passes through zero between steps.
+                if self.rob.name != "g1" or el - rec.setdefault("_still_since", el) >= .1:
+                    return "completed", ""
+            else:
+                rec.pop("_still_since", None)
             return None
-        if op == "joints":
-            if el >= T:
-                s = self._speeds(self._group_joints(data.get("group")))
-                if s < 0.05 or el >= T + 3.0:
-                    return "completed", "" if s < 0.05 else "not yet settled at the end of the duration"
+        if op in ("set_posture", "set_base_height", "set_torso_rpy") or (
+                self.rob.name == "g1" and op == "joints" and data["group"] == "torso"):
+            r = self.rob.driver.robot
+            if el >= T and r.posture_plan is None and not getattr(r, "settling_posture", False):
+                return "completed", ""
             return None
+        if op in ("joints", "home") and self.rob.name != "stretch3":
+            return self._joint_result(self._groups_of(rec)) if el >= max(T, .05) else None
         if op == "gripper":
+            applied = rec.get("applied") or {}
+            if applied.get("force_n") == 0:
+                return "completed", "zero force disables finger drive"
+            side = rec["_side"]
+            drv = self.rob.driver
+            if self.rob.name == "g1" and drv.hand_busy(side):
+                return None
+            if self.rob.name == "rby1a" and not drv.task["hand_" + side]["done"]:
+                return None
+            if self.rob.name == "tiago_dual":
+                from .tiago_dual import CONTROLLER_OF
+                if drv.controllers[CONTROLLER_OF["hand_" + side]].busy():
+                    return None
             t_prev, o_prev = rec["_last_open"]
-            if t - t_prev >= 0.2:
-                o = self._opening(rec["_side"])
+            if el >= T and t - t_prev >= .2:
+                o = self._opening(side)
                 rec["_last_open"] = (t, o)
-                goal = data.get("opening_m")
-                near = goal is not None and abs(o - float(goal)) < 0.003
-                if (el >= 0.2 and near) or (el >= 1.0 and abs(o - o_prev) < 5e-4):
-                    return "completed", "" if near else f"opening stopped at {o:.4f} m (target {float(goal):.4f} m; happens when grasping something, at the force limit, or when blocked)"
-            if el >= 5.0:
-                return "completed", "opening still changing after 5 s"
+                goal = float(applied.get("opening_m", data["opening_m"]))
+                near = abs(o - goal) < .003
+                if abs(o - o_prev) < .0005 and (near or el >= 1.):
+                    return "completed", "" if near else f"opening stopped at {o:.4f} m (target {goal:.4f} m, possible contact or force limit)"
             return None
         if op == "submit":
             tasks = self.rob.driver.task
-            pending = [g for g in rec.get("_groups", []) if tasks.get(g) is not None and not tasks[g].get("done") and tasks[g].get("kind") not in ("impedance", "gravity_compensation")]
-            if not pending and el >= 0.0:
-                codes = {g: _plain((tasks.get(g) or {}).get("code")) for g in rec.get("_groups", [])}
+            codes = {g: _plain(tasks[g].get("code")) for g in rec["_groups"]}
+            pending = [g for g in codes if not tasks[g]["done"] or
+                       (not self._base_settled() if g == "base" else self._speeds(self._group_joints(g)) >= .05)]
+            if not pending:
                 rec["finish_codes"] = codes
-                bad = [g for g, c in codes.items() if c not in (None, "kOk")]
-                return ("failed" if bad else "completed"), ("; ".join(f"{g}: {codes[g]}" for g in bad))
-            return None
-        if op in ("set_posture", "set_base_height", "set_torso_rpy"):
-            r = self.rob.driver.robot
-            if el >= T and r.posture_plan is None and t >= getattr(self.rob.driver, "torso_busy_until", 0.0) - 0.9:
                 return "completed", ""
+            if all(g in rec.get("persistent_groups", ()) for g in pending):
+                # Finish waiting once all finite work settles. The modes remain
+                # attached to the live job, so stop/cancel can still reach them.
+                rec["timeout_s"] = None
+                rec["_ready"] = True
             return None
-        # native, home: done when the driver is no longer busy
+        # Legacy Stretch commands use the native busy flag.
         if el >= max(T, 0.05) and not self.rob.busy():
             return "completed", ""
         return None
 
-    def _stop(self, rec, why="stopped_by_agent"):
-        """Stops one action: base velocity to zero, the joint group holds its current position, RB-Y1 cancels, Stretch sends stop.
-        Grippers do not move."""
+    def _groups_of(self, rec):
+        if "_groups" not in rec:
+            # Older checkpoints stored groups only for native submissions.
+            rec["_groups"] = sorted(self._motion_groups(rec["op"], rec["data"]))
+        return rec["_groups"]
+
+    def _owner_slot(self, group):
+        """Each accepted driver command clears the slot, including direct SDK calls."""
+        drv = self.rob.driver
+        if self.rob.name == "g1":
+            return drv.robot.command_owners, group
+        if self.rob.name == "tiago_dual":
+            from .tiago_dual import CONTROLLER_OF
+            ctrl = drv.base_ctrl if group == "base" else drv.controllers[CONTROLLER_OF[group]]
+            return vars(ctrl), "owner"
+        return drv.task[group], "owner"
+
+    def _owns(self, rec, group):
+        slot, key = self._owner_slot(group)
+        return slot.get(key, rec["call_id"]) == rec["call_id"]
+
+    def _claim(self, rec):
+        """An accepted motion supersedes older jobs using any of its groups."""
+        groups = set(rec["_groups"])
+        if not groups:
+            return
+        for g in groups:
+            slot, key = self._owner_slot(g)
+            slot[key] = rec["call_id"]
+        batches = set()
+        for old in self.actions.values():
+            if old["execution_status"] != "running" or "members" in old:
+                continue
+            if groups.intersection(self._groups_of(old)):
+                self._stop(old, why="preempted", replaced=groups)
+                if "batch" in old:
+                    batches.add(old["batch"])
+        # Check siblings only after identifying every replaced group. A new
+        # home or multi-group command can supersede several members at once.
+        for cid in sorted(batches):
+            self._batch_check(self.actions[cid])
+
+    def _cancel_submissions(self):
+        for rec in self.actions.values():
+            if rec["op"] == "submit" and rec["execution_status"] == "running":
+                self._stop(rec, why="canceled")
+                if "batch" in rec:
+                    self._batch_check(self.actions[rec["batch"]])
+
+    def _stop(self, rec, why="stopped_by_agent", replaced=()):
+        """Hold this job's groups without touching newer or unrelated controllers."""
         op, data = rec["op"], rec["data"]
+        drv = self.rob.driver
         try:
-            if op == "base_velocity":
-                self.rob.base_velocity(0.0, 0.0, 0.0, 0.0)
-            elif op == "joints":
-                g = data.get("group")
-                st = self.rob.state()["joints"]
-                q = [st[n]["q"] for n in self._group_joints(g) if n in st]
-                if self.rob.name == "g1" and g == "torso":
-                    self.rob.driver.groot.set_posture(None, None, 0.0)
-                elif q:
-                    self.rob.joints(g, q, 0.3)
-            elif op == "submit":
-                self.rob.driver.cancel(None)
-            elif op == "native":
-                self.rob.driver.native.stop()
-        except Exception as e:                                  # noqa
+            if self.rob.name == "stretch3":
+                if op == "native":
+                    drv.native.stop()
+                elif op == "base_velocity":
+                    drv._vel_until = None
+                    drv.native.base.set_velocity(0., 0.)
+                    drv.native.base.push_command()
+                elif op == "joints":
+                    g = data["group"]
+                    st = self.rob.state()["joints"]
+                    self.rob.joints(g, [st[n]["q"] for n in self._group_joints(g) if n in st], .3)
+            else:
+                codes = {}
+                for g in self._groups_of(rec):
+                    if g in replaced or not self._owns(rec, g):
+                        codes[g] = "kPreempted"
+                        why = "preempted"
+                    elif self.rob.name == "rby1a":
+                        task = drv.task[g]
+                        drv.stop_group(g)
+                        codes[g] = _plain(task.get("code"))
+                    elif g == "base":
+                        if self.rob.name == "tiago_dual" and self.rob.fallen():
+                            # Normal motion commands are rejected after a fall.
+                            drv._hold = None
+                            drv.base_ctrl.target[:] = drv.base_ctrl.current[:] = 0.
+                            self.d.ctrl[drv.wheel_act] = 0.
+                        else:
+                            self.rob.base_velocity(0., 0., 0., 0.)
+                    else:
+                        drv.hold_current(g)
+                if op == "submit":
+                    rec["finish_codes"] = codes
+        except Exception as e:
             rec["stop_error"] = repr(e)
         rec.update(execution_status="failed", stop_reason=why, t_end=round(float(self.d.time), 4))
 
     def _new_id(self):
         self._n += 1
+        while f"c{self._n}" in self.actions:
+            self._n += 1
         return f"c{self._n}"
 
     def _public(self, rec):
@@ -787,13 +974,20 @@ class LineupLayer:
         if bad is not None:                                           # float("nan") and float("inf") would be taken as numbers further down
             return False, f"data.{bad}: must be a finite number"
         op, data, cid = args.get("op"), dict(raw or {}), args.get("call_id")
+        if "wait" in data and not isinstance(data["wait"], bool):
+            return False, "wait must be true or false"
+        if cid is not None and (not isinstance(cid, str) or not cid.strip()):
+            return False, "call_id must be a non-empty string"
+        if op in ("job", "stop") and (not isinstance(data.get("call_id"), str) or not data["call_id"].strip()):
+            return False, "data.call_id must be a non-empty string"
         if cid is not None and cid in self.actions:                 # retry: the same id with the same op and data is not executed again; returns the original record
             old = self.actions[cid]
             if old["op"] != op or old["data"] != _plain(data):
                 self._res = dict(ok=False, request_status="rejected", error="CALL_ID_CONFLICT: this call_id was already used with a different op or data; see job for the original",
                                  original_call_status=old.get("execution_status"))
             else:
-                self._res = dict(self._public(old), ok=True, retried=True)
+                prior = self._batch_view(old) if "members" in old else self._public(old)
+                self._res = dict(prior, ok=old["execution_status"] in ("running", "completed"), retried=True)
             self._cur = None
             return True, ""
         cid = cid or self._new_id()
@@ -819,10 +1013,22 @@ class LineupLayer:
                     if mr.get("execution_status") == "running":
                         self._stop(mr)
                 if "members" in r:
-                    r.update(execution_status="failed", stop_reason="stopped_by_agent")
-                self._res = dict(ok=True, call_id=cid, stopped=data.get("call_id"))
+                    self._batch_check(r)
+                    r["stop_reason"] = "stopped_by_agent"
+                elif "batch" in r:
+                    self._batch_check(self.actions[r["batch"]])
+                if r.get("stop_error") or r.get("stop_reason") == "preempted":
+                    self._res = dict(ok=False, call_id=cid, error=r.get("stop_error") or "action already preempted")
+                else:
+                    self._res = dict(ok=True, call_id=cid, stopped=data.get("call_id"))
         elif op == "wait_events":
-            T = float(data.get("timeout_s", 30.0))
+            try:
+                T = number("timeout_s", data.get("timeout_s", 30.0))
+            except (ValueError, TypeError, OverflowError):
+                return False, "timeout_s must be a finite number"
+            if "call_ids" in data and (not isinstance(data["call_ids"], list)
+                                      or not all(isinstance(i, str) and i.strip() for i in data["call_ids"])):
+                return False, "call_ids must be an array of strings"
             if not math.isfinite(T) or T < 0 or T > MAX_TIMEOUT:
                 self._res = dict(ok=False, call_id=cid, error=f"timeout_s must be within 0-{MAX_TIMEOUT:g} s")
             else:
@@ -849,19 +1055,21 @@ class LineupLayer:
             return
         seen, errs = set(), []
         for i, a in enumerate(acts):
-            if not isinstance(a, dict) or a.get("op") not in MOTION_OPS & set(self.ops) | ({"submit", "native"} & set(self.ops)):
-                errs.append(f"entry {i}: action_batch takes only motion commands ({sorted(MOTION_OPS & set(self.ops))})")
+            if f"{cid}.{i}" in self.actions:
+                errs.append(f"entry {i}: call_id already used")
                 continue
-            d = dict(a.get("data") or {})
-            key = a["op"] + ":" + str(d.get("group") or d.get("side") or d.get("component") or "")
-            if a["op"] == "submit":
-                key = "submit:" + ",".join(sorted((d.get("command") or {}).keys()))
-            if key in seen:
-                errs.append(f"entry {i}: {key} appears twice in this batch")
-            seen.add(key)
             try:
+                if not isinstance(a, dict) or a.get("op") not in MOTION_OPS & set(self.ops):
+                    raise ValueError(f"action_batch takes only motion commands ({sorted(MOTION_OPS & set(self.ops))})")
+                d = a.get("data", {})
+                if not isinstance(d, dict):
+                    raise ValueError("each action needs a data object")
                 self._bind(a["op"], d)
-            except (ValueError, TypeError, KeyError) as e:
+                groups = self._motion_groups(a["op"], d, batch=True) or {a["op"] + ":" + str(d.get("component") or "")}
+                if seen & groups:
+                    raise ValueError(f"conflicting batch commands for {sorted(seen & groups)}")
+                seen.update(groups)
+            except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
                 errs.append(f"entry {i}: {e}")
         if errs:
             self._res = dict(ok=False, call_id=cid, request_status="rejected", error="batch not sent: " + "; ".join(errs))
@@ -881,7 +1089,7 @@ class LineupLayer:
             self._cur = dict(kind="one", cid=cid)
             self._res = None
         else:
-            self._res = dict(ok=batch["execution_status"] != "rejected", **self._batch_view(batch))
+            self._res = dict(ok=batch["execution_status"] in ("running", "completed"), **self._batch_view(batch))
 
     def _batch_view(self, batch):
         return dict(self._public(batch), member_records=[self._public(self.actions[m]) for m in batch["members"]])
@@ -891,11 +1099,13 @@ class LineupLayer:
         bad = [r for r in recs if r["execution_status"] in ("rejected", "unsupported", "failed")]
         if bad and any(r["execution_status"] == "running" for r in recs):
             for r in recs:
-                if r["execution_status"] == "running" and r["op"] != "gripper":
+                if r["execution_status"] == "running":
                     self._stop(r, why=f"batch_member_failed:{bad[0]['call_id']}")
         if all(r["execution_status"] != "running" for r in recs):
             batch["execution_status"] = "completed" if not bad else "failed"
             batch["t_end"] = round(float(self.d.time), 4)
+        elif all(r["execution_status"] == "completed" or r.get("_ready") for r in recs):
+            batch["_ready"] = True
 
     @property
     def busy(self):
@@ -906,7 +1116,7 @@ class LineupLayer:
             self.odom.update()
         self.rob.step()
         self._k += 1
-        if self._k % 10:
+        if self._k % self._check:
             return
         for cid in list(self.order):
             r = self.actions[cid]
@@ -925,8 +1135,8 @@ class LineupLayer:
             return
         if cur["kind"] == "one":
             r = self.actions[cur["cid"]]
-            if r["execution_status"] != "running":
-                self._res = dict(ok=r["execution_status"] == "completed", **(self._batch_view(r) if "members" in r else self._public(r)))
+            if r["execution_status"] != "running" or r.get("_ready"):
+                self._res = dict(ok=r["execution_status"] in ("completed", "running"), **(self._batch_view(r) if "members" in r else self._public(r)))
                 self._cur = None
         elif cur["kind"] == "wait":
             ended = [i for i in cur["ids"] if i in self.actions and self.actions[i].get("execution_status") != "running"]
@@ -939,8 +1149,8 @@ class LineupLayer:
         d = self._done(r)
         if d is not None:
             st, why = d
-            if st == "failed" and why == "timeout":
-                self._stop(r, why="timeout")
+            if st == "failed":
+                self._stop(r, why=why)
             else:
                 r.update(execution_status=st, t_end=round(float(self.d.time), 4))
                 if why:
@@ -958,88 +1168,49 @@ class LineupLayer:
                 mr = self.actions.get(m, r)
                 if mr.get("execution_status") == "running":
                     self._stop(mr, why="tool_timeout")
-        self._res = dict(ok=False, error="tool timed out; the action was stopped")
+            if "members" in r:
+                self._batch_check(r)
+                r["stop_reason"] = "tool_timeout"
+            self._res = dict(ok=False, error="tool timed out; the action was stopped")
+        else:
+            self._res = dict(ok=False, error="tool timed out")
         self._cur = None
 
-    # ------------------------------------------------------------------ for grading and safety (framework internal, not given to the model)
+    # The G1 driver calibrates finger gaps from the opening posture.
     def _ee_world(self):
         t = float(self.d.time)
         if self._st_cache[0] != t:
             self._st_cache = (t, self.rob.state()["ee"])
         return self._st_cache[1]
 
-    def state(self):
-        v6 = np.zeros(6)
-        sp = 0.0
-        for b in self.link_bodies():
-            mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_BODY, b, v6, 0)
-            sp = max(sp, float(np.linalg.norm(v6[3:])))
-        ee = self._ee_world()
-        pos = next(iter(ee.values()))["pos"] if ee else list(self.d.xpos[self.rob.base_body])
-        return dict(holding=self._holding(), pos=[float(x) for x in pos], base=[float(x) for x in self.d.xpos[self.rob.base_body]], speed=sp)
-
-    def _pad_touch(self):
-        """Which geoms the finger pads of each hand touch in this step: {side: {geom: {pad body}}}. Computed once per simulation time."""
-        t = float(self.d.time)
-        if getattr(self, "_touch_t", None) == t:
-            return self._touch
-        out = {s: {} for s in self._pads}
-        for i in range(self.d.ncon):
-            c = self.d.contact[i]
-            g1, g2 = int(c.geom1), int(c.geom2)
-            for side, pads in self._pads.items():
-                if g2 in pads:
-                    out[side].setdefault(g1, set()).add(int(self.m.geom_bodyid[g2]))
-                elif g1 in pads:
-                    out[side].setdefault(g2, set()).add(int(self.m.geom_bodyid[g1]))
-        self._touch_t, self._touch = t, out
-        return out
-
-    def _obj_of_geom(self):
-        if getattr(self, "_g2o", None) is None:
-            self._g2o = {}
-            for o, rec in (self.b.objects if self.b is not None else {}).items():
-                for g in rec.get("geoms", []):
-                    self._g2o[int(g)] = o
-        return self._g2o
-
-    def _holding(self):
-        g2o = self._obj_of_geom()
-        held = set()
-        for side, touch in self._pad_touch().items():
-            per = {}
-            for g, bodies in touch.items():
-                o = g2o.get(g)
-                if o is not None:
-                    per.setdefault(o, set()).update(bodies)
-            held |= {o for o, bodies in per.items() if len(bodies) >= 2}
-        return sorted(held)
-
-    def geoms(self):
-        return list(self._geoms)
-
-    def holds(self, obj):
-        """At least 2 finger pad bodies of the same hand touch this object (framework internal, not given to the model)."""
-        return obj in self._holding()
-
-    def released(self, obj):
-        return not self.holds(obj)
-
-    def gripper_near(self, point, radius=0.3, max_speed=0.05):
-        p = np.asarray(point, float)
-        for side, e in self._ee_world().items():
-            if np.linalg.norm(np.asarray(e["pos"]) - p) < radius and self.state()["speed"] < max_speed:
-                return True
-        return False
-
     def capture_state(self):
         """The record of actions, as plain data. The drivers' internal state (targets, controller memory, the walking policy's history)
         is saved by the backend generically (harness/capture.py), not here."""
         if self.busy:
             raise RuntimeError("a checkpoint cannot be taken while a tool is executing")
-        return dict(actions=json.loads(json.dumps(_plain({k: self._public(v) for k, v in self.actions.items()}))), order=list(self.order), n=self._n)
+        state = dict(actions=json.loads(json.dumps(_plain({k: self._public(v) for k, v in self.actions.items()}))),
+                     order=list(self.order), n=self._n)
+        if self.rob.name == "tiago_dual":
+            wheels = self.rob.driver.wheel_dof
+            state["wheel_drag"] = [self.m.dof_frictionloss[wheels].tolist(), self.m.dof_damping[wheels].tolist()]
+        if self.rob.name == "rby1a":
+            # Free and impedance modes change these three model coefficients.
+            # Backend checkpoints save the driver's memory and force ranges.
+            state["position_servos"] = {
+                n: [float(self.m.actuator_gainprm[i, 0]), *self.m.actuator_biasprm[i, 1:3].tolist()]
+                for n, i in self.rob.driver.apos.items()
+            }
+        return state
 
     def restore_state(self, st):
         self.actions = {k: dict(v) for k, v in st.get("actions", {}).items()}
         self.order = list(st.get("order", []))
         self._n = int(st.get("n", 0))
+        if self.rob.name == "tiago_dual" and "wheel_drag" in st:
+            wheels = self.rob.driver.wheel_dof
+            self.m.dof_frictionloss[wheels], self.m.dof_damping[wheels] = st["wheel_drag"]
+        if self.rob.name == "rby1a":
+            for name, (gain, kp, kd) in st.get("position_servos", {}).items():
+                i = self.rob.driver.apos[name]
+                self.m.actuator_gainprm[i, 0] = gain
+                self.m.actuator_biasprm[i, 1:3] = kp, kd

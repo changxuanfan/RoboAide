@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h03-01
+  title: A look at today's bread
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h03-01
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-0c4be3b0-0a2f-52e7-a44c-39a056bffeb6
+  persona: P2
+  posture: h03-01
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-0c4be3b0-0a2f-52e7-a44c-39a056bffeb6
+  scene_state: h03-01
+  service: H03-01
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-0c4be3b0-0a2f-52e7-a44c-39a056bffeb6
+  base_seed: 60301
+  episodes: 1

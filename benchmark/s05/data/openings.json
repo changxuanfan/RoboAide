@@ -1,0 +1,4 @@
+{
+ "about": "Settled postures of the household members in S05's openings (S01 openings.json format: joints_deg per posture). Empty until the household child body (child) and the adult body are delivered; postures planned: desk (seated at the desk), bed (lying / sitting on the bed), standing, floor (sitting on the floor playing).",
+ "pending": ["desk", "bed", "standing", "floor"]
+}

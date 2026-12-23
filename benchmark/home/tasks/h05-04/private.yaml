@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h05-04
+  title: Drawing at the dining table
+  scene: home
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose: h05-04
+  class: general
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-76cd3db0-c5a3-5987-8fbc-29a8b20a8467
+  persona: child
+  posture: h05-04
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-76cd3db0-c5a3-5987-8fbc-29a8b20a8467
+  service: H05-04
+  scene_state: h05-04
+  setup:
+    settle_s: 0.7
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-76cd3db0-c5a3-5987-8fbc-29a8b20a8467
+  base_seed: 60504
+  episodes: 1

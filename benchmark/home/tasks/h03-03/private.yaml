@@ -1,0 +1,24 @@
+meta:
+  schema_version: 1
+  id: home-h03-03
+  title: Check both sinks
+  scene: home
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose: h03-03
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-d6901281-81b0-5ae7-afef-5a60b3a266fe
+  persona: P2
+  posture: h03-03
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-d6901281-81b0-5ae7-afef-5a60b3a266fe
+  scene_state: h03-03
+  service: H03-03
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-d6901281-81b0-5ae7-afef-5a60b3a266fe
+  base_seed: 60303
+  episodes: 1

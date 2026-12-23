@@ -1,0 +1,28 @@
+meta:
+  schema_version: 1
+  id: s03-s03-09
+  title: A closer look at the family photo
+  scene: s03
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 4.28
+    - 1.78
+    - 155
+    resident: old_person/sofa_rx@sofa_seat_0
+  class: care
+role_card:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d24ffb2-172e-5089-8002-288b8e4dc0b9
+  persona: P2
+  posture: empty
+initial_state:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d24ffb2-172e-5089-8002-288b8e4dc0b9
+  scene_state: empty
+  service: S03-09
+  setup:
+    settle_s: 0.98
+randomization:
+  canary: ROBOAIDE-PRIVATE-CANARY-7d24ffb2-172e-5089-8002-288b8e4dc0b9
+  base_seed: 50309
+  episodes: 1
