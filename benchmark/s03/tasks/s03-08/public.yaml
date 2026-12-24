@@ -1,5 +1,6 @@
-instruction: I'd like to talk to the first person on speed dial. Mute the TV first and leave the picture on.
-  Use the speakerphone and leave the call connected for me.
+instruction: I'd like to call the first person on speed dial and keep watching TV. Leave the picture on, but
+  don't let the other end hear it. Leave the remote handy so I can get the sound back later. Put the call on
+  speaker and I'll take it from there.
 opening: I'm on the sofa. The handset is in its cradle.
 tool_profile: standard
 observation: camera

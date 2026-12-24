@@ -1,6 +1,6 @@
-instruction: Please put the cloth shoes in the bedroom up on the shoe bench first. Move the bath stool that's
-  in the way to the spot where the shoes were. Then put the bag by the living room door on the entry bench.
-  Keep a light on along the way. I don't need a push.
+instruction: I'll wheel myself back to the living room. Put the cloth shoes in the bedroom up on the shoe bench,
+  then move the bath stool that's in the way to the spot the shoes came from. Put the bag by the living room
+  door on the entry bench. Leave some light along the way. No need to push me.
 opening: I'm in my wheelchair in the bathroom. I'll wait here while you clear the way.
 tool_profile: standard
 observation: camera

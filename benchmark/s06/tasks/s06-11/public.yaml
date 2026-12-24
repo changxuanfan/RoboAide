@@ -1,6 +1,6 @@
-instruction: Could you test the forehead thermometer in its dock? Show me an object reading first, then switch
-  to body mode and show me the low-temperature warning. Keep it pointed away from people. Leave the ear thermometer
-  alone.
+instruction: I keep mixing up the two settings on the forehead thermometer. Pick it up and show me the one for
+  objects, then switch back to the one for people. Try it once pointing into empty space, away from everyone.
+  Put it back in its stand for me.
 opening: I'm seated near the feeding cabinet. The thermometer display is dark.
 tool_profile: standard
 observation: camera

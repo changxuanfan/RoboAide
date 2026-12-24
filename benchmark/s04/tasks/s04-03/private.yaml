@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s04-s04-03
-  title: Pick up the things under my footrests
+  title: Find what fell under the footrests
   scene: s04
   split: dev
   scene_options:

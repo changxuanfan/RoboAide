@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h02-05
-  title: Make room to write about breakfast
+  title: Make room for my breakfast notes
   scene: home
   split: dev
   scene_options:

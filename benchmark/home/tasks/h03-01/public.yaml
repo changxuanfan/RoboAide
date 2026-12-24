@@ -1,6 +1,6 @@
-instruction: I'd like to see today's bread in the kitchen. If the cart's in the way, move it first. Release
-  both brakes and push me over in my wheelchair. Face me toward the bread on the table and lock both brakes
-  before you let go.
+instruction: I'd like to see today's bread in the kitchen. If the cart blocks the way, move it without unloading
+  it. Leave us a way back too. Wheel me over to face the bread on the table and set both brakes before letting
+  go.
 opening: I'm in my wheelchair on the living room side of the open kitchen doorway.
 tool_profile: standard
 observation: camera

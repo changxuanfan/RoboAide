@@ -1,6 +1,6 @@
-instruction: I'd like to keep listening to this program over lunch. Raise the kitchen radio antenna and tune
-  it to the same station as the big radio in the living room. Match its volume too. Then come back and turn
-  just the volume on the big one all the way down so the others can rest.
+instruction: I'd like to keep listening to this program in the kitchen. Put the kitchen radio's antenna up and
+  match the station and volume on the big radio here. Once the kitchen one picks it up, come back and turn this
+  one all the way down. Leave the little radio alone.
 opening: I'm on the living room sofa. There's also a small radio in the room.
 tool_profile: standard
 observation: camera

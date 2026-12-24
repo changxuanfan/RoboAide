@@ -1,5 +1,6 @@
-instruction: I want to reach for the spoon myself. My arm is out of the way now. Lower just the right armrest and bring
-  the spoon handle close to my fingertips. Leave the brakes on and keep my chair still.
+instruction: My arm's out of the way now. Lower the right armrest for me and bring the handle of the spoon just
+  in front of my fingertips. I'd like to pick it up myself. Leave the chair and the other armrest where they
+  are.
 opening: I'm at the table with my right arm extended. The spoon is on the far side.
 tool_profile: standard
 observation: camera

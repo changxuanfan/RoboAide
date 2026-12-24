@@ -1,7 +1,6 @@
-instruction: I can't reach the bottom drawer. Check whether the fridge light comes on when you open the door. Put the
-  milk upright in the lowest bin on the right door first to clear the mat. Move the wrapped rice dumpling from the top
-  freezer drawer to the bottom one and put the shumai in the top drawer. Close everything all the way without catching
-  any wrappers.
+instruction: I can only reach the top freezer drawer from here. Move the wrapped rice dumpling down a drawer
+  and put tomorrow's shumai in the space it leaves. Stand the milk in the lowest bin on the right door. Close
+  everything without catching any wrappers.
 opening: I'm at the table. The milk is on the mat and the shumai is on a plate.
 tool_profile: standard
 observation: camera

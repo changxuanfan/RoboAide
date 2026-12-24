@@ -1,6 +1,6 @@
-instruction: Please take the brush from my hand first and put it back on the low shower shelf. Move the stool
-  out of the way and park my empty wheelchair beside me. Set both brakes and leave me room to slide over.
-  I'll stay seated. Don't help me up.
+instruction: Take this brush from me and put it on the low shower shelf. I'd like to slide from the seat into
+  my wheelchair. Bring it alongside where I can get across and put both brakes on. I'll stay seated for now.
+  Don't pull me up.
 opening: I'm on the shower seat. My wheelchair is parked by the sink.
 tool_profile: standard
 observation: camera

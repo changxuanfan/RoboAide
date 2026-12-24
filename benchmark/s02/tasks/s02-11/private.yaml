@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-11
-  title: Slice an egg for one-handed eating
+  title: Slice the egg for breakfast
   scene: s02
   split: dev
   scene_options:

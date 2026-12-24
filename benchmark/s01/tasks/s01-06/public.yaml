@@ -1,6 +1,6 @@
-instruction: I'd like to take a nap. Turn on the little night-light down low first. Then switch off the main light
-  and the one on the headboard. If the floor lamp by the chair is on, turn that off too. Leave the entry light
-  on so I can see my way.
+instruction: I'm chilly. Set the radiator to its lowest heat setting. While it's still light, put the bed control
+  where I can reach it without changing the bed. I'd like just the little light down by my feet for my nap.
+  Leave the light at the door alone and don't let it go dark in between.
 opening: I'm lying in bed. The overhead lights are bright.
 tool_profile: standard
 observation: camera

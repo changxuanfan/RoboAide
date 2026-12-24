@@ -1,6 +1,6 @@
-instruction: It's my turn! Spin the cage and stop as soon as the first ball comes out. Hold it up so I can see the letter.
-  Find the row with the same letter and background color and put it in the first empty spot from the left. Leave the other
-  balls alone.
+instruction: My turn! Spin the cage and stop when one ball comes out. Hold it up so I can see it. Find the row
+  with the same letter and background color. Start from my left and put it in the first empty spot. Don't mix
+  up the balls we've played.
 opening: I'm watching the cage. We've already played a few rounds.
 tool_profile: standard
 observation: camera

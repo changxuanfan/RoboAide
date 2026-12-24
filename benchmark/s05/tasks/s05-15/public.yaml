@@ -1,6 +1,6 @@
-instruction: I want to mark a few things in the pink notebook with the white label. Put it at the foot of my bed on the
-  aisle side with the highlighter next to it. Don't leave the green notebook underneath. Then put the magnifying glass in
-  my right hand.
-opening: I'm holding out my hand. My notebooks are stacked together.
+instruction: I want to watch the little needle on my bedside radio. Put the magnifying glass in my right hand
+  first. Turn the radio on quietly and find a different station so I can see it move. Put it back on my station
+  before you switch it off.
+opening: I'm holding out my right hand.
 tool_profile: standard
 observation: camera

@@ -1,6 +1,6 @@
-instruction: Turn off the laundry sink first. Check the kitchen faucet too, shut it off if it's running and
-  close the cabinet underneath. Come back and close the washer door and detergent drawer. Leave the mesh bag
-  on top. Once you're back inside, close the glass balcony door.
+instruction: Turn off the laundry sink on the balcony first. I may have left the kitchen tap running too. If
+  it's already off, leave it alone. Close the doors under that sink. On your way back, make sure the laundry
+  sink has stopped running before you shut the glass door behind you.
 opening: I'm on the sofa near the balcony. I can hear water running.
 tool_profile: standard
 observation: camera

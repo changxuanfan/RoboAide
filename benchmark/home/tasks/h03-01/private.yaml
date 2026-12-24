@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h03-01
-  title: A look at today's bread
+  title: Wheel me over to see the bread
   scene: home
   split: dev
   scene_options:

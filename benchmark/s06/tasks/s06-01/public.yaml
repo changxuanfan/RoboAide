@@ -1,7 +1,6 @@
-instruction: I'm keeping my left hand on the baby. Please come around to my right. Check the cart for the pacifier
-  between the diapers and the jar of cream. Only if it's missing, try the top drawer of the feeding cabinet
-  and close it afterward. Please put the pacifier in my right hand. Leave the teething ring alone and don't
-  reach over the baby.
+instruction: I'm supporting the baby with my left hand. Would you find the pacifier? It's usually on the cart.
+  Try the top drawer of the feeding cabinet if it isn't there. Put it in my right hand with the part I can hold
+  toward me. Please don't reach across the baby.
 opening: I'm standing at the changing pad with my right palm open.
 tool_profile: standard
 observation: camera

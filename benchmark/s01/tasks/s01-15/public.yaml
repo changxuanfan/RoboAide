@@ -1,5 +1,6 @@
-instruction: Lock the breakfast table first. Please put just the roll in my right hand. Then leave one tangerine
-  on the plate the roll was on. Leave the egg and both bowls where they are.
-opening: I'm holding out my hand. There are two tangerines in the fruit bowl.
+instruction: There's still some water in my enamel mug with the lid. Add a little hot water from the flask with
+  the stopper. Leave room at the top. Put the mug well back on the cabinet away from the bed to cool, with its
+  lid beside it. Put both the stopper and the outer cap back on the flask.
+opening: I'm sitting in my wheelchair by the rolling table.
 tool_profile: standard
 observation: camera

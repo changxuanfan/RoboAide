@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h02-01
-  title: Take breakfast to the couch
+  title: Two breakfasts on the cart
   scene: home
   split: dev
   scene_options:

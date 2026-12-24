@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s04-s04-11
-  title: Bring me the two cases from the mirror cabinet
+  title: Bring the two cases in the same order
   scene: s04
   split: dev
   scene_options:

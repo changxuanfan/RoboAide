@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h05-05
-  title: A quiet story before bed
+  title: Borrow a story quietly
   scene: home
   split: dev
   scene_options:

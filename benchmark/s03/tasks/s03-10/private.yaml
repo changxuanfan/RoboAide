@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s03-s03-10
-  title: Set out two mahjong tiles
+  title: Set out a pair of mahjong tiles
   scene: s03
   split: dev
   scene_options:

@@ -1,6 +1,7 @@
-instruction: I'll have breakfast cold. First turn the microwave timer back to zero without starting it. Then bring me
-  the hardcover notebook from the coffee table and the white pencil with the blue end from the bedroom desk drawer. Move
-  my cup back and lay them out to the right of my placemat so I can write.
-opening: I'm sitting at the kitchen table. The microwave is off.
+instruction: I'll have breakfast cold. Cancel the microwave timer without starting it. Move the teacup beside
+  my placemat to the other side. I'd like my hardback notebook where the cup was. It's on the living room coffee
+  table. Put the white pencil with the blue end from my bedroom desk drawer on the notebook. Leave breakfast
+  out.
+opening: I'm sitting at the table with breakfast laid out.
 tool_profile: standard
 observation: camera

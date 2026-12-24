@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h01-05
-  title: Keep a flashlight handy tonight
+  title: Find the flashlight before lights out
   scene: home
   split: dev
   scene_options:

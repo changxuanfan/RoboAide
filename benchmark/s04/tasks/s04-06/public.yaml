@@ -1,6 +1,5 @@
-instruction: I've got a towel in one hand. Move the empty cup off the tray first. Get the wipes from the side
-  cabinet, open the pack and pull out just one. Set it on the dry tray on my right. Leave the lid up with
-  the opening facing me so I can get the next one myself.
+instruction: I've got a towel in one hand. Make room on the tray to my right and leave the cup somewhere steady.
+  Put one wipe on the tray. Leave the pack open toward me with the next wipe sticking out so I can pull it myself.
 opening: I'm seated and the shower is off. The tray is on the stool beside me.
 tool_profile: standard
 observation: camera

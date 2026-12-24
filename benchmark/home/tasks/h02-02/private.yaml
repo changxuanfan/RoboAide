@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h02-02
-  title: Help me read the oatmeal package
+  title: Read the oatmeal directions
   scene: home
   split: dev
   scene_options:

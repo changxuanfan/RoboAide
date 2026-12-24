@@ -1,6 +1,6 @@
-instruction: I'd like to make my own tea. Take the spoon from my hand and put it on the saucer first. Bring my old teacup
-  with the flowers back from the living room and put it next to the spoon. Test the electric kettle for me. Turn it off
-  as soon as the light comes on, and don't pour any water.
-opening: I'm at the kitchen table. There's water in the kettle and the lid is closed.
+instruction: I'd like to make my own tea in the old flowered cup from the living room. Take this spoon from
+  me. Set the cup on my saucer with the spoon alongside. Open the tea tin on the counter by the wall and leave
+  the lid where I can put it back. Leave the cookie tin alone.
+opening: I'm sitting at the kitchen table with a spoon in my hand.
 tool_profile: standard
 observation: camera

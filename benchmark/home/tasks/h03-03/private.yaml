@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h03-03
-  title: Check both sinks
+  title: Check the taps before closing up
   scene: home
   split: dev
   scene_options:

@@ -1,5 +1,5 @@
-instruction: Move the teething ring off the footstool first, then take the bamboo cup from my hand and stand
-  it where the ring was. Put the ring back in that same hand. Leave the sippy cup where it is.
+instruction: Could you swap this empty bamboo cup for the teething ring on the footstool? Stand the cup where
+  the ring was and put the ring in the hand that held the cup. Leave the sippy cup alone.
 opening: I'm sitting in the glider holding an empty cup in my right hand.
 tool_profile: standard
 observation: camera

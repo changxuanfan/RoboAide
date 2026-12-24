@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h04-03
-  title: Bring back my rinse cup
+  title: Rinse with my left hand
   scene: home
   split: dev
   scene_options:

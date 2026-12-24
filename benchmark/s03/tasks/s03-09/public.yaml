@@ -1,6 +1,6 @@
-instruction: I'd like to see the wide family photo from the sofa. Move the dish out of the way and stand the
-  photo up facing me. Close the cabinet when you're done. Rest the magnifier handle on my right palm with the
-  lens supported by the table.
+instruction: I'd like to see the wide family photo in the cabinet. Clear a spot and stand it up facing me on
+  the table. That magnifier's heavy. Rest its handle on my right palm with the table supporting the lens. Close
+  any cabinet doors you open.
 opening: I'm on the sofa with my right hand open.
 tool_profile: standard
 observation: camera

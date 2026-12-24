@@ -144,3 +144,43 @@ def test_liquid_corrections_reuse_only_exact_static_inputs(tmp_path, monkeypatch
     for change in (dict(z=2.), dict(rate_lps=.2), dict(name="shower")):
         other = {"liquid:shapes": [oil, dict(jet, **change)], "visible:lamp": True}
         assert lumen_assets._assembly_state(spec, other) is other
+
+
+def test_data90_request_revision_is_bound_to_both_complete_indexes(tmp_path, monkeypatch):
+    def encode(data):
+        return (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
+
+    path = tmp_path / "openings.json"
+    old = {"s01-01": dict(robot="g1", episode=0, sha256="before", layout="a" * 64)}
+    updated = {"s01-01": dict(old["s01-01"], sha256="after")}
+    current = {"s01-01": dict(sha256="after")}
+    path.write_bytes(encode(old))
+    monkeypatch.setattr(lumen_bundle, "_DATA90_OPENINGS", hashlib.sha256(encode(old)).hexdigest())
+    monkeypatch.setattr(lumen_bundle, "_CARE_OPENINGS", hashlib.sha256(encode(updated)).hexdigest())
+    assert lumen_bundle.read_openings(tmp_path, current) == updated
+    assert path.read_bytes() == encode(old)
+    with pytest.raises(ValueError, match="Unknown request revision"):
+        lumen_bundle.read_openings(tmp_path, {"s01-01": dict(sha256="unknown")})
+    with pytest.raises(ValueError, match="opening list"):
+        lumen_bundle.read_openings(tmp_path, {})
+    # Other packs go through the ordinary per-request identity check.
+    old["s01-01"]["layout"] = "b" * 64
+    path.write_bytes(encode(old))
+    assert lumen_bundle.read_openings(tmp_path, current) == old
+
+
+def test_installed_openings_match_each_catalog_request():
+    from pathlib import Path
+
+    from roboaide import catalog
+
+    folder = Path(paths.ASSETS) / "visual"
+    if not (folder / "openings.json").is_file():
+        pytest.skip("requires installed visual openings")
+    entries = lumen_bundle.read_openings(folder)
+    rows = catalog.requests()
+    assert set(entries) == {row["id"].lower() for row in rows}
+    for row in rows:
+        entry = entries[row["id"].lower()]
+        assert entry == dict(lumen_bundle._identity(row), layout=entry["layout"])
+        assert (folder / "layouts" / (entry["layout"] + ".json.zst")).is_file()

@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s04-s04-06
-  title: Leave me one wipe
+  title: Leave the next wipe ready
   scene: s04
   split: dev
   scene_options:

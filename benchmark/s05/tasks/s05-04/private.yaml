@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s05-s05-04
-  title: Save a spot for the doll family
+  title: Move the doll family in
   scene: s05
   split: dev
   scene_options:

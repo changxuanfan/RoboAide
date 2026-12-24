@@ -1,6 +1,6 @@
-instruction: I'm worried the diaper pail isn't closing all the way. Move the loaded cart aside and use just
-  the pedal to open the pail. Hold it a moment, then let go so I can see whether the lid closes on its own.
-  Park the cart next to the pedal, clear of it.
+instruction: The cart's right in front of the diaper pail. Move it to the side without unloading it so I can
+  get my foot to the pedal. Try the pedal just once and let go. I'd like to see the lid close on its own without
+  anyone pushing it down.
 opening: I'm watching from the glider. The cart is in front of the pail.
 tool_profile: standard
 observation: camera

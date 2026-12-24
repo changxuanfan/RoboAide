@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-01
-  title: Get the rice cooker ready for later
+  title: Get the rice cooker ready
   scene: s02
   split: dev
   scene_options:

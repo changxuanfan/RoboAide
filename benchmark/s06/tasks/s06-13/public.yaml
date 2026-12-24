@@ -1,5 +1,6 @@
-instruction: Please put the lid on the empty porcelain cup and turn the handle toward me. Then put just the
-  empty bamboo cup upright in my right hand.
+instruction: Put the lid back on the porcelain cup on the side table, with the handle toward me. That frees
+  up a spot where the lid was. Stand the bamboo cup from the footstool there, open end up. I'd like to be able
+  to pick up either cup without moving the other.
 opening: I'm sitting by the side table. The bamboo cup is on the footstool.
 tool_profile: standard
 observation: camera

@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h03-02
-  title: Keep listening over lunch
+  title: Keep my program on over lunch
   scene: home
   split: dev
   scene_options:

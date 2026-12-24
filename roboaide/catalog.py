@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / 'benchmark'
 # Updated by tools/rebuild_catalog.py after checking the source requests.
-INDEX_SHA256 = '75f92c48949ba5d07ea113479e29265b29a0f00ae54cae4ed882e8e82aaa5081'
+INDEX_SHA256 = '7188d838d781a3b963d8df30db9628feafef4b889621bfa6ea35a4940dc903a1'
 
 
 def services():

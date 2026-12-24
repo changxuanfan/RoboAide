@@ -1,6 +1,6 @@
-instruction: I only want the soft hearing aid case and the long glasses case sitting next to each other in
-  the mirrored cabinet. Move the lotion aside and put both cases side by side in front of me. Leave them closed
-  and shut the cabinet. Don't touch the case by the medicine bottle.
+instruction: The soft hearing aid case beside the long glasses case in the mirrored cabinet is mine. Leave the
+  one by the medicine bottle. Put my two cases on the dry counter in front of me, in the same left-to-right
+  order they were on the shelf. Leave them shut and close the cabinet.
 opening: I'm sitting at the sink. There's lotion on the dry part of the counter.
 tool_profile: standard
 observation: camera

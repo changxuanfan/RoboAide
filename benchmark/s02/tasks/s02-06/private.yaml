@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-06
-  title: Test the new water filter
+  title: Check the new water filter
   scene: s02
   split: dev
   scene_options:

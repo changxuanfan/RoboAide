@@ -1,6 +1,6 @@
-instruction: I'd like my tea in the bedroom. Take the tray by the kitchen cabinet to the living room. Put the lid on
-  the little teapot and carry it and an empty cup on the tray to my bedside. Lock the rolling table before you set the
-  tray on it. Leave the cup empty.
+instruction: I'd like my tea by the bed later. Use the empty kitchen tray for the little teapot in the living
+  room. Put its lid on and bring it with an empty cup. Make room on the bedside table if you need to and make
+  sure it won't roll before you set the tray down. Don't spill the tea or pour it yet.
 opening: I'm in the kitchen. There's a little cool tea in the pot in the living room.
 tool_profile: standard
 observation: camera

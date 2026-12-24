@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-08
-  title: Bring breakfast on the cart
+  title: Top up the electric kettle
   scene: s02
   split: dev
   scene_options:

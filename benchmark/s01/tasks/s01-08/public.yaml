@@ -1,6 +1,6 @@
-instruction: My hand's tired. Please take the finger clip from my palm and put it in the tray. Set one tissue
-  by my right hand. My caregiver will need the thermometer later, so just open the top drawer to show her where
-  it is. Leave it in there.
+instruction: Put this finger clip back on the tray, please. I'd like to wipe that hand. Could you lay a single
+  tissue over it? My caregiver will need the thermometer soon, so leave its drawer open with the thermometer
+  inside.
 opening: I'm in my wheelchair. The clip is resting in my palm.
 tool_profile: standard
 observation: camera

@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s06-s06-12
-  title: A seat for folding laundry
+  title: A place to sit and fold laundry
   scene: s06
   split: dev
   scene_options:

@@ -1,5 +1,6 @@
-instruction: Please take this tangerine from my hand and put it in the fruit bowl. Lock the rolling table before
-  you put my covered cup of water on it, close to my right hand. I'd like to pick it up myself.
+instruction: Take this tangerine from me and put it on the little dish on my tray, the one with the spoon. The
+  spoon can go alongside. Put the bread roll in the hand that held the tangerine. Bring the flip-top cup from
+  my nightstand to the little table within reach, with the lid shut.
 opening: I'm in my wheelchair. My cup is on the nightstand.
 tool_profile: standard
 observation: camera

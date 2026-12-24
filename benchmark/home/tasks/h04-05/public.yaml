@@ -1,6 +1,6 @@
-instruction: I'd like to read here on the dry side of the bathroom. Get the newspaper under the hat in the
-  bedroom and put the hat back. Bring the magnifier from the living room too. Move the tissues from the bath
-  stool to the low shelf, then lay the paper and magnifier together on the stool with the handle toward me.
+instruction: I'll sit here a little longer. Get the newspaper under the hat in my bedroom and put the hat back
+  where it was. Bring the magnifier from the living room too. Clear the dry stool so you can spread the paper
+  out for me. Leave the handle facing me and the print clear.
 opening: I'm seated in the bathroom. There are two newspapers in the bedroom.
 tool_profile: standard
 observation: camera

@@ -1,6 +1,7 @@
-instruction: I'm about to change the baby. Check inside the wipes warmer and close the lid. If there are wipes
-  in it, turn it on. If it's empty, leave it off. Then bring a pack of dry tissues from the entryway and set
-  it beside the warmer, clear of the lid and the changing pad.
+instruction: I can't remember if there are wipes in the warmer. Look inside and only turn it on if there are
+  some left. Bring a pack of dry tissues from the entryway. If there are wipes, put the tissues beside the warmer
+  where I can still lift the lid with one hand. If it's empty, leave the tissues right by my hand instead. Keep
+  the changing pad clear.
 opening: I'm standing in the nursery. The warmer is on the changing table.
 tool_profile: standard
 observation: camera

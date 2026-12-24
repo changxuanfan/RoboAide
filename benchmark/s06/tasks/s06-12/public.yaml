@@ -1,5 +1,6 @@
-instruction: I want to sit down and fold laundry. Lock the glider first and move the footstool out of the way.
-  Put the full basket where I can reach it with my right hand once I sit down. Leave the pillow where it is.
+instruction: I'd like to sit in the glider and fold laundry. Lock it for me and clear the seat and the space
+  for my feet. Leave the cushion. Put the whole basket on my right as I'll be sitting, close enough to reach
+  without blocking my way into the chair.
 opening: I'm standing. The glider is empty, and a basket of clean clothes is in the aisle.
 tool_profile: standard
 observation: camera

@@ -1,6 +1,6 @@
-instruction: I'm getting ready to go out. You can use 1962 to open the lockbox by the door. Take the key out
-  of the box and put it in the basket with my coin purse. Lock the box again, scramble the numbers and turn
-  the basket handle toward me. Leave the spare key on the tray alone.
+instruction: I'm going out. Leave the spare here and take just the key in the lockbox. The combination is 1962.
+  Put the key and my coin purse in the basket with the handle toward me. Lock the box again and don't leave
+  the numbers showing my code.
 opening: I'm on the entry bench with the basket beside me.
 tool_profile: standard
 observation: camera

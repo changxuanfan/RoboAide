@@ -1,6 +1,5 @@
-instruction: I want to decide when to start the wash. Take the mesh bag from my hand and lay it on top of the
-  washer. Close the detergent drawer and the door, then select Quick Wash 15 so I can see the time. Don't press
-  start.
+instruction: Take this mesh bag and put it on top of the washer. It isn't going in today. Get the machine ready
+  so all I have to do is press Start. I'd like the fifteen-minute quick wash. I'll decide when to run it.
 opening: I'm seated in the laundry area with an empty mesh bag.
 tool_profile: standard
 observation: camera

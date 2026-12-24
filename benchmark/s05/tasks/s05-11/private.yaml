@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s05-s05-11
-  title: A puppet show by the window
+  title: A show by the window
   scene: s05
   split: dev
   scene_options:

@@ -1,5 +1,6 @@
-instruction: I want to read the poetry book that's closed. Open it to the first two pages and aim the reading light at them.
-  Then turn off the bright bedside lamp. Keep my night-light on the whole time and leave the other book alone.
+instruction: I want to read the poetry book that's closed. Open the cover and turn just the first page for me.
+  That bedside lamp hurts my eyes. Switch to the little reading light so I can still see the pages the whole
+  time. Leave my night-light on and the other book alone.
 opening: I'm beside my bed. The bedside lamp is in my eyes.
 tool_profile: standard
 observation: camera

@@ -1,6 +1,6 @@
-instruction: Would you check my mailbox? Use the key on the tray closest to the door. If the top piece of mail
-  is a pickup notice, put it in the rack by the door. If it's a bill, leave the mail just as it is. Lock the
-  mailbox and the front door again and put the key back.
-opening: I'm on the entry bench. There are two tagged keys on the tray.
+instruction: I can't go out today. Could you check the top piece of mail for me? Use the key on the tray nearest
+  the door. A pickup notice goes in the rack, but if it's a bill leave it inside. Don't look underneath. Lock
+  the mailbox and the front door again and put the key back.
+opening: I'm on the entry bench. The mail hasn't been sorted yet.
 tool_profile: standard
 observation: camera

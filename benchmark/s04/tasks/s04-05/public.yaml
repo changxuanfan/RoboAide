@@ -1,6 +1,6 @@
-instruction: Please move the sealed tissues from the cleaning cupboard to the low shelf by the door. Put the
-  lotion that's there now on the dry counter. Put the cleaning brush, sponge and little rinse pitcher where
-  the tissues were, then close the cupboard. Leave the medicine alone.
-opening: I'm sitting near the door. The cleaning supplies are on the counter.
+instruction: The dial seemed to stick when I got off the scale. Set it on a dry, hard patch of floor where I
+  can see the dial, clear of the mat. Press down and take all the weight off so I can see the needle come back.
+  Put it back where it was when you're done.
+opening: I'm sitting near the bathroom door.
 tool_profile: standard
 observation: camera

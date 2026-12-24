@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s01-s01-03
-  title: Check my hearing aids before handing me the phone
+  title: Let me make the call
   scene: s01
   split: dev
   scene_options:

@@ -1,6 +1,7 @@
-instruction: I'm ready for a nap. Take the pencil from my hand and put it back on the table. Leave my stopwatch and goggles
-  on the bench in the front hall. When you come back, turn on my star projector. Wait until it lights up before you turn
-  off the ceiling light. Leave my night-light on.
+instruction: I don't want to forget my swimming things tomorrow. Take my pencil and leave it on the table. Put
+  my goggles and race timer together on the entry bench so I can see the timer face. My everyday watch stays
+  here. When you get back, switch to the star light. Wait for the stars before turning off the big light. Leave
+  my night-light on.
 opening: I'm by the table with a pencil in my right hand.
 tool_profile: standard
 observation: camera

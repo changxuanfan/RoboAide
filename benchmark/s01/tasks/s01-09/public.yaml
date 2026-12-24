@@ -1,6 +1,6 @@
-instruction: Mute the TV before switching to channel two, and leave the volume setting alone. Put the TV remote
-  back in its holder. Leave the other remote on the desk under the air conditioner without pressing any of its
-  buttons.
-opening: I'm in my wheelchair watching channel one. Both remotes are on the rolling table.
+instruction: Use the remote next to the air conditioner remote to put on channel two. Keep the TV quiet through
+  the change and leave it muted. I'd like my usual volume when I turn the sound back on. Put the TV remote back
+  in its holder and leave the other one alone.
+opening: I'm watching channel one from my wheelchair. There are two remotes on the rolling table.
 tool_profile: standard
 observation: camera

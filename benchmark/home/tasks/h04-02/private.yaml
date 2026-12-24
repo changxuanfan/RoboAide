@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h04-02
-  title: Find my coin purse under the keys
+  title: Find my purse under the key hook
   scene: home
   split: dev
   scene_options:

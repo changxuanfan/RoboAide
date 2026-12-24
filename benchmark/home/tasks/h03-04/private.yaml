@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h03-04
-  title: A handbell by the bed
+  title: Leave the bell where I can reach it
   scene: home
   split: dev
   scene_options:

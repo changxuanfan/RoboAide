@@ -12,7 +12,7 @@
 
 **120 tasks in one home** · 90 single-room · 30 cross-room · 40 per robot
 
-[Browse the six rooms](docs/benchmark.md#room-guide) · [120 requests on Hugging Face](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/data90/__benchmark__/requests-v3/requests.jsonl) · [Get started](#run-the-public-version) · [Workshop](workshop/README.md)
+[Browse the six rooms](docs/benchmark.md#room-guide) · [120 resident requests](benchmark/requests.json) · [Get started](#run-the-public-version) · [Workshop](workshop/README.md)
 
 The animation shows staged scenes, not agent runs. The blue and amber overlays show selected collision shapes, not forces. The six room comparisons omit people from the collision views.
 
@@ -20,7 +20,7 @@ The animation shows staged scenes, not agent runs. The blue and amber overlays s
 
 In [S05-07](benchmark/s05/tasks/s05-07/public.yaml), a child asks for help reaching a basketball.
 
-> I want to get my basketball myself. If the hippo's in the way, put it back at the foot of my bed. Put the excavator in the basket and slide open just the closet door closest to the dollhouse. Leave me enough room to get the ball out.
+> I want to get my basketball out myself! Open just the closet door by the dollhouse. Put the digger back in the basket. If the hippo's in the way, move it to the foot of my bed. Otherwise leave it there. Make room for me to get the ball out.
 
 The child wants to take the ball out independently. Watch how the robot leaves the closet and the space in front of it. The game in the animation is a separate scene.
 
@@ -28,7 +28,7 @@ The child wants to take the ball out independently. Watch how the robot leaves t
 
 In [H06-01](benchmark/home/tasks/h06-01/public.yaml), a mother asks for help getting the nursery ready for a nap.
 
-> It's nap time. Turn on the white noise first, then take the bird rattle to the entryway bench. Leave it at the end farthest from the nursery door. Keep the crib rail up and don't swing the toy over the baby, even when you turn around.
+> The baby's settling down. Switch on the white noise, then take the little bird rattle from the mat to the entry bench. Leave it in plain sight at the end farthest from the nursery door. Leave the bunny here and the rail up. Don't carry anything over the baby.
 
 ![A bird rattle on the nursery mat and tissues near the entry in an illustrative setup.](docs/media/readme/nap.jpg)
 
@@ -97,7 +97,7 @@ python3 -m roboaide.catalog --show S02-10
 python3 -m roboaide.catalog --show H06-01
 ```
 
-`--check` verifies the files and robot counts. `--show` prints the robot, opening and request. To work with just the text, [download the JSONL table](docs/benchmark.md#download-the-request-table).
+`--check` verifies the files and robot counts. `--show` prints the robot, opening and request. To work with just the text, [export the JSONL table](docs/benchmark.md#export-the-request-table).
 
 To try the recording workflow, [run a local action script](docs/offline.md) and inspect the saved timeline. A completed run means the recording closed. A reviewer decides what the robot accomplished.
 

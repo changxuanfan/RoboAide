@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s01-s01-09
-  title: Watch channel two quietly
+  title: Change channels quietly
   scene: s01
   split: dev
   scene_options:

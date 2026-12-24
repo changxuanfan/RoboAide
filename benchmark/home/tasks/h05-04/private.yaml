@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h05-04
-  title: Drawing at the dining table
+  title: A drawing place at the kitchen table
   scene: home
   split: dev
   scene_options:

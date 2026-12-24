@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h04-04
-  title: Clear the way to the living room
+  title: Clear my way back to the living room
   scene: home
   split: dev
   scene_options:

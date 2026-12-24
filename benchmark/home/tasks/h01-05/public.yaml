@@ -1,6 +1,6 @@
-instruction: I'm worried I won't find my flashlight tonight. Check the entry console first. If it isn't there,
-  look on the bathroom stool. Bring it back and leave it by my right hand. Turn on the low night-light before
-  you switch off the main light.
+instruction: I'm worried I won't find my flashlight tonight. Look on the entry table first, then on the bathroom
+  stool if it isn't there. Bring it back and leave it where I can reach it from bed and it won't roll off. Once
+  it's safe, switch to the little night-light without leaving me in the dark.
 opening: I'm sitting on the edge of my bed. The main light is on.
 tool_profile: standard
 observation: camera

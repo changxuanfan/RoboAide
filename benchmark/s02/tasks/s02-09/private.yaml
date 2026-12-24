@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-09
-  title: Check Tuesday's pill compartment
+  title: Tuesday's compartment
   scene: s02
   split: dev
   scene_options:

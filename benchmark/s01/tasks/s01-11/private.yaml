@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s01-s01-11
-  title: Wheel me over to the family photo
+  title: A better view of the family photo
   scene: s01
   split: dev
   scene_options:

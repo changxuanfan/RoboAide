@@ -1,6 +1,5 @@
-instruction: My therapist wants me to watch the needle on the grip gauge. Lock the rolling table first, then
-  move the notebook out of the way and leave it handy. Show me one squeeze and release. Leave the dial facing
-  me and don't reset the peak marker.
+instruction: I want to learn how to keep track of my grip. Give the gauge one squeeze and let go. Turn the dial
+  toward me so I can write down the highest reading. Please don't clear it.
 opening: I'm sitting next to the rolling table.
 tool_profile: standard
 observation: camera

@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s05-s05-01
-  title: Count the corners
+  title: Finish my little square
   scene: s05
   split: dev
   scene_options:

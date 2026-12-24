@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h04-05
-  title: Bring me the paper and magnifier
+  title: A dry place to read
   scene: home
   split: dev
   scene_options:

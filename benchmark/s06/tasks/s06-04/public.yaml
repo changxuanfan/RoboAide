@@ -1,5 +1,6 @@
-instruction: The baby's asleep. Please turn on the white noise and close the south curtains. Leave the east
-  ones alone. Turn up the moon lamp before you turn off the floor lamp.
+instruction: The baby's asleep. Turn on the white noise first and close the curtains opposite the changing table.
+  Leave the side window as it is. I'd like the moon lamp a little brighter in place of the floor lamp. Don't
+  let the room go dark in between.
 opening: I'm sitting in the glider. The baby is in the crib.
 tool_profile: standard
 observation: camera

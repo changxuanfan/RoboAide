@@ -1,5 +1,6 @@
-instruction: Move the tea tins and the package of tea from the top shelf of the cart to a dry counter. Put my breakfast
-  roll in the bowl and wheel it over to the table with a spoon. Leave everything on the lower shelves.
-opening: I'm sitting at the table. The roll, bowl and spoon are on the peninsula.
+instruction: That aluminum kettle is too heavy for me. See if there's water in it. If there is, add a little
+  to the electric kettle, leaving room at the top. Put both lids back. Only if you've added water, try the electric
+  kettle and switch it off as soon as the light comes on. No need to boil it.
+opening: I'm sitting at the kitchen table.
 tool_profile: standard
 observation: camera

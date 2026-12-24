@@ -1,6 +1,6 @@
-instruction: Please take the brush from my hand first and put it on the dry counter. My coin purse is the
-  one right under the key hook in the bedroom. Bring it back and put it in the top vanity drawer where I keep
-  the brush, then close the drawer. Leave the purse shut.
-opening: I'm seated in the bathroom. There are two coin purses on the bedroom shoe bench.
+instruction: Take this brush from me and put it on the dry counter. The coin purse on the bedroom shoe bench
+  right under the key hook is mine. Bring it back and tuck it into the top vanity drawer. Close the drawer without
+  catching the purse. Leave the brush out and the purse shut.
+opening: I'm seated in the bathroom with a brush in my hand.
 tool_profile: standard
 observation: camera

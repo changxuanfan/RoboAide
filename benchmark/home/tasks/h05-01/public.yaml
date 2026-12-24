@@ -1,6 +1,6 @@
-instruction: I can't reach the faucet on the balcony. Could you take my little watering can out there and give just the
-  pothos in the clay saucer a little water? Turn off the faucet, put the can on the bottom garden shelf, and keep the doorway
-  clear.
+instruction: I can't reach the tap on the balcony. Take my little watering can there for some water and give
+  just the pothos with the clay saucer a drink. The others have had theirs. Turn the tap off and leave the can
+  on the bottom plant shelf, clear of the door.
 opening: I'm just inside my room. My watering can is empty.
 tool_profile: standard
 observation: camera

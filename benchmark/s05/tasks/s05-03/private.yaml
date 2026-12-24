@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s05-s05-03
-  title: Help me draw a right angle
+  title: Make the short side longer
   scene: s05
   split: dev
   scene_options:

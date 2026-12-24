@@ -1,5 +1,5 @@
-instruction: I can only use my right hand today. Hold the slicer steady and slice the hard-boiled egg in it. Put the
-  slices on the small plate by my right hand and point the spoon handle toward me. Keep the slicer clear of my arm.
+instruction: Please use the egg slicer and put all the slices on the little plate on my right. Don't leave any
+  in the slicer. Turn the spoon handle my way and keep the slicer clear of my arm when I reach for the plate.
 opening: I'm at the table. The peeled egg is in the slicer and the spoon is separate from the plate.
 tool_profile: standard
 observation: camera

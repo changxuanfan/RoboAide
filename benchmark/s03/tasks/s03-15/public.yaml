@@ -1,6 +1,6 @@
-instruction: I'm on the balcony and I'd like to walk back inside later. Put the things in front of my feet
-  up on the plant shelf first. Fit the cane sections together and lay the cane flat across the two stools on
-  my right, handle toward me. Don't lean it against the wall.
+instruction: I'm going to walk in from the balcony later. Put the two things by my feet on the plant shelf.
+  Fit my folding cane together and rest it across the two stools on my right, one end on each, with the handle
+  toward me. Don't lean it on the wall.
 opening: I'm seated beside the folded cane.
 tool_profile: standard
 observation: camera

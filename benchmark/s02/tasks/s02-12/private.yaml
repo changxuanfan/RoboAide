@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-12
-  title: Clear my route to the sink
+  title: Room to turn on the way to the sink
   scene: s02
   split: dev
   scene_options:

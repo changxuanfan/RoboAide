@@ -1,6 +1,6 @@
-instruction: I'm eating with my left hand today. First take the spoon from my right hand. Slide the bowl of shumai over
-  to my left without lifting it, then put the spoon by my left hand with the handle toward me. Please don't touch the
-  food.
+instruction: My right hand's giving me trouble today. Take the spoon from me and slide the bowl of shumai over
+  to my left. Keep it on the table and don't touch the food. Leave the spoon on my left with the handle toward
+  me.
 opening: I'm seated at the table with the spoon resting in my palm. There's an empty bowl nearby.
 tool_profile: standard
 observation: camera

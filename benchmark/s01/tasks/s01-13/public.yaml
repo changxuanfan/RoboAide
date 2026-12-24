@@ -1,5 +1,5 @@
-instruction: Please close both heavy curtains all the way first. Then raise both arms of the commode chair and
-  lift the lid and seat so I can take a look. Leave the bucket and its own lid alone.
+instruction: I'd like to see whether the little bucket in the commode is covered. People can see in, so close
+  the curtains first. Fold the arms up and lift the outer lid for me. Leave the bucket and its own lid alone.
 opening: I'm in the armchair. The curtains are open.
 tool_profile: standard
 observation: camera

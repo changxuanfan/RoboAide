@@ -271,12 +271,36 @@ def _identity(row):
     return dict(robot=row["robot"], episode=row["ordinal"], sha256=row["sha256"])
 
 
+# The revised requests use the same 120 physical setups and layouts as data90.
+# Pin both complete indexes so future edits still require a new opening index.
+_DATA90_OPENINGS = "77e73d194aced571a5ec30dfc068a59b0cee1cd6c2c416c5d2cff63c12f823b3"
+_CARE_OPENINGS = "4ed0ba5e3038404d8e5e886f4b27a77c8dbeb9bd1616a32d97da48fa2d339f8d"
+
+
+def read_openings(folder, rows=None):
+    """Read the installed release index without modifying the shared scene pack."""
+    payload = (folder / "openings.json").read_bytes()
+    index = json.loads(payload)
+    if hashlib.sha256(payload).hexdigest() != _DATA90_OPENINGS:
+        return index
+
+    if rows is None:
+        rows = {row["id"].lower(): row for row in catalog.requests()}
+    if rows.keys() != index.keys():
+        raise ValueError("The data90 opening list differs from the request catalog")
+    revised = {key: dict(entry, sha256=rows[key]["sha256"]) for key, entry in index.items()}
+    encoded = (json.dumps(revised, sort_keys=True, indent=2) + "\n").encode()
+    if hashlib.sha256(encoded).hexdigest() != _CARE_OPENINGS:
+        raise ValueError("Unknown request revision for data90. Rebuild the visual opening index.")
+    return revised
+
+
 def _selection(plan):
     # The authoring index selects what to *prepare*. At runtime the live
     # opening's resolved layout key must independently select the same files.
     root = Path(paths.ASSETS) / "visual"
-    index = json.loads((root / "openings.json").read_bytes())
     rows = {row["id"].lower(): row for row in catalog.requests()}
+    index = read_openings(root, rows)
     result = {}
     for raw, episodes in plan:
         for episode in episodes:

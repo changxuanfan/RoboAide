@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s02-s02-07
-  title: Stop the tea from steeping
+  title: Stop the tea steeping
   scene: s02
   split: dev
   scene_options:

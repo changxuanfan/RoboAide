@@ -1,6 +1,6 @@
-instruction: I want to move the family in myself. Open both doors and set up the upstairs rooms. On the left, put the little
-  lamp in back with space for the family to its right, and the couch in front. On the right, put the sink in back and the
-  table in front. Leave the family just outside the doors for me.
+instruction: Help me set up the upstairs rooms! In the left one, put the lamp behind the couch and leave space
+  to the right of the lamp for the family. In the other room I want the table near the door and the sink behind
+  it. Open both doors and leave the little people outside. I'll move them in.
 opening: I'm facing the dollhouse. The furniture is spread out around the room.
 tool_profile: standard
 observation: camera

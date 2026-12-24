@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s03-s03-12
-  title: Check the filter and switch to heat
+  title: Check the filter before switching heaters
   scene: s03
   split: dev
   scene_options:

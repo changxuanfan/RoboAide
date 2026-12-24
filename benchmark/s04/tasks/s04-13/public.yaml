@@ -1,6 +1,6 @@
-instruction: Please take the brush from my hand and put it back on the low shelf. You can test the shower
-  call cord today. Pull it once and wait for the light to come on, then reset the call. Leave the end hanging
-  free of the grab bar.
+instruction: I'm worried I can't reach the shower call cord sitting down. Take this brush and put it on the
+  low shelf. We've arranged one test today. If the light comes on, reset it. If it doesn't, don't pull again.
+  Leave the end where I can reach it with the hand that held the brush.
 opening: I'm sitting on the shower seat. The call panel is idle.
 tool_profile: standard
 observation: camera

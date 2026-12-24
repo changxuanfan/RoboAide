@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h06-03
-  title: Dry tissues and warm wipes
+  title: Check the warmer before bringing tissues
   scene: home
   split: dev
   scene_options:

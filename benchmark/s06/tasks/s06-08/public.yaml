@@ -1,6 +1,6 @@
-instruction: Take the bamboo cup out first and run a little room-temperature water into the drip tray to rinse
-  the spout. Stop the water and check that the child lock is still on. Then hand me the same empty cup in my
-  right hand. I'll fill it myself.
-opening: I'm seated with my right palm open. The cup is under the spout.
+instruction: Please move the bamboo cup from under the spout. Run a little room-temperature water into the drip
+  tray to rinse the spout. Leave the child lock alone. When the water stops, put the empty cup back with its
+  opening under the spout. I'll fill it myself.
+opening: I'm sitting near the water dispenser.
 tool_profile: standard
 observation: camera

@@ -1,5 +1,6 @@
-instruction: I want to get my basketball myself. If the hippo's in the way, put it back at the foot of my bed. Put the excavator
-  in the basket and slide open just the closet door closest to the dollhouse. Leave me enough room to get the ball out.
+instruction: I want to get my basketball out myself! Open just the closet door by the dollhouse. Put the digger
+  back in the basket. If the hippo's in the way, move it to the foot of my bed. Otherwise leave it there. Make
+  room for me to get the ball out.
 opening: I'm facing the closet. There are toys on the floor.
 tool_profile: standard
 observation: camera

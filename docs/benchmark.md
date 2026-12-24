@@ -2,16 +2,23 @@
 
 The [request index](../benchmark/requests.json) lists one record per task. Each record pairs the resident’s **instruction** with an **opening**, a short description of the situation at the start. The opening tells you what is there. It does not grant permission to use everything in the room.
 
-## Download the request table
+## Export the request table
 
-The [Hugging Face table](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/data90/__benchmark__/requests-v3/requests.jsonl) contains the same 120 rows as the public index, one JSON object per line. Use `id` to [join the records](#work-with-the-index). Each row gives the resident request, its opening, scene, robot, tool profile, number of starts and selected opening. Optional fields describe the observation mode, scene and house rules. The `file` path is relative to `benchmark/` and `sha256` identifies its public YAML file.
+Use the index in the same checkout as the simulator. The 120 revised Everyday Care requests reuse the fixed data90 openings and robot assignments. The original data90 request table on Hugging Face contains earlier wording. When comparing runs, record both the source revision and the public file digest. Matching task IDs alone do not establish that two requests were identical.
 
-To download just the table from a fixed revision, use a new directory with `curl` and `sha256sum`:
+To export the current public requests as UTF-8 JSON Lines, run this from the repository root.
 
 ```bash
-curl -fL 'https://huggingface.co/datasets/fanchangxuan/roboaide-assets/resolve/data90/__benchmark__/requests-v3/requests.jsonl' -o requests.jsonl
-printf '%s  requests.jsonl\n' '786e0000c0c24f3e35a18b30405b88be31b2f6ef8f1a124824bd18bdfe0a4326' | sha256sum -c -
+python3 - <<'PYTHON' > requests.jsonl
+import json
+from roboaide.catalog import requests
+
+for row in requests():
+    print(json.dumps(row, ensure_ascii=False))
+PYTHON
 ```
+
+Use `id` to [join the records](#work-with-the-index). The `file` path is relative to `benchmark/` and `sha256` identifies its public YAML file.
 
 ## Room guide
 

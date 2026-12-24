@@ -1,5 +1,6 @@
-instruction: I'm getting ready to stand up. Put the toys on the empty end of the bench first. Bring the walker
-  around with the handles toward me, lock both brakes and flip the seat up. Leave the basket attached.
+instruction: I'd like to stand up using my walker. Put the toys by my feet on the empty end of the bench and
+  bring the walker into the space they leave. Make sure it won't roll and the seat won't catch my legs. Keep
+  the basket on.
 opening: I'm on one end of the entry bench. There are toys on the floor in front of me.
 tool_profile: standard
 observation: camera

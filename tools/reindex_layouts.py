@@ -18,13 +18,13 @@ if __name__ == "__main__":
 
 from roboaide import catalog, paths
 from roboaide.render import rigs, standard
-from roboaide.render.lumen_bundle import _identity
+from roboaide.render.lumen_bundle import _identity, read_openings
 
 
 def _read(root):
     folder = root / "visual"
     groups = json.loads((folder / "index.json").read_bytes())
-    openings = json.loads((folder / "openings.json").read_bytes())
+    openings = read_openings(folder)
     variants = folder / "variants.json"
     return groups, openings, json.loads(variants.read_bytes()) if variants.exists() else {}
 

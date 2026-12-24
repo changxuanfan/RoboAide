@@ -1,5 +1,6 @@
-instruction: I want to pour the beans myself. Make sure all three drawers are pushed in before you open the hopper on top.
-  Leave the gate shut and put the scoop and the closed tin on my side where I can reach them.
+instruction: I'm going to pour the beans myself! One of the little drawers at the bottom isn't pushed in properly.
+  Find it for me, then show me how the handle turns. Open the top for me but keep the gate underneath shut.
+  Leave the scoop and the tin on my side. I'll open the tin.
 opening: I'm waiting by the activity area with the bean sorter.
 tool_profile: standard
 observation: camera

@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: home-h01-02
-  title: Test the two wall call buttons
+  title: Check the call stations both ways
   scene: home
   split: dev
   scene_options:

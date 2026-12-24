@@ -1,5 +1,5 @@
-instruction: I want to draw a bird from my book. Can you prop up the bookstand and rest the bird book on the ledge so it
-  stays up? Aim the desk lamp at it and leave me some space in front to draw.
+instruction: I want to draw the bird on the cover. Stand the bird book on my reading stand so I can see the
+  whole bird. Shine the desk lamp on it and leave space in front for my paper. I don't need the bug book.
 opening: I'm facing my desk. Both nature books are out.
 tool_profile: standard
 observation: camera

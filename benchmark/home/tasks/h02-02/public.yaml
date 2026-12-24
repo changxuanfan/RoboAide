@@ -1,6 +1,6 @@
-instruction: I'd like to read the directions on the back of the oatmeal bag myself. The magnifying glass is usually on
-  the coffee table. Only check the glass cabinet if it's missing. Bring it back with the handle by my hand. Turn the
-  bag so the back faces me, but leave it alone if it already does.
+instruction: I'd like to read the small print on the back of the oatmeal bag. My magnifier is usually on the
+  living room coffee table. Try the glass cabinet if it's missing. Leave the handle by my hand and the print
+  clear. If the back already faces me, leave the bag as it is.
 opening: I'm at the kitchen table with breakfast laid out.
 tool_profile: standard
 observation: camera

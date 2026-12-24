@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s06-s06-07
-  title: Test the crib mobile
+  title: Check both ends of the empty crib rail
   scene: s06
   split: dev
   scene_options:

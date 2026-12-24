@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s01-s01-10
-  title: Switch to the radio
+  title: Listen by the window
   scene: s01
   split: dev
   scene_options:

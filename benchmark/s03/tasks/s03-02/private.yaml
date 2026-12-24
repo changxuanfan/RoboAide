@@ -1,7 +1,7 @@
 meta:
   schema_version: 1
   id: s03-s03-02
-  title: Test the intercom
+  title: Check who's outside without opening the door
   scene: s03
   split: dev
   scene_options:

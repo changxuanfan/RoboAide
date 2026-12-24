@@ -1,6 +1,5 @@
-instruction: I want to come in from the side. Move the stool over by the bath mat first. Make sure nobody's
-  leaning on the grab bar before you fold it up. Raise just the outer lid of the toilet and leave the seat
-  down. Don't flush.
+instruction: I'd like to move across from the side myself. Put the stool beside the mat and fold up the rail
+  if nobody's leaning on it. Leave the toilet ready to sit on, with the seat down. Please don't push me or flush.
 opening: I'm still in my wheelchair. There's very little room beside the toilet.
 tool_profile: standard
 observation: camera

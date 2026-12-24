@@ -1,5 +1,5 @@
-instruction: Please weigh just the lemon in the steel bowl on the scale. If the scale doesn't read zero with just the bowl
-  on it, zero it first. Make sure I can see the needle from my seat.
+instruction: I'd like to see how much this lemon weighs. Use the steel bowl, but don't count its weight. Turn
+  the dial my way so I can read it myself.
 opening: I'm at the table. There's a lemon and a tangerine next to the scale.
 tool_profile: standard
 observation: camera

@@ -1,5 +1,6 @@
-instruction: My little brother's going to sleep. Take my police car to the front hall bench and keep it out of the nursery.
-  Then get the bear book from the nursery and prop it up on the stand in my room so I can read quietly.
-opening: I'm by the desk. My bookstand is folded down.
+instruction: The baby's going to sleep. Take my police car to the entry bench first. Don't take it into the
+  nursery. Borrow the board book with the bear on the cover from there. Set up my bookstand back at my desk
+  and leave the book standing with the cover facing me. Give me a little space to lean forward.
+opening: I'm at my desk.
 tool_profile: standard
 observation: camera

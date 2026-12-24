@@ -1,5 +1,6 @@
-instruction: I can't reach the toy with the spinning blades under my bed. Could you find it and set it on the little stool
-  next to me, blades up? Leave the fire truck alone and put the drawers and basket back when you're done.
+instruction: I think the toy with the blades on top went under my bed. Can you find it and land it on the little
+  stool next to me, blades up? I still want to reach my die. Leave the fire engine alone and make sure I can
+  walk past the bed.
 opening: I'm at the foot of my bed. The stool is empty.
 tool_profile: standard
 observation: camera

@@ -1,6 +1,6 @@
-instruction: I'd like to change shoes myself and go for a walk. First move the stool away from my feet. Put
-  the cloth shoes together by the bed and line up my slippers so I can slide my feet in. Unfold my walker, lock
-  both sides, and leave the handles within reach.
+instruction: I'd like to change into my slippers and get up on my own. Give my feet some room and line the slippers
+  up so I can slip them on. Leave my cloth shoes by the bed. Open my walker where I can reach it. One side didn't
+  catch last time, so check both for me.
 opening: I'm sitting in the armchair. My shoes are all mixed up.
 tool_profile: standard
 observation: camera
