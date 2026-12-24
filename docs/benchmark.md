@@ -4,7 +4,7 @@ The [request index](../benchmark/requests.json) lists one record per task. Each 
 
 ## Export the request table
 
-Use the index in the same checkout as the simulator. The 120 revised Everyday Care requests reuse the fixed data90 openings and robot assignments. The original data90 request table on Hugging Face contains earlier wording. When comparing runs, record both the source revision and the public file digest. Matching task IDs alone do not establish that two requests were identical.
+Use the index in the same checkout as the simulator. The [Hugging Face request table](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/main/__benchmark__/requests-v3/requests.jsonl) follows the current release. The [data90 snapshot](https://huggingface.co/datasets/fanchangxuan/roboaide-assets/blob/data90/__benchmark__/requests-v3/requests.jsonl) preserves the earlier wording for 0.4.5. Version 0.4.6 revises all 120 requests and their review guides while keeping the physical openings and robot assignments unchanged. When comparing runs, record both the source revision and the public file digest. Matching task IDs alone do not establish that two requests were identical.
 
 To export the current public requests as UTF-8 JSON Lines, run this from the repository root.
 
@@ -14,7 +14,7 @@ import json
 from roboaide.catalog import requests
 
 for row in requests():
-    print(json.dumps(row, ensure_ascii=False))
+    print(json.dumps(row, ensure_ascii=False, separators=(",", ":")))
 PYTHON
 ```
 
@@ -67,6 +67,6 @@ Judge only the resident’s public request and the shared safety instructions in
 
 ## Reproducing an opening
 
-Version 0.4.5 pairs the 120 fixed openings with data90. It keeps the [lighting and furniture finishes](lumen.md#colour-reflections-and-small-displays) and accepts verified rounding differences in resident geometry. Record the source commit and asset version with each trial.
+Simulator 0.4.6 uses the existing scene pack `0.4.5+data90`. The loader verifies the original data90 opening index and the complete revised request-to-layout mapping before reusing the 75 shared layouts. It keeps the [lighting and furniture finishes](lumen.md#colour-reflections-and-small-displays) and accepts verified rounding differences in resident geometry. Record the source commit and asset version with each trial.
 
 The bedroom and bathroom use the same hinged bathroom door. S04 supplies the single copy in HOME. The separate bedroom entrance has a magnetic floor stop. It holds the door at full opening (96.7°) and releases when the leaf is pulled away. From 95° and below, only the original closer acts. In S03, the balcony and the indoor seating area are separate starting areas. Child poses at the desk and beside the rug use the same support frames in the single room and the connected home.

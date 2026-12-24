@@ -12,7 +12,7 @@
 
 **120 tasks in one home** · 90 single-room · 30 cross-room · 40 per robot
 
-[Browse the six rooms](docs/benchmark.md#room-guide) · [120 resident requests](benchmark/requests.json) · [Get started](#run-the-public-version) · [Workshop](workshop/README.md)
+[Browse the six rooms](docs/benchmark.md#room-guide) · [120 resident requests](benchmark/requests.json) · [Hugging Face dataset](https://huggingface.co/datasets/fanchangxuan/roboaide-assets) · [Get started](#run-the-public-version) · [Workshop](workshop/README.md)
 
 The animation shows staged scenes, not agent runs. The blue and amber overlays show selected collision shapes, not forces. The six room comparisons omit people from the collision views.
 
@@ -70,7 +70,7 @@ Both production and Debug use **human video review**. The simulator records move
 
 ## Run the public version
 
-**Simulator 0.4.5** uses the [data90 scene pack](docs/assets.md). Start with the [Linux installation guide](docs/install.md#install-the-full-simulator) for prerequisites and a scripted run. The setup command fetches and verifies the pinned assets automatically. The [Codex guide](docs/codex.md) covers a pilot, all 120 tasks and offline rendering.
+**Simulator 0.4.6** uses the [data90 scene pack](docs/assets.md). Start with the [Linux installation guide](docs/install.md#install-the-full-simulator) for prerequisites and a scripted run. The setup command fetches and verifies the pinned assets automatically. The [Codex guide](docs/codex.md) covers a pilot, all 120 tasks and offline rendering.
 
 Try `./ra catalog --show S02-10` with Python 3 before installing the simulator. To run a live trial, install the simulator and [Unreal bridge](docs/lumen.md) first. Use `./ra login`, `./ra prepare-lumen --tasks pilot --native` and `./ra check --tasks pilot` before `./ra run --tasks pilot --live`. Live trials use model credits. The source code is MIT licensed. The full scene pack includes [noncommercial assets](NOTICE).
 

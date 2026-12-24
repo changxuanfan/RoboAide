@@ -1,6 +1,6 @@
 [project]
 name = "roboaide"
-version = "0.4.5"
+version = "0.4.6"
 description = "A benchmark for language models that drive a robot to help a person who needs assistance"
 readme = "README.md"
 license = "MIT"
