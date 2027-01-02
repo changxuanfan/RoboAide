@@ -1,0 +1,6 @@
+instruction: I can only reach the front of the top freezer drawer. Could you swap the wrapped rice dumpling there
+  with the shumai in the drawer just below so I can get my breakfast tomorrow? Please shut both without catching
+  the wrapper.
+opening: I'm at the kitchen table. Both breakfasts are in the freezer.
+tool_profile: standard
+observation: camera

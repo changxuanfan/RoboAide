@@ -1,0 +1,32 @@
+name: sample-claude-s01-01
+scene: s01
+engine: rm
+select:
+  tasks: primary
+  primary_ids:
+  - s01-01
+  models:
+  - agent
+models:
+  agent:
+    harness: claude_code
+    model: claude-fable-5-2
+    effort: medium
+    context_profile: paired_244800
+dev:
+  realtime: false
+  debug: true
+  images: lumen
+  profile: standard
+machine:
+  model_home: user
+  parallel: 1
+  threads: 4
+  gpu:
+  - 0
+  render_device: auto
+  max_resumes: 3
+  resume_wait_s:
+  - 30
+  - 120
+  - 600

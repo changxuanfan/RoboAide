@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-08
+  title: Leave a light on for the way out
+  scene: s04
+  split: dev
+  scene_options:
+    robot: g1
+    robot_pose:
+    - 1.85
+    - 1.22
+    - 150.0
+  class: general
+role_card:
+  canary: ROBOCARE-PRIVATE-CANARY-3d197a73-93c0-4201-9500-06c15b789b6f
+  persona: P2
+  posture: wheelchair
+initial_state:
+  canary: ROBOCARE-PRIVATE-CANARY-3d197a73-93c0-4201-9500-06c15b789b6f
+  service: S04-08
+  scene_state: wheelchair
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOCARE-PRIVATE-CANARY-3d197a73-93c0-4201-9500-06c15b789b6f
+  base_seed: 50408
+  episodes: 1

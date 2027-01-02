@@ -1,0 +1,6 @@
+instruction: Can we send the train toward the xylophone? Both switches need to point that way, but please leave
+  a switch alone if it's already right. The car on the rails belongs in the basket. My police car can wait outside
+  the loop, clear of the switches.
+opening: I'm standing outside the track. I haven't checked the switches yet.
+tool_profile: standard
+observation: camera

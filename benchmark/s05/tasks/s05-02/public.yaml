@@ -1,0 +1,6 @@
+instruction: My turn! Could you stop the cage as soon as the first ball comes out? Show me which one it is. It
+  goes in the row with the same letter and background color, in the first gap from my left. Leave the ones we've
+  played where they are.
+opening: I'm watching the cage. We've already played a few rounds.
+tool_profile: standard
+observation: camera

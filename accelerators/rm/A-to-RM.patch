@@ -1,0 +1,3288 @@
+--- a/src/engine/engine_collision_driver.c
++++ b/src/engine/engine_collision_driver.c
+@@ -378,6 +378,44 @@
+ }
+
+
++// One serial collision pass. Cache unthresholded motion, not the result for
++// one partner: the same geom may encounter multiple thickness thresholds.
++typedef struct {
++  mjtNum velocity_step[3], sweep;
++} LocalSweep;
++
++static inline mjtNum memoSweep(const mjModel* m, const mjData* d, int g, mjtNum min_size,
++                               mjtNum dx[3], unsigned char* table) {
++  if (!table || g < 0) {
++    return geomStepSweep(m, d, g, min_size, dx, NULL);
++  }
++
++  // The unused pair bytes are not necessarily aligned for mjtNum. Never form
++  // a LocalSweep pointer into them. Only access initialized entries.
++  unsigned char* slot = table + (size_t)g*sizeof(LocalSweep);
++  unsigned char* ready = table + (size_t)m->ngeom*sizeof(LocalSweep);
++  LocalSweep e;
++  if (ready[g]) {
++    memcpy(&e, slot, sizeof(e));
++  } else {
++    if (m->geom_type[g] == mjGEOM_PLANE || m->geom_type[g] == mjGEOM_SDF ||
++        !mjc_GeomSupported(m->geom_type[g])) {
++      return geomStepSweep(m, d, g, min_size, dx, NULL);
++    }
++    mjtNum dw[3];
++    e.sweep = mjc_geomStepMotion(m, d, g, m->opt.timestep, e.velocity_step, dw);
++    memcpy(slot, &e, sizeof(e));
++    ready[g] = 1;
++  }
++  if (e.sweep < min_size) {
++    mju_zero3(dx);
++    return 0;
++  }
++  mju_copy3(dx, e.velocity_step);
++  return e.sweep;
++}
++
++
+ // update min_size with the minimum half-thickness of supported non-plane geoms on body b vs other
+ static mjtNum bodyMinGeomSize(const mjModel* m, int b, int other, mjtNum min_size) {
+   int adr = m->body_geomadr[b], num = m->body_geomnum[b];
+@@ -395,12 +433,13 @@
+
+
+ // return 1 if any unfiltered geom on body b (against other) sweeps past min_size
+-static int bodyHasFastGeom(const mjModel* m, const mjData* d, int b, int other, mjtNum min_size) {
++static int bodyHasFastGeom(const mjModel* m, const mjData* d, int b, int other, mjtNum min_size, unsigned char* cache) {
++  mjtNum dx[3];
+   int adr = m->body_geomadr[b], num = m->body_geomnum[b];
+   for (int i=0; i < num; i++) {
+     int g = adr + i;
+     if ((mjcb_contactfilter || !filterGeomBody(m, g, other)) &&
+-        geomStepSweep(m, d, g, min_size, NULL, NULL) > 0) {
++        memoSweep(m, d, g, min_size, dx, cache) > 0) {
+       return 1;
+     }
+   }
+@@ -409,13 +448,13 @@
+
+
+ // return 1 if any geom in body pair (b1, b2) sweeps past the pair's minimum geom half-thickness
+-static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2) {
++static int bodyPairHasFastGeom(const mjModel* m, const mjData* d, int b1, int b2, unsigned char* cache) {
+   mjtNum min_size = bodyMinGeomSize(m, b1, b2, mjMAXVAL);
+   min_size = bodyMinGeomSize(m, b2, b1, min_size);
+   if (min_size >= mjMAXVAL) {
+     return 0;
+   }
+-  return bodyHasFastGeom(m, d, b1, b2, min_size) || bodyHasFastGeom(m, d, b2, b1, min_size);
++  return bodyHasFastGeom(m, d, b1, b2, min_size, cache) || bodyHasFastGeom(m, d, b2, b1, min_size, cache);
+ }
+
+
+@@ -433,6 +472,74 @@
+   }
+   return dist > margin + m->geom_rbound[g];
+ }
++
++
++// Per-body sweep extrema depend on the other body's collision mask, but not
++// its position. Restrict their lifetime to one serial collision pass.
++typedef struct {
++  int type, affinity;
++  mjtNum size, motion;
++} BodySweep;
++
++static inline BodySweep bodySweep(const mjModel* m, const mjData* d, int body, int other,
++                                  unsigned char* cache, unsigned char* summaries) {
++  int type = m->body_contype[other], affinity = m->body_conaffinity[other];
++  unsigned char* slot = summaries + (size_t)body*sizeof(BodySweep);
++  unsigned char* ready = summaries + (size_t)m->nbody*sizeof(BodySweep);
++  BodySweep result;
++  if (ready[body]) {
++    memcpy(&result, slot, sizeof(result));
++    if (result.type == type && result.affinity == affinity) {
++      return result;
++    }
++  }
++  result = (BodySweep){type, affinity, mjMAXVAL, 0};
++  int start = m->body_geomadr[body], end = start + m->body_geomnum[body];
++  for (int g=start; g < end; g++) {
++    if (filterGeomBody(m, g, other) || m->geom_type[g] == mjGEOM_PLANE ||
++        m->geom_type[g] == mjGEOM_SDF || !mjc_GeomSupported(m->geom_type[g])) {
++      continue;
++    }
++    mjtNum size = geomMinSize(m, g), dx[3];
++    mjtNum length = memoSweep(m, d, g, 0, dx, cache);
++    if (!isfinite(size) || !isfinite(length)) {
++      result.motion = -1;
++      return result;
++    }
++    result.size = mju_min(result.size, size);
++    result.motion = mju_max(result.motion, length);
++  }
++  memcpy(slot, &result, sizeof(result));
++  ready[body] = 1;
++  return result;
++}
++
++
++static inline int fastSweep(const mjModel* m, const mjData* d, int b1, int b2,
++                            unsigned char* cache, unsigned char* summaries) {
++  if (summaries && (m->body_geomnum[b1] >= 8 || m->body_geomnum[b2] >= 8)) {
++    BodySweep a = bodySweep(m, d, b1, b2, cache, summaries);
++    BodySweep b = bodySweep(m, d, b2, b1, cache, summaries);
++    if (a.motion >= 0 && b.motion >= 0) {
++      mjtNum motion = mju_max(a.motion, b.motion);
++      mjtNum size = mju_min(a.size, b.size);
++      // The original test returns the first positive motion that reaches
++      // the minimum thickness across the two eligible sets. No ordering
++      // or flags observed by the caller depend on which geom crossed it.
++      int fast = size < mjMAXVAL && motion > 0 && motion >= size;
++#ifdef ROBOCARE_CHECK_SCREEN
++      if (fast != bodyPairHasFastGeom(m, d, b1, b2, NULL)) {
++        mjERROR("Body motion extrema mismatch");
++      }
++#endif
++      return fast;
++    }
++  }
++  return bodyPairHasFastGeom(m, d, b1, b2, cache);
++}
++
++
++static inline int separateLocal(const mjModel* m, const mjData* d, int a, int b, mjtNum margin);
+
+
+ // filter contact based on static bounding sphere test
+@@ -461,7 +568,8 @@
+
+
+ // filter contact based on bounding sphere test (swept over step for fast geoms)
+-static int mj_filterSphere(const mjModel* m, const mjData* d, int g1, int g2, mjtNum margin) {
++static int mj_filterSphere(const mjModel* m, mjData* d, int g1, int g2, mjtNum margin,
++                           unsigned char* cache) {
+   // static bounding sphere test when speculative collisions are disabled
+   if (!speculativeEnabled(m)) {
+     return filterSphereStatic(m, d, g1, g2, margin);
+@@ -470,12 +578,21 @@
+   // if speculative collisions are enabled, compute the step sweep distance for each geom
+   mjtNum dx1[3], dx2[3];
+   mjtNum min_size = pairMinSize(m, g1, g2);
+-  mjtNum s1 = geomStepSweep(m, d, g1, min_size, dx1, NULL);
+-  mjtNum s2 = geomStepSweep(m, d, g2, min_size, dx2, NULL);
++  mjtNum s1 = memoSweep(m, d, g1, min_size, dx1, cache);
++  mjtNum s2 = memoSweep(m, d, g2, min_size, dx2, cache);
+
+   // no sweeping motion needed, check distance between centers
+   if (s1 == 0 && s2 == 0) {
+-    return filterSphereStatic(m, d, g1, g2, margin);
++    if (filterSphereStatic(m, d, g1, g2, margin)) {
++      return 1;
++    }
++#ifdef ROBOCARE_CHECK_SCREEN
++    return 0;
++#else
++    // A sweep cache is present only for stock colliders without callbacks.
++    // Both sweep distances were checked with this specific pair's threshold.
++    return cache && !mjDISABLED(mjDSBL_NATIVECCD) && separateLocal(m, d, g1, g2, margin);
++#endif
+   }
+
+   // neither geom is a plane
+@@ -618,18 +735,47 @@
+   int node2;
+ } mjCollisionTree;
+
+-// dual-tree BVH traversal between two bodyflex trees
++// Store only leaf IDs. Arena allocation, sorting and contact expansion
++// retain the serial order, including allocation failures.
++enum { kMaxHits = 64, kTraversalDepth = 128, kProbeLimit = 4096 };
++typedef struct {
++  int n;
++  int ids[kMaxHits][2];
++} LeafHits;
++
++static mjNOINLINE void sortTreePairs(mjData* d, mjcPairArena* arena, int start_pair, int n);
++
++// binary search between two bodyflex trees
+ static void mj_collideTree(const mjModel* m, mjData* d, mjcPairArena* arena, int bf1, int bf2,
+                            int merged, int startadr, int pairadr, int group,
+-                           mjCollisionTree* stack, int max_stack);
++                           mjCollisionTree* stack, int max_stack, LeafHits* hits);
+
+ // struct for storing pair of 16-bit unsigned integers
+ typedef struct {
+   uint16_t hi, lo;
+ } mjPacked32;
+
++// The sorted prefix remains live until the end of the serial body-pair loop.
++// Borrow only the unused suffix of the same allocation; never grow the stack.
++static inline unsigned char* sweepScratch(void* buffer, size_t capacity, size_t count,
++                                          size_t ngeom) {
++  if (!buffer || !ngeom || ngeom > 1048576 || count > capacity ||
++      capacity > SIZE_MAX / sizeof(mjPacked32)) {
++    return NULL;
++  }
++  size_t spare = (capacity - count)*sizeof(mjPacked32);
++  if (ngeom > spare / (sizeof(LocalSweep) + 1)) {
++    return NULL;
++  }
++  unsigned char* tail = (unsigned char*)buffer + count*sizeof(mjPacked32);
++  memset(tail + ngeom*sizeof(LocalSweep), 0, ngeom);
++  return tail;
++}
++
++
+ // broadphase collision detection; return number of bodyflex pairs
+-static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair);
++static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair,
++                         unsigned char* memo);
+
+ // compute contacts for a batch of collision pairs on the arena starting at parena
+ static void mj_narrowphase(const mjModel* m, mjData* d, int npair, size_t parena);
+@@ -959,7 +1105,7 @@
+
+ // filter candidate collision pair; return 0 if pair should be discarded
+ static int filterCollisionPair(const mjModel* m, mjData* d, int g1, int g2, int ipair,
+-                               int merged, int startadr, int pairadr) {
++                               int merged, int startadr, int pairadr, unsigned char* cache) {
+   // merged, find matching pair
+   if (merged && isPairMerged(m, g1, g2, startadr, pairadr)) {
+     return 0;
+@@ -995,7 +1141,7 @@
+   // bounding sphere filter
+   mjtNum margin = getMargin(m, g1, g2, ipair);
+   mjtNum gap = getGap(m, g1, g2, ipair);
+-  return !mj_filterSphere(m, d, g1, g2, margin + gap);
++  return !mj_filterSphere(m, d, g1, g2, margin + gap, cache);
+ }
+
+
+@@ -1012,6 +1158,195 @@
+ }
+
+
++// Conservative rejection for large all-to-all pairs. The exact sphere test uses
++// either zero or dx for each geom, with closest approach at tau in [0,1].
++// Expand by the L1 length of dx, independent of its partner's threshold.
++// Include both absolute margin terms and generous rounding slack. Unbounded
++// or exceptional entries always fall through to the original pair filter.
++typedef struct {
++  mjtNum x, y, z, radius;
++} SweepBound;
++
++static inline SweepBound sweepBound(const mjModel* m, const mjData* d, int g,
++                                    unsigned char* cache) {
++  const mjtNum* p = d->geom_xpos + 3*g;
++  mjtNum r = m->geom_rbound[g], dx[3] = {0};
++  if (!(r > 0) || m->geom_type[g] == mjGEOM_PLANE) {
++    return (SweepBound){0, 0, 0, 0};
++  }
++  if (cache) {
++    memoSweep(m, d, g, 0, dx, cache);
++  }
++  r += mju_abs(m->geom_margin[g]) + mju_abs(m->geom_gap[g]) +
++       mju_abs(dx[0]) + mju_abs(dx[1]) + mju_abs(dx[2]);
++  mjtNum scale = 1 + r + mju_abs(p[0]) + mju_abs(p[1]) + mju_abs(p[2]);
++  if (!(scale < mjMAXVAL)) {
++    return (SweepBound){0, 0, 0, 0};
++  }
++  return (SweepBound){p[0], p[1], p[2], r + 1e-12*scale};
++}
++
++enum { mjMIN_SWEEP_PAIRS = 32, mjMAX_SWEEP_BOUNDS = 1024 };
++
++// A worker can stage candidate IDs, but must never allocate on the shared
++// arena. On overflow discard the partial list and redo that pair serially.
++static inline int emitScreenPair(const mjModel* m, mjData* d, mjcPairArena* arena,
++                                 LeafHits* hits, int g1, int g2) {
++  if (!hits) {
++    pushGeomGeom(m, d, arena, g1, g2, -1);
++  } else {
++    if (hits->n == kMaxHits) {
++      hits->n = -1;
++      return 0;
++    }
++    hits->ids[hits->n][0] = g1;
++    hits->ids[hits->n++][1] = g2;
++  }
++  return 1;
++}
++
++
++// Keep bounded scratch off the common call path. Preserve the nested loop's
++// original order, duplicate filtering, masks and contact buffer semantics.
++static mjNOINLINE void screenBodyPair(const mjModel* m, mjData* d, mjcPairArena* arena,
++                                      int b1, int b2, int merged, int startadr,
++                                      int pairadr, unsigned char* cache, LeafHits* hits) {
++  int first = m->body_geomadr[b1], second = m->body_geomadr[b2];
++  int end1 = first + m->body_geomnum[b1], n2 = m->body_geomnum[b2];
++  // Keep four adjacent candidates in independent lanes, in the original
++  // geom order. A bound without a finite radius is never rejected: every
++  // bounded center lies within mjMAXVAL of the origin, and an unbounded
++  // entry uses the origin and a radius exceeding the entire valid domain.
++  mjtNum x[mjMAX_SWEEP_BOUNDS], y[mjMAX_SWEEP_BOUNDS];
++  mjtNum z[mjMAX_SWEEP_BOUNDS], radius[mjMAX_SWEEP_BOUNDS];
++  for (int j=0; j < n2; j++) {
++    SweepBound b = sweepBound(m, d, second+j, cache);
++    x[j] = b.x;
++    y[j] = b.y;
++    z[j] = b.z;
++    radius[j] = b.radius ? b.radius : 4*mjMAXVAL;
++  }
++
++  for (int g1=first; g1 < end1; g1++) {
++    if (filterGeomBody(m, g1, b2)) {
++      continue;
++    }
++    SweepBound a = sweepBound(m, d, g1, cache);
++    int j = 0;
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++    if (a.radius) {
++      __m256d ax = _mm256_set1_pd(a.x), ay = _mm256_set1_pd(a.y);
++      __m256d az = _mm256_set1_pd(a.z), ar = _mm256_set1_pd(a.radius);
++      for (; j+4 <= n2; j+=4) {
++        __m256d dx = _mm256_sub_pd(ax, _mm256_loadu_pd(x+j));
++        __m256d dy = _mm256_sub_pd(ay, _mm256_loadu_pd(y+j));
++        __m256d dz = _mm256_sub_pd(az, _mm256_loadu_pd(z+j));
++        __m256d r = _mm256_add_pd(ar, _mm256_loadu_pd(radius+j));
++        __m256d xy = _mm256_add_pd(_mm256_mul_pd(dx, dx), _mm256_mul_pd(dy, dy));
++        __m256d dist2 = _mm256_add_pd(xy, _mm256_mul_pd(dz, dz));
++        int mask = _mm256_movemask_pd(_mm256_cmp_pd(dist2, _mm256_mul_pd(r, r), _CMP_NGT_UQ));
++#ifdef ROBOCARE_CHECK_SCREEN
++        for (int k=0; k < 4; k++) {
++          if (!(mask & (1<<k)) &&
++              filterCollisionPair(m, d, g1, second+j+k, -1, merged, startadr, pairadr, NULL)) {
++            mjERROR("Vector screen rejected a candidate");
++          }
++        }
++#endif
++        // The full filter checks both geom masks and merged pairs.
++        for (int k=0; mask; k++, mask>>=1) {
++          int g2 = second+j+k;
++          if ((mask & 1) &&
++              filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, cache)) {
++            if (!emitScreenPair(m, d, arena, hits, g1, g2)) return;
++          }
++        }
++      }
++    }
++#endif
++    for (; j < n2; j++) {
++      int g2 = second+j;
++      mjtNum dx = a.x-x[j], dy = a.y-y[j], dz = a.z-z[j], r = a.radius+radius[j];
++      if (a.radius && dx*dx+dy*dy+dz*dz > r*r) {
++#ifdef ROBOCARE_CHECK_SCREEN
++        if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, NULL)) {
++          mjERROR("Sweep screen rejected a candidate");
++        }
++#endif
++        continue;
++      }
++      if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, cache)) {
++        if (!emitScreenPair(m, d, arena, hits, g1, g2)) return;
++      }
++    }
++  }
++}
++
++
++typedef struct {
++  const mjPacked32* pairs;
++  unsigned char* results;
++} TreeBatch;
++
++static inline int canScreenPair(const mjModel* m, int a, int b) {
++  return sizeof(mjtNum) == sizeof(double) && !mjENABLED(mjENBL_OVERRIDE) &&
++         m->body_geomnum[b] <= mjMAX_SWEEP_BOUNDS &&
++         (uint64_t)m->body_geomnum[a]*m->body_geomnum[b] >= mjMIN_SWEEP_PAIRS;
++}
++
++
++static void scanRigidTrees(const mjModel* m, mjData* d, void* arg, int thread, int idx) {
++  const TreeBatch* batch = (TreeBatch*)arg;
++  int a = batch->pairs[idx].hi;
++  int b = batch->pairs[idx].lo;
++  unsigned char* slot = batch->results + idx*sizeof(LeafHits);
++  LeafHits hits;
++  if (a >= m->nbody || b >= m->nbody ||
++      (singleBodyGeom(m, a) >= 0 && singleBodyGeom(m, b) >= 0)) {
++    hits.n = -1;
++  } else if (m->body_bvhadr[a] < 0 || m->body_bvhadr[b] < 0) {
++    // Bodies without a BVH take the all-to-all path. Keep the motion
++    // memo serial and handle explicit pairs only during ordered replay.
++    hits.n = -1;
++    if (!speculativeEnabled(m) && canScreenPair(m, a, b)) {
++      hits.n = 0;
++      screenBodyPair(m, d, NULL, a, b, 0, 0, 0, NULL, &hits);
++    }
++  } else {
++    hits.n = 0;
++    mjCollisionTree stack[kTraversalDepth];
++    mj_collideTree(m, d, NULL, a, b, 0, 0, 0, -1, stack, kTraversalDepth, &hits);
++  }
++  // Slots occupy unused pair bytes and need not be int-aligned.
++  memcpy(slot, &hits.n, sizeof(hits.n));
++  if (hits.n > 0) {
++    memcpy(slot + sizeof(hits.n), hits.ids, hits.n*sizeof(hits.ids[0]));
++  }
++}
++
++
++// Replay in the serial prefix's traversal order, applying explicit-pair
++// exclusions before any sub-geom expansion. Negative count means fallback.
++static inline int replayLeaves(const mjModel* m, mjData* d, mjcPairArena* arena,
++                               const unsigned char* slot, int merged, int startadr, int pairadr,
++                               int sort) {
++  LeafHits hits;
++  memcpy(&hits.n, slot, sizeof(hits.n));
++  if (hits.n <= 0) return hits.n == 0;
++  memcpy(hits.ids, slot + sizeof(hits.n), hits.n*sizeof(hits.ids[0]));
++  int start = (int)((d->parena - arena->parena) / sizeof(mjcPair));
++  for (int k=0; k < hits.n; k++) {
++    int a = hits.ids[k][0], b = hits.ids[k][1];
++    if (!merged || !isPairMerged(m, a, b, startadr, pairadr)) {
++      pushGeomGeom(m, d, arena, a, b, -1);
++    }
++  }
++  int n = (int)((d->parena - arena->parena) / sizeof(mjcPair)) - start;
++  if (sort && n > 1) sortTreePairs(d, arena, start, n);
++  return 1;
++}
++
++
+ // main collision function
+ void mj_collision(const mjModel* m, mjData* d) {
+   TM_START1;
+@@ -1041,8 +1376,25 @@
+   // broadphase collision detector
+   TM_START;
+   int nmaxpairs = (nbodyflex*(nbodyflex - 1))/2;
+-  mjPacked32* broadphasepair = mjSTACKALLOC(d, nmaxpairs, mjPacked32);
+-  int nbfpair = mj_broadphase(m, d, broadphasepair, nmaxpairs);
++  // Same allocation and alignment as mjSTACKALLOC(d, nmaxpairs, mjPacked32).
++  void* pair_storage = mj_stackAllocInfo(d, (size_t)nmaxpairs*sizeof(mjPacked32),
++                                         _Alignof(mjPacked32), __func__, __LINE__);
++  mjPacked32* broadphasepair = (mjPacked32*)pair_storage;
++  int canScreen = !d->threadlock && m->ngeom > 0 && m->ngeom <= 1048576 &&
++                 !m->nplugin && !mjcb_contactfilter && isDefaultCollisionFunc() &&
++                 !mju_user_malloc && !mju_user_free && !mju_user_warning && !mju_user_error;
++  int tryCache = canScreen && speculativeEnabled(m);
++  int direct = canScreen && !speculativeEnabled(m);
++  // Broadphase generates the same unthresholded motion needed for
++  // speculative filtering. Share those values in the second half of
++  // pair storage only when there is room. The front may grow into this
++  // scratch after projection. If it does, ignore the whole memo.
++  unsigned char* memo = tryCache && m->ngeom >= 1024 ?
++                        sweepScratch(pair_storage, nmaxpairs, nmaxpairs/2, m->ngeom) : NULL;
++  int nbfpair = mj_broadphase(m, d, broadphasepair, nmaxpairs, memo);
++  if (nbfpair > nmaxpairs/2) {
++    memo = NULL;
++  }
+   unsigned int last_signature = -1;
+   TM_END(mjTIMER_COL_BROAD);
+
+@@ -1058,6 +1410,41 @@
+   // reusable traversal stack for body:body midphase (lazily allocated once per step)
+   mjCollisionTree* body_stack = NULL;
+   int body_max_stack = 0;
++
++  // A NULL table uses the original per-pair calculation.
++  unsigned char* cache = NULL;
++
++  // Large passes can also reuse a body's extrema for partners with the
++  // same masks. The sorted prefix, motion memo and summaries never overlap.
++  // Both memo tables are invalidated by construction at the next collision.
++  unsigned char* summaries = NULL;
++  if (tryCache && sizeof(mjtNum) == sizeof(double) && nbfpair >= 8) {
++    cache = memo ? memo : sweepScratch(pair_storage, nmaxpairs, nbfpair, m->ngeom);
++    tryCache = 0;
++    if (cache) {
++      size_t used = (size_t)m->ngeom*(sizeof(LocalSweep) + 1);
++      size_t spare = (size_t)(nmaxpairs - (memo ? nmaxpairs/2 : nbfpair))*sizeof(mjPacked32);
++      if ((size_t)m->nbody <= (spare - used)/(sizeof(BodySweep) + 1)) {
++        summaries = cache + used;
++        memset(summaries + (size_t)m->nbody*sizeof(BodySweep), 0, m->nbody);
++      }
++    }
++  }
++
++  // Borrow only bytes below the halfway point, after the sorted prefix.
++  // A relocated or lazy sweep cache could overlap this area. In either
++  // case, or when the buffer has little spare capacity, stay serial.
++  unsigned char* tree_hits = NULL;
++  if (canScreen && !m->vis.global.bvactive && !mjDISABLED(mjDSBL_MIDPHASE) &&
++      !tryCache && cache == memo && nbfpair >= 96 && nbfpair <= 1024 &&
++      nbfpair < nmaxpairs/2 && (size_t)nbfpair*sizeof(LeafHits) <=
++          (size_t)(nmaxpairs/2 - nbfpair)*sizeof(mjPacked32) &&
++      mju_numThread(d) > 1 && mju_numThread(d) <= 64 &&
++      mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++    tree_hits = (unsigned char*)pair_storage + nbfpair*sizeof(mjPacked32);
++    TreeBatch batch = {broadphasepair, tree_hits};
++    mju_dispatch(m, d, scanRigidTrees, &batch, nbfpair);
++  }
+
+   for (int i=0; i < nbfpair; i++) {
+     // reconstruct bodyflex pair ids
+@@ -1080,7 +1467,7 @@
+     for (; pairadr < npair && m->pair_signature[pairadr] <= signature; pairadr++) {
+       merged = (m->pair_signature[pairadr] == signature);
+       g1 = m->pair_geom1[pairadr], g2 = m->pair_geom2[pairadr];
+-      if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0)) {
++      if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0, NULL)) {
+         pushGeomGeom(m, d, &arena, g1, g2, pairadr);
+       }
+     }
+@@ -1115,7 +1502,7 @@
+     int cg1 = isbody1 ? singleBodyGeom(m, bf1) : -1;
+     int cg2 = isbody2 ? singleBodyGeom(m, bf2) : -1;
+     if (cg1 >= 0 && cg2 >= 0) {
+-      if (filterCollisionPair(m, d, cg1, cg2, -1, merged, startadr, pairadr)) {
++      if (filterCollisionPair(m, d, cg1, cg2, -1, merged, startadr, pairadr, NULL)) {
+         pushGeomGeom(m, d, &arena, cg1, cg2, -1);
+       }
+     }
+@@ -1123,7 +1510,7 @@
+     // process bodyflex pair: midphase
+     else if (!mjDISABLED(mjDSBL_MIDPHASE) && bvh1 >= 0 && bvh2 >= 0 &&
+              !(speculativeEnabled(m) && isbody1 && isbody2 &&
+-               bodyPairHasFastGeom(m, d, bf1, bf2))) {
++               fastSweep(m, d, bf1, bf2, cache, summaries))) {
+       // lazily allocate reusable stack sized for the two largest body BVHs
+       if (isbody1 && isbody2 && !body_stack) {
+         // TODO(b/273737633): Store bvh max depths to make this bound tighter.
+@@ -1141,6 +1528,14 @@
+         body_stack = mjSTACKALLOC(d, body_max_stack, mjCollisionTree);
+       }
+
++      // The original fast-sweep decision takes precedence. Only replay
++      // a complete tree traversal at the original position in this loop.
++      if (tree_hits && isbody1 && isbody2 &&
++          replayLeaves(m, d, &arena, tree_hits + i*sizeof(LeafHits), merged, startadr, pairadr,
++                       /*sort=*/1)) {
++        continue;
++      }
++
+       // filter groups for reducible flexes: one per geom for body:flex, one for flex:flex
+       int group = -1;
+       if (isbody1 && !isbody2) {
+@@ -1154,7 +1549,7 @@
+       }
+       mj_collideTree(m, d, &arena, bf1, bf2, merged, startadr, pairadr, group,
+                      isbody1 && isbody2 ? body_stack : NULL,
+-                     isbody1 && isbody2 ? body_max_stack : 0);
++                     isbody1 && isbody2 ? body_max_stack : 0, NULL);
+     }
+
+     // process bodyflex pair: all-to-all
+@@ -1164,16 +1559,32 @@
+
+       // body : body
+       if (isbody1 && isbody2) {
+-        for (g1=geomadr1; g1 < geomadr_end1; g1++) {
+-          if (!mjcb_contactfilter && filterGeomBody(m, g1, bf2)) {
++        // Share the per-pass motion memo with subsequent BVH eligibility checks.
++        uint64_t count = (uint64_t)m->body_geomnum[bf1] * (uint64_t)m->body_geomnum[bf2];
++        if (tryCache && count >= mjMIN_SWEEP_PAIRS) {
++          tryCache = 0;
++          cache = sweepScratch(pair_storage, nmaxpairs, nbfpair, m->ngeom);
++        }
++        if ((cache || direct) && canScreenPair(m, bf1, bf2)) {
++          // Direct pairs already follow geom order, unlike BVH traversal.
++          if (direct && tree_hits &&
++              replayLeaves(m, d, &arena, tree_hits + i*sizeof(LeafHits), merged,
++                           startadr, pairadr, /*sort=*/0)) {
+             continue;
+           }
+-          for (g2=geomadr2; g2 < geomadr_end2; g2++) {
+-            if (!mjcb_contactfilter && filterGeomPair(m, g1, g2)) {
++          screenBodyPair(m, d, &arena, bf1, bf2, merged, startadr, pairadr, cache, NULL);
++        } else {
++          for (g1=geomadr1; g1 < geomadr_end1; g1++) {
++            if (!mjcb_contactfilter && filterGeomBody(m, g1, bf2)) {
+               continue;
+             }
+-            if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr)) {
+-              pushGeomGeom(m, d, &arena, g1, g2, -1);
++            for (g2=geomadr2; g2 < geomadr_end2; g2++) {
++              if (!mjcb_contactfilter && filterGeomPair(m, g1, g2)) {
++                continue;
++              }
++              if (filterCollisionPair(m, d, g1, g2, -1, merged, startadr, pairadr, cache)) {
++                pushGeomGeom(m, d, &arena, g1, g2, -1);
++              }
+             }
+           }
+         }
+@@ -1244,7 +1655,7 @@
+   // finish merging predefined geom pairs
+   for (; pairadr < npair; pairadr++) {
+     g1 = m->pair_geom1[pairadr], g2 = m->pair_geom2[pairadr];
+-    if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0)) {
++    if (filterCollisionPair(m, d, g1, g2, pairadr, 0, 0, 0, NULL)) {
+       pushGeomGeom(m, d, &arena, g1, g2, pairadr);
+     }
+   }
+@@ -1275,7 +1686,7 @@
+             mj_collideFlexCellPairs(m, d, &arena, f, group);
+           } else if (m->flex_selfcollide[f] == mjFLEXSELF_BVH ||
+                      (m->flex_selfcollide[f] == mjFLEXSELF_AUTO && m->flex_dim[f] == 3)) {
+-            mj_collideTree(m, d, &arena, nbody+f, nbody+f, 0, 0, 0, group, NULL, 0);
++            mj_collideTree(m, d, &arena, nbody+f, nbody+f, 0, 0, 0, group, NULL, 0, NULL);
+           } else {
+             mj_collideFlexSAPPairs(m, d, &arena, f, group);
+           }
+@@ -1753,7 +2164,7 @@
+ //  body:flex pairs of geom g are in filter group: group + g - body_geomadr[bf1]
+ static void mj_collideTree(const mjModel* m, mjData* d, mjcPairArena* arena, int bf1, int bf2,
+                            int merged, int startadr, int pairadr, int group,
+-                           mjCollisionTree* stack, int max_stack) {
++                           mjCollisionTree* stack, int max_stack, LeafHits* hits) {
+   int nbody = m->nbody, nbvhstatic = m->nbvhstatic;
+   mjtBool isbody1 = (bf1 < nbody);
+   mjtBool isbody2 = (bf2 < nbody);
+@@ -1766,7 +2177,7 @@
+   int f1 = isbody1 ? -1 : bf1 - nbody;
+   int f2 = isbody2 ? -1 : bf2 - nbody;
+   int geomadr1 = isbody1 ? m->body_geomadr[bf1] : -1;
+-  int mark_active = m->vis.global.bvactive;
++  int mark_active = !hits && m->vis.global.bvactive;
+   int has_filter = (mjcb_contactfilter != NULL);
+   const int bvhadr1 = isbody1 ? m->body_bvhadr[bf1] : m->flex_bvhadr[f1];
+   const int bvhadr2 = isbody2 ? m->body_bvhadr[bf2] : m->flex_bvhadr[f2];
+@@ -1813,9 +2224,9 @@
+     stack = mjSTACKALLOC(d, max_stack, mjCollisionTree);
+   }
+
+-  int nstack = 1;
++  int nstack = 1, probes = 0;
+   stack[0].node1 = stack[0].node2 = 0;
+-  int start_pair = arenaPairCount(d, arena);
++  int start_pair = hits ? 0 : arenaPairCount(d, arena);
+
+   // for body:flex, if dof-less body has planes, call pushGeomFlex
+   if (isbody1 && !isbody2 && m->body_dofnum[m->body_weldid[bf1]] == 0) {
+@@ -1842,6 +2253,12 @@
+
+   // collide trees
+   while (nstack) {
++    // Bound speculative work even for excluded or very deep pairs.
++    if (hits && ++probes > kProbeLimit) {
++      hits->n = -1;
++      return;
++    }
++
+     // pop from stack
+     nstack--;
+     int node1 = stack[nstack].node1;
+@@ -1854,12 +2271,20 @@
+     if (isleaf1) {
+       nodeid1 = nodeid_arr1[node1];
+       if (nodeid1 < 0) {
++        if (hits) {
++          hits->n = -1;
++          return;
++        }
+         mju_error("BVH leaf has invalid node id");  // SHOULD NOT OCCUR
+       }
+     }
+     if (isleaf2) {
+       nodeid2 = nodeid_arr2[node2];
+       if (nodeid2 < 0) {
++        if (hits) {
++          hits->n = -1;
++          return;
++        }
+         mju_error("BVH leaf has invalid node id");  // SHOULD NOT OCCUR
+       }
+     }
+@@ -1883,7 +2308,7 @@
+         }
+
+         // filter by bounding sphere, then OBB
+-        // caller guarantees !bodyPairHasFastGeom when speculative is enabled
++        // Results are consumed only after ruling out a fast sweep.
+         mjtNum margin = mj_assignMargin(m, m->geom_margin[nodeid1] + m->geom_margin[nodeid2]);
+         mjtNum gap = m->geom_gap[nodeid1] + m->geom_gap[nodeid2];
+         mjtNum bound = margin + gap;
+@@ -1907,6 +2332,16 @@
+           }
+
+           if (hit) {
++            if (hits) {
++              if (hits->n == kMaxHits) {
++                hits->n = -1;
++                return;
++              }
++              hits->ids[hits->n][0] = nodeid1;
++              hits->ids[hits->n][1] = nodeid2;
++              hits->n++;
++              continue;
++            }
+             if (!has_filter || !mj_callContactFilter(m, d, nodeid1, nodeid2)) {
+               pushGeomGeom(m, d, arena, nodeid1, nodeid2, -1);
+             }
+@@ -2039,6 +2474,10 @@
+     int c0 = expand1 ? c1_0 : c2_0;
+     int c1 = expand1 ? c1_1 : c2_1;
+     if (nstack + (c0 != -1) + (c1 != -1) > max_stack) {
++      if (hits) {
++        hits->n = -1;
++        return;
++      }
+       bvhStackError();  // SHOULD NOT OCCUR
+     }
+     if (expand1) {
+@@ -2065,6 +2504,8 @@
+       }
+     }
+   }
++
++  if (hits) return;
+
+   // sort pairs generated by this tree collision
+   int end_pair = arenaPairCount(d, arena);
+@@ -2185,11 +2626,54 @@
+ }
+
+
++// Does the velocity sum used by mjc_geomStepMotion have any terms?
++// Spatial velocity is shared by all geoms on the same body. Accumulate
++// its terms in mjc_geomStepMotion order. Read the current qvel, including
++// direct writes to sleeping bodies, instead of using d->cvel.
++static inline int bodyMotion(const mjModel* m, const mjData* d, int body, mjtNum v[6]) {
++  int moving = 0;
++  for (int b = m->body_weldid[body]; b > 0; b = m->body_parentid[b]) {
++    int adr = m->body_dofadr[b];
++    for (int j=0; j < m->body_dofnum[b]; j++) {
++      mjtNum q = d->qvel[adr+j];
++      if (q != 0) {
++        moving = 1;
++        const mjtNum* axis = d->cdof + 6*(adr+j);
++        for (int k=0; k < 6; k++) {
++          v[k] += axis[k] * q;
++        }
++      }
++    }
++  }
++  return moving;
++}
++
++static inline mjtNum projectMotion(const mjModel* m, const mjData* d, int body, int g,
++                                  const mjtNum velocity[6], mjtNum dx[3], mjtNum dw[3]) {
++  if (m->geom_type[g] == mjGEOM_PLANE || m->geom_type[g] == mjGEOM_SDF ||
++        !mjc_GeomSupported(m->geom_type[g])) {
++    mju_zero3(dx);
++    mju_zero3(dw);
++    return 0;
++  }
++  mjtNum gv[6];
++  mju_transformSpatial(gv, velocity, 0, d->geom_xpos + 3*g,
++                       d->subtree_com + 3*m->body_rootid[body], NULL);
++  if (m->geom_type[g] == mjGEOM_SPHERE) {
++    mju_zero3(dw);
++  } else {
++    mju_scl3(dw, gv, m->opt.timestep);
++  }
++  mju_scl3(dx, gv + 3, m->opt.timestep);
++  return mju_norm3(dx) + mju_norm3(dw) * m->geom_rbound[g];
++}
++
++
+ // make AAMM (xmin[3], xmax[3]) for one bodyflex, in the frame whose axes are the rows of sap_frame
+ static void makeAAMM(const mjModel* m, const mjData* d,
+                      mjtNum* x_min, mjtNum* y_min, mjtNum* z_min,
+                      mjtNum* x_max, mjtNum* y_max, mjtNum* z_max,
+-                     int bf, const mjSAPFrame* sap_frame) {
++                     int bf, const mjSAPFrame* sap_frame, unsigned char* memo, int loose) {
+   mjtNum aamm[6] = {0};
+   int is_override = mjENABLED(mjENBL_OVERRIDE);
+   mjtNum override_margin = is_override ? m->opt.o_margin/2 : 0;
+@@ -2199,14 +2683,36 @@
+     int body = bf;
+     int body_geomnum = m->body_geomnum[body];
+     int has_filter = (mjcb_contactfilter != NULL);
+-    int speculative = speculativeEnabled(m);
++    mjtNum velocity[6] = {0};
++    int speculative = speculativeEnabled(m) && bodyMotion(m, d, body, velocity);
+     mjtNum4 vzero = v4_splat(0);
+     mjtNum4 vmin = vzero;
+     mjtNum4 vmax = vzero;
+     int first = 1;
+
+-    // process collidable body geoms (body is collidable, should have geoms)
+-    for (int i=0; i < body_geomnum; i++) {
++    // A stationary sphere only needs its projected center, radius and padding.
++    // Use the same frame and operation order as the tight projection below.
++    int spheres = loose && !speculative;
++    if (spheres) {
++      int start = m->body_geomadr[body], end = start + body_geomnum;
++      for (int geom=start; geom < end; geom++) {
++        if (!geomCollidable(m, geom)) continue;
++        // Even an override of zero replaces the geom margin. The gap
++        // still applies, exactly as in the tight projection below.
++        mjtNum margin = is_override ? override_margin : m->geom_margin[geom];
++        margin = mju_max(0, margin + m->geom_gap[geom]);
++        mjtNum4 v = projectSAP(sap_frame, d->geom_xpos+3*geom);
++        mjtNum4 r = v4_splat(m->geom_rbound[geom]);
++        mjtNum4 pad = v4_splat(margin);
++        mjtNum4 lo = v4_sub(v4_sub(v, r), pad);
++        mjtNum4 hi = v4_add(v4_add(v, r), pad);
++        vmin = first ? lo : v4_min(vmin, lo);
++        vmax = first ? hi : v4_max(vmax, hi);
++        first = 0;
++      }
++    }
++
++    for (int i=0; !spheres && i < body_geomnum; i++) {
+       int geom = m->body_geomadr[body]+i;
+       if (!has_filter && !geomCollidable(m, geom)) {
+         continue;
+@@ -2221,7 +2727,21 @@
+
+       mjtNum r_half = m->geom_rbound[geom];
+       mjtNum dx[3], dw[3];
+-      mjtNum s = speculative ? geomStepSweep(m, d, geom, 0, dx, dw) : 0;
++      mjtNum s = speculative ? projectMotion(m, d, body, geom, velocity, dx, dw) : 0;
++#ifdef ROBOCARE_CHECK_SCREEN
++      if (speculative) {
++        mjtNum refdx[3], refdw[3];
++        mjtNum ref = geomStepSweep(m, d, geom, 0, refdx, refdw);
++        if (s != ref || memcmp(dx, refdx, sizeof(dx)) || memcmp(dw, refdw, sizeof(dw))) {
++          mjERROR("Projected velocity differs from the original sweep");
++        }
++      }
++#endif
++      if (memo && speculative && s > 0) {
++        LocalSweep rec = {{dx[0], dx[1], dx[2]}, s};
++        memcpy(memo + (size_t)geom*sizeof(rec), &rec, sizeof(rec));
++        memo[(size_t)m->ngeom*sizeof(rec) + geom] = 1;
++      }
+       mjtNum s_rot = s > 0 ? mju_norm3(dw) * r_half : 0;
+
+       // project geom center onto the 3 frame axes: r_cen[j] = dot(xpos, frame_j)
+@@ -2232,7 +2752,7 @@
+       // centered geom whose box encloses its bounding sphere (e.g. sphere):
+       // |M_j0|*s0 + |M_j1|*s1 + |M_j2|*s2 >= r_half for any orthonormal M = frame*xmat
+       int centered = (aabb[0] == 0 && aabb[1] == 0 && aabb[2] == 0);
+-      if (centered && size[0] >= r_half && size[1] >= r_half && size[2] >= r_half) {
++      if (loose || (centered && size[0] >= r_half && size[1] >= r_half && size[2] >= r_half)) {
+         vlo = v4_sub(vr_cen, vr_half);
+         vhi = v4_add(vr_cen, vr_half);
+       } else {
+@@ -2719,6 +3239,364 @@
+     act_zmax[cnt] = z2_max;
+     act_id[cnt] = (uint32_t)id2 | (keep_order ? ((uint32_t)i << 16) : passive2);
+     cnt++;
++  }
++
++  mj_freeStack(d);
++  return npair;
++}
++
++
++// Cluster consecutive moving boxes in body order. A cluster's union is
++// conservative, including SAP's float rounding along the sweep axis. This
++// pass never discards sleeping boxes that a moving object can overlap.
++enum { kGroup = 12, kMaxActive = 240 };
++
++typedef struct {
++  float xlo, xhi;
++  mjtNum ylo, yhi, zlo, zhi;
++} ActiveBox;
++
++static inline int boxesOverlap(const ActiveBox* a, const ActiveBox* b) {
++  return !(a->xhi < b->xlo || b->xhi < a->xlo || a->yhi < b->ylo ||
++           b->yhi < a->ylo || a->zhi < b->zlo || b->zhi < a->zlo);
++}
++
++
++// Form each candidate where it is consumed. On invalid bounds the caller
++// recomputes a complete set of tight projections for the normal SAP path.
++static inline int activeBounds(const mjModel* m, mjData* d, int bf, const mjSAPFrame* frame,
++                               int axis, unsigned char* memo, int loose, ActiveBox* box) {
++  mjtNum xlo, xhi;
++  makeAAMM(m, d, &xlo, &box->ylo, &box->zlo, &xhi, &box->yhi, &box->zhi, bf, frame, memo, loose);
++  if (!(xlo >= -3e38 && xhi <= 3e38 && xhi >= xlo &&
++        box->ylo >= -3e38 && box->yhi <= 3e38 && box->yhi >= box->ylo &&
++        box->zlo >= -3e38 && box->zhi <= 3e38 && box->zhi >= box->zlo)) {
++    return 0;
++  }
++  // SAP rounds only the primary interval to float. Move it into the
++  // first slot even when the covariance selects world Y or Z.
++  if (axis == 0) {
++    box->xlo = (float)xlo;
++    box->xhi = (float)xhi;
++  } else if (axis == 1) {
++    box->xlo = (float)box->ylo;
++    box->xhi = (float)box->yhi;
++    box->ylo = xlo;
++    box->yhi = xhi;
++  } else {
++    box->xlo = (float)box->zlo;
++    box->xhi = (float)box->zhi;
++    box->zlo = xlo;
++    box->zhi = xhi;
++  }
++  return 1;
++}
++
++
++typedef struct {
++  const int* bfid;
++  const mjSAPFrame* frame;
++  unsigned char* memo;
++  const mjtByte* active;
++  int n, count, chunk, axis;
++  const int* id;
++  ActiveBox* boxes;
++  const ActiveBox* groups;
++  mjPacked32* pair;
++  int sizes[512];
++  ActiveBox envelope;
++} PairRanges;
++
++
++static void activeRange(const mjModel* m, mjData* d, void* arg, int thread_id, int idx) {
++  (void)thread_id;
++  PairRanges* work = (PairRanges*)arg;
++  const int* bfid = work->bfid;
++  const mjSAPFrame* frame = work->frame;
++  const mjtByte* active = work->active;
++  const int n = work->n, count = work->count, begin = work->chunk * idx;
++  const int limit = mjMIN(n, begin + work->chunk);
++  const ActiveBox* groups = work->groups;
++  const ActiveBox* boxes = work->boxes;
++  const int* id = work->id;
++  mjPacked32* pair = work->pair + begin * count;
++  int npair = 0;
++  // Active boxes are indexed in body order.
++  int next = 0;
++  while (next < count && id[next] < begin) next++;
++  for (int i=begin; i < limit; i++) {
++    ActiveBox box;
++    int loose = !active[i] && bfid[i] < m->nbody;
++    if (active[i]) {
++      box = boxes[next++];
++    } else if (!activeBounds(m, d, bfid[i], frame, work->axis, work->memo, loose, &box)) {
++      work->sizes[idx] = -1;
++      return;
++    }
++    if (!boxesOverlap(&box, &work->envelope)) continue;
++    for (int first=0; first < count; first += kGroup) {
++      if (!boxesOverlap(&box, groups + first/kGroup)) continue;
++      if (loose) {
++        int j = first;
++        for (; j < mjMIN(count, first + kGroup); ++j) {
++          if (boxesOverlap(&box, boxes + j)) break;
++        }
++        if (j == mjMIN(count, first + kGroup)) continue;
++        if (!activeBounds(m, d, bfid[i], frame, work->axis, NULL, 0, &box)) {
++          work->sizes[idx] = -1;
++          return;
++        }
++        loose = 0;
++        if (!boxesOverlap(&box, groups + first/kGroup)) continue;
++      }
++      int end = mjMIN(count, first + kGroup);
++      for (int j=first; j < end; j++) {
++        if ((active[i] && id[j] <= i) || !boxesOverlap(&box, boxes + j)) continue;
++        pair[npair].hi = (uint16_t)i;
++        pair[npair].lo = (uint16_t)id[j];
++        npair++;
++      }
++    }
++  }
++  work->sizes[idx] = npair;
++}
++
++
++// This stage owns one active body or flex per task. The following
++// activeRange dispatch reuses sizes only after the validity check.
++static void projectActive(const mjModel* m, mjData* d, void* arg, int thread, int idx) {
++  PairRanges* work = (PairRanges*)arg;
++  int bf = work->bfid[work->id[idx]];
++  work->sizes[idx] = activeBounds(m, d, bf, work->frame, work->axis, work->memo, 0,
++                                  work->boxes + idx);
++}
++
++
++static mjNOINLINE int activePairs(const mjModel* m, mjData* d, const int* bfid,
++                                  const mjSAPFrame* frame, int axis, unsigned char* memo,
++                                  const mjtByte* active, int n, mjPacked32* pair, int maxpair) {
++  int id[kMaxActive], count = 0, npair = 0;
++  ActiveBox boxes[kMaxActive], groups[kMaxActive/kGroup];
++  int workers = mju_numThread(d);
++  int tasks = workers > 1 && workers <= 64 && n >= 512 && !d->threadlock &&
++              mj_stackBytesAvailable(d) >= mj_stackFrameBytes() ? 8*workers : 1;
++  size_t total = 0;
++  for (int i=0; i < n; i++) {
++    if (!active[i]) continue;
++    int bf = bfid[i];
++    total += bf < m->nbody ? m->body_geomnum[bf] : m->flex_vertnum[bf - m->nbody];
++    id[count++] = i;
++  }
++  int chunk = (n + tasks - 1) / tasks;
++  tasks = (n + chunk - 1) / chunk;
++  // Each input emits at most count pairs. Disjoint slices of the
++  // existing SAP buffer avoid locks. Compact them in input order.
++  if (n*count > maxpair) return -1;
++  PairRanges work = {bfid, frame, memo, active, n, count, chunk, axis, id, boxes, groups, pair, {0}, {0}};
++  int parallel = tasks > 1 && count > 1 && total >= 256;
++  if (parallel) mju_dispatch(m, d, projectActive, &work, count);
++
++  // Merge the projected boxes in body order regardless of completion order.
++  for (int j=0; j < count; j++) {
++    if (!parallel) projectActive(m, d, &work, 0, j);
++    if (!work.sizes[j]) return -1;
++    ActiveBox box = boxes[j];
++    ActiveBox* group = groups + j/kGroup;
++    if (j % kGroup == 0) {
++      *group = box;
++    } else {
++      group->xlo = mjMIN(group->xlo, box.xlo);
++      group->xhi = mjMAX(group->xhi, box.xhi);
++      group->ylo = mjMIN(group->ylo, box.ylo);
++      group->yhi = mjMAX(group->yhi, box.yhi);
++      group->zlo = mjMIN(group->zlo, box.zlo);
++      group->zhi = mjMAX(group->zhi, box.zhi);
++    }
++  }
++
++  work.envelope = groups[0];
++  for (int j=kGroup; j < count; j+=kGroup) {
++    const ActiveBox* g = groups + j/kGroup;
++    work.envelope.xlo = mjMIN(work.envelope.xlo, g->xlo);
++    work.envelope.xhi = mjMAX(work.envelope.xhi, g->xhi);
++    work.envelope.ylo = mjMIN(work.envelope.ylo, g->ylo);
++    work.envelope.yhi = mjMAX(work.envelope.yhi, g->yhi);
++    work.envelope.zlo = mjMIN(work.envelope.zlo, g->zlo);
++    work.envelope.zhi = mjMAX(work.envelope.zhi, g->zhi);
++  }
++
++  if (tasks == 1) {
++    activeRange(m, d, &work, 0, 0);
++    return work.sizes[0];
++  }
++  mju_dispatch(m, d, activeRange, &work, tasks);
++  for (int i = 0; i < tasks; i++) {
++    if (work.sizes[i] < 0) return -1;
++    if (work.sizes[i]) {
++      memmove(pair + npair, pair + i*chunk*count, work.sizes[i]*sizeof(mjPacked32));
++      npair += work.sizes[i];
++    }
++  }
++  return npair;
++}
++
++
++// Sparse unordered body pairs only: each passive arrival checks the active slice.
++// Active arrivals expire and test both slices. Delaying passive expiry is exact
++// because X keys are monotone and no passive/passive pair can be emitted.
++static mjNOINLINE int sparseSAP(mjData* d, mjtNum* aamm, const mjtByte* active,
++                                int n, int nactive, int axis_x, mjPacked32* pair, int maxpair) {
++  // Keep the original path for malformed or non-float-representable axes.
++  for (int i=0; i < 3*n; i++) {
++    mjtNum lo = aamm[i], hi = aamm[i+3*n];
++    if (!(lo >= -3e38 && hi <= 3e38 && hi >= lo)) {
++      return mj_SAP(d, aamm, active, n, axis_x, 0, pair, maxpair);
++    }
++  }
++
++  mj_markStack(d);
++  const mjtNum* x_min = aamm + n*axis_x;
++  const mjtNum* x_max = aamm + n*(axis_x + 3);
++  mjtSAP* sortbuf = mjSTACKALLOC(d, n, mjtSAP);
++  mj_markStack(d);
++  mjtSAP* buf = mjSTACKALLOC(d, n, mjtSAP);
++  sapRadixSort(sortbuf, buf, x_min, n);
++  mj_freeStack(d);
++
++  // define the other two axes
++  int axis_y, axis_z;
++  if (axis_x == 0) {
++    axis_y = 1;
++    axis_z = 2;
++  } else if (axis_x == 1) {
++    axis_y = 0;
++    axis_z = 2;
++  } else {
++    axis_y = 0;
++    axis_z = 1;
++  }
++
++  // get AAMM pointers to secondary "y, z" axes
++  const mjtNum* y_min = aamm + n*(axis_y + 0);
++  const mjtNum* y_max = aamm + n*(axis_y + 3);
++  const mjtNum* z_min = aamm + n*(axis_z + 0);
++  const mjtNum* z_max = aamm + n*(axis_z + 3);
++
++  // contiguous SoA active interval arrays (unordered, swap-removed on expiration)
++  float* act_xmax = mjSTACKALLOC(d, n, float);
++  mjtNum* act_ymin = mjSTACKALLOC(d, n, mjtNum);
++  mjtNum* act_ymax = mjSTACKALLOC(d, n, mjtNum);
++  mjtNum* act_zmin = mjSTACKALLOC(d, n, mjtNum);
++  mjtNum* act_zmax = mjSTACKALLOC(d, n, mjtNum);
++  uint32_t* act_id = mjSTACKALLOC(d, n, uint32_t);
++
++  // sweep and prune
++  int na = 0, np = 0;
++  int npair = 0;  // number of pairs added
++  for (int i=0; i < n; i++) {
++    float x2_min = sortbuf[i].value;
++    int id2 = sortbuf[i].id;
++    float x2_max = (float)x_max[id2];
++    if (x2_max < x2_min) {
++      continue;
++    }
++
++    int incoming = active[id2];
++    mjtNum y2_min = y_min[id2];
++    mjtNum y2_max = y_max[id2];
++    mjtNum z2_min = z_min[id2];
++    mjtNum z2_max = z_max[id2];
++
++    mjtFloat4 vx2_min = f4_splat(x2_min);
++    mjtNum4 vy2_min = v4_splat(y2_min);
++    mjtNum4 vy2_max = v4_splat(y2_max);
++    mjtNum4 vz2_min = v4_splat(z2_min);
++    mjtNum4 vz2_max = v4_splat(z2_max);
++    for (int side=0; side <= incoming; side++) {
++      int start = side ? nactive : 0;
++      int j = start;
++      int cnt = start + (side ? np : na);
++      while (j + 4 <= cnt) {
++        int exp_mask = f4_movemask(f4_cmplt(f4_load(act_xmax+j), vx2_min));
++        if (exp_mask) {
++          int k = j + mju_ctz64((uint64_t)exp_mask);
++          cnt--;
++          if (k < cnt) {
++            act_xmax[k] = act_xmax[cnt];
++            act_ymin[k] = act_ymin[cnt];
++            act_ymax[k] = act_ymax[cnt];
++            act_zmin[k] = act_zmin[cnt];
++            act_zmax[k] = act_zmax[cnt];
++            act_id[k] = act_id[cnt];
++          }
++          continue;
++        }
++
++        mjtMask4 sep_y = v4_or(v4_cmpgt(v4_load(act_ymin+j), vy2_max),
++                               v4_cmpgt(vy2_min, v4_load(act_ymax+j)));
++        mjtMask4 sep_z = v4_or(v4_cmpgt(v4_load(act_zmin+j), vz2_max),
++                               v4_cmpgt(vz2_min, v4_load(act_zmax+j)));
++        int hit_mask = (~v4_movemask(v4_or(sep_y, sep_z))) & 0xF;
++        while (hit_mask) {
++          int bit = mju_ctz64((uint64_t)hit_mask);
++          hit_mask &= hit_mask - 1;
++          uint32_t raw = act_id[j+bit];
++          if (npair >= maxpair) {
++            mj_freeStack(d);
++            return maxpair + 1;
++          }
++          pair[npair].hi = (uint16_t)raw;
++          pair[npair].lo = (uint16_t)id2;
++          npair++;
++        }
++        j += 4;
++      }
++
++      // scalar tail
++      while (j < cnt) {
++        if (act_xmax[j] < x2_min) {
++          cnt--;
++          if (j < cnt) {
++            act_xmax[j] = act_xmax[cnt];
++            act_ymin[j] = act_ymin[cnt];
++            act_ymax[j] = act_ymax[cnt];
++            act_zmin[j] = act_zmin[cnt];
++            act_zmax[j] = act_zmax[cnt];
++            act_id[j] = act_id[cnt];
++          }
++          continue;
++        }
++
++        uint32_t raw = act_id[j];
++        if (!(act_ymin[j] > y2_max ||
++              y2_min > act_ymax[j] ||
++              act_zmin[j] > z2_max ||
++              z2_min > act_zmax[j])) {
++          if (npair >= maxpair) {
++            mj_freeStack(d);
++            return maxpair + 1;
++          }
++          pair[npair].hi = (uint16_t)raw;
++          pair[npair].lo = (uint16_t)id2;
++          npair++;
++        }
++        j++;
++      }
++      if (side) {
++        np = cnt - start;
++      } else {
++        na = cnt;
++      }
++    }
++
++    // Exactly nactive rows have flag 1. The two disjoint slices fit in n slots.
++    int cnt = incoming ? na++ : nactive + np++;
++    act_xmax[cnt] = x2_max;
++    act_ymin[cnt] = y2_min;
++    act_ymax[cnt] = y2_max;
++    act_zmin[cnt] = z2_min;
++    act_zmax[cnt] = z2_max;
++    act_id[cnt] = (uint32_t)id2;
+   }
+
+   mj_freeStack(d);
+@@ -2804,7 +3682,44 @@
+   mjCovAccum acc = {0};
+
+   // find center and shifted covariance of non-world collidable geoms in one pass
+-  for (int i=0; i < ngeom; i++) {
++  int i = 0;
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++  if (!has_filter && ngeom >= 512) {
++    // SIMD lanes hold coordinates of one point, never separate points.
++    // The shift origin and accumulation order must match addShiftedCov.
++    while (i < ngeom && (!m->geom_bodyid[i] || !geomCollidable(m, i))) i++;
++    if (i < ngeom) {
++      addShiftedCov(&acc, d->geom_xpos + 3*i);
++      i++;
++    }
++    __m256d origin = _mm256_setr_pd(acc.p0[0], acc.p0[1], acc.p0[2], acc.p0[0]);
++    __m256d sum = _mm256_setzero_pd(), diag = sum, off = sum;
++    for (; i < ngeom; i++) {
++      if (!m->geom_bodyid[i] || !geomCollidable(m, i)) continue;
++      const mjtNum* p = d->geom_xpos + 3*i;
++      __m256d v = _mm256_sub_pd(_mm256_setr_pd(p[0], p[1], p[2], p[0]), origin);
++      // Rotate (x, y, z, x) to (y, z, x, x). The first three lanes
++      // of v*w are xy, yz and zx. The fourth is discarded.
++      __m256d w = _mm256_shuffle_pd(v, _mm256_permute2f128_pd(v, v, 1), 5);
++      sum = _mm256_add_pd(sum, v);
++      diag = _mm256_add_pd(diag, _mm256_mul_pd(v, v));
++      off = _mm256_add_pd(off, _mm256_mul_pd(v, w));
++      acc.cnt++;
++    }
++    mjtNum xyz[4], squares[4], products[4];
++    _mm256_storeu_pd(xyz, sum);
++    _mm256_storeu_pd(squares, diag);
++    _mm256_storeu_pd(products, off);
++    mju_copy3(acc.sum, xyz);
++    acc.s[0] = squares[0];
++    acc.s[1] = products[0];
++    acc.s[2] = products[2];
++    acc.s[3] = squares[1];
++    acc.s[4] = products[1];
++    acc.s[5] = squares[2];
++  }
++#endif
++  for (; i < ngeom; i++) {
+     if (m->geom_bodyid[i] && (has_filter || geomCollidable(m, i))) {
+       addShiftedCov(&acc, d->geom_xpos + 3*i);
+     }
+@@ -3063,22 +3978,58 @@
+ }
+
+
+-// broadphase collision detector
+-static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair) {
++// Each task owns disjoint ranges of all six columns.
++typedef struct {
++  mjtNum* aamm;
++  const int* bfid;
++  const mjSAPFrame* frame;
++  int count;
++  int chunk;
++  unsigned char* memo;
++} BoundRanges;
++
++static void projectBoundRange(const mjModel* m, mjData* d, void* arg, int thread_id, int idx) {
++  (void)thread_id;
++  const BoundRanges* work = (const BoundRanges*)arg;
++  int n = work->count, first = idx * work->chunk;
++  int end = mjMIN(n, first + work->chunk);
++  mjtNum* box = work->aamm;
++  for (int i = first; i < end; i++) {
++    makeAAMM(m, d, box + i, box + n + i, box + 2*n + i,
++             box + 3*n + i, box + 4*n + i, box + 5*n + i, work->bfid[i], work->frame, work->memo, 0);
++  }
++}
++
++
++// The covariance and body filters read the same poses and masks. Compute
++// them concurrently without splitting or reordering either accumulation.
++typedef struct {
++  mjSAPFrame frame;
++  int axis;
++  mjPacked32* pair;
++  int maxpair;
++  mjtByte* skip;
++  int* bfid;
++  mjtByte* active;
++  int npair, ncollide, nactive, run;
++} SAPWork;
++
++static void prepareSAP(const mjModel* m, mjData* d, void* arg, int thread, int task) {
++  SAPWork* work = (SAPWork*)arg;
++  if (task == 0) {
++    work->axis = makeSAPFrame(m, d, &work->frame, mjcb_contactfilter != NULL);
++    return;
++  }
++
+   int npair = 0, nbody = m->nbody, nflex = m->nflex;
+   int nbodyflex = nbody + nflex;
+   int dsbl_filterparent = mjDISABLED(mjDSBL_FILTERPARENT);
+   int sleep_filter = mjENABLED(mjENBL_SLEEP) && d->nbody_awake < nbody;
+-  int has_filter = (mjcb_contactfilter != NULL);
+-
+-  // nothing can collide when all trees are asleep and there are no mocap bodies
+-  if (sleep_filter && !d->ntree_awake && !m->nmocap) {
+-    return 0;
+-  }
+-
+-  mj_markStack(d);
+-  mjtByte* skip_sap = mjSTACKALLOC(d, nbody, mjtByte);
+-  memset(skip_sap, 0, nbody);
++  mjPacked32* bfpair = work->pair;
++  int maxpair = work->maxpair;
++  mjtByte* skip_sap = work->skip;
++  int* bfid = work->bfid;
++  mjtByte* active = work->active;
+
+   // init with pairs involving always-colliding bodies (static or mocap, never asleep)
+   int nb1 = sleep_filter ? d->nbody_awake : nbody;
+@@ -3110,9 +4061,6 @@
+     }
+   }
+
+-  // allocate collidable non-always-colliding bodyflex ids and active flags
+-  int* bfid = mjSTACKALLOC(d, nbodyflex, int);
+-  mjtByte* active = mjSTACKALLOC(d, nbodyflex, mjtByte);
+   int ncollide = 0, nactive = 0, nawake = 0, has_mocap = 0, has_asleep = 0;
+   for (int i=1; i < nbodyflex; i++) {
+     if (!collidable(m, i) || (i < nbody && skip_sap[i])) {
+@@ -3132,29 +4080,106 @@
+     has_mocap |= is_mocap;
+   }
+
+-  if (ncollide > 1 && (nawake > 0 || (has_mocap && has_asleep))) {
+-    // construct SAP projection frame and primary sweep axis
+-    mjSAPFrame sap_frame;
+-    int sap_axis = makeSAPFrame(m, d, &sap_frame, has_filter);
++  work->npair = npair;
++  work->ncollide = ncollide;
++  work->nactive = nactive;
++  work->run = ncollide > 1 && (nawake > 0 || (has_mocap && has_asleep));
++}
++
++
++// broadphase collision detector
++static int mj_broadphase(const mjModel* m, mjData* d, mjPacked32* bfpair, int maxpair,
++                         unsigned char* memo) {
++  int npair = 0, nbody = m->nbody, nflex = m->nflex;
++  int nbodyflex = nbody + nflex;
++  int dsbl_filterparent = mjDISABLED(mjDSBL_FILTERPARENT);
++  int sleep_filter = mjENABLED(mjENBL_SLEEP) && d->nbody_awake < nbody;
++  int has_filter = (mjcb_contactfilter != NULL);
++
++  if (sleep_filter && !d->ntree_awake && !m->nmocap) return 0;
++
++  mj_markStack(d);
++  mjtByte* skip_sap = mjSTACKALLOC(d, nbody, mjtByte);
++  memset(skip_sap, 0, nbody);
++
++  // allocate collidable non-always-colliding bodyflex ids and active flags
++  int* bfid = mjSTACKALLOC(d, nbodyflex, int);
++  mjtByte* active = mjSTACKALLOC(d, nbodyflex, mjtByte);
++  int stock = !m->nplugin && !has_filter && isDefaultCollisionFunc() &&
++              !mju_user_malloc && !mju_user_free && !mju_user_warning && !mju_user_error;
++  int workers = mju_numThread(d);
++  SAPWork work = {.pair = bfpair, .maxpair = maxpair, .skip = skip_sap,
++                  .bfid = bfid, .active = active};
++  if (stock && nbody >= 512 && m->ngeom >= 4096 && workers > 1 && workers <= 64 &&
++      (!sleep_filter || d->ntree_awake) &&
++      !d->threadlock && mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++    mju_dispatch(m, d, prepareSAP, &work, 2);
++  } else {
++    prepareSAP(m, d, &work, 0, 1);
++    if (work.run) prepareSAP(m, d, &work, 0, 0);
++  }
++  npair = work.npair;
++  if (work.run) {
++    const int ncollide = work.ncollide, nactive = work.nactive;
++    // Keep the upstream projection and sweep axis independent of activity.
++    // A near miss can still generate a speculative constraint. Switching
++    // frames on a distant wake would change which pairs reach that test.
++    int sap_axis = work.axis;
++    const mjSAPFrame* sap_frame = &work.frame;
++    int maxsappair = ncollide*(ncollide-1)/2;
++    int sparse = stock && ncollide >= 256 && ncollide <= 32767 && !m->vis.global.bvactive &&
++                 nactive > 0 && nactive <= ncollide/8 && maxsappair <= maxpair - npair;
+
+     if (sap_axis >= 0) {
+       // allocate and construct AAMMs for collidable only
+       mjtNum* aamm = mjSTACKALLOC(d, 6*ncollide, mjtNum);
+-      for (int i=0; i < ncollide; i++) {
+-        // aamm is column-major (grouped per-axis rather than per-box for better cache locality)
+-        makeAAMM(m, d, aamm + 0*ncollide + i,
+-                       aamm + 1*ncollide + i,
+-                       aamm + 2*ncollide + i,
+-                       aamm + 3*ncollide + i,
+-                       aamm + 4*ncollide + i,
+-                       aamm + 5*ncollide + i, bfid[i], &sap_frame);
+-      }
+-
+-      // call SAP (pass active mask only when passive entries exist)
+-      int maxsappair = ncollide*(ncollide-1)/2;
++      // Protect already emitted always-colliding pairs. Each worker
++      // writes only entries for geoms owned by its assigned bodies.
++      if (npair > maxpair/2) {
++        memo = NULL;
++      }
++      // Sphere bounds enclose the tight boxes, including sweep and margin.
++      // Only tighten a passive body if it can overlap an active group.
++      int refine = sparse && nactive <= kMaxActive;
+       mjPacked32* sappair = mjSTACKALLOC(d, maxsappair, mjPacked32);
+       const mjtByte* sap_active = (nactive < ncollide) ? active : NULL;
+-      int nsappair = runSAP(d, aamm, sap_active, ncollide, sap_axis, 0, sappair, maxsappair);
++      int nsappair = -1;
++      if (refine) {
++        nsappair = activePairs(m, d, bfid, sap_frame, sap_axis, memo, active,
++                               ncollide, sappair, maxsappair);
++      }
++      if (nsappair < 0) {
++        int participants = mju_numThread(d);
++        if (stock && participants > 1 && participants <= 64 && !d->threadlock && ncollide >= 512 &&
++            mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++          int target = 8 * participants;
++          int chunk = (ncollide + target - 1) / target;
++          BoundRanges work = {aamm, bfid, sap_frame, ncollide, chunk, memo};
++          int tasks = (ncollide + chunk - 1) / chunk;
++          mju_dispatch(m, d, projectBoundRange, &work, tasks);
++        } else {
++          for (int i=0; i < ncollide; i++) {
++            // aamm is column-major (grouped per-axis rather than per-box for better cache locality)
++            makeAAMM(m, d, aamm + 0*ncollide + i,
++                           aamm + 1*ncollide + i,
++                           aamm + 2*ncollide + i,
++                           aamm + 3*ncollide + i,
++                           aamm + 4*ncollide + i,
++                           aamm + 5*ncollide + i, bfid[i], sap_frame, memo, 0);
++          }
++        }
++
++        nsappair = sparse && !refine ?
++            sparseSAP(d, aamm, sap_active, ncollide, nactive, sap_axis, sappair, maxsappair) :
++            mj_SAP(d, aamm, sap_active, ncollide, sap_axis, 0, sappair, maxsappair);
++      }
++      if (nsappair < 0) {
++        mjERROR("SAP failed");
++      }
++      if (nsappair > maxsappair) {
++        mj_warning(d, mjWARN_CONTACTFULL, maxsappair);
++        nsappair = maxsappair;
++      }
+
+       // filter SAP pairs, convert to bodyflex pairs
+       for (int i=0; i < nsappair; i++) {
+@@ -3401,6 +4426,39 @@
+ }
+
+
++// Ellipsoids on articulated bodies can share a broad sphere with a distant
++// wall. Test the enclosing sphere in the second shape's local box first.
++// Only use this for the discrete test. A sweep can hit even when this test fails.
++static inline int outsideLocalBox(const mjModel* m, const mjData* d,
++                                  int a, int b, mjtNum margin) {
++  const mjtNum* p = d->geom_xpos + 3*a;
++  const mjtNum* q = d->geom_xpos + 3*b;
++  const mjtNum* rot = d->geom_xmat + 9*b;
++  const mjtNum* box = m->geom_aabb + 6*b;
++  mjtNum r = m->geom_rbound[a];
++  if (!(r > 0)) return 0;
++  mjtNum pad = r + mju_abs(margin) + 10*mju_abs(m->opt.ccd_tolerance) +
++               1e-6*(1 + r + m->geom_rbound[b] + mju_abs(p[0]) + mju_abs(p[1]) + mju_abs(p[2]));
++  mjtNum delta[3], local[3];
++  mju_sub3(delta, p, q);
++  mji_mulMatTVec3(local, rot, delta);
++  return filterSphereBox(local, pad, box);
++}
++
++
++static inline int separateLocal(const mjModel* m, const mjData* d, int a, int b, mjtNum margin) {
++  int x = m->geom_type[a], y = m->geom_type[b];
++  if ((x == mjGEOM_ELLIPSOID || x == mjGEOM_CAPSULE) &&
++      (y == mjGEOM_MESH || y == mjGEOM_BOX)) {
++    return outsideLocalBox(m, d, a, b, margin);
++  } else if ((y == mjGEOM_ELLIPSOID || y == mjGEOM_CAPSULE) &&
++             (x == mjGEOM_MESH || x == mjGEOM_BOX)) {
++    return outsideLocalBox(m, d, b, a, margin);
++  }
++  return 0;
++}
++
++
+ // worker task computing narrowphase contacts for one chunk of pairs
+ static void collisionTask(const mjModel* m, mjData* d, void* arg, int thread_id, int idx) {
+   mjContactArg* conargs = (mjContactArg*)arg;
+@@ -3438,10 +4496,18 @@
+         mjtNum gap = getGap(m, g1, g2, ipair);
+         mjPreContact* con = conbuffer + conpos;
+
++        int culled = !user_collider && !mjDISABLED(mjDSBL_NATIVECCD) &&
++                     !m->nplugin && !mjcb_contactfilter && sub_g1 < 0 && sub_g2 < 0 &&
++                     separateLocal(m, d, g1, g2, margin + gap);
+         // TODO(kylebayes): batch contiguous (g1, g2) sub-geom runs within this chunk to reuse
+         // mjCCDObj setup and run GJK in the hfield/mesh local frame once per run
+         if (sub_g1 >= 0 || sub_g2 >= 0) {
+           ncon[i] = mjc_SubConvex(m, d, con, g1, sub_g1, g2, sub_g2, margin + gap);
++#ifndef ROBOCARE_CHECK_SCREEN
++        } else if (culled) {
++          // No discrete contact. Still evaluate the original sweep below.
++          ncon[i] = 0;
++#endif
+         } else if (user_collider) {
+           mjfCollision fn = mjCOLLISIONFUNC[type1][type2];
+           ncon[i] = fn ? fn(m, d, con, g1, g2, margin + gap) : 0;
+@@ -3456,6 +4522,9 @@
+               break;
+           }
+         }
++#ifdef ROBOCARE_CHECK_SCREEN
++        if (culled && ncon[i]) mjERROR("Local box rejected a contact");
++#endif
+         if (speculativeEnabled(m) && sub_g1 < 0 && sub_g2 < 0) {
+           // check for active surface contact (in-gap contacts are only replaced if
+           // CCD finds a surface hit)
+@@ -4568,8 +5637,9 @@
+ // compute contacts for a batch of collision pairs on the arena starting at parena
+ static void mj_narrowphase(const mjModel* m, mjData* d, int npair, size_t parena) {
+   int nthread = mju_numThread(d);
+-  // try to balance load of 5 chunks per thread
+-  int chunksize = (nthread == 1) ? npair : mjMAX(1, npair / (5 * nthread));
++  // Large batches mix cheap misses with expensive convex pairs. Keep
++  // the same result slots and allow smaller chunks to be stolen.
++  int chunksize = (nthread == 1) ? npair : mjMAX(1, npair / ((npair >= 512 ? 24 : 5) * nthread));
+
+   int nchunk = (npair + chunksize - 1) / chunksize;
+
+--- a/src/engine/engine_core_constraint.c
++++ b/src/engine/engine_core_constraint.c
+@@ -1310,18 +1310,14 @@
+     jac = mjSTACKALLOC(d, nv, mjtNum);
+   }
+
+-  // find frictional DOFs
+-  for (int i=0; i < nv; i++) {
+-    // no friction loss: skip
++  // The ascending awake index is the same subset tested by mj_dofSleepState.
++  int ndof = sleep_filter ? d->nv_awake : nv;
++  for (int j=0; j < ndof; j++) {
++    int i = sleep_filter ? d->dof_awake_ind[j] : j;
+     if (!m->dof_frictionloss[i]) {
+       continue;
+     }
+
+-    // sleeping tree: skip
+-    if (sleep_filter && mj_dofSleepState(m, d, i) == mjS_ASLEEP) {
+-      continue;
+-    }
+-
+     if (count_only) {
+       nf += addConstraintCount(m, 1, 1);
+       if (nnz) *nnz += 1;
+--- a/src/engine/engine_core_smooth.c
++++ b/src/engine/engine_core_smooth.c
+@@ -29,6 +29,7 @@
+ #include "engine/engine_memory.h"
+ #include "engine/engine_simd.h"
+ #include "engine/engine_sleep.h"
++#include "engine/engine_thread.h"
+ #include "engine/engine_util_blas.h"
+ #include "engine/engine_util_errmem.h"
+ #include "engine/engine_util_misc.h"
+@@ -50,24 +51,37 @@
+ }
+
+
+-// forward kinematics part 1: bodies
+-static void mj_kinematics1(const mjModel* m, mjData* d) {
+-  int nbody = m->nbody;
+-
+-  // set world position and orientation
+-  mju_zero3(d->xpos);
+-  mju_unit4(d->xquat);
+-  mju_zero3(d->xipos);
+-  mju_unit4(d->xiquat);
+-  mju_zero(d->xmat, 9);
+-  mju_zero(d->ximat, 9);
+-  d->xmat[0] = d->xmat[4] = d->xmat[8] = 1;
+-  d->ximat[0] = d->ximat[4] = d->ximat[8] = 1;
+-
++// Split the depth-first body array only where a new child of the world
++// begins. Each task owns complete subtrees. In particular, all writes to a
++// tree's wake flag remain on a single thread.
++static void rootPass(const mjModel* m, mjData* d, mjTaskFunc run) {
++  int nt = mju_numThread(d);
++  if (nt < 2 || nt > 64 || d->threadlock || m->nbody < 2048 || m->nplugin ||
++      mju_user_error || mju_user_warning || mju_user_malloc || mju_user_free ||
++      mj_stackBytesAvailable(d) < mj_stackFrameBytes()) {
++    int bounds[2] = {1, (int)m->nbody};
++    run(m, d, bounds, 0, 0);
++    return;
++  }
++  int bounds[4*64+1] = {1};
++  int n = 0, step = (m->nbody + 4*nt - 1)/(4*nt);
++  while (bounds[n] < m->nbody) {
++    int end = mjMIN(bounds[n]+step, m->nbody);
++    while (end < m->nbody && m->body_parentid[end]) {
++      end++;
++    }
++    bounds[++n] = end;
++  }
++  mju_dispatch(m, d, run, bounds, n);
++}
++
++
++static void kinematicsRange(const mjModel* m, mjData* d, void* arg, int thread, int index) {
++  const int* bounds = (const int*)arg;
+   int sleep_filter = mjENABLED(mjENBL_SLEEP);
+
+   // compute global cartesian positions and orientations of all bodies
+-  for (int i=1; i < nbody; i++) {
++  for (int i=bounds[index]; i < bounds[index+1]; i++) {
+     // skip static bodies
+     if (sleep_filter && d->body_awake[i] == mjS_STATIC) continue;
+
+@@ -210,6 +224,22 @@
+     mju_copy3(d->xpos+3*i, xpos);
+     mji_quat2Mat(d->xmat+9*i, xquat);
+   }
++}
++
++
++// forward kinematics part 1: bodies
++static void mj_kinematics1(const mjModel* m, mjData* d) {
++  // set world position and orientation
++  mju_zero3(d->xpos);
++  mju_unit4(d->xquat);
++  mju_zero3(d->xipos);
++  mju_unit4(d->xiquat);
++  mju_zero(d->xmat, 9);
++  mju_zero(d->ximat, 9);
++  d->xmat[0] = d->xmat[4] = d->xmat[8] = 1;
++  d->ximat[0] = d->ximat[4] = d->ximat[8] = 1;
++
++  rootPass(m, d, kinematicsRange);
+ }
+
+
+@@ -3373,6 +3403,82 @@
+ }
+
+
++static inline void rmMulInertia(mjtNum* restrict res, const mjtNum i[10], const mjtNum v[6]) {
++  res[0] = i[0]*v[0] + i[3]*v[1] + i[4]*v[2] - i[8]*v[4] + i[7]*v[5];
++  res[1] = i[3]*v[0] + i[1]*v[1] + i[5]*v[2] + i[8]*v[3] - i[6]*v[5];
++  res[2] = i[4]*v[0] + i[5]*v[1] + i[2]*v[2] - i[7]*v[3] + i[6]*v[4];
++  res[3] = i[8]*v[1] - i[7]*v[2] + i[9]*v[3];
++  res[4] = i[6]*v[2] - i[8]*v[0] + i[9]*v[4];
++  res[5] = i[7]*v[0] - i[6]*v[1] + i[9]*v[5];
++}
++
++
++// Fixed-width version of mju_mulDofVec, including its scalar and zero-row rules.
++static inline void rmMulDof(mjtNum* restrict res, const mjtNum* dof, const mjtNum* v, int n) {
++  if (n == 1) {
++    for (int i=0; i < 6; i++) res[i] = dof[i] * v[0];
++    return;
++  }
++  for (int i=0; i < 6; i++) res[i] = 0;
++  for (int j=0; j < n; j++) {
++    if (v[j]) {
++      for (int i=0; i < 6; i++) res[i] += dof[6*j+i] * v[j];
++    }
++  }
++}
++
++
++static void clearApplied(const mjModel* m, mjData* d, void* arg, int thread, int index) {
++  const int* bounds = (const int*)arg;
++  mjtNum cfrc[6];
++  // cfrc_ext = perturb
++  mju_zero(d->cfrc_ext + 6 * bounds[index], 6 * (bounds[index + 1] - bounds[index]));
++  for (int i = bounds[index]; i < bounds[index + 1]; i++) {
++    const mjtNum* f = d->xfrc_applied + 6 * i;
++    if ((f[0] != 0) | (f[1] != 0) | (f[2] != 0) | (f[3] != 0) | (f[4] != 0) | (f[5] != 0)) {
++      // rearrange as torque:force, apply at body com
++      mju_copy3(cfrc, d->xfrc_applied + 6 * i + 3);
++      mju_copy3(cfrc + 3, d->xfrc_applied + 6 * i);
++      addExternal(m, d, i, d->xipos + 3 * i, cfrc, 1);
++    }
++  }
++}
++
++static void rneRange(const mjModel* m, mjData* d, void* arg, int thread, int index) {
++  const int* bounds = (const int*)arg;
++  // forward pass over bodies: compute cacc, cfrc_int
++  mjtNum cacc[6], cfrc_body[6], cfrc_corr[6];
++  mjtNum cfrc[6];
++  for (int j=bounds[index]; j < bounds[index+1]; j++) {
++    int n = m->body_dofnum[j];
++    int bda = n ? m->body_dofadr[j] : 0;
++    mjtNum* acc = d->cacc+6*j;
++    const mjtNum* parent = d->cacc+6*m->body_parentid[j];
++    rmMulDof(cacc, d->cdof_dot+6*bda, d->qvel+bda, n);
++    for (int i=0; i < 6; i++) acc[i] = parent[i] + cacc[i];
++    rmMulDof(cacc, d->cdof+6*bda, d->qacc+bda, n);
++    for (int i=0; i < 6; i++) acc[i] += cacc[i];
++
++    rmMulInertia(cfrc_body, d->cinert+10*j, acc);
++    rmMulInertia(cfrc_corr, d->cinert+10*j, d->cvel+6*j);
++    mju_crossForce(cfrc, d->cvel+6*j, cfrc_corr);
++    for (int i=0; i < 6; i++) {
++      d->cfrc_int[6*j+i] = (cfrc_body[i] + cfrc[i]) - d->cfrc_ext[6*j+i];
++    }
++  }
++  // Whole subtrees are private up to the edge to the world. Preserve the
++  // serial order of additions to each parent, including the shared root.
++  for (int j = bounds[index + 1] - 1; j >= bounds[index]; j--) {
++    int p = m->body_parentid[j];
++    if (p) {
++      for (int k = 0; k < 6; k++) {
++        d->cfrc_int[6 * p + k] += d->cfrc_int[6 * j + k];
++      }
++    }
++  }
++}
++
++
+ // RNE with complete data: compute cacc, cfrc_ext, cfrc_int
+ void mj_rnePostConstraint(const mjModel* m, mjData* d) {
+   int nbody = m->nbody, ntendon = m->ntendon, nactuator = m->nactuator;
+@@ -3399,16 +3505,8 @@
+     }
+   }
+
+-  // cfrc_ext = perturb
+-  mju_zero(d->cfrc_ext, 6*nbody);
+-  for (int i=1; i < nbody; i++) {
+-    if (!mju_isZero(d->xfrc_applied+6*i, 6)) {
+-      // rearrange as torque:force, apply at body com
+-      mju_copy3(cfrc, d->xfrc_applied+6*i+3);
+-      mju_copy3(cfrc+3, d->xfrc_applied+6*i);
+-      addExternal(m, d, i, d->xipos+3*i, cfrc, 1);
+-    }
+-  }
++  mju_zero(d->cfrc_ext, 6);
++  rootPass(m, d, clearApplied);
+
+   // cfrc_ext += contacts
+   int ncon = d->ncon;
+@@ -3619,32 +3717,16 @@
+     mj_freeStack(d);
+   }
+
+-  // forward pass over bodies: compute cacc, cfrc_int
+-  mjtNum cacc[6], cfrc_body[6], cfrc_corr[6];
+   mju_zero(d->cfrc_int, 6);
+-  for (int j=1; j < nbody; j++) {
+-    // get body's first dof address
+-    int bda = m->body_dofadr[j];
+-
+-    // cacc = cacc_parent + cdofdot * qvel + cdof * qacc
+-    mju_mulDofVec(cacc, d->cdof_dot+6*bda, d->qvel+bda, m->body_dofnum[j]);
+-    mju_add(d->cacc+6*j, d->cacc+6*m->body_parentid[j], cacc, 6);
+-    mju_mulDofVec(cacc, d->cdof+6*bda, d->qacc+bda, m->body_dofnum[j]);
+-    mju_addTo(d->cacc+6*j, cacc, 6);
+-
+-    // cfrc_body = cinert * cacc + cvel x (cinert * cvel)
+-    mju_mulInertVec(cfrc_body, d->cinert+10*j, d->cacc+6*j);
+-    mju_mulInertVec(cfrc_corr, d->cinert+10*j, d->cvel+6*j);
+-    mju_crossForce(cfrc, d->cvel+6*j, cfrc_corr);
+-    mju_addTo(cfrc_body, cfrc, 6);
+-
+-    // set cfrc_int = cfrc_body - cfrc_ext
+-    mju_sub(d->cfrc_int+6*j, cfrc_body, d->cfrc_ext+6*j, 6);
+-  }
+-
+-  // backward pass over bodies: accumulate cfrc_int from children
++  rootPass(m, d, rneRange);
++
++  // Only roots of complete subtrees contribute to the world.
+   for (int j=nbody-1; j > 0; j--) {
+-    mju_addTo(d->cfrc_int+6*m->body_parentid[j], d->cfrc_int+6*j, 6);
++    if (!m->body_parentid[j]) {
++      for (int k=0; k < 6; k++) {
++        d->cfrc_int[k] += d->cfrc_int[6*j+k];
++      }
++    }
+   }
+
+   // mark as computed
+--- a/src/engine/engine_forward.c
++++ b/src/engine/engine_forward.c
+@@ -47,6 +47,18 @@
+ #include "engine/engine_util_solve.h"
+ #include "engine/engine_util_sparse.h"
+ #include "engine/engine_util_spatial.h"
++#include "engine/engine_thread.h"
++
++
++
++//--------------------------- check values ---------------------------------------------------------
++
++// Inline the same finite-range check as mju_isBad.
++static inline int rmBad(mjtNum x) {
++  return x != x || x > mjMAXVAL || x < -mjMAXVAL;
++}
++
++
+
+
+ //-------------------------- solver components -----------------------------------------------------
+@@ -980,6 +992,214 @@
+ }
+
+
++// Solve only the complete awake trees for the sleeping, smooth Newton call. This is
++// deliberately not a shortcut in the general metric solver or in the contact solver.
++// Compact by deleting disconnected whole trees only, preserving all within-tree indices,
++// symbolic chains, arithmetic order and numeric factorization. On rejection, x is untouched.
++static int compactSmoothNewton(const mjModel* m, mjData* d, mjtNum* x, const mjtNum* b) {
++  const int n = d->nv_awake;
++  if (m->nv < 512 || m->nv > 32767 || n < 1 || n > 256 || 8*n > m->nv ||
++      m->nC < m->nv || m->nC > 1048576 || !mjENABLED(mjENBL_SLEEP) ||
++      m->opt.integrator != mjINT_DISCRETE || m->opt.solver != mjSOL_NEWTON ||
++      !mj_isSparse(m) || (m->nflex && d->ntree_awake != 1) || m->nplugin || mjENABLED(mjENBL_IPC) ||
++      !d->efm_active || !d->efm_diag || d->efm_fluid || d->nefmT || d->nefmK ||
++      d->nefmcon || d->nefmconK || d->nefmL || d->nefmA < 1 || d->nefmA > 1024 ||
++      !d->efm_aid || !d->efm_as || x == b || !(mju_dot(b, b, m->nv) > mjMINVAL)) {
++    return 0;
++  }
++
++  for (int f=0; f < m->nflex; f++) {
++    if (m->flex_interp[f] || mj_sleepState(m, d, mjOBJ_FLEX, f) != mjS_ASLEEP) return 0;
++  }
++
++  // Verify the tree partition and every participating row. Each mass row must
++  // be a strictly sorted lower row of one tree, ending in its own diagonal.
++  const int nv = (int)m->nv;
++  const int* awake = d->dof_awake_ind;
++  int live = 0, entries = 0, trees = 0;
++  // Preserve the numeric veto even on disconnected sleeping blocks.
++  int bad = 0;
++  for (int i=0; i < m->nC; i++) {
++    bad |= rmBad(d->M[i]);
++  }
++  for (int i=0; i < nv; i++) {
++    bad |= rmBad(b[i]) | rmBad(d->efm_diag[i]);
++  }
++  if (bad) {
++    return 0;
++  }
++  size_t fullcap = 0, smallcap = 0;
++  for (int first=0; first < nv; ) {
++    int tree = m->dof_treeid[first];
++    if (tree < 0 || tree >= m->ntree || m->tree_dofadr[tree] != first) {
++      return 0;
++    }
++    int count = m->tree_dofnum[tree];
++    if (count < 1 || count > nv-first) {
++      return 0;
++    }
++    int on = d->tree_awake[tree];
++    if (on != 0 && on != 1) {
++      return 0;
++    }
++    trees += on;
++    size_t triangle = (size_t)count*(count+1)/2;
++    fullcap += triangle;
++    // The RHS is assembled by this call from zeros plus the awake
++    // indices. Compiled mass rows only contain the dof and ancestors.
++    if (!on) {
++      if (live < n && awake[live] < first+count) return 0;
++      first += count;
++      continue;
++    }
++    smallcap += triangle;
++    int all = m->M_rowadr[first];
++    if (all < 0 || all >= m->nC) {
++      return 0;
++    }
++    for (int g=first; g < first+count; g++) {
++      if (m->dof_treeid[g] != tree || live >= n || awake[live] != g) {
++        return 0;
++      }
++      const int len = m->M_rownnz[g];
++      if (m->M_rowadr[g] != all || len < 1 || len > g-first+1 || all+len > m->nC) {
++        return 0;
++      }
++      int prev = first-1;
++      for (int k=0; k < len; k++) {
++        int c = m->M_colind[all+k];
++        if (c <= prev || c > g) {
++          return 0;
++        }
++        prev = c;
++      }
++      if (prev != g) {
++        return 0;
++      }
++      all += len;
++      entries += len;
++      live++;
++    }
++    first += count;
++  }
++  if (live != n || trees != d->ntree_awake || entries > smallcap) {
++    return 0;
++  }
++
++  const int all = (int)m->nC;
++
++  // A one-column rank-one term only modifies the diagonal. Validate every
++  // nonempty term using the engine's own iterator, not the actuator model type.
++  int nr = 0;
++  mjEffRank1Iter it = {0};
++  mjEffRank1 e;
++  while (mj_effRank1Next(m, d, &it, &e, 1)) {
++    if (e.nnz != 1 || e.colind[0] < 0 || e.colind[0] >= nv ||
++        m->dof_treeid[e.colind[0]] < 0 || m->dof_treeid[e.colind[0]] >= m->ntree ||
++        !d->tree_awake[m->dof_treeid[e.colind[0]]] || rmBad(e.scale) ||
++        rmBad(e.val[0]) || ++nr > 1024) {
++      return 0;
++    }
++  }
++  if (!nr) {
++    return 0;
++  }
++
++  // Do not replace a low-stack PCG fallback. The full system fits if even the
++  // sum of all its temporaries fits. Symbolic fill cannot exceed one triangle
++  // per disconnected tree. x and b are distinct. See effSolveNewton.
++#define SINT112(k) mj_stackBytes(sizeof(int)*(size_t)(k), _Alignof(int))
++#define SNUM112(k) mj_stackBytes(sizeof(mjtNum)*(size_t)(k), _Alignof(mjtNum))
++  size_t full = 4*mj_stackFrameBytes() + SINT112(3*nv+3*nr+1) +
++                SINT112(2*nv+all+nr) + SNUM112(all+nr) + mj_effLowerScratch(nv, nr, nr) +
++                SINT112(6*nv+all) + 2*SINT112(nv) + SINT112(3*fullcap+2*nv) +
++                SNUM112(fullcap) + 3*SINT112(nv) + SINT112(3*nv);
++  size_t ni = nv + 10*n + 2*entries + 3*smallcap;
++  size_t nd = 2*n + entries + smallcap;
++  size_t compact = 2*mj_stackFrameBytes() + SINT112(ni) + SNUM112(nd) + SINT112(3*n);
++#undef SINT112
++#undef SNUM112
++  size_t avail = mj_stackBytesAvailable(d);
++  if (avail < full || avail < compact) {
++    return 0;
++  }
++
++  mj_markStack(d);
++  int* local = mjSTACKALLOC(d, ni, int);
++  int* hn = local + nv;
++  int* ha = hn+n;
++  int* tn = ha+n;
++  int* ta = tn+n;
++  int* ln = ta+n;
++  int* la = ln+n;
++  int* ltn = la+n;
++  int* lta = ltn+n;
++  int* ls = lta+n;
++  int* work = ls+n;
++  int* hc = work+n;
++  int* tc = hc+entries;
++  int* lc = tc+entries;
++  int* ltc = lc+smallcap;
++  int* map = ltc+smallcap;
++  mjtNum* rhs = mjSTACKALLOC(d, nd, mjtNum);
++  mjtNum* sol = rhs+n;
++  mjtNum* h = sol+n;
++  mjtNum* l = h+entries;
++
++  // Match mj_effLower's rank-one path: start with the passive diagonal,
++  // add the mass, then add (scale*value)*value in original iterator order.
++  int adr = 0;
++  for (int i=0; i < n; i++) {
++    int g = awake[i];
++    local[g] = i;
++    rhs[i] = b[g];
++    int start = m->M_rowadr[g];
++    int len = m->M_rownnz[g];
++    hn[i] = len;
++    ha[i] = adr;
++    for (int k=0; k < len; k++) {
++      hc[adr] = local[m->M_colind[start+k]];
++      h[adr++] = d->M[start+k] + (mjtNum)0;
++    }
++    h[adr-1] = d->efm_diag[g] + h[adr-1];
++  }
++  it = (mjEffRank1Iter){0};
++  while (mj_effRank1Next(m, d, &it, &e, 1)) {
++    int i = local[e.colind[0]];
++    mjtNum scaled = e.scale * e.val[0];
++    h[ha[i]+hn[i]-1] += scaled * e.val[0];
++  }
++
++  // Same four sparse kernels, same row order and mindiag as the full solve.
++  mju_transposeSparse(NULL, NULL, n, n, tn, ta, tc, NULL, hn, ha, hc, NULL);
++  int nl = mju_cholFactorSymbolic(NULL, ln, la, NULL, ltn, lta, NULL, NULL, tn, ta, tc, n, d);
++  if (nl < n || (size_t)nl > smallcap) {
++    mj_freeStack(d);
++    return 0;
++  }
++  mju_cholFactorSymbolic(lc, ln, la, ltc, ltn, lta, map, ls, tn, ta, tc, n, d);
++  int rank = mju_cholFactorNumeric(l, n, mjMINVAL, ln, la, lc, ltn, lta, ltc, map, ls,
++                                   h, hn, ha, hc, work);
++  if (rank != n) {
++    mj_freeStack(d);
++    return 0;
++  }
++  mju_cholSolveSparse(sol, l, rhs, n, ln, la, lc);
++  for (int i=0; i < n; i++) {
++    if (rmBad(sol[i])) {
++      mj_freeStack(d);
++      return 0;
++    }
++  }
++  for (int i=0; i < n; i++) {
++    x[awake[i]] = sol[i];
++  }
++  mj_freeStack(d);
++  return 1;
++}
++
++
++
+ // add up all non-constraint forces, compute qacc_smooth (0: all, 1: skip, 2: unconstrained)
+ static void fwdAcceleration(const mjModel* m, mjData* d, int skip_smooth) {
+   int sleep_filter = mjENABLED(mjENBL_SLEEP) && d->nv_awake < m->nv;
+@@ -1043,7 +1263,9 @@
+         mju_addToInd(qfrc_eff, d->efm_ca, index, nv);
+       }
+       mjtNum* qacc_eff = mjSTACKALLOC(d, m->nv, mjtNum);
+-      mj_effSolve(m, d, qacc_eff, qfrc_eff);
++      if (!compactSmoothNewton(m, d, qacc_eff, qfrc_eff)) {
++        mj_effSolve(m, d, qacc_eff, qfrc_eff);
++      }
+       mju_copyInd(d->qacc_smooth, qacc_eff, index, nv);
+     }
+     mj_freeStack(d);
+@@ -1085,6 +1307,43 @@
+ }
+
+
++// Warm-start cost uses only da' M da. In the sleeping case, the previous
++// smooth acceleration is usually unchanged outside awake trees. Verify the
++// actual difference (including user edits) before omitting those zero rows.
++// Preserve the lower-triangle arithmetic order on every contributing row.
++static int warmProduct(const mjModel* m, const mjData* d, mjtNum* res, const mjtNum* v) {
++  int n = d->nv_awake;
++  if (!mjENABLED(mjENBL_SLEEP) || m->nv < 512 || n < 1 || n > m->nv/8) {
++    return 0;
++  }
++  const int* ind = d->dof_awake_ind;
++  int start = 0;
++  for (int i=0; i <= n; i++) {
++    int end = i < n ? ind[i] : (int)m->nv;
++    if (end < start || end > m->nv || (i < n && end == m->nv) || (end > start &&
++        !mju_isZeroByte((const unsigned char*)(v + start), (end-start)*sizeof(mjtNum)))) {
++      return 0;
++    }
++    start = end + 1;
++  }
++
++  mju_zero(res, m->nv);
++  for (int k=0; k < n; k++) {
++    int i = ind[k];
++    int begin = m->M_rowadr[i];
++    int diag = begin + m->M_rownnz[i] - 1;
++    mjtNum val = d->M[diag] * v[i];
++    for (int a=diag-1; a >= begin; a--) {
++      int j = m->M_colind[a];
++      val += d->M[a] * v[j];
++      res[j] += d->M[a] * v[i];
++    }
++    res[i] = val;
++  }
++  return 1;
++}
++
++
+ // warmstart/init solver
+ static void warmstart(const mjModel* m, mjData* d) {
+   int nv = m->nv, nefc = d->nefc;
+@@ -1131,7 +1390,9 @@
+       mjtNum* da = mjSTACKALLOC(d, nv, mjtNum);
+       mjtNum* Mda = mjSTACKALLOC(d, nv, mjtNum);
+       mju_sub(da, d->qacc_warmstart, d->qacc_smooth, nv);
+-      mj_mulM(m, d, Mda, da);
++      if (!warmProduct(m, d, Mda, da)) {
++        mj_mulM(m, d, Mda, da);
++      }
+       if (d->efm_active) {
+         mj_effMulAdd(m, d, Mda, da, /*flg_contact=*/1);
+       }
+--- a/src/engine/engine_metric.c
++++ b/src/engine/engine_metric.c
+@@ -4948,11 +4948,24 @@
+   for (int i=0; i < nv; i++) {
+     mjtNum damp_deriv = 0;
+     if (damper) {
+-      mjtNum poly[mjNPOLY];
+-      mju_copy(poly, m->dof_dampingpoly + mjNPOLY*i, mjNPOLY);
+-      mjtNum damping = m->dof_damping[i]
+-                       + mj_actuatorDamping(m, mjOBJ_JOINT, m->dof_jntid[i], poly);
+-      damp_deriv = mju_max(0, mjd_xPolyForce(damping, poly, d->qvel[i], mjNPOLY, 1));
++      const mjtNum* coeff = m->dof_dampingpoly + mjNPOLY*i;
++      int joint = m->dof_jntid[i];
++      if (m->jnt_actuatorid[joint] == -1) {
++        // No inherited coefficients. Keep the operation order of mjd_xPolyForce.
++        mjtNum x = mju_abs(d->qvel[i]);
++        mjtNum value = m->dof_damping[i] + 0;
++        mjtNum power = 1;
++        for (int j=0; j < mjNPOLY; j++) {
++          power *= x;
++          value += (j+2) * coeff[j] * power;
++        }
++        damp_deriv = 0 >= value ? 0 : value;
++      } else {
++        mjtNum poly[mjNPOLY];
++        mju_copy(poly, coeff, mjNPOLY);
++        mjtNum damping = m->dof_damping[i] + mj_actuatorDamping(m, mjOBJ_JOINT, joint, poly);
++        damp_deriv = mju_max(0, mjd_xPolyForce(damping, poly, d->qvel[i], mjNPOLY, 1));
++      }
+     }
+     d->efm_diag[i] = h*damp_deriv + h*d->efm_ck[i];
+   }
+@@ -6069,6 +6082,21 @@
+                      mjd_flexInterp_processed(m, f);
+     }
+   }
++  // Joining a sleeping flex to a live island would require waking at
++  // least one vertex. Leave the entire split block out until that edge.
++  if (assemble_any && !gen_csr && flg_factor && d->ntree_awake == 1 && mjENABLED(mjENBL_SLEEP) &&
++      m->opt.solver == mjSOL_NEWTON && m->opt.integrator == mjINT_DISCRETE &&
++      m->nflex && !m->nplugin && !mjENABLED(mjENBL_IPC)) {
++    int asleep = 1;
++    for (int f=0; f < m->nflex; f++) {
++      if (m->flex_interp[f] || mj_sleepState(m, d, mjOBJ_FLEX, f) != mjS_ASLEEP) {
++        asleep = 0;
++        break;
++      }
++    }
++    if (asleep) assemble_any = 0;
++  }
++
+   if (assemble_any) {
+     // pattern is built once, with the CSR arrays allocated from the arena as soon as it is known
+     d->nefmK = mjd_flexStiff_assembleGenArena(m, d, d->efm_K_rownnz, d->efm_K_rowadr,
+--- a/src/engine/engine_ray.c
++++ b/src/engine/engine_ray.c
+@@ -1640,8 +1640,41 @@
+   if (geomid) *geomid = -1;
+   if (normal) mju_zero3(normal);
+
+-  // loop over geoms not eliminated by mask and bodyexclude
++  // A vertical ray has no lateral direction. Reject laterally separated
++  // spheres before reading materials, body ids and masks.
++  int vertical = vec[0] == 0 && vec[1] == 0 && mju_abs(vec[2]) == 1;
+   for (int i=0; i < ngeom; i++) {
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++    // Four independent sphere tests. Retain ambiguous lanes and all SDF
++    // shapes, then visit survivors in the original order for ties.
++    if (vertical && i <= ngeom-4) {
++      const mjtNum* c = d->geom_xpos + 3*i;
++      __m256d dx = _mm256_sub_pd(_mm256_setr_pd(c[0], c[3], c[6], c[9]), _mm256_set1_pd(pnt[0]));
++      __m256d dy = _mm256_sub_pd(_mm256_setr_pd(c[1], c[4], c[7], c[10]), _mm256_set1_pd(pnt[1]));
++      __m256d dz = _mm256_sub_pd(_mm256_setr_pd(c[2], c[5], c[8], c[11]), _mm256_set1_pd(pnt[2]));
++      __m256d b = _mm256_loadu_pd(m->geom_rbound+i);
++      __m256d h = _mm256_add_pd(_mm256_andnot_pd(_mm256_set1_pd(-0.), dz), b);
++      __m256d r = _mm256_add_pd(b, _mm256_mul_pd(_mm256_set1_pd(mjRAY_BOUNDEPS), h));
++      __m256d xy = _mm256_add_pd(_mm256_mul_pd(dx, dx), _mm256_mul_pd(dy, dy));
++      __m256d far = _mm256_cmp_pd(xy, _mm256_mul_pd(r, r), _CMP_GT_OQ);
++      __m256d bounded = _mm256_cmp_pd(b, _mm256_setzero_pd(), _CMP_GT_OQ);
++      __m128i types = _mm_loadu_si128((const __m128i*)(m->geom_type+i));
++      __m128i sdf = _mm_cmpeq_epi32(types, _mm_set1_epi32(mjGEOM_SDF));
++      if (_mm256_movemask_pd(_mm256_and_pd(far, bounded)) == 15 && !_mm_movemask_epi8(sdf)) {
++        i += 3;
++        continue;
++      }
++    }
++#endif
++    if (vertical) {
++      mjtNum bound = m->geom_rbound[i];
++      const mjtNum* center = d->geom_xpos + 3*i;
++      if (bound > 0 && m->geom_type[i] != mjGEOM_SDF) {
++        mjtNum r = bound + mjRAY_BOUNDEPS*(mju_abs(center[2] - pnt[2]) + bound);
++        mjtNum dx = center[0] - pnt[0], dy = center[1] - pnt[1];
++        if (dx*dx + dy*dy > r*r) continue;
++      }
++    }
+     if (!ray_eliminate(m, i, geomgroup, flg_static, bodyexclude)) {
+       // cull by bounding sphere
+       if (ray_cull(m, d, i, pnt, dir, vec_len, dist)) {
+--- a/src/engine/engine_solver.c
++++ b/src/engine/engine_solver.c
+@@ -36,6 +36,7 @@
+ #include "engine/engine_util_errmem.h"
+ #include "engine/engine_util_misc.h"
+ #include "engine/engine_util_solve.h"
++#include "engine/engine_thread.h"
+ #include "engine/engine_util_sparse.h"
+
+
+@@ -2022,6 +2023,9 @@
+   int* L_colind;          // Cholesky factor column indices               (nL x 1)
+   int* LT_colind;         // Cholesky factor transpose column indices     (nL x 1)
+   int* LT_map;            // CSC-to-CSR index mapping                     (nL x 1)
++  struct FactorForest_* forest;  // optional per-island parallel fold plan
++  mjtNum* cone_terms;     // optional ordered SIMD linesearch contributions
++  int* panels;            // optional symbolic scatter offsets, local to this Newton solve
+   int* L_super;           // Cholesky factor supernode sizes              (nv x 1)
+   mjtNum* L;              // Cholesky factor                              (nL x 1)
+   mjtNum* Lcone;          // Cholesky factor with cone contributions      (nL x 1)
+@@ -2917,12 +2921,13 @@
+
+
+ // SoA layout in ctx->quad + 3*i for 4 contiguous dim=3/4/6 elliptic contacts
+-//  (dim=3 uses 36/36, dim=4 uses 40/48, dim=6 uses 48/72 mjtNums)
++//  (dim=3 uses 36/36, dim=4 uses 40/48, dim=6 uses 72/72 mjtNums)
+ enum {
+   CONE4_Q0 = 0,  CONE4_Q1 = 4,  CONE4_Q2 = 8,
+   CONE4_U0 = 12, CONE4_T0 = 16, CONE4_DM = 20,
+   CONE4_MU = 24, CONE4_F0 = 28, CONE4_F1 = 32,
+-  CONE4_F2 = 36, CONE4_F3 = 40, CONE4_F4 = 44
++  CONE4_F2 = 36, CONE4_F3 = 40, CONE4_F4 = 44,
++  CONE6_K0 = 28, CONE6_U = 32, CONE6_V = 52
+ };
+
+
+@@ -3026,7 +3031,15 @@
+   }
+   storeCone4Header(w, vq0, vq1, vq2, J[0], D[0], vUU, vmu);
+   for (int j=0; j < dim-1; j++) {
+-    v4_store(w + CONE4_F0 + 4*j, vf[j]);
++    if (dim == 6) {
++      // The normal direction and both scaled tangential vectors are
++      // constant throughout one line search. A four-contact group has
++      // exactly 72 slots: 28 header + 4 normal + 2*20 tangential.
++      v4_store(w + CONE6_U + 4*j, v4_mul(J[j+1], vf[j]));
++      v4_store(w + CONE6_V + 4*j, v4_mul(K[j+1], vf[j]));
++    } else {
++      v4_store(w + CONE4_F0 + 4*j, vf[j]);
++    }
+   }
+ }
+
+@@ -3077,6 +3090,7 @@
+     v4_transpose(&vf[0], &vf[1], &vf[2], &vf[3]);
+     vf[4] = v4_set(c0->friction[4], c1->friction[4], c2->friction[4], c3->friction[4]);
+     prepareConeQuad4(ctx->quad + 3*i, J, K, D, vf, vmu, 6);
++    v4_store(ctx->quad + 3*i + CONE6_K0, K[0]);
+   }
+ }
+
+@@ -3763,7 +3777,7 @@
+ // 4-wide batched evaluation body for contiguous dim=4 or dim=6 elliptic cones [start, end)
+ static mjALWAYS_INLINE void evalEllipticDim4(const mjPrimalContext* ctx, int start, int end,
+                                              mjtNum alpha, mjtNum* cost, mjtNum deriv[2],
+-                                             int dim) {
++                                             int dim, mjtNum* terms) {
+   int nd = dim - 1;
+   mjtNum4 valpha = v4_splat(alpha);
+   mjtNum4 vzero  = v4_splat(0);
+@@ -3778,17 +3792,21 @@
+       load4x4(J, ctx->Jaref+i);
+       load4x4(K, ctx->Jv+i);
+     } else {
+-      load4x6(J, ctx->Jaref+i);
+-      load4x6(K, ctx->Jv+i);
++      K[0] = v4_load(w + CONE6_K0);
+     }
+
+     // normal (N) and nd tangential (W[0..nd-1], T) cone coordinates at alpha
+     mjtNum4 U[5], V[5], W[5];
+     mjtNum4 vTsqr = vzero;
+     for (int j=0; j < nd; j++) {
+-      mjtNum4 vfj = v4_load(w + CONE4_F0 + 4*j);
+-      U[j] = v4_mul(J[j+1], vfj);
+-      V[j] = v4_mul(K[j+1], vfj);
++      if (dim == 6) {
++        U[j] = v4_load(w + CONE6_U + 4*j);
++        V[j] = v4_load(w + CONE6_V + 4*j);
++      } else {
++        mjtNum4 vfj = v4_load(w + CONE4_F0 + 4*j);
++        U[j] = v4_mul(J[j+1], vfj);
++        V[j] = v4_mul(K[j+1], vfj);
++      }
+       W[j] = v4_add(U[j], v4_mul(valpha, V[j]));
+       vTsqr = v4_add(vTsqr, v4_mul(W[j], W[j]));
+     }
+@@ -3831,6 +3849,12 @@
+                         vdet, z.mid, /*exact_scalar=*/1);
+     }
+
++    if (terms) {
++      v4_store(terms+i, vc);
++      v4_store(terms+i+4, vd0);
++      v4_store(terms+i+8, vd1);
++      continue;
++    }
+     // sum lanes sequentially to match scalar addition order
+     c_acc  = v4_addseq(c_acc, vc);
+     d0_acc = v4_addseq(d0_acc, vd0);
+@@ -3847,7 +3871,7 @@
+ //  outlined to keep PrimalEval's stack frame small when dim=4 contacts are absent
+ static mjNOINLINE void PrimalEvalElliptic4(const mjPrimalContext* ctx, int start, int end,
+                                            mjtNum alpha, mjtNum* cost, mjtNum deriv[2]) {
+-  evalEllipticDim4(ctx, start, end, alpha, cost, deriv, 4);
++  evalEllipticDim4(ctx, start, end, alpha, cost, deriv, 4, NULL);
+ }
+
+
+@@ -3855,7 +3879,7 @@
+ //  outlined to keep PrimalEval's stack frame small when dim=6 contacts are absent
+ static mjNOINLINE void PrimalEvalElliptic6(const mjPrimalContext* ctx, int start, int end,
+                                            mjtNum alpha, mjtNum* cost, mjtNum deriv[2]) {
+-  evalEllipticDim4(ctx, start, end, alpha, cost, deriv, 6);
++  evalEllipticDim4(ctx, start, end, alpha, cost, deriv, 6, NULL);
+ }
+
+
+@@ -4005,6 +4029,39 @@
+ }
+
+
++// Each work range owns the four-contact batches that START in it.
++// Their 12 scalar results fit inside the first 12 of 16 or 24 rows.
++typedef struct {
++  const mjPrimalContext* ctx;
++  mjtNum alpha;
++  int first, size;
++} EllipticWork;
++
++
++static void evalConeRanges(const mjModel* m, mjData* d, void* arg, int thread, int index) {
++  const EllipticWork* work = (const EllipticWork*)arg;
++  const mjPrimalContext* ctx = work->ctx;
++  int first = work->first + index * work->size, last = first + work->size;
++  mjtNum scratch[3] = {0};
++  for (int r = 0; r < ctx->ncone_runs; r++) {
++    const mjConeRun* run = ctx->cone_runs + r;
++    if (first >= run->end || last <= run->start || run->dim < 4) {
++      continue;
++    }
++    int stride = 4 * run->dim;
++    int lo = run->start + mjMAX(0, (first - run->start + stride - 1) / stride) * stride;
++    int hi = mjMIN(run->end, last);
++    if (lo >= hi) {
++      continue;
++    }
++    if (run->dim == 4) {
++      evalEllipticDim4(ctx, lo, hi, work->alpha, scratch, scratch + 1, 4, ctx->cone_terms);
++    } else {
++      evalEllipticDim4(ctx, lo, hi, work->alpha, scratch, scratch + 1, 6, ctx->cone_terms);
++    }
++  }
++}
++
+ // evaluate shifted linesearch cost: cost(alpha) - cost(0), and derivatives
+ static void PrimalEval(mjPrimalContext* ctx, mjPrimalPnt* p) {
+   // clear result
+@@ -4029,9 +4086,25 @@
+
+   // elliptic cones
+   if (ctx->is_elliptic) {
++    int n = ctx->nefc - ctx->efc_cone_start;
++    // Only evaluate independently. Sum in cone-run and lane order below.
++    int parallel = ctx->cone_terms && n >= 1200 && !ctx->fd->threadlock &&
++                   mj_stackBytesAvailable(ctx->fd) >= mj_stackFrameBytes();
++    if (parallel) {
++      const int tasks = 8;
++      EllipticWork job = {ctx, alpha, ctx->efc_cone_start, (n+tasks-1)/tasks};
++      mju_dispatch(ctx->fm, ctx->fd, evalConeRanges, &job, tasks);
++    }
+     for (int r=0; r < ctx->ncone_runs; r++) {
+       const mjConeRun* run = ctx->cone_runs + r;
+-      if (run->dim == 3) {
++      if (parallel && run->dim >= 4) {
++        for (int j=run->start; j < run->end; j+=4*run->dim) {
++          const mjtNum* x = ctx->cone_terms + j;
++          cost = v4_addseq(cost, v4_load(x));
++          deriv[0] = v4_addseq(deriv[0], v4_load(x+4));
++          deriv[1] = v4_addseq(deriv[1], v4_load(x+8));
++        }
++      } else if (run->dim == 3) {
+         PrimalEvalElliptic3(ctx, run->start, run->end, alpha, &cost, deriv);
+       } else if (run->dim == 4) {
+         PrimalEvalElliptic4(ctx, run->start, run->end, alpha, &cost, deriv);
+@@ -4646,7 +4719,17 @@
+ static void primalTryReorder(const mjModel* m, mjData* d, mjPrimalContext* ctx,
+                              size_t cg_bytes, size_t loop_bytes) {
+   int nv = ctx->nv, nefc = ctx->nefc;
+-  if (!m->nflex || nv < PRIMAL_MD_MINNV || nv > 3*PRIMAL_MD_MAXBLK || (!ctx->nS && nefc < 16)) {
++  // Large rigid islands under the discrete integrator may also have
++  // substantial fill. Keep the original ordering for small systems and
++  // other integrators. Require many sliding constraint rows at the
++  // initial iterate to amortize ordering over repeated factorizations.
++  // No ordering or numeric factor is reused across physical steps.
++  if (!m->nflex && (m->opt.integrator != mjINT_DISCRETE || ctx->island < 0 ||
++                    !ctx->is_elliptic || nv < 384 || nefc < 768 ||
++                    ctx->ncone < nefc/2)) {
++    return;
++  }
++  if (nv < PRIMAL_MD_MINNV || nv > 3*PRIMAL_MD_MAXBLK || (!ctx->nS && nefc < 16)) {
+     return;
+   }
+   int nb = primalDofBlocks(m, d, ctx, NULL, NULL, NULL);
+@@ -5163,8 +5246,7 @@
+
+
+ // compute rank-(dim-1) factor V of elliptic cone Hessian H = V'*V; return number of rows
+-static int primalConeFactor(mjtNum V[30], const mjContact* con, mjtNum D0, const mjtNum* jar) {
+-  int dim = con->dim;
++static mjALWAYS_INLINE int primalConeFactorDim(mjtNum V[30], const mjContact* con, mjtNum D0, const mjtNum* jar, int dim) {
+   int m = dim - 1;
+   mjtNum mu = con->mu;
+   const mjtNum* friction = con->friction;
+@@ -5221,6 +5303,12 @@
+   return m;
+ }
+
++
++static int primalConeFactor(mjtNum V[30], const mjContact* con, mjtNum D0, const mjtNum* jar) {
++  if (con->dim == 6) return primalConeFactorDim(V, con, D0, jar, 6);
++  if (con->dim == 4) return primalConeFactorDim(V, con, D0, jar, 4);
++  return primalConeFactorDim(V, con, D0, jar, con->dim);
++}
+
+ // compute res (nrow x nc) = V (nrow x dim) * J (dim x nc, stride jstride),
+ // indexing J at cols[k] when cols != NULL (otherwise k); when !full, uses V[r*dim] == 0 for r > 0;
+@@ -5367,8 +5455,11 @@
+ static mjALWAYS_INLINE void primalAddConeOuterSparseN(
+     mjtNum* restrict H, const int* restrict H_rownnz, const int* restrict H_rowadr,
+     const int* restrict H_colind, int nnz, const int* restrict cols,
+-    const mjtNum* restrict LTJ, int nrow) {
++    const mjtNum* restrict LTJ, int nrow, const int* owner, int lane) {
+   for (int a=0; a < nnz; a++) {
++    if (owner && owner[cols[a]] != lane) {
++      continue;
++    }
+     int r = cols[a], adr = H_rowadr[r], hnnz = H_rownnz[r];
+     const int* restrict hcol = H_colind + adr;
+     mjtNum* restrict hval = H + adr;
+@@ -5416,20 +5507,82 @@
+ }
+
+
++// Two contiguous six-column runs (for example, two free bodies). The symbolic
++// J'J pattern includes all pairs in cols, sorted, and H stores only the lower
++// triangle. The run ending at the diagonal is therefore a suffix. In later
++// rows the earlier run can move, so verify its offset before reusing it.
++// Keep the same per-entry products and addition order as the general kernel.
++static mjALWAYS_INLINE void primalConeTwoRuns(
++    mjtNum* restrict H, const int* restrict H_rownnz, const int* restrict H_rowadr,
++    const int* restrict H_colind, const int* restrict cols,
++    const mjtNum* restrict LTJ, int nrow) {
++  int offset = 0;
++#ifdef __clang__
++  #pragma clang loop unroll(full)
++#endif
++  for (int a=0; a < 12; a++) {
++    int r = cols[a], adr = H_rowadr[r], nnz = H_rownnz[r];
++    mjtNum* restrict h = H + adr;
++    mjtNum la[mjMAXCAPBEND];
++    mjtNum4 vla[mjMAXCAPBEND];
++    for (int c=0; c < nrow; c++) {
++      la[c] = LTJ[c*12+a];
++      vla[c] = v4_splat(la[c]);
++    }
++    int b = 0;
++    if (a >= 6) {
++      const int* idx = H_colind + adr;
++      if (nnz == a+1) {
++        offset = 0;
++      } else if (offset >= nnz || idx[offset] != cols[0]) {
++        offset = 0;
++        while (idx[offset] < cols[0]) {
++          offset++;
++        }
++      }
++      mjtNum* first = h + offset;
++      v4_store(first, v4_add(v4_load(first), primalConeDot4(vla, LTJ, nrow, 12, 0)));
++      first[4] += primalConeDot1(la, LTJ, nrow, 12, 4);
++      first[5] += primalConeDot1(la, LTJ, nrow, 12, 5);
++      b = 6;
++    }
++    mjtNum* dst = h + (nnz - 1 - (a-b));
++    if (b + 3 <= a) {
++      v4_store(dst, v4_add(v4_load(dst), primalConeDot4(vla, LTJ, nrow, 12, b)));
++      b += 4;
++      dst += 4;
++    }
++    for (; b <= a; b++, dst++) {
++      *dst += primalConeDot1(la, LTJ, nrow, 12, b);
++    }
++  }
++}
++
++
+ // add LTJ' * LTJ (nrow x nnz, lower triangle) into sparse symmetric matrix H
+ static void primalAddConeOuterSparse(mjtNum* restrict H, const int* restrict H_rownnz,
+                                      const int* restrict H_rowadr, const int* restrict H_colind,
+                                      int nrow, int nnz, const int* restrict cols,
+                                      const mjtNum* restrict LTJ) {
+   // specialize compile-time nrow for condim = 3, 6, 4 elliptic cones
++  if (nnz == 12 && cols[5]-cols[0] == 5 && cols[11]-cols[6] == 5) {
++    if (nrow == 5) {
++      primalConeTwoRuns(H, H_rownnz, H_rowadr, H_colind, cols, LTJ, 5);
++      return;
++    }
++    if (nrow == 3) {
++      primalConeTwoRuns(H, H_rownnz, H_rowadr, H_colind, cols, LTJ, 3);
++      return;
++    }
++  }
+   if (nrow == 2) {
+-    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, 2);
++    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, 2, NULL, 0);
+   } else if (nrow == 5) {
+-    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, 5);
++    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, 5, NULL, 0);
+   } else if (nrow == 3) {
+-    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, 3);
++    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, 3, NULL, 0);
+   } else {
+-    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, nrow);
++    primalAddConeOuterSparseN(H, H_rownnz, H_rowadr, H_colind, nnz, cols, LTJ, nrow, NULL, 0);
+   }
+ }
+
+@@ -5543,15 +5696,236 @@
+ }
+
+
++static mjALWAYS_INLINE void projectBlock(mjtNum* tmp, const mjtNum* V, const mjtNum* J,
++                                         int nrow, int dim, int nnz, int is_cap) {
++  if (!is_cap && nnz == 12 && dim == 6 && nrow == 5) {
++    primalConeMulJ(tmp, V, J, 5, 6, 12, 12, NULL, 0);
++  } else if (!is_cap && nnz == 12 && dim == 4 && nrow == 3) {
++    primalConeMulJ(tmp, V, J, 3, 4, 12, 12, NULL, 0);
++  } else {
++    primalConeMulJ(tmp, V, J, nrow, dim, nnz, nnz, NULL, is_cap);
++  }
++}
++
++// Partition the elimination tree into disjoint subtrees. Each row executes
++// the original numeric kernel. Shared ancestors are evaluated after joining.
++typedef struct FactorForest_ {
++  int workers;
++  int addr[6];
++  int* order;
++  int* scratch;
++  int* owner;
++  int* jobs;
++  int todo[4];
++  mjtNum* proj;
++} FactorForest;
++
++static int makeForest(FactorForest* job, const mjPrimalContext* ctx, int* mem, int nt) {
++  const int* count = ctx->L_rownnz;
++  const int* adr = ctx->L_rowadr;
++  const int* col = ctx->L_colind;
++  int n = ctx->nv;
++  // During the numeric pass the first four arrays are reused
++  // as one column map per lane. The order and owners stay read-only.
++  int* node = mem;
++  int* parent = node + n;
++  int* size = parent + n;
++  int* lane = size + n;
++  int* seq = lane + n;
++  job->order = seq;
++  job->scratch = mem;
++  job->workers = nt;
++  memset(size, 0, n * sizeof(int));
++  int stride;
++  for (int r = n - 1; r >= 0; r -= stride) {
++    stride = ctx->L_super[r];
++    if (ctx->LT_rownnz[r] == 1 && ctx->H_rownnz[r] >= count[r] &&
++        ctx->H_colind[ctx->H_rowadr[r] + count[r] - 1] == r) {
++      stride = 1;
++    }
++    for (int j = 0; j < stride; j++) {
++      node[r - j] = r;
++    }
++  }
++  // A row depends on its descendants. Charge the update to its destination
++  // and accumulate subtree cost in reverse elimination order.
++  int total = 0;
++  for (int i = 0; i < n; i++) {
++    int r = node[i];
++    if (i == 0 || node[i - 1] != r) {
++      parent[r] = -1;
++    }
++    for (int j = 0; j < count[i]; j++) {
++      int p = node[col[adr[i] + j]];
++      int weight = 6 + j;
++      size[p] += weight;
++      total += weight;
++      if (p != r && p > parent[r]) {
++        parent[r] = p;
++      }
++    }
++  }
++  for (int i = n - 1; i >= 0; i--) {
++    if (node[i] == i && parent[i] >= 0) {
++      size[parent[i]] += size[i];
++    }
++  }
++  // Place only independent subtrees on workers. The shared ancestors
++  // form a final serial lane (nt) with no concurrent factor reads.
++  int cut = total / nt;
++  int load[4] = {0}, num[5] = {0};
++  for (int i = 0; i < n; i++) {
++    if (node[i] != i) {
++      continue;
++    }
++    int best = nt;
++    if (size[i] <= cut) {
++      if (parent[i] >= 0 && lane[parent[i]] != nt) {
++        best = lane[parent[i]];
++      } else {
++        best = 0;
++        for (int w = 1; w < nt; w++) {
++          if (load[w] < load[best]) {
++            best = w;
++          }
++        }
++        load[best] += size[i];
++      }
++    }
++    lane[i] = best;
++    num[best]++;
++  }
++  // Even a mostly serial factorization can distribute the contact
++  // assembly across disjoint rows of the shared ancestors.
++  // Check every numeric dependency before enabling the parallel pass.
++  for (int i = 0; i < n; i++) {
++    int ri = lane[node[i]];
++    for (int j = 0; j < count[i]; j++) {
++      int u = lane[node[col[adr[i] + j]]];
++      if (u != nt && u != ri) {
++        return 0;
++      }
++    }
++  }
++  job->addr[0] = 0;
++  for (int w = 0; w <= nt; w++) {
++    job->addr[w + 1] = job->addr[w] + num[w];
++  }
++  for (int i = 0; i < n; i++) {
++    if (node[i] != i) {
++      continue;
++    }
++    int t = lane[i];
++    seq[job->addr[t] + (--num[t])] = i;
++  }
++  // Each numeric row has one owner, even at the boundary. For serial
++  // ancestors distribute only the assembly, in 12-row strips.
++  // A negative entry encodes a shared block as -1-index. Its owners
++  // project it independently, updating disjoint rows in contact order.
++  int* owner = job->owner = mem + 5 * n;
++  for (int i = 0; i < n; i++) {
++    int who = lane[node[i]];
++    owner[i] = who < nt ? who : (i / 12) % nt;
++  }
++  int* tasks = job->jobs = mem + 6 * n;
++  memset(job->todo, 0, sizeof(job->todo));
++  for (int i = 0; i < ctx->nefc; i++) {
++    if (ctx->efc_type[i] != mjCNSTR_CONTACT_ELLIPTIC) {
++      continue;
++    }
++    int dim = ctx->contact[ctx->efc_id[i]].dim;
++    if (dim < 3 || dim > 6 || i + dim > ctx->nefc) {
++      return 0;
++    }
++    int nnz = ctx->J_rownnz[i], adr = ctx->J_rowadr[i];
++    int mask = 0;
++    for (int j = 0; j < nnz; j++) {
++      mask |= 1 << owner[ctx->HJ_colind[adr + j]];
++    }
++    for (int j = 0; j < nt; j++) {
++      if (mask & (1 << j)) {
++        tasks[j * ctx->nefc + job->todo[j]++] = mask == (1 << j) ? i : -1 - i;
++      }
++    }
++    i += dim - 1;
++  }
++  return 1;
++}
++
++typedef struct {
++  const mjPrimalContext* ctx;
++  mjtNum* L;
++  mjtNum* H;
++  int updates[4];
++  int deficit[5];
++} NumericJob;
++
++static void factorTask(const mjModel* m, mjData* d, void* arg, int tid, int k) {
++  NumericJob* job = (NumericJob*)arg;
++  const mjPrimalContext* ctx = job->ctx;
++  const FactorForest* f = ctx->forest;
++  int* scratch = k == f->workers ? (int*)ctx->cholscratch : f->scratch + k * ctx->nv;
++  job->deficit[k] =
++      ctx->nv - mju_cholFactorPanels(job->L, ctx->nv, mjMINVAL, ctx->L_rownnz, ctx->L_rowadr,
++                                     ctx->L_colind, ctx->LT_rownnz, ctx->LT_rowadr, ctx->LT_colind,
++                                     ctx->LT_map, ctx->L_super, job->H, ctx->H_rownnz,
++                                     ctx->H_rowadr, ctx->H_colind, scratch, ctx->panels,
++                                     f->order + f->addr[k], f->addr[k + 1] - f->addr[k]);
++}
++// No allocations or engine callbacks during worker execution. Each task
++// assembles its Hessian rows before factoring its own independent subtrees.
++static void foldTask(const mjModel* m, mjData* d, void* arg, int tid, int k) {
++  NumericJob* job = arg;
++  const mjPrimalContext* ctx = job->ctx;
++  const FactorForest* f = ctx->forest;
++  int count = f->todo[k];
++  const int* rows = f->jobs + k * ctx->nefc;
++  mjtNum* tmp = f->proj + 5 * k * ctx->nv;
++  int updates = 0;
++  for (int t = 0; t < count; t++) {
++    int id = rows[t], i = id >= 0 ? id : -id - 1;
++    if (ctx->efc_state[i] != mjCNSTRSTATE_CONE) {
++      continue;
++    }
++    int n = ctx->J_rownnz[i], a = ctx->J_rowadr[i];
++    const int* col = ctx->HJ_colind + a;
++    const mjContact* con = ctx->contact + ctx->efc_id[i];
++    mjtNum V[30];
++    int nr = primalConeFactor(V, con, ctx->efc_D[i], ctx->Jaref + i);
++    if (!nr) {
++      continue;
++    }
++    const mjtNum* J = ctx->HJ + a;
++    projectBlock(tmp, V, J, nr, con->dim, n, 0);
++    // Count each projected row once even if two branches need the block.
++    if (f->owner[col[0]] == k) {
++      updates += nr;
++    }
++    if (id >= 0) {
++      primalAddConeOuterSparse(job->H, ctx->H_rownnz, ctx->H_rowadr, ctx->H_colind, nr, n, col,
++                               tmp);
++    } else if (nr == 5) {
++      primalAddConeOuterSparseN(job->H, ctx->H_rownnz, ctx->H_rowadr, ctx->H_colind, n, col, tmp, 5,
++                                f->owner, k);
++    } else {
++      primalAddConeOuterSparseN(job->H, ctx->H_rownnz, ctx->H_rowadr, ctx->H_colind, n, col, tmp,
++                                nr, f->owner, k);
++    }
++  }
++  job->updates[k] = updates;
++  factorTask(m, d, arg, tid, k);
++}
++
++
+ // factorize Hessian H into L (dense allows H == L for in-place); return rank
+ static int primalFactorH(const mjPrimalContext* ctx, mjtNum* L, const mjtNum* H) {
+   if (ctx->is_sparse) {
+     int* scratch = (int*)ctx->cholscratch;
+-    return mju_cholFactorNumeric(
++    return mju_cholFactorPanels(
+         L, ctx->nv, mjMINVAL,
+         ctx->L_rownnz, ctx->L_rowadr, ctx->L_colind,
+         ctx->LT_rownnz, ctx->LT_rowadr, ctx->LT_colind, ctx->LT_map, ctx->L_super,
+-        H, ctx->H_rownnz, ctx->H_rowadr, ctx->H_colind, scratch);
++        H, ctx->H_rownnz, ctx->H_rowadr, ctx->H_colind, scratch, ctx->panels, NULL, 0);
+   } else {
+     if (H != L) {
+       mju_copy(L, H, ctx->nH);
+@@ -5669,6 +6043,22 @@
+
+   // start from quadratic Hessian H = M + S + J_quad'*D_quad*J_quad
+   mju_copy(Hcone, ctx->H, ctx->nH);
++
++  if (ctx->forest && !d->threadlock && mj_stackBytesAvailable(d) >= mj_stackFrameBytes()) {
++    int nt = ctx->forest->workers;
++    NumericJob job = {ctx, ctx->Lcone, Hcone, {0}, {0}};
++    mju_dispatch(ctx->fm, d, foldTask, &job, nt);
++    factorTask(ctx->fm, d, &job, 0, nt);
++    int rank = nv - job.deficit[nt];
++    for (int k = 0; k < nt; k++) {
++      rank -= job.deficit[k];
++      ctx->nupdate += job.updates[k];
++    }
++    if (rank < nv && ctx->flg_Hdirty) {
++      FactorizeHessian(d, ctx, 1);
++    }
++    return;
++  }
+
+   // scatter cone contact and capstan block Hessians Jc'*Hc*Jc into Hcone, where Hc = V'*V
+   for (int i=0; i < nefc; i++) {
+@@ -5688,8 +6078,8 @@
+         if (ctx->is_sparse) {
+           int nnz = ctx->J_rownnz[i];
+           if (nnz > 0) {
+-            primalConeMulJ(ctx->LTJ, V, ctx->HJ+ctx->J_rowadr[i], nrow, dim, nnz, nnz,
+-                           NULL, is_cap);
++            const mjtNum* J = ctx->HJ + ctx->J_rowadr[i];
++            projectBlock(ctx->LTJ, V, J, nrow, dim, nnz, is_cap);
+             primalAddConeOuterSparse(Hcone, ctx->H_rownnz, ctx->H_rowadr, ctx->H_colind, nrow, nnz,
+                                      ctx->HJ_colind+ctx->J_rowadr[i], ctx->LTJ);
+             ctx->nupdate += nrow;
+@@ -5801,6 +6191,87 @@
+ }
+
+
++// Compile the symbolic scatter for three-row supernodes once per solve.
++// Only column indices and offsets are retained, never numeric factors.
++// Each record begins with three H-to-L row maps: -1 means a contiguous
++// copy, otherwise the count is followed by lower-triangle offsets.
++// Then come the update batches with descendant row offsets, leading width
++// and destinations tagged with the SIMD width (1, 3 or 4).
++static int planPanels(mjPrimalContext* ctx, int* buf, int cap) {
++  const int* count = ctx->L_rownnz;
++  const int* adr = ctx->L_rowadr;
++  const int* col = ctx->L_colind;
++  int* map = (int*)ctx->cholscratch;
++  int at = ctx->nv;
++  memset(buf, 0, ctx->nv*sizeof(int));
++  int stride;
++  for (int r=ctx->nv-1; r >= 0; r -= stride) {
++    // Match the leaf shortcut used in the numeric pass.
++    stride = ctx->L_super[r];
++    if (ctx->LT_rownnz[r] == 1 && ctx->H_rownnz[r] >= count[r] &&
++        ctx->H_colind[ctx->H_rowadr[r]+count[r]-1] == r) stride = 1;
++    if (ctx->L_super[r] != 3 || ctx->LT_rownnz[r] < 4) continue;
++    int end = ctx->LT_rowadr[r] + ctx->LT_rownnz[r];
++    buf[r] = at;
++    for (int i=0; i < count[r]; i++) map[col[adr[r]+i]] = i;
++    // A three-row supernode shares a prefix, ending at each row's own diagonal.
++    for (int j = 0; j < 3; j++) {
++      int a = ctx->H_rowadr[r - j];
++      int nnz = ctx->H_rownnz[r - j];
++      int len = count[r] - j;
++      if (at >= cap) {
++        return 0;
++      }
++      if (nnz >= len && ctx->H_colind[a + len - 1] == r - j) {
++        buf[at++] = -1;
++      } else {
++        int z = at++;
++        for (int t = 0; t < nnz && ctx->H_colind[a + t] <= r - j; t++) {
++          if (at >= cap) {
++            return 0;
++          }
++          buf[at++] = map[ctx->H_colind[a + t]];
++        }
++        buf[z] = at - z - 1;
++      }
++    }
++    for (int k=ctx->LT_rowadr[r]+1; k < end; ) {
++      int first = adr[ctx->LT_colind[k]];
++      int lead = ctx->LT_map[k] - first - 1;
++      if (lead < 1 || at + 9 + lead > cap) return 0;
++      int batch = 1;
++      buf[at+1] = first;
++      while (batch < 6 && k+batch < end) {
++        int next = adr[ctx->LT_colind[k+batch]];
++        if (ctx->LT_map[k+batch] - next != lead + 1 ||
++            memcmp(col + first, col + next, (lead+2)*sizeof(int))) break;
++        buf[at+1+batch++] = next;
++      }
++      // Preserve existing kernels for the tail of a six-row block.
++      if (batch == 5) {
++        batch = 4;
++      }
++      buf[at] = batch;
++      at += batch + 1;
++      buf[at++] = lead;
++      for (int i=0; i < lead; ) {
++        int off = map[col[first+i]];
++        int width = i+4 <= lead && map[col[first+i+3]] == off+3 ? 4 :
++                    i+3 <= lead && map[col[first+i+2]] == off+2 ? 3 : 1;
++        buf[at++] = 4*off + width-1;
++        i += width;
++      }
++      k += batch;
++    }
++    if (at >= cap) {
++      return 0;
++    }
++    buf[at++] = 0;
++  }
++  return 1;
++}
++
++
+ // evaluate and cache whether cone folding is faster and fits on the solver stack
+ static int HessianConeFold(mjData* d, mjPrimalContext* ctx, mjtSize cost_L) {
+   if (!ctx->ncone) {
+@@ -5816,6 +6287,41 @@
+         ctx->cone_fold = 0;
+       } else {
+         ctx->Hcone = mjSTACKALLOC(d, ctx->nH, mjtNum);
++        // Bound symbolic offset storage to 2 MiB. The numeric path remains valid
++        // if the plan does not fit or the loop needs the remaining stack.
++        // A large island can start with few sliding rows, then spend
++        // many iterations on cones. Never change its numeric ordering.
++        if (ctx->flg_metric && ctx->island >= 0 && ctx->nv >= 384 &&
++            ctx->nL <= 131072 && (ctx->ncone >= 384 || ctx->nefc >= 1536)) {
++          int cap = 4*ctx->nL;
++          if (mj_stackBytesAvailable(d) >= loop_bytes + mj_stackBytes(cap*sizeof(int), _Alignof(int))) {
++            int* buf = mjSTACKALLOC(d, cap, int);
++            if (planPanels(ctx, buf, cap)) ctx->panels = buf;
++            if (!d->threadlock && ctx->nefc >= 1200 && ctx->nefc <= 30000 &&
++                mju_numThread(d) >= 2 && mj_stackBytesAvailable(d) >= loop_bytes +
++                mj_stackFrameBytes() + mj_stackBytes(ctx->nefc*sizeof(mjtNum), _Alignof(mjtNum))) {
++              ctx->cone_terms = mjSTACKALLOC(d, ctx->nefc, mjtNum);
++            }
++            // Plan only outside parallel island dispatch. Preserve workspace
++            // for the ordinary solver and decline very large temporary allocations.
++            if (ctx->nv < 4096 && ctx->nefc < 20000 && !ctx->has_capstan && !d->threadlock) {
++              int nt = mjMIN(4, mju_numThread(d));
++              int ni = 6 * ctx->nv + nt * ctx->nefc;
++              int nd = 5 * nt * ctx->nv;
++              size_t bytes = mj_stackBytes(ni * sizeof(int), _Alignof(int)) +
++                             mj_stackBytes(nd * sizeof(mjtNum), _Alignof(mjtNum)) +
++                             mj_stackBytes(sizeof(FactorForest), _Alignof(FactorForest));
++              if (nt >= 2 && mj_stackBytesAvailable(d) >= loop_bytes + bytes + mj_stackFrameBytes()) {
++                FactorForest* f = mjSTACKALLOC(d, 1, FactorForest);
++                int* mem = mjSTACKALLOC(d, ni, int);
++                if (makeForest(f, ctx, mem, nt)) {
++                  f->proj = mjSTACKALLOC(d, nd, mjtNum);
++                  ctx->forest = f;
++                }
++              }
++            }
++          }
++        }
+       }
+     }
+   }
+--- a/src/engine/engine_step.c
++++ b/src/engine/engine_step.c
+@@ -13,6 +13,9 @@
+ // limitations under the License.
+
+ #include "engine/engine_step.h"
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++#include <immintrin.h>
++#endif
+
+ #include <mujoco/mjdata.h>
+ #include <mujoco/mjmacro.h>
+@@ -50,7 +53,22 @@
+ void mj_checkPos(const mjModel* m, mjData* d) {
+   int nq = m->nq;
+   const mjtNum* qpos = d->qpos;
+-  for (int i=0; i < nq; i++) {
++  int i = 0;
++#if defined(mjUSEAVX) && !defined(mjUSESINGLE)
++  // Reject unordered values as well as excessive magnitudes. On failure
++  // resume scalar checks at the first unchecked element for the exact index.
++  const __m256d sign = _mm256_set1_pd(-0.0);
++  const __m256d limit = _mm256_set1_pd(mjMAXVAL);
++  for (; i <= nq - 16; i += 16) {
++    __m256d ok = _mm256_cmp_pd(_mm256_andnot_pd(sign, _mm256_loadu_pd(qpos+i)), limit, _CMP_LE_OQ);
++    for (int j = 4; j < 16; j += 4) {
++      __m256d x = _mm256_andnot_pd(sign, _mm256_loadu_pd(qpos+i+j));
++      ok = _mm256_and_pd(ok, _mm256_cmp_pd(x, limit, _CMP_LE_OQ));
++    }
++    if (_mm256_movemask_pd(ok) != 15) break;
++  }
++#endif
++  for (; i < nq; i++) {
+     if (mju_isBad(qpos[i])) {
+       warnAndReset(m, d, mjWARN_BADQPOS, i);
+       return;
+--- a/src/engine/engine_util_solve.c
++++ b/src/engine/engine_util_solve.c
+@@ -1671,6 +1671,124 @@
+ }
+
+
++// Reuse the symbolic destinations. Keep descendant order and the
++// scalar tail identical to the ordinary reverse Cholesky factorization.
++static mjALWAYS_INLINE const int* applyPanel(
++    int batch, const int* rec, mjtNum* L, int n, mjtNum* a, mjtNum* b, mjtNum* c) {
++  const mjtNum* p0 = L + rec[0];
++  const mjtNum* p1 = batch > 1 ? L + rec[1] : NULL;
++  const mjtNum* p2 = batch > 2 ? L + rec[2] : NULL;
++  const mjtNum* p3 = batch > 3 ? L + rec[3] : NULL;
++  int lead = rec[batch];
++  rec += batch + 1;
++  mjtNum4 s[3][4];
++  cholSplatScales(s, 3, batch, lead+1, p0, p1, p2, p3);
++  for (int i=0; i < lead; ) {
++    int tag = *rec++, dst = tag >> 2;
++    if ((tag & 3) == 3) {
++      cholUpdateStepSIMD(3, batch, 4, a, b, c, dst, p0, p1, p2, p3, i, s);
++      i += 4;
++    } else if ((tag & 3) == 2) {
++      cholUpdateStepSIMD(3, batch, 3, a, b, c, dst, p0, p1, p2, p3, i, s);
++      i += 3;
++    } else {
++      cholUpdateStepScalar(3, batch, lead+1, a, b, c, dst, p0, p1, p2, p3, i++);
++    }
++  }
++  cholUpdateTail(3, batch, lead+1, n-2, a, b, p0, p1, p2, p3);
++  return rec;
++}
++
++
++// A pair of three-DOF groups can share one gather/scatter walk. Reuse
++// each loaded descendant across the three destination rows. Keep the
++// six subtractions in row order, including at partial panel boundaries.
++static mjALWAYS_INLINE void updateSix(int width, int wide, const mjtNum** p, int src, int lead,
++                                      mjtNum* a, mjtNum* b, mjtNum* c) {
++  mjtNum* out[3] = {a, b, c};
++  mjtNum4 acc[3][2];
++  for (int t = 0; t < 3; t++) {
++    acc[t][0] = cholLoad(out[t], width);
++    if (wide) {
++      acc[t][1] = v4_load(out[t] + 4);
++    }
++  }
++  for (int k = 0; k < 6; k++) {
++    mjtNum4 u = cholLoad(p[k] + src, width);
++    mjtNum4 v;
++    if (wide) {
++      v = v4_load(p[k] + src + 4);
++    }
++    for (int t = 0; t < 3; t++) {
++      mjtNum4 s = v4_splat(p[k][lead + 1 - t]);
++      acc[t][0] = v4_sub(acc[t][0], v4_mul(s, u));
++      if (wide) {
++        acc[t][1] = v4_sub(acc[t][1], v4_mul(s, v));
++      }
++    }
++  }
++  for (int t = 0; t < 3; t++) {
++    cholStore(out[t], acc[t][0], width);
++    if (wide) {
++      v4_store(out[t] + 4, acc[t][1]);
++    }
++  }
++}
++
++static mjALWAYS_INLINE const int* applySix(const int* rec, mjtNum* L, int n, mjtNum* a, mjtNum* b,
++                                           mjtNum* c) {
++  const mjtNum* p[6];
++  for (int k = 0; k < 6; k++) {
++    p[k] = L + rec[k];
++  }
++  int lead = rec[6];
++  rec += 7;
++  for (int i = 0; i < lead;) {
++    int tag = *rec++, dst = tag >> 2;
++    if ((tag & 3) == 3) {
++      if (i + 8 <= lead && *rec == tag + 16) {
++        updateSix(4, 1, p, i, lead, a + dst, b + dst, c + dst);
++        i += 8;
++        rec++;
++      } else {
++        updateSix(4, 0, p, i, lead, a + dst, b + dst, c + dst);
++        i += 4;
++      }
++    } else if ((tag & 3) == 2) {
++      updateSix(3, 0, p, i, lead, a + dst, b + dst, c + dst);
++      i += 3;
++    } else {
++      mjtNum x = a[dst], y = b[dst], z = c[dst];
++      for (int k = 0; k < 6; k++) {
++        x -= p[k][lead + 1] * p[k][i];
++        y -= p[k][lead] * p[k][i];
++        z -= p[k][lead - 1] * p[k][i];
++      }
++      a[dst] = x;
++      b[dst] = y;
++      c[dst] = z;
++      i++;
++    }
++  }
++  cholUpdateTail(3, 3, lead + 1, n - 2, a, b, p[0], p[1], p[2], NULL);
++  cholUpdateTail(3, 3, lead + 1, n - 2, a, b, p[3], p[4], p[5], NULL);
++  return rec;
++}
++
++
++static mjNOINLINE void applyPanels(const int* rec, mjtNum* L, int n,
++                                   mjtNum* a, mjtNum* b, mjtNum* c) {
++  while (*rec) {
++    switch (*rec++) {
++    case 1: rec = applyPanel(1, rec, L, n, a, b, c); break;
++    case 2: rec = applyPanel(2, rec, L, n, a, b, c); break;
++    case 3: rec = applyPanel(3, rec, L, n, a, b, c); break;
++    case 4: rec = applyPanel(4, rec, L, n, a, b, c); break;
++    case 6: rec = applySix(rec, L, n, a, b, c); break;
++    }
++  }
++}
++
+ // factor supernode of size ns (1, 2, or 3) starting at row r; return rank decrement (force inline)
+ static mjALWAYS_INLINE
+ int cholFactorSupernode(
+@@ -1680,7 +1798,7 @@
+     const int* restrict LT_colind, const int* restrict LT_map,
+     const mjtNum* restrict H,
+     const int* restrict H_rownnz, const int* restrict H_rowadr, const int* restrict H_colind,
+-    int* restrict pos_map) {
++    int* restrict pos_map, const int* rec) {
+   int L_adr = L_rowadr[r];
+   int L_nnz = L_rownnz[r];
+   const int* restrict L_colptr = L_colind + L_adr;
+@@ -1692,6 +1810,23 @@
+   mjtNum* restrict Lptr1 = (ns >= 2) ? L + L_rowadr[r-1] : NULL;
+   mjtNum* restrict Lptr2 = (ns >= 3) ? L + L_rowadr[r-2] : NULL;
+   mjtNum* restrict Lptr_s[3] = {Lptr0, Lptr1, Lptr2};
++
++  if (ns == 3 && rec) {
++    for (int s = 0; s < 3; s++) {
++      int count = *rec++;
++      const mjtNum* source = H + H_rowadr[r - s];
++      if (count < 0) {
++        mju_copy(Lptr_s[s], source, L_nnz - s);
++      } else {
++        mju_zero(Lptr_s[s], L_nnz - s);
++        for (int i = 0; i < count; i++) {
++          Lptr_s[s][*rec++] = source[i];
++        }
++      }
++    }
++    applyPanels(rec, L, L_nnz, Lptr0, Lptr1, Lptr2);
++    return cholFactorDiag3(Lptr0, Lptr1, Lptr2, L_nnz, mindiag);
++  }
+
+   // initialize L rows for the supernode from H (copy if no fill-in, else outlined map into L)
+   for (int s=0; s < ns; s++) {
+@@ -1797,12 +1932,28 @@
+                           const int* restrict L_super, const mjtNum* restrict H,
+                           const int* restrict H_rownnz, const int* restrict H_rowadr,
+                           const int* restrict H_colind, int* restrict scratch) {
++  return mju_cholFactorPanels(L, n, mindiag, L_rownnz, L_rowadr, L_colind,
++                        LT_rownnz, LT_rowadr, LT_colind, LT_map, L_super, H,
++                        H_rownnz, H_rowadr, H_colind, scratch, NULL, NULL, 0);
++}
++
++int mju_cholFactorPanels(mjtNum* restrict L, int n, mjtNum mindiag,
++                          const int* restrict L_rownnz, const int* restrict L_rowadr,
++                          const int* restrict L_colind,
++                          const int* restrict LT_rownnz, const int* restrict LT_rowadr,
++                          const int* restrict LT_colind, const int* restrict LT_map,
++                          const int* restrict L_super, const mjtNum* restrict H,
++                          const int* restrict H_rownnz, const int* restrict H_rowadr,
++                          const int* restrict H_colind, int* restrict scratch, const int* plan, const int* order, int length) {
+   int rank = n;
+   int* restrict pos_map = scratch;
+
+   // backpass over rows
+   int ns;
+-  for (int r=n-1; r >= 0; r -= ns) {
++  for (int r=n-1, at=0; order ? at < length : r >= 0; r -= ns) {
++    if (order) {
++      r = order[at++];
++    }
+     int LT_nnz = LT_rownnz[r];
+
+     // leaf fast path: no updates from rows c > r and no fill-in on row r
+@@ -1838,19 +1989,20 @@
+     // supernode size from the symbolic phase
+     ns = L_super[r];
+
++    const int* rec = plan && plan[r] ? plan + plan[r] : NULL;
+     // pass ns as a compile-time literal so cholFactorSupernode specializes per supernode size
+     if (ns == 3) {
+       rank -= cholFactorSupernode(r, 3, mindiag, L, L_rownnz, L_rowadr, L_colind,
+                                   LT_rownnz, LT_rowadr, LT_colind, LT_map,
+-                                  H, H_rownnz, H_rowadr, H_colind, pos_map);
++                                  H, H_rownnz, H_rowadr, H_colind, pos_map, rec);
+     } else if (ns == 2) {
+       rank -= cholFactorSupernode(r, 2, mindiag, L, L_rownnz, L_rowadr, L_colind,
+                                   LT_rownnz, LT_rowadr, LT_colind, LT_map,
+-                                  H, H_rownnz, H_rowadr, H_colind, pos_map);
++                                  H, H_rownnz, H_rowadr, H_colind, pos_map, rec);
+     } else {
+       rank -= cholFactorSupernode(r, 1, mindiag, L, L_rownnz, L_rowadr, L_colind,
+                                   LT_rownnz, LT_rowadr, LT_colind, LT_map,
+-                                  H, H_rownnz, H_rowadr, H_colind, pos_map);
++                                  H, H_rownnz, H_rowadr, H_colind, pos_map, rec);
+     }
+   }
+
+@@ -1891,9 +2043,22 @@
+         mjtNum x2 = (res[i-2] = (res[i-2] - row0[nob]*x0 - row1[nob]*x1) / row2[nob]);
+
+         if (x0 || x1 || x2) {
+-          for (int j=0; j < nob; j++) {
++          for (int j=0; j < nob; ) {
+             int c = ci[j];
+-            res[c] = res[c] - row0[j]*x0 - row1[j]*x1 - row2[j]*x2;
++            // The symbolic rows have strictly increasing columns. A span
++            // of three between the endpoints certifies four neighbours.
++            // Keep all three subtractions in their original order.
++            if (j+4 <= nob && ci[j+3] == c+3) {
++              mjtNum4 r = v4_load(res+c);
++              r = v4_sub(r, v4_mul(v4_load(row0+j), v4_splat(x0)));
++              r = v4_sub(r, v4_mul(v4_load(row1+j), v4_splat(x1)));
++              r = v4_sub(r, v4_mul(v4_load(row2+j), v4_splat(x2)));
++              v4_store(res+c, r);
++              j += 4;
++            } else {
++              res[c] = res[c] - row0[j]*x0 - row1[j]*x1 - row2[j]*x2;
++              j++;
++            }
+           }
+         }
+         i -= 3;
+--- a/src/engine/engine_util_solve.h
++++ b/src/engine/engine_util_solve.h
+@@ -77,6 +77,16 @@
+                                 const int* H_rownnz, const int* H_rowadr, const int* H_colind,
+                                 int* scratch);
+
++// Engine-internal variant with optional precomputed supernode offsets.
++// A non-NULL order lists the head rows of an independent subtree or
++// the remaining shared ancestors. Return n minus local rank defects.
++int mju_cholFactorPanels(mjtNum* L, int n, mjtNum mindiag,
++                         const int* L_rownnz, const int* L_rowadr, const int* L_colind,
++                         const int* LT_rownnz, const int* LT_rowadr, const int* LT_colind,
++                         const int* LT_map, const int* L_super, const mjtNum* H,
++                         const int* H_rownnz, const int* H_rowadr, const int* H_colind,
++                         int* scratch, const int* plan, const int* order, int length);
++
+ // sparse reverse-order Cholesky solve
+ MJAPI void mju_cholSolveSparse(mjtNum* res, const mjtNum* mat, const mjtNum* vec, int n,
+                                const int* rownnz, const int* rowadr, const int* colind);
+--- a/src/engine/engine_thread.cc
++++ b/src/engine/engine_thread.cc
+@@ -173,8 +173,12 @@
+   // worker loop for each worker thread
+   void Worker(int threadId) {
+     WorkerSlot& slot = slots_[threadId];
+     uint64_t seen = 0;
++    // Adjacent collision stages reuse the same pool. Poll briefly after
++    // participating, then use the normal sleep protocol. No permanent spin.
++    constexpr int kPollLimit = 1024;
++    int idle = 0;
+
+     while (true) {
+       uint64_t e = epoch_.load(std::memory_order_acquire);
+       if (e == kStopEpoch) {
+@@ -191,9 +195,16 @@
+           if (epoch_.load(std::memory_order_seq_cst) == e) {
+             RunTasks(threadId, nactive);
+           }
+           slot.busy.store(0, std::memory_order_release);
++          idle = kPollLimit;
+         }
++        continue;
++      }
++
++      if (idle > 0) {
++        idle--;
++        CpuPause();
+         continue;
+       }
+
+       // park on this worker's futex until Dispatch activates it or the pool halts

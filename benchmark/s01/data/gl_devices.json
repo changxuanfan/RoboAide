@@ -1,0 +1,447 @@
+{
+  "image:tv_screen": [
+    {
+      "body": "tv_screen_screen",
+      "center": [
+        0.0002,
+        0,
+        0
+      ],
+      "right": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.994,
+        0.574
+      ]
+    }
+  ],
+  "text:tv_osd": [
+    {
+      "body": "tv_screen_screen",
+      "center": [
+        0.0006,
+        0.277,
+        -0.222
+      ],
+      "right": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.378,
+        0.063
+      ],
+      "hide_when_empty": true,
+      "fg": [
+        1,
+        1,
+        1
+      ],
+      "bg": [
+        0.02,
+        0.045,
+        0.08
+      ]
+    }
+  ],
+  "emission:tv_led": [
+    {
+      "body": "tv_screen_screen",
+      "center": [
+        0.004,
+        0.423,
+        -0.3015
+      ],
+      "radius": 0.003,
+      "color": [
+        1,
+        0.1,
+        0.1
+      ]
+    }
+  ],
+  "emission:call_panel_led_call": [
+    {
+      "body": "call_panel_panel",
+      "center": [
+        0.0123,
+        0.0285,
+        0.0465
+      ],
+      "radius": 0.0019,
+      "color": [
+        1,
+        0.12,
+        0.1
+      ]
+    }
+  ],
+  "emission:ac_led": [
+    {
+      "body": "ac_body",
+      "center": [
+        0.2066,
+        0.258,
+        0.105
+      ],
+      "radius": 0.0011,
+      "color": [
+        0.1,
+        1,
+        0.2
+      ]
+    }
+  ],
+  "text:ac_display": [
+    {
+      "body": "ac_body",
+      "center": [
+        0.207,
+        0.3,
+        0.105
+      ],
+      "right": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.062,
+        0.0196
+      ]
+    }
+  ],
+  "text:remote_ac_lcd": [
+    {
+      "body": "remote_ac_remote",
+      "center": [
+        0,
+        0.043,
+        0.0177
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "size": [
+        0.027,
+        0.016
+      ]
+    }
+  ],
+  "text:keypad_phone_screen": [
+    {
+      "body": "keypad_phone_phone",
+      "center": [
+        0,
+        0.035,
+        0.0126
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "size": [
+        0.036,
+        0.03
+      ]
+    }
+  ],
+  "image:oximeter_screen": [
+    {
+      "body": "oximeter_lid",
+      "center": [
+        0,
+        0.0045,
+        0.0326
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "size": [
+        0.022,
+        0.0115
+      ]
+    }
+  ],
+  "image:forehead_thermometer_screen": [
+    {
+      "body": "forehead_thermometer_gun",
+      "center": [
+        0,
+        0.03595,
+        0.13012
+      ],
+      "right": [
+        -1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        -0.375,
+        0.927
+      ],
+      "size": [
+        0.03,
+        0.022
+      ]
+    }
+  ],
+  "text:oxygen_concentrator_lcd": [
+    {
+      "body": "oxygen_concentrator_body",
+      "center": [
+        -0.012,
+        -0.1513,
+        0.52
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.044,
+        0.015
+      ]
+    }
+  ],
+  "emission:oxygen_concentrator_led_power": [
+    {
+      "body": "oxygen_concentrator_body",
+      "center": [
+        -0.032,
+        -0.15365,
+        0.488
+      ],
+      "radius": 0.00255,
+      "color": [
+        0.1,
+        1,
+        0.3
+      ]
+    }
+  ],
+  "emission:oxygen_concentrator_led_low": [
+    {
+      "body": "oxygen_concentrator_body",
+      "center": [
+        -0.012,
+        -0.15365,
+        0.488
+      ],
+      "radius": 0.00255,
+      "color": [
+        1,
+        0.75,
+        0.1
+      ]
+    }
+  ],
+  "emission:oxygen_concentrator_led_alarm": [
+    {
+      "body": "oxygen_concentrator_body",
+      "center": [
+        0.008,
+        -0.15365,
+        0.488
+      ],
+      "radius": 0.00255,
+      "color": [
+        1,
+        0.1,
+        0.1
+      ]
+    }
+  ],
+  "emission:oxygen_concentrator_rocker_lamp": [
+    {
+      "body": "oxygen_concentrator_rocker",
+      "center": [
+        -0.012,
+        -0.1554,
+        0.43
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.014,
+        0.019
+      ],
+      "color": [
+        0.32,
+        0.88,
+        0.36
+      ]
+    }
+  ],
+  "emission:fan_heater_lamp": [
+    {
+      "body": "fan_heater_housing",
+      "center": [
+        0,
+        -0.0475,
+        0.2675
+      ],
+      "radius": 0.003,
+      "color": [
+        1,
+        0.28,
+        0.1
+      ]
+    }
+  ],
+  "emission:fan_heater_glow": [
+    {
+      "body": "fan_heater_housing",
+      "center": [
+        0,
+        -0.0374,
+        0.165
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.168,
+        0.107
+      ],
+      "color": [
+        0.95,
+        0.18,
+        0.05
+      ]
+    }
+  ],
+  "emission:set_top_box_led_power": [
+    {
+      "body": "set_top_box_box",
+      "center": [
+        -0.058,
+        -0.06095,
+        0.0205
+      ],
+      "radius": 0.0013,
+      "color": [
+        0.2,
+        0.8,
+        0.1
+      ]
+    }
+  ],
+  "emission:night_light_glow": [
+    {
+      "body": "night_light_light",
+      "center": [
+        0.016,
+        0,
+        0.0075
+      ],
+      "radius": 0.015,
+      "color": [
+        1,
+        0.93,
+        0.75
+      ]
+    }
+  ],
+  "emission:head_unit_call_led": [
+    {
+      "body": "bed_head_unit_body_01_obj_00",
+      "center": [
+        0.0683,
+        -0.42,
+        0.122
+      ],
+      "radius": 0.0042,
+      "color": [
+        1,
+        0.15,
+        0.1
+      ]
+    }
+  ],
+  "emission:kettle_led": [
+    {
+      "body": "kettle_sm_kitchenware_kettle_n01_switch_obj_00",
+      "center": [
+        0,
+        0.02,
+        0.0006
+      ],
+      "right": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "size": [
+        0.018,
+        0.004
+      ]
+    }
+  ]
+}

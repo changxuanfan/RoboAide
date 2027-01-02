@@ -1,0 +1,247 @@
+{
+ "about": "Skirting runs published by the home shell (the design kit's trims builder) for runs no room publishes; home mode places a run when its name is listed here or in the room's own skirting.json.",
+ "runs": {
+  "skirting_oak_run_5000ii": {
+   "build": "home_skirting_5000_ii",
+   "length_m": 5.0,
+   "ends": [
+    "mitre_in",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s02"
+   ]
+  },
+  "skirting_oak_run_4000ii": {
+   "build": "home_skirting_4000_ii",
+   "length_m": 4.0,
+   "ends": [
+    "mitre_in",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s02"
+   ]
+  },
+  "skirting_oak_run_0300is": {
+   "build": "home_skirting_0300_is",
+   "length_m": 0.3,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s02"
+   ]
+  },
+  "skirting_oak_run_1500si": {
+   "build": "home_skirting_1500_si",
+   "length_m": 1.5,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s02"
+   ]
+  },
+  "skirting_oak_run_1030is": {
+   "build": "home_skirting_1030_is",
+   "length_m": 1.03,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s03"
+   ]
+  },
+  "skirting_oak_run_1555ss": {
+   "build": "home_skirting_1555_ss",
+   "length_m": 1.555,
+   "ends": [
+    "square",
+    "square"
+   ],
+   "rooms": [
+    "s03"
+   ]
+  },
+  "skirting_oak_run_3900ii": {
+   "build": "home_skirting_3900_ii",
+   "length_m": 3.9,
+   "ends": [
+    "mitre_in",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s05"
+   ]
+  },
+  "skirting_oak_run_1025si": {
+   "build": "home_skirting_1025_si",
+   "length_m": 1.025,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s05"
+   ]
+  },
+  "skirting_oak_run_1725is": {
+   "build": "home_skirting_1725_is",
+   "length_m": 1.725,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s05"
+   ]
+  },
+  "skirting_oak_run_3600ii": {
+   "build": "home_skirting_3600_ii",
+   "length_m": 3.6,
+   "ends": [
+    "mitre_in",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s05"
+   ]
+  },
+  "skirting_oak_run_4320ii": {
+   "build": "home_skirting_4320_ii",
+   "length_m": 4.32,
+   "ends": [
+    "mitre_in",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s06"
+   ]
+  },
+  "skirting_oak_run_0125si": {
+   "build": "home_skirting_0125_si",
+   "length_m": 0.125,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s06"
+   ]
+  },
+  "skirting_oak_run_3045is": {
+   "build": "home_skirting_3045_is",
+   "length_m": 3.045,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s06"
+   ]
+  },
+  "skirting_oak_run_3630ii": {
+   "build": "home_skirting_3630_ii",
+   "length_m": 3.63,
+   "ends": [
+    "mitre_in",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s06"
+   ]
+  },
+  "skirting_oak_run_2070ss": {
+   "build": "home_skirting_2070_ss",
+   "length_m": 2.07,
+   "ends": [
+    "square",
+    "square"
+   ],
+   "rooms": [
+    "s03"
+   ]
+  },
+  "skirting_oak_run_0035si": {
+   "build": "home_skirting_0035_si",
+   "length_m": 0.035,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s03"
+   ]
+  },
+  "skirting_oak_run_0325is": {
+   "build": "home_skirting_0325_is",
+   "length_m": 0.325,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s03"
+   ]
+  },
+  "skirting_oak_run_0425si": {
+   "build": "home_skirting_0425_si",
+   "length_m": 0.425,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s03"
+   ]
+  },
+  "skirting_oak_run_1035si": {
+   "build": "home_skirting_1035_si",
+   "length_m": 1.035,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s05"
+   ]
+  },
+  "skirting_oak_run_1735is": {
+   "build": "home_skirting_1735_is",
+   "length_m": 1.735,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s05"
+   ]
+  },
+  "skirting_oak_run_0135si": {
+   "build": "home_skirting_0135_si",
+   "length_m": 0.135,
+   "ends": [
+    "square",
+    "mitre_in"
+   ],
+   "rooms": [
+    "s06"
+   ]
+  },
+  "skirting_oak_run_3055is": {
+   "build": "home_skirting_3055_is",
+   "length_m": 3.055,
+   "ends": [
+    "mitre_in",
+    "square"
+   ],
+   "rooms": [
+    "s06"
+   ]
+  }
+ }
+}

@@ -1,0 +1,157 @@
+{
+ "room": "s03",
+ "lights": {
+  "downlights_living_w_1": {
+   "kind": "ceiling",
+   "lm": 960,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker0"
+  },
+  "downlights_living_w_2": {
+   "kind": "ceiling",
+   "lm": 960,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker0"
+  },
+  "downlights_living_w_3": {
+   "kind": "ceiling",
+   "lm": 960,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker0"
+  },
+  "downlights_living_w_4": {
+   "kind": "ceiling",
+   "lm": 960,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker0"
+  },
+  "downlights_living_e_1": {
+   "kind": "ceiling",
+   "lm": 1100,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker1"
+  },
+  "downlights_living_e_2": {
+   "kind": "ceiling",
+   "lm": 1100,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker1"
+  },
+  "downlights_living_e_3": {
+   "kind": "ceiling",
+   "lm": 1100,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker1"
+  },
+  "downlights_living_e_4": {
+   "kind": "ceiling",
+   "lm": 1100,
+   "kelvin": 4000,
+   "switch": "shell_switch_panel_living_1_rocker1"
+  },
+  "pendant_main": {
+   "kind": "pendant",
+   "lm": 1500,
+   "kelvin": 3000,
+   "switch": "shell_switch_panel_living_2_push",
+   "main": true,
+   "shape": "round"
+  },
+  "cove_living_n": {
+   "kind": "cove",
+   "lm": 2000,
+   "kelvin": 4000,
+   "switch": "shell_switch_living_east_rocker0"
+  },
+  "night_lights": {
+   "kind": "cove",
+   "lm": 8,
+   "kelvin": 2200,
+   "switch": "shell_switch_panel_living_0_rocker0",
+   "note": "skirting LED, route in shell.json fixtures, 0.10 m above the floor"
+  },
+  "night_lights_foyer": {
+   "kind": "cove",
+   "lm": 8,
+   "kelvin": 2200,
+   "switch": "shell_switch_panel_living_0_rocker0",
+   "note": "skirting LED, foyer to the S06 door"
+  },
+  "foyer_downlight_console": {
+   "kind": "ceiling",
+   "lm": 1500,
+   "kelvin": 4000,
+   "switch": "shell_switch_foyer_rocker0"
+  },
+  "foyer_downlight_bench": {
+   "kind": "ceiling",
+   "lm": 1800,
+   "kelvin": 4000,
+   "switch": "shell_switch_foyer_rocker0"
+  },
+  "foyer_downlight_door": {
+   "kind": "ceiling",
+   "lm": 2200,
+   "kelvin": 4000,
+   "switch": "shell_switch_foyer_rocker0"
+  },
+  "balcony_ceiling": {
+   "kind": "ceiling",
+   "lm": 2500,
+   "kelvin": 4000,
+   "switch": "shell_switch_balcony_rocker0",
+   "note": "kit downlight in the balcony soffit at (2.7, 5.1), clear of the drying rack; 2500 lm 4000 K"
+  },
+  "porch_lantern": {
+   "kind": "wall",
+   "lm": 290,
+   "kelvin": 2700,
+   "switch": "shell_switch_foyer_rocker1",
+   "note": "600 lm (from the home's lumen table); fixture wall_light_outdoor over the front door"
+  },
+  "side_lamp_shade": {
+   "kind": "lamp",
+   "lm": 140,
+   "kelvin": 2700,
+   "switch": "side_lamp_button",
+   "note": "lamp_table_2 by the armchair: its own base button (battery lamp); 140 lm (at 170 lm the bulb's hot spot through the shade clipped 2.66 % >= 240 on home_kitchen_to_living)"
+  },
+  "reading_lamp": {
+   "kind": "lamp",
+   "lm": 150,
+   "kelvin": 2700,
+   "switch": "reading_lamp_foot_button",
+   "note": "floor_lamp_2 in the reading corner: its own foot button (battery lamp)"
+  },
+  "balcony_wall": {
+   "kind": "wall",
+   "lm": 4000,
+   "kelvin": 4000,
+   "switch": "shell_switch_balcony_rocker0",
+   "note": "outdoor bulkhead on the facade pier east of the slider, 1.9 m; same rocker as balcony_ceiling"
+  }
+ },
+ "presets": {
+  "all_on": "every light of `lights`",
+  "one_on": [
+   [
+    "pendant_main"
+   ],
+   [
+    "foyer_downlight_console"
+   ],
+   [
+    "balcony_ceiling"
+   ],
+   [
+    "porch_lantern"
+   ]
+  ]
+ },
+ "times": [
+  "day",
+  "evening",
+  "night"
+ ],
+ "note": "S03: the room's ceiling, pendant, cove, foyer and balcony lights with their wall switches (benchmark/home shell wiring); one_on choices: the living pendant (reading by the sofa), the foyer console downlight (coming home), the balcony ceiling (laundry at night), the porch lantern (a visitor at night). The 3 foyer downlights (console, bench, door; the living-room type: they replace the console pendant, which left the foyer too dark) share one rocker. The 2 night-light skirting strips share the panel's plate 0 rocker, state readable as Lamp.on / .lit (S03-85). The living room's 8 kit downlights (they replace the two bare 0.6 m area lights) are two groups of 4 on the panel's plate 1: rocker 0 the west half (downlights_living_w_1..4, 960 lm each), rocker 1 the east half (downlights_living_e_1..4, 1100 lm each)."
+}

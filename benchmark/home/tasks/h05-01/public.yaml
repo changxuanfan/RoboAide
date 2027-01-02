@@ -1,0 +1,6 @@
+instruction: My pothos on the balcony needs a drink. It's the one with the clay saucer. Can you find my little
+  watering can around my room and fill it at the balcony tap? Please leave the tap off and the can on the bottom
+  plant shelf, clear of the door.
+opening: I'm just inside my room. My watering can is empty.
+tool_profile: standard
+observation: camera
