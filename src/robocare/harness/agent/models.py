@@ -135,9 +135,7 @@ class AnthropicModel(_Base):
             "pause_turn": "pause",
             "stop_sequence": "end",
         }.get(data.get("stop_reason"), "end")
-        calls = [
-            dict(id=b["id"], name=b["name"], input=b.get("input") or {}) for b in content if b.get("type") == "tool_use"
-        ]
+        calls = [dict(id=b["id"], name=b["name"], input=b.get("input")) for b in content if b.get("type") == "tool_use"]
         if stop == "length" and calls:
             calls = []  # truncated tool calls are not run
         return dict(
@@ -210,10 +208,11 @@ class ChatCompletionsModel(_Base):
         self.messages.append({k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")})
         calls = []
         for tc in msg.get("tool_calls") or []:
+            raw = tc["function"].get("arguments")
             try:
-                inp = json.loads(tc["function"].get("arguments") or "{}")
+                inp = json.loads(raw) if isinstance(raw, str) else None
             except json.JSONDecodeError:
-                inp = {"__invalid_json__": tc["function"].get("arguments", "")[:200]}
+                inp = {"__invalid_json__": raw[:200]}
             calls.append(dict(id=tc["id"], name=tc["function"]["name"], input=inp))
         return dict(text=msg.get("content") or "", tool_calls=calls, stop="tool" if calls else "end")
 
@@ -356,7 +355,11 @@ class ToolLoopAgent:
             if finished:
                 results.append((tc["id"], json.dumps(dict(error="the episode has already ended")), True, []))
                 continue
-            args = tc["input"] if isinstance(tc["input"], dict) else {}
+            args = tc["input"]
+            if not isinstance(args, dict):
+                # RPC requires an object, but substituting {} would make a malformed done claim completion.
+                results.append((tc["id"], json.dumps(dict(error="Tool arguments must be a JSON object")), True, []))
+                continue
             reply = client.call(tc["name"], args, key=tc["key"])
             finished = bool(reply.get("finished"))
             result = reply.get("result", {})

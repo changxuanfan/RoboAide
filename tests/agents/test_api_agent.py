@@ -57,6 +57,41 @@ def test_incomplete_chat_calls_are_never_dispatched(monkeypatch, calls, reason):
     assert not any("tool_calls" in item for item in transport.requests[-1]["body"]["messages"])
 
 
+@pytest.mark.parametrize("kind", ["chat", "anthropic"])
+@pytest.mark.parametrize("bad", [None, [], ["blocked"], "unsafe"])
+def test_non_object_input_does_not_become_done(monkeypatch, kind, bad):
+    monkeypatch.setenv("TEST_TOKEN", "fake")
+    if kind == "chat":
+        invalid = dict(id="1", type="function", function=dict(name="done", arguments=json.dumps(bad)))
+        replies = [chat_reply("tool_calls", [invalid, wait(2)]), chat_reply("stop")]
+    else:
+        calls = [
+            dict(type="tool_use", id="1", name="done", input=bad),
+            dict(type="tool_use", id="2", name="wait", input=dict(seconds=0.1)),
+        ]
+        replies = [dict(stop_reason="tool_use", content=calls), dict(stop_reason="end_turn", content=[])]
+    transport = models.FakeTransport(replies)
+    model = models.make_model(dict(CHAT, kind=kind), transport)
+    ep = Episode(task(), World())
+    ep.begin()
+    client = Mock()
+    client.hello.return_value = dict(task=dict(opening="test"), tools=[])
+    client.call.side_effect = ep.robot_call
+
+    assert models.ToolLoopAgent(model).run(client) == "model_end_turn"
+    assert ep.s["over"] is None and ep.s["steps"] == 100
+    assert [call.args[0] for call in client.call.call_args_list] == ["wait"]
+    messages = transport.requests[-1]["body"]["messages"]
+    if kind == "chat":
+        results = [msg for msg in messages if msg["role"] == "tool"]
+        assert [r["tool_call_id"] for r in results] == ["1", "2"]
+    else:
+        results = messages[-1]["content"]
+        assert [r["tool_use_id"] for r in results] == ["1", "2"]
+        assert results[0]["is_error"]
+    assert "object" in json.loads(results[0]["content"])["error"]
+
+
 @pytest.mark.parametrize("committed", [0, 1, 2])
 def test_resumed_api_turn_uses_original_replies(tmp_path, monkeypatch, committed):
     monkeypatch.setenv("TEST_TOKEN", "fake")
