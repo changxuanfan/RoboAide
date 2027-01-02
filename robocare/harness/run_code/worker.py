@@ -110,9 +110,14 @@ def main():
     if robot:
         os.environ["ROBOT_DIR"] = robot
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_CPU, (request.get("cpu_s", 20), request.get("cpu_s", 20) + 2))
+    # Keep the CPU selected by the scheduler within the launcher’s cpuset.
+    # Native libraries can start threads, but they share this logical CPU.
+    cpu = ctypes.CDLL(None).sched_getcpu()
+    if cpu < 0:
+        raise RuntimeError("Cannot select a worker CPU")
+    os.sched_setaffinity(0, {cpu})
     resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (64 << 20, 64 << 20))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (256 << 20, 256 << 20))
     seccomp_filter()
     restrict(table.items())
     drop_capabilities()

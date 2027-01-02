@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from robocare.harness import offline, records, retention
-from robocare.robots import tool_layer
+from robocare.robots import commands
 
 
 class RetentionTests(unittest.TestCase):
@@ -180,8 +180,8 @@ class RetentionTests(unittest.TestCase):
             gripper=None,
             estop=None,
         )
-        with patch.object(tool_layer, "text", return_value=""):
-            self.assertNotIn("laser_scan", tool_layer._ops(rob))
+        with patch.object(commands, "text", return_value=""):
+            self.assertNotIn("laser_scan", commands.driver_ops(rob))
         for op in ("laser_scan", "lidar_scan"):
             with self.assertRaises(ValueError):
                 offline.check_call("robot", {"op": op, "data": {}})

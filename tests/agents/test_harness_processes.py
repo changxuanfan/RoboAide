@@ -340,3 +340,66 @@ def test_interrupted_journal_note_keeps_resume_id(local_run):
     assert (root / "pending_session").exists()
     assert run("normal", resume=True)["terminated"] == "agent_stopped"
     assert (root / "launches").read_text().splitlines() == ["fresh", "resume"]
+
+
+@pytest.mark.parametrize("kind", ["codex", "claude_code"])
+def test_real_arm_returns_to_same_cli_session(local_run, monkeypatch, kind):
+    """The CLI is scripted. Its MCP bridge, socket, controller and supervisor are real."""
+    from tests.robots.test_robot_tool_safety import need_sources
+
+    need_sources("tiago_dual")
+    run, root, _ = local_run
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "SERVER",
+        r"""
+import sys,json
+from pathlib import Path
+from tests.agents.test_action_events import robot_episode
+from robocare.harness.server import serve_listening
+
+ep=robot_episode()
+def result(row):
+    (Path(sys.argv[1]) / "result.json").write_text(json.dumps(row))
+ep.log.result = result
+serve_listening(ep,sys.argv[2])
+""",
+    )
+    binary = root / "fake-cli"
+    binary.write_text(
+        binary.read_text().split('if sys.argv[1] == "-p":')[0]
+        + r"""
+if sys.argv[1:] == ["auth","status"]:
+    print("{}")
+    sys.exit(0)
+claude = sys.argv[1] == "-p"
+second = "--resume" in sys.argv or "resume" in sys.argv
+text=sys.stdin.read()
+if second:
+    assert "async-session" in sys.argv
+    assert "action_events" in text and "completed" in text and "drive" in text
+else:
+    if claude:
+        cfg=json.loads(sys.argv[sys.argv.index("--mcp-config")+1])["mcpServers"]["robot"]
+    else:
+        def option(key):
+            return json.loads(next(v.split("=",1)[1] for v in sys.argv if v.startswith("mcp_servers.robot."+key+"=")))
+        cfg=dict(command=option("command"),args=option("args"))
+    command=dict(op="base_velocity",call_id="drive",data=dict(vx=.05,vy=0,wz=0,duration=.5,wait=False))
+    req=dict(jsonrpc="2.0",id=1,method="tools/call",params=dict(name="robot",arguments=command))
+    output=subprocess.run([cfg["command"],*cfg["args"]],input=json.dumps(req)+"\n",text=True,
+        capture_output=True,check=True,timeout=5)
+    assert "running" in output.stdout
+with (Path(__file__).parent/"turns").open("a") as f:print(int(second),file=f)
+if claude:
+    print(json.dumps(dict(type="system", subtype="init",session_id="async-session")))
+    print(json.dumps(dict(type="result",is_error=False,result="Waiting.",usage=dict(input_tokens=1,output_tokens=2))))
+else:
+    print(json.dumps(dict(type="thread.started",thread_id="async-session")))
+    print(json.dumps(dict(type="turn.completed",usage=dict(input_tokens=1,output_tokens=2))))
+"""
+    )
+    result = run("normal", agent={"kind": kind, "model": "stub"}, max_resumes=0)
+    assert result["terminated"] == "agent_stopped", (root / "process.log").read_text()[-1000:]
+    assert result["action_deliveries"] == 1 and result["efficiency"]["robot_calls"] == 1
+    assert (root / "turns").read_text().splitlines() == ["0", "1"]

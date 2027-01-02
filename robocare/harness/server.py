@@ -89,6 +89,10 @@ def start_episode(ep, manifest, resume):
         tail = records.finished_tail(log.dir, cp)
         ep = build_episode(log.dir, manifest, log=log, prewarm=True)
         at = recover(ep, cp, tail)
+    if getattr(ep, "turn_events", False):
+        from . import lifecycle
+
+        lifecycle.restore(ep.s, records.records(log.dir, "note"))
     log.resumed(tail["visual"])
     log.note(
         "resume",
@@ -130,6 +134,14 @@ def prepare_camera(ep, manifest):
         elapsed = round(time.monotonic() - start, 3)
         ep.log.note("camera_ready", camera=camera, seconds=elapsed)
         print(f"Camera ready {camera} in {elapsed}s", flush=True)
+
+
+def _turn(ep, msg):
+    from . import lifecycle
+
+    if msg["op"] == "turn_ack":
+        return lifecycle.acknowledge(ep, msg.get("data", {}).get("delivery"))
+    return lifecycle.turn_end(ep)
 
 
 def _check_python(ep, manifest):
@@ -247,6 +259,8 @@ def serve(ep, robot, C):
         try:
             if msg["op"] == "hello":
                 robot.send(rpc.ok(msg["id"], ep.hello()))
+            elif msg["op"] in ("turn_end", "turn_ack"):
+                robot.send(rpc.ok(msg["id"], _turn(ep, msg)))
             elif msg["op"] == "bye":
                 robot.send(rpc.ok(msg["id"], {}))
                 ep.external_end("agent_stopped", msg.get("reason", ""))
@@ -340,12 +354,14 @@ def serve_listening(ep, path, test_die=False):
                 try:
                     if msg["op"] == "hello":
                         chan.send(rpc.ok(msg["id"], ep.hello()))
+                    elif msg["op"] in ("turn_end", "turn_ack"):
+                        chan.send(rpc.ok(msg["id"], _turn(ep, msg)))
                     elif msg["op"] == "bye":
                         chan.send(rpc.ok(msg["id"], {}))
                         ep.external_end(msg.get("reason") or "agent_stopped")
                     elif msg["op"] == "note":  # the runner's record of the model tool: usage, session id, restarts
                         what = msg.get("what", "note")
-                        if what in ("model_paused", "model_running"):
+                        if what in ("model_paused", "model_running", "model_continued"):
                             ep.pause_clock(what == "model_paused")
                         elif what == "model_waited":
                             ep.uncharge((msg.get("data") or {}).get("seconds", 0.0))

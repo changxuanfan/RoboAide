@@ -315,4 +315,15 @@ def test_default_download_pins_the_matching_scene_pack():
     day = datetime.date.fromisoformat(VERSION)
     assert day.isoformat() == VERSION
     project = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    assert tomllib.loads(project.read_text())["project"]["version"] == f"{day.year}.{day.month}.{day.day}"
+    version = tomllib.loads(project.read_text())["project"]["version"]
+    assert version.partition(".post")[0] == f"{day.year}.{day.month}.{day.day}"
+
+
+def test_same_day_build_cannot_select_a_different_pack():
+    from tools.build_catalog import check_version
+
+    for version in ("2027.1.3", "2027.1.3.post1"):
+        check_version(version, "2027-01-03")
+    for other in ("2027.1.4", "2027.1.4.post1", "2027.1.3.post0", "2027.1.3.post1/extra"):
+        with pytest.raises(ValueError):
+            check_version(other, "2027-01-03")

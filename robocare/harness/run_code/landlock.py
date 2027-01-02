@@ -38,6 +38,7 @@ def access_for(mode, fs):
 # sockets (an existing named Unix socket, UDP, abstract sockets), signals and tracing of other
 # processes, namespaces and mounts, and metadata changes.
 DENIED_SYSCALLS = (
+    "sched_setaffinity",
     "link",
     "linkat",
     "socket",
@@ -108,7 +109,7 @@ DENIED_SYSCALLS = (
     "utimensat_time64",
 )
 
-SELF_ONLY_SYSCALLS = (b"prlimit64", b"sched_setaffinity", b"sched_setscheduler", b"sched_setparam", b"sched_setattr")
+SELF_ONLY_SYSCALLS = (b"prlimit64", b"sched_setscheduler", b"sched_setparam", b"sched_setattr")
 DENY = 0x00050001  # SCMP_ACT_ERRNO(EPERM)
 
 

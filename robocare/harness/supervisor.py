@@ -9,6 +9,7 @@ from contextlib import nullcontext
 
 from . import lifetime, records
 from .agent import model_tools
+from .agent.models import event_text
 from .agent.rpc import Closed, Timeout
 from .agent.serialization import read_json
 from .agent.stream import ClientStream, send_prompt
@@ -45,6 +46,9 @@ class Supervisor:
         self.launch, self.stop = launch, stop
         self.max_resumes, self.delays = max_resumes, delays
         self.resumes = 0
+        self.turn_events = False
+        self.offer = None
+        self.sent_delivery = None
         self.prepared = False
         self.setup_error = None
         self.proc = self.reader = self.control = None
@@ -90,10 +94,11 @@ class Supervisor:
         continuing = self.stream.session is not None
         # Queue for a launch slot before the first timed handshake.
         try:
-            with self.launch():
+            with self.launch() if not self.offer else nullcontext():
                 started = self.start_ready(continuing)
             if started:
-                self.note("model_running", continuing=continuing)
+                self.note("model_continued" if self.offer else "model_running", continuing=continuing)
+                self.offer = None
         except threading.BrokenBarrierError:
             return
 
@@ -106,7 +111,23 @@ class Supervisor:
         if hello.get("finished"):
             return False
         system, first = model_tools.opening_texts(hello)
-        if continuing:
+        self.turn_events = hello.get("turn_events", False)
+        if hello.get("awaiting_actions") and not self.offer:
+            try:
+                self.offer = self.control.turn_end()
+            except (Closed, Timeout):
+                return False
+            if self.offer.get("finished"):
+                return False
+            if not self.offer.get("events"):
+                self.setup_error = "Missing results for suspended turn"
+                return False
+        if self.offer:
+            if not continuing:
+                self.setup_error = "Missing session for asynchronous action results"
+                return False
+            first = event_text(self.offer)
+        elif continuing:
             last = None
             for call in records.records(self.run_dir, "call"):
                 if call.get("tool") != "<external>":
@@ -132,9 +153,23 @@ class Supervisor:
         # Read the CLI preamble while sending the prompt to avoid pipe deadlock.
         self.stream.start_turn()
         self.reader = threading.Thread(target=self.stream.read, args=(self.proc,), daemon=True)
-        for thread in (self.reader, threading.Thread(target=send_prompt, args=(self.proc, prompt), daemon=True)):
-            thread.start()
-            threads.append(thread)
+        self.reader.start()
+        threads.append(self.reader)
+        if self.offer:
+            if not send_prompt(self.proc, prompt):
+                self.setup_error = "Failed to send asynchronous action results"
+                return False
+            try:
+                self.sent_delivery = self.offer["delivery"]
+                self.control.acknowledge(self.sent_delivery)
+                self.sent_delivery = None
+            except (Closed, Timeout):
+                # After a simulator restart the same client is still running.
+                return False
+        else:
+            writer = threading.Thread(target=send_prompt, args=(self.proc, prompt), daemon=True)
+            writer.start()
+            threads.append(writer)
         return True
 
     def retry(self):
@@ -172,6 +207,9 @@ class Supervisor:
             # The surviving client may be waiting for a deduplicated reply.
             try:
                 self.control.hello()
+                if self.sent_delivery is not None:
+                    self.control.acknowledge(self.sent_delivery)
+                    self.sent_delivery = self.offer = None
                 self.stream.save_session()
             except (Closed, Timeout):
                 if self.server.poll() is None:
@@ -186,6 +224,17 @@ class Supervisor:
         verdict = self.stream.verdict or {}
         if self.proc.returncode == 0 and verdict.get("ok"):
             try:
+                if self.turn_events:
+                    offer = self.control.turn_end()
+                    if offer.get("finished"):
+                        return None
+                    if offer.get("events"):
+                        if not self.stream.session:
+                            return "model_session_missing"
+                        self.offer = offer
+                        self.proc = None
+                        self.start()
+                        return None
                 self.control.bye("agent_stopped")
             except (Closed, Timeout):
                 pass

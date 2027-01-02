@@ -18,8 +18,9 @@ import numpy as np
 from robocare.harness.agent.prompts import text
 from robocare.names import resolve
 
+from . import actions, commands, interface
 from . import cameras as CAM
-from . import interface
+from .commands import MOTION_OPS, STRETCH_NATIVE
 from .depth import depth_image
 from .validation import number, vector
 
@@ -66,17 +67,6 @@ MANUAL_OMITS = dict(
     + ("gripper.sources", "gripper.field_status", "gripper.drawing"),
     stretch3=("field_status", "sources", "gripper.field_status", "gripper.sources"),
 )
-MOTION_OPS = {
-    "base_velocity",
-    "joints",
-    "gripper",
-    "native",
-    "submit",
-    "home",
-    "set_posture",
-    "set_base_height",
-    "set_torso_rpy",
-}
 MAX_TIMEOUT = 600.0
 
 
@@ -140,72 +130,6 @@ def build(scene, humans, name, base_pose):
     return model, data, rob
 
 
-# ---------------------------------------------------------------------------------------------- the command table of each robot
-def _ops(rob):
-    """{op: (callable, description)}. The common ones pass through to lineup.Robot; the robot-specific ones pass through to each
-    package's Driver (or its manufacturer interface object)."""
-    drv, name = rob.driver, rob.name
-    ops = dict(
-        base_velocity=(rob.base_velocity, text("robot/op/base_velocity")),
-        joints=(rob.joints, text("robot/op/joints")),
-        gripper=(rob.gripper, text("robot/op/gripper")),
-        estop=(rob.estop, text("robot/op/estop")),
-    )
-    if name == "stretch3":
-        ops["native"] = (None, text("robot/op/native"))
-    if name == "tiago_dual":
-        ops["home"] = (drv.return_home, text("robot/op/home"))
-    if name == "rby1a":
-        ops["submit"] = (None, text("robot/op/submit"))
-        ops["cancel"] = (None, text("robot/op/cancel"))
-        ops["ik"] = (drv.ik, text("robot/op/ik"))
-        ops["ft"] = (drv.ft, text("robot/op/ft"))
-        ops["tare"] = (drv.tare, text("robot/op/tare"))
-        ops["set_base_acceleration"] = (drv.set_base_acceleration, text("robot/op/set_base_acceleration"))
-    if name == "g1":
-        ops["set_posture"] = (drv.groot.set_posture, text("robot/op/set_posture"))
-        ops["set_base_height"] = (drv.groot.set_base_height, text("robot/op/set_base_height"))
-        ops["set_torso_rpy"] = (drv.groot.set_torso_rpy, text("robot/op/set_torso_rpy"))
-    return ops
-
-
-STRETCH_NATIVE = dict(
-    base=(
-        "translate_by",
-        "rotate_by",
-        "set_velocity",
-        "set_translate_velocity",
-        "set_rotational_velocity",
-        "enable_guarded_mode",
-        "disable_guarded_mode",
-        "stop",
-    ),
-    lift=(
-        "move_to",
-        "move_by",
-        "set_velocity",
-        "enable_guarded_mode",
-        "disable_guarded_mode",
-        "set_soft_motion_limit_min",
-        "set_soft_motion_limit_max",
-        "stop",
-    ),
-    arm=(
-        "move_to",
-        "move_by",
-        "set_velocity",
-        "enable_guarded_mode",
-        "disable_guarded_mode",
-        "set_soft_motion_limit_min",
-        "set_soft_motion_limit_max",
-        "stop",
-    ),
-    head=("move_to", "move_by"),
-    end_of_arm=("move_to", "move_by", "stow"),
-    robot=("push_command", "set_sentry", "stow", "stop", "is_moving"),
-)
-
-
 def _quat_rpy(r, p, y):
     cr, sr, cp, sp, cy, sy = (
         math.cos(r / 2),
@@ -221,38 +145,6 @@ def _quat_rpy(r, p, y):
         cr * sp * cy + sr * cp * sy,
         cr * cp * sy - sr * sp * cy,
     ]
-
-
-def _signature(fn):
-    try:
-        sig = inspect.signature(fn)
-    except (TypeError, ValueError):
-        return []
-    return [
-        p.name + ("" if p.default is inspect.Parameter.empty else "=" + repr(p.default))
-        for p in sig.parameters.values()
-        if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)
-    ]
-
-
-def _text_not_finite(value, path=""):
-    """The path of the first text in a JSON-like value that reads as NaN or infinity ("nan", "inf", "1e999"), or None."""
-    if isinstance(value, str):
-        try:
-            return path if not math.isfinite(float(value)) else None
-        except ValueError:
-            return None
-    if isinstance(value, dict):
-        for k, v in value.items():
-            r = _text_not_finite(v, f"{path}.{k}" if path else str(k))
-            if r is not None:
-                return r
-    elif isinstance(value, (list, tuple)):
-        for i, v in enumerate(value):
-            r = _text_not_finite(v, f"{path}[{i}]")
-            if r is not None:
-                return r
-    return None
 
 
 class WheelOdom:
@@ -343,9 +235,10 @@ class LineupLayer:
     def __init__(self, rob, backend=None):
         self.rob, self.b = rob, backend
         self.m, self.d = rob.m, rob.d
-        self.ops = _ops(rob)
+        self.ops = commands.driver_ops(rob)
         self.actions = {}  # call_id -> record
         self.order = []
+        self._active = {}  # Ordered top-level IDs. History remains available for retries and job queries.
         self._n = 0
         self._cur = None  # the current tool call: dict(kind, ...)
         self._res = None
@@ -427,7 +320,7 @@ class LineupLayer:
             properties=dict(
                 op=dict(type="string", enum=self.op_names()),
                 data=dict(type="object"),
-                call_id=dict(type="string", description=text("robot/call_id")),
+                call_id=dict(type="string", description=text("robot/call_id"), maxLength=128),
             ),
             required=["op", "data"],
             additionalProperties=False,
@@ -446,7 +339,7 @@ class LineupLayer:
         method table of stretch_body, the field reference of rby1-sdk and the capabilities come from the drivers."""
         rows = []
         for op, (fn, txt) in sorted(self.ops.items()):
-            sig = _signature(fn) if fn is not None else []
+            sig = commands.parameters(fn) if fn is not None else []
             rows.append(f"- {op}: {txt}" + (f" (parameters {', '.join(sig)})" if sig else ""))
         if self.rob.name == "stretch3":
             rows.append("  native_methods: " + json.dumps(STRETCH_NATIVE, ensure_ascii=False))
@@ -473,7 +366,7 @@ class LineupLayer:
             cameras=self._camera_text(),
             depth=" " + text("robot/depth_note") if depth else "",
             odometry=text(odometry),
-            capabilities=json.dumps(self._capabilities(), ensure_ascii=False),
+            capabilities=json.dumps(self._capabilities(), ensure_ascii=False, separators=(",", ":")),
         )
 
     def _capabilities(self):
@@ -485,7 +378,7 @@ class LineupLayer:
             for key in parents:
                 node = node.get(key, {})
             node.pop(last, None)
-        return caps
+        return _rename_dist(caps)
 
     # ------------------------------------------------------------------ cameras: intrinsics, pose relative to the base, depth
     def _cam_T(self, cam):
@@ -733,7 +626,7 @@ class LineupLayer:
             nat["controller"] = dict(nat["controller"], fall=fall)
         if isinstance(nat.get("base"), dict):
             nat["base"] = {k: v for k, v in nat["base"].items() if k in NATIVE_BASE[name]}
-        busy = st["busy"] or any(r["execution_status"] == "running" for r in self.actions.values())
+        busy = st["busy"] or bool(self._active)
         return _plain(
             dict(
                 robot=name,
@@ -741,6 +634,7 @@ class LineupLayer:
                 estop=st["estop"],
                 fallen=st["fallen"],
                 busy=busy,
+                **self.action_summary(),
                 base=base,
                 joints=st["joints"],
                 grippers=st["grippers"],
@@ -930,9 +824,12 @@ class LineupLayer:
                 status, reason, applied = out
                 out = dict(status=status, reason=reason, applied=applied)
             if op == "estop" and self.rob.estopped():
-                for pending in self.actions.values():
+                for pending in self._active_records():
                     if pending.get("execution_status") == "running" and self._estop_ends(pending):
                         pending.update(execution_status="failed", stop_reason="estop", t_end=round(t0, 4))
+                for active_id in self._active:
+                    if "members" in (batch := self.actions[active_id]):
+                        self._batch_check(batch)
         except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
             rec.update(execution_status="rejected", request_status="rejected", error=str(e))
             return rec
@@ -1187,6 +1084,18 @@ class LineupLayer:
         slot, key = self._owner_slot(group)
         return slot.get(key, rec["call_id"]) == rec["call_id"]
 
+    def _active_records(self):
+        for cid in self._active:
+            record = self.actions[cid]
+            for member in record.get("members", (cid,)):
+                yield self.actions[member]
+
+    def action_summary(self):
+        return actions.summary(self.actions, self._active)
+
+    def action_events(self, ids):
+        return actions.events(self.actions, ids)
+
     def _claim(self, rec):
         """An accepted motion supersedes older jobs using any of its groups."""
         groups = set(rec["_groups"])
@@ -1196,7 +1105,7 @@ class LineupLayer:
             slot, key = self._owner_slot(g)
             slot[key] = rec["call_id"]
         batches = set()
-        for old in self.actions.values():
+        for old in self._active_records():
             if old["execution_status"] != "running" or "members" in old:
                 continue
             if groups.intersection(self._groups_of(old)):
@@ -1209,7 +1118,7 @@ class LineupLayer:
             self._batch_check(self.actions[cid])
 
     def _cancel_submissions(self):
-        for rec in self.actions.values():
+        for rec in self._active_records():
             if rec["op"] == "submit" and rec["execution_status"] == "running":
                 self._stop(rec, why="canceled")
                 if "batch" in rec:
@@ -1253,7 +1162,12 @@ class LineupLayer:
         return f"c{self._n}"
 
     def _public(self, rec):
-        return {k: v for k, v in rec.items() if not k.startswith("_")}
+        public = {k: v for k, v in rec.items() if not k.startswith("_")}
+        if actions.phase(rec) == "holding":
+            public["phase"] = "holding"
+        else:
+            public.pop("phase", None)
+        return public
 
     # ------------------------------------------------------------------ RobotLayer: start / busy / step / result / abort
     def start(self, name, args):
@@ -1264,16 +1178,13 @@ class LineupLayer:
         raw = args.get("data")
         if raw is not None and not isinstance(raw, dict):
             return False, "data must be an object"
-        bad = _text_not_finite(raw or {})
-        if bad is not None:  # float("nan") and float("inf") would be taken as numbers further down
-            return False, f"data.{bad}: must be a finite number"
         op, data, cid = args.get("op"), dict(raw or {}), args.get("call_id")
-        if "wait" in data and not isinstance(data["wait"], bool):
-            return False, "wait must be true or false"
-        if cid is not None and (not isinstance(cid, str) or not cid.strip()):
-            return False, "call_id must be a non-empty string"
-        if op in ("job", "stop") and (not isinstance(data.get("call_id"), str) or not data["call_id"].strip()):
-            return False, "data.call_id must be a non-empty string"
+        if not isinstance(op, str):
+            return False, "expected a robot operation"
+        if why := commands.invalid_fields(op, data):
+            return False, why
+        if cid is not None and (not isinstance(cid, str) or not cid.strip() or len(cid) > 128):
+            return False, "call_id must be a non-empty string of at most 128 characters"
         if (
             cid is not None and cid in self.actions
         ):  # retry: the same id with the same op and data is not executed again; returns the original record
@@ -1322,6 +1233,7 @@ class LineupLayer:
                     r["stop_reason"] = "stopped_by_agent"
                 elif "batch" in r:
                     self._batch_check(self.actions[r["batch"]])
+                self._prune()
                 if r.get("stop_error") or r.get("stop_reason") == "preempted":
                     self._res = dict(ok=False, call_id=cid, error=r.get("stop_error") or "action already preempted")
                 else:
@@ -1331,28 +1243,25 @@ class LineupLayer:
                 T = number("timeout_s", data.get("timeout_s", 30.0))
             except (ValueError, TypeError, OverflowError):
                 return False, "timeout_s must be a finite number"
-            if "call_ids" in data and (
-                not isinstance(data["call_ids"], list)
-                or not all(isinstance(i, str) and i.strip() for i in data["call_ids"])
-            ):
-                return False, "call_ids must be an array of strings"
             unknown = [i for i in data.get("call_ids") or () if i not in self.actions]
             if not math.isfinite(T) or T < 0 or T > MAX_TIMEOUT:
                 self._res = dict(ok=False, call_id=cid, error=f"timeout_s must be within 0-{MAX_TIMEOUT:g} s")
             elif unknown:
                 self._res = dict(ok=False, call_id=cid, error=f"no action {unknown[:5]}")
             else:
-                ids = data.get("call_ids") or [
-                    k for k, r in self.actions.items() if r.get("execution_status") == "running"
-                ]
-                self._cur = dict(kind="wait", cid=cid, ids=list(ids), t_end=float(self.d.time) + T)
+                ids = data.get("call_ids")
+                if ids is None:
+                    ids = [i for i in self._active if actions.phase(self.actions[i]) == "running"]
+                ticks = actions.wait_ticks(T, self.m.opt.timestep)
+                self._cur = dict(kind="wait", cid=cid, ids=list(dict.fromkeys(ids)), deadline=self._k + ticks)
                 self._res = None
+                self._poll_wait()
         elif op == "action_batch":
             self._start_batch(cid, data, wait)
         else:
             rec = self._issue(op, data, cid)
             self.actions[cid] = rec
-            self.order.append(cid)
+            self._register(cid)
             if rec["execution_status"] == "running" and wait:
                 self._cur = dict(kind="one", cid=cid)
                 self._res = None
@@ -1378,16 +1287,22 @@ class LineupLayer:
             try:
                 if not isinstance(a, dict) or a.get("op") not in MOTION_OPS & set(self.ops):
                     raise ValueError(f"action_batch takes only motion commands ({sorted(MOTION_OPS & set(self.ops))})")
+                if extra := a.keys() - {"op", "data"}:
+                    raise ValueError(f"unknown field {min(extra)}")
                 d = a.get("data", {})
                 if not isinstance(d, dict):
                     raise ValueError("each action needs a data object")
+                if "wait" in d:
+                    raise ValueError("set wait on the batch, not on individual actions")
+                if why := commands.invalid_fields(a["op"], d):
+                    raise ValueError(why)
                 self._bind(a["op"], d)
                 groups = self._motion_groups(a["op"], d, batch=True) or {a["op"] + ":" + str(d.get("component") or "")}
                 if seen & groups:
                     raise ValueError(f"conflicting batch commands for {sorted(seen & groups)}")
                 seen.update(groups)
             except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
-                errs.append(f"entry {i}: {e}")
+                errs.append(f"data.actions[{i}]: {e}")
         if errs:
             self._res = dict(
                 ok=False, call_id=cid, request_status="rejected", error="batch not sent: " + "; ".join(errs)
@@ -1409,8 +1324,8 @@ class LineupLayer:
             execution_status="running",
         )
         self.actions[cid] = batch
-        self.order.append(cid)
         self._batch_check(batch)
+        self._register(cid)
         if batch["execution_status"] == "running" and wait:
             self._cur = dict(kind="one", cid=cid)
             self._res = None
@@ -1433,6 +1348,21 @@ class LineupLayer:
         elif all(r["execution_status"] == "completed" or r.get("_ready") for r in recs):
             batch["_ready"] = True
 
+    def _register(self, cid):
+        self.order.append(cid)
+        self._active[cid] = None
+        self._prune()
+
+    def _prune(self):
+        for cid in tuple(self._active):
+            if self.actions[cid]["execution_status"] != "running":
+                del self._active[cid]
+
+    def _poll_wait(self):
+        self._res = actions.poll(self.actions, self._cur, self._k)
+        if self._res is not None:
+            self._cur = None
+
     @property
     def busy(self):
         return self._cur is not None
@@ -1443,8 +1373,10 @@ class LineupLayer:
         self.rob.step()
         self._k += 1
         if self._k % self._check:
+            if self._cur is not None and self._cur["kind"] == "wait" and self._k >= self._cur["deadline"]:
+                self._poll_wait()
             return
-        for cid in list(self.order):
+        for cid in self._active:
             r = self.actions[cid]
             if r.get("execution_status") != "running":
                 continue
@@ -1456,6 +1388,8 @@ class LineupLayer:
                 self._batch_check(r)
             else:
                 self._finish_if_done(r)
+        if self._active:
+            self._prune()
         cur = self._cur
         if cur is None:
             return
@@ -1468,22 +1402,7 @@ class LineupLayer:
                 )
                 self._cur = None
         elif cur["kind"] == "wait":
-            ended = [
-                i for i in cur["ids"] if i in self.actions and self.actions[i].get("execution_status") != "running"
-            ]
-            if ended or float(self.d.time) >= cur["t_end"]:
-                self._res = dict(
-                    ok=True,
-                    call_id=cur["cid"],
-                    events=[dict(call_id=i, execution_status=self.actions[i]["execution_status"]) for i in ended],
-                    timeout=not ended,
-                    still_running=[
-                        i
-                        for i in cur["ids"]
-                        if i in self.actions and self.actions[i].get("execution_status") == "running"
-                    ],
-                )
-                self._cur = None
+            self._poll_wait()
 
     def _finish_if_done(self, r):
         d = self._done(r)
@@ -1515,6 +1434,7 @@ class LineupLayer:
         else:
             self._res = dict(ok=False, error="tool timed out")
         self._cur = None
+        self._prune()
 
     # The G1 driver calibrates finger gaps from the opening posture.
     def _ee_world(self):
@@ -1548,6 +1468,11 @@ class LineupLayer:
     def restore_state(self, st):
         self.actions = {k: dict(v) for k, v in st.get("actions", {}).items()}
         self.order = list(st.get("order", []))
+        for record in self.actions.values():
+            if record.pop("phase", None) == "holding":
+                record["_ready"] = True
+        self._active = dict.fromkeys(self.order)
+        self._prune()
         self._n = int(st.get("n", 0))
         if self.rob.name == "tiago_dual" and "wheel_drag" in st:
             wheels = self.rob.driver.wheel_dof

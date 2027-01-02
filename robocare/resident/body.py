@@ -406,8 +406,8 @@ class Body:
     # Python rebound here, no qfrc_applied.
     # Body does three things: scales the stiffness by tone_scale / posture_tone, records the target angles (spring zero = target +
     # offset, offsets per axis), and sets damping by each axis's effective inertia.
-    # id(model) -> stiffness of the definition table (tone_scale always multiplies from it, so building Body twice does not apply it twice)
-    _K0 = {}
+    # Rebuilding a resident must scale the original stiffness only once per model.
+    _K0 = weakref.WeakKeyDictionary()
 
     def _setup_hinges(self, human, tone_scale, over):
         m, P = self.m, self.prefix
@@ -439,7 +439,9 @@ class Body:
         # opening produced by settling (joints.apply_opening): spring zeros from the file, not the per-posture offsets of body.yaml
         if op:
             self.cfg = dict(self.cfg, posture_offsets={})
-        k0 = Body._K0.setdefault(id(m), m.jnt_stiffness.copy())
+        k0 = Body._K0.get(m)
+        if k0 is None:
+            k0 = Body._K0[m] = m.jnt_stiffness.copy()
         # scaled by opening posture (trunk: lying, semi x 0.15)
         pscale = (joints.load_spec().get("posture_tone_scale") or {}).get(self.posture, {})
         for name in self.jio.order:

@@ -178,14 +178,18 @@ def test_resident_body_and_proxy_registration_release_their_scene():
         m, d = model.build(dict(assets="", world=""), [human])
         resident = body.Body(m, d, human, posture="edge")
         assert body.body_of(m) is resident
+        assert body.Body._K0[m].shape == (m.njnt,)
         assert m in contact_body._CONTACT
         contact_body.resident_geom_mask(m)
         return weakref.ref(m), weakref.ref(d), weakref.ref(resident)
 
+    gc.collect()
+    before = len(body.Body._K0)
     for _ in range(2):
         refs = build()
         gc.collect()
         assert all(ref() is None for ref in refs)
+        assert len(body.Body._K0) == before
 
 
 def test_resident_contact_age_resets_across_separation_and_rule_changes():

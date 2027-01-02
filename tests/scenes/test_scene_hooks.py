@@ -453,3 +453,29 @@ def test_walker_settled_pose_belongs_to_the_standard_frame(monkeypatch, pin_lock
     )
     assert room.apply_settled(model, data, "armchair") == (int(not pin_lock), 1)
     np.testing.assert_array_equal(data.qpos[:7], initial if pin_lock else pose)
+
+
+def test_scene_caches_follow_model_lifetime():
+    import gc
+    import weakref
+
+    from benchmark.s01 import room
+    from robocare.robots.g1 import driver
+
+    gc.collect()
+    before = len(driver._SHAPES), len(room._INTERLOCK)
+    for size in (0.01, 0.03):
+        model = mujoco.MjModel.from_xml_string(
+            f'<mujoco><worldbody><body><geom type="box" size="{size} .02 .04"/></body></worldbody></mujoco>'
+        )
+        data = mujoco.MjData(model)
+        mujoco.mj_forward(model, data)
+        room.hold(model, data)
+        assert room._INTERLOCK[model] == (-1, -1, -1)
+        points = driver._verts(model, data, [1])
+        np.testing.assert_allclose(np.ptp(points, axis=0), [2 * size, 0.04, 0.08])
+        ref = weakref.ref(model)
+        del model, data
+        gc.collect()
+        assert ref() is None
+        assert (len(driver._SHAPES), len(room._INTERLOCK)) == before

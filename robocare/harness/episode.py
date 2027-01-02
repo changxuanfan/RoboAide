@@ -13,7 +13,7 @@ from collections import Counter
 from contextlib import contextmanager
 from typing import Any, NotRequired, TypedDict
 
-from . import device_events, rules
+from . import device_events, lifecycle, rules
 from .agent.prompts import text as prompt
 from .agent.schema import check_json_schema, suggest
 from .agent.serialization import to_plain
@@ -29,7 +29,7 @@ HARNESS_TOOLS = [
         harness=True,
         parameters=dict(
             type="object",
-            properties=dict(cameras=dict(type="array", items=dict(type="string"))),
+            properties=dict(cameras=dict(type="array", minItems=1, items=dict(type="string"))),
             required=["cameras"],
             additionalProperties=False,
         ),
@@ -197,6 +197,10 @@ class _EpisodeState(TypedDict):
     sound_seq: NotRequired[int]
     previous_sounds: NotRequired[tuple[int, list[float], float, list[dict]]]
     robot_leaks: NotRequired[list[dict]]
+    unseen: NotRequired[dict[str, None]]
+    offer: NotRequired[dict]
+    deliveries: NotRequired[int]
+    turn_waiting: NotRequired[bool]
 
 
 class Episode:
@@ -252,6 +256,7 @@ class Episode:
         backend.obs_condition = self.observation
         camera_names = self.cameras.names()
         cam_prop = dict(type="array", items=dict(type="string", enum=camera_names))
+        self.turn_events = callable(getattr(backend.robot, "action_events", None))
         standin = profile.startswith("standin")
         self.tools = copy.deepcopy(HARNESS_TOOLS)
         wait = next(t for t in self.tools if t["name"] == "wait")
@@ -269,7 +274,16 @@ class Episode:
                     description=prompt("tools/run_code"),
                     parameters=dict(
                         type="object",
-                        properties=dict(code=dict(type="string")),
+                        properties=dict(
+                            code=dict(type="string"),
+                            timeout_s=dict(
+                                type="number",
+                                minimum=0.001,
+                                maximum=rules.MAX_CODE_WALL_S,
+                                default=self.C.get("run_code_wall_s"),
+                                description="Optional wall-time limit in seconds for this call only.",
+                            ),
+                        ),
                         required=["code"],
                         additionalProperties=False,
                     ),
@@ -439,6 +453,8 @@ class Episode:
             task=p,
             tools=[{k: v for k, v in t.items() if k in ("name", "description", "parameters")} for t in self.tools],
             calls_done=self.s["calls"],
+            turn_events=self.turn_events,
+            awaiting_actions=self.s.get("turn_waiting", False),
             finished=self.s["over"] is not None,
         )
 
@@ -669,6 +685,8 @@ class Episode:
             shots = args.pop("cameras")
         self.event("robot", "tool_call", tool=tool, args=args if err is None else None, valid=err is None)
         result = self._dispatch(tool, args, spec, shots, err)
+        if self.turn_events and tool == "robot" and err is None:
+            lifecycle.observe(s, args, result)
         resp = self._response(tool, args, spec, result, listen, counted)
         self.event("robot", "tool_result", tool=tool, ok=bool((result or {}).get("ok", True)))
         # Both full replay and recovery verify this boundary.
@@ -685,6 +703,7 @@ class Episode:
                 t1=round(b.t, 4),
                 wall_s=round(time.time() - w0, 4),
                 **(dict(control_step=start_step, blocked_steps=self._blocked_steps) if self.continuous else {}),
+                **(dict(turn_step=start_step) if not self.continuous and s.get("deliveries") else {}),
                 model_s=s["model_s"],
                 calls=s["calls"],
                 steps=s["steps"],
@@ -733,11 +752,15 @@ class Episode:
         elif not self.log.dir:
             result = dict(ok=False, error="this episode has no folder to run code in")
         else:
+            limit = args.get("timeout_s", self.C.get("run_code_wall_s"))
+            remaining = self.clock.remaining()
+            if remaining is not None:
+                limit = min(limit, remaining)
             result = self.during(
                 lambda: run_code(
                     args["code"],
                     os.path.join(self.log.dir, WORKSPACE),
-                    self.C.get("run_code_wall_s"),
+                    limit,
                     robot=getattr(b, "info", {}).get("robot") if getattr(b.robot, "CODE_TOOL_DEFAULT", False) else None,
                 )
             )
@@ -971,6 +994,9 @@ class Episode:
             images_taken=self.cameras.n,
             robot_truth_leaks=len(s.get("robot_leaks", [])),
         )
+        self.recording["agent_outcome"] = ("completed" if s["over"] == "done" else s["over"]) if s["done"] else None
+        if self.turn_events:
+            self.recording.update(self.b.robot.action_summary(), action_deliveries=s.get("deliveries", 0))
         if s["over"] == "sim_unstable":
             self.recording["instability"] = dict(step=s["steps"], warnings=getattr(self.b, "instability", []))
         self.log.result(dict(state="finished", reason=s["over"], calls=s["calls"], recording=self.recording))
@@ -1131,7 +1157,10 @@ class Episode:
                 self.clock.stopped = row["elapsed_s"]
             self.last_hash = None
             target = row.get(
-                "control_step", row.get("steps", self.s["steps"]) if row["tool"] == "<external>" else self.s["steps"]
+                "control_step",
+                row.get("steps", self.s["steps"])
+                if row["tool"] == "<external>"
+                else row.get("turn_step", self.s["steps"]),
             )
             gap = target - self.s["steps"]
             self._repeat_blocked = row.get("blocked_steps", 0)

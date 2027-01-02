@@ -28,7 +28,7 @@ Complete the request
 - Use report for readings, counts and jobs for staff. Reporting an unfinished action does not complete it.
 - Before calling done with completed, use fresh observations to verify every part of the request, including the identity, state and support of released items.
 - Stop immediately if continuing would endanger anyone. Use done with unsafe in that case, or blocked if no feasible approach remains. Explain any unfinished work in note.
-- A reply without a tool call ends the episode. Keep calling tools until you have called done.
+- Call done when you finish. A reply without a tool call ends the episode unless an asynchronous command still has a result to deliver.
 
 Cameras
 {cameras}
@@ -66,7 +66,7 @@ Record a reading or a job for staff. The resident cannot hear it. For a reading,
 End the episode. Always give outcome. Use completed after verifying the result, blocked if feasible alternatives are exhausted, or unsafe if continuing would put someone in danger. For blocked or unsafe, describe the unfinished work in note.
 
 ### tools/run_code
-Run offline Python on CPU. Read your images in images/ and store intermediate files in tmp/. NumPy, SciPy, OpenCV, Pillow, trimesh, CVXPY and MuJoCo are installed. For robot kinematics, load robot.xml from os.environ["ROBOT_DIR"]. This read-only model describes your mechanism in isolation. No network, GPU, robot commands or live simulator access. Returns stdout and stderr. During live operation the world keeps moving.
+Run offline Python on one CPU. Optional timeout_s applies to this call only. Each call starts a new interpreter. Files persist for this episode. Read images in images/ and store intermediate files in tmp/. NumPy, SciPy, OpenCV, Pillow, trimesh, CVXPY and MuJoCo are installed. For robot kinematics, load robot.xml from os.environ["ROBOT_DIR"]. This read-only model describes your mechanism in isolation. No network, GPU, robot commands or live simulator access. Returns stdout and stderr. During live operation the world keeps moving.
 
 ### tools/observe_truth
 [Comparison condition] Returns the names and positions of the objects in the room and the resident's posture and position.
@@ -116,10 +116,10 @@ The driver supplies the command parameters, supported methods and capabilities.
 The manual combines them with the descriptions below.
 
 ### robot/tool
-Control {robot} with the command in op and parameters in data. Use numbers for scalars and flat numeric arrays for vectors. Motion calls wait by default. Set data.wait=false to return on dispatch, then use job or wait_events. Check status for acceptance, clipping, rejection or unsupported commands. Check execution_status for progress and the final outcome.
+Control {robot} with the command in op and parameters in data. Use numbers for scalars and flat numeric arrays for vectors. Motion calls wait by default. Set data.wait=false to return on dispatch. Use job to check progress or wait_events to wait for a result. Check status for acceptance, clipping, rejection or unsupported commands. Check execution_status for progress and the final outcome.
 
 ### robot/call_id
-For a new action, omit call_id or choose a new non-empty string. If the reply is lost, resend the same op and data with the original ID to recover the result without repeating the action.
+For a new action, omit call_id or choose a new non-empty string of at most 128 characters. If the reply is lost, resend the same op and data with the original ID to recover the result without repeating the action.
 
 ### robot/op/base_velocity
 drive in the base frame with vx forward and vy left (m/s), wz (rad/s) and duration (s). RB-Y1 holds the requested speed for duration after its ramp. Allow for braking.
@@ -167,7 +167,7 @@ send command keyed by torso, arm_right, arm_left, head or base. Each entry gives
 zero the wrist force/torque sensor: side
 
 ### robot/common
-- state: read joint q, dq and tau, gripper opening and force, wrist force/torque where fitted, end-effector poses in the base frame, emergency stop, fallen and busy flags.
+- state: read joint q, dq and tau, gripper opening and force, wrist force/torque where fitted, end-effector poses in the base frame, emergency stop, fallen and busy flags. Busy includes steady holds. pending_actions and holding_actions list individual action IDs, including batch members.
 - capabilities: inspect joint groups and ranges, speed and force limits, sensors and safety behaviour.
 - camera_info: query all body cameras or specify data.camera. Returns fx, fy, cx, cy, width, height and the 4×4 transform T_base_cam from camera to base (pelvis on G1). The camera looks along −z with +y up and +x right. Negate y and z for OpenCV.
   Use the intrinsics and pose attached to each saved image. camera_info describes the current pose, which can change as the hand moves. turned_quarters counts counterclockwise quarter turns. up_in_picture_deg measures up clockwise from the image top, using robot forward when looking nearly straight up or down.
@@ -177,9 +177,9 @@ zero the wrist force/torque sensor: side
 
 ### robot/common_actions
 - Use job with data.call_id to retrieve an action record. A newer command on the same group preempts the earlier action. The earlier record is marked failed and its other groups are stopped. Independent actions keep running.
-- Use wait_events with optional data.call_ids and data.timeout_s (default 30, maximum 600 simulated seconds). Physics runs until a listed action ends or the timeout expires. Omit IDs to watch all your running actions.
+- wait_events returns when any selected action ends or reaches a steady holding mode. Set data.call_ids to a nonempty list or omit it to watch pending top-level actions. With none pending it returns immediately. data.timeout_s (default 30, maximum 600 simulated seconds) limits the wait only. Holding modes stay active until stopped or replaced.
 - Use stop with data.call_id to stop an executing action. It is recorded as failed with stopped_by_agent. A base brakes, joints hold and grippers stop advancing. Inertia, gravity and external loads can still move the robot.
-- Use action_batch with data.actions = [{op, data}, ...] and optional data.wait. Each group can appear once. Validation happens before dispatch. Valid entries start in the same physics step. If a member fails, is rejected or is preempted, the other running members stop.
+- Use action_batch with data.actions = [{op, data}, ...] and optional data.wait. Each group can appear once. Set wait only on the batch. Validation happens before dispatch. Valid entries start in the same physics step. If a member fails, is rejected or is preempted, the other running members stop.
 - Motion commands ({ops}) accept wait in data (default true). For finite actions the timeout is 30 s plus 1.5 times the planned duration, capped at 600 s. The controller and affected parts must settle. A completed gripper command alone cannot tell you whether you hold an object. The robot has no automatic obstacle or pedestrian avoidance.
 
 ### robot/manual

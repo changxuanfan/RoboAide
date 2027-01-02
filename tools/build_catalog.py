@@ -3,9 +3,11 @@
 import argparse
 import base64
 import csv
+import datetime
 import hashlib
 import io
 import json
+import re
 import runpy
 import tomllib
 import zipfile
@@ -56,10 +58,18 @@ def contents(version):
     yield f"{info}/entry_points.txt", b"[console_scripts]\nrobocare-catalog = robocare_catalog.robocare.catalog:main\n"
 
 
+def check_version(version, release):
+    """A wheel revision may change code without changing the dated scene pack."""
+    day = datetime.date.fromisoformat(release)
+    calendar = f"{day.year}.{day.month}.{day.day}"
+    if not re.fullmatch(re.escape(calendar) + r"(?:\.post[1-9][0-9]*)?", version):
+        raise ValueError(f"Expected {calendar} with an optional positive post-release number")
+
+
 def build(folder):
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-    if not all(part.isascii() and part.isdigit() for part in version.split(".")):
-        raise ValueError("Expected a numeric source version")
+    descriptor = json.loads((ROOT / "robocare/data/asset_release.json").read_bytes())
+    check_version(version, descriptor["version"])
     archive = io.BytesIO()
     record = io.StringIO(newline="")
     writer = csv.writer(record, lineterminator="\n")

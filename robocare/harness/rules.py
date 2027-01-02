@@ -2,6 +2,8 @@
 
 import math
 
+MAX_CODE_WALL_S = 600.0
+
 CONSTANTS = {
     "think_latency_s": (0.0, "s", "Extra artificial delay before an action for control experiments."),
     "tool_timeout_s": (
@@ -10,7 +12,7 @@ CONSTANTS = {
         "The most simulated seconds one tool call may run (when the tool sets no limit of its own)",
     ),
     "run_code_sim_s": (0.0, "s", "Additional fixed simulation time for code tool experiments."),
-    "run_code_wall_s": (30.0, "s", "Wall-time limit of one run_code"),
+    "run_code_wall_s": (120.0, "s", "Wall-time limit of one run_code"),
     "checkpoint_every_s": (
         300.0,
         "s",
@@ -43,6 +45,8 @@ def validate_override(name, value):
         return
     if type(value) not in (float, int) or not 0 <= value < math.inf:
         raise ValueError("expected a finite nonnegative number")
+    if name == "run_code_wall_s" and not 0.001 <= value <= MAX_CODE_WALL_S:
+        raise ValueError(f"expected 0.001 to {MAX_CODE_WALL_S:g} s")
     if not value and name in {"tool_timeout_s", "run_code_wall_s", "g2_speed_window_s", "wait_long_max_s"}:
         raise ValueError("expected a positive duration")
 

@@ -19,10 +19,13 @@ This release replaces the earlier public build. Recordings and results from that
 - A damaged physics rule file is an error. Earlier it meant "no rules".
 - `done` needs an explicit `outcome`. Earlier a call without one counted as completed.
 - A tool call from an API model whose arguments are not a JSON object is refused, logged and counted. Earlier the arguments were replaced with an empty object, so a malformed `done` ended the episode as completed. Found and fixed by [EMOILERE](https://github.com/EMOILERE) in [#1](https://github.com/changxuanfan/RoboCare/pull/1).
-- The agent instructions say that a reply without a tool call ends the episode.
+- The revised harness delivers outstanding asynchronous action results once after a text-only turn. Explicit `done` still ends the episode immediately. The receipt keeps the model’s declaration and any active motion separate from the reviewer’s decision.
+- The robot rejects misspelled query fields and empty camera or action lists. Event waits respect the requested deadline and return when a persistent controller is ready.
+- Each offline Python call uses one logical CPU and has a 120-second wall limit by default. A per-call override can request up to 600 seconds within the episode deadline. The file limit is 256 MiB. Workspace cleanup mode starts above 10 GiB per episode. The wheels for this revision use version `2027.1.3.post1`. Record the exact source commit when comparing runs.
 
 ### Fixes
 
+- Switching scenes in one process now discards the previous model’s joint stiffness, G1 fingertip geometry and bed control indices when the model is released.
 - The sandbox for agent Python also blocks changes to the priority, limits and memory placement of other processes.
 - The API client retries when a connection fails or breaks off. The credential scan no longer matches ordinary text inside longer words.
 - The model fingerprint in a recording no longer depends on the sign of zero, which could differ between two builds of the same scene.

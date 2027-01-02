@@ -158,6 +158,16 @@ python -m robocare.harness fetch --check
 
 The first check covers only the scene files. The second also checks the robot files and looks for the code environment. An asset-only installation will not pass the second check. Stop at the offline checks if any part is absent or incompatible. The source does not include a qualified 120-task batch, a model login or an official score. Invoking an external model can send data off the machine and incur charges. Record the exact code and pack revisions, opening, robot, renderer and any overrides for any separately authorized experiment. A successful replay is a consistency check, not proof of task success.
 
+## Asynchronous actions and agent Python
+
+Motion commands wait by default. Set `data.wait=false` for asynchronous execution. Use `job` to inspect one action, `wait_events` for a result, or `wait` to let a fixed amount of simulation time pass. An empty `call_ids` list is invalid. Omitting it watches pending top-level actions. A timeout leaves the command active. A batch with only persistent control left reports `phase=holding` and can still be stopped.
+
+Codex, Claude Code and API clients receive the same action events. After a text-only turn the harness can deliver an unread result once in the original conversation. It gives no hints. A deliberate `done` ends the episode immediately, even during motion. See [termination records](recordings.md).
+
+`run_code` starts a fresh offline Python interpreter for each call. It uses one logical CPU, a 4 GiB address space and a 256 MiB per-file limit. Child processes and network access are disabled. Calls share files within one episode. Use `images/` for observations and `tmp/` for scratch files. Above 10 GiB per episode, the next call can only read and delete files. Writes resume on a subsequent call once usage is at or below 10 GiB. This check happens between calls.
+
+Each call defaults to 120 seconds of wall time. The agent can specify `timeout_s` from 0.001 to 600 seconds for that call alone. The remaining episode time always caps the worker limit. Live simulation continues during execution.
+
 ## Build reproducible wheels
 
 Install the full simulator from a source checkout or the release source ZIP with [setup](install.md). The Python wheel omits the launcher, native build inputs and scene pack. The catalog wheel serves only the public requests.

@@ -163,14 +163,18 @@ def test_workspace_over_quota_allows_only_read_and_delete(tmp_path):
     images.mkdir(parents=True)
     depth = images / "depth_0001_head.npy"
     with depth.open("wb") as f:
-        f.truncate((2 << 30) + 1)
+        f.truncate(10 << 30)
+    # One byte at the exact threshold is writable. The next call can only clean up.
+    result = run_code.run_code("with open('marker', 'wb') as f: f.write(b'x')", workspace)
+    assert result["ok"] and "warning" not in result
+    assert run_code._du(workspace) == (10 << 30) + 1
     upload = tmp_path / "archived"
     upload.write_bytes(b"original")
     for source in ["open('new', 'w')", "open('images/depth_0001_head.npy', 'wb')", "import os; os.mkdir('new')"]:
         result = run_code.run_code(source, workspace)
-        assert not result["ok"] and "2 GiB" in result["warning"]
+        assert not result["ok"] and "10 GiB" in result["warning"]
         assert "PermissionError" in result["stderr"]
-    assert depth.stat().st_size > 2 << 30
+    assert depth.stat().st_size == 10 << 30
     result = run_code.run_code(
         "from pathlib import Path; p = next(Path('images').iterdir()); assert p.stat().st_size > 0; p.unlink()",
         workspace,
@@ -178,3 +182,49 @@ def test_workspace_over_quota_allows_only_read_and_delete(tmp_path):
     assert result["ok"] and not depth.exists() and upload.read_bytes() == b"original"
     result = run_code.run_code("open('new', 'w').close()", workspace)
     assert result["ok"] and "warning" not in result
+
+
+@installed
+def test_worker_cpu_and_file_boundaries(tmp_path):
+    code = """
+import os, resource
+assert len(os.sched_getaffinity(0)) == 1
+try:
+    os.sched_setaffinity(0, os.sched_getaffinity(0))
+except PermissionError:
+    pass
+else:
+    raise AssertionError('worker can change CPU allocation')
+assert resource.getrlimit(resource.RLIMIT_AS) == (4 << 30, 4 << 30)
+with open('tmp/map.npy', 'wb') as f:
+    f.truncate(75 << 20)
+    try:
+        f.truncate((256 << 20)+1)
+    except OSError:
+        pass
+    else:
+        raise AssertionError("file limit was not applied")
+"""
+    result = run_code.run_code(code, tmp_path)
+    assert result["ok"], result
+    assert not run_code.run_code("import time;time.sleep(2)", tmp_path, wall_s=0.25)["ok"]
+
+
+@installed
+def test_python_keeps_running_physics_under_episode_deadline(tmp_path):
+    from robocare.harness import records
+    from robocare.harness.episode import Episode
+    from tests.recordings.test_record_episode import World, task
+
+    (tmp_path / "workspace").mkdir()
+    ep = Episode(task(), World(), records.EpisodeRecords(str(tmp_path)), timeout_s=0.6)
+    ep.continuous = True
+    ep.step_wall_us = 1000
+    ep.log.result = lambda *_: None
+    try:
+        ep.begin()
+        ep.robot_call("run_code", {"code": "import time; time.sleep(4)", "timeout_s": 15})
+        assert ep.s["over"] == "timeout" and ep.s["steps"] > 0
+        assert ep.clock.elapsed() < 3
+    finally:
+        ep.log.close()

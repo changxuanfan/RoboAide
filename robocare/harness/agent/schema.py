@@ -111,7 +111,7 @@ def _short(v, n=80):
 
 def check_json_schema(v, s, path="", errors=None):
     """Validates against the common subset of JSON Schema (type / properties / required / additionalProperties / enum / items / minimum /
-    maximum / maxLength). Tool arguments are described in standard JSON Schema (it is what the model APIs want), and the server checks them
+    maximum / maxLength / minItems). Tool arguments are described in standard JSON Schema (it is what the model APIs want), and the server checks them
     with this function before running a tool."""
     errors = [] if errors is None else errors
     t = s.get("type")
@@ -141,6 +141,8 @@ def check_json_schema(v, s, path="", errors=None):
             errors.append((path, f"{v} is above the maximum {s['maximum']}"))
     if t == "string" and "maxLength" in s and len(v) > s["maxLength"]:
         errors.append((path, f"the string has {len(v)} characters, more than the maximum {s['maxLength']}"))
+    if t == "array" and len(v) < s.get("minItems", 0):
+        errors.append((path, f"expected at least {s['minItems']} item(s)"))
     if t == "array" and "items" in s:
         for i, x in enumerate(v):
             check_json_schema(x, s["items"], f"{path}[{i}]", errors)

@@ -325,3 +325,30 @@ def test_recovery_rejects_conflicting_or_foreign_handoff(now, tmp_path):
     copy.write_text("{}")
     with pytest.raises(ValueError, match="Conflicting"):
         timing.TaskClock(180, tmp_path)
+
+
+def test_code_timeout_is_per_call_and_cannot_extend_episode(tmp_path, monkeypatch):
+    from robocare.harness import records, run_code
+    from robocare.harness.episode import Episode
+    from tests.recordings.test_record_episode import World, task
+
+    calls = []
+
+    def execute(code, work, seconds, *, robot):
+        calls.append(seconds)
+        return {"ok": True}
+
+    monkeypatch.setattr(run_code, "run_code", execute)
+    ep = Episode(task(), World(), records.EpisodeRecords(str(tmp_path)), timeout_s=800)
+    try:
+        ep.begin()
+        for invalid in (0, -1, 601, True, None, "20"):
+            assert not ep.robot_call("run_code", dict(code="pass", timeout_s=invalid))["result"]["ok"]
+        for override in ({"timeout_s": 0.5}, {"timeout_s": 240}, {}, {"timeout_s": 600}):
+            assert ep.robot_call("run_code", dict(code="pass", **override))["result"]["ok"]
+        assert calls == [0.5, 240, 120, 600]
+        monkeypatch.setattr(ep.clock, "remaining", lambda: 3.0)
+        ep.robot_call("run_code", dict(code="pass", timeout_s=450))
+        assert calls[-1] == 3
+    finally:
+        ep.log.close()

@@ -17,6 +17,7 @@ Data read at run time, in benchmark/s01/data/:
 
 import json
 import re
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -376,20 +377,20 @@ STATES = dict(
 )
 
 
-_INTERLOCK = {}
+_INTERLOCK = weakref.WeakKeyDictionary()
 
 
 def hold(model, data):
     """Scene stepping hook (called after every physics step). It only does the bed's tilt interlock: with a non-zero tilt target
     the lift target is at least BED_TILT_MIN_HEIGHT; with the bed already below that height the tilt target returns to 0. Does
     nothing without a bed or these actuators."""
-    ids = _INTERLOCK.get(id(model))
+    ids = _INTERLOCK.get(model)
     if ids is None:
         import mujoco
 
         a = lambda n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
         jh = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "bed_height")
-        ids = _INTERLOCK[id(model)] = (
+        ids = _INTERLOCK[model] = (
             a("bed_height_hold"),
             a("bed_tilt_hold"),
             int(model.jnt_qposadr[jh]) if jh >= 0 else -1,

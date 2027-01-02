@@ -1236,6 +1236,20 @@ class InprocClient:
     def call(self, tool, args, key=None):
         return self.ep.robot_call(tool, args, key=key)
 
+    def turn_end(self):
+        from . import lifecycle
+
+        while True:
+            reply = lifecycle.turn_end(self.ep)
+            if not reply.get("waiting"):
+                return reply
+
+    def acknowledge(self, delivery):
+        from . import lifecycle
+
+        if not lifecycle.acknowledge(self.ep, delivery)["accepted"]:
+            raise records.RunModeError("Unexpected action delivery receipt")
+
     def bye(self, reason=""):
         self.ep.external_end("agent_stopped", reason)
         return {}

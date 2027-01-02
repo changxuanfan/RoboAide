@@ -9,7 +9,8 @@ def send_prompt(process, prompt):
             process.stdin.write(prompt)
     except OSError:
         # A child may close its input early. Its status and output decide the result.
-        pass
+        return False
+    return True
 
 
 class ClientStream:
@@ -53,7 +54,7 @@ class ClientStream:
                 self._reported = True
                 self._partial = not row["complete"]
                 self.seen.update(row.get("seen", ()))
-            elif kind == "model_running":
+            elif kind in ("model_running", "model_continued"):
                 self._partial = True
         self._complete = self._reported and not self._partial
 

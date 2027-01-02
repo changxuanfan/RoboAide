@@ -5,20 +5,21 @@ import json
 import os
 import subprocess
 
-from .. import lifetime
+from .. import lifetime, rules
 from .env import env_dir
 
+WORKSPACE_GIB = 10
 CODE_ENV = env_dir()
 NOT_BUILT = "the Python environment for run_code is not installed; build it once with: .runtime/venv/bin/python robocare/harness/run_code/env.py build"
 
 
-def run_code(code, workspace, wall_s=30.0, *, robot=None):
+def run_code(code, workspace, wall_s=rules.CONSTANTS["run_code_wall_s"][0], *, robot=None):
     """Runs a piece of offline computation the robot model wrote in a Landlock + seccomp worker process. Returns {ok, exit_code, stdout, stderr}."""
     worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "worker.py")
     if not os.path.exists(os.path.join(CODE_ENV, "bin", "python")):
         return dict(ok=False, error=NOT_BUILT)
     workspace = os.fspath(workspace)
-    cleanup = _du(workspace) > 2 << 30
+    cleanup = _du(workspace) > (WORKSPACE_GIB << 30)
     request = dict(code=code, cleanup_only=cleanup)
     if robot and robot != "stretch3":
         from .robot import location
@@ -42,7 +43,7 @@ def run_code(code, workspace, wall_s=30.0, *, robot=None):
     result = dict(ok=r.returncode == 0, exit_code=r.returncode, stdout=cut(r.stdout), stderr=cut(r.stderr))
     if cleanup:
         result["warning"] = (
-            "Workspace exceeded 2 GiB. This call could only read and delete files. "
+            f"Workspace exceeded {WORKSPACE_GIB} GiB. This call could only read and delete files. "
             "Remove unneeded images or temporary files before writing again."
         )
     return result
@@ -237,6 +238,9 @@ def restore_workspace(ws):
 def _execute(command, request, wall_s):
     """Drain both pipes while retaining bounded tails even on noisy failures."""
     import threading
+    import time
+
+    deadline = time.monotonic() + wall_s
 
     def drain(stream, tail):
         while chunk := stream.read(65536):
@@ -256,7 +260,7 @@ def _execute(command, request, wall_s):
                     proc.stdin.write(json.dumps(request, ensure_ascii=False).encode())
             except BrokenPipeError:
                 pass
-            proc.wait(timeout=wall_s)
+            proc.wait(timeout=max(0.0, deadline - time.monotonic()))
         finally:
             if proc.poll() is None:
                 proc.kill()

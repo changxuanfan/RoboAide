@@ -338,17 +338,24 @@ def load_images(result, root="."):
     return out
 
 
+def event_text(offer):
+    """A factual event envelope shared with both CLI clients."""
+    return json.dumps({"action_events": offer["events"]}, separators=(",", ":"))
+
+
 class ToolLoopAgent:
     """The robot agent: a standard tool-call loop. Every tool the model asks for goes over RPC to the sim server to run, and the result goes back."""
 
     def __init__(self, model, state_path=None, max_turns=None, image_root="."):
         self.model, self.state_path, self.max_turns, self.image_root = model, state_path, max_turns, image_root
 
-    def _save(self, pending=None):
+    def _save(self, pending=None, *, delivery=None):
         if self.state_path:
             state = self.model.state()
             if pending:
                 state["pending"] = pending
+            if delivery:
+                state["delivery"] = delivery
             with atomic_text(self.state_path) as stream:
                 json.dump(state, stream, ensure_ascii=False)
 
@@ -375,6 +382,20 @@ class ToolLoopAgent:
         self._save()
         return finished
 
+    def _next_event(self, client):
+        offer = client.turn_end()
+        if offer.get("finished"):
+            return "finished"
+        if not offer.get("events"):
+            client.bye("model_end_turn")
+            return "model_end_turn"
+        self.model.add_user(event_text(offer))
+        # Persist the result before acknowledging. Restoring the same history
+        # can repeat the receipt without appending another user message.
+        self._save(delivery=offer["delivery"])
+        client.acknowledge(offer["delivery"])
+        return None
+
     def run(self, client):
         hello = client.hello()
         if hello.get("finished"):
@@ -382,13 +403,19 @@ class ToolLoopAgent:
         if self.state_path and os.path.exists(self.state_path):
             state = read_json(self.state_path)
             self.model.load_state(state)
-            if pending := state.get("pending"):
-                if self._execute(client, pending):
-                    return "finished"
-            elif self.model.messages and self.model.messages[-1].get("role") == "assistant":
-                # Older files had no RPC keys. Never resubmit an ambiguous action.
-                self.model.drop_last_assistant()
-            self.model.add_user(prompt("agent/resumed"))
+            if delivery := state.get("delivery"):
+                client.acknowledge(delivery)
+            elif hello.get("awaiting_actions"):
+                if reason := self._next_event(client):
+                    return reason
+            else:
+                if pending := state.get("pending"):
+                    if self._execute(client, pending):
+                        return "finished"
+                elif self.model.messages and self.model.messages[-1].get("role") == "assistant":
+                    # Older files had no RPC keys. Never resubmit an ambiguous action.
+                    self.model.drop_last_assistant()
+                self.model.add_user(prompt("agent/resumed"))
         else:
             system, first = opening_texts(hello)
             self.model.start(system, hello["tools"], first)
@@ -413,7 +440,12 @@ class ToolLoopAgent:
                 self._save()
                 continue
             if not turn["tool_calls"]:
-                client.bye("model_end_turn")  # the model stopped by itself without calling done
+                if hello.get("turn_events") and (self.max_turns is None or turns < self.max_turns):
+                    self._save()
+                    if reason := self._next_event(client):
+                        return reason
+                    continue
+                client.bye("model_end_turn")
                 return "model_end_turn"
             calls = [dict(tc, key=os.urandom(16).hex()) for tc in turn["tool_calls"]]
             self._save(pending=calls)

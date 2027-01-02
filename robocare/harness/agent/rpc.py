@@ -3,6 +3,8 @@
 Robot channel (the agent is the requester):
     -> {"v": 1, "id": int, "op": "hello"}                              <- {"v": 1, "id": same, "ok": true, "result": {public task content, tools}}
     -> {"v": 1, "id": int, "op": "call", "tool": name, "args": {...}}  <- {"v": 1, "id": same, "ok": true, "result": {"result", "sim_time"}}
+    -> {"v": 1, "id": int, "op": "turn_end"}                         <- pending action results, a wait status or an empty result
+    -> {"v": 1, "id": int, "op": "turn_ack", "data": {"delivery": n}}  <- confirmation for this delivery number
     -> {"v": 1, "id": int, "op": "bye", "reason": "..."}               <- {"v": 1, "id": same, "ok": true, "result": {}}
     on error                                                           <- {"v": 1, "id": same or null, "ok": false, "error": {"code", "message"}}
 One message per line, at most MAX_LINE bytes. The scheduler process creates the sockets and hands them to both sides as file descriptors;
@@ -28,7 +30,7 @@ ROBOT_REQ = {
     "keys": {
         "v": {"type": "int", "enum": [RPC_VERSION]},
         "id": {"type": "int", "min": 0},
-        "op": {"type": "str", "enum": ["hello", "call", "bye", "note"]},
+        "op": {"type": "str", "enum": ["hello", "call", "bye", "note", "turn_end", "turn_ack"]},
         "tool": {"type": "str", "max": 64},
         "args": {"type": "dict"},
         "reason": {"type": "str", "max": 200},
@@ -207,6 +209,16 @@ class RobotClient:
             raise ValueError("A robot call key must be at most 128 characters")
         extra = ({} if key is None else dict(key=str(key))) | (dict(paused_s=float(paused_s)) if paused_s else {})
         return self._rpc(op="call", tool=tool, args=args, **extra)
+
+    def turn_end(self):
+        while True:
+            reply = self._rpc(op="turn_end")
+            if not reply.get("waiting"):
+                return reply
+
+    def acknowledge(self, delivery):
+        if not self._rpc(op="turn_ack", data={"delivery": delivery}).get("accepted"):
+            raise Closed("Unexpected action delivery receipt")
 
     def note(self, what, **data):
         """Have the simulation process add a note to the episode's log (only it writes the log)."""

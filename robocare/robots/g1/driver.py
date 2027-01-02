@@ -26,6 +26,7 @@ running; reason says why). Malformed input (non-finite numbers, wrong length, un
 
 import json
 import os
+import weakref
 from functools import cache
 
 import mujoco
@@ -746,13 +747,14 @@ def _tip_gap(m, d, thumb, others):
     return float((a @ axis).min() - (b @ axis).max())
 
 
-_SHAPES = {}  # (id of the model, bodies) -> [(geom, its vertices in its own frame)]
+_SHAPES = weakref.WeakKeyDictionary()
 
 
 def _verts(m, d, bodies):
     """World positions of the vertices of the colliding geoms of `bodies` (mesh vertices; the eight corners of other shapes)."""
-    key = (id(m), tuple(bodies))
-    shapes = _SHAPES.get(key)
+    cache = _SHAPES.setdefault(m, {})
+    key = tuple(bodies)
+    shapes = cache.get(key)
     if shapes is None:
         shapes = []
         for g in np.flatnonzero(
@@ -764,7 +766,7 @@ def _verts(m, d, bodies):
             else:
                 v = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * m.geom_size[g]
             shapes.append((int(g), v))
-        _SHAPES[key] = shapes
+        cache[key] = shapes
     return np.concatenate([v @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g] for g, v in shapes])
 
 
