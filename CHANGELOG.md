@@ -2,6 +2,10 @@
 
 Releases are named by date. The source tag, the scene pack and the Python packages carry the same date.
 
+## Unreleased
+
+- A tool call from an API model whose arguments are not a JSON object is refused, logged and counted. Earlier the arguments were replaced with an empty object, so a malformed `done` ended the episode as completed. Found and fixed by [EMOILERE](https://github.com/EMOILERE) in [#1](https://github.com/changxuanfan/RoboCare/pull/1).
+
 ## 2027-01-03
 
 This release replaces the earlier public build. Recordings and results from that build need its own source and scene pack. Do not compare or pool them with runs of this release.

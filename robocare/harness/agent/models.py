@@ -140,7 +140,7 @@ class AnthropicModel(_Base):
             "stop_sequence": "end",
         }.get(data.get("stop_reason"), "end")
         calls = [
-            dict(id=b["id"], name=b["name"], input=b.get("input") or {}) for b in content if b.get("type") == "tool_use"
+            dict(id=b["id"], name=b["name"], input=b.get("input", {})) for b in content if b.get("type") == "tool_use"
         ]
         if stop == "length" and calls:
             calls = []  # truncated tool calls are not run
@@ -360,7 +360,10 @@ class ToolLoopAgent:
             if finished:
                 results.append((tc["id"], json.dumps(dict(error="the episode has already ended")), True, []))
                 continue
-            args = tc["input"] if isinstance(tc["input"], dict) else {}
+            args = tc["input"]
+            if not isinstance(args, dict):
+                # An empty object would make a malformed done claim completion. Let the server refuse and log the call.
+                args = {"__invalid_json__": json.dumps(args)[:200]}
             reply = client.call(tc["name"], args, key=tc["key"])
             finished = bool(reply.get("finished"))
             result = reply.get("result", {})

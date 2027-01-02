@@ -706,6 +706,8 @@ class Episode:
             err = f"there is no tool {tool!r}{suggest(tool, self.toolmap)}; the tools are {sorted(self.toolmap)}"
         elif not isinstance(args, dict):
             err = "the arguments must be an object"
+        elif "__invalid_json__" in args:  # set by the API adapters
+            err = "the arguments must be one valid JSON object"
         elif not_finite:
             err = "invalid arguments: every number must be finite (NaN or infinity was given)"
         else:

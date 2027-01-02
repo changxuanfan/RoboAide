@@ -94,6 +94,70 @@ def test_broken_connections_are_retried(monkeypatch, failure):
         model.complete()
 
 
+def tool_turn(kind, *calls):
+    """One model reply with (name, arguments) calls. Chat sends the arguments as text, and ... leaves them out."""
+    if kind == "chat":
+        rows = [
+            dict(id=str(i), type="function", function=dict(name=n) if a is ... else dict(name=n, arguments=a))
+            for i, (n, a) in enumerate(calls, 1)
+        ]
+        return chat_reply("tool_calls" if rows else "stop", rows)
+    rows = [
+        dict(type="tool_use", id=str(i), name=n, **({} if a is ... else dict(input=a)))
+        for i, (n, a) in enumerate(calls, 1)
+    ]
+    return dict(stop_reason="tool_use" if rows else "end_turn", content=rows)
+
+
+def run_turns(monkeypatch, kind, *replies):
+    monkeypatch.setenv("TEST_TOKEN", "fake")
+    transport = models.FakeTransport(list(replies))
+    model = models.make_model(dict(CHAT, kind=kind), transport)
+    ep = Episode(task(), World())
+    ep.begin()
+    client = Mock()
+    client.hello.return_value = dict(task=dict(opening="test"), tools=[])
+    client.call.side_effect = ep.robot_call
+    return models.ToolLoopAgent(model).run(client), ep, transport
+
+
+@pytest.mark.parametrize("kind", ["chat", "anthropic"])
+@pytest.mark.parametrize("bad", [None, [], ["blocked"], "unsafe"])
+def test_non_object_input_does_not_become_done(monkeypatch, kind, bad):
+    if kind == "chat":
+        first = tool_turn(kind, ("done", json.dumps(bad)), ("wait", '{"seconds":0.1}'))
+    else:
+        first = tool_turn(kind, ("done", bad), ("wait", dict(seconds=0.1)))
+    end, ep, transport = run_turns(monkeypatch, kind, first, tool_turn(kind))
+
+    assert end == "model_end_turn"
+    assert ep.s["over"] is None and ep.s["steps"] == 100
+    # The refused call stays in the log and counts.
+    assert [(r["tool"], r["counted"], r["response"]["result"].get("ok")) for r in ep.log.mem["call"]][0] == (
+        "done",
+        True,
+        False,
+    )
+    assert ep.s["calls"] == 2
+    messages = transport.requests[-1]["body"]["messages"]
+    if kind == "chat":
+        results = [msg for msg in messages if msg["role"] == "tool"]
+        assert [r["tool_call_id"] for r in results] == ["1", "2"]
+    else:
+        results = messages[-1]["content"]
+        assert [r["tool_use_id"] for r in results] == ["1", "2"]
+        assert results[0]["is_error"]
+    assert "JSON object" in json.loads(results[0]["content"])["result"]["error"]
+
+
+@pytest.mark.parametrize(
+    "kind,empty", [("chat", ""), ("chat", ...), ("chat", "{}"), ("anthropic", ...), ("anthropic", {})]
+)
+def test_empty_arguments_still_mean_none(monkeypatch, kind, empty):
+    end, ep, _ = run_turns(monkeypatch, kind, tool_turn(kind, ("done", empty)))
+    assert end == "finished" and ep.s["over"] == "done"
+
+
 @pytest.mark.parametrize("committed", [0, 1, 2])
 def test_resumed_api_turn_uses_original_replies(tmp_path, monkeypatch, committed):
     monkeypatch.setenv("TEST_TOKEN", "fake")
