@@ -164,7 +164,7 @@ Motion commands wait by default. Set `data.wait=false` for asynchronous executio
 
 Codex, Claude Code and API clients receive the same action events. After a text-only turn the harness can deliver an unread result once in the original conversation. It gives no hints. A deliberate `done` ends the episode immediately, even during motion. See [termination records](recordings.md).
 
-`run_code` starts a fresh offline Python interpreter for each call. It uses one logical CPU, a 4 GiB address space and a 256 MiB per-file limit. Child processes and network access are disabled. Calls share files within one episode. Use `images/` for observations and `tmp/` for scratch files. Above 10 GiB per episode, the next call can only read and delete files. Writes resume on a subsequent call once usage is at or below 10 GiB. This check happens between calls.
+`run_code` starts a fresh offline Python interpreter for each call. It uses one logical CPU, a 10 GiB virtual address space limit and a 1 GiB per-file limit. Child processes and network access are disabled. Calls share files within one episode. Use `images/` for observations and `tmp/` for scratch files. Above 10 GiB per episode, the next call can only read and delete files. Writes resume on a subsequent call once usage is at or below 10 GiB. This check happens between calls.
 
 Each call defaults to 120 seconds of wall time. The agent can specify `timeout_s` from 0.001 to 600 seconds for that call alone. The remaining episode time always caps the worker limit. Live simulation continues during execution.
 

@@ -116,8 +116,8 @@ def main():
     if cpu < 0:
         raise RuntimeError("Cannot select a worker CPU")
     os.sched_setaffinity(0, {cpu})
-    resource.setrlimit(resource.RLIMIT_AS, (4 << 30, 4 << 30))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (256 << 20, 256 << 20))
+    resource.setrlimit(resource.RLIMIT_AS, (10 << 30, 10 << 30))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 30, 1 << 30))
     seccomp_filter()
     restrict(table.items())
     drop_capabilities()

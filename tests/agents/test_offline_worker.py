@@ -195,11 +195,12 @@ except PermissionError:
     pass
 else:
     raise AssertionError('worker can change CPU allocation')
-assert resource.getrlimit(resource.RLIMIT_AS) == (4 << 30, 4 << 30)
+assert resource.getrlimit(resource.RLIMIT_AS) == (10 << 30, 10 << 30)
+assert resource.getrlimit(resource.RLIMIT_FSIZE) == (1 << 30, 1 << 30)
 with open('tmp/map.npy', 'wb') as f:
-    f.truncate(75 << 20)
+    f.truncate(1 << 30)
     try:
-        f.truncate((256 << 20)+1)
+        f.truncate((1 << 30) + 1)
     except OSError:
         pass
     else:

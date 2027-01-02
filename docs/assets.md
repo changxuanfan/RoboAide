@@ -2,7 +2,7 @@
 
 [Pack 2027-01-03](https://huggingface.co/datasets/fanchangxuan/robocare-assets/tree/2027-01-03/__releases__/2027-01-03) contains 1,796 object directories in 28 verified archives. Keep 12 GiB free during extraction. Allow separate space for the simulator, Unreal and derived native assets. The full scene pack includes **noncommercial material**. See [NOTICE](../NOTICE) and the installed `licences.json`, `sources.json` and `credits/`.
 
-GitHub and Hugging Face use the same calendar tag, `2027-01-03`. The Python distributions use `2027.1.3.post1` for the revised agent interface. Record the source commit and asset manifest digest with each batch.
+GitHub and Hugging Face use the same calendar tag, `2027-01-03`. The Python distributions use `2027.1.3.post2` for the updated Python worker limits. Record the source commit and asset manifest digest with each batch.
 
 ## Install the matching pack
 
