@@ -1,0 +1,222 @@
+{
+ "about": "What S02 asks of the shared shell generator (docs/home-layout.md). Local frame of S02. Finishes are kit-a material ids (assets/library/materials).",
+ "walls": {
+  "north": {
+   "finish": "paint_warm_white",
+   "splash": {
+    "from_x": 0.6,
+    "to_x": 2.65,
+    "z": [
+     0.9,
+     1.05
+    ],
+    "finish": "travertine_honed"
+   }
+  },
+  "south": {
+   "finish": "paint_warm_white"
+  },
+  "west": {
+   "finish": "paint_warm_white",
+   "window_reveal": "worktop_flush"
+  },
+  "east": {
+   "finish": "paint_warm_white"
+  }
+ },
+ "panels": [
+  {
+   "wall": "north",
+   "from_x": 2.85,
+   "to_x": 5.0,
+   "z": [
+    0.0,
+    2.7
+   ],
+   "finish": "mural_inkwash",
+   "scale_m": 2.6,
+   "origin": [
+    2.315,
+    0.45
+   ]
+  }
+ ],
+ "floor": {
+  "default": "oak_plank",
+  "zones": [
+   {
+    "box": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      2.694,
+      4.0
+     ]
+    ],
+    "material": "terrazzo_fine",
+    "note": "work zone up to the zone line x 2.70 (peninsula east face 2.65)"
+   },
+   {
+    "box": [
+     [
+      2.694,
+      0.0
+     ],
+     [
+      2.7,
+      4.0
+     ]
+    ],
+    "material": "bronze_brushed",
+    "note": "flush 6 mm strip at the joint (the home's brushed-bronze metal)"
+   }
+  ]
+ },
+ "ceiling": {
+  "finish": "paint_white",
+  "cove": false,
+  "bulkhead": {
+   "box": [
+    [
+     0.62,
+     0.0,
+     2.4
+    ],
+    [
+     3.17,
+     0.62,
+     2.7
+    ]
+   ]
+  }
+ },
+ "switches": [
+  {
+   "id": "sw_kitchen",
+   "wall": "east",
+   "at": 2.95,
+   "z": 1.0,
+   "gangs": 2,
+   "controls": [
+    "sw_kitchen_ambient",
+    "sw_kitchen_task"
+   ]
+  },
+  {
+   "id": "sw_dining",
+   "wall": "south",
+   "at": 3.558,
+   "z": 1.0,
+   "gangs": 1,
+   "controls": [
+    "sw_dining"
+   ]
+  }
+ ],
+ "sockets": [
+  {
+   "id": "so_west_run_1",
+   "wall": "west",
+   "at": 0.85,
+   "z": 1.05,
+   "kind": "double"
+  },
+  {
+   "id": "so_west_run_2",
+   "wall": "west",
+   "at": 3.85,
+   "z": 1.05,
+   "kind": "double"
+  },
+  {
+   "id": "so_north_run",
+   "wall": "north",
+   "at": 0.72,
+   "z": 1.1,
+   "kind": "double"
+  },
+  {
+   "id": "so_sideboard",
+   "wall": "south",
+   "at": 3.788,
+   "z": 0.95,
+   "kind": "double"
+  },
+  {
+   "id": "so_dining_low",
+   "wall": "north",
+   "at": 4.3,
+   "z": 0.3,
+   "kind": "single"
+  }
+ ],
+ "niches": [],
+ "reserved": [
+  {
+   "zone": "tall_wall",
+   "box": [
+    [
+     0.62,
+     0.0,
+     0.0
+    ],
+    [
+     3.46,
+     0.66,
+     2.7
+    ]
+   ],
+   "reason": "built-in appliance and larder wall"
+  },
+  {
+   "zone": "old_person_place",
+   "box": [
+    [
+     3.55,
+     1.57,
+     0.0
+    ],
+    [
+     4.2,
+     2.62,
+     0.76
+    ]
+   ],
+   "reason": "The old person's wheelchair place at the table"
+  },
+  {
+   "zone": "robot_serve",
+   "box": [
+    [
+     4.22,
+     1.5,
+     0.0
+    ],
+    [
+     4.9,
+     2.05,
+     1.6
+    ]
+   ],
+   "reason": "the robot's serving spot beside The old person"
+  },
+  {
+   "zone": "kitchen_opening",
+   "box": [
+    [
+     4.85,
+     0.3,
+     0.0
+    ],
+    [
+     5.0,
+     2.5,
+     2.1
+    ]
+   ],
+   "reason": "2.2 m opening (leaves park on the living-room side): clear passage"
+  }
+ ]
+}

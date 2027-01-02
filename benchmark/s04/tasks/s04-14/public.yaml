@@ -1,0 +1,6 @@
+instruction: Can you finish up at the sink for me? Once the water's off and the basin empty, my toothbrush
+  belongs upright in the same cup as the spare. I need to be able to lift either one out without the other
+  coming with it. Please leave the spare in the cup the whole time.
+opening: I'm seated at the sink with my toothbrush in my hand. There's still water in the basin.
+tool_profile: standard
+observation: camera

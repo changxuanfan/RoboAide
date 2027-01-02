@@ -1,0 +1,6 @@
+instruction: Can you open my poetry book and turn just the first page? I'd like the reading light on the pages
+  before the glaring bedside lamp goes off. Keep the pages lit as you turn and leave my night-light and the other
+  book alone.
+opening: I'm beside the bed. Both lamps are on, but the reading light points away.
+tool_profile: standard
+observation: camera

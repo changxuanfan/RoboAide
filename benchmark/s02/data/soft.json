@@ -1,0 +1,140 @@
+{
+ "about": "softfix (soft-goods rule): soft goods are static decor fixed to their support at the settled pose (pose in the support body's frame).",
+ "attach": {
+  "napkin_old_person": {
+   "support": "mat_old_person_body",
+   "pos": [
+    -0.16014,
+    -6.6e-05,
+    0.010585
+   ],
+   "quat": [
+    0.9999741,
+    0.0054757,
+    -0.004677,
+    -5.48e-05
+   ],
+   "body": "napkin_old_person_body"
+  },
+  "towel_west": {
+   "support": "west_carcass",
+   "pos": [
+    0.18,
+    0.38,
+    0.89988
+   ],
+   "quat": [
+    0.9975635,
+    0.0001532,
+    -0.0004696,
+    0.0697629
+   ],
+   "body": "towel_west_body"
+  },
+  "cleaning_cloth_nv_a01": {
+   "support": "north_carcass",
+   "pos": [
+    0.3207,
+    0.3925,
+    0.099703
+   ],
+   "quat": [
+    0.9997224,
+    -0.0003255,
+    0.0001839,
+    0.02356
+   ],
+   "body": "cleaning_cloth_nv_a01_body"
+  },
+  "napkin_nv_a01": {
+   "support": "sideboard_drawer_2",
+   "pos": [
+    -0.4398,
+    0.135899,
+    0.416924
+   ],
+   "quat": [
+    0.9999998,
+    0.0005555,
+    -1.74e-05,
+    -2.2e-06
+   ],
+   "body": "napkin_nv_a01_body"
+  },
+  "napkin_nv_a01_2": {
+   "support": "napkin_nv_a01_body",
+   "pos": [
+    -0.000304,
+    -0.0,
+    0.008297
+   ],
+   "quat": [
+    0.9999983,
+    -0.0012343,
+    0.0002198,
+    0.0013563
+   ],
+   "body": "napkin_nv_a01_2_body"
+  },
+  "napkin_nv_a01_3": {
+   "support": "napkin_nv_a01_2_body",
+   "pos": [
+    0.000114,
+    9e-06,
+    0.00832
+   ],
+   "quat": [
+    0.9998973,
+    -0.0022743,
+    0.0001531,
+    0.01415
+   ],
+   "body": "napkin_nv_a01_3_body"
+  },
+  "napkin_nv_a01_4": {
+   "support": "napkin_nv_a01_3_body",
+   "pos": [
+    0.000194,
+    -0.000274,
+    0.00833
+   ],
+   "quat": [
+    0.9998952,
+    -0.00228,
+    0.0001564,
+    0.0142926
+   ],
+   "body": "napkin_nv_a01_4_body"
+  },
+  "napkin_nv_a01_5": {
+   "support": "napkin_nv_a01_4_body",
+   "pos": [
+    0.000483,
+    -0.002509,
+    0.008342
+   ],
+   "quat": [
+    0.9998884,
+    3.4e-05,
+    3.37e-05,
+    -0.0149369
+   ],
+   "body": "napkin_nv_a01_5_body"
+  },
+  "napkin_nv_a01_6": {
+   "support": "napkin_nv_a01_5_body",
+   "pos": [
+    0.000178,
+    -0.000131,
+    0.008347
+   ],
+   "quat": [
+    0.9999936,
+    -0.0008637,
+    0.0002057,
+    -0.0034786
+   ],
+   "body": "napkin_nv_a01_6_body"
+  }
+ }
+}

@@ -1,0 +1,6 @@
+instruction: I lose the bed control in the dark. Could you find it around my bed or nightstand and leave it within
+  reach for my nap? I'd like just the little light by my feet on around the bed, without a blackout. The bed and
+  doorway light are fine as they are.
+opening: I'm lying in bed. The overhead lights are bright.
+tool_profile: standard
+observation: camera

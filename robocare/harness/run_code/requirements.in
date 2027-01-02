@@ -1,0 +1,23 @@
+matplotlib
+numpy
+opencv-python-headless
+pillow
+scipy
+# store
+cvxpy
+imageio
+joblib
+networkx
+numba
+pandas
+rtree
+scikit-image
+scikit-learn
+shapely
+sympy
+transforms3d
+trimesh
+
+# Robot kinematics in the isolated interpreter
+mujoco-core==4.2.0
+lxml

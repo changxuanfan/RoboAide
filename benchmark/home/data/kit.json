@@ -1,0 +1,22 @@
+{
+"about": "The shared design kit of the whole home (fixtures used by the shell and by every room). The shell (benchmark/home/shell) places doors, windows, trims, switches and sockets from these lists; rooms take lights from them. Materials are in assets/library/materials (index.json).",
+"openings": {
+  "door_s05": "door_interior_left",
+  "door_s06": "door_interior_right",
+  "front_door": "door_entry",
+  "kitchen_opening": "door_glass_kitchen",
+  "balcony_slider": "door_glass_balcony",
+  "win_s02_w": "window_casement_s02w",
+  "win_s02_n": "window_slider_s02n",
+  "win_s03_foyer": "window_casement_s03f",
+  "win_s04_w": "window_casement_s04w",
+  "win_s05_s": "window_casement_s05s",
+  "win_s06_s": "window_slider_s06s",
+  "win_s06_e": "window_casement_s06e"
+},
+"doors": ["door_interior_left", "door_interior_right", "door_entry", "door_slider", "door_glass_kitchen", "door_glass_balcony"],
+"windows": ["window_casement_s02w", "window_casement_s03f", "window_casement_s04w", "window_casement_s05s", "window_casement_s06e", "window_slider_s02n", "window_slider_s06s"],
+"trims": ["skirting_oak_2400", "skirting_oak_1200", "skirting_oak_600", "skirting_corner_in", "skirting_corner_out", "casing_opening"],
+"switches_sockets": ["switch_plate_single", "switch_plate_double", "switch_plate_dimmer", "socket_plate_five", "socket_plate_switched", "socket_plate_outdoor"],
+"lights": ["downlight", "cove_strip", "lamp_pendant", "lamp_pendant_small", "lamp_wall", "lamp_floor", "lamp_table", "lamp_night"]
+}

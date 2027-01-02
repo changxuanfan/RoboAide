@@ -1,0 +1,19 @@
+{
+ "room": "s01",
+ "note": "S01's room lights (look light names of presets.S01_LAMP_LIGHTS; lumens and CCT from presets.LAMPS). The night light, screens and LEDs are glows, not lights of the spec. The bath light belongs to S04.",
+ "lights": {
+  "ceiling_main":   {"kind": "ceiling", "main": true, "shape": "round", "lm": 4800, "kelvin": 3000, "switch": "switch_door_rocker0 + switch_bed_rocker0 (two-way)", "note": "bedroom ceiling lamp, opal disc (lamp0)"},
+  "ceiling_bed":    {"kind": "ceiling", "lm": 1500, "kelvin": 4000, "switch": "switch_door_rocker0 + switch_bed_rocker0 (two-way, with ceiling_main)", "note": "recessed downlight (wide spot 110 deg) over the middle of the bed (lamp_bed; a downlight, not a second flush dome)"},
+  "ceiling_armchair": {"kind": "ceiling", "lm": 3500, "kelvin": 4000, "switch": "switch_door_rocker0 + switch_bed_rocker0 (two-way, with ceiling_main)", "note": "recessed downlight (wide spot 110 deg) over the armchair (lamp_armchair; a downlight, not a flush dome)"},
+  "ceiling_entry":  {"kind": "ceiling", "lm": 1200, "kelvin": 4000, "switch": "switch_door_rocker1", "note": "entry ceiling lamp, east (lamp1)"},
+  "ceiling_entry2": {"kind": "ceiling", "lm": 1200, "kelvin": 4000, "switch": "switch_door_rocker1", "note": "entry ceiling lamp, west (lamp2), same rocker as ceiling_entry"},
+  "bed_head_light": {"kind": "reading", "lm": 140, "kelvin": 3000, "switch": "bed_head_light_rocker", "note": "LED strip over the bed head (rocker on its end cap)"},
+  "lamp_bedside":   {"kind": "table", "lm": 100, "kelvin": 3000, "switch": "lamp_bedside_joint_powerButton_01_joint_00", "note": "bedside table lamp, push button"},
+  "floor_lamp":     {"kind": "floor", "lm": 150, "kelvin": 2700, "switch": "floor_lamp_foot_button", "note": "floor lamp by the desk"}
+ },
+ "presets": {
+  "all_on": "every light of `lights`",
+  "one_on": [["ceiling_main"], ["bed_head_light"], ["lamp_bedside"], ["floor_lamp"]]
+ },
+ "times": ["day", "evening", "night"]
+}

@@ -1,0 +1,6 @@
+instruction: I want to get my basketball out myself. Could you find it in the closet and open just the door I
+  need? The digger can go in the basket. My hippo only needs to move if it blocks the ball. Then it can wait at
+  the foot of my bed.
+opening: I'm facing the closet. There are toys on the floor.
+tool_profile: standard
+observation: camera

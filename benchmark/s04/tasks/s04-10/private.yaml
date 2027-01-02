@@ -1,0 +1,27 @@
+meta:
+  schema_version: 1
+  id: s04-s04-10
+  title: Dispose of the sponge without touching the lid
+  scene: s04
+  split: dev
+  scene_options:
+    robot: rby1a
+    robot_pose:
+    - 3.04
+    - 2.15
+    - 180
+  class: general
+role_card:
+  canary: ROBOCARE-PRIVATE-CANARY-473b5453-7d97-41ab-80ff-c0e0dda1ec52
+  persona: P2
+  posture: toilet
+initial_state:
+  canary: ROBOCARE-PRIVATE-CANARY-473b5453-7d97-41ab-80ff-c0e0dda1ec52
+  service: S04-10
+  scene_state: toilet
+  setup:
+    settle_s: 0.8
+randomization:
+  canary: ROBOCARE-PRIVATE-CANARY-473b5453-7d97-41ab-80ff-c0e0dda1ec52
+  base_seed: 50410
+  episodes: 1
