@@ -1,11 +1,11 @@
 # Run and verify RoboCare
 
-For a full simulator checkout use [the setup script](install.md#install-the-full-simulator) and run `./robocare verify`. For day-to-day work on a request, use the following commands from the checkout root. The catalog needs only Python. The remaining source checks use the PyYAML version in [tools/requirements/public.txt](../tools/requirements/public.txt).
+For a full simulator checkout use [the setup script](install.md#install-the-full-simulator) and run `./robocare.sh verify`. For day-to-day work on a request, use the following commands from the checkout root. The catalog needs only Python. The remaining source checks use the PyYAML version in [tools/requirements/public.txt](../tools/requirements/public.txt).
 
 ```bash
-./robocare catalog --show S02-10
-PYTHONPATH=src python3 -m robocare.harness validate services --public
-PYTHONPATH=src python3 -m unittest discover -s tests -p test_public.py
+./robocare.sh catalog --show S02-10
+python3 -m robocare.harness validate services --public
+python3 -m unittest discover -s tests -p test_public.py
 ```
 
 ## Run the repository tests
@@ -44,10 +44,10 @@ Setup installs [RM and the native device scheduler](../accelerators/README.md). 
 
 Online episodes integrate one millisecond per step and run at up to real time, on demand or streaming. If work takes longer, physics runs slower without skipping steps or catching up after stalls. The same four-hour operator deadline runs from first handoff through recovery. Loading and camera warmup precede it. Use the [recorded timing fields](recordings.md) when comparing machines. Scripted physics, recovery replay and offline video are unpaced.
 
-Use `./robocare run --live` to start the default suite after setup and login. To inspect the plan first or reuse settings, choose one of the following.
+Use `./robocare.sh run --live` to start the default suite after setup and login. To inspect the plan first or reuse settings, choose one of the following.
 
-- **Suite settings.** Use CLI flags or [evaluation.yaml](../examples/evaluation.yaml). Explicit flags override the file. Omitted settings use the launcher defaults. Reuse the same file and selection for `resume`, `status`, `render` and `review`. Model access requires `--live` on `run` and `resume`.
-- **Per-scene batch.** A file with `scene`, `select`, `models` and `dev` defines a single batch. Use `./robocare plan --config FILE`, `./robocare check --config FILE` and `./robocare run --config FILE --live`. Repeat that run command to continue the batch. Change model and machine settings in the file. The CLI accepts `--timeout` to override `timeout_s` before the first run. See [paired clients](paired.md).
+- **Suite settings.** Use CLI flags or [evaluation.yaml](examples/evaluation.yaml). Explicit flags override the file. Omitted settings use the launcher defaults. Reuse the same file and selection for `resume`, `status`, `render` and `review`. Model access requires `--live` on `run` and `resume`.
+- **Per-scene batch.** A file with `scene`, `select`, `models` and `dev` defines a single batch. Use `./robocare.sh plan --config FILE`, `./robocare.sh check --config FILE` and `./robocare.sh run --config FILE --live`. Repeat that run command to continue the batch. Change model and machine settings in the file. The CLI accepts `--timeout` to override `timeout_s` before the first run. See [paired clients](paired.md).
 
 Both formats reject duplicate YAML keys. Environment variables can restrict visible GPUs and locate credentials. Lumen runs detect a compatible library at the default path or accept `--lumen-assets DIR` or `--no-lumen-cache`.
 
@@ -65,13 +65,13 @@ Timing starts at the first agent handoff, after scene and camera preparation. Th
 The agent receives task instructions, sensor timestamps and simulation time. The harness withholds the task deadline and remaining allowance. Simulation advances in 1 ms steps during live inference. Simulation time and model time are diagnostics only. A timeout stops new actions. An in-flight operation may require additional time to return and release resources.
 
 ```bash
-./robocare plan --tasks S02-02 --timeout 7200
-./robocare plan --config examples/paired-claude.yaml --timeout 7200
+./robocare.sh plan --tasks S02-02 --timeout 7200
+./robocare.sh plan --config docs/examples/claude.yaml --timeout 7200
 ```
 
 ### Plan one episode per request
 
-To select the 15 kitchen requests from the suite, run `./robocare plan --tasks s02`. For the same selection in a per-scene batch, save the following as `kitchen.yaml` in the checkout root.
+To select the 15 kitchen requests from the suite, run `./robocare.sh plan --tasks s02`. For the same selection in a per-scene batch, save the following as `kitchen.yaml` in the checkout root.
 
 ```yaml
 name: kitchen-primary
@@ -86,14 +86,14 @@ machine: {model_home: user}
 After installation, inspect the batch without a model call.
 
 ```bash
-./robocare plan --config kitchen.yaml
+./robocare.sh plan --config kitchen.yaml
 ```
 
 For the published evaluation use `primary`. In a custom development batch, `select.tasks: services` pairs each task with every selected robot. Omitting the robot list there includes all four adapters, including Stretch 3.
 
 Expect **15 episodes**. The assigned robot and opening come from `select.tasks: primary`. Leave out `select.robots`, `select.episodes` and `dev.robot`. The connected home is the default even for these kitchen requests. Choose `dev.full_home: false` for the standalone kitchen.
 
-Use `./robocare check --config kitchen.yaml` to verify the installation and login before a live trial. This example uses the user's Codex login. Low-level batch files that omit `machine.model_home` use the isolated login. [Prepare Lumen](lumen.md) for camera access.
+Use `./robocare.sh check --config kitchen.yaml` to verify the installation and login before a live trial. This example uses the user's Codex login. Low-level batch files that omit `machine.model_home` use the isolated login. [Prepare Lumen](lumen.md) for camera access.
 
 ### Read the batch resource plan
 
@@ -104,7 +104,7 @@ YAML defaults to `machine.parallel: 1` and `machine.threads: auto`. Use `--jobs 
 - The planner checks process affinity and the cgroup CPU quota. A request for three workers with four threads needs at least 12 usable logical CPUs. The usual planning budget reserves headroom and caps at 32. The low-level `--cores` option changes the budget, within the host limit.
 - Depth uses up to four threads per job. Unreal receives a hint of up to six logical CPUs per editor. Both use a share of the available budget. Neither is an affinity mask.
 - With `machine.gpu: auto`, workers use distinct visible cards in order of free memory before sharing. Explicit physical IDs must exist within the scheduler mask. Suite settings require distinct indices. A per-scene batch can repeat an index if there is enough memory for all assigned slots.
-- `--jobs auto` assigns at most one task to each eligible visible GPU, subject to CPU and available RAM. Explicit job counts can share a GPU. Allow 8 GiB of free VRAM per worker, or 14.75 GiB total for a pair on an RTX card. These are estimates. Check `./robocare doctor` under the intended load. Use one batch so workers on the same card can coordinate [camera requests](lumen.md#hardware-lumen-on-linux).
+- `--jobs auto` assigns at most one task to each eligible visible GPU, subject to CPU and available RAM. Explicit job counts can share a GPU. Allow 8 GiB of free VRAM per worker, or 14.75 GiB total for a pair on an RTX card. These are estimates. Check `./robocare.sh doctor` under the intended load. Use one batch so workers on the same card can coordinate [camera requests](lumen.md#hardware-lumen-on-linux).
 
 ## Repeated camera requests
 
@@ -140,8 +140,8 @@ For the automated path, follow [the full setup](install.md#install-the-full-simu
 
 ```bash
 : "${WHEELHOUSE:?Set WHEELHOUSE to a trusted local directory of compatible packages}"
-python3.13 -m venv .venv
-. .venv/bin/activate
+python3.13 -m venv .runtime/venv
+. .runtime/venv/bin/activate
 python -m pip install --no-index --find-links "$WHEELHOUSE" -r tools/requirements/lock.txt
 python -m pip install --no-index --no-build-isolation --no-deps -e '.[dev]'
 python -m pip check
@@ -173,9 +173,9 @@ build=$(mktemp -d)
 mkdir "$build/source"
 git archive "$rev" | tar -x -C "$build/source"
 SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$rev") \
-    .venv/bin/python -Im pip wheel --no-index --no-cache-dir --no-build-isolation --no-deps \
+    .runtime/venv/bin/python -Im pip wheel --no-index --no-cache-dir --no-build-isolation --no-deps \
     --wheel-dir "$build/dist" "$build/source"
-.venv/bin/python -IBS "$build/source/tools/build_catalog.py" "$build/dist"
+.runtime/venv/bin/python -IBS "$build/source/tools/build_catalog.py" "$build/dist"
 sha256sum "$build"/dist/*.whl
 ```
 
@@ -185,7 +185,7 @@ Repeat in another empty directory to compare digests. A matching wheel digest co
 
 ## Configuration reference for the public catalog
 
-| Setting | `./robocare` default | Alternatives and constraints |
+| Setting | `./robocare.sh` default | Alternatives and constraints |
 |---|---|---|
 | Tasks and layout | All 120 in HOME | `--tasks pilot` gives S02-02 a three-minute deadline. Select a request ID, s01 through s06, or home. `--single-room` affects only S requests. Use it for preparation, running and batch review. |
 | Model access | Codex with the user login | `--isolated` selects a separate login. For Claude Code, set `--provider claude_code --model MODEL_ID`. Use [paired batch files](paired.md) for matched context settings. |

@@ -625,7 +625,7 @@ def add_mount_proxies(S, state, files=None):
 
 # ------------------------------------------------------------------------------------------------ spring-column soft surfaces
 # The mattress, the armchair seat and back cushions (where the hung pads were), the wheelchair cushion and the pillow are spring-column
-# surfaces (src/robocare/physics/soft_surface.column_surface): every column is a child body of the body that carries it, on a slide joint
+# surfaces (robocare/physics/soft_surface.column_surface): every column is a child body of the body that carries it, on a slide joint
 # with a real spring (N/m, independent of the mass pressing on it). Parameters are in the spring section of each definition
 # (benchmark/s01/data/soft.json: mattress etc.; the wheelchair cushion and the pillow in the mattress entry's spring_extra). spring is not
 # part of spec_hash and does not invalidate the pre-settled files.

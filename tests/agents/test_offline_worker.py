@@ -37,7 +37,7 @@ def test_reject_arbitrary_robots():
 
 
 installed = pytest.mark.skipif(
-    not Path(run_code.CODE_ENV, "MANIFEST.json").is_file(), reason="Requires ./robocare setup"
+    not Path(run_code.CODE_ENV, "MANIFEST.json").is_file(), reason="Requires ./robocare.sh setup"
 )
 
 

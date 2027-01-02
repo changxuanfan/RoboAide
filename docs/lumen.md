@@ -1,6 +1,6 @@
 # Lumen for live observations and offline review
 
-Run `./robocare setup` before scheduling model trials. The first shader compilation and opening imports can take considerable time. Setup shares a shader build lock between editors.
+Run `./robocare.sh setup` before scheduling model trials. The first shader compilation and opening imports can take considerable time. Setup shares a shader build lock between editors.
 
 RB-Y1 uses a project-defined optical calibration. Each wrist places the shared colour and depth origin 18 mm higher on the same camera face and aims back toward the grasp. The housing, mass, contacts and sensor resolution stay fixed. Use matching source for live observations and replay.
 
@@ -14,13 +14,12 @@ Each mounted view retains its own temporal history. Hardware Lumen spaces screen
 
 ## Local setup
 
-Provide a local Unreal Engine 5.9 Linux editor, the matching build tools and a working NVIDIA Vulkan SM6 driver. Follow the [installation guide](install.md) for system libraries. The setup command builds the bridge in a temporary project and installs it under `.cache/unreal`.
+Use an NVIDIA GPU with a working Vulkan SM6 driver. [Setup](install.md#enable-cameras-and-video) can build Unreal from pinned source, extract a Linux editor ZIP or reuse an existing editor. The camera bridge is compiled locally and stored in `.cache/unreal`.
 
 ```bash
-export UE_EDITOR=/path/to/UE/Engine/Binaries/Linux/UnrealEditor
-./robocare setup
-./robocare login
-./robocare check --tasks pilot
+./robocare.sh setup
+./robocare.sh login
+./robocare.sh check --tasks pilot
 ```
 
 If you already compiled these sources against the same editor, pass `--prebuilt /path/to/RoboCareRenderer/RoboCareRenderer.uproject` to setup-lumen. It checks the source and module build IDs. For a private library installation, supply additional runtime paths with repeated `--lib` and a Vulkan data directory with `--share`. A machine may need the Mesa device selection layer to honor GPU placement. Verify the actual adapter on a multi-GPU host. Keep the local installation in place while using the checkout.
@@ -43,9 +42,9 @@ Point the editor link back at the original executable to revert. Recreate the pr
 ## Try one kitchen task
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 ./robocare run --renderer lumen --tasks pilot --live
-./robocare status --renderer lumen --tasks pilot
-./robocare render --renderer lumen --tasks pilot --tail 2
+CUDA_VISIBLE_DEVICES=0 ./robocare.sh run --renderer lumen --tasks pilot --live
+./robocare.sh status --renderer lumen --tasks pilot
+./robocare.sh render --renderer lumen --tasks pilot --tail 2
 ```
 
 Live runs consume model credits. Use `--debug` to retain requested RGB and depth for comparison. Use the same batch options on resume.
@@ -99,7 +98,7 @@ Other surfaces retain ordinary Lumen reflections. A mirror becomes eligible when
 
 The editor identifies reflective materials by their logical names and classifies the actual mesh section in local centimetres. This also handles a shared material alias between a curved magnifier and a flat door. Keep a mirror face in its own material section with a thin local axis and outward normal toward the front. The extra view uses the editor's CPU mesh buffers. A cooked runtime would need CPU mesh access on those assets.
 
-Re-run `./robocare prepare-lumen --tasks all --native` when upgrading a prepared library. The compiler includes the pairing table and the surface texture inputs in its versioned build. Use the matching source pack when upgrading to a new asset version.
+Re-run `./robocare.sh prepare-lumen --tasks all --native` when upgrading a prepared library. The compiler includes the pairing table and the surface texture inputs in its versioned build. Use the matching source pack when upgrading to a new asset version.
 
 TIAGo Dual, RB-Y1 and G1 use the D435 head optics in the benchmark. The head and both D405 wrists each deliver 1280 × 720 colour at JPEG quality 90 and 424 × 240 depth. Wrist images rotate upright with the hand, so portrait frames are 720 × 1280 for colour and 240 × 424 for depth. Use the intrinsics and pose returned for that frame. TIAGo retains its moving head and the `head_front_camera` colour name. Request `head_depth` for depth. The depth tool also accepts the old TIAGo name. Query `camera_info` for each stream before projecting between them. The depth lens is 15 mm to the right of the colour lens and has a wider field of view.
 
@@ -133,9 +132,9 @@ When testing a new camera, submit the full scene packet before sending camera-on
 The shortest authoring workflow uses one command after the full setup and bridge installation.
 
 ```bash
-./robocare prepare-lumen --tasks pilot --native
-./robocare check --tasks pilot
-./robocare render --recording recording.tar
+./robocare.sh prepare-lumen --tasks pilot --native
+./robocare.sh check --tasks pilot
+./robocare.sh render --recording recording.tar
 ```
 
 See [connected and standalone layout preparation](apartment-development.md#prepare-the-correct-visual-library) for the two indexes and how to rebuild them.
@@ -151,13 +150,13 @@ On a package save failure, the builder keeps groups with completed save receipts
 After preparing the opening, run a local test without a model.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py H01-02 --single-samples 10 --limit-ms 500 --lumen-assets out/lumen-library
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py H01-02 --single-samples 10 --limit-ms 500 --lumen-assets out/lumen-library
 ```
 
 The example makes 30 calls after warmup, rotating through the head and both wrists while physics advances. This is a smoke test. For a larger sample across six rooms and HOME, prepare the full library and run
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all --single-samples 100 --lumen-assets out/lumen-library
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py all --single-samples 100 --lumen-assets out/lumen-library
 ```
 
 Here `all` covers seven representative openings and collects 2,100 calls. The final `single_camera` JSON pools the individual wall-clock durations across the selected openings. Each opening also reports its samples, robot, thread count and camera preparation time (`ready_s`, excluding earlier scene loading). Frame age uses simulation seconds.
@@ -170,18 +169,18 @@ Complex clothing fits can increase response time. Check both capture age and wal
 On a Linux host with the matching Unreal installation, try the kitchen first.
 
 ```bash
-./robocare prepare-lumen --tasks pilot --lumen-assets out/portable
-./robocare build-lumen out/portable out/kitchen-library
-./robocare check --tasks pilot --lumen-assets out/kitchen-library
-./robocare run --tasks pilot --lumen-assets out/kitchen-library --live
-./robocare render --tasks pilot --video-renderer lumen --lumen-assets out/kitchen-library
+./robocare.sh prepare-lumen --tasks pilot --lumen-assets out/portable
+./robocare.sh build-lumen out/portable out/kitchen-library
+./robocare.sh check --tasks pilot --lumen-assets out/kitchen-library
+./robocare.sh run --tasks pilot --lumen-assets out/kitchen-library --live
+./robocare.sh render --tasks pilot --video-renderer lumen --lumen-assets out/kitchen-library
 ```
 
 Use `--tasks all` for the complete catalog. A CPU host can assemble the portable inputs. Unreal and a GPU are required to compile the native library. Keep the portable directory for incremental builds.
 
-For automatic selection, omit the destination when building a complete library, or install it at the matching default path for the selected layout. The suite detects its `library.json` for Lumen check, run, resume and offline video. Explicit `--lumen-assets` and `--no-lumen-cache` take precedence. Keep partial libraries under distinct names. The suite checks library coverage, source hashes, native files and engine compatibility before starting a live client. It checks the actual resolved opening again at runtime. If a pilot-only library blocks a full run, extend it with `./robocare prepare-lumen --tasks all --native --jobs auto` and repeat `./robocare check`. Retry the same preparation command after an interruption to reuse validated groups. A machine without a native library can still use the local preparation path.
+For automatic selection, omit the destination when building a complete library, or install it at the matching default path for the selected layout. The suite detects its `library.json` for Lumen check, run, resume and offline video. Explicit `--lumen-assets` and `--no-lumen-cache` take precedence. Keep partial libraries under distinct names. The suite checks library coverage, source hashes, native files and engine compatibility before starting a live client. It checks the actual resolved opening again at runtime. If a pilot-only library blocks a full run, extend it with `./robocare.sh prepare-lumen --tasks all --native --jobs auto` and repeat `./robocare.sh check`. Retry the same preparation command after an interruption to reuse validated groups. A machine without a native library can still use the local preparation path.
 
-**Moving to another machine.** Copy the library's `Online/`, `files/`, `library.json`, `source.json`, `preload.json` and opening indexes (64 hexadecimal characters followed by `.json`). Keep the same engine build ID and platform. Use `./robocare setup` with the matching release. The builder's hidden catalog and lock are unnecessary on a read-only runtime host. Each opening stores mesh references and material bindings. Paths such as `/Game/Online` are Unreal package names. The importer uses project-relative input names with fixed source timestamps. The library contains editor assets and requires a trusted source. It is not a packaged standalone game.
+**Moving to another machine.** Copy the library's `Online/`, `files/`, `library.json`, `source.json`, `preload.json` and opening indexes (64 hexadecimal characters followed by `.json`). Keep the same engine build ID and platform. Use `./robocare.sh setup` with the matching release. The builder's hidden catalog and lock are unnecessary on a read-only runtime host. Each opening stores mesh references and material bindings. Paths such as `/Game/Online` are Unreal package names. The importer uses project-relative input names with fixed source timestamps. The library contains editor assets and requires a trusted source. It is not a packaged standalone game.
 
 **Updating assets.** For local edits use a development copy and `--no-lumen-cache`. Rebuild the shared library for a new verified source release. Preserve the names and material slots used by device channels. Keep a separate native directory for each engine build and approved source release.
 
@@ -192,30 +191,30 @@ The renderer preloads static meshes predicted by room and robot while physics st
 A CPU-only authoring machine can run the first command below. Copy the generated directory to the machine with the matching data release and local Unreal installation. Use a fresh directory when changing releases.
 
 ```bash
-./robocare prepare-lumen --tasks pilot --lumen-assets out/portable
-./robocare build-lumen out/portable out/kitchen-library
-./robocare check --tasks pilot --lumen-assets out/kitchen-library
+./robocare.sh prepare-lumen --tasks pilot --lumen-assets out/portable
+./robocare.sh build-lumen out/portable out/kitchen-library
+./robocare.sh check --tasks pilot --lumen-assets out/kitchen-library
 ```
 
 The source pack, portable import files and native library serve different purposes. A machine with the native library still needs the source pack for physics, resident deformation, displays and release checks. It can omit the intermediate portable directory.
 
 ### Build once per process without retaining a scene pack
 
-`./robocare run --tasks pilot --live --no-lumen-cache` assembles the selected GLB chunks in a private workspace. The Unreal importer consumes completed chunks while Python prepares the next ones. The editor still has startup, shader and import costs. Engine caches are separate from the RoboCare scene cache.
+`./robocare.sh run --tasks pilot --live --no-lumen-cache` assembles the selected GLB chunks in a private workspace. The Unreal importer consumes completed chunks while Python prepares the next ones. The editor still has startup, shader and import costs. Engine caches are separate from the RoboCare scene cache.
 
 ### Prepare a reusable local pack
 
-Run `./robocare prepare-lumen --tasks S02-02` for one opening, or select a room, `home` or `all`. Preparation assembles the standard meshes, binds the current opening and warms the cameras. For a shared native library add `--native`. Native files must match the engine build.
+Run `./robocare.sh prepare-lumen --tasks S02-02` for one opening, or select a room, `home` or `all`. Preparation assembles the standard meshes, binds the current opening and warms the cameras. For a shared native library add `--native`. Native files must match the engine build.
 
 Packs default to `$XDG_CACHE_HOME/robocare/lumen` or `~/.cache/robocare/lumen`. Set `XDG_CACHE_HOME` to move the user cache. Use the same path for preparation and rendering. Keep it on a trusted local filesystem with file locks. Preparing a single task or a room defaults to a 64 GiB disk budget. For per-scene runs, `machine.render_cache_gb` sets the local pack budget in GiB (default 64, minimum 4). Cleanup runs after importing a new local pack. This setting leaves the shared native library untouched. Cleanup skips active packs and the most recent build. Preparing many openings may evict older ones. Preparing all 120 tasks defaults to no eviction. Provision enough space first, use smaller batches or pass `--cache-gib N` to preparation. Zero disables eviction. A new scene layout, asset revision or exporter can require preparation again. Never put user files in the generated cache.
 
 ## Timing and storage
 
-On a fresh host, run `./robocare prepare-lumen --tasks all --native --jobs auto` with the full CPU allocation for the experiment **before** pinning individual episodes to smaller CPU sets. Keep the same user, editor build and cache location for preparation and runs. The first editor sizes its shader compiler pool using the CPU affinity it inherits. On a 96-CPU host it used 48 workers. With affinity limited to 12 CPUs, it used six and cold editor initialization alone took about 21 minutes. Raising the number of episode workers does not speed up that shared first compilation.
+On a fresh host, run `./robocare.sh prepare-lumen --tasks all --native --jobs auto` with the full CPU allocation for the experiment **before** pinning individual episodes to smaller CPU sets. Keep the same user, editor build and cache location for preparation and runs. The first editor sizes its shader compiler pool using the CPU affinity it inherits. On a 96-CPU host it used 48 workers. With affinity limited to 12 CPUs, it used six and cold editor initialization alone took about 21 minutes. Raising the number of episode workers does not speed up that shared first compilation.
 
 To move a prepared library to another checkout, use the same UE build and source pack. Copy the complete library, including the indexes and receipts. Run the preparation command again to check coverage. A prebuilt scene library and an editor's local shader cache serve different purposes, so the first editor on the destination can still take time to start.
 
-- Unreal stores shared derived data under `$XDG_CACHE_HOME/robocare/unreal-ddc` (by default `~/.cache/robocare/unreal-ddc`). Use a writable local disk with file locking. The first editor for a new build and configuration compiles global shaders. Concurrent launches can wait up to 30 minutes at this stage. A reference run used about 15 GiB here. Budget additional space for the scene library, editor installation and individual runs. `--no-lumen-cache` bypasses reuse of prepared scenes. It still allows the engine to use its shader cache.
+- Unreal stores shared derived data under `.cache/shaders`. Use a writable local disk with file locking. The first editor for a new build and configuration compiles global shaders. Concurrent launches can wait up to 30 minutes at this stage. A reference run used about 15 GiB here. Budget additional space for the scene library, editor installation and individual runs. `--no-lumen-cache` bypasses reuse of prepared scenes. It still allows the engine to use its shader cache.
 - For NVIDIA multi-GPU runs the launcher maps the selected card to a Vulkan adapter by UUID. Check actual placement and available VRAM with `nvidia-smi` during a pilot. GPU numbering can differ between the two APIs.
 - Lumen primes the mounted cameras before the model connects. Physics continues between calls. Streaming keeps the newest completed views. A multi-camera request freezes one common pose.
 - Unreal advances its temporal effects by a fixed 50 ms per rendered tick. This makes automatic exposure less sensitive to scheduling delays. Camera throughput remains hardware dependent. MuJoCo advances on its own clock.
@@ -230,7 +229,7 @@ To move a prepared library to another checkout, use the same UE build and source
 ## Experimental offline path tracing
 
 ```bash
-./robocare render --recording recording.tar --video-renderer path-tracing --samples 32
+./robocare.sh render --recording recording.tar --video-renderer path-tracing --samples 32
 ```
 
 This optional offline mode uses the same Unreal scene and Motion playback. It enables ray tracing only in its private project, requests eight bounces and denoising, and starts a new accumulation for each pose. The default is 32 samples per pixel, adjustable from 2 to 1024. The bridge checks the first and final path sample indices before publishing a frame. A failed capability or sample check aborts the export. Request Lumen explicitly to retry with raster lighting.
@@ -293,13 +292,13 @@ The editor applies these overrides after loading the project. The checked-in pro
 | Shadows and exposure | Shadow correction limit 0.12, shadow gamma 1.26 on hardware and 1.24 on software. Auto exposure speed up 30 and down 20. |
 | Lens effects | Bloom 0.05, motion blur, vignette and lens flare disabled |
 
-For exact lamp power multipliers see [fixture_output](../src/robocare/render/lumen_editor.py). The name, beam angle and width distinguish fixtures across scene layouts. The [scene bindings](../src/robocare/render/lumen_scene.py) set the corresponding lens colours and emission. Compare the same light type in the same units. Spot lights use candela, area and point sources use lumens, and the directional sun uses lux.
+For exact lamp power multipliers see [fixture_output](../robocare/render/lumen_editor.py). The name, beam angle and width distinguish fixtures across scene layouts. The [scene bindings](../robocare/render/lumen_scene.py) set the corresponding lens colours and emission. Compare the same light type in the same units. Spot lights use candela, area and point sources use lumens, and the directional sun uses lux.
 
 ## Render one recording
 
 ```bash
-./robocare render --recording recording.tar
-./robocare render --recording recording.tar --video-renderer path-tracing --samples 32
+./robocare.sh render --recording recording.tar
+./robocare.sh render --recording recording.tar --video-renderer path-tracing --samples 32
 ```
 
 Use the checkout, assets and robot models matching the recording. Both modes apply recorded poses and visual changes without a second physics simulation. For interrupted renders see [segmented video export](motion-preview.md#resume-long-mp4-exports).
@@ -313,11 +312,11 @@ Glass, reflections, exposure and motion histories can differ between modes. Chec
 Prepare the selected opening first. Use the checkout's Python environment and select a visible GPU.
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all --prepare
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py S02-02
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py S06-04 --wait 10.2
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py H01-02 --all-cameras
-CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/verify_lumen.py all
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py all --prepare
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py S02-02
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py S06-04 --wait 10.2
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py H01-02 --all-cameras
+CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/verify_lumen.py all
 ```
 
 The last command checks one opening per room and one in HOME. Each check compares the final state digest, step count and exact Motion bytes against an unrendered control. The test reads the head camera at the start and after moves or waits. Add `--all-cameras` to request all mounted views in one call and check their order and common timestamp. The `look_call_ms` list measures each tool call after setup. The opening call may reuse a primed frame. Fixed simulation steps make physics comparisons reproducible. Timing with continuous physics may differ. The test checks image age and counts completed requests. With `--realtime` it checks the three JPEGs of the most recent complete group instead. The JSON summary includes skipped requests and late renders. Inspect those counts separately from the physics comparison. The test uses temporary recordings, removes them on exit and never starts Codex.
@@ -332,7 +331,7 @@ To inspect twelve angles per opening without a model, run `python tools/verify_v
 
 ## Five streaming configurations
 
-Run `CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/benchmark_cameras.py S02-02 out/camera-study` on a prepared opening. Use a fresh output directory for another run of the same opening. Add `--prepare` to allow an initial asset build. This diagnostic does not start a model. It saves trial Motion files, logs, final camera JPEGs, RGB and depth probes, and a result.json file. These files are local diagnostics outside normal episode archives.
+Run `CUDA_VISIBLE_DEVICES=0 .runtime/venv/bin/python tools/benchmark_cameras.py S02-02 out/camera-study` on a prepared opening. Use a fresh output directory for another run of the same opening. Add `--prepare` to allow an initial asset build. This diagnostic does not start a model. It saves trial Motion files, logs, final camera JPEGs, RGB and depth probes, and a result.json file. These files are local diagnostics outside normal episode archives.
 
 The test reserves four slots and limits the number in use for each trial. A and B use only the head with two or three slots. C, D and E render all three views with two, three or four slots. Each slot holds one RGB image. A matched control advances without submitting frames. Trials compare exact final state hashes, step counts and Motion bytes. FPS includes draining the last in-flight group. Loop time excludes that drain. Memory reports sample the simulator and editor PSS and the selected card at the end of each trial. They include warmed resources and do not measure peak allocations.
 

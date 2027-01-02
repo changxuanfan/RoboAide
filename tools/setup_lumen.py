@@ -137,7 +137,7 @@ def install(editor, prebuilt=None, libs=(), share=None):
     for old in [store / "share", *store.glob("lib[0-9]*")]:
         if old.is_symlink() and old.name not in links:
             old.unlink()
-    print("Local RoboCareRenderer installation verified. Run ./robocare check --renderer lumen --tasks pilot")
+    print("Local RoboCareRenderer installation verified. Run ./robocare.sh check --renderer lumen --tasks pilot")
 
 
 def main():

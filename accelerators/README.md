@@ -1,8 +1,8 @@
 # RM and native device dispatch
 
 Setup installs RM and the official MuJoCo core at **4.2.0**. Use a fresh checkout
-for this version. Run `./robocare setup --check` to inspect both builds and
-`./robocare verify` to compare recordings in separate processes.
+for this version. Run `./robocare.sh setup --check` to inspect both builds and
+`./robocare.sh verify` to compare recordings in separate processes.
 
 Keep the same engine, bindings, plugins, device extension, source and assets for the entire
 batch, including restart and explicit physics audits.
@@ -14,7 +14,7 @@ For a new installation, follow [the full setup](../docs/install.md#install-the-f
 Start in the checkout root with the [simulator dependencies](../docs/running.md#before-simulating-a-room)
 and CPython 3.13. The tested target is Linux x86-64 with AVX, Clang 20, LLD 20, libc++ 20, CMake, Ninja, curl,
 patch and the Python development headers. Use a clean directory without spaces for the build.
-The source download is about 90 MB. The installer writes the core under `.rm/` and builds
+The source download is about 90 MB. The installer writes the core under `.runtime/mujoco/` and builds
 the device extension in place. It leaves the system installation unchanged.
 
 ```bash

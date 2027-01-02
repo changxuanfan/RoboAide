@@ -35,16 +35,16 @@ def visibility_checks():
         p
         for p in runtimes
         if p.is_relative_to(ROOT)
-        and (p.relative_to(ROOT).parts[:1] == (".python",) or p.name == ".venv" or p.name.startswith(".venv-"))
+        and (p.relative_to(ROOT).parts[:2] in ((".runtime", "python"), (".runtime", "venv")) or p.name == ".venv-tests")
     ]
     inside = [
         os.path.realpath(p) for p in roots + files if not any(Path(p).resolve().is_relative_to(env) for env in local)
     ]
     inside = [p for p in inside if p.startswith(ROOT + os.sep)]
-    agent_dir = os.path.join(ROOT, "src", "robocare", "harness", "agent") + os.sep
+    agent_dir = os.path.join(ROOT, "robocare", "harness", "agent") + os.sep
     markers = {
-        os.path.join(ROOT, "src", "robocare", "__init__.py"),
-        os.path.join(ROOT, "src", "robocare", "harness", "__init__.py"),
+        os.path.join(ROOT, "robocare", "__init__.py"),
+        os.path.join(ROOT, "robocare", "harness", "__init__.py"),
     }
     odd = [
         os.path.relpath(p, ROOT)

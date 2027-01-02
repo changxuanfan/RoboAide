@@ -14,9 +14,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wheel", type=Path)
     args = parser.parse_args()
-    target = ROOT / ".rm"
+    target = ROOT / ".runtime/mujoco"
     if target.exists():
-        parser.error("Use a fresh checkout or move the existing .rm directory first.")
+        parser.error("Use a fresh checkout or move the existing .runtime/mujoco directory first.")
     wheel = args.wheel.resolve(strict=True)
     if not wheel.name.startswith("mujoco_core-4.2.0+robocare.rm-"):
         parser.error("Expected a pinned RoboCare RM wheel")

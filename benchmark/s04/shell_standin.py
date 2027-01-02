@@ -32,7 +32,7 @@ FLOOR_T, CEIL_T = 0.10, 0.10
 
 
 def _fr(name):
-    """Friction triple of a named material (src/robocare/physics/materials.py), no literals."""
+    """Friction triple of a named material (robocare/physics/materials.py), no literals."""
     M = materials.MATERIALS[name]
     return f"{M['mu']} {M['tors']} {M['roll']}"
 

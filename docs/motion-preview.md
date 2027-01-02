@@ -18,10 +18,10 @@ Mounted views use the same upright quarter turns as live observations. A wrist c
 The default export checks the original runtime and code. For read-only review after a rebuild, use `--compatible`. If you need to prepare a local scene cache first, use the same flag with the recording. Skip this preparation when using a matching native library.
 
 ```bash
-./robocare prepare-lumen --recording recording.tar --compatible
-./robocare render --recording recording.tar --compatible
+./robocare.sh prepare-lumen --recording recording.tar --compatible
+./robocare.sh render --recording recording.tar --compatible
 # Or export a completed directory to a new destination
-.venv/bin/python tools/motion_preview.py runs/kitchen other-view --mp4 --compatible --lumen-assets out/lumen-library
+.runtime/venv/bin/python tools/motion_preview.py runs/kitchen other-view --mp4 --compatible --lumen-assets out/lumen-library
 ```
 
 This allows a different build fingerprint. The recording must pass integrity checks and agree on engine, core, dispatch, task, opening, assets, model, initial pose and display channels. New recordings also identify the joint, mocap and camera layout. For older files lacking those bindings, cross-build review is limited to two tested data87 source fingerprints. If checks fail, return to the original installation. Resume always requires strict verification.
@@ -39,7 +39,7 @@ Allow space for the parts and the assembled movie during finalization. A failure
 
 ## Default and experimental Unreal exports
 
-Run `./robocare render --recording recording.tar` for Lumen. Add `--video-renderer path-tracing --samples 32` for [experimental offline path tracing](lumen.md#experimental-offline-path-tracing). Both modes require the local Unreal bridge. A path tracing request fails if Unreal cannot confirm hardware ray tracing and the requested sample count. Select Lumen explicitly to retry on unsupported hardware. Prepare the corresponding opening first if using a shared library.
+Run `./robocare.sh render --recording recording.tar` for Lumen. Add `--video-renderer path-tracing --samples 32` for [experimental offline path tracing](lumen.md#experimental-offline-path-tracing). Both modes require the local Unreal bridge. A path tracing request fails if Unreal cannot confirm hardware ray tracing and the requested sample count. Select Lumen explicitly to retry on unsupported hardware. Prepare the corresponding opening first if using a shared library.
 
 ## Choose a view
 

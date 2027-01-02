@@ -1,8 +1,8 @@
 """S06 nursery: the harness entry point.
 
 `build_room` compiles the room of one opening, optionally with its household members (the baby and mother, the household's
-one able adult: src/robocare/resident/household.py, placed from the published household openings of
-src/robocare/resident/household_poses.py onto S06's own furniture). `build` is the harness entry point of a task episode
+one able adult: robocare/resident/household.py, placed from the published household openings of
+robocare/resident/household_poses.py onto S06's own furniture). `build` is the harness entry point of a task episode
 (the S04 pattern): the set-up of setups.py, the baby and the carer through MemberPort, the robot through the tool layer, the room's behaviours in one World.
 """
 

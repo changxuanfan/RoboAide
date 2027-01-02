@@ -16,6 +16,5 @@ module = Extension(
 setup(
     name="robocare-local-dispatch",
     packages=[],
-    package_dir={"robocare": "src/robocare"},
     ext_modules=cythonize([module], language_level=3, build_dir="build/cython"),
 )

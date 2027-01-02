@@ -5,9 +5,9 @@ Start at the repository root with Python 3.11 or newer. A source archive is suff
 ## Read a request now
 
 ```sh
-./robocare catalog --check
-./robocare catalog --show S02-10
-./robocare catalog --show H03-03
+./robocare.sh catalog --check
+./robocare.sh catalog --show S02-10
+./robocare.sh catalog --show H03-03
 ```
 
 Expect 90 single-room requests and 30 cross-room requests, with 40 assigned to each robot. S02-10 concerns a refrigerator. H03-03 starts in the living room.
@@ -15,7 +15,7 @@ Expect 90 single-room requests and 30 cross-room requests, with 40 assigned to e
 To find requests for one robot, pipe the JSON into Python:
 
 ```sh
-./robocare catalog --json | python3 -c '
+./robocare.sh catalog --json | python3 -c '
 import json, sys
 rows = [r for r in json.load(sys.stdin) if r["robot"] == "g1"]
 print(len(rows), "requests for g1")

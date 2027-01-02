@@ -30,6 +30,10 @@ def test_standalone_wheel_has_matching_version_and_only_public_tasks(tmp_path):
     with ZipFile(first) as wheel:
         metadata = BytesParser().parsebytes(wheel.read(f"robocare_catalog-{version}.dist-info/METADATA"))
         assert metadata["Version"] == version
+        credits = {"LICENSE", "NOTICE"} | {str(p.relative_to(ROOT)) for p in (ROOT / "docs/licenses").glob("*.txt")}
+        assert set(metadata.get_all("License-File")) == credits
+        for name in credits:
+            assert wheel.read(f"robocare_catalog-{version}.dist-info/licenses/{name}") == (ROOT / name).read_bytes()
         prefix = "robocare_catalog/benchmark/"
         public = {
             p.relative_to(ROOT / "benchmark").as_posix() for p in (ROOT / "benchmark").glob("*/tasks/*/public.yaml")

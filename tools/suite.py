@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+sys.path.insert(0, str(ROOT))
 
 from robocare import acceleration, catalog, paths
 from robocare.harness import batch, config, devices, record_io, records, review
@@ -544,7 +544,7 @@ def yaml_batch(argv):
     """YAML controls the batch. Only explicitly supported flags override it."""
     from robocare.harness.cli import cmd_batch
 
-    parser = argparse.ArgumentParser(prog="./robocare", allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="./robocare.sh", allow_abbrev=False)
     parser.add_argument("action", choices=("plan", "check", "run"))
     parser.add_argument("--config", required=True, dest="task", help="Batch YAML")
     parser.add_argument("--timeout", type=float, help="Override timeout_s in seconds")
@@ -583,7 +583,7 @@ def yaml_batch(argv):
 def _settings(argv):
     from robocare.harness.settings import defaults
 
-    options = argparse.ArgumentParser(prog="./robocare", add_help=False, allow_abbrev=False)
+    options = argparse.ArgumentParser(prog="./robocare.sh", add_help=False, allow_abbrev=False)
     options.add_argument("--config", action="append")
     inputs = options.parse_known_args(argv)[0].config or []
     if len(inputs) > 1:
@@ -601,7 +601,7 @@ def _settings(argv):
 
 
 def _parser(settings):
-    parser = argparse.ArgumentParser(prog="./robocare", description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog="./robocare.sh", description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "action", choices=["plan", "check", "run", "resume", "status", "render", "review", "prepare-lumen"]
     )

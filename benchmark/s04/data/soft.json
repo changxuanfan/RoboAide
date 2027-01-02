@@ -414,7 +414,7 @@
    "why": "hung"
   }
  ],
- "bodies_about": "The one flex (MuJoCo flexcomp) soft thing of the S04 bathroom (real flex only in the two cloth tasks; S04's is \"hang the towel on the heated rail\"). Read by benchmark/objects/bathroom/towel.py through src/robocare/physics/soft_surface.load. It exists only in the openings that name it (openings.json: flex_towel), so it costs nothing anywhere else. Starting point: S01's calibrated terry towel (benchmark/s01/data/soft.json, towel_terry: Krasteva & Kandzhikova 2015 terry fabrics, bending 1.2e-5 N m, stretch 5e3 N/m, areal density 0.46 kg/m2, air damping per vertex), at hand-towel size. In use: S03's working wet-garment settings (garment_jersey, grid 0.07, 6x air damping), towel size, 6 mm radius.",
+ "bodies_about": "The one flex (MuJoCo flexcomp) soft thing of the S04 bathroom (real flex only in the two cloth tasks; S04's is \"hang the towel on the heated rail\"). Read by benchmark/objects/bathroom/towel.py through robocare/physics/soft_surface.load. It exists only in the openings that name it (openings.json: flex_towel), so it costs nothing anywhere else. Starting point: S01's calibrated terry towel (benchmark/s01/data/soft.json, towel_terry: Krasteva & Kandzhikova 2015 terry fabrics, bending 1.2e-5 N m, stretch 5e3 N/m, areal density 0.46 kg/m2, air damping per vertex), at hand-towel size. In use: S03's working wet-garment settings (garment_jersey, grid 0.07, 6x air damping), towel size, 6 mm radius.",
  "bodies": {
   "towel_hand_flex": {
    "id": "towel_hand_flex",

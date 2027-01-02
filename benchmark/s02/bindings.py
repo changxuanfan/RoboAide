@@ -1,4 +1,4 @@
-"""The behaviour bindings of S02: which device behaviour (src/robocare/behaviors) drives which joints and bodies of the room.
+"""The behaviour bindings of S02: which device behaviour (robocare/behaviors) drives which joints and bodies of the room.
 
 The fridge-freezer (magnetic gaskets on the doors and freezer drawers, FridgeFreezer electronics), the peninsula's soft-close
 drawers and the breakfast station's drawers and wall-cabinet catch. Parameters are the ones measured on the benches

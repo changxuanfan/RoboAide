@@ -56,7 +56,7 @@ GEOM = _geometry()
 W, D, H = GEOM["W"], GEOM["D"], GEOM["H"]
 
 # What a row's `when` can name, and the values of each (layout v2). `time` drives the light presets; `baby` and `mother` are the
-# places of the two household members in an opening (their bodies come from src/robocare/resident/household.py when it lands).
+# places of the two household members in an opening (their bodies come from robocare/resident/household.py when it lands).
 OPTIONS = dict(
     time=("day", "evening", "night"),
     baby=("crib", "play_mat", "mat_sitting", "changing", "arms", "lap", "stroller", "bath"),

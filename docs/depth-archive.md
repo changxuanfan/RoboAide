@@ -10,6 +10,6 @@ dev:
   depth_archive: quantized
 ```
 
-This uses the [RAD1 codec](../src/robocare/harness/depth_archive.py) with `zstandard`. Head-camera depth rounds to centimetres and wrist-camera depth to millimetres. The archived files have the `.rad` extension. Select `raw` for exact samples. The mode is part of the batch plan. Use a new plan to change it.
+This uses the [RAD1 codec](../robocare/harness/depth_archive.py) with `zstandard`. Head-camera depth rounds to centimetres and wrist-camera depth to millimetres. The archived files have the `.rad` extension. Select `raw` for exact samples. The mode is part of the batch plan. Use a new plan to change it.
 
 [Storage and recovery](recordings.md) · [Rendering a video](motion-preview.md)

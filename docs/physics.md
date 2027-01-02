@@ -1,6 +1,6 @@
 # Physics and contact checks
 
-The [physics settings](../src/robocare/physics/model.py) and [material rules](../src/robocare/physics/materials.py) specify model choices, not universal measured properties. A render mesh is not necessarily a collision shape. Use the [contact table](../src/robocare/physics/contacts.py) to distinguish live contacts from records retained when bodies sleep.
+The [physics settings](../robocare/physics/model.py) and [material rules](../robocare/physics/materials.py) specify model choices, not universal measured properties. A render mesh is not necessarily a collision shape. Use the [contact table](../robocare/physics/contacts.py) to distinguish live contacts from records retained when bodies sleep.
 
 | Setting | Source default | Interpretation |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Contact, force and device changes can wake a tree. Some measuring devices need c
 
 On selected supports such as drawer floors, shelves, the high chair tray and the washer cover, the model estimates how far each approaching contact might travel before viscous damping slows it. The estimate adds existing compression to the approach speed times half the contact time constant. Normally the reference distance is the panel half-thickness. When a body with a single geometry hits a marked rigid panel or backed liner, use the geometry's smallest local bounding-box dimension, clipped to 50–100% of that reference distance. A small protrusion on a compound body leaves the reference distance unchanged. Thin pieces can then decelerate before full burial. Rugs retain their original response. Extra damping increases smoothly between 80% and 100% of the chosen distance for approach speeds above 0.3 m/s. The reference spring stays unchanged. The solver still integrates the motion at 1 ms. The supported kitchen towel uses a separate contact class to reduce conflicting loads between its pieces.
 
-The panel response uses the first two geometry user fields for opt-in and runs in [the project step](../src/robocare/physics/step.py). Calling MuJoCo directly omits this part of the contact model. Fast impacts can produce higher peak forces and different rebounds. Check the force impulse as well as the peak. These settings have no real-world safety calibration.
+The panel response uses the first two geometry user fields for opt-in and runs in [the project step](../robocare/physics/step.py). Calling MuJoCo directly omits this part of the contact model. Fast impacts can produce higher peak forces and different rebounds. Check the force impulse as well as the peak. These settings have no real-world safety calibration.
 
 With the matching asset pack and simulation dependencies, run `python -IB tools/check_contact_response.py` from the checkout. Add `--engine rm` to select RM. The [isolated regression](../tools/check_contact_response.py) checks for complete burial and transit through the drawer floor, opposing loads on the washer and mechanical energy gain after a recorded ladle contact. Additional drops test the high chair, two storage units, the scale, rugs and a folding ramp. The report distinguishes an object passing through a support from simultaneous opposing forces that can trap it inside. These controlled tests use specific release heights and orientations. Other drops can behave differently.
 

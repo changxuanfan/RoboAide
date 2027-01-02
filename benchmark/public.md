@@ -2,7 +2,7 @@
 
 The agent can read this file. Keep evaluator data and operator settings out of it.
 Each `### key` starts a template that ends at the next heading. The renderer in
-`src/robocare/harness/agent/prompts.py` fills named fields such as `{opening}` once.
+`robocare/harness/agent/prompts.py` fills named fields such as `{opening}` once.
 It preserves JSON examples and line breaks within a template.
 
 ## System prompt

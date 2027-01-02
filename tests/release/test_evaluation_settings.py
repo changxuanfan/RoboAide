@@ -63,7 +63,7 @@ def test_one_file_for_all_scenes(monkeypatch, tmp_path):
     monkeypatch.setattr(suite.batch, "gpu_table", lambda: {0: (24, 24), 1: (24, 23)})
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     path = tmp_path / "evaluation.yaml"
-    raw = config.load_batch(Path(__file__).parents[2] / "examples/evaluation.yaml")
+    raw = config.load_batch(Path(__file__).parents[2] / "docs/examples/evaluation.yaml")
     raw.update(model={"provider": "claude_code", "name": "claude-fable-5-2", "effort": "medium"})
     raw["machine"].update(parallel=2, gpu=[1, 0])
     path.write_text(yaml.safe_dump(raw))

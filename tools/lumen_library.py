@@ -24,7 +24,7 @@ from threading import Event
 
 if __name__ == "__main__":
     _root = Path(__file__).resolve().parents[1]
-    sys.path[:0] = [str(_root / "src"), str(_root)]
+    sys.path.insert(0, str(_root))
 
 from robocare.render import lumen_bundle as bundle
 from robocare.render.gltf import Chunk

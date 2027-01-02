@@ -13,7 +13,7 @@ from pathlib import Path
 
 if __name__ == "__main__":
     _root = Path(__file__).resolve().parents[1]
-    sys.path[:0] = [str(_root / "src"), str(_root)]
+    sys.path.insert(0, str(_root))
 
 from robocare import acceleration, catalog
 

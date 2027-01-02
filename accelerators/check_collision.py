@@ -379,7 +379,7 @@ def _proxy_sweep_cases(mj):
 
 
 def _exercise(engine):
-    sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+    sys.path.insert(0, str(ROOT))
     from robocare import acceleration
 
     acceleration.configure(engine)

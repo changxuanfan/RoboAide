@@ -6,7 +6,7 @@ The two example batches run S01-01 with the assigned RB-Y1 in the connected home
 
 Follow the [installation guide](install.md), including Unreal. Install both clients and sign in separately. The examples use `machine.model_home: user`. Keep credentials out of YAML and Git. If GPU 0 is unavailable, set the same visible physical GPU in both files.
 
-| Input | [Claude example](../examples/paired-claude.yaml) | [Codex example](../examples/paired-codex.yaml) |
+| Input | [Claude example](examples/claude.yaml) | [Codex example](examples/codex.yaml) |
 | --- | --- | --- |
 | Requested model | claude-fable-5-2 | gpt-6.3-astra |
 | Effort | medium | medium |
@@ -15,10 +15,10 @@ Follow the [installation guide](install.md), including Unreal. Install both clie
 From the checkout root, inspect the selection offline with `plan`. The optional `check` commands also check the installation, GPU allocation and client login. Neither command sends a task to a model.
 
 ```bash
-./robocare plan --config examples/paired-claude.yaml
-./robocare plan --config examples/paired-codex.yaml
-./robocare check --config examples/paired-claude.yaml
-./robocare check --config examples/paired-codex.yaml
+./robocare.sh plan --config docs/examples/claude.yaml
+./robocare.sh plan --config docs/examples/codex.yaml
+./robocare.sh check --config docs/examples/claude.yaml
+./robocare.sh check --config docs/examples/codex.yaml
 ```
 
 Confirm that both accounts support the requested models. A successful check cannot establish actual context compaction, successful rendering or free GPU memory under load.
@@ -28,11 +28,11 @@ Confirm that both accounts support the requested models. A successful check cann
 Full setup prepares the [native library](lumen.md#shared-native-library) for both batches. **These commands use model credits.** Run them sequentially to give both clients the same machine resources.
 
 ```bash
-./robocare run --config examples/paired-claude.yaml --live
-./robocare run --config examples/paired-codex.yaml --live
+./robocare.sh run --config docs/examples/claude.yaml --live
+./robocare.sh run --config docs/examples/codex.yaml --live
 ```
 
-Repeat the same `run` command to continue an interrupted batch. Use a fresh batch name for a new trial or changed model settings. These are per-scene batch files. They support `plan`, `check` and `run` through `./robocare`. For the simpler suite configuration, see [run settings](running.md#public-run-settings).
+Repeat the same `run` command to continue an interrupted batch. Use a fresh batch name for a new trial or changed model settings. These are per-scene batch files. They support `plan`, `check` and `run` through `./robocare.sh`. For the simpler suite configuration, see [run settings](running.md#public-run-settings).
 
 To compare all 120 requests with this profile, make seven copies of each client's batch file. Give each a distinct name, set `scene` to one of `s01` through `s06` or `home`, and remove `select.primary_ids`. Verify six groups of 15 and one of 30 per client. All groups use the connected home by default.
 

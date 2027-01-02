@@ -2,13 +2,26 @@
 
 Start with [the request catalog](quickstart.md) to inspect a task or [the installation guide](install.md) to run the simulator. This guide follows a request from the launcher to the review archive.
 
+## Directory map
+
+| Path | Purpose |
+|---|---|
+| [robocare/](../robocare/) | Simulator, robots, renderers and agent harness |
+| [benchmark/](../benchmark/) | Tasks, scenes, objects, public instructions and evaluation criteria |
+| [accelerators/](../accelerators/) | Native physics and Unreal build inputs |
+| [tools/](../tools/) | Installation, validation, inspection and replay |
+| [tests/](../tests/) | Automated checks and scripted [test motions](../tests/fixtures/) |
+| [docs/](.) | Guides, [configuration examples](examples/), [media credits](media/credits.md) and [third-party licenses](licenses/) |
+
+Setup creates [local dependencies and caches](install.md#what-setup-installs). Runtime files and recordings stay out of Git.
+
 ## Trace one episode
 
-1. [robocare](../robocare) dispatches commands. The [suite launcher](../tools/suite.py) resolves the selection and model options. [Configuration](../src/robocare/harness/config.py) validates each scene batch and writes its effective settings to `batch.json`. [Scheduling](../src/robocare/harness/batch.py) assigns workers and verifies earlier archives on resume.
-2. [The runner](../src/robocare/harness/runner.py) binds the task, scene, robot and release in the manifest. The six room packages under `benchmark/s01` through `s06` supply local layouts. [Home assembly](../benchmark/home) places them in the connected apartment. [Object definitions](../benchmark/objects) and [device behaviors](../src/robocare/behaviors) are shared.
-3. [Task.public_payload](../src/robocare/harness/task.py) selects the public fields. [Prompt templates](../benchmark/public.md) supply fixed text. [The prompt reader](../src/robocare/harness/agent/prompts.py) combines the shared rules with the operating mode. [Opening messages](../src/robocare/harness/agent/models.py) are shared by API and [CLI adapters](../src/robocare/harness/agent/model_tools.py).
-4. [The episode loop](../src/robocare/harness/episode.py) advances the simulation, dispatches [robot commands](../src/robocare/robots/tool_layer.py) and requests [observations](../src/robocare/harness/observe.py). The [offline Python worker](../src/robocare/harness/run_code) processes saved images and the isolated robot description. The [renderers](../src/robocare/render) supply RGB and depth images.
-5. [Record formats](../src/robocare/harness/record_io.py) define journal and motion frames. [Recording management](../src/robocare/harness/records.py) handles recovery and sealing. [Review](../src/robocare/harness/review.py) checks timing and integrity. A human judges completion from the [recorded evidence](recordings.md).
+1. [robocare.sh](../robocare.sh) dispatches commands. The [suite launcher](../tools/suite.py) resolves the selection and model options. [Configuration](../robocare/harness/config.py) validates each scene batch and writes its effective settings to `batch.json`. [Scheduling](../robocare/harness/batch.py) assigns workers and verifies earlier archives on resume.
+2. [The runner](../robocare/harness/runner.py) binds the task, scene, robot and release in the manifest. The six room packages under `benchmark/s01` through `s06` supply local layouts. [Home assembly](../benchmark/home) places them in the connected apartment. [Object definitions](../benchmark/objects) and [device behaviors](../robocare/behaviors) are shared.
+3. [Task.public_payload](../robocare/harness/task.py) selects the public fields. [Prompt templates](../benchmark/public.md) supply fixed text. [The prompt reader](../robocare/harness/agent/prompts.py) combines the shared rules with the operating mode. [Opening messages](../robocare/harness/agent/models.py) are shared by API and [CLI adapters](../robocare/harness/agent/model_tools.py).
+4. [The episode loop](../robocare/harness/episode.py) advances the simulation, dispatches [robot commands](../robocare/robots/tool_layer.py) and requests [observations](../robocare/harness/observe.py). The [offline Python worker](../robocare/harness/run_code) processes saved images and the isolated robot description. The [renderers](../robocare/render) supply RGB and depth images.
+5. [Record formats](../robocare/harness/record_io.py) define journal and motion frames. [Recording management](../robocare/harness/records.py) handles recovery and sealing. [Review](../robocare/harness/review.py) checks timing and integrity. A human judges completion from the [recorded evidence](recordings.md).
 
 ## Where to put a regression test
 

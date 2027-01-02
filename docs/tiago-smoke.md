@@ -15,7 +15,7 @@ python -IB tools/fetch_tiago.py
 MUJOCO_GL=disable OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -IB tools/smoke_tiago.py
 ```
 
-The download is about 6.9 MB: 17 meshes, two XML files and the [PAL Robotics license](../LICENSES/pal_tiago_dual.txt) from MuJoCo Menagerie. The downloader checks each file against the [pinned commit and SHA-256 hashes](../src/robocare/robots/sources.json). It does not download other robots or controller weights. Rerun it to resume missing files; it will not replace a mismatched file. For an offline check, add `--check` to the download command. The simulation itself runs offline.
+The download is about 6.9 MB: 17 meshes, two XML files and the [PAL Robotics license](licenses/pal_tiago_dual.txt) from MuJoCo Menagerie. The downloader checks each file against the [pinned commit and SHA-256 hashes](../robocare/robots/sources.json). It does not download other robots or controller weights. Rerun it to resume missing files; it will not replace a mismatched file. For an offline check, add `--check` to the download command. The simulation itself runs offline.
 
 Look for `"result": "PASS"` and zero warnings. The test reads both grippers and the joint state, then requests a 0.06 radian head pan over 0.30 simulated seconds. It checks that the measured pan increases by more than 0.05 radians and ends within 0.01 radians of the target. The reported steps include settling. This test covers one head movement.
 
@@ -26,4 +26,4 @@ Next, [start S02-02 with a seated resident](tiago-task.md) to check the assigned
 
 ## See the kitchen through TIAGo’s head camera
 
-For the fully furnished view, use a [full installation](install.md) with [Unreal](lumen.md) and run `.venv/bin/python tools/verify_views.py s02-02 out/kitchen-angles`. This renders twelve angles without a model call. Use the separate [diagnostic proxy](tiago-task.md) for a CPU-only collision preview.
+For the fully furnished view, use a [full installation](install.md) with [Unreal](lumen.md) and run `.runtime/venv/bin/python tools/verify_views.py s02-02 out/kitchen-angles`. This renders twelve angles without a model call. Use the separate [diagnostic proxy](tiago-task.md) for a CPU-only collision preview.

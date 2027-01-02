@@ -127,13 +127,12 @@ def source_files():
 
     files = []
     for top in ("robocare", "benchmark", "tests"):
-        base = os.path.join(ROOT, "src") if top == "robocare" else ROOT
         start = len(files)
-        for folder, dirs, names in os.walk(os.path.join(base, top), onerror=fail):
+        for folder, dirs, names in os.walk(os.path.join(ROOT, top), onerror=fail):
             dirs[:] = [d for d in dirs if d != "__pycache__"]
             for name in names:
                 if name.endswith(".py"):
-                    files.append(os.path.relpath(os.path.join(folder, name), base).replace(os.sep, "/"))
+                    files.append(os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/"))
         if len(files) == start:
             raise RuntimeError(f"No Python sources found under {top}/")
     return sorted(files)
@@ -145,9 +144,7 @@ def main():
     env_bad, names = [], set()
     for f in files:
         ok = rule(f)
-        tree = ast.parse(
-            Path(ROOT, "src" if f.startswith("robocare/") else "", f).read_text(encoding="utf-8"), filename=f
-        )
+        tree = ast.parse(Path(ROOT, f).read_text(encoding="utf-8"), filename=f)
         for line, mod in imports(f, tree):
             if not ok(mod) and not any(f == af and (mod == am or mod.startswith(am + ".")) for af, am in ALLOWED):
                 bad.append(f"{f}:{line}: imports {mod}")

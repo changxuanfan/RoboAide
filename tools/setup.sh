@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install in a clean checkout. No sudo, model login or model requests.
+# Run as a regular user. Only --install-system invokes sudo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
@@ -8,19 +8,48 @@ source_dir=
 offline=false
 case ${UV_OFFLINE:-} in 1|true|yes) offline=true ;; esac
 minimal=false
+install_system=false
+unreal=()
+engine_input=
+usage() {
+    cat <<'HELP'
+Usage: ./robocare.sh setup [--install-system] [--assets-from FOLDER_OR_URL]
+                           [--minimal | --ue-dir DIR | --ue-zip FILE] [--accept-ue-eula]
+       ./robocare.sh setup --check
+
+Use an existing Unreal 5.9 editor or build pinned source after accepting Epic's EULA.
+  --ue-dir DIR       Editor installation containing Engine/
+  --ue-zip FILE      Official Linux editor ZIP, installed under .runtime/unreal/
+  --accept-ue-eula   Confirm acceptance of https://www.unrealengine.com/eula
+  --minimal          Install physics and agent tools without Unreal
+  --install-system   Install Ubuntu 24.04 packages via sudo apt-get (excludes GPU drivers)
+  --check            Verify the current installation without downloads
+HELP
+}
+if [[ $# == 1 && ${1:-} == --check ]]; then mode=--check; shift; fi
 while (( $# )); do
     case $1 in
-        -h|--help) echo "Usage: ./robocare setup [--minimal] [--assets-from FOLDER_OR_URL] or ./robocare setup --check"; exit 0 ;;
-        --check) [[ $# == 1 && -z $source_dir && $minimal == false ]] || exit 2; mode=--check ;;
-        --minimal) ! $minimal || exit 2; minimal=true ;;
-        --assets-from)
-            [[ -z $source_dir && -n ${2:-} && $2 != --* ]] || exit 2
-            source_dir=$2
+        -h|--help) usage; exit 0 ;;
+        --minimal) minimal=true ;;
+        --install-system) install_system=true ;;
+        --accept-ue-eula) unreal+=("$1") ;;
+        --ue-dir|--ue-zip|--assets-from)
+            [[ $# -ge 2 && -n ${2:-} && ${2:-} != --* ]] || { usage >&2; exit 2; }
+            if [[ $1 == --assets-from ]]; then
+                [[ -z $source_dir ]] || { usage >&2; exit 2; }
+                source_dir=$2
+            else
+                [[ -z $engine_input ]] || { usage >&2; exit 2; }
+                engine_input=$1
+                unreal+=("$1" "$2")
+            fi
             shift ;;
-        *) echo "Unknown option: $1" >&2; exit 2 ;;
+        *) usage >&2; exit 2 ;;
     esac
     shift
 done
+if $minimal && (( ${#unreal[@]} )); then usage >&2; exit 2; fi
+if $offline && $install_system; then usage >&2; exit 2; fi
 
 fail() { echo "RoboCare: $*" >&2; exit 1; }
 [[ $(uname -sm) == "Linux x86_64" ]] || fail "Linux x86-64 is required."
@@ -33,26 +62,29 @@ if [[ $mode == --check ]]; then
 else
     flock -xn 9 || fail "Another installation or check is active in this checkout."
 fi
-if [[ $mode != --check ]] && ! $minimal; then
-    editor=${UE_EDITOR:-.cache/unreal/UnrealEditor}
-    if [[ -z ${UE_EDITOR:-} && ! -x $editor ]]; then editor=$(command -v UnrealEditor || :); fi
-    [[ -x $editor && -f $editor ]] || fail "Set UE_EDITOR to Engine/Binaries/Linux/UnrealEditor (5.9), or use ./robocare setup --minimal for physics only."
-fi
 unset PYTHONHOME PYTHONPATH VIRTUAL_ENV UV_PROJECT_ENVIRONMENT UV_PYTHON_INSTALL_DIR
 unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS
 export PYTHONNOUSERSITE=1 MUJOCO_GL=disable OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-for dir in .venv .python .rm assets third_party .cache build; do
+for dir in .runtime .runtime/unreal .runtime/venv .runtime/python .runtime/mujoco assets third_party .cache build; do
     [[ ! -L $dir ]] || fail "$dir is a symbolic link. Start in a fresh checkout."
 done
-export PATH="$root/.cache/bootstrap/bin:$root/.venv/bin:$PATH"
-py=$root/.venv/bin/python
-policy=src/robocare/harness/run_code/env.py
+export UV_CACHE_DIR="$root/.cache/uv" PIP_CACHE_DIR="$root/.cache/pip"
+if $install_system; then
+    grep -qx 'ID=ubuntu' /etc/os-release && grep -qx 'VERSION_ID="24.04"' /etc/os-release ||
+        fail "Automatic system package installation supports Ubuntu 24.04. See docs/install.md."
+    mapfile -t packages < tools/requirements/ubuntu-24.04.txt
+    sudo apt-get update
+    sudo apt-get install -y -- "${packages[@]}"
+fi
+export PATH="$root/.cache/bootstrap/bin:$root/.runtime/venv/bin:$PATH"
+py=$root/.runtime/venv/bin/python
+policy=robocare/harness/run_code/env.py
 /usr/bin/python3 -I -c 'import ctypes; ctypes.CDLL("libseccomp.so.2")' ||
     fail "The agent worker needs /usr/bin/python3 and libseccomp2. See docs/install.md."
 
-if [[ -d .rm ]]; then
-    [[ -s .rm/build.sha256 ]] || fail "Incomplete .rm. Use a fresh checkout."
-    sha256sum --quiet -c .rm/build.sha256 || fail "Native inputs or binaries changed. Rebuild in a fresh checkout."
+if [[ -d .runtime/mujoco ]]; then
+    [[ -s .runtime/mujoco/build.sha256 ]] || fail "Incomplete .runtime/mujoco. Use a fresh checkout."
+    sha256sum --quiet -c .runtime/mujoco/build.sha256 || fail "Native inputs or binaries changed. Rebuild in a fresh checkout."
 fi
 if [[ "$mode" != --check ]]; then
     # Fail before installing Python or compiling RM when the pack is unavailable.
@@ -64,7 +96,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 source, offline = sys.argv[1:]
-release = json.loads(Path("src/robocare/data/asset_release.json").read_bytes())
+release = json.loads(Path("robocare/data/asset_release.json").read_bytes())
 version = release["version"]
 if offline == "true":
     source = source or f".cache/assets/{version}"
@@ -72,7 +104,7 @@ if offline == "true":
         sys.exit("Use a local folder for offline setup.")
 if not Path("assets/manifest.json").is_file():
     if not source and "<" in release["hf_dataset_url"]:
-        sys.exit(f"Pack {version} is not published. Run ./robocare setup --assets-from FOLDER_OR_URL with matching shards.")
+        sys.exit(f"Pack {version} is not published. Run ./robocare.sh setup --assets-from FOLDER_OR_URL with matching shards.")
     if source and urlparse(source).scheme not in ("http", "https", "file"):
         for part in release["shards"]:
             path = Path(source) / part["file"]
@@ -107,7 +139,7 @@ PYTHON
     else
         tools+=(git curl)
     fi
-    if [[ ! -d .rm ]]; then
+    if [[ ! -d .runtime/mujoco ]]; then
         export CC=clang-20 CXX="$root/accelerators/rm/clang++.sh"
         tools+=("$CC" clang++-20 "$CXX" patch)
         if ! command -v ld.lld-20 >/dev/null; then
@@ -117,11 +149,15 @@ PYTHON
     for tool in "${tools[@]}"; do
         command -v "$tool" >/dev/null || fail "Missing $tool. See docs/install.md."
     done
-    if [[ ! -d .rm ]]; then
+    if [[ ! -d .runtime/mujoco ]]; then
         printf '#include <vector>\nint main() { std::vector<int> v{1}; return v[0]; }\n' |
             "$CXX" -x c++ - -x none -o /dev/null || fail "Check the Clang 20 and libc++ development packages in docs/install.md."
     fi
     # Pin the Python distribution as well as the Python version.
+    if ! $minimal; then
+        if $offline; then unreal+=(--offline); fi
+        editor=$(/usr/bin/python3 -I tools/unreal.py "${unreal[@]}")
+    fi
     if [[ "$(uv --version 2>/dev/null || :)" != "uv 0.13.7 "* ]]; then
         ! $offline || fail "Install uv 0.13.7 before offline setup."
         mkdir -p .cache/bootstrap/bin
@@ -136,17 +172,17 @@ PYTHON
         hash -r
     fi
     if [[ ! -x $py ]]; then
-        [[ ! -e .venv ]] || fail "Incomplete .venv. Use a fresh checkout."
-        uv python install 3.13.18 --install-dir "$root/.python" --no-bin
-        uv venv --python "$root/.python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13" .venv
+        [[ ! -e .runtime/venv ]] || fail "Incomplete .runtime/venv. Use a fresh checkout."
+        uv python install 3.13.18 --install-dir "$root/.runtime/python" --no-bin
+        uv venv --python "$root/.runtime/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13" .runtime/venv
     fi
 fi
 
-[[ -x $py ]] || fail "Run ./robocare setup first."
+[[ -x $py ]] || fail "Run ./robocare.sh setup first."
 "$py" -c 'import sys, pathlib
 root = pathlib.Path.cwd()
-if (sys.version_info[:3] != (3, 13, 18) or pathlib.Path(sys.prefix) != root / ".venv"
-        or not pathlib.Path(sys.base_prefix).resolve().is_relative_to(root / ".python")):
+if (sys.version_info[:3] != (3, 13, 18) or pathlib.Path(sys.prefix) != root / ".runtime/venv"
+        or not pathlib.Path(sys.base_prefix).resolve().is_relative_to(root / ".runtime/python")):
     sys.exit("Expected the checkout-local Python. Start in a fresh clone.")'
 
 if [[ "$mode" != --check ]]; then
@@ -162,7 +198,7 @@ from pathlib import Path
 import sysconfig
 
 site = Path(sysconfig.get_path("purelib"))
-(site / "robocare.pth").write_text(str(Path.cwd() / "src") + "\n", encoding="utf-8")
+(site / "robocare.pth").write_text(str(Path.cwd()) + "\n", encoding="utf-8")
 PYTHON
     fetch=()
     if [[ -n "$source_dir" ]]; then fetch+=(--assets-from "$source_dir"); fi
@@ -175,7 +211,7 @@ PYTHON
         if [[ -n $work ]]; then rm -rf -- "$work"; fi
     }
     trap cleanup EXIT
-    if [[ ! -d .rm ]]; then
+    if [[ ! -d .runtime/mujoco ]]; then
         mkdir -p .cache
         work=$(mktemp -d "$root/.cache/build.XXXXXXXX")
         inputs=()
@@ -196,17 +232,17 @@ print(int(n))' "${JOBS:-}")
         CURL_HOME="$work" CFLAGS="$map" CXXFLAGS="$map" SOURCE_DATE_EPOCH=946684800 \
             "$py" accelerators/rm/build.py .cache/rm "$work/build" --arm RM "${inputs[@]}" -j "$JOBS"
         "$py" accelerators/install.py "$work"/build/dist/mujoco_core-*.whl
-        cp "$work"/build/dist/mujoco_core-*.whl .rm/
+        cp "$work"/build/dist/mujoco_core-*.whl .runtime/mujoco/
         if grep -q '^ROBOCARE_LLD:FILEPATH=/' "$work/build/native/CMakeCache.txt"; then
-            echo ThinLTO > .rm/link-mode
+            echo ThinLTO > .runtime/mujoco/link-mode
         else
-            echo standard > .rm/link-mode
+            echo standard > .runtime/mujoco/link-mode
         fi
         {
             sha256sum accelerators/rm/{build.py,clang++.sh,lock.json,A-to-RM.patch} accelerators/devices/{build.py,dispatch.pyx,*.pxi} \
-                src/robocare/physics/_accelerated*.so
-            find .rm/mujoco -type f -name '*.so*' -print0 | sort -z | xargs -0 sha256sum
-        } > .rm/build.sha256
+                robocare/physics/_accelerated*.so
+            find .runtime/mujoco/mujoco -type f -name '*.so*' -print0 | sort -z | xargs -0 sha256sum
+        } > .runtime/mujoco/build.sha256
     fi
     wait "$worker_install"
     wait "$asset_install"
@@ -217,8 +253,8 @@ else
     "$py" "$policy" check
 fi
 
-if [[ -f .rm/link-mode ]]; then
-    echo "RM link mode: $(cat .rm/link-mode)"
+if [[ -f .runtime/mujoco/link-mode ]]; then
+    echo "RM link mode: $(cat .runtime/mujoco/link-mode)"
 fi
 "$py" -m pip check
 "$py" -c 'import sys
@@ -250,15 +286,19 @@ if not result["ok"] or result["stdout"].strip() != "42":
     raise SystemExit(f"Agent Python worker failed. Check Linux sandbox support. {result}")
 PYTHON
 if [[ $mode != --check ]]; then
-    ln -sfn ../../robocare .venv/bin/robocare
+    ln -sfn ../../../robocare.sh .runtime/venv/bin/robocare
 fi
 if [[ $mode != --check ]] && ! $minimal; then
-    "$py" -u -m tools.warmup "$editor"
+    if [[ $editor == source ]]; then
+        "$py" -u -m tools.warmup --build-source
+    else
+        "$py" -u -m tools.warmup "$editor"
+    fi
 elif [[ $mode == --check && -e .cache/unreal/cameras.json ]]; then
     "$py" -u -m tools.warmup --check
 fi
 if $minimal || [[ ! -e .cache/unreal/cameras.json ]]; then
-    echo "Physics and agent tools ready. Run ./robocare setup for cameras and Lumen warmup."
+    echo "Physics and agent tools ready. Run ./robocare.sh setup for cameras and Lumen warmup."
 else
-    echo "Physics and Lumen cameras ready. Once signed in, ./robocare run --live starts all 120 tasks and uses model credits."
+    echo "Physics and Lumen cameras ready. Once signed in, ./robocare.sh run --live starts all 120 tasks and uses model credits."
 fi

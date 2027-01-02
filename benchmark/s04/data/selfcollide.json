@@ -1,6 +1,6 @@
 {
 "meta": {
-"about": "S04 self-collision rows (the format and rules of src/robocare/physics/selfcollide.py): which parts of one object do not collide with each other. Written per object by the self-collision scan (--apply --table benchmark/s04/data/selfcollide.json), never by hand.",
+"about": "S04 self-collision rows (the format and rules of robocare/physics/selfcollide.py): which parts of one object do not collide with each other. Written per object by the self-collision scan (--apply --table benchmark/s04/data/selfcollide.json), never by hand.",
 "rule_version": 5,
 "legend": {
 "exclude_bodies": "[body, body, reason]: the whole body pair is excluded (<exclude>). part = the pair has geom pairs to exclude, the ones that collide are listed in pairs; twin = the stand-in of a threaded cap and the real cap",

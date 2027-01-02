@@ -1,6 +1,6 @@
 """S01 (a single room in a care home) for the benchmark framework: name tables, named frames and regions, the resident adapter, build().
 
-The room is benchmark/s01/room.py; the resident is the passive physical body of src/robocare/resident/person.py (he does not act or speak).
+The room is benchmark/s01/room.py; the resident is the passive physical body of robocare/resident/person.py (he does not act or speak).
 The frames, regions, levels and parking spots registered here belong next to the scene data (with the behaviour bindings in
 benchmark/s01/bindings.py) once the scene is stable. Their numbers come from the layout constants of benchmark/s01/room.py or are measured
 in the model; task files only use the names.

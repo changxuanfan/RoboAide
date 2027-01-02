@@ -269,7 +269,7 @@ class CareScene:
             self.equality += eq.replace("{P}", (prefix or a.name) + "_")
         # Parts of the same object collide by default, except the pairs computed per object in benchmark/s01/data/selfcollide.json;
         # parent-child parts that must block each other (lid on box, battery door on base) get explicit pairs. The rules and the
-        # generation are in src/robocare/physics/selfcollide.py
+        # generation are in robocare/physics/selfcollide.py
         self.contact += selfcollide.contact_xml(a, prefix or a.name, fixed=fixed, body_xml=frag)
         self.looks.extend(a.look_assets())
         from . import soft

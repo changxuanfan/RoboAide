@@ -5,7 +5,7 @@ description = "A benchmark for language models that drive a robot to help a pers
 readme = "README.md"
 # Distribution includes task data and derived robot collision geometry (see NOTICE).
 license = "MIT AND CC-BY-4.0 AND Apache-2.0 AND BSD-3-Clause"
-license-files = ["LICENSE", "NOTICE", "LICENSES/*.txt"]
+license-files = ["LICENSE", "NOTICE", "docs/licenses/*.txt"]
 authors = [{name = "Changxuan Fan"}]
 keywords = ["benchmark", "robotics", "language models", "assistive robotics", "MuJoCo"]
 requires-python = "==3.13.*"
@@ -35,11 +35,8 @@ dev = ["pytest>=8", "pytest-xdist>=3.5", "ruff==0.17.7"]     # tests (pytest -n 
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-package-dir = {robocare = "src/robocare"}
-
 [tool.setuptools.packages.find]
-where = ["src", "."]
+where = ["."]
 include = ["robocare*", "benchmark*"]
 
 [tool.setuptools.package-data]
@@ -47,7 +44,7 @@ include = ["robocare*", "benchmark*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "."]
+pythonpath = ["."]
 markers = [
     "render: needs a rendering backend",
     "stress: long-running stress check",
@@ -58,7 +55,7 @@ addopts = "-m 'not render and not stress' --import-mode=importlib -p no:cachepro
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-extend-exclude = ["third_party", "assets", ".python", ".rm"]
+extend-exclude = ["third_party", "assets", ".runtime", ".cache", "out", "runs"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "PGH004", "RUF100"]

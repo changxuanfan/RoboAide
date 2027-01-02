@@ -28,7 +28,7 @@ def wait(i):
 def test_script_and_model_exclusive(monkeypatch, reverse):
     launch = Mock()
     monkeypatch.setattr(runner, "run_task", launch)
-    script, model = ["--script", "examples/turn.json"], ["--robot-model", "local"]
+    script, model = ["--script", "tests/fixtures/turn.json"], ["--robot-model", "local"]
     args = model + script if reverse else script + model
     with pytest.raises(SystemExit):
         cli.main(["run", "dummy", *args])

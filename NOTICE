@@ -25,17 +25,17 @@ Licences in short
 
 In the repository
 -----------------
-- src/robocare/harness/run_code/landlock.py and worker.py are adapted from RoboTeam (https://github.com/changxuanfan/RoboTeam),
-  MIT License. The original notice is in LICENSES/roboteam.txt.
-- Robot collision pieces: src/robocare/robots/tiago_dual/collision.npz, src/robocare/robots/rby1a/collision.npz,
-  src/robocare/robots/g1/collision.npz and src/robocare/robots/stretch3/collision.npz hold convex collision pieces computed
+- robocare/harness/run_code/landlock.py and worker.py are adapted from RoboTeam (https://github.com/changxuanfan/RoboTeam),
+  MIT License. The original notice is in docs/licenses/roboteam.txt.
+- Robot collision pieces: robocare/robots/tiago_dual/collision.npz, robocare/robots/rby1a/collision.npz,
+  robocare/robots/g1/collision.npz and robocare/robots/stretch3/collision.npz hold convex collision pieces computed
   from the robot meshes of MuJoCo Menagerie: pal_tiago_dual (Apache License 2.0, PAL Robotics), rainbow_robotics_rby1 (Apache
   License 2.0, Rainbow Robotics), unitree_g1 (BSD 3-Clause License, Unitree Robotics) and hello_robot_stretch_3 (Apache License
   2.0, Hello Robot). They are derived works under the licence of the model each comes from.
-- The robot interfaces in src/robocare/robots/ follow the public documentation of Hello Robot (stretch_body), PAL Robotics, Rainbow
+- The robot interfaces in robocare/robots/ follow the public documentation of Hello Robot (stretch_body), PAL Robotics, Rainbow
   Robotics (rby1-sdk) and Unitree; no code of those projects is included.
 
-Downloaded by `python -m robocare.harness fetch` (src/robocare/robots/sources.json)
+Downloaded by `python -m robocare.harness fetch` (robocare/robots/sources.json)
 -----------------------------------------------------------------------------------
 - MuJoCo Menagerie, https://github.com/google-deepmind/mujoco_menagerie: unitree_g1 (BSD 3-Clause, Unitree Robotics),
   hello_robot_stretch_3 (Apache License 2.0, Hello Robot), pal_tiago_dual (Apache License 2.0, PAL Robotics),
@@ -68,11 +68,11 @@ Asset pack (docs/assets.md; the manifest inside the pack gives the licence of ev
 - The source pack contains two fonts under the SIL Open Font License 1.1.
   Keep the following notices with copies of the fonts.
   * Noto Sans SC 2.004-H2, Copyright 2014-2021 Adobe, Reserved Font Name 'Source'.
-    See LICENSES/noto_sans_sc.txt from the matching Google Fonts release
+    See docs/licenses/noto_sans_sc.txt from the matching Google Fonts release
     https://github.com/google/fonts/tree/2894aab31764f10f29c421bdfd2340d3b382d384/ofl/notosanssc
   * DSEG7 Classic Bold 0.46, Reserved Font Name "DSEG". The distribution
     credits Copyright (c) 2017, keshikan. The font also embeds a 2018 notice.
-    See LICENSES/dseg.txt from the font archive at
+    See docs/licenses/dseg.txt from the font archive at
     https://github.com/keshikan/DSEG/releases/tag/v0.46
 
 Python packages used at run time keep their own licences: MuJoCo (Apache 2.0), NumPy, SciPy, PyYAML, Pillow, trimesh (MIT),
@@ -150,17 +150,17 @@ Data distributed with the Python package
 ----------------------------------------
 - benchmark/s01/data/soft_shapes.npz: pre-settled furniture surfaces by
   The RoboCare Authors, CC BY 4.0, distributed as benchmark scene data.
-- src/robocare/resident/data/shape_targets/: eight sparse corrective displacement
+- robocare/resident/data/shape_targets/: eight sparse corrective displacement
   fields by The RoboCare Authors for the MakeHuman (CC0) topology used by Anny.
   These are not the base models, Anny software or MakeHuman target files.
-- src/robocare/robots/*/collision.npz: The RoboCare Authors fitted and repacked
+- robocare/robots/*/collision.npz: The RoboCare Authors fitted and repacked
   convex collision geometry derived from the four MuJoCo Menagerie models
-  named above. The source revision is recorded in src/robocare/robots/sources.json.
+  named above. The source revision is recorded in robocare/robots/sources.json.
   The original model licences apply to these modified data files:
-    g1           LICENSES/unitree_g1.txt
-    tiago_dual   LICENSES/pal_tiago_dual.txt
-    rby1a        LICENSES/rainbow_robotics_rby1.txt
-    stretch3     LICENSES/hello_robot_stretch_3.txt
+    g1           docs/licenses/unitree_g1.txt
+    tiago_dual   docs/licenses/pal_tiago_dual.txt
+    rby1a        docs/licenses/rainbow_robotics_rby1.txt
+    stretch3     docs/licenses/hello_robot_stretch_3.txt
   These archives contain no controller weights.
 
 Development task data and corrective fields
@@ -173,7 +173,7 @@ Development task data and corrective fields
   request, permitted observations and interface instructions.
   Task outcomes are assessed by human video review.
 - The eight project-authored corrective displacement files in
-  src/robocare/resident/data/shape_targets/*.npz are distributed under the project
+  robocare/resident/data/shape_targets/*.npz are distributed under the project
   MIT License. This grant covers those eight correction fields only; it does
   not change the terms for MakeHuman, Anny or any other upstream material.
 - All third-party licences, credits and restrictions above remain in force.
@@ -196,5 +196,5 @@ RM engine patch
 accelerators/rm/A-to-RM.patch modifies 11 files in the MuJoCo 4.2.0 engine covering collision, constraints,
 forward and smooth dynamics, metrics, rays, solver utilities, stepping and thread scheduling
 (https://github.com/google-deepmind/mujoco, Copyright DeepMind Technologies Limited). The upstream code in the
-patch is licensed under Apache-2.0, reproduced in LICENSES/mujoco.txt. The source installer downloads third-party
+patch is licensed under Apache-2.0, reproduced in docs/licenses/mujoco.txt. The source installer downloads third-party
 code separately. Keep the original licences and credits with any builds you redistribute.

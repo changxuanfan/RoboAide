@@ -15,7 +15,7 @@ from pathlib import Path
 
 if __name__ == "__main__":
     _root = Path(__file__).resolve().parents[1]
-    sys.path[:0] = [str(_root / "src"), str(_root)]
+    sys.path.insert(0, str(_root))
 
 from robocare.harness import records, review
 from robocare.render import DEFAULT_LUMEN_CACHE_GIB
@@ -613,11 +613,11 @@ def render_revision():
     # finished-video identities, independently of the simulation fingerprint.
     root = Path(__file__).resolve().parents[1]
     inputs = [Path(__file__).resolve(), root / "tools/video_segments.py"]
-    inputs.extend(sorted((root / "src/robocare/render").glob("*.py")))
-    inputs.extend(sorted((root / "src/robocare/resident").glob("*garment*.py")))
-    inputs.append(root / "src/robocare/render/detail_maps.json")
+    inputs.extend(sorted((root / "robocare/render").glob("*.py")))
+    inputs.extend(sorted((root / "robocare/resident").glob("*garment*.py")))
+    inputs.append(root / "robocare/render/detail_maps.json")
     inputs.extend(root / "benchmark" / f for f in ("home/data/home.json", "s03/data/layout.json"))
-    inputs.extend(root / "src/robocare/robots" / f for f in ("cameras.py", "tool_layer.py"))
+    inputs.extend(root / "robocare/robots" / f for f in ("cameras.py", "tool_layer.py"))
     bridge = root / "accelerators/lumen/RoboCareRenderer"
     inputs.append(bridge / "RoboCareRenderer.uproject")
     for folder in ("Config", "Source"):

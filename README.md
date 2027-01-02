@@ -77,24 +77,29 @@ The [2027-01-02 release](https://github.com/changxuanfan/RoboCare/releases/tag/2
 Use Python 3.11 or newer to [read the requests](docs/quickstart.md) or [export JSONL](docs/benchmark.md#export-the-request-table). This path needs only the source tree and the standard library.
 
 ```bash
-./robocare catalog --check
-./robocare catalog --show S02-10
-./robocare catalog --show H06-01
+./robocare.sh catalog --check
+./robocare.sh catalog --show S02-10
+./robocare.sh catalog --show H06-01
 ```
 
 ### Run the evaluation
 
-Follow the [Linux prerequisites](docs/install.md#install-the-full-simulator), configure Unreal Editor and sign in to the model client. The commands below start the full evaluation. **The second command uses model credits for all 120 tasks.**
+On Linux, follow the [system requirements](docs/install.md#install-the-full-simulator). Setup reuses an installed Unreal 5.9 editor or offers to build the pinned source. To use an official Linux editor ZIP, pass `--ue-zip /path/to/editor.zip`. Setup makes no model calls.
 
 ```bash
-./robocare setup
-./robocare run --live
+./robocare.sh setup
+```
+
+Sign in to the model client before launching. **The following command uses model credits for all 120 tasks.**
+
+```bash
+./robocare.sh run --live
 ```
 
 Setup verifies the [scene pack](docs/assets.md), builds the [shared Lumen library](docs/lumen.md#shared-native-library) and warms the cameras. Use `--assets-from` with a [matching local pack](docs/assets.md#build-offline). Keep the original checkout and assets with your recordings.
 
-- **Try one task.** Use `./robocare run --tasks pilot --live` for a three-minute trial after setup. See the [Codex guide](docs/codex.md) or the [Claude Code and Codex comparison](docs/paired.md).
-- **Check without running.** Use `./robocare plan` to inspect the selection, `./robocare doctor` for host diagnostics or `./robocare check` for preflight. Live runs perform preflight automatically.
+- **Try one task.** Use `./robocare.sh run --tasks pilot --live` for a three-minute trial after setup. See the [Codex guide](docs/codex.md) or the [Claude Code and Codex comparison](docs/paired.md).
+- **Check without running.** Use `./robocare.sh plan` to inspect the selection, `./robocare.sh doctor` for host diagnostics or `./robocare.sh check` for preflight. Live runs perform preflight automatically.
 - **Timing.** Physics advances at up to real time in 1 ms steps. The default limit is four hours per task from first handoff. Only the operator sees the limit. See [run settings](docs/running.md#public-run-settings).
 - **Observations.** Lumen supplies RGB images on demand. Add `--realtime` to stream all three RGB views. Depth stays on demand. Agent Python runs offline with CPU tools and the robot description. The model client needs its own connection.
 
@@ -103,13 +108,13 @@ Setup verifies the [scene pack](docs/assets.md), builds the [shared Lumen librar
 Complete the [system prerequisites](docs/install.md#install-the-full-simulator) first. Minimal setup skips Unreal and camera warmup. The following commands record and inspect a short kitchen turn.
 
 ```bash
-./robocare setup --minimal
-source .venv/bin/activate
-python -m robocare.harness.offline record S02-02 --script examples/turn.json --runs runs --run-id kitchen --threads 4
+./robocare.sh setup --minimal
+source .runtime/venv/bin/activate
+python -m robocare.harness.offline record S02-02 --script tests/fixtures/turn.json --runs runs --run-id kitchen --threads 4
 python -m robocare.harness review runs/kitchen
 ```
 
-Run `./robocare verify` to check both engines. For video, complete full setup and [export an MP4](docs/motion-preview.md). Review uses the saved motion with Lumen or [experimental path tracing](docs/lumen.md#experimental-offline-path-tracing) on compatible hardware.
+Run `./robocare.sh verify` to check both engines. For video, complete full setup and [export an MP4](docs/motion-preview.md). Review uses the saved motion with Lumen or [experimental path tracing](docs/lumen.md#experimental-offline-path-tracing) on compatible hardware.
 
 ### More examples
 
@@ -127,6 +132,6 @@ For diagnostics, follow [one observation through the harness](docs/recordings.md
 
 ## Licensing and credits
 
-The [MIT License](LICENSE) covers project code. The original task and scene data use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The complete external scene pack is limited to noncommercial use. See [NOTICE](NOTICE) for task data and third-party materials and [media credits](MEDIA-CREDITS.md) for the animation and stills. The code license does not cover the media.
+The [MIT License](LICENSE) covers project code. The original task and scene data use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The complete external scene pack is limited to noncommercial use. See [NOTICE](NOTICE) for task data and third-party materials and [media credits](docs/media/credits.md) for the animation and stills. The code license does not cover the media.
 
-[Software citation](CITATION.cff) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Software citation](CITATION.cff) · [Release notes](https://github.com/changxuanfan/RoboCare/releases) · [Contributing](docs/CONTRIBUTING.md) · [Security](docs/SECURITY.md)

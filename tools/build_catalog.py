@@ -17,7 +17,7 @@ NAME = "robocare_catalog"
 
 def contents(version):
     """Keep the original relative layout inside one separate import namespace."""
-    module = ROOT / "src/robocare/catalog.py"
+    module = ROOT / "robocare/catalog.py"
     rows = runpy.run_path(str(module))["requests"]()
     index = (ROOT / "benchmark/requests.json").read_bytes()
     if rows != json.loads(index) or len(rows) != 120:
@@ -35,16 +35,22 @@ def contents(version):
         yield f"{NAME}/benchmark/{row['file']}", body
 
     info = f"{NAME}-{version}.dist-info"
+    licenses = [
+        "LICENSE",
+        "NOTICE",
+        *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/licenses").glob("*.txt")),
+    ]
+    license_headers = "".join(f"License-File: {name}\n" for name in licenses)
     yield (
         f"{info}/METADATA",
         (
             f"Metadata-Version: 2.4\nName: robocare-catalog\nVersion: {version}\n"
             "Summary: The 120 public RoboCare requests, without the simulator\n"
-            "Requires-Python: >=3.11\nLicense-Expression: MIT AND CC-BY-4.0\nLicense-File: LICENSE\nLicense-File: NOTICE\n\n"
+            f"Requires-Python: >=3.11\nLicense-Expression: MIT AND CC-BY-4.0\n{license_headers}\n"
             "Code: MIT. Public task text: CC BY 4.0. See the bundled notices.\n"
         ).encode(),
     )
-    for leaf in ("LICENSE", "NOTICE"):
+    for leaf in licenses:
         yield f"{info}/licenses/{leaf}", (ROOT / leaf).read_bytes()
     yield f"{info}/WHEEL", b"Wheel-Version: 1.0\nGenerator: build_catalog\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
     yield f"{info}/entry_points.txt", b"[console_scripts]\nrobocare-catalog = robocare_catalog.robocare.catalog:main\n"

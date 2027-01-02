@@ -8,7 +8,7 @@ from pathlib import Path
 import mujoco
 
 _root = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(_root / "src"), str(_root)]
+sys.path.insert(0, str(_root))
 
 from robocare import catalog
 from robocare.harness import runner

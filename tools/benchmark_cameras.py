@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+sys.path.insert(0, str(ROOT))
 
 # A physical slot is sized for one image, not an entire batch of three.
 PROFILES = {"A": (False, 2), "B": (False, 3), "C": (True, 2), "D": (True, 3), "E": (True, 4)}

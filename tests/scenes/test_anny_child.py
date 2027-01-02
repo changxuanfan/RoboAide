@@ -14,7 +14,7 @@ from unittest.mock import Mock
 
 
 def child_code(source):
-    path = Path(__file__).resolve().parents[2] / "src/robocare/resident/body_model.py"
+    path = Path(__file__).resolve().parents[2] / "robocare/resident/body_model.py"
     child = next(
         ast.literal_eval(n.value)
         for n in ast.parse(path.read_bytes()).body

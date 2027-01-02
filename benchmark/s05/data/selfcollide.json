@@ -16,7 +16,7 @@
 "REACH_m": 0.005
 }
 },
-"about": "S05 per-object self-collision table (src/robocare/physics/selfcollide.py format); rows are written by the self-collision scan when multi-body objects are published.",
+"about": "S05 per-object self-collision table (robocare/physics/selfcollide.py format); rows are written by the self-collision scan when multi-body objects are published.",
 "assets": {
 "desk_lamp": {
 "signature": "bcb8cf0d65376cfd",

@@ -94,7 +94,7 @@ def slab_geom(name, centre, half, friction=(0.9, 0.02, 0.003)):
 
 # Spring-column coupling (S01's couple 2.0, measured on the crib mattress): a spring and damper
 # between each pair of neighbouring columns, stiffness couple x their mean column stiffness, damping couple_tau x that. Without them
-# a small load sinks one column alone. src/robocare/physics/soft_surface.py has the shared soft-surface writer.
+# a small load sinks one column alone. robocare/physics/soft_surface.py has the shared soft-surface writer.
 COUPLE, COUPLE_TAU = 2.0, 0.03
 
 

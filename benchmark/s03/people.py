@@ -3,7 +3,7 @@ child (child), as passive physical bodies built with the S01 method. S01's body,
 only.
 
 A person is given as "<who>/<opening>@<place>":
-  old_person/<opening>@<place>         a published opening of the old person (src/robocare/resident/data/old_person_openings.json);
+  old_person/<opening>@<place>         a published opening of the old person (robocare/resident/data/old_person_openings.json);
                                     wheelchair openings park S01's wheelchair at the place, sofa openings use the sofa's seat_0
   mother/<opening>@<place>   a published member opening (household_openings.json); child likewise
 Places are named in PLACES (local frame: x, y, heading deg; heading 0 = facing +x). Wheelchair places are the wheelchair's frame

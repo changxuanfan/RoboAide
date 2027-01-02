@@ -2,7 +2,7 @@
 # Source-only checks for the environment in docs/running.md. No login or asset pack needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PYTHONPATH="$PWD/src:$PWD"
+export PYTHONPATH="$PWD"
 export MUJOCO_GL=disable OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 python tools/check_catalog.py
 python tools/smoke_catalog.py

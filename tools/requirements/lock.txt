@@ -1,4 +1,4 @@
-# Linux x86-64, CPython 3.13. Install with ./robocare setup.
+# Linux x86-64, CPython 3.13. Install with ./robocare.sh setup.
 # The simulator uses CPU PyTorch. Pass --find-links https://download.pytorch.org/whl/cpu/torch/
 # when installing this lock manually. The agent has a separate CPU environment.
 # Generated with uv 0.13.7 pip compile --extra dev --only-binary :all: --generate-hashes

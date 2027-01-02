@@ -6,12 +6,12 @@ release=false
 if [[ $# == 1 && $1 == --release ]]; then
     release=true
 elif (( $# )); then
-    echo "Usage: ./robocare verify [--release]" >&2
+    echo "Usage: ./robocare.sh verify [--release]" >&2
     exit 2
 fi
 bash tools/setup.sh --check
 unset PYTHONHOME PYTHONPATH
-export PATH="$(pwd -P)/.venv/bin:$PATH"
+export PATH="$(pwd -P)/.runtime/venv/bin:$PATH"
 export PYTHONNOUSERSITE=1 MUJOCO_GL=disable OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -33,7 +33,7 @@ for engine in rm official; do
         python -m tests.robot_grasp_check --engine "$engine"
         python -IB tools/check_contact_response.py --engine "$engine"
     fi
-    python -m robocare.harness.offline record S02-02 --script examples/turn.json \
+    python -m robocare.harness.offline record S02-02 --script tests/fixtures/turn.json \
         --runs "$work" --run-id "$engine" --engine "$engine" --threads 4
     python -m robocare.harness review "$work/$engine"
 done

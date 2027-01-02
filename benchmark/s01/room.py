@@ -13,7 +13,7 @@ joints, and the worn nasal cannula of the semi-reclined opening.
 Data read at run time, in benchmark/s01/data/:
     layout.json        the contents of the room (above)
     room_state.json    one key per posture (lying, semi, edge, armchair, wheelchair): {joint: [qpos0 at settling time, settled qpos]}
-    selfcollide.json   which parts of one object do not collide with each other (src/robocare/physics/selfcollide.py)"""
+    selfcollide.json   which parts of one object do not collide with each other (robocare/physics/selfcollide.py)"""
 
 import json
 import os

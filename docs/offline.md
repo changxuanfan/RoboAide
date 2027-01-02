@@ -1,9 +1,9 @@
 # Try a local run
 
-After [full setup](install.md#install-the-full-simulator), activate the environment with `source .venv/bin/activate`. Use a matching [scene pack and robot inputs](assets.md) and [install the engine](../accelerators/README.md). This example needs the TIAGo Dual and resident dependencies. The local script turns the robot's head, waits, and ends the run. It makes no model calls and requests no camera images.
+After [full setup](install.md#install-the-full-simulator), activate the environment with `source .runtime/venv/bin/activate`. Use a matching [scene pack and robot inputs](assets.md) and [install the engine](../accelerators/README.md). This example needs the TIAGo Dual and resident dependencies. The local script turns the robot's head, waits, and ends the run. It makes no model calls and requests no camera images.
 
 ```bash
-python -m robocare.harness.offline record S02-02 --script examples/turn.json --runs runs --run-id kitchen --threads 4
+python -m robocare.harness.offline record S02-02 --script tests/fixtures/turn.json --runs runs --run-id kitchen --threads 4
 python -m robocare.harness review runs/kitchen
 ```
 

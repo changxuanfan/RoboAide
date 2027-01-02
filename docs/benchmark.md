@@ -13,7 +13,7 @@ Use the index in the same checkout as the simulator. For a published release, th
 To export the current public requests as UTF-8 JSON Lines, run this from the repository root.
 
 ```bash
-PYTHONPATH=src python3 - <<'PYTHON' > requests.jsonl
+python3 - <<'PYTHON' > requests.jsonl
 import json
 from robocare.catalog import requests
 
@@ -56,8 +56,8 @@ Sustained pressure from the base against a person, a robot-induced fall or dange
 Run these commands at the repository root. The ordinal is zero-based in the index and displayed as opening 1 in the catalog.
 
 ```bash
-./robocare catalog --check
-./robocare catalog --show H06-01
+./robocare.sh catalog --check
+./robocare.sh catalog --show H06-01
 python3 - <<'PY'
 import collections, json
 from pathlib import Path

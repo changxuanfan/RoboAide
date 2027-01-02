@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def smoke(installed):
     with tempfile.TemporaryDirectory() as temp:
         cwd = temp if installed else ROOT
-        command = [sys.executable, "-B", "-S", str(ROOT / "src/robocare/catalog.py")]
+        command = [sys.executable, "-B", "-S", str(ROOT / "robocare/catalog.py")]
         if installed:
             expected = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
             actual = metadata.version("robocare-catalog")

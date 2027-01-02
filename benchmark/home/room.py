@@ -1,6 +1,6 @@
 """Home mode: the whole apartment as one MuJoCo model and one render look (docs/home-mode.md).
 
-    PYTHONPATH=. .venv/bin/python -m benchmark.home.room --mode home [--time day|evening|night] [--rooms s02 s03 ...] [--json out.json]
+    PYTHONPATH=. .runtime/venv/bin/python -m benchmark.home.room --mode home [--time day|evening|night] [--rooms s02 s03 ...] [--json out.json]
 
     from benchmark.home import room as build
     H = build.build(time="day")      # dict(model, data, look, cameras, meta)

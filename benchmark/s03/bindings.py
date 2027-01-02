@@ -1,4 +1,4 @@
-"""Behaviour bindings of S03 (src/robocare/behaviors): which device behaviour drives which joints, and the named frames and fields.
+"""Behaviour bindings of S03 (robocare/behaviors): which device behaviour drives which joints, and the named frames and fields.
 
 Each delivered device adds its bindings here (the S01 pattern: benchmark/s01/bindings.py make()); bindings whose joints are not in
 the model are skipped and listed, so an opening without a device still builds.

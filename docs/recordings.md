@@ -16,15 +16,15 @@ Production and Debug both record a 20 Hz timeline for human review. The same phy
 | `result.json` | Yes | Yes | Termination reason, timing, instability information and file hashes |
 | `cameras.zip` | No | If requested | Original RGB JPEGs and compressed depth frames |
 
-A completed recording can also be [sealed in a tar](../src/robocare/harness/records.py) for a batch. The log and motion are gzip-compressed inside it. Keep the matching source, native libraries, controllers and assets available for rendering. Rendered video is a separate output and can be regenerated.
+A completed recording can also be [sealed in a tar](../robocare/harness/records.py) for a batch. The log and motion are gzip-compressed inside it. Keep the matching source, native libraries, controllers and assets available for rendering. Rendered video is a separate output and can be regenerated.
 
 Finalization clears the local render cache directory from the manifest. Tar members use relative names, neutral ownership and zero modification times. Debug camera ZIP entries use a fixed timestamp. Episode creation time, durations and simulation timestamps remain available. Review agent source and custom task text before sharing, since their content is preserved.
 
 ## Follow one observation
 
-1. The [suite](../tools/suite.py) selects a public request, its robot and an opening. The [runner](../src/robocare/harness/runner.py) records the configuration, then starts the simulator and model tool as separate processes.
-2. The [robot bridge](../src/robocare/harness/agent/tool_server.py) forwards a tool call over a local socket. If the simulator restarts, the bridge retries a pending call with the same identifier. The [episode](../src/robocare/harness/episode.py) journals the command and simulation step.
-3. The robot controller and devices update the world. For RGB, the [Lumen bridge](../src/robocare/render/lumen.py) sends scene updates over a Unix socket. Pixel buffers use a shared mapping, first in shared memory and otherwise in a local temporary file. Live observations do not read back the Motion file.
+1. The [suite](../tools/suite.py) selects a public request, its robot and an opening. The [runner](../robocare/harness/runner.py) records the configuration, then starts the simulator and model tool as separate processes.
+2. The [robot bridge](../robocare/harness/agent/tool_server.py) forwards a tool call over a local socket. If the simulator restarts, the bridge retries a pending call with the same identifier. The [episode](../robocare/harness/episode.py) journals the command and simulation step.
+3. The robot controller and devices update the world. For RGB, the [Lumen bridge](../robocare/render/lumen.py) sends scene updates over a Unix socket. Pixel buffers use a shared mapping, first in shared memory and otherwise in a local temporary file. Live observations do not read back the Motion file.
 4. A normal `look` renders the requested views. With `--realtime`, the three mounts share a scene update and retain the latest completed set. Requested images are copied into the agent workspace. Depth is a separate on-demand operation. Above 2 GiB of logical workspace data, Agent Python can read and delete files but cannot create or modify them. Delete unneeded images or temporary files to restore writes on a subsequent call. Debug camera originals are kept outside the workspace.
 5. Before final cleanup, the recorder checks the terminal call, timeline and final pose. Debug uses the committed camera list to finish the archive even after an interrupted finalization. A damaged committed journal stops recovery and leaves the working files available for inspection.
 
@@ -78,7 +78,7 @@ The first command accepts a completed directory or sealed tar. The second counts
 
 ## Compare timing across runs
 
-`./robocare review` reports `timing` using the existing journal. Each simulation step spans 1 ms. For a continuous run, `steps` splits that time into intervals between calls (including initial and final idle time), steps taken while a tool waits for blocking work such as an image, other steps inside calls, and any intervals with insufficient timing metadata. All four counts add up to `sim_steps`.
+`./robocare.sh review` reports `timing` using the existing journal. Each simulation step spans 1 ms. For a continuous run, `steps` splits that time into intervals between calls (including initial and final idle time), steps taken while a tool waits for blocking work such as an image, other steps inside calls, and any intervals with insufficient timing metadata. All four counts add up to `sim_steps`.
 
 `model_s` reports charged model time. `loop_s` measures wall time in the simulator loop. These intervals overlap. A busy machine can advance fewer simulation steps during the same model delay. Match task, opening, clock mode, renderer, engine, CPU allocation and concurrent jobs when comparing runs. Record GPU assignments and report the observed step counts alongside the timing. A resumed episode can include replay costs in its loop time.
 
@@ -102,6 +102,6 @@ New receipts store `efficiency.elapsed_s` from first handoff to termination. Rev
 
 ## Export batch metrics
 
-Run `./robocare review --config examples/evaluation.yaml --summary summary.json` from the checkout, using the same configuration as your run. Pick a new file each time. This checks sealed recordings, counts selected and recorded tasks separately, and includes their archive hashes, sizes, timings, tool failures, model usage when available, and manual review status. It omits dialogue, images and host paths. The export preserves the batch and requires a new output file. During a run, `./robocare status` can display the last complete entry while an append is in progress. If review reports an incomplete index or an unindexed archive, let the active writer finish. For an interrupted batch, resume with the original settings. Resume verifies the sealed files before it repairs the index and may continue pending tasks using model credits.
+Run `./robocare.sh review --config docs/examples/evaluation.yaml --summary summary.json` from the checkout, using the same configuration as your run. Pick a new file each time. This checks sealed recordings, counts selected and recorded tasks separately, and includes their archive hashes, sizes, timings, tool failures, model usage when available, and manual review status. It omits dialogue, images and host paths. The export preserves the batch and requires a new output file. During a run, `./robocare.sh status` can display the last complete entry while an append is in progress. If review reports an incomplete index or an unindexed archive, let the active writer finish. For an interrupted batch, resume with the original settings. Resume verifies the sealed files before it repairs the index and may continue pending tasks using model credits.
 
 A `done` termination means the agent stopped. The review flag records that someone inspected a recording. Record task outcomes separately against the archive hashes.

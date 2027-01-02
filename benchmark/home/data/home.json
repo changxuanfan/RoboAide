@@ -473,7 +473,7 @@
    "fallback": "polyhaven/hdris/residential_garden.exr",
    "rotation_deg": 200.0,
    "as": "infinite world environment",
-   "note": "the HDRI S01's render preset uses (src/robocare/render/presets.py)"
+   "note": "the HDRI S01's render preset uses (robocare/render/presets.py)"
   },
   "near_field": "hedges, small trees and paving near the windows; low masses of neighbouring buildings 15-25 m away; no planted courtyard south-west of S01/S04; balcony and covered entry porch",
   "sun": "as S01 (morning sun from the south-east)"

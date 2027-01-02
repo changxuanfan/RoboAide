@@ -292,7 +292,7 @@ def test_runtime_fingerprint_covers_calibration_and_renderer(monkeypatch, tmp_pa
         return runner.code_version()["tree_sha"]
 
     for name in (
-        "src/robocare/robots/g1/grip_table.json",
+        "robocare/robots/g1/grip_table.json",
         "benchmark/s02/data/lights.json",
         "accelerators/lumen/RoboCareRenderer/Source/RoboCareRenderer/RoboCareCapture.cpp",
         "benchmark/s01/data/shape.npz",

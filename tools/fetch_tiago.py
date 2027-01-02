@@ -26,7 +26,7 @@ class Direct(urllib.request.HTTPRedirectHandler):
 
 
 def fetch(check=False):
-    source = json.loads((ROOT / "src/robocare/robots/sources.json").read_bytes())["mujoco_menagerie"]
+    source = json.loads((ROOT / "robocare/robots/sources.json").read_bytes())["mujoco_menagerie"]
     require(
         source["url"] == "https://github.com/google-deepmind/mujoco_menagerie" and source["commit"] == COMMIT,
         "Unexpected model source",
@@ -41,7 +41,8 @@ def fetch(check=False):
         "Unexpected inventory",
     )
     require(
-        hashlib.sha256((ROOT / "LICENSES/pal_tiago_dual.txt").read_bytes()).hexdigest() == files[PREFIX + "LICENSE"],
+        hashlib.sha256((ROOT / "docs/licenses/pal_tiago_dual.txt").read_bytes()).hexdigest()
+        == files[PREFIX + "LICENSE"],
         "License differs from the model source",
     )
     opener = urllib.request.build_opener(Direct())

@@ -222,7 +222,9 @@ def test_checks_share_the_checkout_lock_but_exclude_installers(tmp_path):
     script = tmp_path / "tools/setup.sh"
     script.parent.mkdir()
     shutil.copyfile(Path(__file__).resolve().parents[2] / "tools/setup.sh", script)
-    (tmp_path / ".rm").mkdir()  # Stop immediately after acquiring a lock, before any installation work.
+    (tmp_path / ".runtime/mujoco").mkdir(
+        parents=True
+    )  # Stop immediately after acquiring a lock, before any installation work.
 
     def try_setup(option):
         result = subprocess.run(["bash", script, option], capture_output=True, text=True, timeout=10)
@@ -232,7 +234,7 @@ def test_checks_share_the_checkout_lock_but_exclude_installers(tmp_path):
     fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(fd, fcntl.LOCK_SH)
-        assert "Incomplete .rm" in try_setup("--check")
+        assert "Incomplete .runtime/mujoco" in try_setup("--check")
         assert "active in this checkout" in try_setup("--minimal")
         fcntl.flock(fd, fcntl.LOCK_EX)
         assert "active in this checkout" in try_setup("--check")
@@ -268,7 +270,7 @@ def test_setup_cannot_use_empty_shader_cache(tmp_path, monkeypatch):
     marker = tmp_path / "cameras.json"
     expected = {"inputs": "abc", "shaders": [".ready-test"]}
     marker.write_text('{"inputs": "abc", "shaders": [".ready-test"]}')
-    bucket = tmp_path / "unreal-ddc/Buckets/GlobalShaderMap"
+    bucket = tmp_path / "shaders/Buckets/GlobalShaderMap"
     bucket.mkdir(parents=True)
     ddc = bucket.parents[1]
     (ddc / ".ready-test.lock").touch()

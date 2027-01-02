@@ -1,0 +1,205 @@
+# PAL Robotics TIAGo++ (omni base): specifications. `robot` holds the robot, `gripper` the gripper; pad_friction and derive_rule are
+# the same for all four robots.
+# The tool layer's capabilities, the model patches and the consistency tests read their numbers from here. The model gets the ranges
+# and picks values itself; in the physics acceptance a range is feasible when one value in it works.
+# status:
+#   published      vendor documentation or product page
+#   vendor_source  vendor's open-source repository: configuration, URDF or example code
+#   model          value set by the MuJoCo Menagerie model author; the vendor gives none
+#   derived        derived; the method is written next to it (grip forces: derive_rule)
+#   unknown        not found; must be filled in before use
+#   project        set by the project (no vendor value and none derivable); the reason is written next to it
+# model_gap lists where the Menagerie model disagrees with the numbers above; the model patches fix them one by one.
+# Gripper: the per-robot status is the overall one, single numbers that differ are in field_status. Grip force is the one-side normal
+# force of a finger pad on the object (N). There is no real robot: "checked" means consistent with official documents and source code.
+schema_version: 1
+checked_on: 2026-11-26
+gripper_schema_version: 2
+
+robot:
+  name: PAL Robotics TIAGo++ (omnidirectional base version, officially TIAGo++ OMNI)
+  model: third_party/mujoco_menagerie/pal_tiago_dual/tiago_dual.xml   # Apache-2.0
+  interface: ROS 2 controllers (ros2_control). This project does not run ROS; it implements the semantics of the controllers of the same names
+  mass_kg: {value: 95, status: published, model_value: 91.4}
+  base:
+    drive: four mecanum wheels, can move sideways
+    wheel_radius_m: {value: 0.0762, status: vendor_source}
+    wheel_separation_m: {value: 0.44715, status: vendor_source}
+    axis_separation_m: {value: 0.488, status: vendor_source}
+    max_speed_m_s: {value: 1.5, status: published, note: "TIAGo OMNI Base datasheet (2026-11). The handbooks (PAL OS 25.01, SDK 23.12) and the open-source controller configuration say 1.0"}
+    controller_default_limit_m_s: {value: 1.0, status: vendor_source}
+    max_accel_m_s2: {value: 1.0, status: vendor_source}
+    max_yaw_rate_rad_s: {value: 2.09, status: vendor_source}
+    max_yaw_accel_rad_s2: {value: 2.09, status: vendor_source}
+    cmd_timeout_s: {value: 0.25, status: vendor_source}
+    payload_kg: {value: 100, status: published}
+    traversable_gap_mm: {value: 150, status: published}
+    size_mm: {value: [500, 720, 310], status: published, note: "TIAGo OMNI Base datasheet 50 × 72 × 31 cm; the model base is 0.497 × 0.717 × 0.31 m, consistent"}
+    suspension: {value: one shock-absorbing suspension per wheel, status: published, note: "datasheet; travel, stiffness and damping are derived, the derivation is in the tiago_dual code (SUSPENSION in model.py)"}
+    wheel_torque_nm: {value: 6.0, status: vendor_source, note: "wheel_torque in base.urdf.xacro"}
+    space_limits: {xy: 0.7, xz: 0.5, yz: 0.5, xyz: 0.4, status: vendor_source, note: "combined limits in space of mobile_base_controller.yaml (omni_base_robot humble-devel); the controller configuration gives neither unit nor meaning, recorded as found"}
+    native: ["mobile_base_controller cmd_vel (vx, vy, wz)"]
+  torso:
+    range_m: {value: [0.0, 0.35], status: published}
+    speed_m_s: {value: 0.05, status: published, note: the URDF says 0.07}
+    native: ["torso_controller joint trajectory (position interface, goal tolerance 0.02)"]
+  arm:
+    dof_per_arm: 7
+    reach_m: {value: 0.87, status: published, note: without end effector; the safety regulations page says 0.86}
+    payload_kg: {value: 2.0, status: published, note: "the handbook and SDK 23.12 say 2 kg; the new datasheet says 3 kg (fully extended, without end effector). With the model fully extended holding 2 kg the shoulder uses 42.0 / 43 N·m; with 3 kg the shoulder saturates"}
+    joints:                       # dual-arm URDF (humble-devel), angles in degrees, torque N·m, velocity rad/s
+      arm_1: {range_deg: [-67.5, 90], effort: 43.0, velocity: 1.95}
+      arm_2: {range_deg: [-67.5, 90], effort: 43.0, velocity: 1.95}
+      arm_3: {range_deg: [-45, 225], effort: 26, velocity: 2.35}
+      arm_4: {range_deg: [-22.5, 135], effort: 26, velocity: 2.35}
+      arm_5: {range_deg: [-120, 120], effort: 3, velocity: 1.95}
+      arm_6: {range_deg: [-81, 81], effort: 6.6, velocity: 1.76}
+      arm_7: {range_deg: [-120, 120], effort: 6.6, velocity: 1.76}
+    status: vendor_source
+    native: ["arm_left_controller / arm_right_controller joint trajectory (position interface, goal tolerance 0.02, goal_time 0.6)", gravity compensation controller]
+  head:
+    pan_deg: {value: [-75, 75], status: vendor_source}
+    tilt_deg: {value: [-60, 45], status: vendor_source}
+    speed_rad_s: {value: 3.0, status: vendor_source}
+    head_2_effort_nm: {value: 2.77, status: vendor_source, note: "head.urdf.xacro; the original Menagerie model has 5.197"}
+    goal_tolerance: {value: 0.5, status: vendor_source, note: "goal tolerance of the head controller configuration (0.02 for arms and lift); the source gives only \"0.5\""}
+    native: [head_controller joint trajectory (goal_time 2.0)]
+  sensors:
+    head_camera: {model: Intel RealSense D435, fov_deg: [69.4, 42.5], resolution: [1280, 720], depth_resolution: [424, 240], depth_fov_deg: [87, 58], depth_range_m: [0.3, 3.0], status: benchmark}
+    wrist_ft: {model: ATI mini45, optional: true, status: published}
+    base_laser: two laser range finders, 360° together
+  field_status: {head.goal_tolerance: "vendor_source; source incomplete: no unit given", base.space_limits: "vendor_source; source incomplete: neither unit nor meaning given"}
+  safety: "with the emergency stop pressed the motors are disconnected; the arm joints detect collisions by current monitoring (officially not to be relied on as the final safety measure); keep 1.5 m clear around arm motions"
+  estop:
+    brake: {value: unknown, status: unknown, note: "whether there is a mechanical brake after the emergency stop powers off is not stated officially"}
+    wheel_backdrive_nm: {value: 2.0, status: derived, note: "the URDF wheel joint friction taken as gearbox back-drive; an emergency stop at 1.5 m/s coasts 0.85 m"}
+  model_gap:
+    - range of right arm axis 3 is the value of the single-arm version
+    - masses of left wrist links 5 and 6 are wrong
+    - the URDF damping of 40 on arm axes 1-4 contradicts the rated speed
+    - the four wheels are plain cylinders and cannot move sideways. Wheels with real rollers have been verified to work
+    - the wheel speed command limit of 5 rad/s corresponds to only 0.38 m/s
+    - the gripper force limit is given as 5.197 (the head motor's value), it should be 16
+    - no camera, no force sensors, no sensors at all
+    - the conversion dropped the collision geoms of the original URDF; convex hulls of the visual meshes are used now
+    - the gains of the position actuators were tuned by the model author, they are not PAL's values
+  collision_shapes: {value: "every colliding link collides with convex pieces fitted to its visual mesh (fit/ in robocare/robots/tiago_dual/collision.npz, model.FIT_BODIES); openings up to 10 mm across are capped for judging, larger ones stay open with no collision inside", status: derived, note: "project choice (hole rule, all robots: an opening counts as closed and is capped for judging only if its largest inscribed circle is <= 10 mm). Capped holes (inscribed circle, link frame): arm_left_4/arm_right_4 7 loops each, <= 3.9 mm (largest 32.9 x 46 mm slot rim at (+-49, -+25, -+71) mm); wrist_ft_left 205 of 217 loops and wrist_ft_right 203 of 217, all <= 10 mm (mesh seams of the gripper housing); base 29 loops, <= 8.4 mm (largest at (-65, -50, 174) mm); each finger 1 loop, 0.5 mm; each wheel hub 3 loops, <= 1.7 mm. Design openings left open, fitted around: arm_4 side opening 21.9 mm (40.5 x 25.5 mm at (+-54, -+60, -+39) mm); wrist_ft housing open side 72 mm (72 x 102 mm at z -11 mm) and 11-13 further openings of 10.6-47 mm; the hollow base (wall pieces: 1815 covering cells, each the hull of the look triangles clipped to its cell, merged while <= 4 mm out; none spans the hollow). Fingers: hulls of the look solid voxels (grip face 0.5 mm in). Recorded exception (protrusion 5-8 mm, recess <= 2 mm): torso_lift_link (7.83 / 7.73 mm)."}
+  sources:
+    - https://docs.pal-robotics.com/tiago-dual/handbook.html
+    - https://docs.pal-robotics.com/sdk/23.12/hardware/tiago-hardware-overview.html
+    - https://docs.pal-robotics.com/edge/hardware/tiago/mobile-base-omni
+    - https://pal-robotics.com/datasheet/tiago-omni-base
+    - https://pal-robotics.com/datasheet/tiago
+    - https://github.com/pal-robotics/tiago_robot/tree/humble-devel/tiago_description/urdf
+    - https://github.com/pal-robotics/tiago_dual_robot/tree/humble-devel/tiago_dual_controller_configuration/config
+    - https://github.com/pal-robotics/omni_base_robot/blob/humble-devel/omni_base_controller_configuration/config/mobile_base_controller.yaml
+    - https://docs.pal-robotics.com/edge/general/tiago/safety-regulations
+
+gripper:
+  gripper: PAL parallel gripper (one motor per finger)
+  payload_kg: 2.0                  # PAL SDK 23.12 end effector page
+  opening_mm: [0, 90]              # URDF: travel 0-45 mm per finger; the documentation page says 4 cm per finger
+  finger_speed_mm_s: 50            # URDF velocity 0.05
+  grip_force_n: [0, 16]            # URDF effort 16; consistent with the 16.4 N computed from "holding 2 kg, friction 0.6"
+  finger_motor_torque_nm: 2.5      # documentation page: maximum torque of each finger motor, reduction 193:1
+  status: vendor_source
+  note: the specification gives no newtons; the 5.197 in the Menagerie model is the head motor's value and must be corrected
+  sources:
+    - https://docs.pal-robotics.com/sdk/23.12/hardware/tiago/end-effector_hey5_palGripper.html
+    - https://github.com/pal-robotics/pal_gripper/blob/humble-devel/pal_gripper_description/urdf/gripper.urdf.xacro
+
+pad_friction: [0.6, 1.0]           # rubber and silicone pads on smooth hard surfaces; same source as rubber and silicone in robocare/physics/materials.py
+derive_rule: "upper grip_force limit = 2 × rated payload × 9.81 ÷ (2 × lower pad_friction)"
+
+# Collision fit rule of the piece-reduction pass
+# Piece-reduction pass notes: the fingers' grip face reads 0.42 mm on the official judge (loops <= 10 mm capped) and 0.59 uncapped
+# (a 0.5 mm seam loop in the finger look mesh, not an opening: counted capped); wrist_ft passes only with its many <= 10 mm loops
+# capped (uncapped 8.73 / 11.07 mm). Hands are unchanged by the speed pass. The base's outward side faces below 0.5 m stood
+# 5.46 mm out (p99.9) before; the base was merged with those pieces kept (speed_curve --freeze-side 0.5): 5.62 after.
+# Keep-outs held by every merge: each camera's view frustum (head, both wrists)
+# for the links fixed to the camera (the left wrist depth camera had been blind: a wrist_ft piece covered the lens), the base lasers'
+# scan window, and each wheel hub's swept volume over the suspension travel + 2.3 mm (the base|wheel pairs are excluded; the sweep
+# keeps >= 2 mm). The base and the wheel hubs carry a fill (model.FILL: closed recesses no hand or object can reach), shown in the
+# look only: the hub fill is lobed around the rollers like the side plates, so 1-2 cylinders stand 24-27 mm out of it, and a hull
+# cover of it needs ~440 pieces per hub; the collision stays fitted to the vendor look, and the judge reads that look.
+collision_fit_rule:
+  value: per-link protrusion and recess limits
+  status: project choice
+  note: 'collision pieces per link (protrusion = collision outside the look, recess = look outside the collision; p99.9 by face class,
+    mm). Recess <= 2 everywhere. A link over its limit before the speed pass may stay at most 0.2 mm above its deterministic dense judge
+    value. Both judges must meet each limit: the official judge (seed 1, p99.9 protrusion, free-edge loops <=
+    10 mm capped; G1 torso and pelvis with openings <= 10 mm capped) and the deterministic dense judge (the same measure with adaptive sampling,
+    look seed 0, collision seed 1, >= 100k samples per face class, cap 6M), each link judged with the whole robot installed. Pieces: fitted;
+    numbers per link in the collision data''s speed records.'
+  limits:
+    'body: <= 10, outward side faces below 0.5 m included (navigation keeps its own clearance)':
+    - base
+    'body: <= 10':
+    - arm_left_1_link
+    - arm_left_2_link
+    - arm_left_3_link
+    - arm_right_1_link
+    - arm_right_2_link
+    - arm_right_3_link
+    - head_1_link
+    - head_2_link
+    - torso_lift_link
+    'palm/wrist: <= 5':
+    - arm_left_4_link
+    - arm_left_5_link
+    - arm_left_6_link
+    - arm_left_7_link
+    - arm_right_4_link
+    - arm_right_5_link
+    - arm_right_6_link
+    - arm_right_7_link
+    - wrist_ft_left_link
+    - wrist_ft_right_link
+    - wrist_left_cam
+    - wrist_right_cam
+    'hand: grip face <= 0.5, backs/sides <= 2':
+    - gripper_left_left_finger_link
+    - gripper_left_right_finger_link
+    - gripper_right_left_finger_link
+    - gripper_right_right_finger_link
+    'wheel: recess <= 1, protrusion <= 10 (only what the hand touches is held tighter; hub pieces stay inside the rollers'' rim, no floor contact)':
+    - wheel_front_left_link
+    - wheel_front_left_link_r0
+    - wheel_front_left_link_r1
+    - wheel_front_left_link_r2
+    - wheel_front_left_link_r3
+    - wheel_front_left_link_r4
+    - wheel_front_left_link_r5
+    - wheel_front_left_link_r6
+    - wheel_front_left_link_r7
+    - wheel_front_left_link_r8
+    - wheel_front_right_link
+    - wheel_front_right_link_r0
+    - wheel_front_right_link_r1
+    - wheel_front_right_link_r2
+    - wheel_front_right_link_r3
+    - wheel_front_right_link_r4
+    - wheel_front_right_link_r5
+    - wheel_front_right_link_r6
+    - wheel_front_right_link_r7
+    - wheel_front_right_link_r8
+    - wheel_rear_left_link
+    - wheel_rear_left_link_r0
+    - wheel_rear_left_link_r1
+    - wheel_rear_left_link_r2
+    - wheel_rear_left_link_r3
+    - wheel_rear_left_link_r4
+    - wheel_rear_left_link_r5
+    - wheel_rear_left_link_r6
+    - wheel_rear_left_link_r7
+    - wheel_rear_left_link_r8
+    - wheel_rear_right_link
+    - wheel_rear_right_link_r0
+    - wheel_rear_right_link_r1
+    - wheel_rear_right_link_r2
+    - wheel_rear_right_link_r3
+    - wheel_rear_right_link_r4
+    - wheel_rear_right_link_r5
+    - wheel_rear_right_link_r6
+    - wheel_rear_right_link_r7
+    - wheel_rear_right_link_r8

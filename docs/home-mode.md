@@ -8,7 +8,7 @@ Check room-local names against their home prefixes before comparing a contact or
 
 ## Names during device setup
 
-S01 retains its original names. For S02 through S06, [room views](../src/robocare/room_view.py) translate names such as `cabinet` to the owning room's prefixed name while keeping the native IDs and arrays. A single pass indexes local names and mesh geometry for all views. A room can also bind the shell fixtures assigned to its boundary and use shared materials, meshes and textures.
+S01 retains its original names. For S02 through S06, [room views](../robocare/room_view.py) translate names such as `cabinet` to the owning room's prefixed name while keeping the native IDs and arrays. A single pass indexes local names and mesh geometry for all views. A room can also bind the shell fixtures assigned to its boundary and use shared materials, meshes and textures.
 
 When adding a binding, use the model's named accessors or the functions in `robocare.room_view` for queries that also run in the full home. Native MuJoCo functions retain their normal behavior throughout setup.
 
@@ -26,7 +26,7 @@ HOME now uses the recorded episode seed for depth noise, as single rooms do. Old
 
 At startup, the home asks MuJoCo to put eligible trees outside the active rooms to sleep. A message such as `trees were marked as sleep='init'` means the engine kept some of them awake. Contacts or constraints can wake more trees when the opening pose is restored. The backend's `info["sleeping"]` counts sleeping trees immediately after this restore, before settling. During a run, read `model.ntree - data.ntree_awake` for the current count.
 
-To check a cross-room opening, run `.venv/bin/python tools/verify_physics.py --tasks H04-01`. It compares RM and stock MuJoCo on the same machine and fails on solver warnings, nonfinite values, instability or mismatched samples. See the [asset checks](assets.md) for all 120 openings.
+To check a cross-room opening, run `.runtime/venv/bin/python tools/verify_physics.py --tasks H04-01`. It compares RM and stock MuJoCo on the same machine and fails on solver warnings, nonfinite values, instability or mismatched samples. See the [asset checks](assets.md) for all 120 openings.
 
 Use the [paired timing checks](../accelerators/README.md#compare-runs) to measure startup and the physics loop separately. Include the same action script, episode, engine, CPU allocation and camera requests in each comparison. A full home contains all six rooms, including the devices and liquid fields outside the starting room.
 

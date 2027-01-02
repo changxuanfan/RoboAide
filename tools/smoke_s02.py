@@ -10,7 +10,7 @@ import numpy as np
 
 # Use the reader's checkout, not an installed simulator or a second copy of the benchmark.
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+sys.path.insert(0, str(ROOT))
 
 from benchmark.common import load_home
 from benchmark.home.shell import geometry, load_shell, plan2d

@@ -5,10 +5,10 @@ Both [RM and stock MuJoCo](../accelerators/README.md) use version 4.2.0. Keep na
 New runs load the connected home for all 120 catalog requests. The 90 S requests still start in their assigned rooms. The 30 H requests keep their original household layouts. These are development requests. Changing the scene does not change their split or evaluation rules.
 
 ```bash
-./robocare plan --tasks all
-./robocare plan --tasks all --single-room
-./robocare prepare-lumen --tasks S02-02
-./robocare prepare-lumen --tasks S02-02 --single-room
+./robocare.sh plan --tasks all
+./robocare.sh plan --tasks all --single-room
+./robocare.sh prepare-lumen --tasks S02-02
+./robocare.sh prepare-lumen --tasks S02-02 --single-room
 ```
 
 For the standalone variant, pass `--single-room` consistently to the suite, including preparation and review. It also works with `python -m robocare.harness run` on a task directory and `python -m robocare.harness.offline record`. H requests always load the connected home. Standalone rooms retain the authored openings, including the kitchen and dining connections. A custom batch can request the standalone variant with
@@ -64,11 +64,11 @@ simulator smoke test makes no claim about the actions of an evaluated agent.
 
 Each S request in `assets/visual/openings.json` has a standalone `layout` and a connected `full_home` layout. H requests always use their connected `layout`. The installer reads these bindings directly. At startup the renderer independently resolves the live opening, including residents and initial display state.
 
-Run `./robocare prepare-lumen --tasks all --native` to prepare the default suite. Add `--single-room` in a second invocation if both modes are needed. Automatic discovery uses `out/lumen-library` for HOME and `out/lumen-rooms` for standalone selections. Start with one worker when RAM is limited.
+Run `./robocare.sh prepare-lumen --tasks all --native` to prepare the default suite. Add `--single-room` in a second invocation if both modes are needed. Automatic discovery uses `out/lumen-library` for HOME and `out/lumen-rooms` for standalone selections. Start with one worker when RAM is limited.
 
 Check one newly built library using both observation modes before spending model credits.
 
 ```bash
-.venv/bin/python tools/verify_lumen.py S02-02 --threads 4 --lumen-assets out/lumen-library --all-cameras
-.venv/bin/python tools/verify_lumen.py S02-02 --threads 4 --lumen-assets out/lumen-library --realtime
+.runtime/venv/bin/python tools/verify_lumen.py S02-02 --threads 4 --lumen-assets out/lumen-library --all-cameras
+.runtime/venv/bin/python tools/verify_lumen.py S02-02 --threads 4 --lumen-assets out/lumen-library --realtime
 ```

@@ -1,6 +1,6 @@
 """S03 (living room, foyer, balcony, entry porch) for the benchmark framework: name tables, frames, regions, cameras, build().
 
-Registered automatically (src/robocare/harness/task.py discovers benchmark/<name>/adapter.py). The room is benchmark/s03/room.py.
+Registered automatically (robocare/harness/task.py discovers benchmark/<name>/adapter.py). The room is benchmark/s03/room.py.
 
 The room loads with the stand-in robot or one of the four robots; the household is optional (`resident`: "none", or people specs
 of docs/household.md; see build()).
