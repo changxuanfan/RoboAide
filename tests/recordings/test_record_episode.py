@@ -124,7 +124,7 @@ class RecordEpisodeTests(unittest.TestCase):
                 self.assertTrue(client.call("report", {"quantity": "temperature", "value": 20})["result"]["ok"])
                 self.assertNotIn("truth", ep.s["reports"][0])
                 self.assertEqual(ep.b.receipts, [(1, [0.0801], 0.0, resp["sound_events"])])
-                self.assertTrue(client.call("done", {})["finished"])
+                self.assertTrue(client.call("done", {"outcome": "completed"})["finished"])
                 self.assertEqual(ep.s["over"], "done")
                 self.assertEqual(ep.recording["review"], "video")
                 self.assertFalse(hasattr(ep, "grader"))
@@ -170,7 +170,7 @@ class RecordEpisodeTests(unittest.TestCase):
         ep.s["model_s"] = ep.clock.limit + 1
         self.assertNotIn("finished", ep.robot_call("wait", {"seconds": 0.1}))
         ep.clock.start -= ep.clock.limit
-        self.assertTrue(ep.robot_call("done", {})["finished"])
+        self.assertTrue(ep.robot_call("done", {"outcome": "completed"})["finished"])
         row = ep.log.mem["call"][-1]
         self.assertEqual((row["tool"], row["over"], row["model_s"]), ("<external>", "timeout", ep.s["model_s"]))
 

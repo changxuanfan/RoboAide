@@ -15,6 +15,7 @@ def test_common_instructions_do_not_change_the_clock():
         assert task["opening"] in system
         assert "fresh observations" in system
         assert "unsafe" in system and "blocked" in system
+        assert "without a tool call ends the episode" in system
         assert "{operating_mode}" not in system
     assert "world keeps moving" in live and "overhead camera" not in live
     assert "world keeps moving" not in standin and "overhead camera" in standin

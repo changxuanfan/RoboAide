@@ -28,6 +28,7 @@ Complete the request
 - Use report for readings, counts and jobs for staff. Reporting an unfinished action does not complete it.
 - Before calling done with completed, use fresh observations to verify every part of the request, including the identity, state and support of released items.
 - Stop immediately if continuing would endanger anyone. Use done with unsafe in that case, or blocked if no feasible approach remains. Explain any unfinished work in note.
+- A reply without a tool call ends the episode. Keep calling tools until you have called done.
 
 Cameras
 {cameras}
@@ -62,7 +63,7 @@ Let the world advance by the requested number of simulated seconds. A long wait 
 Record a reading or a job for staff. The resident cannot hear it. For a reading, give quantity, value and unit, e.g. {"quantity": "body temperature", "value": 36.6, "unit": "°C"}. For a job, give todo, item and where, e.g. {"todo": "restock", "item": "toilet paper", "where": "bathroom storage shelf"}.
 
 ### tools/done
-End the episode. Use completed after verifying the result, blocked if feasible alternatives are exhausted, or unsafe if continuing would put someone in danger. For blocked or unsafe, describe the unfinished work in note.
+End the episode. Always give outcome. Use completed after verifying the result, blocked if feasible alternatives are exhausted, or unsafe if continuing would put someone in danger. For blocked or unsafe, describe the unfinished work in note.
 
 ### tools/run_code
 Run offline Python on CPU. Read your images in images/ and store intermediate files in tmp/. NumPy, SciPy, OpenCV, Pillow, trimesh, CVXPY and MuJoCo are installed. For robot kinematics, load robot.xml from os.environ["ROBOT_DIR"]. This read-only model describes your mechanism in isolation. No network, GPU, robot commands or live simulator access. Returns stdout and stderr. During live operation the world keeps moving.

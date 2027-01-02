@@ -153,9 +153,13 @@ def test_non_object_input_does_not_become_done(monkeypatch, kind, bad):
 @pytest.mark.parametrize(
     "kind,empty", [("chat", ""), ("chat", ...), ("chat", "{}"), ("anthropic", ...), ("anthropic", {})]
 )
-def test_empty_arguments_still_mean_none(monkeypatch, kind, empty):
-    end, ep, _ = run_turns(monkeypatch, kind, tool_turn(kind, ("done", empty)))
-    assert end == "finished" and ep.s["over"] == "done"
+def test_empty_arguments_mean_none_and_never_completion(monkeypatch, kind, empty):
+    first = tool_turn(kind, ("robot", empty), ("done", empty))
+    end, ep, _ = run_turns(monkeypatch, kind, first, tool_turn(kind))
+    assert end == "model_end_turn" and ep.s["over"] is None
+    robot, done = (row["response"]["result"] for row in ep.log.mem["call"])
+    assert robot["ok"] and not done["ok"]
+    assert "'outcome' is missing" in done["error"]
 
 
 @pytest.mark.parametrize("committed", [0, 1, 2])

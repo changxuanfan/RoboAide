@@ -68,7 +68,7 @@ def run(output):
     class CameraCheck:
         def run(self, client):
             client.hello()
-            for row in (state, look, motion, state, look, dict(tool="done")):
+            for row in (state, look, motion, state, look, dict(tool="done", args=dict(outcome="completed"))):
                 start = time.monotonic()
                 reply = client.call(row["tool"], row.get("args", {}))
                 if row is look:

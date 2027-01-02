@@ -192,7 +192,7 @@ def test_terminal_usage_recovery(tmp_path, provider, mode):
             stream.start_turn()
             stream.accept(dict(event="usage", request="private-a", input=99, output=8))
             stream.accept(dict(event="usage", request="private-b", input=25, output=2))
-    ep.robot_call("done", {})
+    ep.robot_call("done", {"outcome": "completed"})
     ep.log.close()
     assert runner.state(tmp_path) == "finished"
     # Only the normal path reaches the supervisor's final usage publication.
@@ -241,7 +241,7 @@ def test_client_restart_does_not_count_as_simulator_recovery(tmp_path, continuin
     ep.log.note("model_running", continuing=False)
     ep.log.note("model_paused")
     ep.log.note("model_running", continuing=continuing)
-    ep.robot_call("done", {})
+    ep.robot_call("done", {"outcome": "completed"})
     ep.log.close()
     records.finish(tmp_path)
     info = review.inspect(records.seal(tmp_path))

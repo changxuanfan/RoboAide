@@ -281,7 +281,7 @@ def prepare_run(
     fetch.require_robot_sources([options.get("robot")])
     if os.path.lexists(run_dir):
         raise FileExistsError(run_dir)
-    robot_agent = robot_agent or dict(kind="scripted", calls=[dict(tool="done")])
+    robot_agent = robot_agent or dict(kind="scripted", calls=[dict(tool="done", args=dict(outcome="completed"))])
     for k in overrides or {}:
         if k not in rules.CONSTANTS:
             raise KeyError(f"overrides: no constant {k!r}")

@@ -41,7 +41,7 @@ def test_first_handoff_only_and_timeout_during_pause(now, continuous):
     assert ep.expire()
     assert ep.recording["terminated"] == "timeout"
     assert ep.recording["efficiency"]["elapsed_s"] == 3
-    assert ep.robot_call("done", {})["finished"]
+    assert ep.robot_call("done", {"outcome": "completed"})["finished"]
     assert ep.s["over"] == "timeout"
 
 
@@ -171,7 +171,7 @@ def test_scripted_first_command_starts_deadline(now):
     ep.robot_call("wait", {"seconds": 0.1})
     assert ep.clock.remaining() == 3
     now.seconds += 3
-    assert ep.robot_call("done", {}) == {"finished": True}
+    assert ep.robot_call("done", {"outcome": "completed"}) == {"finished": True}
     assert ep.s["over"] == "timeout"
 
 

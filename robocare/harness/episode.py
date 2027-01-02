@@ -73,6 +73,7 @@ HARNESS_TOOLS = [
                 outcome=dict(type="string", enum=["completed", "blocked", "unsafe"]),
                 note=dict(type="string", maxLength=1024),
             ),
+            required=["outcome"],  # a default would turn a careless call into a claim of completion
             additionalProperties=False,
         ),
     ),
@@ -813,7 +814,7 @@ class Episode:
             elif tool == "report":
                 result = self._report(args)
             elif tool == "done":
-                self._done(args.get("outcome", "completed"))
+                self._done(args["outcome"])
                 result = dict(finished=True)
             else:
                 result = self._robot_action(tool, args, spec, shots)

@@ -71,7 +71,7 @@ def test_resume_committed_idle_suffix(tmp_path, mode, finish):
             else:
                 if finish == "action":
                     current.robot_call("robot", {})
-                current.robot_call("done", {})
+                current.robot_call("done", {"outcome": "completed"})
     finally:
         log.close()
     records.finish(tmp_path)
@@ -114,7 +114,7 @@ def test_wait_uses_integer_steps_and_replays_legacy_endpoint(tmp_path):
 
     ep = live(tmp_path, world=AccumulatedClock())
     ep.robot_call("wait", {"seconds": 60.0})
-    ep.robot_call("done", {})
+    ep.robot_call("done", {"outcome": "completed"})
     ep.log.close()
     assert ep.s["steps"] == 60_000
     row = next(records.records(tmp_path, "call"))
@@ -278,7 +278,7 @@ def test_replay_idle_after_an_action_and_before_an_optional_call(tmp_path, later
         fresh.continuous = True
         server.start_episode(fresh, records.online_manifest(tmp_path), True)
         assert fresh.s["steps"] == expected
-        fresh.robot_call("done", {})
+        fresh.robot_call("done", {"outcome": "completed"})
     finally:
         log.close()
     records.finish(tmp_path)
@@ -308,7 +308,7 @@ def test_review_accounts_for_continuous_steps(tmp_path, external):
     if external:
         ep.external_end("stopped")
     else:
-        ep.robot_call("done", {})
+        ep.robot_call("done", {"outcome": "completed"})
     ep.log.close()
     records.finish(tmp_path)
     timing = review.inspect(tmp_path)["timing"]

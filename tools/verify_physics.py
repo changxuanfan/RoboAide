@@ -139,7 +139,7 @@ def probe(task, engine, moving=False, threads=acceleration.SUITE_THREADS, single
                     raise RuntimeError(f"{task} {engine} invalid state at {steps}, warnings {d.warning.number}")
                 samples[steps] = dict(state=b.state_hash(), physics=digest(*arrays))
             elapsed = ep.wall["loop"] - start
-            ep.robot_call("done", {})
+            ep.robot_call("done", {"outcome": "completed"})
         finally:
             ep.cameras.close()
             ep.log.close()

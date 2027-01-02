@@ -85,7 +85,20 @@ The first command accepts a completed directory or sealed tar. The second counts
 
 ## End reasons
 
-`done` records a claim of completion. `blocked` and `unsafe` identify a voluntary stop with unfinished work. `timeout` records the operator deadline. A client that exits without an explicit completion can produce `agent_stopped`. Review the recording against the task criteria before assigning a verdict.
+Three questions are answered separately. The recording says how the run ended. A technical check says whether the trial is valid. A person decides from the video whether the task succeeded.
+
+| Recorded reason | How the run ended | Next step |
+|---|---|---|
+| `done` | The agent said it was finished | Review the video |
+| `blocked`, `unsafe` | The agent gave up or stopped for safety | Review the video |
+| `agent_stopped` | The agent stopped without calling `done` | Review the video |
+| `timeout` | The deadline passed | Review the video |
+| `sim_unstable` | The physics diverged | Find the cause first |
+| `agent_crash`, `agent_protocol`, `agent_timeout` | The client or its connection failed | Find the cause first |
+
+The first four rows are valid trials, including those that failed. For the others, rerun the same opening only after confirming a fault in the simulator, the client or the host. The robot's own actions can also lead to an unstable state.
+
+`done` needs an explicit `outcome`. A call without one is refused and the episode continues. A reply without a tool call ends the episode, and the agent is told so at the start. For `agent_stopped`, `review` adds `stop_detail` when an API model or a script ended the run: `model_end_turn` (replied without a tool call), `model_refusal`, `model_max_tokens` (output cut off three times), `max_turns` or `script_end`. It is empty for command-line clients.
 
 New receipts store `efficiency.elapsed_s` from first handoff to termination. Review also accepts the legacy `budget_used_s` metric for old recordings. Keep the matching code and assets for physics replay.
 

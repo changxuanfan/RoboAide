@@ -163,7 +163,7 @@ def check_timeline(source, result, manifest, motion_bytes, *, log_name=records.L
     motion = _motion(source, receipt, motion_bytes)
     calls = counted = sounds = changes = prior_steps = openings = 0
     between = blocked_total = unclassified = 0
-    visual = final = model_time = None
+    visual = final = model_time = stop_detail = None
     continuous = manifest.get("clock") == "continuous"
     temperatures = set()
     failures = {}
@@ -251,6 +251,8 @@ def check_timeline(source, result, manifest, motion_bytes, *, log_name=records.L
                     unclassified += row["steps"] - prior_steps
                 prior_steps = row["steps"]
                 final = row["over"]
+                if row.get("tool") == "<external>":
+                    stop_detail = row["args"].get("detail") or None
                 if final is not None:
                     _require(row["steps"] == receipt["perf"]["steps"], "Terminal step mismatch")
             elif row["k"] == "visual":
@@ -344,6 +346,7 @@ def check_timeline(source, result, manifest, motion_bytes, *, log_name=records.L
         task=manifest["task"].get("calibration", receipt["task_id"]),
         episode=manifest["randomization"]["episode"],
         terminated=final,
+        stop_detail=stop_detail,
         motion=motion,
         visual_samples=changes,
         sounds=sounds,

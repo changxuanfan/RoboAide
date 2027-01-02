@@ -385,7 +385,7 @@ class TerminalRecovery(unittest.TestCase):
                     with patch.object(records, "write_result", side_effect=OSError("interrupted")):
                         with self.assertRaisesRegex(OSError, "interrupted"):
                             if terminal == "done":
-                                ep.robot_call("done", {})
+                                ep.robot_call("done", {"outcome": "completed"})
                             else:
                                 ep.external_end(terminal)
                 finally:

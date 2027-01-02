@@ -36,7 +36,7 @@ def live(path, debug=False, world=None):
 
 def stop(ep):
     ep.robot_call("robot", {})
-    ep.robot_call("done", {})
+    ep.robot_call("done", {"outcome": "completed"})
     ep.log.close()
 
 
@@ -236,7 +236,7 @@ def test_retry_uncommitted_camera_never_archived(tmp_path):
     resumed = server.start_episode(
         Episode(task(), World(), r.EpisodeRecords(tmp_path), debug=True), r.online_manifest(tmp_path), True
     )
-    resumed.robot_call("done", {})
+    resumed.robot_call("done", {"outcome": "completed"})
     resumed.log.close()
     r.finish(tmp_path)
     assert not (tmp_path / media.ARCHIVE).exists()
@@ -550,7 +550,7 @@ def test_timing_bounds_include_rounding_and_partial_live_sample(tmp_path):
     ep.wall.update(loop=0.016, step=0.015)
     ep._step_us.clear()
     ep._step_us.update({0: 89, 1000: 9, 3000: 2})
-    ep.robot_call("done", {})
+    ep.robot_call("done", {"outcome": "completed"})
     ep.log.close()
     r.finish(tmp_path)
     assert review.inspect(tmp_path)["verified"]
@@ -581,6 +581,18 @@ def test_compact_usage_is_numeric_and_provider_aware(tool, total):
     assert note["usage"] == dict(input=100, cached_input=50, cache_write=10)
     assert record_io.usage_summary(note)["cache_hit_rate"] == 50 / total
     assert record_io.usage_summary({}) is None
+
+
+@pytest.mark.parametrize("said,kept", [("model_refusal", "model_refusal"), ("I saw a key: abc", None), ("", None)])
+def test_recording_keeps_only_known_stop_codes(tmp_path, said, kept):
+    ep = live(tmp_path)
+    ep.robot_call("robot", {})
+    ep.external_end("agent_stopped", said)
+    ep.log.close()
+    r.finish(tmp_path)
+    info = review.inspect(tmp_path)
+    assert (info["terminated"], info["stop_detail"]) == ("agent_stopped", kept)
+    assert "key: abc" not in "".join(json.dumps(row) for row in r.records(tmp_path, "call"))
 
 
 def test_model_fingerprint_ignores_the_sign_of_zero():

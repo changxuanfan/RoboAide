@@ -5,6 +5,12 @@ Releases are named by date. The source tag, the scene pack and the Python packag
 ## Unreleased
 
 - A tool call from an API model whose arguments are not a JSON object is refused, logged and counted. Earlier the arguments were replaced with an empty object, so a malformed `done` ended the episode as completed. Found and fixed by [EMOILERE](https://github.com/EMOILERE) in [#1](https://github.com/changxuanfan/RoboCare/pull/1).
+- `done` needs an explicit `outcome`. Earlier a call without one counted as completed.
+- The agent instructions say that a reply without a tool call ends the episode.
+- A recording keeps why an API model or a script stopped without `done`, and `review` shows it as `stop_detail`.
+- The recording guide lists every end reason and which ones need a technical check before a rerun.
+
+The first three entries change what the agent sees or how an episode can end. Do not pool runs of this version with runs of 2027-01-03.
 
 ## 2027-01-03
 

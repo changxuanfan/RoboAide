@@ -58,7 +58,7 @@ class MotionLogTests(TestCase):
         result = ep.robot_call("robot", command)
         if not result.get("finished"):
             self.assertEqual(result["result"]["sensor"]["measured_n"], [9876.543])
-            ep.robot_call("done", {})
+            ep.robot_call("done", {"outcome": "completed"})
         ep.log.close()
         records.finish(folder)
         self.assertEqual(records.finish(folder), records.read_result(folder)["files"])
@@ -67,7 +67,7 @@ class MotionLogTests(TestCase):
     def test_end_flushes_sound_after_last_regular_sample(self):
         folder, ep = self.episode(False)
         ep.b.drain_events = Mock(return_value=[dict(t=ep.b.t, type="sound", kind="chime")])
-        ep.robot_call("done", {})
+        ep.robot_call("done", {"outcome": "completed"})
         ep.log.close()
         records.finish(folder)
         self.assertEqual([r["kind"] for r in records.records(folder, "event") if r["type"] == "sound"], ["chime"])

@@ -95,7 +95,7 @@ def measure_single(ep, count, limit_ms):
             )
         samples.append(dict(camera=camera, ms=ms, age_s=age, pose_ms=pose_ms))
     ep.pause_clock(True)
-    ep.robot_call("done", {})
+    ep.robot_call("done", {"outcome": "completed"})
     return dict(samples=samples, **latency_summary([s["ms"] for s in samples], limit_ms))
 
 
@@ -247,7 +247,7 @@ def exercise(
                 stream=dict(backend.images.metrics),
                 skipped=backend.images.stream.dropped,
             )
-        ep.robot_call("done", {})
+        ep.robot_call("done", {"outcome": "completed"})
     finally:
         ep.cameras.close()
         ep.log.close()

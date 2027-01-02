@@ -21,6 +21,8 @@ def check_call(tool, args):
     if tool not in TOOLS or not isinstance(args, dict) or "cameras" in args:
         raise ValueError(f"Unsupported recording call: {tool!r}")
     json.dumps(args, allow_nan=False)
+    if tool == "done" and "outcome" not in args:
+        raise ValueError("done needs an outcome: completed, blocked or unsafe")
     if tool != "robot":
         return
     op, data = args.get("op"), args.get("data")
@@ -55,7 +57,8 @@ class _Script:
         client.hello()
         for row in self.rows:
             if client.call(row["tool"], row.get("args", {})).get("finished"):
-                break
+                return
+        client.bye("script_end")
 
 
 def _opening(task, episode):

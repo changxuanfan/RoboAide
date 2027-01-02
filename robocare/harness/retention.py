@@ -10,6 +10,9 @@ from pathlib import Path
 from . import record_io as records
 from .agent_python import Sources
 
+# Why an API model or a script stopped without done. Anything else a client says when it leaves is free text and is dropped.
+STOP_DETAILS = ("model_end_turn", "model_refusal", "model_max_tokens", "max_turns", "script_end")
+
 
 def _event(event):
     # The matching call already contains its arguments.
@@ -64,7 +67,8 @@ def project(row, sources):
         for key in ("wall_s", "motion_bytes", "key", "depth_sha256"):
             row.pop(key, None)
         if row["tool"] == "<external>":
-            row["args"] = {"detail": ""}
+            detail = row["args"].get("detail")
+            row["args"] = {"detail": detail if detail in STOP_DETAILS else ""}
     elif kind == "event":
         _event(row)
     elif kind == "note":
