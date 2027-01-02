@@ -1,0 +1,14 @@
+name: astra-eval
+model:
+  provider: codex
+  name: gpt-6.3-astra
+  effort: high
+tasks: all
+machine:
+  parallel: 1
+  threads: auto
+  gpu: auto
+render:
+  realtime: false
+recording:
+  debug: false

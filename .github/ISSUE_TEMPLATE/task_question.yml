@@ -1,0 +1,18 @@
+name: Task or scene question
+description: A request, opening or object looks wrong, ambiguous or impossible
+labels: [task]
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Task ID
+      placeholder: S02-10
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: What did you see?
+      description: Describe the request or the scene state. A rendered image or the time in a recording helps.
+    validations:
+      required: true

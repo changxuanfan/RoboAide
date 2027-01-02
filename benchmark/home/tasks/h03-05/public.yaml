@@ -1,0 +1,6 @@
+instruction: Could you show me my last blood pressure reading right where the tea cups are? I'd like the cups
+  together on the empty kitchen tea tray for my caregiver. Please keep the cuff connected. If there's no history,
+  just show me that. No new reading, please.
+opening: I'm on the living room sofa.
+tool_profile: standard
+observation: camera

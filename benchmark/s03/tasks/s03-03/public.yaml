@@ -1,0 +1,6 @@
+instruction: Could you get the washer to the point where I can start a fifteen-minute quick wash myself? This
+  mesh bag in my hand doesn't go in with it. Can you leave it on top, clear of the controls? I'll press Start
+  when I'm ready.
+opening: I'm seated in the laundry area with an empty mesh bag.
+tool_profile: standard
+observation: camera

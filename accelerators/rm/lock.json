@@ -1,0 +1,48 @@
+{
+  "upstream": "de0e1b204e988a2a014e24dcf17883f272fc119c",
+  "version": "4.2.0",
+  "sha256": {
+    "2065f4ded0558c6f89fee67c8e5228feb4eb960e.tgz": "7f4240fe135c0b0dcdd2efa664f1393b1da7e25031e17560515f452182aa0c5e",
+    "7b6aead9fb88b3623e3b3725ebb42670cbe4c579.tgz": "169d49096e339caabbc12e1762273c5cb9130a535a282ba46cf5c14ab6e55694",
+    "97bf890db679505a14dfe547a5e77bb2bd05dc90.tgz": "6368877d3f241f283e010d858af27a6934ac45f7cbb5c68d2518b11bf64a113f",
+    "core.tar.gz": "63febf2fc1b49be9e664509b6131cf455bc92fe8070fb18bca9c36389409b343",
+    "eigen.tgz": "08d6c23c6c935cf4828500df08b2c09316f9a3848a5592f37ba8cf3a96c74641",
+    "A-to-RM.patch": "2d30f3c54ae7256d0482c77a7554f4e20d591e1d06491e8455aedb1eb8762eb6",
+    "mujoco.tar.gz": "51b9860e5d567a458bd1f90d964b5fcc20bc211d31bfe2840ff0651214b11f24",
+    "ccd.tar.gz": "479994a86d32e2effcaad64204142000ee6b6b291fd1859ac6710aee8d00a482",
+    "qhull.tar.gz": "421177cc21a7dcb4c1bbc51f65bc16f21d1f157814116bb5c341d694e23d154d",
+    "tinyxml2.tar.gz": "ab1a6700074ab4d468e46535545bb33aa4a74d794ab514fac64cc297fc7a2545",
+    "tinyobjloader.tar.gz": "988cc315f69c9319499fcb20e4feb54e058ea99d1b69d18e9a05984ce884f49c",
+    "lodepng.tar.gz": "f18bb3b6fb7e0cf8500fd84a46d9047b609a346be2e21609d20893d547182830",
+    "miniz.tar.gz": "baa14349e7c5efb4a493a03af7d2f29d0ef45d87d488567fe5360edb33f8b7ba",
+    "marchingcubecpp.tar.gz": "227c10b2cffe886454b92a0e9ef9f0c9e8e001d00ea156cc37c8fc43055c9ca6"
+  },
+  "urls": {
+    "mujoco.tar.gz": "https://codeload.github.com/google-deepmind/mujoco/tar.gz/de0e1b204e988a2a014e24dcf17883f272fc119c",
+    "ccd.tar.gz": "https://codeload.github.com/danfis/libccd/tar.gz/7931e764a19ef6b21b443376c699bbc9c6d4fba8",
+    "qhull.tar.gz": "https://codeload.github.com/qhull/qhull/tar.gz/d1c2fc0caa5f644f3a0f220290d4a868c68ed4f6",
+    "tinyxml2.tar.gz": "https://codeload.github.com/leethomason/tinyxml2/tar.gz/e6caeae85799003f4ca74ff26ee16a789bc2af48",
+    "tinyobjloader.tar.gz": "https://codeload.github.com/tinyobjloader/tinyobjloader/tar.gz/2945a967c5303b2c8c14174117c45f3302591150",
+    "lodepng.tar.gz": "https://codeload.github.com/lvandeve/lodepng/tar.gz/22561883dd63fd1850f18e1f6adac321e4f609b0",
+    "miniz.tar.gz": "https://codeload.github.com/richgel999/miniz/tar.gz/77d0dce8627735138c51770d1799a1ef48f2117d",
+    "marchingcubecpp.tar.gz": "https://codeload.github.com/aparis69/MarchingCubeCpp/tar.gz/f03a1b3ec29b1d7d865691ca8aea4f1eb2c2873d",
+    "2065f4ded0558c6f89fee67c8e5228feb4eb960e.tgz": "https://codeload.github.com/abseil/abseil-cpp/tar.gz/2065f4ded0558c6f89fee67c8e5228feb4eb960e",
+    "7b6aead9fb88b3623e3b3725ebb42670cbe4c579.tgz": "https://codeload.github.com/glfw/glfw/tar.gz/7b6aead9fb88b3623e3b3725ebb42670cbe4c579",
+    "97bf890db679505a14dfe547a5e77bb2bd05dc90.tgz": "https://codeload.github.com/pybind/pybind11/tar.gz/97bf890db679505a14dfe547a5e77bb2bd05dc90",
+    "eigen.tgz": "https://gitlab.com/libeigen/eigen/-/archive/48f0b66cb2c41a392f88be7485205f71b97b1a16/eigen-48f0b66cb2c41a392f88be7485205f71b97b1a16.tar.gz",
+    "core.tar.gz": "https://files.pythonhosted.org/packages/56/97/fba58399446836e53b2a1754cbdfa2aaa7c8754919660ee14106c89c2ff7/mujoco_core-4.2.0.tar.gz"
+  },
+  "patched": {
+    "engine_collision_driver.c": "b6555d7c50d574b7b6dcfb9704f6308f8da4deb654221bb5b7b66573729a3f82",
+    "engine_core_constraint.c": "c6b3b617831ab368bbabde1024fc8d351287ab67f3c293705a5bd5091d750907",
+    "engine_core_smooth.c": "e8f15706cfc24899e4c399b46082a8a43730bec21c525870663299d4d88ef2dc",
+    "engine_forward.c": "0e6b00b1b1fce8bda3fef865e047501d4b69b356cd943c7766523dc897ff806b",
+    "engine_metric.c": "71798f9b8f49d49db33547bbc4a104dea6f05a121ecd4b1ae4c9567ed384f4fb",
+    "engine_ray.c": "6ec2ee60e536c84abeca085dbad9556dd79aa385136a1f578f63d6ded502097f",
+    "engine_solver.c": "5aecfafc466bb71a5856110f99da41f57e04291b7906ac671acfc085fb91af7f",
+    "engine_step.c": "3d3881cf588b06453264a0cf2370efce05fe473b9c4754e934b2fa6611151df5",
+    "engine_util_solve.c": "5b77c72c0f7cca7c201c4fc085044aa3122a76ec8ed34bbf9ad6bcf53460ce25",
+    "engine_util_solve.h": "f4685818a1bc4e57481f854ae44fadb7bd6c4c85d46a3e233672a7526719d941",
+    "engine_thread.cc": "8f799f6edea1c0eece057bda62ea802ed1827eeada7ad41391df2a0303d4a24a"
+  }
+}

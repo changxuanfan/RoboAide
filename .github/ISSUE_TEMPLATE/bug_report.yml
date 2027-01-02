@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in the simulator, tools or documentation does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove credentials, account and host details, model transcripts and private recordings before posting. For credential exposure, sandbox escapes or cross-run data access, follow the [security policy](https://github.com/changxuanfan/RoboCare/blob/main/docs/SECURITY.md) instead.
+  - type: input
+    id: revision
+    attributes:
+      label: Git revision or release
+      placeholder: git rev-parse HEAD
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: Ubuntu 24.04, NVIDIA RTX 4090, driver 570
+    validations:
+      required: true
+  - type: input
+    id: task
+    attributes:
+      label: Task and physics engine
+      placeholder: S02-10, rm
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: The commands you ran and the relevant output
+    validations:
+      required: true

@@ -1,0 +1,6 @@
+instruction: I'm worried I left water running. Could you check both the laundry sink on the balcony and the
+  kitchen sink for me? Please leave a tap alone if it's already off. I'd like the glass door shut when you're
+  sure the laundry sink has stopped.
+opening: I'm on the sofa near the balcony. I can hear water running.
+tool_profile: standard
+observation: camera

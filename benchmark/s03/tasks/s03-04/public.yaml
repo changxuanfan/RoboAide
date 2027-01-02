@@ -1,0 +1,5 @@
+instruction: Could you measure out a little laundry detergent for me? I can't lift the jug. I'd like its cap standing
+  somewhere dry by the sink with enough room to pick it up, and the jug upright again. I'll load the washer myself.
+opening: I'm seated by the laundry sink. The cap is already off.
+tool_profile: standard
+observation: camera

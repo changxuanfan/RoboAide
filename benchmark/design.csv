@@ -1,0 +1,121 @@
+id,difficulty,interaction,care,ability,skill_1,skill_2
+S01-01,Extreme,L3,Personal care and autonomy,Device and environment control,Sequencing,Collision avoidance
+S01-02,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Soft-object grasp,Orientation
+S01-03,Extreme,L3,Personal care and autonomy,Fine manipulation and tools,Clearing the keypad,Seating a small earpiece
+S01-04,Very hard,L2,Personal care and autonomy,Arrangement and assembly,Deploying mobility aids,Foot clearance
+S01-05,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Freeing an occupied hand,Roll prevention
+S01-06,Hard,L2,Personal care and autonomy,Device and environment control,Accessible controls,Continuous lighting
+S01-07,Very hard,L3,Personal care and autonomy,Fine manipulation and tools,Controlled release,Peak retention
+S01-08,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Single sheet extraction,Palm placement
+S01-09,Very hard,L3,Daily living support,Recognition and conditional reasoning,Distinguishing similar items,Operation order
+S01-10,Extreme,L3,Personal care and autonomy,Device and environment control,Selective shading,Reachable controls
+S01-11,Extreme,L3,Personal care and autonomy,Mobility and access,Occupied wheelchair movement,Braking
+S01-12,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Single position indexing,Relatching
+S01-13,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Layered mechanisms,Privacy
+S01-14,Hard,L2,Daily living support,Device and environment control,Releasing locks,Identifying layers
+S01-15,Extreme,L2,Personal care and autonomy,Food and liquids,Two separate closures,Pouring from a loaded flask
+H01-01,Very hard,L2,Personal care and autonomy,Mobility and access,Clearing a path,Changing reference frames
+H01-02,Extreme,L1,Personal care and autonomy,Device and environment control,State tracking across rooms,Priorities
+H01-03,Extreme,L3,Personal care and autonomy,Food and liquids,Remembering the receiving side,Sealed transport
+H01-04,Extreme,L2,Daily living support,Food and liquids,Loaded tray transport,Keeping a reading area dry
+H01-05,Extreme,L2,Personal care and autonomy,Handover and personal assistance,Conditional search,Reachable placement
+S02-01,Extreme,L2,Daily living support,Food and liquids,Shallow filling,Seating a filled pot
+S02-02,Very hard,L2,Personal care and autonomy,Food and liquids,Tool use,Relative rotation
+S02-03,Very hard,L3,Daily living support,Handover and personal assistance,Receiving an object,Workspace layout
+S02-04,Extreme,L2,Daily living support,Fine manipulation and tools,Removing the load,Taring and reloading
+S02-05,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Sliding a loaded bowl,Changing sides
+S02-06,Very hard,L2,Daily living support,Food and liquids,Replacing parts,Controlling flow
+S02-07,Hard,L2,Daily living support,Food and liquids,Operating valves,Tracking fill level
+S02-08,Extreme,L2,Daily living support,Food and liquids,Transferring water between kettles,Conditional heating
+S02-09,Very hard,L3,Personal care and autonomy,Fine manipulation and tools,Reading symbols,Selective control
+S02-10,Very hard,L2,Personal care and autonomy,Sorting and storage,Exchanging drawer contents,Remembering occluded objects
+S02-11,Very hard,L3,Personal care and autonomy,Food and liquids,Slicing,Handling thin pieces
+S02-12,Very hard,L2,Personal care and autonomy,Mobility and access,Route planning,Pushing a loaded cart
+S02-13,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Body clearance,Adjusting mechanisms
+S02-14,Very hard,L2,Personal care and autonomy,Sorting and storage,Hygiene,Inverted loading
+S02-15,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Pin release,Counting detents
+H02-01,Extreme,L2,Daily living support,Sorting and storage,Loaded cart navigation,Mapping positions across rooms
+H02-02,Extreme,L3,Personal care and autonomy,Recognition and conditional reasoning,Searching hidden locations,Supporting a reading aid
+H02-03,Extreme,L3,Personal care and autonomy,Fine manipulation and tools,Seating a cup,One-handed access
+H02-04,Extreme,L2,Personal care and autonomy,Food and liquids,Tray balance,Stabilizing a rolling table
+H02-05,Very hard,L2,Personal care and autonomy,Arrangement and assembly,Location memory,Stacking writing supplies
+S03-01,Extreme,L2,Personal care and autonomy,Recognition and conditional reasoning,Conditional decisions,Using a key
+S03-02,Hard,L1,Personal care and autonomy,Device and environment control,Door security,Avoiding adjacent controls
+S03-03,Very hard,L3,Daily living support,Device and environment control,Inferring readiness,Program selection
+S03-04,Hard,L2,Personal care and autonomy,Food and liquids,Bottle alignment,Stopping flow
+S03-05,Extreme,L2,Personal care and autonomy,Fine manipulation and tools,Turning a crank,Hanging fabric
+S03-06,Very hard,L2,Personal care and autonomy,Mobility and access,Turning,Locking
+S03-07,Very hard,L1,Personal care and autonomy,Mobility and access,Releasing folding latches,Threshold clearance
+S03-08,Very hard,L3,Personal care and autonomy,Device and environment control,Coordinating devices,Timing
+S03-09,Extreme,L3,Personal care and autonomy,Handover and personal assistance,Sharing a load,Lines of sight
+S03-10,Very hard,L3,Daily living support,Fine manipulation and tools,Multiple latches,Reading symbols
+S03-11,Very hard,L1,Personal care and autonomy,Fine manipulation and tools,Waiting for rotation to stop,Orienting a pedal
+S03-12,Very hard,L2,Daily living support,Device and environment control,Filter removal and refitting,Power isolation
+S03-13,Very hard,L2,Personal care and autonomy,Sorting and storage,Authorized retrieval,Restoring a setup
+S03-14,Extreme,L3,Personal care and autonomy,Mobility and access,Turning an occupied wheelchair,Lines of sight
+S03-15,Very hard,L2,Personal care and autonomy,Mobility and access,Inserting parts,Supporting across surfaces
+H03-01,Extreme,L3,Personal care and autonomy,Mobility and access,Moving an occupied chair through doors,Conditional obstacle removal
+H03-02,Very hard,L1,Daily living support,Recognition and conditional reasoning,Memory across rooms,Matching controls
+H03-03,Hard,L1,Daily living support,Device and environment control,Checking device status,Route memory
+H03-04,Extreme,L2,Personal care and autonomy,Sorting and storage,Bedside reach,Independent grasps
+H03-05,Extreme,L2,Daily living support,Arrangement and assembly,Clearing display space,Retrieving a stored reading
+S04-01,Hard,L2,Daily living support,Food and liquids,Water level control,Operation order
+S04-02,Extreme,L2,Personal care and autonomy,Fine manipulation and tools,Two-arm coordination,Assembly
+S04-03,Extreme,L3,Personal care and autonomy,Mobility and access,Occupied wheelchair movement,Recovering an occluded view
+S04-04,Extreme,L3,Personal care and autonomy,Fine manipulation and tools,Combining tools,Reaching into gaps
+S04-05,Very hard,L2,Daily living support,Fine manipulation and tools,Supporting an instrument,Unloading a scale
+S04-06,Very hard,L3,Personal care and autonomy,Fine manipulation and tools,Separating one wipe,Leaving the next wipe accessible
+S04-07,Extreme,L3,Personal care and autonomy,Fine manipulation and tools,Relocking a dosing pump,One-handed access
+S04-08,Very hard,L3,Personal care and autonomy,Device and environment control,Taking and returning items,Maintaining constraints
+S04-09,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Fabric handling,Causal sequencing
+S04-10,Very hard,L2,Personal care and autonomy,Sorting and storage,Separating clean and used items,Pedal linkage
+S04-11,Very hard,L3,Personal care and autonomy,Recognition and conditional reasoning,Spatial relations,Working memory
+S04-12,Very hard,L3,Personal care and autonomy,Mobility and access,Receiving an object,Parking
+S04-13,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Pull cord control,Conditional reset
+S04-14,Very hard,L3,Personal care and autonomy,Sorting and storage,Occupied receptacle,Thin rod insertion
+S04-15,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Handling layers,Clearance
+H04-01,Very hard,L2,Personal care and autonomy,Sorting and storage,Keeping items dry,Privacy
+H04-02,Extreme,L3,Personal care and autonomy,Recognition and conditional reasoning,Relational search,Same-hand exchange
+H04-03,Extreme,L2,Personal care and autonomy,Food and liquids,Managing fill level,Separating dry supplies
+H04-04,Extreme,L2,Personal care and autonomy,Mobility and access,Remembering a vacated spot,Moving obstacles through doors
+H04-05,Extreme,L2,Personal care and autonomy,Recognition and conditional reasoning,Tracking sources,Combining two items
+S05-01,Extreme,L2,Daily living support,Arrangement and assembly,Diagonal placement,Counting from the board
+S05-02,Extreme,L2,Daily living support,Fine manipulation and tools,Drawing a ball,Matching a grid position
+S05-03,Very hard,L3,Personal care and autonomy,Arrangement and assembly,Alignment,Safe handover
+S05-04,Very hard,L2,Personal care and autonomy,Arrangement and assembly,Arranging compartments,Checking entrance clearance
+S05-05,Very hard,L1,Daily living support,Recognition and conditional reasoning,Clearing a track,Conditional correction
+S05-06,Extreme,L3,Personal care and autonomy,Recognition and conditional reasoning,Clearing the landing area,Stable landing
+S05-07,Very hard,L2,Personal care and autonomy,Arrangement and assembly,Conditional obstacle removal,Judging size
+S05-08,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Turning a single page,Maintaining light
+S05-09,Very hard,L1,Daily living support,Device and environment control,Single activation,Preventing repetition
+S05-10,Extreme,L3,Personal care and autonomy,Handover and personal assistance,Dressing,Collision avoidance
+S05-11,Very hard,L2,Daily living support,Arrangement and assembly,Relative orientation,Lines of sight
+S05-12,Very hard,L3,Daily living support,Handover and personal assistance,Location exchange,Distinguishing timepieces
+S05-13,Very hard,L2,Personal care and autonomy,Arrangement and assembly,Hinge alignment,Stability under load
+S05-14,Extreme,L3,Personal care and autonomy,Fine manipulation and tools,Operating a ratchet,Checking drawers
+S05-15,Very hard,L3,Personal care and autonomy,Device and environment control,Restoring a dial setting,Magnifier handoff
+H05-01,Very hard,L1,Personal care and autonomy,Food and liquids,Fetching water,Selecting a target
+H05-02,Extreme,L3,Daily living support,Recognition and conditional reasoning,Distinguishing timepieces,Separating overlapping items
+H05-03,Very hard,L2,Personal care and autonomy,Device and environment control,Lighting groups,Maintaining constraints
+H05-04,Extreme,L3,Daily living support,Arrangement and assembly,Carrying multiple objects,Changing reference frames
+H05-05,Extreme,L2,Daily living support,Arrangement and assembly,Keeping zones clear,Deploying a bookstand
+S06-01,Extreme,L3,Personal care and autonomy,Recognition and conditional reasoning,Conditional search,Restricted space
+S06-02,Very hard,L2,Personal care and autonomy,Sorting and storage,One-handed access,Clean workspace
+S06-03,Very hard,L1,Personal care and autonomy,Device and environment control,Waiting for a signal,Appliance interlocks
+S06-04,Hard,L1,Personal care and autonomy,Device and environment control,Incremental dimmer control,Maintaining light
+S06-05,Very hard,L2,Personal care and autonomy,Mobility and access,Obstacle removal,Moving a full load
+S06-06,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Two-way handover,Preventing tipping
+S06-07,Extreme,L1,Personal care and autonomy,Fine manipulation and tools,Dual latch release,Checking support after release
+S06-08,Very hard,L2,Personal care and autonomy,Food and liquids,Preventing unintended filling,Spout alignment
+S06-09,Extreme,L3,Personal care and autonomy,Fine manipulation and tools,Unhooking a bag,Controlling a zipper and opening
+S06-10,Very hard,L2,Personal care and autonomy,Fine manipulation and tools,Maintaining pedal access,Passive return
+S06-11,Very hard,L3,Daily living support,Fine manipulation and tools,Mode switching,Returning a tool to its stand
+S06-12,Very hard,L2,Personal care and autonomy,Arrangement and assembly,Body-relative placement,Workspace layout
+S06-13,Very hard,L3,Personal care and autonomy,Arrangement and assembly,Closing a lid,Reusing space
+S06-14,Hard,L2,Personal care and autonomy,Device and environment control,Anticipating spray direction,Keeping a display visible
+S06-15,Very hard,L3,Personal care and autonomy,Handover and personal assistance,Hygiene,One-sided handover
+H06-01,Very hard,L1,Personal care and autonomy,Sorting and storage,Sorting by purpose,Restricted space
+H06-02,Extreme,L3,Personal care and autonomy,Handover and personal assistance,Planning handoff clearance,Loaded cart placement
+H06-03,Extreme,L3,Personal care and autonomy,Recognition and conditional reasoning,Checking inventory,Conditional handover
+H06-04,Extreme,L2,Daily living support,Sorting and storage,Opposite transport directions,Location memory
+H06-05,Extreme,L3,Personal care and autonomy,Sorting and storage,Supported book handover,Ordering across rooms

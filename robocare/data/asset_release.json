@@ -1,0 +1,175 @@
+{
+  "version": "2027-01-03",
+  "manifest_sha256": "745ee480548dbd70c0831c59e96404f40460bc88a094117d0e0e34af843f7d74",
+  "shards": [
+    {
+      "file": "assets-000.tar.zst",
+      "bytes": 117004351,
+      "sha256": "fdeec954ca079af353acda99e26bd28e400360ffcfc36e4c3df3bd3aa8527a5e",
+      "files": 350
+    },
+    {
+      "file": "assets-001.tar.zst",
+      "bytes": 183484769,
+      "sha256": "4412cefe1bd75de18ecce138672050596bfa54be9d4b132aee7dd3427da9a006",
+      "files": 53
+    },
+    {
+      "file": "assets-002.tar.zst",
+      "bytes": 157082388,
+      "sha256": "ab55e7631068b7fd536b1409792709a1ac48376735a4782ddeb3a1d9d1323cd0",
+      "files": 322
+    },
+    {
+      "file": "assets-003.tar.zst",
+      "bytes": 181789370,
+      "sha256": "df8f5278194c16846d5e159c071b09338e8fd28d5462c91497e89794fc2be45b",
+      "files": 127
+    },
+    {
+      "file": "assets-004.tar.zst",
+      "bytes": 158233594,
+      "sha256": "181c685be85c145c5961412f36a8377fc25a832f3310f34ce0a85c926ba26565",
+      "files": 92
+    },
+    {
+      "file": "assets-005.tar.zst",
+      "bytes": 158813743,
+      "sha256": "647454c2cdb8edc80bf14623a865f080a39d751ae69e53ffa7796365c0f8e45b",
+      "files": 118
+    },
+    {
+      "file": "assets-006.tar.zst",
+      "bytes": 154904874,
+      "sha256": "7fc001bf0978b69ab514ad0d4cc52ae2b89d97f0b68d34f44e4ce61c4eb8051e",
+      "files": 144
+    },
+    {
+      "file": "assets-007.tar.zst",
+      "bytes": 172808134,
+      "sha256": "0cd6f0932bfe6a8607f246ebcefb750eee950d9bae6641f5ab2c3fcb87a16f0a",
+      "files": 307
+    },
+    {
+      "file": "assets-008.tar.zst",
+      "bytes": 152637106,
+      "sha256": "3994fd98502537fb2ba716c92cc2635cc65e2f3efc10880dd0f7708ac297008f",
+      "files": 232
+    },
+    {
+      "file": "assets-009.tar.zst",
+      "bytes": 186645260,
+      "sha256": "451d3712952dda2afac5d4c0153780862442bc5c1a0d527d9cd3acf1ecc496d8",
+      "files": 144
+    },
+    {
+      "file": "assets-010.tar.zst",
+      "bytes": 120690984,
+      "sha256": "763177423eef86a24b752f5b05236b893ab59804847c43507f8cc367e90a7b69",
+      "files": 78
+    },
+    {
+      "file": "assets-011.tar.zst",
+      "bytes": 188069864,
+      "sha256": "7b7ddb98758d7ce28a0c5b86c6405ea3e2b3f7139f87cb58b2d6a8b6510099de",
+      "files": 44
+    },
+    {
+      "file": "assets-012.tar.zst",
+      "bytes": 165371126,
+      "sha256": "ed3ad5811883620b010accc4d35f79555196ffc77ff8cb4cfbebe51217eb951e",
+      "files": 245
+    },
+    {
+      "file": "assets-013.tar.zst",
+      "bytes": 83050877,
+      "sha256": "89d43c42ba97ed5470ecf069757904e1df493a2edc88a7e865d4cb1aa680530e",
+      "files": 961
+    },
+    {
+      "file": "assets-014.tar.zst",
+      "bytes": 84464606,
+      "sha256": "420e89dd5a638a862283a265a8dd23ab4c2bbcc90ada484539b8b1211dd2f1a2",
+      "files": 326
+    },
+    {
+      "file": "assets-015.tar.zst",
+      "bytes": 101550584,
+      "sha256": "f76a9302fcde5990f6074ea3e6e2c1f564e6b15813380cf2b9a9d6dd83ab7f4b",
+      "files": 644
+    },
+    {
+      "file": "assets-016.tar.zst",
+      "bytes": 102779150,
+      "sha256": "64b6e14392b03268ea142e6f6c56c7c1ff40046d366690072bd0d7ad3e8031d2",
+      "files": 580
+    },
+    {
+      "file": "assets-017.tar.zst",
+      "bytes": 95488643,
+      "sha256": "1407b544301aa0f835557bc1b83e4f691f34e13650ec2605292c4daf6a85aed9",
+      "files": 424
+    },
+    {
+      "file": "assets-018.tar.zst",
+      "bytes": 92398414,
+      "sha256": "67cef1f2cbaeb21bc98ee52fecab5a7f0879e57dc9b128fd15ceb2853460e44f",
+      "files": 621
+    },
+    {
+      "file": "assets-019.tar.zst",
+      "bytes": 94007021,
+      "sha256": "d9cf25b0dfc7b1e524c2bd50d6d458831e8420e793aba1dea226db8e30b006b5",
+      "files": 393
+    },
+    {
+      "file": "assets-020.tar.zst",
+      "bytes": 101819043,
+      "sha256": "a056cf57d1b541e2a7e269d44667019298569f495473f76a57fccf23cdca9daa",
+      "files": 561
+    },
+    {
+      "file": "assets-021.tar.zst",
+      "bytes": 93026025,
+      "sha256": "3836b600fa98792e16507e215fe55dd6c3469ebf303feca7b9e00542148168af",
+      "files": 377
+    },
+    {
+      "file": "assets-022.tar.zst",
+      "bytes": 98801653,
+      "sha256": "f2cafc8e3371768388ca573df50fac48a9452056e583960caaa73996b17b56ed",
+      "files": 328
+    },
+    {
+      "file": "assets-023.tar.zst",
+      "bytes": 102463161,
+      "sha256": "680b1e0217304c7c6445144411472ec35ff15414e813cdbfe4c2054686d8b844",
+      "files": 317
+    },
+    {
+      "file": "assets-024.tar.zst",
+      "bytes": 107612851,
+      "sha256": "c5791b3c02341658f30c649d68ac1be8a9130e5f0e9197ced8d84bef5633d212",
+      "files": 263
+    },
+    {
+      "file": "assets-025.tar.zst",
+      "bytes": 105217434,
+      "sha256": "29690efdaece7c28191fe20f80f2ca8a09b61172d964daa6287223d10c7d3960",
+      "files": 178
+    },
+    {
+      "file": "assets-026.tar.zst",
+      "bytes": 75012281,
+      "sha256": "b7b2e49e173e26bb0a8f5705da80e697255477d489029a2ccd85f995c1666ba6",
+      "files": 412
+    },
+    {
+      "file": "assets-027.tar.zst",
+      "bytes": 34329784,
+      "sha256": "c7e9d57c7b1b62f1bcdc303899274fb1cdee1f05df15a9d9f636fc29285168b5",
+      "files": 268
+    }
+  ],
+  "hf_dataset_url": "https://huggingface.co/datasets/fanchangxuan/robocare-assets/resolve/2027-01-03/__releases__/2027-01-03"
+}

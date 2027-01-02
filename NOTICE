@@ -1,0 +1,155 @@
+RoboCare
+==========
+
+Licences in short
+-----------------
+- Code: the source code in this repository is under the MIT License (LICENSE).
+- Data: the benchmark data is under several licences. Every file of the asset pack has its licence (an SPDX id) and whom to
+  credit in the pack's manifest.json; licences.json lists credits by object. The file licences are
+    CC-BY-4.0     Creative Commons Attribution 4.0 International        https://creativecommons.org/licenses/by/4.0/
+    CC0-1.0       Creative Commons Zero 1.0 (public domain dedication)  https://creativecommons.org/publicdomain/zero/1.0/
+    CC-BY-NC-4.0  Creative Commons Attribution-NonCommercial 4.0         https://creativecommons.org/licenses/by-nc/4.0/
+    Apache-2.0    a few converted objects (ArtVIP)
+    OFL-1.1       two fonts
+    BSD-3-Clause  converted robot display assets
+    MIT           attribution material
+- NON-COMMERCIAL PART: 717 of the 8,908 listed files carry
+  terms that include CC BY-NC 4.0. The published scenes use these files.
+  The complete scene pack is for noncommercial use only. The manifest
+  identifies each file, its terms and its attribution.
+- The task files and the scene data in this repository (benchmark/) are under CC BY 4.0. Material from other sources keeps the
+  licence of its source; it is listed below and in the manifest.
+
+In the repository
+-----------------
+- robocare/harness/run_code/landlock.py and worker.py are adapted from RoboTeam (https://github.com/changxuanfan/RoboTeam),
+  MIT License. The original notice is in docs/licenses/roboteam.txt.
+- Robot collision pieces: robocare/robots/tiago_dual/collision.npz, robocare/robots/rby1a/collision.npz,
+  robocare/robots/g1/collision.npz and robocare/robots/stretch3/collision.npz hold convex collision pieces computed
+  from the robot meshes of MuJoCo Menagerie: pal_tiago_dual (Apache License 2.0, PAL Robotics), rainbow_robotics_rby1 (Apache
+  License 2.0, Rainbow Robotics), unitree_g1 (BSD 3-Clause License, Unitree Robotics) and hello_robot_stretch_3 (Apache License
+  2.0, Hello Robot). They are derived works under the licence of the model each comes from.
+- series_solref in robocare/physics/materials.py is a Python port of mj_mixSolRef from MuJoCo (Copyright DeepMind Technologies
+  Limited, Apache License 2.0). The licence is in docs/licenses/mujoco.txt.
+- robocare/robots/g1/locomotion.py reimplements the control loop of run_mujoco_gear_wbc.py from GR00T Whole-Body Control
+  (Copyright NVIDIA Corporation, Apache License 2.0, https://github.com/NVlabs/GR00T-WholeBodyControl).
+- robocare/robots/stretch3/params.py takes its nominal values from robot_params_SE3.py of stretch_body (Hello Robot,
+  https://github.com/hello-robot/stretch_body). No code of that project is included.
+- The other robot interfaces in robocare/robots/ follow the public documentation of PAL Robotics, Rainbow Robotics (rby1-sdk) and
+  Unitree. No code of those projects is included.
+
+Downloaded by `python -m robocare.harness fetch` (robocare/robots/sources.json)
+-----------------------------------------------------------------------------------
+- MuJoCo Menagerie, https://github.com/google-deepmind/mujoco_menagerie: unitree_g1 (BSD 3-Clause, Unitree Robotics),
+  hello_robot_stretch_3 (Apache License 2.0, Hello Robot), pal_tiago_dual (Apache License 2.0, PAL Robotics),
+  rainbow_robotics_rby1 (Apache License 2.0, Rainbow Robotics). Each folder carries its LICENSE file.
+- GR00T Whole-Body Control, https://github.com/NVlabs/GR00T-WholeBodyControl: code under the Apache License 2.0; the two policy
+  files are licensed by NVIDIA Corporation under the NVIDIA Open Model License.
+  The installer verifies the upstream notice in third_party/GR00T-WholeBodyControl/LICENSE.
+
+Asset pack (docs/assets.md; the manifest inside the pack gives the licence of every file)
+-------------------------------------------------------------------------------------------
+- Project objects, textures and prints: The RoboCare Authors. Check each file's credit; the pack includes both CC BY 4.0
+  and CC BY-NC 4.0 material. Project tools include SDXL base 1.0 and TRELLIS.2.
+- Scanned and modelled objects converted for MuJoCo and Blender, each under the licence of its source: NVIDIA SimReady Assets,
+  projectsim SimReady, ForgeCAD SimReady, ALLSIDES simready-scanned-objects, OmniObject3D (Wu et al., CVPR 2023), Amazon Berkeley
+  Objects and Google Scanned Objects (all CC BY 4.0); ArtVIP (X-Humanoid, Apache License 2.0); Poly Haven models (CC0).
+- Poly Haven textures and environment maps (CC0), ambientCG textures (CC0).
+- The design kit's material library (library/materials/): materials re-graded from Poly Haven and ambientCG textures (CC0);
+  each folder's material.json names its sources, scale and licence.
+- Non-commercial (CC BY-NC 4.0):
+  * objects marked CC-BY-NC-4.0 under `about`, including Qwen-Image-2.1 artwork and meshes made from reference images
+    with TRELLIS.2 (MIT License);
+  * designed walls in library/materials/ whose material.json says CC-BY-NC-4.0 (wallpapers, plaster relief, the murals): they
+    contain motifs generated with Qwen-Image-2.1;
+  * shared textures and prints: the parent pack specifies the most restrictive licence of the objects using a shared file.
+    Do not assume that every file label reflects this rule. Check the dependencies and original credits.
+  Built with Qwen. Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory
+  Technology Co., Ltd. All Rights Reserved. See the manifest for attribution. Generation details, when present, may be in
+  the object descriptor, a print's companion JSON file or the material folder. No model weights are distributed.
+- The people's bodies: MakeHuman base mesh and assets (CC0), shaped with Anny (NAVER, Apache License 2.0).
+- The source pack contains two fonts under the SIL Open Font License 1.1.
+  Keep the following notices with copies of the fonts.
+  * Noto Sans SC 2.004-H2, Copyright 2014-2021 Adobe, Reserved Font Name 'Source'.
+    See docs/licenses/noto_sans_sc.txt from the matching Google Fonts release
+    https://github.com/google/fonts/tree/2894aab31764f10f29c421bdfd2340d3b382d384/ofl/notosanssc
+  * DSEG7 Classic Bold 0.46, Reserved Font Name "DSEG". The distribution
+    credits Copyright (c) 2017, keshikan. The font also embeds a 2018 notice.
+    See docs/licenses/dseg.txt from the font archive at
+    https://github.com/keshikan/DSEG/releases/tag/v0.46
+
+Python packages used at run time keep their own licences: MuJoCo (Apache 2.0), NumPy, SciPy, PyYAML, Pillow, trimesh (MIT),
+ONNX Runtime (MIT), zstandard (BSD), Anny (Apache 2.0), and PyTorch.
+Unreal Engine is supplied separately by the user and retains its own licence.
+
+Asset release 2027-01-03
+-------------------------
+The pack contains 1,796 objects and 8,908 payloads. Meshes, materials and
+artwork are converted to glTF and deduplicated. The original attribution and
+restrictions remain in force. See sources.json, licences.json, manifest.json
+and credits/ in the pack. Robot display meshes are derived from the three
+corresponding Menagerie models listed above.
+The LCD kitchen scale in objects/kitchen_scale_dial is by The RoboCare
+Authors, CC BY 4.0. The lcd entry in sources.json records the original work,
+the changes, the texture credits and the separate DSEG font used at run time.
+The full pack is for noncommercial use only.
+
+The RoboCare Authors also adjusted meshes, UV coordinates, normals, textures,
+artwork, collision shapes and display bindings of project and third-party
+assets. sources.json records the sources and changes. The cotton, linen and
+other texture credits remain there, and the font licences accompany the
+assets in credits/.
+
+124 objects and 717 payloads are explicitly marked CC BY-NC 4.0.
+These counts exclude indirect dependencies. Check all linked assets and
+preserve their credits and terms. Device appearance adaptations shipped
+with the code retain their own modification records.
+
+Data distributed with the Python package
+----------------------------------------
+- benchmark/s01/data/soft_shapes.npz: pre-settled furniture surfaces by
+  The RoboCare Authors, CC BY 4.0, distributed as benchmark scene data.
+- robocare/resident/data/shape_targets/: eight sparse corrective displacement
+  fields by The RoboCare Authors for the MakeHuman (CC0) topology used by Anny.
+  These are not the base models, Anny software or MakeHuman target files.
+- robocare/robots/*/collision.npz: The RoboCare Authors fitted and repacked
+  convex collision geometry derived from the four MuJoCo Menagerie models
+  named above. The source revision is recorded in robocare/robots/sources.json.
+  The original model licences apply to these modified data files:
+    g1           docs/licenses/unitree_g1.txt
+    tiago_dual   docs/licenses/pal_tiago_dual.txt
+    rby1a        docs/licenses/rainbow_robotics_rby1.txt
+    stretch3     docs/licenses/hello_robot_stretch_3.txt
+  These archives contain no controller weights.
+
+Development task data and corrective fields
+--------------------------------------------
+- The 120 development tasks under benchmark/ are distributed under CC BY 4.0
+  as project benchmark data. This includes requests in public.yaml,
+  scene setup in private.yaml and the request index in requests.json.
+  All 120 tasks are public. Keep the checkout, scene setup and index
+  outside the model's environment. Give the agent only the assigned
+  request, permitted observations and interface instructions.
+  Task outcomes are assessed by human video review.
+- The eight project-authored corrective displacement files in
+  robocare/resident/data/shape_targets/*.npz are distributed under the project
+  MIT License. This grant covers those eight correction fields only; it does
+  not change the terms for MakeHuman, Anny or any other upstream material.
+- All third-party licences, credits and restrictions above remain in force.
+
+Woodland nursery designs
+------------------------
+The three prints, crib mobile and five matching loose figures are procedural
+designs by The RoboCare Authors under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). The illustrations, textures,
+models and contact geometry were built by code, without importing other
+illustrations or models. This grant covers these works only. All upstream
+notices, including noncommercial restrictions on other components, still apply.
+
+RM engine patch
+---------------
+accelerators/rm/A-to-RM.patch modifies 11 files in the MuJoCo 4.2.0 engine covering collision, constraints,
+forward and smooth dynamics, metrics, rays, solver utilities, stepping and thread scheduling
+(https://github.com/google-deepmind/mujoco, Copyright DeepMind Technologies Limited). The upstream code in the
+patch is licensed under Apache-2.0, reproduced in docs/licenses/mujoco.txt. The source installer downloads third-party
+code separately. Keep the original licences and credits with any builds you redistribute.
