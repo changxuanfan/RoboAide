@@ -2,16 +2,6 @@
 
 Releases are named by date. The source tag, the scene pack and the Python packages carry the same date.
 
-## Unreleased
-
-- A tool call from an API model whose arguments are not a JSON object is refused, logged and counted. Earlier the arguments were replaced with an empty object, so a malformed `done` ended the episode as completed. Found and fixed by [EMOILERE](https://github.com/EMOILERE) in [#1](https://github.com/changxuanfan/RoboCare/pull/1).
-- `done` needs an explicit `outcome`. Earlier a call without one counted as completed.
-- The agent instructions say that a reply without a tool call ends the episode.
-- A recording keeps why an API model or a script stopped without `done`, and `review` shows it as `stop_detail`.
-- The recording guide lists every end reason and which ones need a technical check before a rerun.
-
-The first three entries change what the agent sees or how an episode can end. Do not pool runs of this version with runs of 2027-01-03.
-
 ## 2027-01-03
 
 This release replaces the earlier public build. Recordings and results from that build need its own source and scene pack. Do not compare or pool them with runs of this release.
@@ -27,6 +17,9 @@ This release replaces the earlier public build. Recordings and results from that
 - Pouring from a flask is reported as pouring. The washer resumes correctly after a pause.
 - Scene options are checked. A misspelled or misplaced option is an error.
 - A damaged physics rule file is an error. Earlier it meant "no rules".
+- `done` needs an explicit `outcome`. Earlier a call without one counted as completed.
+- A tool call from an API model whose arguments are not a JSON object is refused, logged and counted. Earlier the arguments were replaced with an empty object, so a malformed `done` ended the episode as completed. Found and fixed by [EMOILERE](https://github.com/EMOILERE) in [#1](https://github.com/changxuanfan/RoboCare/pull/1).
+- The agent instructions say that a reply without a tool call ends the episode.
 
 ### Fixes
 
@@ -39,6 +32,11 @@ This release replaces the earlier public build. Recordings and results from that
 
 - Two unused clothing assets were removed. One of them was listed as CC0 although its author chose CC BY.
 - The source and change records were rewritten. The licence and attribution of every remaining file are unchanged.
+
+### Recordings
+
+- A recording keeps why an API model or a script stopped without `done`, and `review` shows it as `stop_detail`.
+- The recording guide lists every end reason and which ones need a technical check before a rerun.
 
 ### Repository
 
